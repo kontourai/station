@@ -355,14 +355,14 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
     );
   });
 
-  test('a computer’s toggle counts every working chat in words, and draws one mark', () => {
+  test('a computer’s toggle leaves out the open chat in words, and draws one mark', () => {
     renderBar({ working: 1, workingHere: true, unread: 3 });
     const toggle = screen.getByRole('button', {
-      name: 'Show chats, 1 working, 3 unread',
+      name: 'Show chats, 3 unread',
     });
     const marks = [...toggle.querySelectorAll('.chats-mark')];
     expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual([
-      'working',
+      'unread',
     ]);
     expect(toggle.textContent).toBe('');
   });

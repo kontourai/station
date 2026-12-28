@@ -295,33 +295,190 @@ test.describe('Dock Mode Preference', () => {
       Math.max(...legacyHeights) - Math.min(...legacyHeights),
     ).toBeLessThanOrEqual(1);
 
-    // The preview's bar draws New chat itself; its menu does not repeat it.
+    // With Chat workspace on, an open panel's row ends in its menu and full
+    // size. New chat is in that menu; hidden, the bar draws it, once.
     await enableChatWorkspacePreview(page);
     await page.goto('/?dock=open&chat=conv-1');
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
-    const more = dock.getByRole('button', { name: 'More', exact: true });
-    const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
-    const barNew = dock.getByRole('button', { name: 'New chat', exact: true });
+    const bar = dock.locator('.panel-header');
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const fullSize = bar.getByRole('button', { name: 'Maximize', exact: true });
+    const barNew = bar.getByRole('button', { name: 'New chat', exact: true });
     await expect(more).toBeVisible();
-    await expect(hide).toBeVisible();
-    await expect(barNew).toHaveCount(1);
-    await expect(barNew).toBeVisible();
+    await expect(fullSize).toBeVisible();
+    await expect(bar.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
+    await expect(barNew).toHaveCount(0);
 
     const boxes = await Promise.all(
-      [barNew, more, hide].map((button) => button.boundingBox()),
+      [more, fullSize].map((button) => button.boundingBox()),
     );
     for (const box of boxes) {
       expect(box!.width).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeLessThanOrEqual(32);
     }
-    const heights = boxes.map((box) => box!.height);
-    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes[0]!.height - boxes[1]!.height)).toBeLessThanOrEqual(
+      1,
+    );
     await more.click();
-    await expect(page.getByRole('menuitem').first()).toBeVisible();
     await expect(
       page.getByRole('menuitem', { name: 'New chat', exact: true }),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await page
+      .getByRole('button', { name: 'Bottom region', exact: true })
+      .click();
+    await expect(barNew).toHaveCount(1);
+    await expect(barNew).toBeVisible();
+    await expect(more).toHaveCount(0);
+    await expect(fullSize).toHaveCount(0);
+  });
+
+  test("the closed bottom panel's bar goes from its own menu and comes back in Settings", async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open');
+    const dock = page.locator('#chat-dock');
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    const bar = dock.locator('.panel-header');
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar).toBeVisible();
+    const content = page.locator('.main-content');
+    const withBar = (await content.boundingBox())!.height;
+
+    await dock.getByRole('tab').click({ button: 'right' });
+    await page
+      .getByRole('menuitem', {
+        name: 'Hide this bar when the panel is closed',
+        exact: true,
+      })
+      .click();
+    await expect(dock).toBeHidden();
+    // The page takes the room, and the button says where the panel is now.
+    expect((await content.boundingBox())!.height).toBeGreaterThan(withBar + 20);
+    await expect(page.getByText(/^The bottom panel opens here/)).toBeVisible();
+
+    await page.reload();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(dock).toBeHidden();
+    await expect(page.getByText(/^The bottom panel opens here/)).toHaveCount(0);
+    await toggle.click();
+    await expect(bar).toBeVisible();
+    await toggle.click();
+    await expect(dock).toBeHidden();
+
+    await page.goto('/settings?view=chat');
+    const setting = page.getByRole('switch', {
+      name: 'Show a bar for the closed bottom panel',
+      exact: true,
+    });
+    await expect(setting).toHaveAttribute('aria-checked', 'false');
+    await setting.click();
+    await expect(setting).toHaveAttribute('aria-checked', 'true');
+    await expect(bar).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('Escape from a tool in a side panel stays on the page', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev');
+    const toggle = page.getByRole('button', {
+      name: 'Right region',
+      exact: true,
+    });
+    const panel = page.locator('.app__main > [data-region="right"]');
+    // From the keyboard: the button keeps the focus, and has it again after.
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await panel.getByRole('button', { name: /^Changes/ }).click();
+    const tab = panel.getByRole('tab', { name: 'Changes', exact: true });
+    await tab.focus();
+    await page.keyboard.press('Escape');
+    await expect(tab).toBeFocused();
+    await expect(page).toHaveURL(/\/projects\/dev(\?|$)/);
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
+    // On the page itself Escape still goes up a level.
+    await page.keyboard.press('Escape');
+    await expect(page).not.toHaveURL(/\/projects\/dev/);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('Files has rows a finger can hit, and its menu gives the focus back', async ({
+      page,
+    }) => {
+      await page.route('**/api/coding/files**', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              { name: 'src', path: 'src', type: 'directory', children: [] },
+              { name: 'README.md', path: 'README.md', type: 'file' },
+            ],
+          },
+        }),
+      );
+      await page.route('**/api/projects', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [{ ...TEST_PROJECTS[0], workingDirectory: '/workspace/dev' }],
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: { ...DEV_CONFIG, workingDirectory: '/workspace/dev' },
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev/layouts/code', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              ...CODING_LAYOUT,
+              config: { workingDirectory: '/workspace/dev' },
+            },
+          },
+        }),
+      );
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/files');
+      await page.getByRole('button', { name: 'Browse files' }).tap();
+      const rows = page.locator('button.file-tree-row');
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all())
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      const readme = rows.filter({ hasText: 'README.md' });
+      await readme.focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(readme).toBeFocused();
+    });
   });
 
   test('Escape from a tool in a side panel stays on the page', async ({

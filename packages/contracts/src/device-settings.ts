@@ -388,6 +388,8 @@ export interface DeviceSettings {
   sttProvider: string;
   ttsProvider: string;
   chatDockAutoHide: boolean;
+  /** A closed bottom panel keeps its tabs in a bar; false leaves none. */
+  closedPanelBar: boolean;
   chatDockHeight: number;
   chatDockWidth: number;
   chatInboxWidth: number;
@@ -926,8 +928,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'chatDockAutoHide',
     scope: 'account',
     descriptor: { kind: 'boolean' },
-    label: 'Auto-hide chat dock',
-    help: 'An idle, open chat dock collapses to its bar after five seconds in your interface.',
+    label: 'Auto-hide the chat panel',
+    help: 'An idle, open chat panel closes after five seconds in your interface.',
     description: 'Collapse an idle, open chat dock to its bar after 5s.',
     priorStorageKey: 'chatDockAutoHide',
     // Confirmed against useChatDockState.ts: `=== 'true'` (absent → false).
@@ -1230,13 +1232,22 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'dockSlotPlacement',
     scope: 'device',
     descriptor: { kind: 'enum', values: ['left', 'bottom', 'right'] },
-    label: 'Dock position',
-    help: 'The dock reopens on this side of the screen when this device offers a choice.',
+    label: 'Chat panel position',
+    help: 'The chat panel reopens on this side of the window when this device offers a choice.',
     description:
       'Remembered dock-slot placement preference when this device offers a choice.',
     // Matches the prior `navigation-store.ts`'s
     // `getDefaultNavigationState`/`parseUrl` default: 'bottom'.
     defaultValue: 'bottom',
+  }),
+  defineDeviceSetting({
+    key: 'closedPanelBar',
+    scope: 'device',
+    descriptor: { kind: 'boolean' },
+    label: 'Bar for the closed bottom panel',
+    help: 'A closed bottom panel keeps its tabs in a bar on this device.',
+    description: 'Keep a bar with its tabs for a closed bottom panel.',
+    defaultValue: true,
   }),
   defineDeviceSetting({
     key: 'showReleaseNotesAfterUpdate',
@@ -1533,6 +1544,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'sttProvider',
   'ttsProvider',
   'chatDockAutoHide',
+  'closedPanelBar',
   'diffStyle',
   'diffWrap',
   'inboxStatus',

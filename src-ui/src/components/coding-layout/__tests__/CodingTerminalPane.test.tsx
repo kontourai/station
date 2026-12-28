@@ -13,6 +13,10 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import {
+  setPageChat,
+  setTerminalProject,
+} from '../../../workspace-panes/page-chat';
 import { CodingTerminalPane } from '../CodingTerminalPane';
 import {
   consumeProjectShellRequest,
@@ -198,7 +202,15 @@ vi.mock('../TerminalPanel', async () => {
   };
 });
 vi.mock('../../../contexts/ProjectsContext', () => ({
-  useProject: (slug: string) => ({ project: { id: `${slug}-id` } }),
+  useProject: (slug: string) => ({ project: { id: `${slug}-id`, name: slug } }),
+}));
+/** The open chat's Project, which the panel beside it works for. */
+vi.mock('../../../workspace-panes/useDockProject', () => ({
+  useDockProject: () => ({
+    projectId: 'project-b-id',
+    projectSlug: 'project-b',
+    pending: false,
+  }),
 }));
 vi.mock('../terminalSessionStore', () => ({
   useTerminalSessionStore: () => server,
@@ -854,4 +866,24 @@ test("a script's earlier ended runs do not pile up: only its newest run has a ta
     await screen.findByRole('tab', { name: 'check, Exit 0' }),
   ).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'check, Exit 3' })).toBeNull();
+});
+
+test('a terminal beside a chat of another Project says where it runs', async () => {
+  server.records = [running(SHELL_ONE, { ordinal: 1 })];
+  setTerminalProject({ projectId: 'project-a-id', projectSlug: 'project-a' });
+  renderPane([]);
+  await screen.findByRole('tab', { name: 'Shell 1' });
+  // Not beside a chat that is the page: the page brings its own Project.
+  expect(screen.queryByText(/This terminal runs in/)).toBeNull();
+  act(() => setPageChat({ id: 'chat', projectSlug: 'project-b' }));
+  expect(screen.getByText(/This terminal runs in/).textContent).toBe(
+    'This terminal runs in project-a.',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Open one in project-b' }),
+  ).toBeTruthy();
+  act(() => {
+    setPageChat(null);
+    setTerminalProject(null);
+  });
 });

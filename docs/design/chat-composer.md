@@ -1939,7 +1939,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project, and in it to the open chat when that
-   chat works in a separate copy). In a Project chat, the header also
+   chat works in a separate copy; beside a chat that is the page, the dock's
+   Project is the chat's own). In a Project chat, the header also
    offers a direct **Open in Chats** button (and keeps **Open in Chats** / desktop
    **Open terminal** in the chat actions menu) so moving to Chats or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
@@ -2762,7 +2763,9 @@ for actual captures and remaining Terminal and pairing work.
 ## Chat workspace preview
 
 On desktop, the Chats page shows full inbox rows in a column beside the
-reader, with the scope and status filters under its search. The sidebar has a
+reader, with the scope and status filters under its search. The right and
+bottom panels hold tools for the open chat's Project
+([placement](placement.md#every-page-has-its-panels)). The sidebar has a
 **Chats** row and lists no chats; a Project's **⋯** menu starts a chat in it.
 On phones, pick a chat from the list and use Back to return to it.
 When you scroll back in the transcript, a draft that is out of focus takes

@@ -1,3 +1,7 @@
+/** A sentence for the panel button's tooltip. The inbox toggle uses a shorter count. */
+export const chatsWorking = (count: number) =>
+  `${count} ${count === 1 ? 'chat is' : 'chats are'} working`;
+
 /**
  * The inbox toggle's name, the one control that shows and hides the inbox
  * for a keyboard or a screen reader. It carries what the inbox is holding —

@@ -1596,4 +1596,257 @@ test.describe('Orchestration Chat Flow', () => {
     expect(typography.features).toContain('"calt" 0');
     expect(typography.features).toContain('"liga" 0');
   });
+
+  test('the chat shortcut shows the chat ready to type, and hides it again', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(box).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('a hidden chat list stays hidden after a reload', async ({ page }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/chats/conv-1');
+    const list = page.locator('.chats-split__list');
+    await expect(list).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await page.getByRole('button', { name: /Hide chats/ }).click();
+    await expect(list).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Show chats/ })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await expect(list).toBeHidden();
+  });
+
+  test('the draft and the open tool survive a window as narrow as a phone', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    const box = page.locator('#chat-dock .chat-input textarea');
+    await expect(box).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const right = page.locator('.app__main > [data-region="right"]');
+    await page
+      .getByRole('button', { name: 'Right region', exact: true })
+      .click();
+    await right.getByRole('button', { name: /^Changes/ }).click();
+    const tab = right.getByRole('tab', { name: 'Changes', exact: true });
+    await expect(tab).toBeVisible();
+    await box.fill('Refund order 1042');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tab).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tab).toBeVisible();
+    await expect(box).toHaveValue('Refund order 1042');
+  });
+
+  for (const [device, viewport] of [
+    ['a desktop, with a tool beside it', { width: 1440, height: 900 }],
+    ['a phone', { width: 390, height: 844 }],
+  ] as const)
+    test(`a page with an open chat comes to rest on ${device}`, async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.setViewportSize(viewport);
+      await page.goto('/projects/dev?dock=open&chat=conv-1');
+      await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      if (viewport.width > 768) {
+        const right = page.locator('.app__main > [data-region="right"]');
+        await page
+          .getByRole('button', { name: 'Right region', exact: true })
+          .click();
+        await right.getByRole('button', { name: /^Changes/ }).click();
+      }
+      // The old fault redrew 7,000 times in two seconds and never stopped.
+      const redrawn = () =>
+        page.evaluate(async () => {
+          let count = 0;
+          const observer = new MutationObserver((records) => {
+            count += records.length;
+          });
+          observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            characterData: true,
+          });
+          await new Promise((done) => setTimeout(done, 2_000));
+          observer.disconnect();
+          return count;
+        });
+      await expect.poll(redrawn, { timeout: 20_000 }).toBeLessThanOrEqual(60);
+    });
+
+  /** The closed bar's room on screen, and what the shell says it takes. */
+  const closedBar = (page: Page) =>
+    page.locator('.app__main > [data-region="bottom"]').evaluate((dock) => ({
+      real: window.innerHeight - dock.getBoundingClientRect().top,
+      said: Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--dock-slot-size',
+        ),
+      ),
+    }));
+  const announcesItsHeight = async (page: Page, state: string) => {
+    await expect
+      .poll(async () => {
+        const { real, said } = await closedBar(page);
+        return `${Math.round(real * 10) / 10} of ${said}`;
+      }, state)
+      .toMatch(/^([\d.]+) of \1$/);
+  };
+
+  test('a closed bottom panel is as high as everything above it is told', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev?dock=open&chat=conv-1');
+    await expect(page.getByText('Ready.', { exact: true })).toBeVisible({
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
+      exact: true,
+    });
+    await toggle.click();
+    // 1152 is a 1440 window at 125 %; 700 has the phone's bar.
+    for (const width of [1440, 1152, 800, 700]) {
+      await page.setViewportSize({ width, height: 720 });
+      await announcesItsHeight(page, `a chat at ${width}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await announcesItsHeight(page, 'a chat with larger text');
+
+    await toggle.click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: /^Terminal/ })
+      .first()
+      .click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    await announcesItsHeight(page, 'two tabs');
+
+    await page.goto('/projects/dev');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false', {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
+    await announcesItsHeight(page, 'nothing open');
+  });
+
+  test('a closed bar keeps its height while its chat is still loading', async ({
+    page,
+  }) => {
+    await serveDevConversation(page);
+    await enableChatWorkspacePreview(page);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let asked = false;
+    await page.route(
+      /\/ChatWorkspaceHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/,
+      async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      },
+    );
+    await page.goto('/projects/dev?chat=conv-1');
+    await expect
+      .poll(() => asked, { timeout: FIRST_RENDER_TIMEOUT_MS })
+      .toBe(true);
+    await expect(
+      page.locator('.chat-dock.is-collapsed .panel-header'),
+    ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await announcesItsHeight(page, 'before the header has loaded');
+    release();
+    await expect(
+      page.locator('.panel-header .chat-workspace-header'),
+    ).toBeAttached();
+    await announcesItsHeight(page, 'after it');
+  });
+
+  test.describe('on a wide touch tablet', () => {
+    test.use({
+      viewport: { width: 1440, height: 1000 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('a closed bar with controls for a finger announces its height too', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev?chat=conv-1');
+      await expect(page.locator('.chat-dock.is-collapsed')).toBeVisible({
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      for (const size of [
+        { width: 1440, height: 1000 },
+        { width: 1024, height: 768 },
+      ]) {
+        await page.setViewportSize(size);
+        await announcesItsHeight(page, `a tablet at ${size.width}`);
+        const { real } = await closedBar(page);
+        expect(real).toBeGreaterThanOrEqual(44);
+      }
+    });
+
+    test('a tool opens beside the chat, and another takes its place', async ({
+      page,
+    }) => {
+      await serveDevConversation(page);
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/layouts/code?chat=conv-1');
+      await expect(page).toHaveURL(isDevConversationRoute, {
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      const answer = page.getByText('Ready.', { exact: true });
+      await expect(answer).toBeVisible();
+      // This device draws no dock here, so it offers no menu for one.
+      await expect(
+        page.getByRole('button', { name: 'Regions', exact: true }),
+      ).toHaveCount(0);
+      await page
+        .locator('#chat-workspace-pane')
+        .getByRole('button', { name: 'More', exact: true })
+        .tap();
+      await page.getByRole('menuitem', { name: /^Details/ }).tap();
+      const picker = page.getByRole('button', { name: /^Chat inspector/ });
+      for (const tool of ['Files', 'Changes']) {
+        await picker.tap();
+        await page.getByRole('menuitemradio', { name: tool }).tap();
+        await expect(picker).toHaveAccessibleName(new RegExp(tool));
+        // Beside the chat, which stays in view, not over it.
+        await expect(answer).toBeInViewport();
+        const chat = (await answer.boundingBox())!;
+        expect((await picker.boundingBox())!.x).toBeGreaterThan(
+          chat.x + chat.width,
+        );
+      }
+    });
+  });
 });

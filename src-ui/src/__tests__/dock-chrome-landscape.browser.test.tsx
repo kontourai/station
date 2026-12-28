@@ -84,6 +84,7 @@ function Shell() {
   React.useLayoutEffect(() => {
     reportRegionClearance(dock.region, deriveDockSlotGeometry({
       placement: dock.region, isOpen: !collapsed, height: dock.height, width: 400, liveDragHeight: dock.live,
+      closedSize: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dock-closed-size')),
     }));
     return () => reportRegionClearance(dock.region, null);
   });

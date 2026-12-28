@@ -166,6 +166,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: () => {},
   useShortcutDisplay: () => '⌘,',
+  useShortcutDisplayLookup: () => () => '⌘,',
 }));
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
@@ -279,9 +280,11 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
+import { warmFoldedRegionMenu } from '../components/header/__tests__/warmFoldedRegionMenu';
 import { Header } from '../components/header/Header';
 import { SidebarAccountControl } from '../components/project-sidebar/SidebarAccountControl';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
+import { warmRegionTabs } from '../workspace-panes/__tests__/warmRegionTabs';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
 /** The chrome a bar needs to render its strip: open, fine pointer, bottom. */
@@ -301,6 +304,7 @@ function tabMoveChrome(): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,
@@ -776,6 +780,8 @@ interface Measured {
   readonly probes: readonly Probe[];
 }
 
+beforeAll(warmRegionTabs, 90_000);
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe.skipIf(!chromiumAvailable)(
   'every dismiss backdrop outranks the chrome its own trigger sits in (#2112)',
   () => {

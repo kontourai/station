@@ -24,6 +24,7 @@ import {
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
@@ -165,6 +166,7 @@ test('Open in Browser pane places a Browser pane that renders THIS session', asy
       <KeyboardShortcutsProvider>
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <ModelProbe />
             <FloatOverChat
               session={{

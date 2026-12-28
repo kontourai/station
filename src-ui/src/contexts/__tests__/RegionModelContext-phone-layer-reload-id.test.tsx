@@ -15,7 +15,12 @@
  */
 
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import { type ComponentType, type ReactNode, useEffect } from 'react';
+import {
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+} from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { flushHistoryTraversals } from '../../__tests__/fixtures/history-traversals';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
@@ -43,9 +48,11 @@ async function loadPage() {
     ]);
   let model: Model | null = null;
   function Probe() {
-    const value = regionModel.useRegionModel() as unknown as Model;
+    const value = regionModel.useRegionModel();
+    const register = value.registerRegionSurfaceHost;
+    useLayoutEffect(() => register(), [register]);
     useEffect(() => {
-      model = value;
+      model = value as unknown as Model;
     }, [value]);
     return null;
   }

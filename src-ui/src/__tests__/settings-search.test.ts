@@ -136,6 +136,7 @@ describe('settings catalog search', () => {
       'experimental-linked-pull-requests',
       'surface-trust',
       'station-routes',
+      'closed-panel-bar',
       // Rendered only while the Project sharing setting preview is on.
       'project-sharing',
       // Hidden for the first release: shown only with Developer tools on.

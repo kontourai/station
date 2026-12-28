@@ -325,6 +325,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'chat-font-size': 'account',
   'smooth-answer-reveal': 'account',
   'chat-dock-position': 'device',
+  'closed-panel-bar': 'device',
   'chat-dock-auto-hide': 'account',
   'chat-auto-float-browser': 'device',
   theme: 'account',

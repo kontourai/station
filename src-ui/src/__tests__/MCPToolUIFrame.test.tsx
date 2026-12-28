@@ -1,6 +1,7 @@
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { TranscriptAppTools } from '../components/chat/TranscriptAppTools';
 import { conversationPartToContentParts } from '../hooks/orchestration/conversationTranscriptParts';
+import { RegionSurfaceHost } from './fixtures/RegionSurfaceHost';
 /**
  * @vitest-environment jsdom
  */
@@ -201,6 +202,7 @@ describe('MCPToolUIFrame', () => {
       render(
         <NavigationProvider>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <MessageContent
               contentParts={messages.flatMap((message) =>
                 message.parts.flatMap(conversationPartToContentParts),

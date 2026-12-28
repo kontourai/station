@@ -1199,7 +1199,7 @@ describe('settings catalog completeness', () => {
     }
   });
 
-  test('Dock position moves the existing Chat region', async () => {
+  test('Chat panel position moves the existing Chat region', async () => {
     dockRegionMounted = true;
     try {
       window.history.replaceState(
@@ -1209,7 +1209,7 @@ describe('settings catalog completeness', () => {
       );
       await renderSettings();
       const dock = await screen.findByRole('combobox', {
-        name: 'Dock position',
+        name: 'Chat panel position',
       });
       expect(dock).toHaveProperty('value', 'bottom');
       fireEvent.change(dock, { target: { value: 'right' } });
@@ -1698,7 +1698,7 @@ describe('settings catalog completeness', () => {
     fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
+      screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
     );
     expect(setDeviceSetting.mock.calls).toEqual([['chatDockAutoHide', true]]);
   });
@@ -3281,9 +3281,9 @@ describe('settings catalog completeness', () => {
     const search = screen.getByRole('searchbox', { name: 'Filter settings' });
     const costs = () => screen.queryByText('Under each answer');
     expect(costs()).toBeTruthy();
-    fireEvent.change(search, { target: { value: 'auto-hide chat dock' } });
+    fireEvent.change(search, { target: { value: 'auto-hide the chat panel' } });
     const autoHide = screen.getByRole('switch', {
-      name: 'Auto-hide chat dock',
+      name: 'Auto-hide the chat panel',
     });
     expect(costs()).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Confirmations' })).toBeNull();
@@ -3304,7 +3304,7 @@ describe('settings catalog completeness', () => {
         .matches(':disabled'),
     ).toBe(true);
     expect(
-      screen.queryByRole('switch', { name: 'Auto-hide chat dock' }),
+      screen.queryByRole('switch', { name: 'Auto-hide the chat panel' }),
     ).toBeNull();
     fireEvent.change(search, { target: { value: '' } });
     expect(costs()).toBeTruthy();
@@ -3328,7 +3328,7 @@ describe('settings catalog completeness', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
-        screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
+        screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
       ).toBeTruthy();
     },
   );
@@ -3852,7 +3852,7 @@ describe('settings catalog completeness', () => {
   describe('Chat section device rows', () => {
     test.each([
       // label, stored value to seed, device key, value the click must write
-      ['Auto-hide chat dock', 'chatDockAutoHide', true, false],
+      ['Auto-hide the chat panel', 'chatDockAutoHide', true, false],
     ] as const)(
       '%s reads %s and writes it back',
       async (label, key, stored, written) => {
@@ -3880,7 +3880,7 @@ describe('settings catalog completeness', () => {
       };
       await renderSettings();
       expect(
-        screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
+        screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
       ).toBeTruthy();
       expect(screen.queryByLabelText('Diff view style')).toBeNull();
       expect(screen.queryByLabelText('Diff line wrap')).toBeNull();

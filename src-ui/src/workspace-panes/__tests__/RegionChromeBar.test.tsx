@@ -17,9 +17,18 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { RegionChromeBar, type RegionChromeTab } from '../RegionChromeBar';
+import { warmRegionTabs } from './warmRegionTabs';
 
 const SHORTCUT_DISPLAY: Record<string, string> = {
   'dock.toggle': '⌘D',
@@ -55,6 +64,7 @@ function chromeStub(overrides: Partial<DockShellChrome> = {}): DockShellChrome {
     liveDragHeight: null,
     setLiveDragHeight: noop,
     isCollapsedDragPreview: false,
+    isClosedWithoutBar: false,
     toolbarHeight: 46,
     collapsedHeight: 38,
     isMobile: false,
@@ -147,6 +157,7 @@ const controlNames = () =>
     (button) => button.getAttribute('aria-label') ?? button.textContent ?? '',
   );
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   handlers.onSelectTab.mockClear();
   handlers.onCloseTab.mockClear();
@@ -513,10 +524,10 @@ describe('the region bar control set', () => {
   });
 });
 
-describe('the closed dock is one button', () => {
+describe('the closed dock without a bar is one button', () => {
   test('closed at the bottom it offers opening and nothing else', () => {
     const { container } = renderBar({
-      chrome: chromeStub({ isDockOpen: false }),
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
     });
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(container.querySelector('.chat-dock__header')).toBeNull();
@@ -524,7 +535,7 @@ describe('the closed dock is one button', () => {
 
   test('it names the pane it holds when that is not Chat', () => {
     renderBar({
-      chrome: chromeStub({ isDockOpen: false }),
+      chrome: chromeStub({ isDockOpen: false, isClosedWithoutBar: true }),
       selected: 'workspace-agents',
     });
     expect(screen.getByRole('button', { name: 'Show Agents' })).toBeTruthy();
@@ -533,6 +544,7 @@ describe('the closed dock is one button', () => {
   test('a drag starts on it, and the element stays while the bar takes over', () => {
     const chrome = chromeStub({
       isDockOpen: false,
+      isClosedWithoutBar: true,
       onHeaderDragPointerDown: vi.fn(),
     });
     const { container } = renderBar({ chrome });
@@ -546,7 +558,7 @@ describe('the closed dock is one button', () => {
 describe('the tab strip writes the model', () => {
   test('a tab click selects; the pressed tab is the selected pane', () => {
     renderBar({ selected: 'workspace-agents' });
-    const strip = screen.getByRole('tablist', { name: 'Region panes' });
+    const strip = screen.getByRole('tablist', { name: 'Tabs of this panel' });
     expect(
       within(strip)
         .getAllByRole('tab')

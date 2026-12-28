@@ -480,5 +480,8 @@ html:root {
   :root {
     --edge-bar-min-bottom: 24px;
     --edge-bar-min-side: 16px;
+    /* A closed bottom panel's bar: a finger's 44px controls, 4px above and
+       below, and its two lines. A phone has its own bar (`index.css`). */
+    --dock-closed-touch: 54px;
   }
 }

@@ -1,16 +1,23 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   requestCenterChatPage,
-  useLayoutChatPlacement,
+  usePageOwnsChat,
 } from '../../app-shell/chat-placement';
 import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
+import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
-import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
+import {
+  useKeyboardShortcut,
+  useShortcutDisplayLookup,
+} from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { focusPage, panelHasFocus } from '../../regions/leave-panel';
+import { usePanelChat, usePanelNotice } from '../../regions/panel-marks';
 import type { RegisteredSurface } from '../../regions/region-model';
-import { AnchoredMenu } from '../AnchoredMenu';
-import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
+import { chatsWorking } from '../chat-dock/inbox-toggle-label';
 import { LazyBoundary } from '../LazyBoundary';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import './HeaderMenu.css';
 import {
   type RegionToggle,
@@ -28,29 +35,11 @@ import {
 const loadRegionChooserPanel = () =>
   import('../../workspace-panes/RegionChooserPanel');
 
-/**
- * `RegisteredSurface.icon` → a glyph from the one factory, so every icon in this
- * control and its menu is drawn at the family's single stroke weight (#1552 D1).
- * An unknown key renders nothing rather than a placeholder: the slot is reserved
- * either way, so the labels still line up, and a surface with no glyph should
- * not be given a wrong one.
- */
-function SurfaceGlyph({ icon }: { icon: string }) {
-  if (icon === 'chat') return <MessageGlyph />;
-  if (icon === 'activity') return <ChartGlyph />;
-  if (icon === 'home') return <HomeGlyph />;
-  return null;
-}
-
-const DOCK_WHEN = { not: 'composerFocused' } as const;
-
-/**
- * What a toolbar panel is. Both panels today are menus of commands; the type
- * is kept so a panel that is NOT one has to say so and gets no roving arrow
- * keys from `useMenuFocus` (#1552 review M1: a trigger once announced `menu`
- * while opening a `group`).
- */
-type PopupRole = 'menu' | 'group';
+/** A touch tablet's one menu of panes, loaded with the press that opens it. */
+export const loadFoldedRegionMenu = () =>
+  import('./FoldedRegionMenu').then((module) => ({
+    default: module.FoldedRegionMenu,
+  }));
 
 /**
  * How a region's edge is drawn inside the frame — the three states a toggle
@@ -91,6 +80,8 @@ function RegionGlyph({
   return (
     <svg aria-hidden="true" viewBox="0 0 20 16">
       <rect x="1" y="1" width="18" height="14" rx="2" />
+      {/* The edge is always drawn, so an empty right panel and an empty
+          bottom panel never share one glyph. How solid it is says the rest. */}
       <rect
         {...edge}
         rx="1"
@@ -120,107 +111,8 @@ function RegionShortcut({
     [...shortcut.modifiers],
     `Toggle ${surface.title} region`,
     onToggle,
-    true,
-    0,
-    DOCK_WHEN,
   );
   return null;
-}
-
-interface ToolbarMenuRow {
-  key: string;
-  label: string;
-  /** `RegisteredSurface.icon`, for the row's 16px glyph slot. */
-  icon: string;
-  /**
-   * Present for a Show/Hide toggle; ABSENT for a one-shot command — the
-   * "Move <title> to the dock" row a surface occupying `main` gets (#1523),
-   * which has no checked state to claim.
-   */
-  checked?: boolean;
-  onSelect: () => void;
-}
-
-function ToolbarMenuSurface({
-  ariaLabel,
-  dismissLabel,
-  anchorRight,
-  className,
-  role,
-  onClose,
-  children,
-}: {
-  ariaLabel: string;
-  dismissLabel: string;
-  anchorRight: number;
-  className?: string;
-  /**
-   * Never absent — the panel has an `aria-label`, and a labelled element with
-   * no role is not reachable by role from a test or an assistive technology's
-   * rotor. The trigger's `aria-haspopup` says the same thing.
-   */
-  role: PopupRole;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <AnchoredMenu
-      className={`menu-surface app-toolbar__overflow-menu app-toolbar__region-menu ${className ?? ''}`.trim()}
-      role={role}
-      label={ariaLabel}
-      backdropLabel={dismissLabel}
-      layer="--layer-toolbar-menu"
-      style={{ right: `${anchorRight}px` }}
-      onClose={onClose}
-    >
-      {children}
-    </AnchoredMenu>
-  );
-}
-
-/**
- * The folded device's flat list — one row per dock surface.
- *
- * Two row shapes, and the difference is #1523's: a surface in a dock region
- * gets a Show/Hide TOGGLE, while one occupying `main` gets a one-shot "Move
- * <title> to the dock" command, because a dock toggle can neither show it where
- * it already is nor hide the always-visible primary area. The role follows the
- * shape — `menuitemcheckbox` only where there is a checked state to report — so
- * the row never announces a state it does not have.
- */
-function FoldedRegionMenu({
-  items,
-  onClose,
-}: {
-  items: readonly ToolbarMenuRow[];
-  onClose: () => void;
-}) {
-  return (
-    <>
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className="menu-row"
-          {...(item.checked === undefined
-            ? { role: 'menuitem' as const }
-            : {
-                role: 'menuitemcheckbox' as const,
-                'aria-checked': item.checked,
-              })}
-          onClick={() => {
-            item.onSelect();
-            onClose();
-          }}
-        >
-          <span className="menu-row__glyph" aria-hidden="true">
-            <SurfaceGlyph icon={item.icon} />
-          </span>
-          {item.label}
-        </button>
-      ))}
-    </>
-  );
 }
 
 /**
@@ -255,16 +147,22 @@ function FoldedRegionMenu({
  */
 function RegionToggleButton({
   toggle,
+  needsYou,
+  working,
   onOpenChooser,
 }: {
   toggle: RegionToggle;
+  /** Something inside is waiting for the person. */
+  needsYou?: boolean;
+  /** Chats working in it, where the closed panel has no bar to say so. */
+  working?: number | false;
   onOpenChooser: (trigger: HTMLElement) => void;
 }) {
   const label = `${toggle.label} region`;
   const holds = toggle.paneTitles.length > 0;
   // The act the press performs, then what the region is. An EMPTY region
   // takes the same verb — since #2153 showing one is a thing that happens,
-  // and since #2154 what it shows is the chooser — with "(empty)" where the
+  // and since #2154 what it shows is the chooser — with "empty" where the
   // pane list would be, so no state of this control names an act it does not
   // perform.
   //
@@ -274,12 +172,25 @@ function RegionToggleButton({
   // is a weak channel and this is not the panel's only route — the region's
   // own body and its "+" carry the same rows — but an undiscoverable gesture
   // named nowhere is worse than one named here.
-  const title = `${toggle.visible ? 'Hide' : 'Show'} ${label}${
-    holds ? `: ${toggle.paneTitles.join(', ')}` : ' (empty)'
+  const act = `${toggle.visible ? 'Hide' : 'Show'} ${toggle.label.toLowerCase()} panel${
+    holds ? `: ${toggle.paneTitles.join(', ')}` : ', empty'
+  }`;
+  const title = `${withShortcutHint(
+    act,
+    `panel.toggle${toggle.label}`,
+    useShortcutDisplayLookup(),
+  )}${needsYou ? '\nNeeds you' : ''}${
+    working ? `\n${chatsWorking(working)}` : ''
   }\nHold or right-click to choose what goes here`;
+  // A press takes the keyboard before the click arrives, so where it was is
+  // read as the press begins. From the keyboard itself there is no press.
+  const pressedFromPanel = useRef(false);
   const gesture = useLongPress({
     onLongPress: onOpenChooser,
-    onClick: toggle.onToggle,
+    onClick: () => {
+      toggle.onToggle(pressedFromPanel.current);
+      pressedFromPanel.current = false;
+    },
   });
   return (
     <button
@@ -290,12 +201,23 @@ function RegionToggleButton({
       aria-label={label}
       title={title}
       aria-pressed={toggle.visible}
+      onPointerDownCapture={() => {
+        pressedFromPanel.current = panelHasFocus(toggle.region);
+      }}
       {...gesture}
     >
       <RegionGlyph
         region={toggle.region}
         fill={toggle.visible ? 'filled' : holds ? 'faint' : 'none'}
       />
+      {needsYou && (
+        <span className="app-toolbar__region-mark" aria-hidden="true" />
+      )}
+      {!needsYou && !!working && (
+        <span className="app-toolbar__region-working">
+          <LiveStatusGlyph kind="working" />
+        </span>
+      )}
     </button>
   );
 }
@@ -323,6 +245,9 @@ function ConnectedRegionToolbarControls() {
     anchor: { right: number; top: number; bottom: number };
   } | null>(null);
   const closeChooser = useCallback(() => setChooser(null), []);
+  const chat = usePanelChat();
+  const notice = usePanelNotice();
+  const withoutBar = useDeviceSettings().closedPanelBar === false;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the layout owners are this effect's trigger, not values it reads — it exists to fire when they change.
   useEffect(() => {
     // Close whenever the branch that OWNS the panel changes, not only when the
@@ -349,7 +274,7 @@ function ConnectedRegionToolbarControls() {
   // toggle: the dock does not hold Chat on this route (`RegionShells`
   // suspends it). It goes to the centre's Chat page and focuses its composer
   // instead, and leaves every region as it was.
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = usePageOwnsChat();
   const shortcuts = surfaceList.flatMap((surface) =>
     surface.shortcut ? (
       <RegionShortcut
@@ -357,14 +282,15 @@ function ConnectedRegionToolbarControls() {
         surface={surface}
         shortcut={surface.shortcut}
         onToggle={() => {
-          if (centerOwnsChat && surface.id === 'chat') {
-            // Never the dock's toggle here, even in the moment before the
-            // workbench mounts to answer: toggling would persist a visible
-            // Chat region that renders nothing on this route.
-            requestCenterChatPage();
-            return;
-          }
-          toggleSurface(surface);
+          const chat = surface.id === 'chat';
+          const hadFocus =
+            document.activeElement?.closest('#chat-dock') != null;
+          // Never the dock's toggle where the page owns Chat, even in the
+          // moment before the workbench mounts to answer: toggling would
+          // persist a visible Chat region that renders nothing on this route.
+          if (centerOwnsChat && chat) requestCenterChatPage();
+          else toggleSurface(surface);
+          if (chat) focusPage(centerOwnsChat ? undefined : hadFocus);
         }}
       />
     ) : (
@@ -380,7 +306,9 @@ function ConnectedRegionToolbarControls() {
   // An empty fieldset is not good enough — it still costs its own box and its
   // legend — so nothing is rendered here but the chords, which are `null`
   // elements. `commandsInOverflowMenu`, not `bottomOnly`: see the hook.
-  if (commandsInOverflowMenu) return <>{shortcuts}</>;
+  // Nor is a button that would open an empty menu (Chats on a touch tablet).
+  if (commandsInOverflowMenu || (bottomOnly && !menuItems.length))
+    return <>{shortcuts}</>;
 
   // A bottom-only device (a coarse pointer, or a viewport at or under 768px)
   // has ONE dock, so a toggle per region would be one toggle, and what it
@@ -407,15 +335,16 @@ function ConnectedRegionToolbarControls() {
           <RegionGlyph region="bottom" fill="none" />
         </button>
         {foldedMenuOpen ? (
-          <ToolbarMenuSurface
-            ariaLabel="Region surfaces"
-            dismissLabel="Close regions menu"
-            anchorRight={menuAnchorRight}
-            role="menu"
-            onClose={closeMenu}
-          >
-            <FoldedRegionMenu items={menuItems} onClose={closeMenu} />
-          </ToolbarMenuSurface>
+          <LazyBoundary
+            load={loadFoldedRegionMenu}
+            shareAcrossMounts
+            pending={null}
+            componentProps={{
+              items: menuItems,
+              anchorRight: menuAnchorRight,
+              onClose: closeMenu,
+            }}
+          />
         ) : null}
       </fieldset>
     );
@@ -434,19 +363,28 @@ function ConnectedRegionToolbarControls() {
     <fieldset className="app-toolbar__regions">
       <legend>Regions</legend>
       {shortcuts}
-      {regionToggles.map((toggle) => (
-        <RegionToggleButton
-          key={toggle.region}
-          toggle={toggle}
-          onOpenChooser={(trigger) => {
-            const box = trigger.getBoundingClientRect();
-            setChooser({
-              region: toggle.region,
-              anchor: { right: box.right, top: box.top, bottom: box.bottom },
-            });
-          }}
-        />
-      ))}
+      {regionToggles.map((toggle) => {
+        // An open panel says it itself, on the tab and in the chat.
+        const says = !toggle.visible && chat.region === toggle.region;
+        return (
+          <RegionToggleButton
+            key={toggle.region}
+            toggle={toggle}
+            needsYou={says && chat.needsYou}
+            working={
+              says && toggle.region === 'bottom' && withoutBar && chat.working
+            }
+            onOpenChooser={(trigger) => {
+              const box = trigger.getBoundingClientRect();
+              setChooser({
+                region: toggle.region,
+                anchor: { right: box.right, top: box.top, bottom: box.bottom },
+              });
+            }}
+          />
+        );
+      })}
+      {notice}
       {chooser ? (
         // `pending={null}`: the chunk is small and the panel is the response
         // to a gesture the user just completed, so a skeleton hanging under

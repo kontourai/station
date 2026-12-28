@@ -21,7 +21,7 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -32,6 +32,7 @@ import {
 } from '../../contexts/RegionModelContext';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { useRegionChromeSlots } from '../RegionChromeSlots';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
@@ -88,6 +89,7 @@ function currentModel(): ReturnType<typeof useRegionModel> {
   return model;
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   Object.defineProperty(globalThis.navigator, 'locks', {

@@ -766,17 +766,26 @@
     },
     {
       "id": "chat-dock-position",
-      "label": "Dock position",
-      "help": "The dock reopens on this side of the screen when this device offers a choice.",
+      "label": "Chat panel position",
+      "help": "The chat panel reopens on this side of the window when this device offers a choice.",
       "scope": "device",
       "section": "chat",
       "route": "/settings?view=chat&highlight=chat-dock-position",
       "configKey": "dockSlotPlacement"
     },
     {
+      "id": "closed-panel-bar",
+      "label": "Show a bar for the closed bottom panel",
+      "help": "A closed bottom panel keeps its tabs in a bar on this device.",
+      "scope": "device",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=closed-panel-bar",
+      "configKey": "closedPanelBar"
+    },
+    {
       "id": "chat-dock-auto-hide",
-      "label": "Auto-hide chat dock",
-      "help": "An idle, open chat dock collapses to its bar after five seconds in your interface.",
+      "label": "Auto-hide the chat panel",
+      "help": "An idle, open chat panel closes after five seconds in your interface.",
       "scope": "account",
       "section": "chat",
       "route": "/settings?view=chat&highlight=chat-dock-auto-hide",

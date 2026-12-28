@@ -289,8 +289,11 @@ maximized, however it was maximized: the level, or on a computer the exact
 height it was dragged to. Restore never closes the dock; hiding it is the
 chevron's job, so a dock maximized from its bar restores open. The chevron
 points the way the dock will move: toward its edge while open, back out while
-collapsed. A navigation restore is separate: it returns a maximized dock to its
-docked size and leaves it open.
+collapsed. On a desktop with **Chat workspace** on there is no chevron: the top
+bar's toggles show and hide a panel
+([panel header](../design/placement.md#the-panel-header-on-a-desktop)).
+A navigation restore is separate: it returns a maximized dock to its docked
+size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
@@ -611,10 +614,12 @@ chat, **Chats** in Chat actions opens the same list. The phone dock centers
 behind the list, and aligns it left as the dock opens.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
-On a computer the closed bottom dock is one button in the page's corner
-([RegionChromeBar](../../src-ui/src/workspace-panes/RegionChromeBar.tsx)). It says
-what needs you and what is working, "Chats" when neither is, or the name of the
-pane it holds. It takes no row: the page keeps `--closed-dock-size` free at its end,
+With Chat workspace on, a computer's closed bottom panel keeps its tab bar by
+default. **Hide this bar** leaves a corner button, also used with Chat workspace
+off ([RegionChromeBar](../../src-ui/src/workspace-panes/RegionChromeBar.tsx)).
+Chats shows one mark for the highest priority among chats that need you, working
+chats and unread replies, in that order. The corner button takes no row.
+The page keeps `--closed-dock-size` free at its end,
 so whatever is under the button scrolls clear of it, and a page that fills its
 height ends above it. Above a page's Save bar it moves up. Drag it up, or press it,
 to open the dock.

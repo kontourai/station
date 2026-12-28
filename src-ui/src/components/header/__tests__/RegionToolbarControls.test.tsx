@@ -59,6 +59,7 @@ const harness = vi.hoisted(() => ({
   // The `⋯` overflow button only exists under the mobile media query, so a
   // coarse device is not automatically one whose commands can move there.
   isMobile: false,
+  closedPanelBar: true,
   /** The dock's project read, in flight for one test (#2155 review M3). */
   projectPending: false,
   shortcuts: new Map<
@@ -113,7 +114,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
-  useDeviceSettings: () => ({ chatDockProjectSlug: null }),
+  useDeviceSettings: () => ({
+    chatDockProjectSlug: null,
+    closedPanelBar: harness.closedPanelBar,
+  }),
 }));
 
 vi.mock('../../../contexts/ProjectsContext', () => ({
@@ -149,6 +153,8 @@ vi.mock('../../../hooks/useIsMobile', async (importOriginal) => ({
 }));
 
 vi.mock('../../../hooks/useKeyboardShortcut', () => ({
+  useShortcutDisplayLookup: () => (id: string) =>
+    id === 'panel.toggleRight' ? '⌘⌥B' : '',
   useKeyboardShortcut: (
     id: string,
     key: string,
@@ -164,9 +170,12 @@ import {
   LayoutChatPlacementContext,
   subscribeCenterChatPageRequests,
 } from '../../../app-shell/chat-placement';
+import { reportPanelChat } from '../../../regions/panel-marks';
 import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
 import { ArrowDownGlyph } from '../../icons/Glyph';
+import { announcePanelBarHidden } from '../PanelBarNotice';
 import { RegionToolbarControls } from '../RegionToolbarControls';
+import { warmFoldedRegionMenu } from './warmFoldedRegionMenu';
 
 /** The fine pointer's three region toggles (#2143), by region label. */
 function regionToggle(label: 'Left' | 'Bottom' | 'Right') {
@@ -268,6 +277,7 @@ function chooserPanel(label: 'Left' | 'Bottom' | 'Right') {
   return screen.getByRole('menu', { name: `Add to ${label} region` });
 }
 
+beforeAll(warmFoldedRegionMenu, 90_000);
 describe('RegionToolbarControls', () => {
   beforeEach(() => {
     Object.assign(harness.regions.main, {
@@ -399,6 +409,23 @@ describe('RegionToolbarControls', () => {
     expect(harness.showSurface).not.toHaveBeenCalled();
   });
 
+  test('where the page shows Chat, a touch tablet has no menu to open and the buttons do not name Chat', () => {
+    const show = () =>
+      render(
+        <LayoutChatPlacementContext.Provider value="viewport">
+          <RegionToolbarControls />
+        </LayoutChatPlacementContext.Provider>,
+      );
+    const { unmount } = show();
+    expect(regionToggle('Bottom').title).not.toContain('Chat');
+    unmount();
+    harness.bottomOnly = true;
+    harness.isMobile = false;
+    show();
+    expect(screen.queryByRole('button', { name: 'Regions' })).toBeNull();
+    expect(harness.shortcuts.has('dock.toggle')).toBe(true);
+  });
+
   /**
    * #2143: one control per dock region, each a TOGGLE whose pressed state is
    * the region's visibility from the model. #1536 F folded five unlabeled
@@ -418,7 +445,7 @@ describe('RegionToolbarControls', () => {
     // #2155 that is `'false'`, not `null`: it is a toggle too, and pressing
     // it opens its region on the chooser. Left is an advanced placement with
     // no default toggle while it is empty and hidden.
-    expect(toggleState('Bottom')).toBe('Hide Bottom region: Chat');
+    expect(toggleState('Bottom')).toBe('Hide bottom panel: Chat');
     // No visible word: the glyph is the region's own edge, and the name is
     // the tooltip's and the accessible name's.
     expect(
@@ -450,7 +477,7 @@ describe('RegionToolbarControls', () => {
       ['Bottom region', 'true'],
       ['Right region', 'false'],
     ]);
-    expect(toggleState('Left')).toBe('Show Left region: Agents');
+    expect(toggleState('Left')).toBe('Show left panel: Agents');
 
     Object.assign(harness.regions.left, {
       visible: true,
@@ -506,14 +533,14 @@ describe('RegionToolbarControls', () => {
    */
   test('a VISIBLE empty region reads as on, and its tooltip names the act and the emptiness', () => {
     const { rerender } = render(<RegionToolbarControls />);
-    expect(toggleState('Right')).toBe('Show Right region (empty)');
+    expect(toggleState('Right')).toBe('Show right panel, empty (⌘⌥B)');
     expect(regionToggle('Right').classList.contains('is-pressed')).toBe(false);
     // Hidden AND empty is the default state, not the holding one.
     expect(regionToggle('Right').classList.contains('is-holding')).toBe(false);
 
     harness.regions.right.visible = true;
     rerender(<RegionToolbarControls />);
-    expect(toggleState('Right')).toBe('Hide Right region (empty)');
+    expect(toggleState('Right')).toBe('Hide right panel, empty (⌘⌥B)');
     expect(regionToggle('Right').classList.contains('is-pressed')).toBe(true);
     expect(regionToggle('Right').getAttribute('aria-pressed')).toBe('true');
     harness.regions.right.visible = false;
@@ -533,7 +560,7 @@ describe('RegionToolbarControls', () => {
     harness.regions.bottom.visible = false;
     rerender(<RegionToolbarControls />);
     expect(regionToggle('Bottom').getAttribute('aria-pressed')).toBe('false');
-    expect(toggleState('Bottom')).toBe('Show Bottom region: Chat');
+    expect(toggleState('Bottom')).toBe('Show bottom panel: Chat');
     fireEvent.click(regionToggle('Bottom'));
     expect(harness.setRegion).toHaveBeenLastCalledWith('bottom', {
       visible: true,
@@ -574,8 +601,10 @@ describe('RegionToolbarControls', () => {
     ]);
     const right = regionToggle('Right');
     const bottom = regionToggle('Bottom');
-    expect(right.title.split('\n')[0]).toBe('Show Right region: Agents, Chat');
-    expect(bottom.title.split('\n')[0]).toBe('Show Bottom region (empty)');
+    expect(right.title.split('\n')[0]).toBe(
+      'Show right panel: Agents, Chat (⌘⌥B)',
+    );
+    expect(bottom.title.split('\n')[0]).toBe('Show bottom panel, empty');
     // Same `aria-pressed`, different state: the class and the glyph carry
     // what "hidden" alone cannot say.
     expect(right.classList.contains('is-holding')).toBe(true);
@@ -1051,7 +1080,7 @@ describe('RegionToolbarControls', () => {
     expect(right.getAttribute('aria-disabled')).toBeNull();
     expect(right.hasAttribute('disabled')).toBe(false);
     expect(right.getAttribute('aria-pressed')).toBe('false');
-    expect(toggleState('Right')).toBe('Show Right region (empty)');
+    expect(toggleState('Right')).toBe('Show right panel, empty (⌘⌥B)');
     fireEvent.click(right);
     expect(harness.setRegion).toHaveBeenCalledWith('right', {
       visible: true,
@@ -1532,6 +1561,72 @@ describe('RegionToolbarControls', () => {
     expect(screen.queryByRole('menu')).not.toBeNull();
     fireEvent.click(backdrop);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('the bottom button of a closed panel without a bar', () => {
+  const button = () => screen.getByRole('button', { name: 'Bottom region' });
+  const mark = () => button().querySelector('.app-toolbar__region-mark');
+  const turning = () =>
+    button().querySelector('.app-toolbar__region-working') !== null;
+
+  beforeEach(() => {
+    harness.bottomOnly = false;
+    harness.isMobile = false;
+    harness.regions.bottom.visible = false;
+    harness.closedPanelBar = false;
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: true, working: 2 }),
+    );
+  });
+  afterEach(() => {
+    harness.regions.bottom.visible = true;
+    harness.closedPanelBar = true;
+    act(() => reportPanelChat(null));
+  });
+
+  test('says how many chats work and that one needs the person', () => {
+    render(<RegionToolbarControls />);
+    // The tooltip keeps both facts, but attention takes priority.
+    expect(turning()).toBe(false);
+    // The one number on a screen is the bell's.
+    expect(button().textContent).toBe('');
+    expect(mark()?.textContent).toBe('');
+    expect(button().title).toContain('Needs you');
+    expect(button().title).toContain('2 chats are working');
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: false, working: 1 }),
+    );
+    expect(mark()).toBeNull();
+    expect(turning()).toBe(true);
+    expect(button().title).toContain('1 chat is working');
+    act(() =>
+      reportPanelChat({ region: 'bottom', needsYou: false, working: 0 }),
+    );
+    expect(turning()).toBe(false);
+  });
+
+  test('leaves the working mark to the bar while there is one, and all of it to an open panel', () => {
+    harness.closedPanelBar = true;
+    const { rerender } = render(<RegionToolbarControls />);
+    expect(mark()).toBeTruthy();
+    expect(turning()).toBe(false);
+    harness.closedPanelBar = false;
+    harness.regions.bottom.visible = true;
+    rerender(<RegionToolbarControls />);
+    expect(mark()).toBeNull();
+    expect(turning()).toBe(false);
+    expect(button().title).not.toContain('Needs you');
+  });
+
+  test('says once where the panel opens, when its bar was hidden from its menu', async () => {
+    render(<RegionToolbarControls />);
+    expect(screen.queryByText(/The bottom panel opens here/)).toBeNull();
+    act(() => announcePanelBarHidden());
+    expect(await screen.findByText('The bottom panel opens here')).toBeTruthy();
+    // It covers part of the page, so any press takes it away.
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByText('The bottom panel opens here')).toBeNull();
   });
 });
 

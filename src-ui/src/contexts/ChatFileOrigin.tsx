@@ -4,6 +4,7 @@ import { usePaneRelations } from './PaneRelationsContext';
 /** Kept in this window only. A pull request needs a return but has no file. */
 export interface ChatFileOrigin {
   surfaceId: string;
+  openerLabel?: string;
   stationId: string;
   selection?: string | null;
   projectFor(state: WorkspaceFilePreviewPaneState): string | null;

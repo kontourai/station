@@ -224,6 +224,7 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'sttProvider',
         'ttsProvider',
         'chatDockAutoHide',
+        'closedPanelBar',
         'chatDockHeight',
         'chatDockWidth',
         'chatInboxWidth',
@@ -333,6 +334,8 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     expect(byKey.get('sttProvider')).toBe('');
     expect(byKey.get('ttsProvider')).toBe('');
     expect(byKey.get('chatDockAutoHide')).toBe(false);
+    // A closed bottom panel keeps its bar until somebody takes it away.
+    expect(byKey.get('closedPanelBar')).toBe(true);
     expect(byKey.get('chatDockHeight')).toBe(320);
     expect(byKey.get('chatDockWidth')).toBe(400);
     expect(byKey.get('diffStyle')).toBe('unified');

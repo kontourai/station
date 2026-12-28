@@ -26,6 +26,15 @@
   flex: none;
 }
 
+/* A page's heading has this height and line, and so has the panel beside it.
+   Coding's tool heads have their own, and the chat between them has theirs. */
+.chat-workspace-pane--fullscreen:not(.coding-workbench *)
+  .chat-workspace-header:not([data-mobile]) {
+  box-sizing: border-box;
+  min-block-size: 48px;
+  border-bottom: 1px solid var(--k-line-strong);
+}
+
 .chat-workspace-header[data-mobile] {
   flex: none;
   /* The dock bar's own height on a phone, spent the way that bar spends it

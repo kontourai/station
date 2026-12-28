@@ -157,6 +157,16 @@ export interface RegionPaneContext {
    * host claimed to have derived (#2049).
    */
   projectSlug: string | null;
+  /** A tab that stays in its own Project while the rest follow the chat. */
+  held?: ReadonlyMap<string, { projectId: string; projectSlug: string }>;
+}
+
+/** The Project one tab binds. */
+export function tabContext(
+  context: RegionPaneContext,
+  surfaceId: string,
+): RegionPaneContext {
+  return context.held?.get(surfaceId) ?? context;
 }
 
 export interface RegionSurfacePane {
@@ -619,6 +629,15 @@ export function regionSurfacePane(
   return undefined;
 }
 
+/** A closed Browser keeps no typed address. Only closing one loads this. */
+export function forgetTypedAddress(surfaceId: string): void {
+  if (!BROWSER_PREVIEW_PANE_ID.test(surfaceId)) return;
+  void import('../workspace-panes/browser-pane/keptAddress').then(
+    ({ forgetKeptAddresses }) => forgetKeptAddresses(surfaceId),
+    () => undefined,
+  );
+}
+
 /**
  * Forget the per-device state an instance-keyed pane rendered from, when the
  * user removes it (#90 D9: a pane that cannot render here, removed with
@@ -631,6 +650,7 @@ export function forgetRegionPaneState(surfaceId: string): void {
     forgetVisualReplyPlacement(surfaceId);
     return;
   }
+  forgetTypedAddress(surfaceId);
   const storage = filePreviewStorage();
   if (!storage) return;
   try {

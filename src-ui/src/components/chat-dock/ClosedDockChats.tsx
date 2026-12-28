@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { reportPanelChat } from '../../regions/panel-marks';
 import { InRegionChrome } from '../../workspace-panes/InRegionChrome';
 import { ClosedChatsFacts } from './ClosedChatsSummary';
 
@@ -10,6 +12,11 @@ export function ClosedDockChats(props: {
   working: number;
   unread: number;
 }) {
+  const { needsYou, working } = props;
+  useLayoutEffect(() => {
+    reportPanelChat({ region: 'bottom', needsYou: needsYou > 0, working });
+    return () => reportPanelChat(null);
+  }, [needsYou, working]);
   return (
     <InRegionChrome slot="leading">
       <ClosedChatsFacts {...props} />

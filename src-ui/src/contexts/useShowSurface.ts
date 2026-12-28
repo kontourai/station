@@ -20,16 +20,10 @@ import {
  * so a provider-less path here would be dead code: `useRegionModel` throws
  * instead of silently degrading.
  *
- * Commanding the model is only half of it. `App.tsx` mounts `RegionShells`
- * only while `showAmbientChatDock` holds, so while a Chat workspace layout is
- * the current view NO region shell is mounted and a `showSurface` call mutates
- * state nothing renders — the click does nothing at all. This hook had a
- * navigation fallback once, guarded on "there is no `RegionModelProvider`",
- * which could never fire; the fallback was right and its condition was wrong.
- * The condition that actually occurs is "no region surface host is
- * registered", and the remedy is the canonical deep link: it leaves the chat
- * layout for `/`, where the provider's adoption effect reveals the surface and
- * delivers the intent (`RegionModelContext-deep-link.test.tsx`).
+ * RegionShells registers what the current page can show. A host limited to
+ * explicit pane requests, such as the phone layer over Chat, cannot handle
+ * a general reveal. Use the surface deep link there and when no host is
+ * mounted. The destination adopts the intent, including its focus target.
  */
 export function useShowSurface(): (
   surfaceId: string,
@@ -43,7 +37,10 @@ export function useShowSurface(): (
 ) => void {
   const { canRenderRegionSurfaces, showSurface, deliverSurfaceIntent } =
     useRegionModel();
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const placement = useLayoutChatPlacement();
+  const centerOwnsChat = placement === 'center';
+  // A Chat layout is one chat, full page: a chat shown over it leaves for `/`.
+  const viewportOwnsChat = placement === 'viewport';
   return useCallback(
     (
       surfaceId: string,
@@ -62,7 +59,10 @@ export function useShowSurface(): (
         if (intent) deliverSurfaceIntent(surfaceId, intent);
         return;
       }
-      if (canRenderRegionSurfaces) {
+      if (
+        canRenderRegionSurfaces &&
+        !(surfaceId === 'chat' && viewportOwnsChat)
+      ) {
         showSurface(surfaceId, intent, options);
         return;
       }
@@ -83,6 +83,7 @@ export function useShowSurface(): (
       centerOwnsChat,
       deliverSurfaceIntent,
       showSurface,
+      viewportOwnsChat,
     ],
   );
 }

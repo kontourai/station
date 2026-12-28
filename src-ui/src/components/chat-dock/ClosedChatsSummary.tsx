@@ -23,18 +23,22 @@ export function ClosedChatsSummary(props: ChatFacts) {
 }
 
 /** The closed dock's own words. A reader hears all that the mark sums up. */
-export function ClosedChatsFacts(props: ChatFacts) {
+export function closedChatsLabel(props: ChatFacts) {
   const { needsYou = 0, working = 0, unread = 0 } = props;
   const said = [
     needsYou > 0 && `${needsYou} need${needsYou === 1 ? 's' : ''} you`,
     working > 0 && `${working} working`,
     unread > 0 && `${unread} unread`,
   ].filter(Boolean);
+  return ['Chats', ...said].join(', ');
+}
+
+export function ClosedChatsFacts(props: ChatFacts) {
   return (
     <span className="closed-chats">
       <MessageGlyph />
       <span aria-hidden="true">Chats</span>
-      <span className="sr-only">{['Chats', ...said].join(', ')}</span>
+      <span className="sr-only">{closedChatsLabel(props)}</span>
       <ChatsMark mark={chatsMark(props)} />
     </span>
   );

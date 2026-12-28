@@ -24,7 +24,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect, useState } from 'react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { DockShell } from '../../components/chat-dock/DockShell';
 import OverflowMenu from '../../components/header/OverflowMenu';
@@ -44,6 +52,7 @@ import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { DOCK_REGION_IDS, foldedDockRegion } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { RegionPaneHost } from '../RegionPaneHost';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../components/chat-dock/ChatDock', () => ({
   // The model-less mount; never taken under `RegionModelProvider`.
@@ -182,6 +191,7 @@ function installMobileMatchMedia() {
   });
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   installMobileMatchMedia();
   Object.defineProperty(globalThis.navigator, 'locks', {

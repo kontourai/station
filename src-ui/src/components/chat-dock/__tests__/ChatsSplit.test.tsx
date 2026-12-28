@@ -8,8 +8,12 @@ import {
   within,
 } from '@testing-library/react';
 import { useState } from 'react';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { renderChatList as render } from '../../../__tests__/helpers/chat-list-providers';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
@@ -18,6 +22,8 @@ import { ChatsSplit } from '../ChatsSplit';
 vi.mock('../../../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
 }));
+
+beforeEach(() => localStorage.clear());
 
 const NOW = Date.parse('2026-12-09T18:00:00Z');
 const items: HomeWorkItem[] = (
@@ -128,4 +134,45 @@ test('the keys follow the person’s own, and the foot shows only that of its bu
   } finally {
     act(() => deviceSettingsStore.set('shortcutOverrides', previous));
   }
+});
+
+test('beside panels in a small window the list gives way, and leaves again once a chat is picked', () => {
+  const at = (workspaceWidth: number) => (
+    <ChatWorkspacePreviewContext.Provider
+      value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, workspaceWidth }}
+    >
+      <Workspace />
+    </ChatWorkspacePreviewContext.Provider>
+  );
+  const { rerender } = render(at(1000));
+  const toggle = () =>
+    screen.getByRole('button', { name: /(Show|Hide) chats/ });
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  rerender(at(480));
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(screen.getByText('Idle chat'));
+  expect(screen.getByRole('article', { name: 'Open chat' }).textContent).toBe(
+    'Idle chat',
+  );
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  rerender(at(1000));
+  expect(toggle().getAttribute('aria-expanded')).toBe('true');
+});
+
+test('a hidden list stays hidden when the page loads again, until it is shown', () => {
+  const list = () => document.querySelector<HTMLElement>('.chats-split__list');
+  const press = (name: RegExp) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  const first = render(<Workspace />);
+  press(/Hide chats/);
+  expect(list()?.hidden).toBe(true);
+  first.unmount();
+  const second = render(<Workspace />);
+  expect(list()?.hidden).toBe(true);
+  press(/Show chats/);
+  second.unmount();
+  render(<Workspace />);
+  expect(list()?.hidden).toBe(false);
 });

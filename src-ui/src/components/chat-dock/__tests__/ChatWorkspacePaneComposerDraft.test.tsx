@@ -69,6 +69,7 @@ import {
   type ProjectChatComposerDraft,
   requestProjectChat,
 } from '../../../lib/projectChatEvents';
+import { setPageChat } from '../../../workspace-panes/page-chat';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
 import { registerDialogHistory } from '../../dialog-history';
 import { displayableProjectIcon } from '../../icons/ProjectIcon';
@@ -515,6 +516,7 @@ afterEach(async () => {
   activeChatsStore.removeChat('chat-a');
   activeChatsStore.removeChat('chat-b');
   activeChatsStore.removeChat('late-saved-tab');
+  activeChatsStore.removeChat('background-chat');
   openConversationAction.mockReset().mockResolvedValue(null);
   sideChats.enabled = false;
   sessionGoals.enabled = false;
@@ -755,29 +757,7 @@ test('a fullscreen pane bound to another Project leaves the draft alone', async 
 
 test('the dock passes a background-only session into its mobile work badge', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      id: 'background-chat',
-      agentSlug: 'assistant',
-      agentName: 'Assistant',
-      title: 'Background research',
-      projectSlug: 'pulse',
-      status: 'idle',
-      source: 'manual',
-      input: '',
-      attachments: [],
-      queuedMessages: [],
-      inputHistory: [],
-      messages: [],
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-      conversationActivity: {
-        conversationId: 'background-chat',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('background-chat');
   renderPane('pulse');
   expect(
     (await screen.findByTestId('mobile-dock-work-badge')).textContent,
@@ -790,16 +770,7 @@ test('the dock passes a background-only session into its mobile work badge', asy
 
 test('the dock tells its phone bar when the working chat is the one on screen', async () => {
   dockProbe.mobile = true;
-  dockProbe.sessions = [
-    {
-      ...chatSession('chat-a'),
-      conversationActivity: {
-        conversationId: 'chat-a',
-        asOfSequence: 4,
-        runningChildWork: { count: 1, producers: ['engine-subagent'] },
-      },
-    },
-  ];
+  openChatWithBackgroundWork('chat-a');
   navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
   renderDockedPane();
   await waitFor(() =>
@@ -822,6 +793,27 @@ test('the dock hands its phone bar the Agent and model line, not the connection 
     ),
   );
 });
+
+/** An open chat whose turn is over while a helper it started still works. */
+function openChatWithBackgroundWork(id: string) {
+  const conversationActivity = {
+    conversationId: id,
+    asOfSequence: 4,
+    runningChildWork: { count: 1, producers: ['engine-subagent'] },
+  };
+  dockProbe.sessions = [{ ...chatSession(id), conversationActivity }];
+  // The bar counts what the chat list counts, and the list reads the store.
+  activeChatsStore.initChat(id, {
+    agentSlug: 'assistant',
+    agentName: 'Assistant',
+    title: 'Background research',
+    projectSlug: 'pulse',
+  } as Parameters<typeof activeChatsStore.initChat>[1]);
+  activeChatsStore.updateChat(id, {
+    conversationId: id,
+    conversationActivity,
+  } as Parameters<typeof activeChatsStore.updateChat>[1]);
+}
 
 function chatSession(id: string): Record<string, any> {
   return {
@@ -966,6 +958,15 @@ test('a dock bound to another Project refuses Open terminal and names that Proje
   );
 });
 
+test('a chat that is the page offers its own Project’s Terminal, whatever the dock was on', async () => {
+  openForeignChatInPulseBoundDock();
+  act(() => setPageChat({ id: 'chat-a', projectSlug: 'other' }));
+  const open = await screen.findByRole('button', { name: 'Open terminal' });
+  expect((open as HTMLButtonElement).disabled).toBe(false);
+  act(() => setPageChat(null));
+  expect((open as HTMLButtonElement).disabled).toBe(true);
+});
+
 test('a changed future Project binding preserves the active chat and supplies the next draft', async () => {
   openForeignChatInPulseBoundDock();
   await act(async () => {});
@@ -1070,6 +1071,58 @@ test('the open pane records the chat on screen as viewed (#4266)', async () => {
   await screen.findByTestId('active-chat-body');
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
 });
+
+test.each([
+  { where: 'page', stays: 'chat' },
+  { where: 'dock', stays: 'list' },
+] as const)(
+  'a $where that gets narrow beside its list keeps the $stays',
+  async ({ where }) => {
+    dockProbe.chatWorkspace = true;
+    let width = 1000;
+    const measured = new Set<() => void>();
+    const observerBefore = globalThis.ResizeObserver;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {
+          measured.add(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {
+          measured.delete(this.callback);
+        }
+      },
+    );
+    const clientWidth = vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockImplementation(() => width);
+    try {
+      openChatA();
+      act(() => deviceSettingsStore.set('inboxOpen', true));
+      navigationStore.navigate('/', { chat: 'chat-a', dock: 'open' });
+      if (where === 'page') renderPane('pulse');
+      else renderDockedPane();
+      await screen.findByTestId('active-chat-body');
+      // A panel opened beside it.
+      width = 480;
+      act(() => {
+        for (const measure of [...measured]) measure();
+      });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(screen.queryByRole('region', { name: 'Chats' }) !== null).toBe(
+        where === 'dock',
+      );
+    } finally {
+      clientWidth.mockRestore();
+      vi.stubGlobal('ResizeObserver', observerBefore);
+      dockProbe.chatWorkspace = false;
+    }
+  },
+);
 
 test('a phone opens its dock at the inbox without adding a modal layer', async () => {
   dockProbe.mobile = true;

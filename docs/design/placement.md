@@ -552,7 +552,7 @@ map; anything not listed is a label.
 | declaration | vocabulary | readers |
 |---|---|---|
 | `REGION_SURFACE_REGISTRY` | surface ids | `RegionModelContext` (direct), `ActivityRegionShell` (direct, for `main`'s frame title), `RegionShells` via `regionModel.surfaces` (a dock region mounts a host only for a registered occupant), the region toolbar and `useRegionSurfaceMenu` via `regionModel.surfaces`, `CommandPalette` via the destination registry's `regionSurface` field |
-| `REGION_SURFACE_PANES` (#2045; #2047) | surface id → the canonical `WorkspacePaneInstance` under the dock's context (`instance({ projectId })` — a coding pane is the dock project's and has no instance without one; Chat, Activity, Agents and Device ignore the context, Device because a device list is the Station host's fact rather than a Project's — #1969), plus `descriptorId` and the entry's constant `instanceId` | `RegionPaneHost`: the region's document is its panes' entries in tab order under the dock's project (an unsuppliable pane keeps its tab and renders "Choose a project for this dock"), and a persisted or opened pane is admitted only when `regionSurfaceOfPane` names a surface in the region's `panes` AND it binds the dock's project (an opened pane bound to another project is refused; a persisted one is re-bound by the catalog match); the empty region's chooser (`RegionEmptyChooser`, #2154) lists registry surfaces and enables a row only where the entry's `instance(context)` is non-null — no prefix family is a registry key, so an instance-keyed pane is never a row (`regionSurfaceOfDescriptor` is read by the inventory pin alone since the dock catalog was retired); `useOpenInRegion` folds an instance to its surface; `region-surface-panes.test.ts` pins the keys to the registry's dock-capable surfaces both ways and every entry's descriptor to what a dock can bind (`{ project, source, workspace }`, stated in that pin; see below). Since #2049 `RegionShells` decides "mount a host" from `resolveRegionSurface`, not from the registry alone — so what makes that sufficient is this pin PLUS `region-instance-panes.test.ts`, which pins the id-keyed resolver and this module's occurrence minter to admit exactly the same instance ids |
+| `REGION_SURFACE_PANES` (#2045; #2047) | surface id → the canonical `WorkspacePaneInstance` under the dock's context (`instance({ projectId })` — a coding pane is the dock project's and has no instance without one; Chat, Activity, Agents and Device ignore the context, Device because a device list is the Station host's fact rather than a Project's — #1969), plus `descriptorId` and the entry's constant `instanceId` | `RegionPaneHost`: the region's document is its panes' entries in tab order under the dock's project (an unsuppliable pane keeps its tab and lets the person choose a Project there, `PanelProject`), and a persisted or opened pane is admitted only when `regionSurfaceOfPane` names a surface in the region's `panes` AND it binds the dock's project (an opened pane bound to another project is refused; a persisted one is re-bound by the catalog match); the empty region's chooser (`RegionEmptyChooser`, #2154) lists registry surfaces and says "Needs a Project" on a row whose entry's `instance(context)` is null — no prefix family is a registry key, so an instance-keyed pane is never a row (`regionSurfaceOfDescriptor` is read by the inventory pin alone since the dock catalog was retired); `useOpenInRegion` folds an instance to its surface; `region-surface-panes.test.ts` pins the keys to the registry's dock-capable surfaces both ways and every entry's descriptor to what a dock can bind (`{ project, source, workspace }`, stated in that pin; see below). Since #2049 `RegionShells` decides "mount a host" from `resolveRegionSurface`, not from the registry alone — so what makes that sufficient is this pin PLUS `region-instance-panes.test.ts`, which pins the id-keyed resolver and this module's occurrence minter to admit exactly the same instance ids |
 | `RegisteredSurface.exposure` (#2047) | absent (`shell`) or `catalog` | `useRegionSurfaceMenu` (`surfaceList`: a catalog-only surface has no chord and no unplaced Show row; a placed one keeps its folded Show/Hide row, which reads `region.panes`) — a region's chooser (#2154) is a catalog-only surface's only offer, and since #2155 the toolbar offers nothing at all; `?surface=<id>` is a command and reveals either kind |
 | `INSTANCE_SURFACE_PREFIXES` / `resolveRegionSurface` (#2049; #2157 adds `board:` and `layout:`; #90 D9 adds `browser-preview:`, a Browser pane attached to one session; #3964 adds `plugin-pane:`, a plugin's related pane; Activity quick review adds `activity-review:`; the plugin terminal target adds `terminal-pane:`, one terminal session) | an id PREFIX (`pr:`, `file-preview:`, `browser-preview:`, `board:`, `layout:`, `plugin-pane:`, `activity-review:`, `terminal-pane:`) → a `RegisteredSurface`-shaped description: title, icon, the dock regions it may take, `exposure: 'catalog'`, and the `pane:builtin:…` descriptor id its occurrences carry (named as a STRING — this table is in the entry chunk and may import no pane contract). `activity-review:` names the shared docked-only `pane:builtin:activity-review` descriptor. Its nonce-keyed canonical instance has no Project binding; the reader owns separately validated saved target state and its Station fence. `plugin-pane:` carries none (`null`): which plugin descriptor an occurrence shows is its own per-occurrence record, admitted against the Project's catalog where it renders (`RegionPluginPane`). `terminal-pane:` names `pane:builtin:workspace-terminal`, bound to the Project of the session its stored record names ([terminal design](terminal.md#plugins)) | THE id-keyed lookup: `surfaceMayOccupy`, the record parser's `parseSurfaceEntry`, the provider's `openSurfaceInRegion` and `toggleSurface`, `RegionShells`' mount rule, `RegionPaneHost`'s tab titles and placeholder titles, `useDockShellChrome` (`surfaceTitle`, `surfaceShortcutId`, the landmark), `useRegionSurfaceMenu`'s folded rows, `DockShell`'s landmark; `RegionEmptyChooser` (#2154) lists `model.surfaces`, which holds none of them, so no route to the chooser — a region's "+", its empty body, or a hold on its toolbar toggle (#2155) — can offer them. `region-instance-panes.test.ts` pins each prefix to the minting half in `region-surface-panes.ts` (which also holds each family's renderer source, `INSTANCE_SURFACE_SOURCE_FILES`, kept out of the entry chunk because only that test reads it); `docked-capability-derivation.test.ts` pins each non-null `descriptorId` to a built-in descriptor that exists and declares `docked`. These surfaces are never registry keys — there is no blank occurrence to register — so `model.surfaces` (the SHELL's inventory: what the toolbar may offer, what a chord toggles) holds none of them |
 | `MarkdownLinkContext` (#2049) | the conversation a rendered message belongs to: its project slug and id, the dock project, project roots and session directory/thread, and the `setLayout` fallback for a project file | `ChatMarkdownAnchor`, `MarkdownImage`, `MarkdownParagraph` and `WorkspaceFileReply` (inside `MarkdownRenderer`'s lazy chunk) use the conversation binding for navigation and Project-authorized inline visuals. The absence of a provider is the default: a document view, a shared answer and a system event have no conversation, so their anchors stay plain anchors. Provided by `ChatDock` alone |
@@ -793,7 +793,8 @@ every pane of the region, which is a different thing). Alt+Left or Alt+Right
 on a tab moves it one place, and dragging it over a neighbour also updates
 `panes`. At either end, a key that would move the tab past the edge leaves
 it in place and prevents Back or Forward navigation.
-The placement grab moves the whole region (`moveRegionPanes`: every pane,
+The placement grab (not in the desktop header below, which moves one tab at a
+time from its menu) moves the whole region (`moveRegionPanes`: every pane,
 in order, with the selection). Close renders only with two or more tabs;
 the strip renders only with two or more panes (a one-pane region's bar is
 the pane's toolbar, which #1064 decided is worth more than the pane's own
@@ -808,8 +809,8 @@ one — a closed dock leaves it unplaced.
 
 The five decisions of the 2a plan, as taken (each reversible on its own):
 
-- **D1 — collapsed bar: header only.** (Since 2026-12-23 a computer's closed
-  bottom dock is one button in the corner; this describes the phone.) A collapsed region is the bar alone,
+- **D1 — collapsed bar on a phone.** For desktop behavior see
+  [the panel header](#the-panel-header-on-a-desktop). A collapsed region is the bar alone,
   at the unchanged `--chat-dock-header-height` (38/53px, or 45px on a short
   coarse-pointer viewport, which drops the bar's block padding); the strip hides
   with the body (it also shows during a drag from Collapsed, as Chat's
@@ -867,15 +868,14 @@ loads, the dock shows a skeleton for a pane that needs it. A selected pane
 that is already available can mount immediately. The host waits to reconcile
 an incomplete set of panes until the Project read settles.
 
-With no active Project, the pane keeps its tab and says “Choose a project for
-this dock”. Open a Project to supply the binding. If a saved preview belongs
+With no Project, the pane keeps its tab and lets the person choose one there. If a saved preview belongs
 to another Project or its state is missing, reopen it from its Project or
 chat. **Remove this pane** remains available even when there is only one
 pane. A renderer that fails to load also offers **Retry**.
 
 The "+" was not
 offered without a project (until #2154, whose chooser lists a projectless
-dock's coding rows disabled with the reason). The "+" lives in the region bar's actions
+dock's coding rows too). The "+" lives in the region bar's actions
 cluster beside maximize, outside the mobile layout, and renders for a one-pane region;
 its catalog as #2047 shipped it (`RegionPaneCatalog`, over `ProjectWorkspacePaneModal` — retired by #2154 for the registry-driven `RegionEmptyChooser`) listed the
 panes declaring `docked` for the dock project, a `docked` pane needing a
@@ -971,6 +971,88 @@ a forge file, a pull request with no dock to hold it) now opens a NEW TAB
 #2049's plan specified; the earlier note here that it replaced the Station
 tab described the first cut and is superseded. The MCP frame keeps its own
 `location.assign`.
+
+### The panel header on a desktop
+
+With **Chat workspace** on, a dock region in a desktop window has one row,
+[`PanelHeader`](../../src-ui/src/workspace-panes/PanelHeader.tsx), and it is the
+same for every tool:
+
+- The tabs come first, also when there is only one, and **+** stands right
+  behind the last tab. A tool's always-used buttons stay in the tool, below the
+  row. A tool that names itself on its tab has no second heading.
+- At the right end are the open tab's menu (**…**) and full size, always in the
+  same place. The menu and a right-click on a tab draw one list
+  ([`panelTabActions.ts`](../../src-ui/src/workspace-panes/panelTabActions.ts)):
+  move to another panel, close, close others, close to the right.
+- Nothing in the row hides the panel. The top bar's two toggles do, and their
+  tooltip names the shortcut when there is one. Hiding a panel that held the
+  keyboard's focus sends it to the page's message box, or to the page
+  ([`leave-panel.ts`](../../src-ui/src/regions/leave-panel.ts)).
+- A hidden bottom panel keeps a bar with only its tabs. For Chat it adds New
+  chat and one [status mark](../../src-ui/src/components/chat-dock/ChatsMark.tsx).
+  A full dot takes priority over a working ring, then an empty ring for unread
+  replies. Hover for counts. Pressing a tab shows the panel again. A
+  hidden side panel has no bar.
+- The bar is a choice per device, on by default (`closedPanelBar`): **Hide this
+  bar when the panel is closed** in the row's menus, or **Show a bar for the
+  closed bottom panel** in Settings → Chat. Without the bar a corner button
+  opens the panel. The toolbar button shows a dot if a chat needs attention,
+  otherwise a turning ring while chats work, even when another tab covers Chat
+  ([`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts)), and says once
+  where the panel opens now. Phones, tablets and windows with a single panel
+  have no such choice.
+- Every tab shows its name while all names fit; then the others become icons,
+  and at the narrowest the row keeps the open tab and lists the rest behind one
+  button.
+- The last tab closes too. The panel stays open and offers its tools.
+- Escape with the focus in a panel closes what is open there, a menu or a
+  field's own. It never leaves the page, whichever tool the panel holds.
+
+Phones, touch tablets and windows with a single panel keep the region bar
+described above, its arrow included. So does Chat's phone layer below.
+`RegionChromeBar` makes that choice; both draw the same tabs from the same
+arrangement. Station starts without either strip: `PanelHeader` and
+`RegionTabStrip` load when they are first drawn. What the chat tells the row and
+the panel's button (its title, that it needs you, how many work) goes through
+[`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts).
+
+### Every page has its panels
+
+On a desktop with **Chat workspace** on, the two panels are on every page. Where
+the page shows Chat itself (Chats, Usage, a Chat layout) they hold every other
+tab and suspend only `chat` (`usePageOwnsChat`,
+[`chat-placement.ts`](../../src-ui/src/app-shell/chat-placement.ts)). Phones,
+touch tablets and windows with a single panel show only a pane explicitly
+opened over the chat. Back removes that layer and returns to the same chat.
+
+`RegionShells` registers the kinds of pane its mounted host can show.
+Before opening or replacing a docked pane, `RegionModelContext` checks the
+current hosts, even if a command started on a page that has since closed.
+An unavailable host returns `region-unavailable`. The main route has its own
+outlet.
+
+- **Whose tools they are.** Beside a chat that is the page, tools use that
+  chat's Project ([`page-chat.ts`](../../src-ui/src/workspace-panes/page-chat.ts)),
+  not the one this device used last. With no chat open they behave as on Home.
+- **A terminal stays where it runs.** When another chat is picked, its tab names
+  the Project it belongs to, and a line in it offers to open one in the open
+  chat's Project, as the chat's own **Open terminal** does. Nothing is pointed at another folder until somebody asks. The
+  tab is free again once its last shell is closed.
+- **A typed address stays.** What someone typed into the Browser's address field
+  and hasn't opened is still there after the tab moves or comes back from behind
+  another one. It is kept in memory only, for that person and page, and gone when
+  the tab is closed ([`keptAddress.ts`](../../src-ui/src/workspace-panes/browser-pane/keptAddress.ts)).
+- **No Project.** The tab says so and lets the person choose one there
+  ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)), for
+  that chat only and for this window. A chat that runs on another Station offers
+  no folder of this one.
+- **Room.** The bottom panel lies under the whole page, as everywhere. In Chats
+  the list gives way first: below 700px it is a strip with one icon, and asked
+  for, it takes the chat's place until a chat is picked
+  ([`ChatsSplit.tsx`](../../src-ui/src/components/chat-dock/ChatsSplit.tsx)).
+
+Tabs of its own for each chat are the next step; today every chat shares them.
 
 ### The phone layer: a pane opens over Chat, and Back returns to it
 
@@ -1335,7 +1417,7 @@ It is the first registered surface that has a catalog card AND ignores the
 dock's context. Its inventory entry answers the same constant whatever the
 context, like Chat's and Activity's, because a device list is a fact about the
 STATION's host rather than about a checkout — so a Device pane renders in a
-dock with no project instead of showing "Choose a project for this dock". It
+dock with no Project instead of asking for one. It
 is also declared to the SERVER catalog, unlike Activity and Agents, because a
 region's "+" is its only offer and the catalog's Open needs an entry carrying
 an instance. That declaration names neither a `context` nor a
@@ -1351,8 +1433,7 @@ pane STATE, not pane identity — the selected target is what the pane reads,
 not what it is — which is the same distinction that keeps a routed session id
 out of Activity's instance. The original "+" was project-scoped. The later
 #2154 chooser removed that restriction: Device can be offered without a
-Project, while project-dependent coding panes remain disabled until a Project
-is selected.
+Project, while a coding pane asks for its Project in its own tab.
 
 ## A Board or a Layout as a pane (#2157)
 
@@ -1817,14 +1898,12 @@ are the registry's decision, not the chooser's.
   catalog (recorded, reversible: the catalog's availability resolver answers
   "can this project's pane run?", and a projectless dock has no catalog to
   ask).
-- **What enables.** A row is enabled iff `regionSurfacePane(id).instance(context)`
-  is non-null under the dock's context — a coding pane has no instance
-  without a project, so Terminal, Diff and Files list DISABLED with the
-  dock's own sentence ("Choose a project for this dock before opening that
-  pane."), `aria-disabled` so the row stays in the tab order and its name
-  carries the reason. Chat, Activity, Agents and Device need no project.
-  The rows follow the project read: a coding row enables the moment the
-  dock binds a project.
+- **What a row without a Project does.** A coding pane has no instance without
+  a Project (`regionSurfacePane(id).instance(context)` is null), so Terminal,
+  Changes and Files say "Needs a Project" and still open: their tab asks for
+  one ([`PanelProject.tsx`](../../src-ui/src/workspace-panes/PanelProject.tsx)).
+  Chat, Activity, Agents and Device need none. The rows follow the project
+  read.
 - **Move semantics.** A surface placed elsewhere is listed, not hidden — the
   toolbar's offer menu already offered a placed surface — with "Move here
   from <Region>" derived from `occupiedRegion`. Choosing it is
@@ -1958,15 +2037,18 @@ goes in this region" standing beside the region's own chooser.
   one region two appliers whose unmount order decided which survived.
 - **D4 — three states, because "hidden" was two.** The toggles get room for
   them: a 32px box, a 1.75 stroke, a 4px gap. `is-pressed` is visible (the
-  region's edge filled); `is-holding` is hidden WITH panes (the same edge in
-  outline, one step down, and the primary text colour — the region is not on
-  screen, but it is not nothing either); the default is hidden and empty (the
-  frame alone). #2143 drew the last two identically. There is no `aria-*` for
+  region's edge filled); `is-holding` is hidden WITH panes (the same edge
+  filled faintly, one step down, and the primary text colour — the region is
+  not on screen, but it is not nothing either); the default is hidden and
+  empty (the edge as a line). The edge is drawn in every state, so an empty
+  Right and an empty Bottom never share one picture. #2143 drew the last two
+  identically. There is no `aria-*` for
   "hidden and holding": `aria-pressed` reports the visibility a press changes,
-  and what the region holds is the tooltip's first line — `Hide Right region:
-  Chat, Activity`, `Show Right region: Chat, Activity`, `Show Right region
-  (empty)` — over a second line that names the hold. The accessible name stays
-  the region's.
+  and what the region holds is the tooltip's first line — `Hide right panel:
+  Chat, Activity`, `Show right panel: Chat, Activity`, `Show right panel,
+  empty` — with the shortcut when there is one, over a line that names the
+  hold. A dot, and `Needs you` in the tooltip, say that something in a panel
+  waits for the person. The accessible name stays the region's.
 - **D5 — retired, not flagged off.** `RegionOfferMenu`, `RegionToggleOffer`,
   `RegionToggle.offers` and the inert branch are deleted.
   `ToolbarMenuSurface`'s one remaining caller is the folded device's flat
@@ -1986,8 +2068,8 @@ lives in. That module carries the dock's project read with it —
 `useDockProject`, moved out of `RegionPaneHost` so the host and the panel
 share one derivation rather than two copies of four queries — and holds back
 its ROWS while that read is in flight, which is the rule the "+" applies
-(#2154 review M3): listing the coding rows disabled with "choose a project for
-this dock" would name a remedy for a state the user may not be in. The panel
+(#2154 review M3): saying "Needs a Project" on the coding rows would name a
+state the user may not be in. The panel
 itself still opens and says what it is waiting for: the "+" may decline to
 render at all while the read runs, and a toggle the user has already HELD may
 not, because a completed gesture that produces nothing is indistinguishable
@@ -2431,7 +2513,7 @@ crowded and that nothing said what belonged in it. The rule:
 | In the bar | Where it went instead |
 | --- | --- |
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
-| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows agent activity as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
+| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with one mark when the list is closed. Its accessible name and tooltip give the counts. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
 | Details and one overflow (⋯). The overflow groups working chats, Open chat…, chat commands, panels including **Agents**, Copy actions and origin information. Details also links to **Agents** when this chat has agent work. Open in Coding stays beside Open terminal in the composer menu. | Region Move, Add pane and maximize actions use the same overflow when the host supplies them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
@@ -2441,8 +2523,10 @@ crowded and that nothing said what belonged in it. The rule:
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the Chats toggle shows the working count and unread indicator
-while the list is closed. A Chat pane at least 640 pixels wide can show the
+With the list closed, the Chats toggle shows one mark. A chat that needs
+you takes priority over work in progress, then unread replies. The working
+count excludes the chat already visible in the reader.
+A Chat pane at least 640 pixels wide can show the
 Chats column beside the conversation. Drag the divider or use its arrow
 keys to resize the column. Double-click the divider to reset it. Station
 remembers the width on this device. If a vertical display crease crosses the
@@ -2460,8 +2544,9 @@ parent. Phones use the dock’s phone header for the child.
 
 Maximize stays visible wherever the region can change size. As the header
 narrows, Changes shortens its label and then moves into More. The bar’s
-empty space resizes the dock, and the placement grab moves the whole region
-and its panes. More uses a menu on desktop and a sheet on phones.
+empty space resizes the dock. On desktop, move a tab from its menu.
+Where the placement grab appears, it moves the whole region and its panes.
+More uses a menu on desktop and a sheet on phones.
 
 The composer’s activity pill shows the turn status, current tool and elapsed
 time above the draft. Stop sits with the status unless an input request is
@@ -2489,8 +2574,10 @@ buttons, so their bars are unchanged.
 
 A collapsed side region takes no screen space. Its pane stays mounted for
 session continuity; the app toolbar's region toggle or the pane's reveal
-command opens it again. The bottom region closes to
-one button in the page's corner on a computer, and to its bar on a phone.
+command opens it again. The bottom panel keeps its bar on a phone.
+On desktop the [tab bar](#the-panel-header-on-a-desktop) stays visible by
+default with Chat workspace on. Hiding the bar or turning off the preview
+leaves a corner button.
 
 Previous and next turn controls sit above and below the transcript's turn
 map. A narrow transcript keeps the two 44px controls without the map; on a

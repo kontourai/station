@@ -141,6 +141,93 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
   }
 });
 
+test('the open chat stays in sight when a panel takes height, until somebody scrolls it away', async () => {
+  const many = fixture
+    .replace(
+      "createRoot(document.getElementById('root')).render(",
+      "const root = createRoot(document.getElementById('root')); window.items = items; window.draw = () => root.render(",
+    )
+    .replace('items={items}', 'items={[...items]}')
+    .replace(/$/, 'window.draw();')
+    .replace(
+      'const activity =',
+      `items[0].updatedAt = now - 1_200_000;
+for (let i = 1; i <= 9; i += 1)
+  items.push({ ...items[0], id: 'other-' + i, chatSessionId: 'other-' + i, title: 'Other chat ' + i, updatedAt: now - i * 60_000 });
+items.push(items.shift());
+const activity =`,
+    );
+  expect(many).not.toBe(fixture);
+  const { browser, page, errors } = await scrollBrowserFixture(many, [], {
+    viewport: { width: 1224, height: 1000 },
+  });
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    await page.addStyleTag({
+      content: '#root, .chat-dock__workspace { block-size: 100dvh; }',
+    });
+    const row = page.locator('.inbox-row__open[aria-current=true]');
+    await row.getByText('Review the change').waitFor();
+    /** How far the row stands out of the list, above or below. */
+    const outside = () =>
+      row.evaluate((button) => {
+        const list = button
+          .closest('.chat-dock-inbox__scroll')!
+          .getBoundingClientRect();
+        const { top, bottom } = button.parentElement!.getBoundingClientRect();
+        return Math.max(0, list.top - top, bottom - list.bottom);
+      });
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+    // A panel opens below.
+    await page.setViewportSize({ width: 1224, height: 560 });
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+    const list = page.locator('.chat-dock-inbox__scroll');
+    expect(
+      await list.evaluate((node) => node.scrollTop),
+      'the row is below the fold here',
+    ).toBeGreaterThan(0);
+
+    // It starts to work and moves up to Working. While somebody is in the
+    // list, the list waits until they leave.
+    await list.hover();
+    await page.evaluate(() => {
+      const shown = window as unknown as {
+        items: { id: string; lifecycleLabel: string }[];
+        draw(): void;
+      };
+      shown.items.find(({ id }) => id === 'review')!.lifecycleLabel = 'Running';
+      shown.draw();
+    });
+    // More than a row: out of sight, not off by an edge.
+    await expectBrowser.poll(outside).toBeGreaterThan(100);
+    await page.waitForTimeout(300);
+    expect(await outside()).toBeGreaterThan(100);
+    await page.getByRole('article').hover();
+    await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
+
+    // Scrolled away on purpose, it stays away.
+    await list.hover();
+    await page.mouse.wheel(0, 5000);
+    await expectBrowser.poll(outside).toBeGreaterThan(1);
+    const away = await list.evaluate((node) => node.scrollTop);
+    await page.getByRole('article').hover();
+    await page.setViewportSize({ width: 1224, height: 520 });
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => setTimeout(done, 50)),
+        ),
+    );
+    expect(await list.evaluate((node) => node.scrollTop)).toBe(away);
+    expect(await outside()).toBeGreaterThan(1);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 const approvalAuthority: Plugin = {
   name: 'split-approval-authority',
   setup(build) {

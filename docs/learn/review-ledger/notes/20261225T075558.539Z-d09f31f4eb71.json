@@ -1,0 +1,7 @@
+{
+  "revision": "228ad851a71bbb85e4bfca85c91a251668119893",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The number on a panel's button uses the shared type and spacing tokens. Checked responsive-ui.md: who owns these styles is unchanged.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

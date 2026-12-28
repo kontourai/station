@@ -180,7 +180,7 @@ async function openChatThroughRegionControl(page: Page): Promise<boolean> {
     // `aria-selected` back rather than trusting the click. `count()` does
     // not wait, so the strip is given the region's own settle first.
     const chatTab = page
-      .getByRole('tablist', { name: 'Region panes' })
+      .getByRole('tablist', { name: /^Tabs of (this|the \w+) panel$/ })
       .getByRole('tab', { name: 'Chat', exact: true });
     await page.getByRole('region', { name: 'Dock', exact: true }).waitFor();
     if (

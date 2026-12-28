@@ -77,6 +77,7 @@
      widths where that happened, `.app-toolbar__lockup` is the shrinking member
      (index.css `.app-toolbar__lockup`). */
   flex-shrink: 0;
+  position: relative;
   margin: 0;
   padding: 0;
   border: 0;
@@ -164,6 +165,49 @@
    changes, and what the region holds is the tooltip's. */
 .app-toolbar__region-toggle.is-holding {
   color: var(--text-primary);
+}
+
+/* What a closed panel holds: a dot for a chat that needs the person, and the
+   turning mark while chats work. */
+.app-toolbar__region-mark {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--k-caution);
+  outline: 1px solid var(--k-bg);
+}
+
+.app-toolbar__region-mark:has(+ .app-toolbar__region-working) {
+  inset-inline: 2px auto;
+}
+
+.app-toolbar__region-working {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -3px;
+  display: grid;
+  border-radius: 50%;
+  background: var(--k-panel);
+  color: var(--k-active);
+}
+
+/* In the toolbar's own row, right before the panels' buttons.
+   `PanelBarNotice` gives it its width, over whole controls only. */
+.app-toolbar__region-notice {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + var(--k-space-1));
+  transform: translateY(-50%);
+  text-wrap: balance;
+}
+
+.app-toolbar__region-notice .attached-notice__strip[data-tone] {
+  position: relative;
+  box-shadow: var(--st-elev-2);
 }
 
 /* #1552 D2's per-surface placement picker (`.region-placement*`) was retired

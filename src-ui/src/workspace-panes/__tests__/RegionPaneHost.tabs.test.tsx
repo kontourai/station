@@ -19,12 +19,13 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { RegionToolbarControls } from '../../components/header/RegionToolbarControls';
 import {
@@ -41,6 +42,8 @@ import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { useKeptAddress } from '../browser-pane/keptAddress';
+import { warmRegionTabs } from './warmRegionTabs';
 
 vi.mock('../../workspace-panes/AgentsWorkspacePane', () => ({
   AgentsWorkspacePane: () => <div data-testid="sessions-view" />,
@@ -119,6 +122,7 @@ function installMatchMedia(mobile: boolean) {
   }));
 }
 
+beforeAll(warmRegionTabs, 90_000);
 beforeEach(() => {
   model = null;
   shortcutRegistry = null;
@@ -246,7 +250,9 @@ test('a region holding Chat and Agents renders two tabs above the selected pane'
   await renderJoined();
 
   expect(document.querySelectorAll('.chat-dock')).toHaveLength(1);
-  const strip = within(shell()).getByRole('tablist', { name: 'Region panes' });
+  const strip = within(shell()).getByRole('tablist', {
+    name: 'Tabs of this panel',
+  });
   expect(tabs()).toEqual([
     ['Chat', 'false'],
     ['Agents', 'true'],
@@ -320,6 +326,22 @@ test('a tab click writes the selection through the model and it persists across 
     ['Chat', 'true'],
     ['Agents', 'false'],
   ]);
+});
+
+test('an address typed in a Browser stays when its panel moves, and is gone when it is closed', async () => {
+  await renderJoined();
+  const browser = `browser-preview:${'b'.repeat(32)}`;
+  const typed = renderHook(() => useKeptAddress(browser, ['here']));
+  act(() => currentModel().placeSurface(browser, 'right'));
+  act(() => typed.result.current.keep('example.com/ord'));
+  act(() => currentModel().placeSurface(browser, 'bottom'));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  expect(typed.result.current.kept?.text).toBe('example.com/ord');
+
+  fireEvent.click(await within(shell()).findByLabelText(/^Close Browser/));
+  await waitFor(() => expect(typed.result.current.kept).toBeUndefined());
 });
 
 /**

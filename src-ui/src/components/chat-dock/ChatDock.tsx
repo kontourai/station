@@ -4,6 +4,7 @@ import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import {
   requestCenterChatPage,
   subscribeChatListRequests,
+  useLayoutChatPlacement,
 } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
@@ -28,6 +29,8 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../../utils/stationFailure';
+import { setPageChat, usePageChat } from '../../workspace-panes/page-chat';
+import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -69,7 +72,6 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { ClosedDockChats } from './ClosedDockChats';
-import { isClosedDockButton } from './closed-dock';
 import {
   acceptConversationHandoffUiState,
   beginConversationHandoffUiState,
@@ -645,10 +647,18 @@ function ChatWorkspaceHeader(
     typeof import('./ChatWorkspaceHeader').ChatWorkspaceHeader
   >,
 ) {
+  // In a panel it goes into the panel's own row, so it holds no place here:
+  // below that row it made a closed panel 44px higher until it had loaded.
+  const slots = useRegionChromeSlots();
+  const inPanelRow = slots && !props.fullscreen && !props.isMobile;
   return (
     <LazyBoundary
       load={loadWorkspaceHeader}
-      pending={<div className="chat-workspace-header" aria-hidden="true" />}
+      pending={
+        inPanelRow ? null : (
+          <div className="chat-workspace-header" aria-hidden="true" />
+        )
+      }
       componentProps={props}
     />
   );
@@ -785,6 +795,12 @@ void loadRegionPaneHost().catch(() => {
   // The boundary reports a failed import where it renders; the warm-up has
   // no surface of its own.
 });
+
+/** What the chats say while another tab covers Chat and it is not mounted. */
+export const loadCoveredChatWork = () =>
+  import('../../workspace-panes/CoveredChatWork').then((module) => ({
+    default: module.CoveredChatWork,
+  }));
 
 /**
  * Chat as a region pane: what `RegionPaneHost` renders for the canonical
@@ -1644,13 +1660,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } else if (
       isInboxOpen &&
       !bookPanels &&
+      // A page's own chat stays when a panel opens beside it, as in Chats.
+      !(isFullscreenPlacement && activeChat) &&
       !readerRef.current?.contains(document.activeElement)
     ) {
       setMobileInboxOpen(true);
     }
   }, [
+    activeChat,
     bookPanels,
     chatWorkspace,
+    isFullscreenPlacement,
     isInboxOpen,
     isMobile,
     mobileInboxOpen,
@@ -3244,12 +3264,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
 
   // Project actions remain project-scoped. Agent handoff is a conversation
   // action, so the same menu is also present for global conversations.
-  // The Terminal pane binds to the dock's Project (`useDockProject`: the
-  // dock's remembered binding, else the route's Project), not to the chat's,
-  // so the row opens only when the two are the same Project; otherwise it
-  // would show another Project's shells under this chat.
-  const terminalPaneProjectSlug =
-    dockChromeProjectSlug ?? routeActiveProjectSlug ?? null;
+  // The Terminal pane binds to the dock's Project (`useDockProject`): this
+  // chat's where it is the page, else the dock's remembered binding or the
+  // route's Project. The row opens only when that is the chat's own; otherwise
+  // it would show another Project's shells under this chat.
+  const pageChat = usePageChat();
+  const terminalPaneProjectSlug = pageChat
+    ? pageChat.projectSlug
+    : (dockChromeProjectSlug ?? routeActiveProjectSlug ?? null);
   const terminalProjectMismatch = Boolean(
     activeSession?.projectSlug &&
       terminalPaneProjectSlug !== activeSession.projectSlug,
@@ -4726,6 +4748,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  // Where this chat is the page, the panels beside it work for it.
+  const isPageChat =
+    useLayoutChatPlacement() === 'viewport'
+      ? isFullscreenPlacement
+      : inChatsRoute;
+  const pageChatId =
+    !isPageChat || showNewChatModal
+      ? null
+      : (importedSessionId ??
+        requestedChat ??
+        activeSession?.conversationId ??
+        activeSession?.id ??
+        null);
+  const pageChatPending = coveringStaleChat && !importedSessionId;
+  const pageChatProject = importedSessionId
+    ? importedSession?.projectSlug
+    : (activeSession?.projectSlug ?? scopedProjectSlug);
+  const pageChatRemote = Boolean(
+    taskStation ||
+      activeSession?.stationBinding ||
+      activeSession?.stationBindingInvalid,
+  );
+  useLayoutEffect(() => {
+    if (!isPageChat) return;
+    setPageChat(
+      pageChatId === null
+        ? null
+        : {
+            id: pageChatId,
+            projectSlug:
+              pageChatPending || pageChatRemote
+                ? null
+                : (pageChatProject ?? null),
+            pending: pageChatPending,
+            remote: pageChatRemote && !pageChatPending,
+          },
+    );
+  }, [
+    isPageChat,
+    pageChatId,
+    pageChatPending,
+    pageChatProject,
+    pageChatRemote,
+  ]);
+  useLayoutEffect(
+    () => (isPageChat ? () => setPageChat(null) : undefined),
+    [isPageChat],
+  );
   // What the pane holds, for the bar's New chat, size control and menu
   // (`dockChromeActions`). The phone's Chats list is the bar's own to know.
   const dockShowing = showNewChatModal
@@ -4738,6 +4808,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // front is none of the working chats, so every one of them is behind it.
   const frontChat =
     showNewChatModal || importedSessionId ? undefined : activeSession;
+  const frontWorking = Boolean(
+    frontChat &&
+      activeTaskItem &&
+      inboxWorkingChats.has(inboxWorkingKey(activeTaskItem)),
+  );
   const headerAutomation =
     !showNewChatModal && !showOpeningIdentity && !importedSessionId
       ? activeOwningAutomation
@@ -6379,12 +6454,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }),
   );
   const openerLabel = activeSession?.title || 'Chat';
+  const linkProject = isPageChat
+    ? pageChatPending || pageChatRemote
+      ? null
+      : (pageChatProject ?? null)
+    : dockProjectSlug;
   const markdownLinkContext = useMemo(
     () => ({
       projectSlug: conversationProjectSlug,
       projectId: conversationProjectId,
       remote: !hostConversation,
-      dockProjectSlug,
+      dockProjectSlug: linkProject,
       // The project checkout, and the directory the session runs in with the
       // thread the server reads it through (#2476).
       projectRoots: conversationProjectDirectory
@@ -6415,7 +6495,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversationProjectDirectory,
       conversationProjectId,
       conversationProjectSlug,
-      dockProjectSlug,
+      linkProject,
       sessionDisplayCwd,
       activeOrchestrationSession?.threadId,
       setLayout,
@@ -7580,7 +7660,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             grip) is `DockShell`'s job now for a docked placement —
             rendered once outside every occupant (station#4460). A
             full-screen placement never had one. */}
-                {!isFullscreenPlacement && isClosedDockButton(chrome) ? (
+                {!isFullscreenPlacement && chrome.isClosedWithoutBar ? (
                   <ClosedDockChats
                     needsYou={inboxNeedsYou}
                     working={inboxWorking}
@@ -7627,13 +7707,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             needsYou: inboxNeedsYou,
                             othersNeedYou,
                             working: inboxWorking,
-                            workingHere: Boolean(
-                              frontChat &&
-                                activeTaskItem &&
-                                inboxWorkingChats.has(
-                                  inboxWorkingKey(activeTaskItem),
-                                ),
-                            ),
+                            workingHere: frontWorking,
                             unread: unreadCount,
                             trigger: inboxTriggerRef,
                             onToggle: previewInboxColumn
@@ -7672,6 +7746,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     actions={menuActions}
                     paletteOnly={paletteOnly}
                     commandIdentity={chatCommandIdentity}
+                    // A working chat already says so in the list and the row.
+                    needsYou={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      (statusTone === 'attention' || statusTone === 'broken')
+                    }
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
                 ) : isMobile ? (

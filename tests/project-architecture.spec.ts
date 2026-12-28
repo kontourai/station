@@ -937,7 +937,9 @@ test.describe('ChatDock', () => {
     ).toHaveClass(/chat-dock--right/);
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
     await expect(
-      chatDockShell(page).getByRole('tablist', { name: 'Region panes' }),
+      chatDockShell(page).getByRole('tablist', {
+        name: /^Tabs of (this|the \w+) panel$/,
+      }),
       'a one-pane region renders no strip',
     ).toHaveCount(0);
   });
