@@ -40,7 +40,6 @@
   background: transparent;
   font: inherit;
   border: none;
-  outline: none;
   resize: vertical;
   max-height: 25dvh;
 }
@@ -55,13 +54,16 @@
 }
 @media (pointer: coarse) {
   .child-parent-bar button {
-    min-height: 44px;
+    min-height: var(--touch-target-min, 44px);
   }
   .child-parent-bar__field textarea {
     font-size: max(16px, var(--k-text-base));
   }
 }
 @media (max-height: 480px) {
+  .child-instructions--composer:has(.child-parent-bar__field) {
+    max-height: calc(100% - var(--k-space-3));
+  }
   .child-parent-bar {
     gap: var(--k-space-1);
     padding: var(--k-space-2);

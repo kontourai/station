@@ -447,6 +447,19 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
   expect(result.closest('details')?.textContent).toContain(
     'The build command exited early.',
   );
+  const settledReader = ended.container.innerHTML;
+  ended.unmount();
+  showUnsteerableChild();
+  const asking = reader(vi.fn());
+  await transcriptRows();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ask through parent' }),
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Message to parent chat' }),
+    { target: { value: 'Test the retry path.' } },
+  );
+  const requestReader = asking.container.innerHTML;
   const graph = createUiModuleGraph();
   const stylesheets = [
     ...graph.closure(
@@ -466,7 +479,10 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
     .map((path) => resolveCssImports(resolve(path)))
     .join('\n');
   assertNoImportsSurvive(styles);
-  const output = resolve('test-results/child-chat-instructions');
+  const output = resolve(
+    process.env.STATION_AGENTS_PICTURES ??
+      'test-results/child-chat-instructions',
+  );
   mkdirSync(output, { recursive: true });
   const browser = await chromium.launch();
   try {
@@ -514,7 +530,7 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
           for (const animation of document.getAnimations())
             if (animation.effect?.getComputedTiming().iterations !== Infinity)
               animation.finish();
-        }, ended.container.innerHTML);
+        }, settledReader);
         const footer = page.getByRole('region', {
           name: 'Subagent instructions',
         });
@@ -527,6 +543,34 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
         );
         await page.screenshot({
           path: `${output}/settled-${width}-${theme}.png`,
+        });
+        await page.evaluate((html) => {
+          document.querySelector('main')!.innerHTML = html;
+        }, requestReader);
+        const field = page.getByRole('textbox', {
+          name: 'Message to parent chat',
+        });
+        await field.focus();
+        if (width === 390) await page.setViewportSize({ width, height: 410 });
+        const send = page.getByRole('button', { name: 'Send to parent' });
+        const rect = await send.boundingBox();
+        expect(rect!.y).toBeGreaterThanOrEqual(0);
+        expect(rect!.y + rect!.height).toBeLessThanOrEqual(
+          page.viewportSize()!.height,
+        );
+        expect(
+          await send.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            return button.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2,
+                box.y + box.height / 2,
+              ),
+            );
+          }),
+        ).toBe(true);
+        await page.screenshot({
+          path: output + '/ask-parent-' + width + '-' + theme + '.png',
         });
         await page.close();
       }
