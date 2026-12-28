@@ -17,6 +17,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { installationHost } from '../../../__tests__/installation-host-fixture';
 import { readCardSizes, writeCardSizes } from '../home-card-sizes';
 
 const page = vi.hoisted(() => ({
@@ -170,6 +171,26 @@ function serve({
 } = {}) {
   let terminal: Record<string, unknown> | null = null;
   let endsWith = exitCode;
+  const installation = installationHost({
+    names: { claude: 'Claude Code', codex: 'Codex' },
+  });
+  installation.terminalId = TERMINAL_ID;
+  installation.changed = ({ state, tool, result }) => {
+    if (state !== 'running' && state !== 'ended') return;
+    terminal = {
+      projectSlug: '.engine-install',
+      projectId: '.engine-install',
+      bindingKey: `install:${tool?.id}`,
+      terminalId: TERMINAL_ID,
+      operationId: 'fixture.2',
+      status: state === 'running' ? 'running' : 'exited',
+      exitCode: result?.exitCode ?? null,
+    };
+  };
+  installation.beforeRead = () => {
+    if (installation.record.state === 'running' && endsWith !== undefined)
+      installation.finish({ exitCode: endsWith });
+  };
   let failing = failReads;
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
@@ -195,7 +216,7 @@ function serve({
           }),
           { status: 403, headers: { 'content-type': 'application/json' } },
         );
-      if (method === 'GET' && failing > 0) {
+      if (path.endsWith('/install-terminal') && failing > 0) {
         failing -= 1;
         return new Response(
           JSON.stringify({
@@ -205,20 +226,10 @@ function serve({
           { status: 500, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (method === 'POST')
-        terminal = {
-          projectSlug: '.engine-install',
-          projectId: '.engine-install',
-          bindingKey: `install:${engine}`,
-          terminalId: TERMINAL_ID,
-          operationId: JSON.parse(String(init?.body)).operationId,
-          status: 'running',
-          exitCode: null,
-        };
-      if (method === 'GET' && terminal && endsWith !== undefined)
-        terminal = { ...terminal, status: 'exited', exitCode: endsWith };
+      const answered = await installation.answer(path, method, init?.body);
+      if (answered) return answered;
       const shown =
-        terminal ??
+        (terminal?.bindingKey === `install:${engine}` ? terminal : null) ??
         (before && before.engine === engine
           ? {
               projectSlug: '.engine-install',
@@ -230,28 +241,25 @@ function serve({
               exitCode: before.exitCode,
             }
           : null);
-      const data =
-        method === 'GET'
+      const data = {
+        name: engine === 'claude' ? 'Claude Code' : 'Codex',
+        command:
+          engine === 'claude'
+            ? 'irm https://claude.ai/install.ps1 | iex'
+            : 'npm.cmd install -g @openai/codex',
+        allowed: true,
+        canStop: true,
+        terminal: shown,
+        ...(shown === terminal && terminal?.status === 'exited' && endsWith
           ? {
-              name: engine === 'claude' ? 'Claude Code' : 'Codex',
-              command:
-                engine === 'claude'
-                  ? 'irm https://claude.ai/install.ps1 | iex'
-                  : 'npm.cmd install -g @openai/codex',
-              allowed: true,
-              canStop: true,
-              terminal: shown,
-              ...(terminal && endsWith
-                ? {
-                    failure: {
-                      kind: 'missing-tool',
-                      tool: 'npm',
-                      exitCode: endsWith,
-                    },
-                  }
-                : {}),
+              failure: {
+                kind: 'missing-tool',
+                tool: 'npm',
+                exitCode: endsWith,
+              },
             }
-          : { terminal };
+          : {}),
+      };
       return new Response(JSON.stringify({ success: true, data }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
@@ -403,10 +411,11 @@ describe('Home with nothing installed', () => {
     );
     await within(dialog).findByTestId('terminal');
     const started = page.calls.find((call) => call.method === 'POST');
-    expect(started?.path).toBe('/acp/registry/codex/install-terminal');
+    expect(started?.path).toBe('/acp/installation');
     expect(JSON.parse(started?.body ?? '{}')).toEqual({
       command: 'npm.cmd install -g @openai/codex',
-      operationId: expect.any(String),
+      id: 'codex',
+      number: 'fixture.1',
     });
   });
 
@@ -746,7 +755,8 @@ describe('Home with nothing installed', () => {
       ).toHaveLength(2),
     );
     expect(screen.queryByRole('button', { name: /^Install / })).toBeNull();
-    const reads = () => page.calls.filter((call) => call.method === 'GET');
+    const reads = () =>
+      page.calls.filter((call) => call.path.endsWith('/install-terminal'));
     expect(reads()).toHaveLength(2);
     const claude = screen
       .getByRole('heading', { name: 'Claude Code' })

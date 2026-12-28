@@ -77,18 +77,31 @@ installer starts with a clean environment, so it doesn’t see Station’s
 keys or the tokens in your shell, and npm reads empty user and global config
 with the public registry; only your npm `prefix` carries over. An installer
 still runs as the account Station runs as, with that account’s access to your
-files. Installer requests are serialized per engine (npm installs run one at a
-time across engines, until the installing process and its children are gone), carry a durable
-operation id in the terminal record, and reuse that record after a lost
-response. Stop names the exact attempt, and checks who is asking again just
-before it ends the process.
+files. Station installs one thing at a time, whatever it is. While something is
+being installed, another **Install** says what is, and can be pressed again as
+soon as that is over. Every device of the operator shows the same installation
+and can stop it, also when it was started on another one. Stop ends the process
+and everything it started. When Station can’t tell whether that has worked, it
+says so and offers **Check again**; you can also say yourself that the installer
+has ended. An installer goes on while Station restarts where its terminal host
+does, and Station doesn’t restart for its own update while one runs. After a lost
+connection the page looks how it stands and starts nothing by itself. Signing in
+to an engine waits only while that engine is being installed.
 Station’s own recipes tell an installer not to ask where it has a way to.
 One whose last line is a question, and that prints nothing for 20 seconds, is
 stopped, since the terminal is read only. On Windows the installer doesn’t get
 the `PSModulePath` of the PowerShell that started Station: PowerShell 7’s
 folders keep Windows PowerShell from loading the command most installers check
 their download with.
-The terminal host enforces a 15-minute lifetime even while no core is attached;
+Git is installed the same way, as the id `git`, when **Changes** needs it and
+the computer has none: Apple's own window on a Mac, winget for the person's
+account on Windows, and on Linux the distribution's command behind the system's
+password window. The card says beforehand what else comes with it. Where Linux
+has no such window Station shows the command to copy and starts nothing. The
+command finds only the system's own programs. Git counts as
+there only when it answers, asked with the same small environment: on a Mac whose licence for Apple's tools isn't
+accepted, Station shows the command that accepts it.
+The terminal host enforces a 30-minute lifetime even while no core is attached;
 an older host that cannot negotiate that bound refuses before the installer
 starts.
 The catalog is an owner-scoped projection, not a dump of commands,

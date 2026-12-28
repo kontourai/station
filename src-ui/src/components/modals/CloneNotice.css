@@ -1,0 +1,48 @@
+/* Why a clone did not happen, in one block: the sentence, then its actions
+   under it. The shared row (state-family.css) keeps its action at the end of
+   the line, which these sentences leave no room for, so the areas are set
+   here as a whole. */
+.clone-notice {
+  /* It has a ground of its own, so its words keep off the edge. */
+  --empty-inset: var(--st-row-x);
+  border: 1px solid var(--st-danger-ink);
+  border-radius: var(--k-radius-md);
+  background: var(--k-negative-soft);
+}
+/* The form's gap alone stands between the address and what it led to: the
+   field's own bottom margin would add to it. */
+.editor-field:has(+ .clone-notice-slot) {
+  margin-bottom: 0;
+}
+.clone-notice .empty.empty--compact {
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    "icon description"
+    ". action";
+}
+.clone-notice .empty__label {
+  font-weight: 600;
+}
+.clone-notice .empty__action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--k-space-3);
+  margin: var(--k-space-2) 0 0;
+}
+/* On the failure tint the green link colour measures 3.8:1; the text colour
+   passes, and the control stays a link-style button. */
+.clone-notice .button--link {
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  padding-inline: 0;
+  border: 0;
+  color: var(--k-text);
+}
+.clone-notice__details {
+  flex-basis: 100%;
+}
+.clone-notice__details p {
+  margin: var(--k-space-1) 0 0;
+  overflow-wrap: anywhere;
+}

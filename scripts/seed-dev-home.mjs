@@ -145,7 +145,9 @@ export const ROOT_DECISIONS = Object.freeze({
   '.station-portable-data-root': 'live-state',
   coordination: 'live-state',
   runtime: 'live-state',
+  'installation.json': 'live-state',
   'terminal-sessions.json': 'live-state',
+  'track-changes': 'live-state',
   'terminal-journals': 'live-state',
   'terminal-history': 'live-state',
   'instances.json': 'live-state',
@@ -164,6 +166,7 @@ export const ROOT_DECISIONS = Object.freeze({
   // media-tools, so the dev instance installs its own rather than copying them.
   engines: 'bulk-or-derived',
   'media-tools': 'bulk-or-derived',
+  tools: 'bulk-or-derived',
   'pull-request-guides': 'bulk-or-derived',
   scratch: 'bulk-or-derived',
   'checkpoint-retention.json': 'bulk-or-derived',

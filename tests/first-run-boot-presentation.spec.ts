@@ -1,4 +1,5 @@
-import { expect, type Page, type Route } from '@playwright/test';
+import { join } from 'node:path';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import { NATIVE_ENGINE_INSTALLS } from '../src-server/providers/llm/native-engine-installs';
 import {
   installBootPresentationProbe,
@@ -86,6 +87,10 @@ const FIRST_RUN_READS: Record<string, unknown> = {
   // Nothing installed, connected, integrated or notified yet.
   '/acp/connections': { success: true, data: [] },
   '/acp/registry': { success: true, data: [] },
+  '/acp/installation': {
+    success: true,
+    data: { state: 'none', number: 'fixture.1' },
+  },
   '/integrations': { success: true, data: [] },
   '/notifications': { success: true, data: [] },
 };
@@ -118,7 +123,11 @@ function installTerminal(pathname: string) {
  * ever been saved here. `delayMs` holds each API read, to see what arrives
  * piecemeal on a slow host.
  */
-async function mockFirstRunStation(page: Page, delayMs: number) {
+async function mockFirstRunStation(
+  page: Page,
+  delayMs: number,
+  { mayInstall = true }: { mayInstall?: boolean } = {},
+) {
   const hold = () =>
     delayMs > 0
       ? new Promise((resolve) => setTimeout(resolve, delayMs))
@@ -126,6 +135,30 @@ async function mockFirstRunStation(page: Page, delayMs: number) {
   const answer = async (route: Route) => {
     const url = new URL(route.request().url());
     await hold();
+    // As the host answers a device that isn't the operator's own.
+    if (
+      !mayInstall &&
+      (url.pathname === '/acp/installation' || installTerminal(url.pathname))
+    ) {
+      await route.fulfill({
+        ...json({ success: false, code: 'operator_only', error: 'refused' }),
+        status: 403,
+      });
+      return;
+    }
+    if (!mayInstall && url.pathname === '/api/system/status') {
+      // Such a device is a phone or another computer, never this one.
+      await route.fulfill(
+        json({
+          ...UNCONFIGURED_STATUS,
+          devicePresentation: {
+            deviceClass: 'paired',
+            hostName: 'the Station computer',
+          },
+        }),
+      );
+      return;
+    }
     if (route.request().method() === 'GET') {
       const read =
         FIRST_RUN_READS[url.pathname] ?? installTerminal(url.pathname);
@@ -173,6 +206,15 @@ const CASES = [
   { width: 390, height: 844, scheme: 'light', delayMs: 400 },
 ] as const;
 
+const picture = (page: Page, testInfo: TestInfo, moment: string) => {
+  const directory = process.env.STATION_GUIDED_SETUP_CAPTURE_DIR;
+  const name = `first-home-${moment}.png`;
+  return page.screenshot({
+    path: directory ? join(directory, name) : testInfo.outputPath(name),
+    fullPage: true,
+  });
+};
+
 test.describe('First launch of an unconfigured Station', () => {
   for (const { width, height, scheme, delayMs } of CASES) {
     test(`hands the splash to the engine choice once at ${width}px, ${scheme}, ${delayMs}ms reads`, async ({
@@ -210,6 +252,86 @@ test.describe('First launch of an unconfigured Station', () => {
         summary.shiftAfterReveal,
         `layout shifted after reveal: ${JSON.stringify(summary.shiftSources)}`,
       ).toBeLessThan(0.05);
+    });
+  }
+
+  for (const { width, height, scheme } of CASES) {
+    test(`keeps every engine card in place while what knows the installer loads: ${width} ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let asked = false;
+      await page.route('**/assets/InstallerCard-*.js', async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      });
+      await mockFirstRunStation(page, 0);
+      await page.goto('/');
+      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
+      const choice = page.getByTestId('home-engine-choice');
+      const places = async () =>
+        Promise.all(
+          (await choice.locator('.engine-choice__card').all()).map((card) =>
+            card.boundingBox(),
+          ),
+        );
+      const capture = (moment: string) =>
+        picture(page, testInfo, `${moment}-${width}-${scheme}`);
+      await expect.poll(() => asked).toBe(true);
+      const before = await places();
+      expect(before).toHaveLength(3);
+      await expect(
+        choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeDisabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
+      ).toBeDisabled();
+      await capture('at-once');
+      // Longer than a moment: Install says what it waits for.
+      await expect(choice.getByText('Checking…')).toHaveCount(2);
+      expect(await places()).toEqual(before);
+      await capture('checking');
+      release();
+      await expect(
+        choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeEnabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
+      ).toBeEnabled();
+      await expect(choice.getByText('Checking…')).toHaveCount(0);
+      expect(await places()).toEqual(before);
+      await capture('ready');
+    });
+
+    test(`a device that may not install is told what to run instead: ${width} ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      await mockFirstRunStation(page, 0, { mayInstall: false });
+      await page.goto('/');
+      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
+      const choice = page.getByTestId('home-engine-choice');
+      for (const { id, install } of NATIVE_ENGINE_INSTALLS.slice(0, 2)) {
+        const card = choice.locator(`[data-engine="${id}"]`);
+        await expect(card).toContainText('the Station computer');
+        await expect(
+          card.getByText(install.linux?.command ?? '', { exact: true }),
+        ).toBeVisible();
+        await expect(
+          card.getByRole('button', { name: 'Copy command' }),
+        ).toBeEnabled();
+        await expect(
+          card.getByRole('button', { name: /^Install / }),
+        ).toHaveCount(0);
+      }
+      await picture(page, testInfo, `may-not-install-${width}-${scheme}`);
     });
   }
 });

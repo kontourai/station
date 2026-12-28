@@ -212,7 +212,6 @@ describe('known Workspace Pane declarations', () => {
         rollout: 'available',
         distribution: 'enabled',
         context: { project: 'present' },
-        requirements: { gitRepository: true },
       },
       {
         rollout: 'available',

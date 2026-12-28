@@ -56,9 +56,6 @@ vi.mock('@kontourai/station-sdk', () => ({
         },
       ],
       capabilities: { terminal: { ready: false, reason: 'PTY unavailable' } },
-      developerServices: [
-        { id: 'git', name: 'Git', state: 'ready', detail: 'Git available' },
-      ],
     },
   }),
 }));

@@ -2683,7 +2683,7 @@ export const e2eManifest = [
     tierTarget: 'partial',
     primary: false,
     rationale:
-      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Another case holds back the code that knows the installer: the engine cards stand at the same place before, while and after it loads. Chromium only; the native shells and their splash are not covered.',
     exceptions: [],
   },
   {

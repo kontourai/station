@@ -12,7 +12,6 @@ import type {
   CliPresenceEvidence,
   ExternalEngineReadinessProjection,
 } from '@kontourai/station-contracts/system-status';
-import { gitCommand } from '@kontourai/station-shared/git';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import {
   describeTerminalPtyLoadFailure,
@@ -46,6 +45,7 @@ import {
 } from '../../telemetry/metrics.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 import { observeCliOnPath } from '../../utils/cli-detection.js';
+import { readGitPresence } from '../../utils/git-exec.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import {
   readBuildProvenance,
@@ -210,7 +210,7 @@ async function discoverDeveloperServices(
   signal?: AbortSignal,
 ): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus(gitCommand(), ['--version'], false, signal),
+    readGitPresence(signal),
     execStatus('gh', ['auth', 'status'], true, signal),
     execStatus('glab', ['auth', 'status'], true, signal),
   ]);

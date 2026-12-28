@@ -490,6 +490,40 @@ stage in the job summary. A failure confined to the newer release warrants
 investigation before upgrading. A setup failure gives no compatibility
 verdict. Only the version and outcome report is uploaded.
 
+### Weekly engine installers
+
+[Engine installers](../../.github/workflows/engine-installers.yml) asks every
+Monday, and on manual dispatch, whether
+[Station's own install commands](../../scripts/engine-install-check.ts) still
+work. On a fresh macOS, Linux and Windows machine it runs each engine's
+installer as Station does, then checks that Station finds the program and can
+start it; an engine Station has no other start for has to give its version. An
+engine that fails gets one second try in a new home, so a short outage does not
+count. The table also names the engines without an install command there.
+
+**Red does not mean that `main` is broken.** A vendor changed its installer, or
+its server didn't answer. Nothing waits for this workflow: no merge, no queue,
+no Nightly. Main: Health keeps its one ticket, which names the engine, the
+system and the step that failed, and the next green run closes it.
+
+Whoever maintains the engines' installers (`builtin-acp-engines.ts`,
+`native-engine-installs.ts`) looks at that ticket:
+
+1. Start the workflow again by hand, once.
+2. Red again: compare the vendor's instructions with our command and correct
+   ours, with a changed recipe or, for a new launcher on Windows,
+   `windows-cli-invocation.ts`.
+3. The vendor's own command is broken too: say so in the ticket and leave the
+   recipe. The next green run closes it.
+
+The same jobs fetch GitHub's own tool the way Station does and start it
+([`github-tool-check.ts`](../../scripts/github-tool-check.ts)). Red there means a
+new pin in `github-tool.ts`.
+
+It starts no sign-in and has no secret, and neither an installer nor an engine
+sees the runner's own settings. **Never run it on a computer somebody uses:** it
+runs vendors' installers, and refuses to start outside a GitHub-hosted runner.
+
 ### Idle weight and request overhead
 
 `npm run perf:station-weight` is the per-PR check for Station's weight at rest
@@ -2354,7 +2388,7 @@ Station's reported `stationName` with the seeded connection's name, `Station E2E
 The Station chip, the Station page and the Connect dialog show the reported name
 ahead of the label the browser saved, so leaving it alone would show the
 container's hostname. This keeps a Docker container's random name out of
-exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
+exact-pixel references without changing readiness or device locality. The runner's synthetic status leaves out `externalEngines`, so while the page is Home (`/`) the handler adds the rows a fresh Linux host publishes for Claude Code and Codex, with the product's own install recipes from `native-engine-installs.ts`, unless the status already carries engine rows. The Gallery also answers Home's remote-work read (`GET /api/environments/ssh/sessions`) with the authorized empty inventory and the two engine cards' setup reads (`GET /acp/registry/{claude,codex}/install-terminal` and `GET /acp/installation`) as an operator with nothing running. Both fixtures are GET-only, so the host's own refusal of those reads would otherwise be photographed as Home. The Home scenes assert that both Install buttons are enabled and that the remote-work read finished unrefused. The child chat scenes advertise `childWorkSteering` on their handshake and return one empty instruction page for their parent and child, because the SDK checks the capability before it asks for history. Screen-specific status fixtures retain their declared scenarios. The conversation
 resync scenarios retain their route fixtures through the screenshot and recovery
 checks, then release them in per-screen cleanup. Unregistering those routes in
 `afterGoto` lets live polling replace the asserted state before it is photographed.

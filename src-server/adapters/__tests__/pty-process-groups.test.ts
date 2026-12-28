@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { terminatePtyProcessGroups } from '../pty-process-groups.js';
+import {
+  isPtyTreeGone,
+  terminatePtyProcessGroups,
+} from '../pty-process-groups.js';
 
 const census = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('node:child_process', async (importOriginal) => {
@@ -119,4 +122,18 @@ describe('PTY process-group census custody', () => {
     expect(process.kill).toHaveBeenCalledWith(-100, 'SIGCONT');
     expect(process.kill).not.toHaveBeenCalledWith(-200, 'SIGCONT');
   });
+
+  test.each([
+    ['nobody of it', '7 1 7 ttysOther\n', true],
+    ['its shell', root, false],
+    ['another group on its device', '200 1 200 ttys3994\n', false],
+    ['its group without a device', '201 1 100 ??\n', false],
+  ])(
+    'looked for anew, with %s left: gone is %s',
+    async (_who, stdout, gone) => {
+      census.read.mockResolvedValue({ stdout });
+      expect(await isPtyTreeGone(100, 'ttys3994')).toBe(gone);
+      expect(process.kill).not.toHaveBeenCalled();
+    },
+  );
 });
