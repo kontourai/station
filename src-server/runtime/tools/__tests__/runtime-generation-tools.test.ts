@@ -5,6 +5,22 @@ import {
 } from '../runtime-generation-tools.js';
 
 describe('runtime generation tools', () => {
+  test('rechecks the generation when a queued tool reaches execution', async () => {
+    const execute = vi.fn();
+    let current = true;
+    const [tool] = guardRuntimeGenerationTools(
+      [{ name: 'write', execute }],
+      () => current,
+      async (operation) => {
+        current = false;
+        return operation();
+      },
+    );
+
+    await expect(tool.execute({})).rejects.toThrow('configuration changed');
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   test('does not nest execution leases when a guarded tool is projected again', async () => {
     const execute = vi.fn().mockResolvedValue('done');
     const firstLease = vi.fn(async (operation) => operation());
