@@ -133,7 +133,10 @@ export function usePersonNotificationsQuery(
     retry: false,
     refetchOnMount: 'always',
     // A failed read comes back by itself. Nothing announces a new entry, so a
-    // page somebody looks at asks once a minute.
+    // page somebody looks at asks once a minute. It rests while the page is
+    // hidden, and asks once when it is looked at again.
+    refetchOnWindowFocus: 'always',
+    refetchIntervalInBackground: false,
     refetchInterval: (query) =>
       query.state.status === 'error' ? 10_000 : 60_000,
     queryFn: ({ signal }) => fetchPersonNotifications(scope, signal),

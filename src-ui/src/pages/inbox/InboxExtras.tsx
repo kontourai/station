@@ -180,8 +180,7 @@ export function EarlierFailures({
 /** What others wrote to the reader; nothing at all until there is something. */
 export function ForYou() {
   const { available, feed, mentions, open } = usePersonMentions();
-  const list = useRef<HTMLUListElement>(null);
-  useForYouSeen(mentions, list);
+  const list = useForYouSeen(mentions);
   if (!available || (!feed.isError && mentions.length === 0)) return null;
   return (
     <section className="inbox-page__section" aria-labelledby="inbox-for-you">
