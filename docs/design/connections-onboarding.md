@@ -70,10 +70,15 @@ On a personal Station, the following setup steps are for the Station owner.
 Project members don't load the owner's engine connections or skill experiences.
 
 New chat opens the start composer (Agent & model, Project and Start) as a draft
-in the chat dock. A setup card appears when no Agent can respond (or the
-Agent picked in the menu cannot), once the list of Agents has loaded. When the
-engine on this Station only needs a sign-in, one line with **Sign in** stands
-under the message field instead of the card. Under each Agent's **Details** it shows the
+in the chat dock. Once the list of Agents has loaded, a person without a
+ready local engine can [choose a connected Station](chat-composer.md#paired-station-foreground-chats)
+if the **Paired Station chats** preview is on and a suitable Station is
+available. They can also set up an engine here.
+
+Without that choice, a setup card appears after the list loads if no Agent
+can respond or the selected Agent needs setup. If the local engine only
+needs a sign-in, a single **Sign in** line appears under the message field
+in place of the card. On the card, each Agent's **Details** shows the
 server's reason, server-supplied prerequisites and links
 to engine installation instructions, existing account sign-in, or **Add a
 model connection**. For Station's own agent, **Choose AI for Station** opens the

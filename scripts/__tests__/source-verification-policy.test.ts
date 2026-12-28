@@ -523,6 +523,26 @@ describe('source verification reconciler API boundary', () => {
       expect.objectContaining({ state: 'success' }),
     );
   });
+  test('a failed journeys leg overrides an apparently green aggregate', async () => {
+    const { state, execute } = fixture();
+    state.jobs.get(10)?.push({
+      id: 41,
+      name: 'fast-checks journeys',
+      status: 'completed',
+      conclusion: 'failure',
+    });
+    expect((await execute()).state).toBe('failure');
+  });
+  test('recognises a skipped statics matrix before its display name expands', async () => {
+    const { state, execute, newer } = fixture();
+    newer('skipped');
+    const row = state.jobs
+      .get(11)
+      ?.find((job) => job.name === 'fast-checks statics');
+    if (!row) throw new Error('missing statics fixture');
+    row.name = `fast-checks \${{ matrix.part }}`;
+    expect((await execute()).state).toBe('success');
+  });
   test('publishes exact source success, ignoring a later completed metadata suite with literal skipped name', async () => {
     const { state, execute, newer } = fixture();
     newer('skipped');

@@ -20,7 +20,11 @@ import {
   markdownBlocksRequireWholeParse,
   splitMarkdownBlocks,
 } from './markdown-blocks';
-import { chatUrlTransform, MarkdownImage } from './markdown-images';
+import {
+  chatUrlTransform,
+  MarkdownImage,
+  remarkWindowsImagePaths,
+} from './markdown-images';
 import { QuoteSourceLink } from './QuoteSourceLink';
 import {
   PATH_MENTION_ATTRIBUTE,
@@ -127,6 +131,7 @@ const sourceAwareComponents: NonNullable<Options['components']> = {
 // for path mentions.
 const documentRemarkPlugins: NonNullable<Options['remarkPlugins']> = [
   remarkGfm,
+  remarkWindowsImagePaths,
   remarkPathMentions,
 ];
 // Soft breaks last, so the path-mention scan still sees each line's text.

@@ -1402,6 +1402,17 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     }
   });
 
+  /** From which device each change of a field came. Nothing answers with it. */
+  const devicesOf = (store: EventStore, field: string) =>
+    (Reflect.get(store, 'db') as DatabaseSync)
+      .prepare(
+        `SELECT d.device_id FROM recorded_changes c
+           LEFT JOIN recorded_change_devices d ON d.seq = c.seq
+          WHERE c.what = ? AND c.event = 'begun' ORDER BY c.seq`,
+      )
+      .all(JSON.stringify([field]))
+      .map((row) => (row as { device_id: string | null }).device_id);
+
   test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
     const { app, roomRuntime, paired, referenceTask, store } = await setup(
       'device',
@@ -1461,6 +1472,24 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     });
     // Whose phone it is is known here, and never told.
     expect(text).not.toMatch(/owner@github|human:/);
+    // The same person, and yet two devices: the desk is the computer itself.
+    expect(devicesOf(store, 'title')).toEqual([paired.device.id, null]);
+    expect(text).not.toContain(paired.device.id);
+
+    // It goes with the record of the phone, once that is deleted.
+    const device = `/api/pairing/devices/${paired.device.id}`;
+    for (const path of [device, `${device}/record`]) {
+      const removed = await app.request(
+        path,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${OPERATOR_SECRET}` },
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(removed.status, `${path}: ${await removed.text()}`).toBe(200);
+    }
+    expect(devicesOf(store, 'title')).toEqual([null, null]);
   });
 
   test("a guest who signs in on the owner's browser changes nothing there, and the browser stays the owner's", async () => {
@@ -1607,6 +1636,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(await second.json()).toMatchObject({ code: 'station_owner_only' });
     expect(people()).toEqual([ownersNumber]);
     expect(record.person(guest.principal.id)).toBeUndefined();
+    expect(devicesOf(h.store, 'title')).toEqual([h.paired.device.id]);
     expect(record.person(browser)).toBeUndefined();
 
     // Somebody else on the guest's own phone is refused, and leaves no trace.

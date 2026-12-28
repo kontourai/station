@@ -370,40 +370,17 @@ each on top of the one ahead of it, with up to three entries per merge batch.
 One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
-inside the twelve-runner reserve; the reserve stays a planning bound. Each build
-has since gained the source scans, one job of about six minutes, so two builds
-can reach thirteen; that has not been measured. PR source
-computation is bounded separately at nine slots for ordinary PRs (five shard,
-three statics and one for the release-bot PR; see [testing](testing.md)). A train, a
-combined pull request on a `train/…` branch of this repository, never enters
-those: all trains share eight shard slots and two statics slots, half of them for
-even PR numbers and half for odd, so two trains in a row test side by side (a workflow expression can
-read the number's last digit, but cannot count which trains are open). Forks
-and merge groups never take a train's slot. Every
-leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
-above 1,600 files (#5829), and any one run, merge-group candidates included,
-has at most four shard legs in flight (`max-parallel: 4`), so two candidates
-stay at eight shard jobs. Eleven merge-group jobs,
-the Free qualification peak of four and those nine already total 24 before unbounded per-PR
-lanes, so the PR slots bound how many PR source jobs can wait for a runner
-ahead of a merge-group job, not a share of the twenty. GitHub has no priority
-between them. The slot counts were sized from the wait for a slot alone: they
-do not model the pool, and a job that used to be superseded while waiting
-for a slot can now start. The third statics slot followed a 2026-11-15
-measurement in which a PR waited 70 minutes for one of two statics slots while
-seven of the twenty runners were idle. A statics job takes about 13 minutes, so one slot clears
-about four and a half an hour. The slots are separate queues, not a pool: with PR numbers spread
-evenly the busiest slot (four of the ten digits) fills at about eleven PR pushes an hour, against
-about nine with two slots, and a PR can still wait in its own slot while another is idle. From 00:00Z to 03:00Z on 2026-11-14, before the
-heavy platform lanes left pull-request events, all twenty hosted runners were
-busy a quarter of the time and merge-group jobs waited a median of three
-minutes (p90 about fifteen) for a runner. Trains can add up to
-ten PR jobs, in return for fewer single PRs and fewer merge groups. If that wait
-rises, first give trains four shard slots instead of eight (drop the even and odd
-halves). Then return statics to
-two slots (digits 7 and 9 back to `odd`, 8 back to `even`, in `ci.yml`, its pin in
-`scripts/actionlint-gate.mjs` and the job-graph test's slot table), then lower the
-shard slot count. Background callers share the native FIFO
+inside the twelve-runner reserve. The reserve stays a planning bound.
+These measurements predate the
+increase to ten concurrent shards per run and the split of static checks and
+browser journeys. Schedule only one full-width train at a time, giving the
+merge queue priority. The workflow does not serialize merge candidates.
+
+On GitHub's runners all PRs except the release bot share ten shard slots.
+For each of static checks and browser journeys, ordinary PRs have three slots
+and trains have two. The release bot shares one slot across its shards and
+both jobs. See [testing](testing.md) for the allocation. These limits do
+not reserve runners for the merge queue. Background callers share the native FIFO
 group described above; integration uses source-specific groups and release
 qualification has its own group. The class input is validated before fanout.
 These groups do not reserve slots across other repositories.

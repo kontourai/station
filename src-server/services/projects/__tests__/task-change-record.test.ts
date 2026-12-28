@@ -769,6 +769,109 @@ describe('the list of people', () => {
   });
 });
 
+describe('the device a change came from', () => {
+  const devices = () =>
+    db
+      .prepare(
+        `SELECT c.event, d.device_id FROM recorded_change_devices d
+           JOIN recorded_changes c ON c.seq = d.seq ORDER BY d.seq`,
+      )
+      .all()
+      .map((row) => Object.values(row as object).join(' '));
+  const LOGIN = 'human:tailscale-serve:maya@example.test';
+  const on = (cameFrom?: string, id = LOGIN) => ({
+    kind: 'person' as const,
+    person: { id },
+    ...(cameFrom ? { cameFrom } : {}),
+  });
+
+  test('stands beside the entry, once, and in nothing the store answers', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(on('phone-1'))
+      .createTask({ projectId: 'harbor', title: 'A' });
+    // At the computer itself: no device, and none is made up.
+    await graph.by(on()).updateTaskTitle(task.id, 'B', task.createdAt);
+    expect(devices()).toEqual(['begun phone-1']);
+    const { rows } = store.history(task, { limit: 50 });
+    // The same person twice, told apart only here.
+    expect(new Set(rows.map(({ person }) => person)).size).toBe(1);
+    const answers = [
+      rows,
+      store.chain({ task }),
+      store.states(task),
+      rows.map(({ id }) => [store.names(id), store.texts(id)]),
+    ];
+    expect(JSON.stringify(answers)).not.toContain('phone-1');
+  });
+
+  test('goes with the names of a person, also from their device before it was known as theirs', async () => {
+    const { store, graph } = open();
+    const PHONE = 'human:device:phone-1';
+    const task = await graph
+      .by(on('phone-1', PHONE))
+      .createTask({ projectId: 'harbor', title: 'A' });
+    await graph
+      .by({
+        ...on('phone-1'),
+        person: { id: LOGIN, device: PHONE },
+      })
+      .updateTaskTitle(task.id, 'B', task.createdAt);
+    await graph
+      .by(on('desk-2', 'human:deployment:theo'))
+      .updateTaskTitle(task.id, 'C', task.createdAt);
+    const before = chainOf(store, task);
+
+    store.forget({ person: LOGIN });
+
+    expect(devices()).toEqual(['begun desk-2']);
+    expect(chainOf(store, task)).toEqual(before);
+  });
+
+  test('goes with the record of the device, and with the Task', async () => {
+    const { store, graph } = open();
+    const make = (device: string) =>
+      graph
+        .by(on(device))
+        .createTask({ projectId: 'harbor', title: `From ${device}` });
+    await make('phone-1');
+    const second = await make('desk-2');
+    store.keepDevices(['desk-2', 'never-used']);
+    expect(devices()).toEqual(['begun desk-2']);
+    store.forget({ task: second });
+    expect(devices()).toEqual([]);
+  });
+
+  test('an earlier Station had no such table: its entries stay, and have no device', async () => {
+    const { store, graph } = open();
+    db.exec('DROP TABLE recorded_change_devices');
+    const task = await graph
+      .by(on())
+      .createTask({ projectId: 'harbor', title: 'A' });
+    const before = chainOf(store, task);
+
+    // The start after the update.
+    db.exec(RECORDED_CHANGES_MIGRATION);
+    store.keepDevices([]);
+
+    expect(chainOf(store, task)).toEqual(before);
+    expect(devices()).toEqual([]);
+    await graph.by(on('phone-1')).updateTaskTitle(task.id, 'B', task.createdAt);
+    expect(chainOf(store, task).slice(0, before.length)).toEqual(before);
+    expect(devices()).toEqual(['begun phone-1']);
+  });
+
+  test('who takes a text away has a device of their own', async () => {
+    const { store, graph } = open();
+    const task = await graph
+      .by(on('phone-1'))
+      .createTask({ projectId: 'harbor', title: 'A secret' });
+    const [change] = store.chain({ task });
+    store.removeTexts(change!.id, task, on('desk-2'));
+    expect(devices()).toEqual(['begun phone-1', 'text_removed desk-2']);
+  });
+});
+
 test('an entry can neither be changed nor removed', async () => {
   const { graph } = open();
   await graph.by(MAYA).createTask({ projectId: 'harbor', title: 'Berth plan' });

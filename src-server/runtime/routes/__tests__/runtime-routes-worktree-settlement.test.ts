@@ -29,6 +29,7 @@ import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -640,7 +641,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       join(registration, 'gitdir'),
       `${join(replacement, '.git')}\n`,
     );
-    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
+    expect(gitPath(git(repo, 'worktree', 'list', '--porcelain'))).toContain(
       '/replacement',
     );
     expect(await call(READ_ONLY, 'GET', `${route}/sizes`)).toMatchObject({
@@ -2085,9 +2086,15 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const result = await call(OPERATE, 'GET', route);
     expect(result.status, JSON.stringify(result.json)).toBe(200);
     expect(reads).toBe(2);
-    expect(result.json.data.kept).toHaveLength(2);
+    expect(result.json.data.kept).toHaveLength(3);
     expect(result.json.data.kept).toEqual(
       expect.arrayContaining([
+        // A busy folder gave this one its own copy: its work is found here too.
+        expect.objectContaining({
+          conversationId: 'writer',
+          folderState: 'present',
+          canDiscard: true,
+        }),
         expect.objectContaining({
           conversationId: 'visible',
           folderState: 'present',

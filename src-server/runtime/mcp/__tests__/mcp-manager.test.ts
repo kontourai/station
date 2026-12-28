@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const connectMCP = vi.fn();
@@ -683,11 +684,29 @@ describe('Station-owned MCP manager', () => {
       description: 'Decide a review item.',
       _meta: { ui: { resourceUri: 'ui://review/panel' } },
     });
-    await first[0].execute?.({ decision: 'accept' });
-    expect(callTool).toHaveBeenCalledWith({
-      name: 'decide',
-      arguments: { decision: 'accept' },
-    });
+    const controller = new AbortController();
+    const execution = first[0].execute?.(
+      { decision: 'accept' },
+      { abortController: controller },
+    );
+    await vi.waitFor(() => expect(callTool).toHaveBeenCalledOnce());
+    expect(callTool).toHaveBeenCalledWith(
+      {
+        name: 'decide',
+        arguments: { decision: 'accept' },
+      },
+      expect.objectContaining({
+        timeout: 65 * 60_000,
+        resetTimeoutOnProgress: true,
+        onprogress: expect.any(Function),
+        signal: expect.any(AbortSignal),
+      }),
+    );
+    const signal = callTool.mock.calls[0][1].signal;
+    expect(signal.aborted).toBe(false);
+    controller.abort();
+    expect(signal.aborted).toBe(true);
+    await execution;
     expect(second).toHaveLength(1);
     expect(first.map((tool) => tool.name)).not.toContain('review_app_action');
     expect(mcpNegotiations.add).toHaveBeenCalledWith(
@@ -800,6 +819,16 @@ describe('Station-owned MCP manager', () => {
     await expect(tools[0]?.execute?.({})).rejects.toThrow(
       'MCP tool call failed',
     );
+    for (const code of [
+      SdkErrorCode.ConnectionClosed,
+      SdkErrorCode.RequestTimeout,
+    ]) {
+      callTool.mockRejectedValueOnce(new SdkError(code, remoteText));
+      await expect(tools[0]?.execute?.({})).rejects.toThrow(
+        "Station can't tell whether this ran. Check before you try again.",
+      );
+    }
+    expect(callTool).toHaveBeenCalledTimes(3);
     expect(
       JSON.stringify(
         Object.values(logger).map((loggerMethod) => loggerMethod.mock.calls),

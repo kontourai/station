@@ -165,7 +165,7 @@ function renderShells(placement: 'center' | 'viewport' | 'none' = 'none') {
         <RegionModelProvider>
           <Probe />
           <LayoutChatPlacementContext.Provider value={placement}>
-            <RegionShells layerOnly={placement !== 'none'} />
+            <RegionShells requestedOnly={placement !== 'none'} />
           </LayoutChatPlacementContext.Provider>
         </RegionModelProvider>
       </NavigationProvider>

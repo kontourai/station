@@ -1,5 +1,6 @@
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import type {
+  WorktreeCleanupPreservation,
   WorktreeDiscardInspection,
   WorktreeOutputSettlement,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -7,7 +8,10 @@ import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import type { WorktreeOutputSettlementService } from '../../../services/projects/worktree-output-settlement-service.js';
-import { WorktreeRemovalError } from '../../../services/projects/worktree-provisioning-service.js';
+import {
+  GitOutputTooLargeError,
+  WorktreeRemovalError,
+} from '../../../services/projects/worktree-provisioning-service.js';
 import { createWorktreeOutputSettlementRoutes } from '../worktree-output-settlement.js';
 
 const PRINCIPAL = 'human:test:owner';
@@ -57,9 +61,20 @@ function fixture(
   const inspectForDiscard = vi.fn(async (_input: { sessionId: string }) => {
     return inspection;
   });
+  const readCleanupPreservation = vi.fn(
+    (_id: string) => undefined as WorktreeCleanupPreservation | undefined,
+  );
+  const readBranchChanges = vi.fn(
+    async (input: { sessionId: string; branch: string }) =>
+      input.branch === 'station/session/left'
+        ? { baseBranch: 'main', diff: 'patch' }
+        : undefined,
+  );
   const settlements = {
     settle,
     read,
+    readCleanupPreservation,
+    readBranchChanges,
     inspectForDiscard,
   } as unknown as WorktreeOutputSettlementService;
   const routes = createWorktreeOutputSettlementRoutes({
@@ -118,6 +133,8 @@ function fixture(
     recorded,
     inspection,
     inspectForDiscard,
+    readCleanupPreservation,
+    readBranchChanges,
     forbid: (id: string) => foreign.add(id),
     asAgent: () => {
       person = false;
@@ -298,6 +315,18 @@ describe('worktree output settlement route (#4771)', () => {
     });
     // No Git read unless it is asked for.
     expect(f.inspectForDiscard).not.toHaveBeenCalled();
+    const preserved: WorktreeCleanupPreservation = {
+      reason: 'unsaved-work',
+      unsaved: { files: 2, commits: 0 },
+    };
+    f.readCleanupPreservation.mockReturnValue(preserved);
+    response = await f.app.request('/sessions/later/worktree-settlement');
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { settlement: null, worktree, preserved },
+    });
+    expect(f.readCleanupPreservation).toHaveBeenLastCalledWith('exact');
+    // A decision answers the question; the old reason is not repeated.
     f.read.mockReturnValue(f.recorded);
     response = await f.app.request('/sessions/exact/worktree-settlement');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
@@ -305,6 +334,35 @@ describe('worktree output settlement route (#4771)', () => {
       success: true,
       data: { settlement: f.recorded, worktree },
     });
+  });
+
+  test('shows a person the changes of a branch the worktree left, and nobody else', async () => {
+    const f = fixture();
+    const route = '/sessions/later/worktree-settlement?changes=';
+    const left = `${route}${encodeURIComponent('station/session/left')}`;
+    const response = await f.app.request(left);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { baseBranch: 'main', diff: 'patch' },
+    });
+    expect(f.readBranchChanges).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: 'exact',
+        branch: 'station/session/left',
+      }),
+    );
+    expect((await f.app.request(`${route}main`)).status).toBe(404);
+    f.readBranchChanges.mockRejectedValueOnce(
+      new GitOutputTooLargeError('fixture'),
+    );
+    expect((await f.app.request(left)).status).toBe(413);
+    f.readBranchChanges.mockClear();
+    f.asAgent();
+    expect((await f.app.request(left)).status).toBe(404);
+    f.disown();
+    expect((await f.app.request(left)).status).toBe(404);
+    expect(f.readBranchChanges).not.toHaveBeenCalled();
   });
 
   test('a Task-owned worktree reads as no worktree of the conversation', async () => {

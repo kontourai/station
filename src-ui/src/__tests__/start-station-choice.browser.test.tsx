@@ -218,9 +218,24 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
       name: 'Choose another agent',
     });
     await check(changeAgent).toBeVisible();
-    await check(
-      page.getByText('OpenCode on Workshop has no models.'),
-    ).toBeVisible();
+    const reason = page.locator('.start-composer__alert[role="status"]');
+    await check(reason).toContainText(
+      'Workshop has no model for this agent. Set one up there.',
+    );
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const textLeft = await field.evaluate(
+        (node) =>
+          node.getBoundingClientRect().left +
+          Number.parseFloat(getComputedStyle(node).paddingLeft),
+      );
+      const reasonLeft = await reason.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node.firstChild!);
+        return range.getBoundingClientRect().left;
+      });
+      expect(Math.abs(reasonLeft - textLeft)).toBeLessThanOrEqual(1);
+    }
     await check(start).toBeDisabled();
     await changeAgent.click();
     const agents = page.getByRole('dialog', { name: 'Choose agent' });

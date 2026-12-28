@@ -2967,6 +2967,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeSession?.replay || importedSessionId
       ? undefined
       : (sessionContextConversationId ?? undefined),
+    // What became of its copy is known a moment after its Session ended.
+    activeOrchestrationSession?.status === 'closed'
+      ? {
+          endedAt:
+            activeOrchestrationSession.lifecycleChangedAt ??
+            activeOrchestrationSession.lastEventAt ??
+            activeOrchestrationSession.updatedAt,
+        }
+      : undefined,
   ).data;
   const copyActions = useDockCopyActions({
     conversationId: activeSession?.conversationId,
@@ -6455,6 +6464,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({
       projectSlug: conversationProjectSlug,
       projectId: conversationProjectId,
+      remote: !hostConversation,
       dockProjectSlug: linkProject,
       // The project checkout, and the directory the session runs in with the
       // thread the server reads it through (#2476).
@@ -6466,7 +6476,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversationId,
       openerLabel,
       openPathInMain:
-        conversationProjectSlug && fileLayoutSlug
+        !inChatsRoute && conversationProjectSlug && fileLayoutSlug
           ? (path: string, lineRange?: { start: number; end: number }) =>
               setLayout(conversationProjectSlug, fileLayoutSlug, {
                 openFilePreviewIntent: {
@@ -6479,6 +6489,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }),
     [
       fileLayoutSlug,
+      inChatsRoute,
+      hostConversation,
       conversationId,
       openerLabel,
       conversationProjectDirectory,

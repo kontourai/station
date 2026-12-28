@@ -74,7 +74,13 @@ test('times out after the leader exits while a grandchild holds its pipes open',
   `;
   const launcher = `
     require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(holder)}],
-      { stdio: ['ignore', 'inherit', 'inherit'], windowsHide: true }).unref();
+      {
+        // On Windows libuv ends attached children when the launcher exits.
+        // Keep the pipes inherited and let the lease end the holder instead.
+        detached: process.platform === 'win32',
+        stdio: ['ignore', 'inherit', 'inherit'],
+        windowsHide: true,
+      }).unref();
     process.stdin.once('data', () => process.exit(0));
   `;
   const leader = spawn(process.execPath, ['-e', launcher], {

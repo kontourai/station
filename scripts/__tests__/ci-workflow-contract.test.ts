@@ -119,6 +119,7 @@ function evaluateJobIf(
     github: Record<string, unknown>;
     needs?: Record<string, unknown>;
     steps?: Record<string, unknown>;
+    matrix?: Record<string, unknown>;
     cancelled?: boolean;
     vars?: Record<string, string>;
   },
@@ -137,7 +138,7 @@ function evaluateJobIf(
     .replace(/^\$\{\{([\s\S]*)\}\}$/, '$1');
   const stripped = body
     .replace(/'[^']*'/g, '')
-    .replace(/(?:github|needs|steps|vars)(?:\.[A-Za-z_-]+)+/g, '')
+    .replace(/(?:github|needs|steps|vars|matrix)(?:\.[A-Za-z_-]+)+/g, '')
     .replace(
       /\b(?:always|cancelled)\(\)|\btrue\b|\bfalse\b|\bnull\b|\b1\b/g,
       '',
@@ -148,17 +149,25 @@ function evaluateJobIf(
     .replace(/\balways\(\)/g, 'true')
     .replace(/\bcancelled\(\)/g, String(Boolean(context.cancelled)))
     .replace(
-      /\b(github|needs|steps|vars)((?:\.[A-Za-z_-]+)+)/g,
+      /\b(github|needs|steps|vars|matrix)((?:\.[A-Za-z_-]+)+)/g,
       (_m, root: string, path: string) =>
         `${root}${path.replace(/\.([A-Za-z_-]+)/g, "?.['$1']")}`,
     )
     .replace(/==/g, '===')
     .replace(/!===/g, '!==');
-  return new Function('github', 'needs', 'steps', 'vars', `return (${js});`)(
+  return new Function(
+    'github',
+    'needs',
+    'steps',
+    'vars',
+    'matrix',
+    `return (${js});`,
+  )(
     context.github,
     context.needs ?? {},
     context.steps ?? {},
     context.vars ?? {},
+    context.matrix ?? {},
   ) as boolean;
 }
 
@@ -2346,6 +2355,46 @@ describe('CI verification workflow contracts', () => {
     );
   });
 
+  it('partitions the original verification commands exactly once across the two required legs', () => {
+    const job = load(workflow('ci.yml')) as {
+      jobs: Record<
+        string,
+        {
+          strategy: { matrix: { part: string[] }; 'fail-fast': boolean };
+          steps: Array<{ run?: string; if?: string; with?: { name?: string } }>;
+        }
+      >;
+    };
+    const { strategy, steps } = job.jobs['fast-checks-statics'];
+    expect(strategy).toEqual({
+      'fail-fast': false,
+      matrix: { part: ['statics', 'journeys'] },
+    });
+    const commands = [
+      'npm run ci:fast',
+      'node scripts/test-contract-review.mjs',
+      'npm run performance:workspace:smoke',
+      'npm run test:e2e:pr-smoke',
+    ];
+    const byPart = strategy.matrix.part.map((part) =>
+      steps
+        .filter(
+          (step) =>
+            step.run &&
+            commands.includes(step.run) &&
+            evaluateJobIf(step.if ?? 'true', {
+              github: { event_name: 'merge_group' },
+              matrix: { part },
+            }),
+        )
+        .map((step) => step.run),
+    );
+    expect(byPart).toEqual([commands.slice(0, 3), commands.slice(3)]);
+    expect(steps.some((step) => step.with?.name?.includes('matrix.part'))).toBe(
+      true,
+    );
+  });
+
   it('bounds the PR browser smoke and uploads its diagnostics even when it fails', () => {
     type Step = {
       name?: string;
@@ -2373,6 +2422,7 @@ describe('CI verification workflow contracts', () => {
     ] as const) {
       expect(
         evaluateJobIf(steps[smoke].if ?? 'true', {
+          matrix: { part: 'journeys' },
           github: { event_name: event },
           steps: { feedback: { outputs: { relevant } } },
         }),
@@ -2641,12 +2691,7 @@ describe('CI verification workflow contracts', () => {
     expect(FAST_CHECKS_MAX_SHARD_COUNT).toBe(16);
     expect(fastChecksShardCount(2758)).toBe(7);
     expect(fastChecksShardCount(2758)).toBeGreaterThan(FAST_CHECKS_SHARD_COUNT);
-    // #5829: every ordinary-PR leg 1-16 maps into the five shared slots, so
-    // each of the five rows names all sixteen legs and the PR source bound
-    // stays five. `queue: max` holds an extra leg as pending; GitHub bounds
-    // that at 100 pending jobs per group and cancels any additional job when
-    // the queue is full. One run keeps four legs in flight, the concurrency the integration reserve was
-    // measured against.
+    // The five rotations repeat with a distinct suffix for legs 6-10 and 16.
     const shardGroup = String(shard.concurrency?.group);
     for (let leg = 1; leg <= 16; leg++)
       expect(
@@ -2662,7 +2707,7 @@ describe('CI verification workflow contracts', () => {
       (shard.strategy as { 'max-parallel'?: number } | undefined)?.[
         'max-parallel'
       ],
-    ).toBe(4);
+    ).toBe(10);
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,

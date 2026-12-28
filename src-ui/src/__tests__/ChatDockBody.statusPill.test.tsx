@@ -201,6 +201,7 @@ import { activeChatsStore } from '../contexts/active-chats-store';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
 import { handleRequestResolvedEvent } from '../hooks/orchestration/approvalHandlers';
 import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
+import * as transcriptHook from '../hooks/orchestration/useActiveChatTranscript';
 import type { ChatSession } from '../types';
 
 function buildChatInput() {
@@ -457,7 +458,9 @@ describe('ChatDockBody composer status pill', () => {
     const view = renderDock(reply());
     await waitFor(() => expect(pill()?.textContent).toContain('Working'));
 
+    const stop = screen.getByRole('button', { name: 'Stop the current turn' });
     view.update(reply({ stopPending: true, stoppingTurnId: 'turn-1' }));
+    expect(stop.hasAttribute('disabled')).toBe(true);
     expect(pill()?.textContent).toContain('Stopping…');
     // Station has answered, the turn's end isn't on the record yet.
     view.update(
@@ -468,6 +471,8 @@ describe('ChatDockBody composer status pill', () => {
       }),
     );
     expect(pill()?.textContent).toContain('Stopping…');
+    expect(stop.isConnected).toBe(true);
+    expect(stop.hasAttribute('disabled')).toBe(true);
 
     view.update(
       reply({
@@ -480,6 +485,37 @@ describe('ChatDockBody composer status pill', () => {
       }),
     );
     await waitFor(() => expect(pill()).toBeNull());
+    expect(stop.isConnected).toBe(false);
+  });
+
+  test('a refresh keeps Stopping beside the partial reply still on screen', async () => {
+    const session = buildSession({ stoppingTurnId: 'hike' });
+    const partial = {
+      role: 'assistant' as const,
+      turnId: 'hike',
+      content: 'The west trail is open.',
+    };
+    const useTranscript = transcriptHook.useActiveChatTranscript;
+    let catchingUp = false;
+    const read = vi
+      .spyOn(transcriptHook, 'useActiveChatTranscript')
+      .mockImplementation((...args) => ({
+        ...useTranscript(...args),
+        enabled: true,
+        settled: true,
+        catchingUp,
+        messages: catchingUp ? [] : [partial],
+      }));
+    try {
+      const view = renderDock(session);
+      await waitFor(() => expect(pill()?.textContent).toContain('Stopping…'));
+      catchingUp = true;
+      view.update({ ...session });
+      expect(pill()?.getAttribute('data-leaving')).toBeNull();
+      expect(pill()?.textContent).toContain('Stopping…');
+    } finally {
+      read.mockRestore();
+    }
   });
 
   test.each(['aborted', 'completed'] as const)(

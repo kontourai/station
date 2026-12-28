@@ -599,7 +599,7 @@ function App({
   const dockHeldChat = useRef(false);
   // Every page has its panels. Where the page shows Chat itself (Chats, Usage,
   // a Chat layout) they hold everything but Chat. A device with one panel at a
-  // time keeps those pages to themselves, as before.
+  // time shows only a pane the reader asks to open over the page.
   const pageOwnsChat =
     displayCurrentView.type === 'chats' || isChatWorkspaceLayout;
   const showAmbientChatDock =
@@ -609,8 +609,6 @@ function App({
       (dockHeldChat.current && !isMobileViewport)) &&
     (!pageOwnsChat ||
       (chatWorkspace.enabled && availableDockSlotPlacements.length > 1));
-  const showChatLayer =
-    !isPanePopOut && pageOwnsChat && availableDockSlotPlacements.length === 1;
   useEffect(() => {
     dockHeldChat.current =
       showAmbientChatDock && layoutChatPlacement === 'none';
@@ -981,8 +979,8 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {(showAmbientChatDock || showChatLayer) && (
-                    <RegionShells layerOnly={showChatLayer} />
+                  {!isPanePopOut && (showAmbientChatDock || pageOwnsChat) && (
+                    <RegionShells requestedOnly={!showAmbientChatDock} />
                   )}
                   {!isPanePopOut && (
                     <>

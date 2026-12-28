@@ -156,7 +156,11 @@ function planReplacePane(
 
 // An ambient dock accepts any pane, a page with its own Chat excludes Chat,
 // and a folded Chats page has room only for the temporary layer above it.
-type RegionHost = 'ambient' | 'panels' | 'layer';
+type RegionHost =
+  | 'ambient'
+  | 'panels'
+  | 'layer'
+  | ((surfaceId: string | null) => void);
 
 /** What an open would commit (`planOpenSurfaceInRegion`). */
 type OpenSurfacePlan =
@@ -355,14 +359,8 @@ export interface RegionModelValue {
    */
   deliverSurfaceIntent(surfaceId: string, intent: SurfaceIntent): void;
   /**
-   * Whether a region surface host is mounted, i.e. whether `showSurface` can
-   * produce anything the reader will see. Not a predicate re-derived from the
-   * route: the app mounts `RegionShells` only while `showAmbientChatDock`
-   * holds (`App.tsx`), and a Chat workspace layout owns the whole view
-   * instead — so a commanded reveal during one mutates state nothing renders.
-   * This is that host's own registration, so it cannot drift from whatever
-   * gates the host. `useShowSurface` navigates to the surface's deep link
-   * instead when it is false.
+   * Whether the mounted host accepts general reveals. Pages accepting
+   * only a direct open leave useShowSurface on its navigation fallback.
    */
   canRenderRegionSurfaces: boolean;
   /** Called by a mounted region surface host; returns its unregister. */
@@ -725,8 +723,7 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
   const canOpen = useCallback((surfaceId: string, layer: boolean) => {
     for (const host of hosts.current) {
       if (host.mode === 'ambient') return true;
-      if (surfaceId !== 'chat' && (layer || host.mode === 'panels'))
-        return true;
+      if (surfaceId !== 'chat' && (layer || host.mode !== 'layer')) return true;
     }
     return false;
   }, []);
@@ -891,6 +888,9 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       regionsRef.current = next;
       setLastShownRegion(region);
       setRegions(next);
+      if (region !== 'main')
+        for (const { mode } of hosts.current)
+          if (typeof mode === 'function') mode(next[region].occupant);
       if (region === 'main') enterMainOutlet(previousPage, mainPage(next));
     },
     [],
@@ -1419,7 +1419,9 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       const registrations = hosts.current;
       const update = () =>
         setCanRenderRegionSurfaces(
-          [...registrations].some(({ mode }) => mode !== 'layer'),
+          [...registrations].some(
+            ({ mode }) => mode === 'ambient' || mode === 'panels',
+          ),
         );
       registrations.add(host);
       update();

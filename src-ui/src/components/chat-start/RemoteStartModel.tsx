@@ -58,12 +58,11 @@ export default function RemoteStartModel({
       </span>
     );
 
-  const engine = catalog.engineName ?? agent.engineDisplayName ?? agent.name;
   const reason = catalog.unmatched
     ? `${agent.name} isn’t available on ${stationName}.`
     : models.length
       ? `No models are ready on ${stationName}.`
-      : `${engine} on ${stationName} has no models. Set one up there.`;
+      : `${stationName} has no model for this agent. Set one up there.`;
   return (
     <p role="status" className="start-composer__alert">
       {reason}

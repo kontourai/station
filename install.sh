@@ -1120,8 +1120,9 @@ list_archive_services() {
 
 # Whether Station's service launcher runs from this install root, whatever data
 # folder its service has. Prints that service as ` --instance=<name>
-# --base=<data folder>`, ready for a command, when its process tells. Fails
-# with 1 when none runs, and with 3 when that can't be told.
+# --base=<data folder>`, ready for a command, when its process tells that it has
+# another data folder than this install; nothing when it doesn't tell, or has
+# the same. Fails with 1 when none runs, and with 3 when that can't be told.
 running_launcher() {
   node -e '
     const fs = require("node:fs");
@@ -1139,12 +1140,14 @@ running_launcher() {
     if (!Number.isNaN(started) && started > fs.statSync(lock).mtimeMs + 60000) process.exit(1);
     const service = / --instance=([a-z0-9._-]+) --base=(\/.*?) --port=\d/.exec(ps("args", pid));
     const word = (value) => /^[\w./:@%+,-]+$/.test(value) ? value : "\x27" + value.replaceAll("\x27", "\x27\\\x27\x27") + "\x27";
-    if (service) process.stdout.write(` --instance=${service[1]} --base=${word(service[2])}`);
-  ' "$install_root/runtime/service-state.lock"
+    const real = (path) => { try { return fs.realpathSync(path); } catch { return path; } };
+    if (service && real(service[2]) !== real(process.argv[2])) process.stdout.write(` --instance=${service[1]} --base=${word(service[2])}`);
+  ' "$install_root/runtime/service-state.lock" "$station_home"
 }
 
-# True when one runs, and sets running_service. Stops when that can't be told;
-# "$1" says that nothing happened.
+# True when one runs. Sets running_service, empty when nobody can say that it has
+# another data folder. Stops when it can't be told whether one runs; "$1" says
+# that nothing happened.
 service_runs_from_here() {
   running_service="$(running_launcher)" || {
     [ "$?" = 1 ] || \
@@ -1401,7 +1404,9 @@ uninstall_station() {
   [ -z "$uninstall_services" ] || \
     fail "Station service(s) $uninstall_services run this install; remove each first with: $launcher service uninstall --instance=<name>. Nothing was removed"
   if service_runs_from_here 'Nothing was removed'; then
-    fail "a Station service runs from this installation with another data folder than $station_home. Remove it first with: $(shell_word "$launcher") service uninstall${running_service:- --instance=<name> --base=<its data folder>}. Nothing was removed"
+    [ -z "$running_service" ] || \
+      fail "a Station service runs from this installation with another data folder than $station_home. Remove it first with: $(shell_word "$launcher") service uninstall$running_service. Nothing was removed"
+    fail "another Station launcher runs from this installation, and no service in $station_home belongs to it. Nothing was removed. Stop it and try again. If it runs a service with another data folder, remove that first with: $(shell_word "$launcher") service uninstall --instance=<name> --base=<its data folder>"
   fi
   stop_installed_station
   if [ -e "$launcher" ] || [ -L "$launcher" ]; then
@@ -2179,7 +2184,9 @@ fi
 # keeps running from here unseen, and a second Station would start beside it.
 if [ "$stage_only" = false ] && [ "$unsettled_update" = false ] && \
   [ -z "$archive_services" ] && service_runs_from_here 'Nothing was changed'; then
-  fail "a Station service runs from this installation with another data folder than $station_home${running_service:+ (started with$running_service)}, so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System"
+  [ -z "$running_service" ] || \
+    fail "a Station service runs from this installation with another data folder than $station_home (started with$running_service), so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System"
+  fail "another Station launcher runs from this installation, and no service in $station_home belongs to it. Nothing was changed. Stop it and try again. If it runs a service with another data folder, open that Station instead and choose Check for server updates in Settings > Advanced > System"
 fi
 
 release_complete=false

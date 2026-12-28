@@ -28,6 +28,7 @@ import {
   withoutPaneRelation,
 } from '../regions/pane-relations';
 import { useAuthorityPersistence } from './AuthorityPersistenceContext';
+import { ChatFileOriginProvider } from './ChatFileOrigin';
 import { navigationStore } from './navigation-store';
 import { useRegionModelOptional } from './RegionModelContext';
 
@@ -410,7 +411,9 @@ export function PaneRelationsProvider({ children }: { children: ReactNode }) {
 
   return (
     <PaneRelationsContext.Provider value={value}>
-      {children}
+      <ChatFileOriginProvider model={model} stationId={stationId}>
+        {children}
+      </ChatFileOriginProvider>
     </PaneRelationsContext.Provider>
   );
 }

@@ -514,6 +514,12 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
+      if (model?.regions[regionId].occupant?.startsWith('file-preview:'))
+        return (
+          <div data-testid="chat-file-preview">
+            {model.regions[regionId].occupant}
+          </div>
+        );
       return model?.regions[regionId].panes.includes('chat')
         ? renderChatPane(undefined, undefined, {
             isDockOpen: true,
@@ -1493,8 +1499,8 @@ describe('App home route resolution', () => {
   });
 
   /**
-   * #928. `RegionShells` is the only host that renders a region surface, and
-   * App mounts it solely while `showAmbientChatDock` holds. That suppression
+   * #928. `RegionShells` registers for general commands only while
+   * `showAmbientChatDock` holds. That suppression
    * is why `showSurface` alone could not reveal anything from a Chat
    * workspace layout, so the host's own registration — what `useShowSurface`
    * reads to decide between commanding the model and navigating — is asserted
@@ -1505,6 +1511,36 @@ describe('App home route resolution', () => {
     lastShownRegion: 'bottom',
     registerRegionSurfaceHost,
     placeSurface: vi.fn(),
+  });
+
+  test('full Chats shows the requested file beside its one conversation', async () => {
+    window.history.replaceState({}, '', '/chats/repair');
+    hooks.chatWorkspace = true;
+    const surfaceId = 'file-preview:0123456789abcdef0123456789abcdef';
+    hooks.regionModel = {
+      ...regionModelStub(),
+      lastShownRegion: 'right',
+      regions: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT,
+        right: {
+          visible: true,
+          size: 400,
+          panes: [surfaceId],
+          occupant: surfaceId,
+          maximized: false,
+        },
+      },
+    };
+    render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect((await screen.findByTestId('chat-file-preview')).textContent).toBe(
+      surfaceId,
+    );
+    expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith('panels');
   });
 
   /**
@@ -2223,7 +2259,7 @@ describe('App home route resolution', () => {
     });
   });
 
-  test('registers no region surface host for a full-screen chat layout', async () => {
+  test('a full-screen chat layout without ambient panels accepts only explicit opens', async () => {
     window.history.replaceState({}, '', '/projects/demo/layouts/chat');
     hooks.layout = { data: { type: 'chat' }, isLoading: false };
     hooks.regionModel = regionModelStub();
@@ -2231,7 +2267,9 @@ describe('App home route resolution', () => {
     render(<App />);
     await act(async () => undefined);
 
-    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
+    expect(registerRegionSurfaceHost).toHaveBeenCalledWith(
+      expect.any(Function),
+    );
   });
 
   /**

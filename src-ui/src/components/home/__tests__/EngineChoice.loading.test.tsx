@@ -15,7 +15,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const part = vi.hoisted(() => ({
   state: 'on its way' as 'on its way' | 'not loaded',
-  retry: undefined as unknown as ReturnType<typeof vi.fn>,
+  retry: vi.fn<() => void>(),
 }));
 vi.mock('../../LazyBoundary', () => ({
   LazyBoundary: ({
@@ -63,7 +63,7 @@ const buttons = () =>
 beforeEach(() => {
   vi.useFakeTimers();
   part.state = 'on its way';
-  part.retry = vi.fn();
+  part.retry = vi.fn<() => void>();
 });
 afterEach(() => {
   cleanup();

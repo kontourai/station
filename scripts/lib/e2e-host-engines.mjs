@@ -78,13 +78,61 @@ const TOOL_VARIABLES = [
 
 const isEngineProgram = (name) =>
   HOST_ENGINE_PROGRAMS.includes(
-    name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/i, ''),
+    name.toLowerCase().replace(/\.(exe|cmd|bat|ps1|com)$/, ''),
   );
 
+/** Warn if hiding a Windows engine also hides a tool the tests need. */
+const NEEDED_ON_WINDOWS = /^(?:node|npm|git)\.(?:exe|cmd)$/i;
+
 /**
- * The environment that hides the host's engines. A PATH folder holding one is
- * replaced by a folder of links to everything else in it, so Node, Git and the
- * rest still run. `remove` is the folder to delete afterwards, and `probe` an
+ * `path` without any engine program. A folder holding one is replaced by a
+ * folder of links to everything else in it, made below `root`, so Node, Git and
+ * the rest still run; every other folder stays as it is. Windows allows no such
+ * links without a special right, so there the whole folder is left out.
+ * Warn when Node or Git needs to be on a separate PATH entry.
+ */
+export function pathWithoutHostEngines(
+  path,
+  root,
+  { platform = process.platform, warn = console.warn } = {},
+) {
+  return path
+    .split(delimiter)
+    .filter(Boolean)
+    .flatMap((entry, index) => {
+      const folder =
+        platform === 'win32' ? entry.replace(/^"(.*)"$/, '$1') : entry;
+      let names;
+      try {
+        names = readdirSync(folder);
+      } catch {
+        // An uninspectable directory may still allow execution by name.
+        return [];
+      }
+      const engines = names.filter(isEngineProgram);
+      if (!engines.length) return [folder];
+      if (platform === 'win32') {
+        if (names.some((name) => NEEDED_ON_WINDOWS.test(name)))
+          warn(
+            `[engines] Removed ${folder} from PATH to hide ${engines.join(', ')}. Provide Node and Git in separate folders.`,
+          );
+        return [];
+      }
+      const shown = join(root, String(index));
+      mkdirSync(shown);
+      for (const name of names) {
+        const target = join(folder, name);
+        if (!isEngineProgram(name) && existsSync(target))
+          symlinkSync(target, join(shown, name));
+      }
+      return [shown];
+    })
+    .join(delimiter);
+}
+
+/**
+ * The environment that hides the host's engines
+ * (`pathWithoutHostEngines`). `remove` is the folder to delete afterwards, and `probe` an
  * empty PATH folder for `assertNoHostSignIn`.
  */
 export function hiddenHostEnginesEnv(
@@ -96,25 +144,7 @@ export function hiddenHostEnginesEnv(
   mkdirSync(probe);
   const home = join(root, 'home');
   mkdirSync(home, { mode: 0o700 });
-  const folders = (env.PATH ?? '').split(delimiter).filter(Boolean);
-  const path = folders.map((folder, index) => {
-    let names;
-    try {
-      names = readdirSync(folder);
-    } catch {
-      // An uninspectable directory may still allow execution by name.
-      return null;
-    }
-    if (!names.some(isEngineProgram)) return folder;
-    const shown = join(root, String(index));
-    mkdirSync(shown);
-    for (const name of names) {
-      const target = join(folder, name);
-      if (!isEngineProgram(name) && existsSync(target))
-        symlinkSync(target, join(shown, name));
-    }
-    return shown;
-  });
+  const path = pathWithoutHostEngines(env.PATH ?? '', root);
   return {
     env: {
       ...Object.fromEntries(
@@ -129,7 +159,7 @@ export function hiddenHostEnginesEnv(
       XDG_CONFIG_HOME: join(home, '.config'),
       XDG_DATA_HOME: join(home, '.local', 'share'),
       XDG_CACHE_HOME: join(home, '.cache'),
-      PATH: [probe, ...path.filter(Boolean)].join(delimiter),
+      PATH: [probe, path].filter(Boolean).join(delimiter),
       STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
       // The Keychain holds an engine's sign-in under the user's name.
       USER: 'station-e2e',

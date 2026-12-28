@@ -8,6 +8,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useState,
 } from 'react';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -191,9 +192,9 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
  * no-provider branch keeps App-level tests on the legacy mount.
  */
 export function RegionShells({
-  layerOnly = false,
+  requestedOnly = false,
 }: {
-  layerOnly?: boolean;
+  requestedOnly?: boolean;
 } = {}) {
   // The Coding layout's centre renders Chat itself; the region shells then
   // render every OTHER pane where the user put it, and Chat nowhere. App
@@ -204,26 +205,48 @@ export function RegionShells({
   const centerOwnsChat = usePageOwnsChat();
   return (
     <ShellSurfaceSuspension>
-      <RegionShellHosts centerOwnsChat={centerOwnsChat} layerOnly={layerOnly} />
+      <RegionShellHosts
+        centerOwnsChat={centerOwnsChat}
+        requestedOnly={requestedOnly}
+      />
     </ShellSurfaceSuspension>
   );
 }
 
 function RegionShellHosts({
   centerOwnsChat,
-  layerOnly,
+  requestedOnly,
 }: {
   centerOwnsChat: boolean;
-  layerOnly: boolean;
+  requestedOnly: boolean;
 }) {
   const model = useRegionModelOptional();
   const bottomOnly = availablePlacements(useDockSlotDevice()).length === 1;
-  // Register before commands from effects run. A layer-only host leaves
-  // ordinary reveals on their navigation fallback (useShowSurface).
+  // A full-page chat with no ambient panels must not inherit another
+  // page's tabs. On a phone its history layer names the requested pane.
+  // On a computer remember just the request made while this host is here.
+  const [requested, setRequested] = useState<string | null>(null);
   const register = model?.registerRegionSurfaceHost;
-  const mode = layerOnly ? 'layer' : centerOwnsChat ? 'panels' : 'ambient';
+  const mode = requestedOnly
+    ? bottomOnly
+      ? 'layer'
+      : setRequested
+    : centerOwnsChat
+      ? 'panels'
+      : 'ambient';
   useLayoutEffect(() => register?.(mode), [register, mode]);
-  if (layerOnly && !model?.phoneLayer) return null;
+  const only = bottomOnly ? model?.phoneLayer?.surfaceId : requested;
+  const showing =
+    requestedOnly &&
+    only &&
+    model &&
+    DOCK_REGION_IDS.find(
+      (id) => model.regions[id].visible && model.regions[id].occupant === only,
+    );
+  useLayoutEffect(() => {
+    if (requested && (!showing || bottomOnly)) setRequested(null);
+  }, [requested, showing, bottomOnly]);
+  if (requestedOnly && !showing) return null;
   // The model-less mount IS Chat's dock, so it has nothing to show while the
   // centre owns Chat.
   if (!model)
@@ -237,11 +260,7 @@ function RegionShellHosts({
   return (
     <>
       {DOCK_REGION_IDS.filter((id) => {
-        if (layerOnly)
-          return (
-            id === model.phoneLayer?.region &&
-            model.regions[id].occupant === model.phoneLayer.surfaceId
-          );
+        if (requestedOnly) return id === showing;
         if (!bottomOnly) return true;
         return id === foldedDockRegion(model.regions, model.lastShownRegion);
       }).map((id) => {

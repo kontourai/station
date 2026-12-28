@@ -1239,6 +1239,7 @@ describe('repository-wide PR source runner ceilings', () => {
     event = 'pull_request_target',
     sha = 'a'.repeat(40),
     identity: { ref?: string; repo?: string; login?: string } = {},
+    part = 'statics',
   ) => {
     if (!job.concurrency) throw new Error('Missing source concurrency');
     const github = {
@@ -1262,7 +1263,10 @@ describe('repository-wide PR source runner ceilings', () => {
     return evaluate(
       job.concurrency.group.slice(3, -2),
       (path) => {
-        const context: Record<string, unknown> = { github, matrix: { shard } };
+        const context: Record<string, unknown> = {
+          github,
+          matrix: { shard, part },
+        };
         let value: unknown = context;
         for (const key of path)
           value = (value as Record<string, unknown>)?.[key];
@@ -1308,7 +1312,7 @@ describe('repository-wide PR source runner ceilings', () => {
     'ci-pr-statics-third',
     'ci-pr-statics-third',
   ];
-  test('25 simultaneous PRs expose exactly three statics and five shard slots, with no cancellation or pending replacement', () => {
+  test('25 four-shard PRs use three statics slots and the first five shard slots without cancellation', () => {
     const statics = new Set();
     const shards = new Set();
     for (let pr = 3700; pr < 3725; pr++) {
@@ -1389,39 +1393,22 @@ describe('repository-wide PR source runner ceilings', () => {
     expect(firstShard.size).toBe(5);
     expect([...firstShard.values()]).toEqual([2, 2, 2, 2, 2]);
   });
-  // #5829: a plan above 1,600 files runs 5 to 16 legs. Every ordinary-PR leg
-  // stays inside the five shared slots (PR source shard work is bounded at
-  // five running jobs, whatever the plan size); `queue: max` holds an extra leg
-  // as pending until its slot frees. GitHub bounds that queue at 100 pending
-  // jobs per concurrency group and cancels any additional job once it is full.
-  test('every ordinary-PR leg 1-16, for every last digit, resolves to one of the five shared groups', () => {
+  test('all PRs and trains share ten shard slots, including plans with sixteen legs', () => {
     const job = jobs['fast-checks-shard'];
-    // Independent restatement: ring position (last digit mod 5 + leg - 1) mod 5.
-    const ring = ['even', 'odd', 'third', 'fourth', 'fifth'];
-    const perGroup = new Map<unknown, number>();
-    for (let digit = 0; digit <= 9; digit++) {
-      for (let shard = 1; shard <= 16; shard++) {
-        const cell = new Set([
-          sourceGroups(job, 4940 + digit, shard),
-          sourceGroups(job, 120 + digit, shard, undefined, 'c'.repeat(40)),
-        ]);
-        expect(cell.size, `digit ${digit} leg ${shard}`).toBe(1);
-        const [group] = cell;
-        expect(group, `digit ${digit} leg ${shard}`).toBe(
-          `ci-pr-shards-${ring[((digit % 5) + shard - 1) % 5]}`,
+    const groups = new Set<unknown>();
+    for (const ref of ['feature', 'train/one', 'train/two']) {
+      for (let digit = 0; digit < 10; digit++) {
+        const slots = Array.from({ length: 16 }, (_, index) =>
+          sourceGroups(job, 4940 + digit, index + 1, undefined, undefined, {
+            ref,
+          }),
         );
-        expect(SHARD_GROUPS).toContain(group);
-        perGroup.set(group, (perGroup.get(group) ?? 0) + 1);
+        expect(new Set(slots.slice(0, 10)).size).toBe(10);
+        expect(slots.slice(10)).toEqual(slots.slice(0, 6));
+        for (const slot of slots) groups.add(slot);
       }
     }
-    // 10 digits x 16 legs = 160 cells over five groups.
-    expect([...perGroup.values()]).toEqual([32, 32, 32, 32, 32]);
-    // No leg of any size takes a per-run group on an ordinary PR.
-    for (const pr of [3700, 3701, 3702, 3703, 3704, 3705, 3709])
-      for (let shard = 1; shard <= 16; shard++)
-        expect(String(sourceGroups(job, pr, shard))).not.toMatch(
-          /^ci-fast-shard-/,
-        );
+    expect(groups.size).toBe(10);
   });
   test("legs 1-4 keep today's table so runs under the old mapping share slots", () => {
     const job = jobs['fast-checks-shard'];
@@ -1440,13 +1427,13 @@ describe('repository-wide PR source runner ceilings', () => {
           `${digit}/${shard}`,
         ).toBe(`ci-pr-shards-${TODAY[digit % 5][shard - 1]}`);
   });
-  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with four legs in flight per run', () => {
+  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with ten legs in flight per run', () => {
     const job = jobs['fast-checks-shard'];
     expect(job.concurrency?.queue).toBe('max');
     expect(job.concurrency?.['cancel-in-progress']).toBe(false);
-    expect(job.strategy?.['max-parallel']).toBe(4);
+    expect(job.strategy?.['max-parallel']).toBe(10);
   });
-  test('one-shard PRs use every slot; four-way plans keep every shard without cancelling siblings', () => {
+  test('one-shard PRs rotate through the first five slots and four-way plans keep every shard', () => {
     const firstShards = [3700, 3701, 3702, 3703, 3704].map((pr) =>
       sourceGroups(jobs['fast-checks-shard'], pr),
     );
@@ -1489,39 +1476,31 @@ describe('repository-wide PR source runner ceilings', () => {
         identity,
       );
 
-    test('two trains in a row share no place with each other or with any single pull request', () => {
-      const even = legs(7076, TRAIN);
-      const odd = legs(7077, TRAIN);
-      expect(new Set(even)).toEqual(
-        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-even-${leg}`)),
+    test('trains share the bounded pool and keep the two statics legs independent', () => {
+      expect(legs(7076, TRAIN)).toEqual(legs(7076, {}));
+      expect(new Set([...legs(7076, TRAIN), ...legs(7077, TRAIN)]).size).toBe(
+        10,
       );
-      expect(new Set(odd)).toEqual(
-        new Set(['a', 'b', 'c', 'd'].map((leg) => `ci-pr-train-odd-${leg}`)),
-      );
-      expect(even.slice(0, 5)).toEqual([
-        'ci-pr-train-even-a',
-        'ci-pr-train-even-b',
-        'ci-pr-train-even-c',
-        'ci-pr-train-even-d',
-        'ci-pr-train-even-a',
-      ]);
       expect(statics(7076, TRAIN)).toBe('ci-pr-train-statics-even');
       expect(statics(7077, TRAIN)).toBe('ci-pr-train-statics-odd');
-    });
-
-    test('all trains together hold eight shard places and two statics places, whatever their numbers', () => {
-      const shards = new Set<unknown>();
-      const slots = new Set<unknown>();
-      for (let pr = 7000; pr < 7040; pr++) {
-        for (const group of legs(pr, TRAIN)) shards.add(group);
-        slots.add(statics(pr, TRAIN));
+      for (const event of [
+        'pull_request_target',
+        'merge_group',
+        'workflow_dispatch',
+        'push',
+      ]) {
+        expect(
+          sourceGroups(
+            jobs['fast-checks-statics'],
+            7076,
+            1,
+            event,
+            undefined,
+            TRAIN,
+            'journeys',
+          ),
+        ).not.toBe(statics(7076, TRAIN, event));
       }
-      expect(shards.size).toBe(8);
-      expect(slots.size).toBe(2);
-      // One run's own bound; a cancelled run frees its places like any other.
-      const job = jobs['fast-checks-shard'];
-      expect(job.strategy?.['max-parallel']).toBe(4);
-      expect(job.concurrency?.queue).toBe('max');
     });
 
     test.each([
@@ -1533,7 +1512,7 @@ describe('repository-wide PR source runner ceilings', () => {
       ['a branch called train', { ref: 'train' }],
     ])('%s keeps the ordinary places', (_name, identity) => {
       for (const group of legs(7076, identity))
-        expect(SHARD_GROUPS).toContain(group);
+        expect(SHARD_GROUPS).toContain(String(group).replace(/-second$/, ''));
       expect(STATICS_GROUPS).toContain(statics(7076, identity));
     });
 
@@ -1593,14 +1572,16 @@ describe('repository-wide PR source runner ceilings', () => {
       for (let digit = 0; digit <= 9; digit++) {
         for (let shard = 1; shard <= 16; shard++)
           expect(SHARD_GROUPS).toContain(
-            sourceGroups(
-              jobs['fast-checks-shard'],
-              4090 + digit,
-              shard,
-              undefined,
-              undefined,
-              identity,
-            ),
+            String(
+              sourceGroups(
+                jobs['fast-checks-shard'],
+                4090 + digit,
+                shard,
+                undefined,
+                undefined,
+                identity,
+              ),
+            ).replace(/-second$/, ''),
           );
         expect(
           sourceGroups(

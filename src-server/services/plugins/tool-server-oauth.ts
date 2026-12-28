@@ -28,6 +28,8 @@ import type {
 import {
   refreshAuthorization,
   registerClient,
+  SdkError,
+  SdkErrorCode,
 } from '@modelcontextprotocol/client';
 
 import {
@@ -66,11 +68,30 @@ const TOOL_SERVER_OPERATION_MESSAGES: Record<ToolServerOperation, string> = {
   'event-read': 'MCP event discovery failed',
 };
 
+export const TOOL_OUTCOME_UNKNOWN =
+  "Station can't tell whether this ran. Check before you try again.";
+
+export function lostToolReply(error: unknown): boolean {
+  return (
+    error instanceof SdkError &&
+    (error.code === SdkErrorCode.ConnectionClosed ||
+      error.code === SdkErrorCode.RequestTimeout ||
+      error.code === SdkErrorCode.SendFailed)
+  );
+}
+
 export class ToolServerOperationError extends Error {
   override name = 'ToolServerOperationError';
 
-  constructor(readonly operation: ToolServerOperation) {
-    super(TOOL_SERVER_OPERATION_MESSAGES[operation]);
+  constructor(
+    readonly operation: ToolServerOperation,
+    readonly toolOutcomeUnknown = false,
+  ) {
+    super(
+      toolOutcomeUnknown
+        ? TOOL_OUTCOME_UNKNOWN
+        : TOOL_SERVER_OPERATION_MESSAGES[operation],
+    );
   }
 }
 
@@ -144,7 +165,10 @@ export function captureToolServerOperationFailure(
       .digest('hex')
       .slice(0, 16),
   });
-  return new ToolServerOperationError(operation);
+  return new ToolServerOperationError(
+    operation,
+    operation === 'tool-call' && lostToolReply(error),
+  );
 }
 
 // One implementation, in the contract module that owns ToolDef.

@@ -37,11 +37,11 @@ describe('repo docs hygiene', () => {
       ['docs/new.md'],
       read({
         'docs/new.md':
-          'Deploy on brian-media under /Users/me/dev and mail me at someone.private@gmail.com',
+          'Deploy on copper.local under /Users/me/dev and mail me at someone.private@gmail.com',
       }),
     );
     const { failures } = evaluate({ byFile, grandfathered: [] });
-    expect(failures.join('\n')).toContain('private-hostname: brian-media');
+    expect(failures.join('\n')).toContain('private-hostname: copper.local');
     expect(failures.join('\n')).toContain('absolute-developer-path');
     expect(failures.join('\n')).toContain('personal-mailbox');
   });
@@ -195,7 +195,7 @@ describe('repo docs hygiene', () => {
   it('a grandfathered file holds exactly its pinned findings without failing', () => {
     const byFile = findingsFor(
       ['docs/old.md'],
-      read({ 'docs/old.md': 'lives on brian-media' }),
+      read({ 'docs/old.md': 'lives on copper.local' }),
     );
     const { failures, stale } = evaluate({
       byFile,
@@ -209,7 +209,7 @@ describe('repo docs hygiene', () => {
     const byFile = findingsFor(
       ['docs/old.md'],
       read({
-        'docs/old.md': 'lives on brian-media, now also on desktop-win',
+        'docs/old.md': 'lives on copper.local, now also on spruce.lan',
       }),
     );
     const { failures } = evaluate({
@@ -217,7 +217,7 @@ describe('repo docs hygiene', () => {
       grandfathered: [{ file: 'docs/old.md', findings: 1 }],
     });
     expect(failures.join('\n')).toContain('allowlist pins 1');
-    expect(failures.join('\n')).toContain('desktop-win');
+    expect(failures.join('\n')).toContain('spruce.lan');
   });
 
   it('an entry whose file is clean, or whose count dropped, is stale — the list only shrinks', () => {
@@ -232,7 +232,7 @@ describe('repo docs hygiene', () => {
     const shrunk = evaluate({
       byFile: findingsFor(
         ['docs/old.md'],
-        read({ 'docs/old.md': 'lives on brian-media' }),
+        read({ 'docs/old.md': 'lives on copper.local' }),
       ),
       grandfathered: [{ file: 'docs/old.md', findings: 2 }],
     });
@@ -265,35 +265,16 @@ describe('repo docs hygiene', () => {
     expect([...files].sort()).toEqual(files);
   });
 
-  // The media server's hostname and its display form (the same words split by
-  // whitespace, any case). Built from the hostname so the display form itself
-  // is not spelled out in the tree.
-  const HOST = 'brian-media';
-  const [first, second] = HOST.split('-');
-  const title = (word: string) => word[0].toUpperCase() + word.slice(1);
   const hostnameForms = [
-    HOST,
-    HOST.toUpperCase(),
-    `${first} ${second}`,
-    `${title(first)} ${title(second)}`,
-    `${first.toUpperCase()} ${second.toUpperCase()}`,
-    `${title(first)}  ${second}`,
-    `${title(first)}\t${title(second)}`,
-    // Identifier, env-var and URL-encoded spellings of the same two words.
-    `${first}_${second}`,
-    `${first.toUpperCase()}_${second.toUpperCase()}`,
-    `${first}${second}`,
-    `${first}${title(second)}`,
-    `${title(first)}${title(second)}`,
-    `${first}.${second}`,
-    `${first}%20${second}`,
-    `${first}%2D${second}`,
-    `${title(first)}\u2013${title(second)}`,
-    `${title(first)} - ${title(second)}`,
-    `STATION_${first.toUpperCase()}_${second.toUpperCase()}_URL`,
-    `use${title(first)}${title(second)}Host`,
+    'copper.local',
+    'COPPER.LOCAL',
+    'copper.lan',
+    'copper.home.arpa',
+    'copper.internal',
+    'copper.corp',
+    'copper.garden.ts.net',
   ];
-  const renamedForms = [
+  const ordinaryWords = [
     'home-media',
     'Home media',
     'HOME MEDIA',
@@ -301,26 +282,23 @@ describe('repo docs hygiene', () => {
     'HomeMedia',
   ];
 
-  it.each(hostnameForms)(
-    'rejects the private media-server name in the form %j',
-    (form) => {
-      const text = `The library is served from ${form} every night.`;
-      const { failures } = evaluate({
-        byFile: findingsFor(['docs/new.md'], read({ 'docs/new.md': text })),
-        grandfathered: [],
-      });
-      expect(failures).toHaveLength(1);
-      expect(failures[0]).toContain('private-hostname');
-      const publicFindings = publicDocsHygieneFindings(
-        [{ source: 'guide.md' }],
-        () => text,
-      );
-      expect(publicFindings).toHaveLength(1);
-      expect(publicFindings[0]).toContain('private-hostname');
-    },
-  );
+  it.each(hostnameForms)('rejects the private hostname %j', (form) => {
+    const text = `The library is served from ${form} every night.`;
+    const { failures } = evaluate({
+      byFile: findingsFor(['docs/new.md'], read({ 'docs/new.md': text })),
+      grandfathered: [],
+    });
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toContain('private-hostname');
+    const publicFindings = publicDocsHygieneFindings(
+      [{ source: 'guide.md' }],
+      () => text,
+    );
+    expect(publicFindings).toHaveLength(1);
+    expect(publicFindings[0]).toContain('private-hostname');
+  });
 
-  it.each(renamedForms)('accepts the renamed form %j', (form) => {
+  it.each(ordinaryWords)('accepts ordinary words %j', (form) => {
     const text = `The library is served from ${form} every night.`;
     expect(
       findingsFor(['docs/new.md'], read({ 'docs/new.md': text })).size,
@@ -383,7 +361,7 @@ describe('repo docs hygiene', () => {
       expect(result.stderr).toContain('docs/scratch.md:1 private-hostname');
     });
 
-    it.each(renamedForms)('exits zero for a doc naming %j', (form) => {
+    it.each(ordinaryWords)('exits zero for a doc naming %j', (form) => {
       const result = runGate(`The library is served from ${form} nightly.`);
       expect(result.error).toBeUndefined();
       expect(result.stdout).toContain('Repo docs hygiene passed');

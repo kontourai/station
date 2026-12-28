@@ -127,3 +127,143 @@ test('a Session exit that removes its worktree with no decision records cleaned-
     await runtime.shutdown();
   }
 });
+
+// `package.json` shows that `out` is a build's folder, so only the chat tells
+// that somebody waits for this report.
+test.each(['answer', 'delivered output', 'nothing'] as const)(
+  'a build file named in %s decides whether the copy stays',
+  async (where) => {
+    const parent = realpathSync(makeTempDir('runtime-worktree-named-'));
+    const repo = join(parent, 'repo');
+    mkdirSync(repo);
+    git(repo, 'init', '--quiet', '--initial-branch=main');
+    writeFileSync(join(repo, 'package.json'), '{}\n');
+    writeFileSync(join(repo, '.gitignore'), '/out/\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'initial');
+    const sessionId = 'naming-session';
+    const metadata = await new WorktreeProvisioningService().provision({
+      repoPath: repo,
+      threadId: sessionId,
+      providerKind: 'claude',
+      isolation: { mode: 'worktree', policy: { cleanupOnCompletion: true } },
+    });
+    if (!metadata) throw new Error('no worktree');
+    mkdirSync(join(metadata.path, 'out'));
+    writeFileSync(join(metadata.path, 'out', 'report.html'), '<p>report</p>');
+
+    const runtime = new StationRuntime({
+      projectHomeDir: makeTempDir('runtime-worktree-named-home-'),
+      port: 43198,
+      logLevel: 'error',
+    });
+    let orchestration: OrchestrationService | undefined;
+    try {
+      const store = runtime['orchestrationEventStore'];
+      orchestration = new OrchestrationService({
+        adapterRegistry: createGateTestRegistry(new GateTestAdapter()),
+        eventBus: new EventBus(),
+        eventStore: store,
+        logger: { debug() {}, warn() {} },
+      });
+      runtime['orchestrationService'] = orchestration;
+      const now = new Date().toISOString();
+      const base = {
+        threadId: sessionId,
+        sessionId,
+        provider: 'claude',
+        createdAt: now,
+      };
+      store.upsertSession({
+        provider: 'claude',
+        threadId: sessionId,
+        status: 'ready',
+        cwd: metadata.path,
+        createdAt: now,
+        updatedAt: now,
+      });
+      store.appendEvent({
+        ...base,
+        eventId: 'naming-started',
+        method: 'session.started',
+        metadata: { worktree: metadata },
+      } as never);
+      if (where === 'answer')
+        for (const [at, delta] of [
+          'The result is in `out/rep',
+          'ort.html`.',
+        ].entries())
+          store.appendEvent({
+            ...base,
+            eventId: `naming-text-${at}`,
+            turnId: 'turn-1',
+            itemId: 'text-1',
+            method: 'content.text-delta',
+            delta,
+          } as never);
+      const completed = {
+        ...base,
+        eventId: 'naming-completed',
+        turnId: 'turn-1',
+        method: 'turn.completed',
+        finishReason: 'stop',
+      };
+      store.appendEvent(
+        completed as never,
+        where === 'delivered output'
+          ? [
+              {
+                handle: 'naming-handle',
+                declaration: {
+                  version: 'declared-output/v1',
+                  declarationId: 'naming-declaration',
+                  sessionId,
+                  eventId: completed.eventId,
+                  turnId: 'turn-1',
+                  toolCallId: 'call-1',
+                  declaredAt: now,
+                  descriptor: {
+                    kind: 'workspace-file',
+                    relativePath: 'out/report.html',
+                    digest: 'a'.repeat(64),
+                    length: 13,
+                  },
+                },
+              },
+            ]
+          : [],
+      );
+      const exited = {
+        ...base,
+        eventId: 'naming-exited',
+        method: 'session.exited',
+        exitCode: 0,
+      };
+      store.appendEvent(exited as never);
+      runtime['eventBus'].emit(SERVER_EVENTS.ORCHESTRATION_EVENT, {
+        event: exited,
+      });
+
+      const settlements = store.worktreeOutputSettlementStore();
+      const deadline = Date.now() + 20_000;
+      while (
+        !settlements.read(sessionId) &&
+        !settlements.readCleanupPreservation(sessionId) &&
+        Date.now() < deadline
+      )
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+      const kept = settlements.readCleanupPreservation(sessionId);
+      if (where === 'nothing') expect(kept).toBeUndefined();
+      else
+        expect(kept).toMatchObject({
+          reason: 'unsaved-work',
+          unsaved: { files: 1, names: ['out/report.html'] },
+        });
+      expect(existsSync(metadata.path)).toBe(where !== 'nothing');
+    } finally {
+      await orchestration?.shutdown();
+      await runtime.shutdown();
+    }
+  },
+);

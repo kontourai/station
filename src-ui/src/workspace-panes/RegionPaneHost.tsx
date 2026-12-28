@@ -20,6 +20,7 @@ import { DockShell } from '../components/chat-dock/DockShell';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/Skeleton';
 import { Empty } from '../components/state';
+import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { navigationStore } from '../contexts/navigation-store';
 import { usePaneRelations } from '../contexts/PaneRelationsContext';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
@@ -452,6 +453,7 @@ export function RegionPaneHost({
 }) {
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
+  const chatFile = useChatFileOrigin();
   const layerRelation = model?.phoneLayer
     ? relations.relationOf(model.phoneLayer.surfaceId)
     : undefined;
@@ -462,7 +464,12 @@ export function RegionPaneHost({
   // Opening a preview replaces a docked Files layer. Only Up returns
   // to its tree. Back restores the page or conversation beneath both.
   const layerBackLabel =
-    layerOpener?.source.kind === 'files' ? null : layerOpener?.label;
+    layerOpener?.source.kind === 'files'
+      ? null
+      : (layerOpener?.label ??
+        (chatFile && chatFile.surfaceId === model?.phoneLayer?.surfaceId
+          ? chatFile.openerLabel
+          : undefined));
   const region = regionId && model ? model.regions[regionId] : undefined;
   const regionPanes = region?.panes;
   // Resolve the tab inventory once in arrangement order. A preview entry
@@ -500,11 +507,12 @@ export function RegionPaneHost({
     () => ({
       projectId,
       projectSlug,
+      chatFile,
       ...(heldTerminal
         ? { held: new Map([[TERMINAL_SURFACE, heldTerminal]]) }
         : {}),
     }),
-    [heldTerminal, projectId, projectSlug],
+    [heldTerminal, projectId, projectSlug, chatFile],
   );
   const terminalShown =
     holdsTerminal && selected === TERMINAL_SURFACE && region?.visible;

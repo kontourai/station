@@ -63,17 +63,17 @@ describe('per-project attention counts', () => {
 
   test('a count is zero until a source item exists, rises with it, and falls when it is decided', async () => {
     expect(
-      attentionCountForProject((await projection.list()).items, 'campfit'),
+      attentionCountForProject((await projection.list()).items, 'orchard'),
     ).toBe(0);
 
-    const change = await proposeChange('campfit', 'src/index.ts');
+    const change = await proposeChange('orchard', 'src/index.ts');
     expect(
-      attentionCountForProject((await projection.list()).items, 'campfit'),
+      attentionCountForProject((await projection.list()).items, 'orchard'),
     ).toBe(1);
 
-    await proposeChange('campfit', 'src/other.ts');
+    await proposeChange('orchard', 'src/other.ts');
     expect(
-      attentionCountForProject((await projection.list()).items, 'campfit'),
+      attentionCountForProject((await projection.list()).items, 'orchard'),
     ).toBe(2);
 
     // Decided at the SOURCE, through the same service the inbox's Approve
@@ -81,7 +81,7 @@ describe('per-project attention counts', () => {
     // change is no longer pending.
     await changes.approve(change.id, { reason: 'Approved from notifications' });
     expect(
-      attentionCountForProject((await projection.list()).items, 'campfit'),
+      attentionCountForProject((await projection.list()).items, 'orchard'),
     ).toBe(1);
   });
 
@@ -105,7 +105,7 @@ describe('per-project attention counts', () => {
       provider: 'test',
       status: 'idle',
       lifecycleState: 'failed',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       answerability: { answerable: false },
     };
     const acknowledging = new AttentionProjectionService(
@@ -127,10 +127,10 @@ describe('per-project attention counts', () => {
       undefined,
       changes,
     );
-    // The failed session and one pending change, both in campfit.
-    await proposeChange('campfit', 'src/index.ts');
+    // The failed session and one pending change, both in orchard.
+    await proposeChange('orchard', 'src/index.ts');
     const before = await acknowledging.list();
-    expect(attentionCountForProject(before.items, 'campfit')).toBe(2);
+    expect(attentionCountForProject(before.items, 'orchard')).toBe(2);
     expect(before.needsYouCount).toBe(2);
     expect(before.pendingCount).toBe(2);
 
@@ -143,25 +143,25 @@ describe('per-project attention counts', () => {
     expect(
       items.some((item) => item.id === 'session-failed:thread-failed'),
     ).toBe(true);
-    expect(attentionCountForProject(items, 'campfit')).toBe(1);
+    expect(attentionCountForProject(items, 'orchard')).toBe(1);
     expect(needsYouCount).toBe(1);
     expect(pendingCount).toBe(1);
   });
 
   test("one project's items never count toward another's, and the bell counts both", async () => {
-    await proposeChange('campfit', 'src/index.ts');
+    await proposeChange('orchard', 'src/index.ts');
     await proposeChange('ferry', 'src/main.ts');
     await proposeChange('ferry', 'src/router.ts');
 
     const { items, needsYouCount } = await projection.list();
-    expect(attentionCountForProject(items, 'campfit')).toBe(1);
+    expect(attentionCountForProject(items, 'orchard')).toBe(1);
     expect(attentionCountForProject(items, 'ferry')).toBe(2);
     expect(attentionCountForProject(items, 'thread')).toBe(0);
     // The bell's own number, over the same array — three pending decisions.
     expect(needsYouCount).toBe(3);
     expect([...attentionProjectCounts(items).entries()].sort()).toEqual([
-      ['campfit', 1],
       ['ferry', 2],
+      ['orchard', 1],
     ]);
   });
 });

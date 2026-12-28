@@ -558,7 +558,7 @@ export const HEAVY_CHECKS_RUN_IF =
   "${{ needs.pr-admission.outputs.heavy != 'false' }}";
 export const BROWSER_FEEDBACK_IF =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-  "${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
+  "${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}";
 export const QUEUE_SHARD_FAIL_FAST =
   // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
   "${{ github.event_name == 'merge_group' }}";
@@ -671,9 +671,9 @@ const VERDICT_BEARING_UPLOADS = Object.freeze([
 /**
  * Validates the actual required check and the jobs it vouches for, not a
  * similarly named optional lane (#2709): the `fast-checks` aggregator must
- * require the plan, every shard and the statics job, fail on anything but
- * their success, and verify the shard receipts; the browser smoke must run
- * unconditionally inside fast-checks-statics.
+ * require the plan, every shard and both statics matrix jobs. Verify the
+ * shard receipts and keep the browser smoke on the journeys leg for every
+ * applicable PR and viable merge group.
  */
 export function collectRequiredBrowserSmokeFindings(workflowText) {
   let document;
@@ -889,11 +889,14 @@ export function collectRequiredBrowserSmokeFindings(workflowText) {
   const lane = steps(statics).filter((step) => step?.run === 'npm run ci:fast');
   if (
     lane.length !== 1 ||
-    lane[0].if !== undefined ||
+    lane[0].if !== "matrix.part == 'statics'" ||
+    statics?.strategy?.['fail-fast'] !== false ||
+    !sameList(Object.keys(statics?.strategy?.matrix ?? {}), ['part']) ||
+    !sameList(statics?.strategy?.matrix?.part, ['statics', 'journeys']) ||
     lane[0].env?.STATION_CI_FAST_SCOPE !== 'statics'
   )
     findings.push(
-      'fast-checks-statics must run the statics-only ci:fast lane once, unconditionally.',
+      'fast-checks-statics must run one statics lane and one journeys lane.',
     );
   return findings;
 }

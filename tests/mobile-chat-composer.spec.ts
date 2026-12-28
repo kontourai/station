@@ -446,6 +446,20 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   await installMockOrchestrationSse(page);
   const threadId = 'thread-reference-dispatch';
   const storeId = 'station:reference-dispatch';
+  const cwd = '/repo/project';
+  // The mobile header and file menu read the chat's folder on open and reload.
+  await page.route('**/api/coding/git/status?*', (route) => {
+    const request = route.request();
+    const params = new URL(request.url()).searchParams;
+    if (
+      request.method() !== 'GET' ||
+      params.size !== 2 ||
+      params.get('projectSlug') !== 'default' ||
+      params.get('path') !== cwd
+    )
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill(json({ success: true, data: { isRepo: false } }));
+  });
   const quote = {
     version: 1,
     sessionId: 'source-session',
@@ -598,7 +612,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
             threadId,
             provider: 'bedrock',
             model: 'model-selected',
-            cwd: '/repo/project',
+            cwd,
             projectSlug: 'default',
             assignedAgentSlug: 'station',
             status: 'ready',
@@ -634,7 +648,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
         agentSlug: 'station',
         projectSlug: 'default',
         projectName: 'Default',
-        cwd: '/repo/project',
+        cwd,
         model: 'model-selected',
         title: 'Reference dispatch',
         provider: 'bedrock',

@@ -2430,6 +2430,18 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
  */
 export const SMOKE_LIVE_MUSE_PROVIDER = 'echo';
 
+// The portable receiver starts its own two Stations. Give only its Playwright
+// phase the selected Muse path. The suite server needs no host engine.
+export function portableReceiverPlaywrightEnv(specs, env = process.env) {
+  return {
+    STATION_TEST_MUSE_BINARY: specs.includes(
+      'tests/portable-receiver-live-proof.spec.ts',
+    )
+      ? env.STATION_TEST_MUSE_BINARY
+      : undefined,
+  };
+}
+
 export function establishedUserPlaywrightEnv(suite) {
   return isCleanInstallE2ESuite(suite)
     ? {}
@@ -3174,6 +3186,7 @@ async function main() {
               STATION_E2E_SCREENS: screens ? screens.join(',') : undefined,
               ...stationE2EEnv,
               ...establishedUserPlaywrightEnv(suite),
+              ...portableReceiverPlaywrightEnv(phase.specs),
               CLAUDE_CONFIG_DIR: claudeConfigDir,
               CODEX_HOME: codexConfigDir,
               GROK_HOME: grokHomeDir,

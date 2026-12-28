@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -55,6 +55,9 @@ function recheckApp(command: string) {
   return async () =>
     json(await app.request('/registry/recheck', { method: 'POST' }));
 }
+
+// Test runs keep Station's search to the PATH; here the rest of it is the point.
+vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
 
 describe.skipIf(!windows)(
   'POST /registry/recheck and the Path it reads',
