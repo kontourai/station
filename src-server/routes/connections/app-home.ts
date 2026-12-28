@@ -71,6 +71,7 @@ import {
   managedEngineRefusalBody,
   managedEngineRefusalFor,
 } from '../../security/managed-engine-limits.js';
+import { engineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   type BrowserCodeLoginManager,
   browserCodeLoginManager,
@@ -1444,6 +1445,7 @@ export function createAppHomeRoutes(deps?: {
           onSignedIn: async () => {
             // Kept while it ran, such as a Keychain that wasn't opened.
             forgetCliProbes();
+            engineAccountChanged(pin.connectionId);
             if (refused)
               target.service.noteSignedInAgain?.(pin.engine, pin.accountRef);
             // Whoever waits for this sign-in can start a chat when it is done.

@@ -1433,6 +1433,18 @@ describe('registry-backed enriched Agent routes', () => {
       kind: 'connection-broken',
       target: connection.id,
     });
+    // It answered, if not as asked: nobody is refused a chat for that.
+    expect(
+      runtimeConnectionSummary({
+        ...connection,
+        readinessEvidence: deriveConnectionReadinessEvidence(
+          connection,
+          { ...smoke, reasonCode: 'unexpected-response' },
+          new Date('2026-09-20T12:00:00.000Z'),
+        ),
+        parseEngineId: (value) => value as never,
+      }).summaryNamesFailure,
+    ).toBe(false);
   });
 
   // Same class, check receipts: `unreachable` inside its grace window and

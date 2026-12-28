@@ -775,6 +775,12 @@ export interface ConnectionSmokeEvidence {
   reasonCode?: ConnectionSmokeFailureReason;
   reason?: string;
   action?: string;
+  /**
+   * What the engine answered, or its error: at most 500 characters, without
+   * known credentials. Only in the response to the check itself; Station stores
+   * it nowhere.
+   */
+  detail?: string;
   /** Explicit dogfood smoke is bounded to exactly one user turn. */
   turnLimit: 1;
 }

@@ -182,6 +182,10 @@ import {
   MemoryConnectionSmokeEvidenceStore,
   type StoredConnectionSmokeResult,
 } from './connection-smoke-evidence-store.js';
+import {
+  type EngineCheckFailure,
+  engineCheckFailureWords,
+} from './engine-check-words.js';
 import { keepUnchangedInvalidProgram } from './engine-program.js';
 import { projectFleetContributionManifest } from './fleet-contribution-manifest.js';
 import type {
@@ -621,14 +625,13 @@ export interface ConnectionSmokeRunInput {
 
 export type ConnectionSmokeRunResult =
   | { ok: true; durationMs: number; model?: string }
-  | {
+  | ({
       ok: false;
       durationMs: number;
-      reasonCode: ConnectionSmokeFailureReason;
-      reason: string;
-      action: string;
       model?: string;
-    };
+      /** The engine's answer or error, for the person who just checked. */
+      detail?: string;
+    } & EngineCheckFailure);
 
 export type ConnectionSmokeRunner = (
   input: ConnectionSmokeRunInput,
@@ -5071,13 +5074,20 @@ export class ConnectionService {
         : typeof connection.config.provider === 'string'
           ? (connection.config.provider as EngineId)
           : null;
+    // Said instead of the code's own sentence, where one code covers more.
+    let words: string | undefined;
+    const refused = (
+      reasonCode: ConnectionSmokeFailureReason,
+      detail?: string,
+    ): ConnectionSmokeRunResult => ({
+      ok: false,
+      durationMs: 0,
+      reasonCode,
+      ...(detail ? { detail } : {}),
+    });
     let result: ConnectionSmokeRunResult;
     if (!connection.enabled) {
-      result = this.localSmokeFailure(
-        'disabled',
-        'This connection is disabled.',
-        'Enable it before running the smoke.',
-      );
+      result = refused('disabled');
     } else if (
       hasRequiredMissing(
         connection.prerequisites.filter(
@@ -5090,22 +5100,14 @@ export class ConnectionService {
         ),
       )
     ) {
-      result = this.localSmokeFailure(
-        'missing-prerequisites',
-        'Required connection prerequisites are missing.',
-        'Complete the required setup, then run the smoke again.',
-      );
+      result = refused('missing-prerequisites');
     } else if (
       connection.kind !== 'agent' ||
       !connection.capabilities.includes('agent-runtime') ||
       !provider ||
       !this.smokeRunner
     ) {
-      result = this.localSmokeFailure(
-        'unsupported-runtime',
-        'This connection does not expose a supported chat runtime smoke.',
-        'Use a Claude, Codex, Ollama, or configured command-backed engine connection.',
-      );
+      result = refused('unsupported-runtime');
     } else {
       const configuredModel =
         typeof connection.config.defaultModel === 'string'
@@ -5121,22 +5123,16 @@ export class ConnectionService {
         adapter?.metadata.modelLaunch?.defaultAtStart === 'engine-selected';
       try {
         if (!allowsOmittedModel && !configuredModel) {
-          result = this.localSmokeFailure(
-            'unsupported-runtime',
-            'This runtime has no configured model selector.',
-            'Configure an exact default model before running the smoke.',
-          );
+          result = refused('unsupported-runtime');
+          words = `${connection.name} needs a default model. Choose one under Models, then check again.`;
         } else if (
           configuredModel &&
           runtimeModels &&
           runtimeModels.length > 0 &&
           !runtimeModels.some((model) => model.id === configuredModel)
         ) {
-          result = this.localSmokeFailure(
-            'unsupported-runtime',
-            'The configured model is absent from the runtime catalog.',
-            'Select a model reported by the runtime before running the smoke.',
-          );
+          result = refused('unsupported-runtime', configuredModel);
+          words = `${connection.name} no longer offers the chosen model. Choose another one under Models, then check again.`;
         } else {
           result = await this.smokeRunner({
             connectionId: connection.id,
@@ -5153,11 +5149,7 @@ export class ConnectionService {
           });
         }
       } catch {
-        result = this.localSmokeFailure(
-          'unknown',
-          'The bounded smoke runner failed before it could publish a safe receipt.',
-          'Check Station logs for cleanup or runtime errors before trying again.',
-        );
+        result = refused('unknown');
       }
     }
     const testedAt = new Date().toISOString();
@@ -5174,8 +5166,8 @@ export class ConnectionService {
       ...(!result.ok
         ? {
             reasonCode: result.reasonCode,
-            reason: result.reason,
-            action: result.action,
+            reason: words ?? engineCheckFailureWords(connection.name, result),
+            action: 'Check the engine again.',
           }
         : {}),
       turnLimit: 1,
@@ -5187,20 +5179,16 @@ export class ConnectionService {
         configurationFingerprint
     ) {
       throw new Error(
-        `Connection '${id}' changed while its smoke was running; the result was discarded.`,
+        `${connection.name}'s settings changed during the check. Check again.`,
       );
     }
     await this.smokeEvidenceStore.record(stored);
     this.invalidateModelInventory();
-    return deriveConnectionReadinessEvidence(connection, stored);
-  }
-
-  private localSmokeFailure(
-    reasonCode: ConnectionSmokeFailureReason,
-    reason: string,
-    action: string,
-  ): ConnectionSmokeRunResult {
-    return { ok: false, durationMs: 0, reasonCode, reason, action };
+    const evidence = deriveConnectionReadinessEvidence(connection, stored);
+    // Only for whoever made this check: the receipt never holds it.
+    return result.ok || !result.detail
+      ? evidence
+      : { ...evidence, smoke: { ...evidence.smoke, detail: result.detail } };
   }
 
   private withReadinessEvidence<T extends ConnectionConfig>(

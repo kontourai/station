@@ -674,6 +674,21 @@ describe('file connection smoke evidence store', () => {
     );
   });
 
+  test('forgets one connection and keeps the others', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
+    dirs.push(dir);
+    const store = new FileConnectionSmokeEvidenceStore(dir);
+    await store.forget('claude');
+    expect(existsSync(storePath(dir))).toBe(false);
+
+    await store.record(receipt());
+    await store.record(receipt({ connectionId: 'codex' }));
+    await store.forget('claude');
+    const reread = new FileConnectionSmokeEvidenceStore(dir);
+    expect(reread.get('claude')).toBeNull();
+    expect(reread.get('codex')).toEqual(receipt({ connectionId: 'codex' }));
+  });
+
   test('fails before publication when the mutation lock or durable write fails', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'connection-smoke-'));
     dirs.push(dir);
