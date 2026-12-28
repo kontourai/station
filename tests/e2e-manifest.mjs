@@ -646,6 +646,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // browser session — the one every other spec's cookie is.
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
+    // Creates and deletes a Project with one Task.
+    'tests/failed-repair.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
     // Saves and restores the operator’s Codex approval default on the shared Station.
     'tests/composer-capabilities.spec.ts',
@@ -909,6 +911,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'The desktop and phone journeys read back the saved copy to verify that the source keeps its credential binding and the copy has none. At 390×844 the author cancels Delete, regains focus, then confirms removal of just the copy. The built-in Station Agent has no delete action.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/failed-repair.spec.ts',
+    bucket: 'product',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'At 390 and 1440, a Feature Preview that cannot work on the Station’s computer says why beside its switch, which stays off, and a Task whose isolated repair stopped says what happened and what helps, with the report behind Details. Two answers of the real Station are altered on their way to the page: both need a Windows computer or a failed Docker run.',
     exceptions: [],
   },
   {
