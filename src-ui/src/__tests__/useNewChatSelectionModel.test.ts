@@ -5,7 +5,7 @@ import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
 import {
   acpCatalogModelOptions,
-  firstStartableAgentSlug,
+  preferredStartAgentSlug,
   projectAgentOrder,
   resolveProviderManagedAgentConnectionId,
   stationEligibleModels,
@@ -171,27 +171,27 @@ describe('stationEligibleModels', () => {
   });
 });
 
-describe('firstStartableAgentSlug', () => {
+describe('preferredStartAgentSlug', () => {
   const agents = [
     { slug: 'muse', name: 'Muse Code', available: false },
     { slug: 'claude', name: 'Claude', available: true },
-  ] as unknown as Parameters<typeof firstStartableAgentSlug>[0];
+  ] as unknown as Parameters<typeof preferredStartAgentSlug>[0];
 
   test('passes over a remembered Agent that cannot start', () => {
-    expect(firstStartableAgentSlug(agents, ['muse', undefined, 'claude'])).toBe(
+    expect(preferredStartAgentSlug(agents, ['muse', undefined, 'claude'])).toBe(
       'claude',
     );
   });
 
   test('in a Project its own Agent counts first, then the one used last there', () => {
     const start = (choices: Parameters<typeof projectAgentOrder>[0]) =>
-      firstStartableAgentSlug(
+      preferredStartAgentSlug(
         [
           { slug: 'claude', name: 'Claude', available: true },
           { slug: 'goose', name: 'Goose', available: true },
-        ] as unknown as Parameters<typeof firstStartableAgentSlug>[0],
+        ] as unknown as Parameters<typeof preferredStartAgentSlug>[0],
         projectAgentOrder(choices),
-        'claude',
+        [choices.projectDefault, 'claude'],
       );
     expect(start({ projectDefault: 'claude', lastUsedHere: 'goose' })).toBe(
       'claude',
@@ -203,8 +203,21 @@ describe('firstStartableAgentSlug', () => {
     expect(start({})).toBe('claude');
   });
 
+  test('a saved default stays while it cannot start, also before one used last that can', () => {
+    expect(preferredStartAgentSlug(agents, [undefined], ['muse'])).toBe('muse');
+    expect(
+      preferredStartAgentSlug(agents, ['muse', 'claude'], ['muse', 'claude']),
+    ).toBe('muse');
+    // Used last and able to start: nearer than the Station's default.
+    expect(preferredStartAgentSlug(agents, ['claude'], ['muse'])).toBe(
+      'claude',
+    );
+    // Gone from this Station: nothing to wait for.
+    expect(preferredStartAgentSlug(agents, [], ['gone'])).toBeUndefined();
+  });
+
   test('keeps the first one named when none can start, so it is reported', () => {
-    expect(firstStartableAgentSlug(agents, ['gone', 'muse'])).toBe('gone');
-    expect(firstStartableAgentSlug(agents, [undefined])).toBeUndefined();
+    expect(preferredStartAgentSlug(agents, ['gone', 'muse'])).toBe('gone');
+    expect(preferredStartAgentSlug(agents, [undefined])).toBeUndefined();
   });
 });

@@ -5098,8 +5098,8 @@ person picks it, in settings or because Station asked. A
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body
 answers 400. The Agent is not looked up, so a default whose Agent was later
-deleted stays recorded; the composer passes over an Agent that cannot start and
-keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
+deleted stays recorded; the composer passes over an Agent that is gone, keeps one
+that only cannot start selected, and keeps the record either way. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
 ### Use this network for the Wi-Fi listener
