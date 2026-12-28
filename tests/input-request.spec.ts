@@ -331,7 +331,7 @@ for (const [label, viewport] of VIEWPORTS) {
         checks.locator('.input-request-card__field-header'),
       ).toHaveText('Checks');
       await expect(
-        target.getByText('Where should we deploy? is required.'),
+        target.getByText('Choose an answer.', { exact: true }),
       ).toBeVisible();
       await expect(form.getByRole('radio', { name: /Staging/ })).toBeFocused();
       expect(answers(posted)).toEqual([]);

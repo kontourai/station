@@ -1,12 +1,11 @@
 import { toolRequestIsPlanReview } from '@kontourai/station-shared/tool-request-preview';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import type { PendingApprovalRequest } from '../../hooks/orchestration/pendingRequestRows';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { useGuidedQuestion } from '../skill-experiences/useGuidedQuestion';
 import { InputRequestCard } from './InputRequestCard';
 import { InputRequestUrlCard } from './InputRequestUrlCard';
+import { useInputRequestConnection } from './useInputRequestConnection';
 
 /**
  * #3390: answers one open form request — a harness question or a tool
@@ -25,9 +24,7 @@ export function InputRequestRequest({
   withinReview?: boolean;
 }) {
   const guided = useGuidedQuestion(request);
-  const host = useHostRequestAuthorityScope();
-  const target = useOptionalConversationConnection();
-  const scope = target?.requestScope ?? host;
+  const { target, scope } = useInputRequestConnection();
   const apiBase = target?.apiBase ?? scope?.apiBase;
   const answer = useApprovalAnswering(apiBase ?? '');
   const { namespace, status } = useAuthorityPersistence();
@@ -40,11 +37,6 @@ export function InputRequestRequest({
     approvalToolName,
   } = request;
   if (
-    target?.record?.readOnly ||
-    target?.record?.answeringDeniedReason ||
-    (target?.station &&
-      (!target.station.isCurrent() ||
-        target.station.capabilities.inputAnswer.state !== 'allowed')) ||
     !scope ||
     (!inputRequest && !inputRequestUrl) ||
     !approvalId ||

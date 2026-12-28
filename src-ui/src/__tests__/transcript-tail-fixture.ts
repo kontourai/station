@@ -264,6 +264,16 @@ export async function tailFixture(
         window.__setLayoutHeight=height=>setLayoutHeight(height);
         window.__cover=on=>setCovered(on);
         window.__openQuestion=()=>setQuestions([meeting]);
+        window.__showQuestion=(event,record)=>{
+          setQuestions(event?[{event}]:[]);
+          setSession(current=>({...current,messages:[...makeMessages(),{
+            id:'question',role:'assistant',turnId:'meeting',timestamp:5010,
+            content:'The east path is closed.',contentParts:[
+              {type:'text',content:'The east path is closed.'},
+              {type:'input-request',inputRequestRecord:record},
+            ],
+          }]}));
+        };
         window.__resolveMeeting=()=>setQuestions([day]);
         // Back to the chat \`__switchSession()\` left, as it was.
         window.__switchBack=()=>setSession(current=>left.current??current);

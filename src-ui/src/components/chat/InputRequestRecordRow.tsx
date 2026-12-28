@@ -2,6 +2,9 @@ import type {
   InputRequestOutcome,
   InputRequestRecord,
 } from '@kontourai/station-contracts/input-request';
+import { type ReactNode, useContext } from 'react';
+import { QuestionCardsContext } from './approvalsHeld';
+import { useInputRequestConnection } from './useInputRequestConnection';
 import './InputRequestCard.css';
 
 const OUTCOME_LABEL: Record<InputRequestOutcome, string> = {
@@ -29,13 +32,24 @@ export function InputRequestRecordRow({
     record.kind === 'form' && record.questions?.length
       ? record.questions
       : undefined;
+  const cards = useContext(QuestionCardsContext);
+  const pendingCard =
+    questions &&
+    record.outcome === 'pending' &&
+    cards.some(
+      (card) =>
+        card.inputRequest &&
+        card.approvalId === record.requestId &&
+        card.approvalThreadId === record.threadId &&
+        card.approvalEventId === record.eventId,
+    );
   const outcome =
     questions && record.outcome === 'accepted'
       ? 'You answered'
       : questions && record.outcome === 'declined'
         ? 'You declined'
         : OUTCOME_LABEL[record.outcome];
-  return (
+  const row = (
     <div
       className="input-request-record"
       data-outcome={record.outcome}
@@ -64,4 +78,10 @@ export function InputRequestRecordRow({
       )}
     </div>
   );
+  return pendingCard ? <WhenCardUnavailable>{row}</WhenCardUnavailable> : row;
+}
+
+// Only a matching pending question needs a live connection check.
+function WhenCardUnavailable({ children }: { children: ReactNode }) {
+  return useInputRequestConnection().scope ? null : children;
 }

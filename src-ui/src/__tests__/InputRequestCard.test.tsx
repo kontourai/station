@@ -137,7 +137,7 @@ test('a guided round validates each step locally and sends the reviewed answers 
   expect(screen.getByText('Question 1 of 2')).toBeTruthy();
   expect(screen.queryByRole('checkbox')).toBeNull();
   click('Next');
-  expect(screen.getByText('Which colour? is required.')).toBeTruthy();
+  expect(screen.getByText('Choose an answer.')).toBeTruthy();
   fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
   fireEvent.submit(screen.getByRole('form'));
   expect(screen.getByText('Question 2 of 2')).toBeTruthy();
@@ -179,7 +179,7 @@ test('a refused Send marks every invalid field, ties its message to it, and focu
   const message = document.getElementById(
     colour.getAttribute('aria-describedby')!.split(' ').at(-1)!,
   );
-  expect(message?.textContent).toBe('Which colour? is required.');
+  expect(message?.textContent).toBe('Choose an answer.');
   await waitFor(() =>
     expect(document.activeElement).toBe(
       screen.getByRole('radio', { name: /Blue/ }),
@@ -190,6 +190,28 @@ test('a refused Send marks every invalid field, ties its message to it, and focu
   fireEvent.click(screen.getByRole('radio', { name: /Blue/ }));
   expect(colour.getAttribute('aria-invalid')).toBeNull();
   expect(features.getAttribute('aria-invalid')).toBe('true');
+});
+
+test('a saved draft never implies that an empty Other was accepted', async () => {
+  render(
+    <InputRequestCard
+      form={{
+        ...HARNESS,
+        body: { kind: 'form', fields: [HARNESS.body.fields[0]] },
+      }}
+      draftKey="draft"
+      onRespond={respond}
+    />,
+  );
+  fireEvent.click(screen.getByRole('radio', { name: /Other/ }));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
+  await screen.findByText('Saved');
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(
+    screen.getByText('Write your answer, or choose an option.'),
+  ).toBeTruthy();
+  expect(respond).not.toHaveBeenCalled();
 });
 
 test('an own answer rides in the option slot, and a blank one is refused on its field', async () => {
