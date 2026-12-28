@@ -150,7 +150,9 @@ test('Git is missing: one press installs it, Stop ends it, and then the row is q
   expect(row('Git').getByRole('button', { name: 'Stop' })).toBeTruthy();
   state.installation.finish({ exitCode: 0 });
   state.git = true;
-  await tick(6_000);
+  await tick(4_000);
+  // It has noticed that Git is there, and asks the Station once more.
+  await tick();
   expect(row('Git').getByText('Installed')).toBeTruthy();
   expect(buttons('Git')).toEqual([]);
 });
