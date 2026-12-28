@@ -360,8 +360,8 @@ A write ends on one chip beside its control: `WriteOutcome`
 while a read is under way, **Couldn't confirm** with **Check**, **Not saved**
 with **Retry**, or the fix for a refusal a retry cannot change (**Name taken**
 in danger, with **Use {name} 2**). **Saved** needs proof the write landed;
-**Not saved** needs proof it was refused: the Station's own `persisted: false`
-on a 4xx, or a structured code the caller names with `refusal`. Anything else is
+**Not saved** needs proof it was refused: the Station's own `persisted: false`,
+whatever the status, or a structured code the caller names with `refusal`. Anything else is
 read back first (`readBack`, which answers `applied`, `absent` or `unknown`,
 each under its own deadline). Only `applied` ends **Saved**. A read that
 succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
@@ -378,14 +378,22 @@ caller. Nobody presses anything to learn how a change ended. When an answer gets
 lost (a timeout, a gateway error, a lost connection), `settleWrite`
 (`lib/confirmed-writes/settle-write`) reads with growing pauses, and at once when
 the connection, the page or the Station returns, until it knows. It reads
-**Saving…** after a moment, **Still saving…** once it takes longer, **Saved**, or
-**Not saved: Another device changed it.** with **Save again**.
+**Saving…** after a moment, **Still saving…** once it takes longer, **No answer
+yet** when the answer got lost, **Saved**, or **Not saved: Another device changed
+it.** with **Save again**.
 
+- A refusal must never look like a lost answer. The route says `persisted: false`
+  whenever it refuses before anything is stored or started, and the SDK throws
+  `envelopeError(response, body, fallback)`, which keeps it. A plain `Error` there
+  makes the page wait for an answer it already has.
+- In a list every row has its own `useSettledWrite`, so one row never locks the
+  others. Test it refused, lost, slow and done, each time with a second row.
 - **Saved** needs proof the write landed: its own answer, or a read that shows
   this write's effect (`readBack` answers `applied`).
 - **Not saved** needs proof it did not: a refusal as above, or a read without the
   effect from a Station that was started again since. A missing effect on the same
   running Station proves nothing, because a save can wait behind a long change.
+  Nor does refusing a second sending: the first may be the reason for it.
 - Station sends a write again by itself only when it recognizes the second request
   for certain: its id is stored in the same step as the effect, survives a
   restart, and is kept for longer than the page repeats it. Then the caller passes
