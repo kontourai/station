@@ -272,13 +272,25 @@ test.each([
     );
     const action = out ? 'Sign out' : 'Sign in';
     const expectConfirmed = () => {
+      const announcement = screen.getByText(
+        out
+          ? `Signed out of ${engineName}.`
+          : `${engineName} finished signing in.`,
+      );
+      expect(announcement.getAttribute('role')).toBe('status');
+      expect(announcement.classList.contains('sr-only')).toBe(true);
       expect(
-        screen.getByText(
-          out
-            ? `Signed out of ${engineName}.`
-            : `${engineName} finished signing in.`,
-        ),
-      ).toBeTruthy();
+        screen.queryByText(/own status check said so|reported the sign-in/),
+      ).toBeNull();
+      const location = screen.queryByText(
+        'The engine keeps its own sign-in on this computer.',
+      );
+      const terminal = screen.queryByText(
+        /Opens the engine's own sign-in in a terminal/,
+      );
+      expect(Boolean(location)).toBe(!out);
+      expect(Boolean(terminal)).toBe(out);
+      expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
       expect(screen.getByText(out ? 'Signed out' : 'Signed in')).toBeTruthy();
       expect(screen.queryByText(out ? 'Signed in' : 'Signed out')).toBeNull();
       expect(screen.queryByRole('button', { name: action })).toBeNull();
@@ -294,6 +306,10 @@ test.each([
       }
       await screen.findByRole('button', { name: `Cancel ${operation}` });
       expect(screen.getByText('Checking…')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      expect(screen.getByText('Refresh').closest('button')?.disabled).toBe(
+        true,
+      );
       expect(
         screen.queryByRole('button', { name: /^Sign (in|out)$/ }),
       ).toBeNull();

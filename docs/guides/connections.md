@@ -1574,7 +1574,7 @@ Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
 **Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
-and says where that came from:
+depending on what Station knows about the engine:
 
 - The engine's own status command, for the engines whose vendor documents what
   it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
