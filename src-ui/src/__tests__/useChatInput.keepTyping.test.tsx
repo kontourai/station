@@ -8,7 +8,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -156,6 +156,8 @@ beforeEach(() => {
 });
 afterEach(async () => {
   for (const send of sends) await settle(send, true);
+  // Unmount flushes any pending autosave. Clear the saved draft afterwards.
+  cleanup();
   chatDraftsStore.clear(CHAT);
   activeChatsStore.removeChat(CHAT);
 });
