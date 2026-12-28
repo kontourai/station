@@ -327,6 +327,7 @@ test("a creation finished at the next start still leaves other tools' chats out"
         throw new Error('nothing was cloned');
       },
     }),
+    f.complete,
   );
   expect(f.service.get(id)?.phase).toBe('created');
   expect(f.storage.getProject('research').copyEngineChats).toBe(false);
