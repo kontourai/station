@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { CHECK_SENDS } from './engine-repair';
 
 /**
@@ -52,15 +53,14 @@ export function EngineCheckHelp({
         }
         secondary={
           detail && (
-            <Button
-              size="sm"
-              variant="ghost"
-              aria-expanded={open}
-              aria-controls={detailId}
-              onClick={() => setOpen((now) => !now)}
+            <DisclosureToggle
+              className="engine-check-help__toggle"
+              expanded={open}
+              controls={open ? detailId : undefined}
+              onToggle={() => setOpen((now) => !now)}
             >
               Details
-            </Button>
+            </DisclosureToggle>
           )
         }
       />

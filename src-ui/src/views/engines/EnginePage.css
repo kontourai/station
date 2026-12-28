@@ -9,6 +9,20 @@
   font-size: var(--k-text-sm);
 }
 
+/* "Details" under a check: the shared caret and words, with a target a finger
+   can hit (the action row lays the rest of it around the button, so it is the
+   box that is measured from). The caret takes the callout's ink. */
+.engine-check-help__toggle {
+  position: relative;
+  min-inline-size: var(--touch-target-min, 0px);
+  min-block-size: max(var(--st-picker-h, 28px), var(--touch-target-min, 0px));
+  padding-inline-end: var(--k-space-2);
+  font-size: var(--k-text-sm);
+}
+.engine-check-help__toggle .disclosure-toggle__caret {
+  color: currentColor;
+}
+
 /* What an engine said to its check: its own text, wrapped, never wider. */
 .engine-check-help__detail {
   max-height: 12rem;

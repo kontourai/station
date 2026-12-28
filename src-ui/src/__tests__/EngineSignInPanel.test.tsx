@@ -645,6 +645,7 @@ test('an engine that is turned off or not added is never checked on mount, and "
       ...baseView,
       methods: undefined,
       methodsObservedAt: undefined,
+      status: { state: 'unknown', source: 'none', checkable: true },
     },
     (call) =>
       call.path.endsWith('/sign-in/check')
@@ -791,7 +792,7 @@ test('an off engine with a running sign-in attempt reads it once and never polls
   await new Promise((resolve) => setTimeout(resolve, 2_400));
   expect(attemptReads()).toBe(1);
   // The explicit status action still works by hand.
-  fireEvent.click(screen.getByRole('button', { name: 'Check sign-in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await waitFor(() =>
     expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
       true,
@@ -850,6 +851,52 @@ const recorded = (observedAt: string) => ({
     checkable: true,
   },
 });
+
+test('an engine without a sign-in check offers Refresh for its sign-in options, and never a check', async () => {
+  const calls = serve(baseView);
+  renderPanel();
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
+  expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+  expect(
+    screen.getByText(
+      'pi has no sign-in check Station can run. A chat will say if it needs a sign-in. Refresh updates its sign-in options.',
+    ),
+  ).toBeTruthy();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+    false,
+  );
+  // It asks the engine for its options again.
+  fireEvent.click(refresh);
+  await waitFor(() =>
+    expect(
+      calls.filter((call) => call.path.endsWith('/sign-in/check')),
+    ).toHaveLength(1),
+  );
+});
+
+test.each([
+  {
+    when: 'it has reported a finished sign-in',
+    view: () => ({
+      ...baseView,
+      status: { state: 'authenticated', source: 'sign-in', checkable: false },
+    }),
+  },
+  {
+    when: 'Station signs it in itself',
+    view: () => bundleView,
+  },
+])(
+  'an engine without a sign-in check offers no button when $when',
+  async ({ view }) => {
+    serve(view());
+    renderPanel();
+    await screen.findByText(/^(Signed in|Not signed in|Not checked)$/);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check sign-in' })).toBeNull();
+    expect(screen.queryByText(/Refresh updates/)).toBeNull();
+  },
+);
 
 test('an off engine with no recorded status says it is off and that Station has not checked', async () => {
   serve({

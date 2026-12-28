@@ -15,6 +15,7 @@ import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-e
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
@@ -337,7 +338,7 @@ function EngineRow({
                   repairing.run(repair, { id: row.id, acp: retry === 'acp' })
                 }
               >
-                {pending ? 'Checking…' : REPAIR_LABEL[repair]}
+                <RefreshGlyph /> {pending ? 'Checking…' : REPAIR_LABEL[repair]}
               </Button>
             )}
             {row.group === 'attention' && (

@@ -713,7 +713,7 @@ describe('AgentConnectionView', () => {
               status: {
                 state: 'unauthenticated',
                 source: 'refusal',
-                checkable: false,
+                checkable: true,
               },
               methods: signInMethodsError ? undefined : [],
               ...(signInMethodsError
@@ -3404,9 +3404,17 @@ describe('AgentConnectionView', () => {
       expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
       expect(screen.queryByText('Hello! How can I help?')).toBeNull();
       const details = screen.getByRole('button', { name: 'Details' });
+      // The shared disclosure: its caret turns with the state it announces.
+      expect(details.querySelector('.disclosure-toggle__caret')).toBeTruthy();
+      expect(details.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(details);
-      expect(screen.getByText('Hello! How can I help?')).toBeTruthy();
+      expect(details.getAttribute('aria-expanded')).toBe('true');
+      expect(
+        document.getElementById(details.getAttribute('aria-controls') ?? '')
+          ?.textContent,
+      ).toBe('Hello! How can I help?');
       fireEvent.click(details);
+      expect(details.getAttribute('aria-expanded')).toBe('false');
       expect(screen.queryByText('Hello! How can I help?')).toBeNull();
     });
 

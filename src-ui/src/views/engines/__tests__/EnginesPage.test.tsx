@@ -516,6 +516,8 @@ describe('EnginesPage', () => {
       const again = within(group(label)).getByRole('button', {
         name: 'Check again, Codex',
       });
+      // The mark the engine's own page puts on it, beside the words.
+      expect(again.querySelector('svg')).toBeTruthy();
       // In plain sight before it is pressed, not only on hover.
       expect(
         screen.getByText(

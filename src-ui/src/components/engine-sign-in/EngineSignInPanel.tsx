@@ -85,12 +85,12 @@ function statusDetail(view: EngineSignInView, engineOff: boolean): string {
     case 'station-vault':
       return `Station keeps ${engineName}'s sign-in itself.`;
     default:
+      if (!status.checkable)
+        return `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
       // Off: Station has not asked, which is not the same as not being able to tell.
-      if (engineOff)
-        return `${engineName} is off, so Station has not checked its sign-in. Check sign-in checks it now.`;
-      return status.checkable
-        ? `Station could not tell whether ${engineName} is signed in.`
-        : `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
+      return engineOff
+        ? `${engineName} is off, so Station has not checked its sign-in. Check sign-in checks it now.`
+        : `Station could not tell whether ${engineName} is signed in.`;
   }
 }
 
@@ -532,9 +532,19 @@ function ScopedEngineSignInPanel({
   const shareTerminalHint =
     methods.length > 1 && methods.every((method) => method.kind === 'terminal');
 
+  // An engine without a check still lists its sign-in options, and only those
+  // can be read again: "Refresh" says so, "Check sign-in" would promise more.
+  // Signed in, or signed in by Station itself, there is nothing to read.
+  const { checkable } = data.status;
+  const offersCheck =
+    !repairedByPage &&
+    (checkable ||
+      Boolean(data.methodsError) ||
+      (!data.hostAuth?.status && state !== 'authenticated'));
+  const refreshesOptions = offersCheck && !checkable;
   // Match the account card when the panel manages a shared CLI login.
-  const checkLabel = signOut ? 'Refresh' : 'Check sign-in';
-  const checkAgain = repairedByPage ? null : (
+  const checkLabel = signOut || !checkable ? 'Refresh' : 'Check sign-in';
+  const checkAgain = offersCheck && (
     <Button
       size="sm"
       className="engine-sign-in__check"
@@ -562,7 +572,12 @@ function ScopedEngineSignInPanel({
           {checkAgain}
         </div>
       )}
-      {showDetail && <small>{statusDetail(data, !engineOn)}</small>}
+      {showDetail && (
+        <small>
+          {statusDetail(data, !engineOn)}
+          {refreshesOptions && ' Refresh updates its sign-in options.'}
+        </small>
+      )}
       {signOutShown && (
         <>
           <div className="engine-sign-in__sign-out">
