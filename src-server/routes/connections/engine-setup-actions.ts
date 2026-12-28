@@ -29,6 +29,7 @@ import {
   isOperatorInPersonNotAgent,
   mayRunCommandsOnHost,
 } from '../../security/coding-authority.js';
+import { maySignInEngines } from '../../security/engine-login-authority.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineRefusalBody,
@@ -754,6 +755,8 @@ export function createEngineSetupActionsRoutes(deps: {
   // Signing in is no installation and waits for none, except for the one of
   // the same engine: its program may be half there.
   app.post('/connections/:id/sign-in/start', async (c, next) => {
+    // Who may not sign in gets that answer from the sign-in itself.
+    if (!maySignInEngines(c)) return next();
     const now = await installations.read();
     if (installations.isActive() && now.tool) {
       const id = c.req.param('id');

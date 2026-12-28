@@ -588,7 +588,15 @@ describe('one installation at a time, whatever is installed', () => {
 
   test('signing in waits only for the same engine', async () => {
     const calls: Calls = { opened: [], closed: [], running: [] };
-    const app = appFor('operator', stubTerminals(calls));
+    const terminals = stubTerminals(calls);
+    const installing = createInstalling({
+      home,
+      terminals: () => terminals,
+      serverStart: 'fixture',
+      followMs: 10,
+      starts: async () => false,
+    });
+    const app = appFor('operator', terminals, { installing });
     app.post('/connections/:id/sign-in/start', (c) => c.text('signing in'));
     const signIn = (id: string) =>
       send(app, 'POST', {}, `/connections/${id}/sign-in/start`);
@@ -600,6 +608,16 @@ describe('one installation at a time, whatever is installed', () => {
       error: 'Codex is being installed. Wait for it to finish.',
     });
     expect((await signIn('claude')).status).toBe(200);
+    // Who may not sign in is not told that it is being installed.
+    const other = appFor('other-device', terminals, { installing });
+    other.post('/connections/:id/sign-in/start', (c) => c.text('refused', 403));
+    const refused = await send(
+      other,
+      'POST',
+      {},
+      '/connections/codex/sign-in/start',
+    );
+    expect([refused.status, await refused.text()]).toEqual([403, 'refused']);
     await del(app);
     await until(app, 'ended');
     expect((await signIn('codex')).status).toBe(200);
