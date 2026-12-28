@@ -1349,7 +1349,6 @@ describe('Add provider: Amazon Bedrock keeps its three ways in', () => {
 });
 
 describe('Add provider: custom endpoint (customize-10)', () => {
-  const KEY_LABEL = 'Key';
   const open = (way = 'Hub or proxy') => {
     renderPage();
     // The custom endpoint is its own exit, below the catalogue.
@@ -1456,30 +1455,15 @@ describe('Add provider: custom endpoint (customize-10)', () => {
     expect(checkAsync).not.toHaveBeenCalled();
   });
 
-  test('3: the keyless-proxy rule is said before the check, beside the key field', () => {
-    open();
-    const key = screen.getByLabelText(KEY_LABEL);
-    expect(
-      screen.getByText(
-        /Engines can only be routed through a proxy that has a key\./,
-      ).id,
-    ).toBe(
-      key
-        .getAttribute('aria-describedby')
-        ?.split(' ')
-        .find((id) => id) ?? '',
-    );
-  });
-
-  test('D5: the key field is named Key, and what is optional about it is its hint', () => {
+  test('the Key hint distinguishes a keyless Station address from engine routing', () => {
     open();
     const key = screen.getByLabelText('Key');
     const hint = screen.getByText(
-      'Only if the server needs one. Engines can only be routed through a proxy that has a key.',
+      'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.',
     );
-    // The hint sits in the key's own field, under it.
+    expect(key.getAttribute('aria-describedby')?.split(' ')).toContain(hint.id);
     expect(hint.closest('.field')?.contains(key)).toBe(true);
-    expect(screen.queryByLabelText(/if the server needs one/i)).toBeNull();
+    expect(checkAsync).not.toHaveBeenCalled();
   });
 
   test('D6: the format group is titled like a field, with the kit label class', () => {

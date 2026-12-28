@@ -1,4 +1,7 @@
-import type { EngineAccounts } from '@kontourai/station-contracts/engine-accounts';
+import type {
+  EngineAccounts,
+  EngineAccountUsage,
+} from '@kontourai/station-contracts/engine-accounts';
 import type {
   AgentConnectionView,
   ConnectionReadinessEvidence,
@@ -107,6 +110,15 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
         accounts: [],
         activeProfileRef: null,
       } satisfies EngineAccounts);
+    if (
+      method === 'GET' &&
+      pathname === '/api/connections/agent/claude/account-usage'
+    )
+      return ok(route, {
+        status: 'unknown',
+        fetchedAt: CHECKED,
+        reason: 'The account has not reported usage.',
+      } satisfies EngineAccountUsage);
     if (
       method === 'GET' &&
       pathname === '/api/connections/agent/claude/credential-recovery'

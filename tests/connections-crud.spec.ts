@@ -504,7 +504,7 @@ async function seedConnectionsRoutes(page: Page) {
                   formats: {
                     'openai-chat': 'answers',
                     'openai-responses': 'answers',
-                    'anthropic-messages': 'does-not-answer',
+                    'anthropic-messages': 'answers',
                   },
                 }
               : {}),
@@ -800,6 +800,23 @@ async function seedConnectionsRoutes(page: Page) {
       return rejectUnexpectedFixtureRequest(route);
     },
   );
+}
+
+async function allowProviderCheck(page: Page) {
+  await page.route('**/api/connections/check', async (route) => {
+    await route.fulfill(
+      json({
+        success: true,
+        data: {
+          status: 'passed',
+          checkedAt: new Date().toISOString(),
+          models: [{ id: 'llama3.2', name: 'llama3.2' }],
+          modelCount: 1,
+          testMessage: 'not-sent',
+        },
+      }),
+    );
+  });
 }
 
 test.describe('Connections CRUD', () => {
@@ -1453,6 +1470,85 @@ test.describe('Connections CRUD', () => {
     ).toHaveCount(0);
   });
 
+  test('keyboard focus reveals the second engine above the phone dock before and after routing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await installVisualViewportFixture(page);
+    await allowProviderCheck(page);
+    await page.goto('/customize/providers/new?service=proxy&engine=claude');
+    await page.getByLabel('Name', { exact: true }).fill('Team hub');
+    await page
+      .getByLabel('Address', { exact: true })
+      .fill('http://localhost:8317');
+    await page
+      .getByLabel('Key', { exact: true })
+      .fill('placeholder-key-not-real');
+    await page.getByRole('button', { name: 'Check and add' }).click();
+
+    const codex = page.getByRole('button', { name: 'Route Codex here' });
+    const back = page.getByRole('button', { name: 'Back to Claude Code' });
+    async function expectRouteInView() {
+      await expect(codex).toBeFocused();
+      await expect
+        .poll(() =>
+          codex.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const x = box.left + box.width / 2;
+            const visible = (y: number) =>
+              button.contains(document.elementFromPoint(x, y));
+            const footer = document
+              .querySelector('.add-provider__actions')
+              ?.getBoundingClientRect();
+            const dock = document
+              .querySelector('#chat-dock')
+              ?.getBoundingClientRect();
+            return (
+              ring > 0 &&
+              box.top >= ring &&
+              box.bottom + ring <=
+                Math.min(
+                  innerHeight,
+                  footer?.top ?? Infinity,
+                  dock?.top ?? Infinity,
+                ) &&
+              visible(box.top + 1) &&
+              visible(box.bottom - 1)
+            );
+          }),
+        )
+        .toBe(true);
+    }
+    const route = page.getByRole('button', { name: 'Route Claude Code here' });
+    for (const first of [
+      route,
+      page.getByRole('link', { name: 'Change', exact: true }),
+    ]) {
+      await first.focus();
+      await page.keyboard.press('Tab');
+      await expectRouteInView();
+      await page.keyboard.press('Tab');
+      await expect(back).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expectRouteInView();
+      if (first === route) {
+        await route.click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Route Claude Code here' })
+          .click();
+        await expect(
+          page.getByText(
+            'Every Claude Code chat on this Station goes through Team hub.',
+          ),
+        ).toBeVisible();
+      }
+    }
+  });
+
   test('provider checks, provider creation and runtime saving settle', async ({
     page,
   }, testInfo) => {
@@ -1508,22 +1604,7 @@ test.describe('Connections CRUD', () => {
       page.getByRole('heading', { name: 'Add a provider' }),
     ).toBeVisible();
 
-    // The check is answered by the fixture, not a provider; the save that
-    // follows its pass is the Station's own and is asserted below.
-    await page.route('**/api/connections/check', async (route) => {
-      await route.fulfill(
-        json({
-          success: true,
-          data: {
-            status: 'passed',
-            checkedAt: new Date().toISOString(),
-            models: [{ id: 'llama3.2', name: 'llama3.2' }],
-            modelCount: 1,
-            testMessage: 'not-sent',
-          },
-        }),
-      );
-    });
+    await allowProviderCheck(page);
     // Not Ollama: the fixture already holds one, and its row opens that
     // provider's page. A proxy is never "added", so its row opens the form.
     await page
