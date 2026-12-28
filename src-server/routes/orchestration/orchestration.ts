@@ -3160,10 +3160,10 @@ export function createOrchestrationRoutes(
    * `refreshDelegatedTaskActivity` reads the caller's peer delegation
    * records (only those, never a second full read model: #5051), takes the
    * last 20 live ones and `Promise.allSettled`s a remote HTTP read per
-   * delegation, each with a 1.5s timeout
+   * delegation, each with a timeout
    * (`station-control-delegation.ts`'s `refreshPeerDelegationActivity`).
    * `GET /sessions/read-model` is polled, so awaiting that in the response
-   * path put up to 1.5s of peer network latency in front of data the local
+   * path put seconds of peer network latency in front of data the local
    * store already had, and a slow peer stalled every subsequent poll behind
    * its own predecessor.
    *
@@ -3187,7 +3187,7 @@ export function createOrchestrationRoutes(
         // failure out of two places it does not belong — the response, which
         // the poll already answered from the local store, and that
         // process-level listener, which logs at `error` and would file an
-        // ordinary 1.5s peer timeout as a server error.
+        // ordinary peer timeout as a server error.
         (deps.logger.warn ?? deps.logger.debug)(
           'Peer delegation activity refresh failed',
           { error: error instanceof Error ? error.message : String(error) },
