@@ -951,7 +951,7 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({
+  test('notification switches announce their own descriptions', async ({
     page,
     isMobile,
   }) => {
@@ -964,9 +964,16 @@ test.describe('Settings', () => {
         .getByRole('link', { name: 'Notifications', exact: true })
         .click();
     }
-    const toggle = page.locator('#section-notifications [role="switch"]');
-    await expect(toggle).toHaveAccessibleDescription(
+    const section = page.locator('#section-notifications');
+    await expect(
+      section.getByRole('switch', { name: 'Push notifications', exact: true }),
+    ).toHaveAccessibleDescription(
       'Receive alerts from this Station in this browser.',
+    );
+    await expect(
+      section.getByRole('switch', { name: 'Needs you sound', exact: true }),
+    ).toHaveAccessibleDescription(
+      'Play a sound on this device when something needs your input or fails.',
     );
   });
 });

@@ -123,7 +123,10 @@ export function setCollapsedDialogEntryAdopter(adopter: EntryAdopter | null) {
 }
 
 const entries: DialogHistoryEntry[] = [];
-const orphanedMarkers = new Set<string>();
+// A Back can cross several unmounted layers. Retain their registration
+// stamps without keeping their hosts or close callbacks alive.
+type ClosedLayer = Pick<DialogHistoryEntry, 'token' | 'pushedUrl'>;
+const orphanedMarkers = new Map<string, ClosedLayer>();
 const MAX_ORPHANED_MARKERS = 64;
 let listening = false;
 let cleanupBack:
@@ -134,6 +137,24 @@ let cleanupBack:
       page?: { state: Record<string, unknown>; url: string };
     }
   | undefined;
+
+// Every hop starts on a different entry and lands on the stamp made by
+// that layer. A page chosen during this hop belongs to this Back alone.
+function requestCleanupBack({ token, pushedUrl }: ClosedLayer) {
+  const pending = { token, url: pushedUrl, key: currentEntryKey() };
+  cleanupBack = pending;
+  if (!window.navigation?.back) {
+    window.history.back();
+    return;
+  }
+  const { committed, finished } = window.navigation.back({ info: token });
+  // A rejected traversal has no popstate to release the next layer.
+  void Promise.all([committed, finished]).catch(() => {
+    if (cleanupBack !== pending) return;
+    cleanupBack = undefined;
+    flushPendingEntries();
+  });
+}
 
 /** While our Back is in flight, use the closing layer as the new page.
  * The page is live even if the browser declines the traversal. A second
@@ -179,14 +200,14 @@ let strandedLayer: { id: string; url: string } | null = null;
  * lead back to them. One leaves the set when its reader re-attaches, or for
  * good through `releaseCoveredReaders`.
  */
-const coveredReaders = new Set<string>();
+const coveredReaders = new Map<string, ClosedLayer>();
 
 /**
  * The covered reader's chat was closed or replaced, so nothing will re-attach
  * to its entry: Back passes it like any closed layer's.
  */
 export function releaseCoveredReaders() {
-  for (const id of coveredReaders) markOrphaned(id);
+  for (const [id, layer] of coveredReaders) markOrphaned(id, layer);
   coveredReaders.clear();
 }
 
@@ -253,10 +274,10 @@ export function dropClosedReaderChat(from: string) {
   }
 }
 
-function markOrphaned(id: string) {
-  orphanedMarkers.add(id);
+function markOrphaned(id: string, { token, pushedUrl }: ClosedLayer) {
+  orphanedMarkers.set(id, { token, pushedUrl });
   while (orphanedMarkers.size > MAX_ORPHANED_MARKERS) {
-    const oldest = orphanedMarkers.values().next().value;
+    const oldest = orphanedMarkers.keys().next().value;
     if (typeof oldest !== 'string') break;
     orphanedMarkers.delete(oldest);
   }
@@ -456,22 +477,22 @@ function skipClosedEntry(
   landed: number | undefined,
 ) {
   const state = window.history.state;
+  const marker = markerFromState(state);
+  const layer = marker && orphanedMarkers.get(marker);
   if (plainState(state)?.[DIALOG_CLOSED_KEY] !== true) {
-    const marker = markerFromState(state);
-    if (!marker || !orphanedMarkers.has(marker)) return false;
+    if (!marker || !layer) return false;
     if (landed === undefined) {
       orphanedMarkers.delete(marker);
-      window.history.back();
-      return true;
-    }
-    try {
-      window.history.replaceState(
-        { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
-        '',
-      );
-      orphanedMarkers.delete(marker);
-    } catch {
-      // Keep the orphan eligible for a retry if the history write is rejected.
+    } else {
+      try {
+        window.history.replaceState(
+          { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
+          '',
+        );
+        orphanedMarkers.delete(marker);
+      } catch {
+        // Keep the orphan eligible for a retry if the history write is rejected.
+      }
     }
   }
   if (
@@ -481,6 +502,8 @@ function skipClosedEntry(
     window.navigation?.canGoForward
   ) {
     window.history.forward();
+  } else if (cleanupBack && layer) {
+    requestCleanupBack(layer);
   } else {
     window.history.back();
   }
@@ -637,7 +660,7 @@ function handlePopState(event: PopStateEvent) {
     const index = entries.indexOf(entry);
     if (index < 0) continue;
     entries.splice(index, 1);
-    markOrphaned(entry.id);
+    markOrphaned(entry.id, entry);
     entry.close(event.isTrusted ? 'back' : 'navigation');
   }
 }
@@ -750,38 +773,24 @@ export function registerDialogHistory(
       if (!entry.published) return;
 
       if (markerFromState(window.history.state) !== id) {
-        if (covered) coveredReaders.add(id);
-        else markOrphaned(id);
+        if (covered)
+          coveredReaders.set(id, {
+            token: entry.token,
+            pushedUrl: entry.pushedUrl,
+          });
+        else markOrphaned(id, entry);
         return;
       }
 
       const indexed =
         plainState(window.history.state)?.[DIALOG_INDEXED_KEY] === true;
       if (!indexed && window.location.href === entry.pushedUrl) {
-        markOrphaned(id);
+        markOrphaned(id, entry);
         if (entry.host?.removed) {
           strandedLayer = { id, url: entry.pushedUrl };
           return;
         }
-        cleanupBack = {
-          token: entry.token,
-          url: entry.pushedUrl,
-          key: currentEntryKey(),
-        };
-        if (window.navigation?.back) {
-          const pending = cleanupBack;
-          const { committed, finished } = window.navigation.back({
-            info: pending.token,
-          });
-          // A rejected traversal has no popstate to release the next layer.
-          void Promise.all([committed, finished]).catch(() => {
-            if (cleanupBack !== pending) return;
-            cleanupBack = undefined;
-            flushPendingEntries();
-          });
-        } else {
-          window.history.back();
-        }
+        requestCleanupBack(entry);
         return;
       }
 

@@ -278,7 +278,7 @@ describe('a Project that is one folder of a larger repository', () => {
         {
           root: realpathSync(mono),
           name: 'mono',
-          relativePath: '../..',
+          relativePath: join('..', '..'),
           branch: 'main',
         },
       ],

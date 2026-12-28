@@ -469,7 +469,7 @@ async function pixels(page: Page, css = '') {
 
 // The picture alone: nothing of the route, its page colour or the dock over it.
 const PICTURE_ONLY =
-  '.home-view, .main-content::before, #chat-dock { visibility: hidden !important }';
+  '.home-view, .main-content::before, .main-content::after, #chat-dock { visibility: hidden !important }';
 // The surfaces behind the replies' text, without the text.
 const NO_REPLY_TEXT =
   '[data-surface="message"] * { color: transparent !important }';
@@ -1325,6 +1325,114 @@ test.each(
     }
   },
   180_000,
+);
+
+// The page's colour once reached below the page area. That let the area itself
+// scroll when a field took the focus or a chat went to its last message, and
+// its top, with the title and the menu, could not be scrolled back.
+test.each(
+  THEMES.flatMap((theme) => [
+    [1440, 900, theme] as const,
+    [1024, 768, theme] as const,
+    [390, 844, theme] as const,
+  ]),
+)(
+  'the page area itself never scrolls at %ix%i (%s)',
+  async (width, height, theme) => {
+    const { browser, page, errors } = await open(width, height, theme);
+    try {
+      await page.evaluate(() => {
+        const field = document.createElement('input');
+        field.id = 'last-field';
+        document.querySelector('[data-testid="content"]')!.append(field);
+      });
+      const top = () =>
+        page.evaluate(() => {
+          const area = document.querySelector('.main-content')!;
+          return {
+            scrolled: area.scrollTop,
+            room: area.scrollHeight - area.clientHeight,
+            page:
+              document.querySelector('.content-view')!.getBoundingClientRect()
+                .top - area.getBoundingClientRect().top,
+          };
+        });
+      const back = () =>
+        page.evaluate(() => {
+          (document.activeElement as HTMLElement | null)?.blur();
+          for (const element of document.querySelectorAll(
+            '.main-content, .main-content *',
+          ))
+            element.scrollTop = 0;
+        });
+      const last = page.locator('#last-field');
+      const ways: [string, () => Promise<unknown>][] = [
+        ['focus', () => last.evaluate((element) => element.focus())],
+        ...(['start', 'center', 'end'] as const).map(
+          (block): [string, () => Promise<unknown>] => [
+            `scrollIntoView to the ${block}`,
+            () =>
+              last.evaluate(
+                (element, to) => element.scrollIntoView({ block: to }),
+                block,
+              ),
+          ],
+        ),
+        [
+          'the keyboard',
+          async () => {
+            await page.getByRole('button', { name: 'Automation 14' }).focus();
+            await page.keyboard.press('Tab');
+            await expect(
+              page.evaluate(() => document.activeElement?.id),
+            ).resolves.toBe('last-field');
+          },
+        ],
+        [
+          'an address with an anchor',
+          () =>
+            page.evaluate(() => {
+              window.location.hash = '';
+              window.location.hash = '#last-field';
+            }),
+        ],
+        [
+          'scrollTop',
+          () =>
+            page.evaluate(() => {
+              document.querySelector('.main-content')!.scrollTop = 1_000;
+            }),
+        ],
+      ];
+      // Home is longer than the window. A Task fills it and scrolls inside.
+      for (const kind of ['a long page', 'a page that scrolls inside']) {
+        if (kind !== 'a long page')
+          await page.addStyleTag({
+            content:
+              '.content-view > .route-transition { flex: 1; min-height: 0; overflow: hidden } [data-testid="content"] { box-sizing: border-box; height: 100%; min-height: 0; overflow: auto }',
+          });
+        for (const scene of SCENES) {
+          await setDock(page, { scene, strength: 1, state: 'collapsed' });
+          for (const [way, go] of ways) {
+            await back();
+            await go();
+            await page.evaluate(
+              () => new Promise((done) => requestAnimationFrame(done)),
+            );
+            expect(await top(), `${scene}, ${kind}, ${way}`).toEqual({
+              scrolled: 0,
+              room: 0,
+              page: 0,
+            });
+          }
+        }
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
 );
 
 /** The scene's box and its marked subjects, as the dock's layer draws them. */

@@ -161,10 +161,9 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates four workflow-level queues (delivery validation, full regression,
-Main Guardian and browser specs by hand) and the two PR source-job
-queues, then removes that field
-from private lint copies. All other actionlint checks and the original-document
+checks queue settings for delivery validation, full regression, Main Guardian,
+the two manual tools and the PR source jobs. Browser specs and Focused tests
+share one queue. The gate removes the field only from private lint copies. All other actionlint checks and the original-document
 security checks still run; unknown queue shapes fail rather than being ignored.
 
 ### Delivery validation after core checks
@@ -440,9 +439,9 @@ its security decision.
 Portable publication requires source admission and the version the native
 staging plan reserved, read from that run's plan artifact. It does not wait on
 a successful macOS or iOS build, so the server still publishes when GitHub had
-no Mac. A native build GitHub never gave a runner is
-[retried once](nightly.md#retry-after-github-never-started-a-job); after that,
-recover it as a staging failure.
+no Mac. The desktop build can request a Mac up to three times before any
+signing starts. Other native jobs that never got a runner can qualify for
+[one run-wide retry](nightly.md#retry-after-github-never-started-a-job).
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the

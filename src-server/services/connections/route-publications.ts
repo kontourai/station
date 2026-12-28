@@ -10,10 +10,15 @@ import {
   type AppOriginObservation,
 } from './lan-discovery.js';
 
+/** How often an unchanged app address is asked of Tailscale again. */
+const SETTLED_ORIGIN_MS = 60_000;
+
 type Publication = NonNullable<StationRoutesResponse['publication']>;
 
 export class RoutePublications {
   private readonly app: ReturnType<typeof createPublicIngressOriginResolver>;
+  /** The last app address named to nearby devices, and how often in a row. */
+  private nearby?: { origin: string; looks: number; at: number };
 
   constructor(
     private readonly input: {
@@ -49,12 +54,40 @@ export class RoutePublications {
    * none, leave the hint out rather than choose one. A lookup that failed,
    * timed out or found Tailscale offline is `indeterminate`, so the caller can
    * keep what it last advertised instead of withdrawing on a transient miss.
+   *
+   * Each lookup starts the Tailscale CLI twice, so a caller that only looks
+   * again and again passes `mayRepeat`: once two lookups in a row gave the same
+   * address, it gets that one for a minute. `changed` asks anew after Station
+   * itself changed its addresses, past even a second-old answer. The address is
+   * only a hint; who may connect is decided elsewhere, by its own lookup.
    */
-  async nearbyAppOrigin(): Promise<AppOriginObservation> {
-    if (!this.input.enabled()) return undefined;
+  async nearbyAppOrigin(
+    look: { mayRepeat?: boolean; changed?: boolean } = {},
+  ): Promise<AppOriginObservation> {
+    if (!this.input.enabled()) {
+      this.nearby = undefined;
+      return undefined;
+    }
+    const last = look.mayRepeat ? this.nearby : undefined;
+    if (
+      last &&
+      last.looks > 1 &&
+      performance.now() - last.at < SETTLED_ORIGIN_MS
+    )
+      return last.origin;
+    this.nearby = undefined;
+    if (look.changed) this.app.invalidate();
+    const at = performance.now();
     const observed = await this.app.ownedOriginsObservation();
     if (observed.outcome === 'indeterminate') return APP_ORIGIN_INDETERMINATE;
-    return observed.origins.length === 1 ? observed.origins[0] : undefined;
+    if (observed.origins.length !== 1) return undefined;
+    const origin = observed.origins[0]!;
+    this.nearby = {
+      origin,
+      looks: last?.origin === origin ? last.looks + 1 : 1,
+      at,
+    };
+    return origin;
   }
 
   async resolve(): Promise<Publication> {

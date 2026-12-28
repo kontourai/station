@@ -124,6 +124,35 @@ describe('source size ratchet', () => {
     expect(result.stderr).not.toContain(paneKey);
   });
 
+  it('counts only the sources a branch changes, never one already over its ceiling (#6136)', () => {
+    // On the base, the Pane file and function are already above their
+    // recorded ceilings.
+    const f = fixture({
+      files: { [uiPath]: 1001 },
+      functions: { [paneKey]: 701 },
+    });
+    f.write(uiPath, pane(705, 1010));
+    f.commit('Base with an old overage');
+    f.git(['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+
+    // A branch that leaves the Pane alone passes.
+    f.write(serverPath, service(10));
+    const untouched = f.run();
+    expect(untouched.status, untouched.stderr).toBe(0);
+    expect(untouched.stderr).not.toContain(uiPath);
+
+    // Once the branch edits the Pane, its overages count.
+    f.write(uiPath, pane(705, 1011));
+    const edited = f.run();
+    expect(edited.status, edited.stderr).toBe(1);
+    expect(edited.stderr).toContain(
+      `${uiPath} — recorded limit 1001 lines, current 1011 lines, cut 10 lines`,
+    );
+    expect(edited.stderr).toContain(
+      `${paneKey} — recorded limit 701 lines, current 705 lines, cut 4 lines`,
+    );
+  });
+
   it('rejects committed baseline growth against the branch base', () => {
     const f = fixture({ files: { [uiPath]: 1001 }, functions: {} });
     f.write(uiPath, pane(701, 1002));

@@ -3417,8 +3417,11 @@ publishes `_station._tcp` on every eligible private IPv4 interface with TXT
 on your tailnet)"). The SRV port is that address's own port, and the address
 records are the LAN interfaces; neither is a listener, so clients connect only to
 `appOrigin`. Without such an address the state stays `loopback-only` and nothing
-is published. While advertised, the address is rechecked every five seconds;
-while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+is published. Tailscale is asked for the address every five seconds until it
+gave the same one twice, then once a minute, and at once after Station itself
+changed its Tailscale Serve mapping. So a mapping you change by hand can take up
+to a minute to show. While there is no address (no mapping, or no usable
+Tailscale), it is asked every 30 seconds. When
 Tailscale answers that the address changed, the advertisement is replaced, and
 when it answers that the address is gone (mapping removed, Funnel turned on,
 several addresses, or the preview turned off), the advertisement is withdrawn. A

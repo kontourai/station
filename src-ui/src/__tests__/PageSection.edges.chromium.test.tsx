@@ -9,12 +9,14 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { Count } from '../components/Count';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { Empty, ErrorState } from '../components/state';
@@ -28,6 +30,7 @@ const css = [
   '../../../packages/sdk/src/components/ErrorState.css',
   '../views/page-layout.css',
   '../components/state/state-family.css',
+  '../components/Count.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -213,7 +216,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     },
   );
 
-  test.each([390, 1440])(
+  test.each([320, 390, 1440])(
     'every card’s title stands at one height, whatever its header holds, at %ipx',
     async (width) => {
       const button = (label: string, small = false) => (
@@ -225,6 +228,43 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         </button>
       );
       const text = 'Checked today';
+      // Whatever sets the height: the shared button, a link, a page's own rule.
+      const kinds: [string, ReactNode][] = [
+        ...[20, 26, 32, 38, 44].map((height): [string, ReactNode] => [
+          `${height} px`,
+          <button
+            key={height}
+            type="button"
+            style={{ boxSizing: 'border-box', height, minHeight: 0 }}
+          >
+            Go
+          </button>,
+        ]),
+        [
+          'a link',
+          <a key="link" href="#go">
+            Go
+          </a>,
+        ],
+        [
+          'a tall link',
+          <a key="tall" href="#go" style={{ lineHeight: '44px' }}>
+            Go
+          </a>,
+        ],
+        ['a count', <Count key="count" value={3} />],
+        [
+          'two of 44 px',
+          <>
+            <button type="button" style={{ height: 44 }}>
+              A
+            </button>
+            <button type="button" style={{ height: 44 }}>
+              B
+            </button>
+          </>,
+        ],
+      ];
       const { container, unmount } = render(
         <>
           <PageSection title="Alone">Text</PageSection>
@@ -252,6 +292,18 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
           <PageSection title={LONG} actions={button('Change')}>
             Text
           </PageSection>
+          {kinds.flatMap(([kind, actions]) =>
+            [undefined, text].map((description) => (
+              <PageSection
+                key={`${kind} ${description}`}
+                title="Kind"
+                description={description}
+                actions={actions}
+              >
+                {kind}
+              </PageSection>
+            )),
+          )}
         </>,
       );
       const html = container.innerHTML;
@@ -268,10 +320,15 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
             range.selectNodeContents(title);
             const line = range.getClientRects()[0];
             const button = card
-              .querySelector('.page-section__actions button')
+              .querySelector(
+                '.page-section__actions :is(button, a, .count-pill)',
+              )
               ?.getBoundingClientRect();
             return {
+              kind: card.textContent,
               title: line.top - card.getBoundingClientRect().top,
+              inside:
+                !button || button.top > card.getBoundingClientRect().top + 1,
               // A button that found no room beside the title stands under it.
               off:
                 button && button.top < line.bottom
@@ -283,10 +340,11 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
             };
           }),
         );
-        expect(cards).toHaveLength(6);
+        expect(cards).toHaveLength(6 + 2 * kinds.length);
         for (const card of cards) {
-          expect(card.title).toBeCloseTo(cards[0].title, 0);
-          expect(card.off).toBeLessThanOrEqual(1);
+          expect(card.title, card.kind!).toBeCloseTo(cards[0].title, 0);
+          expect(card.off, card.kind!).toBeLessThanOrEqual(1);
+          expect(card.inside, card.kind!).toBe(true);
         }
       } finally {
         await page.close();

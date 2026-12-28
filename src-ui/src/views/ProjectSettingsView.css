@@ -111,6 +111,12 @@
   font-size: var(--k-text-sm);
 }
 
+.project-settings__usage-note > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 /* #5065 Project memory. */
 .project-settings__memory-list {
   display: flex;

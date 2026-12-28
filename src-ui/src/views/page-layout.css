@@ -119,6 +119,8 @@
   );
   /* A button keeps 8px to the card's edge. */
   --head-edge: max(var(--st-card-pad) - var(--head-slack), var(--k-space-2));
+  /* A button up to a finger's height reaches over both edges of that line. */
+  --head-reach: max(0px, (var(--st-touch) - var(--head-control)) / 2);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -202,15 +204,25 @@
   margin-block-start: calc(0.35rem - var(--head-slack, 0px));
 }
 
+/* A place as high as a finger that takes only the title line's height: any
+   button up to that height, whoever sets it, shares the title's middle. */
 .page-section__actions {
+  --actions-gap: var(--k-space-2);
   display: flex;
-  min-height: var(--head-control);
+  min-height: calc(var(--head-control) + 2 * var(--head-reach, 0px));
+  margin-block: calc(-1 * var(--head-reach, 0px));
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--k-space-2);
+  gap: var(--actions-gap);
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+/* Holds the first row at that height where the buttons need several rows. */
+.page-section__actions::before {
+  content: "";
+  block-size: calc(var(--head-control) + 2 * var(--head-reach, 0px));
+  margin-inline-end: calc(-1 * var(--actions-gap));
 }
 
 .page-section__actions > :is(button, a) {
