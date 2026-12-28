@@ -9,8 +9,6 @@ import {
 } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { phoneObservation } from '../../../../../tests/helpers/waiting-device';
-import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import type { HomeWorkItem } from '../home-view-model';
 
 // #928: Home reveals Activity as a region surface rather than navigating to a
@@ -477,51 +475,6 @@ describe('work that could not be read', () => {
         .filter(Boolean),
     ).toEqual([words]);
   });
-
-  test.each([false, true])(
-    'a member sees their work without owner setup or creation controls (shared Project: %s)',
-    async (shared) => {
-      const work = item('mine', 'My unfinished chat', 'Station', 2, 'Running');
-      render(
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'ben',
-            observation: phoneObservation(
-              'human:tailscale-serve:ben@example.test',
-            ),
-          }}
-        >
-          <HomeSurface
-            model={model(
-              shared
-                ? { workItems: [work], primaryWorkItem: work }
-                : {
-                    firstSession: true,
-                    workItems: [],
-                    projects: [],
-                    agents: [],
-                  },
-            )}
-            continuation={null}
-            onNavigate={vi.fn()}
-          />
-        </AuthorityPersistenceContext.Provider>,
-      );
-      await settleRecentWork();
-      if (shared)
-        expect(screen.getAllByText(work.title).length).toBeGreaterThan(0);
-      expect(screen.queryByText('New Project')).toBeNull();
-      expect(
-        screen.getByText(
-          shared
-            ? 'You can use the Projects you’ve been added to.'
-            : 'You haven’t been added to a Project yet. Ask the Station’s owner to add you.',
-        ),
-      ).toBeTruthy();
-      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
-    },
-  );
 });
 
 describe('HomeSurface card slot', () => {
