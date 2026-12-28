@@ -38,6 +38,13 @@ vi.mock('node:child_process', async (importOriginal) => ({
     throw new Error(`Unexpected status probe: ${command}`);
   },
 }));
+const person = vi.hoisted(() => ({ owner: false }));
+vi.mock('../../../security/narrowed-operator-device.js', async (original) => ({
+  ...(await original<
+    typeof import('../../../security/narrowed-operator-device.js')
+  >()),
+  isOperatorActingInPerson: () => person.owner,
+}));
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   onboardingRecommendations: { add: vi.fn() },
@@ -2720,4 +2727,31 @@ test('system status includes host recovery disclosure and preserves unavailable 
     expect(response.status).toBe(200);
     expect((await json(response)).homeRecovery).toEqual(homeRecovery);
   }
+});
+
+test('system status tells only the owner that the data folder is open', async () => {
+  const read = async (owner: boolean, connected: boolean) => {
+    person.owner = owner;
+    const app = createSystemRoutes(
+      {
+        ...createMockDeps(),
+        dataFolder: {
+          disclosure: () => ({ reason: 'owner', path: '/home/x' }),
+        },
+        connectedStation: () => (connected ? {} : undefined),
+      } as any,
+      mockLogger,
+    );
+    try {
+      return (await json(await app.request('/status'))).dataFolder;
+    } finally {
+      person.owner = false;
+    }
+  };
+  expect(await read(true, false)).toEqual({
+    reason: 'owner',
+    path: '/home/x',
+  });
+  expect(await read(false, false)).toBeUndefined();
+  expect(await read(true, true)).toBeUndefined();
 });

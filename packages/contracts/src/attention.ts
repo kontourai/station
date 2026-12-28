@@ -759,14 +759,63 @@ export interface LoginOwnerAttentionItem extends AttentionItemBase {
 }
 
 /**
+ * A device connected with a code that waits for "This is my device"
+ * (`ownerConfirmation`), so it can open none of the owner's Projects or chats.
+ * One under a Tailscale sign-in is answered with that sign-in instead. One
+ * entry per device, and only for a viewer the Devices page lets answer
+ * (`viewerCanAnswerOwner`): nobody else learns its name from here. Answered
+ * with the same buttons, second question and route as on that page; it goes
+ * with the answer.
+ */
+export interface DeviceOwnerAttentionItem extends AttentionItemBase {
+  kind: 'device-owner';
+  source: {
+    deviceId: string;
+    deviceName: string;
+    /** When it was added, as Devices with access says it. */
+    addedAt: number;
+    /** Who approved it: "the Station owner", or a device's name. */
+    approvedBy?: string;
+    /** It was last used over Tailscale, though no sign-in is on record. */
+    lastUsedOverTailscale?: true;
+    /** What it was given: what it may do once it is the owner's. */
+    scope: string;
+  };
+  openHref: string;
+}
+
+/**
  * Access tokens that stopped working until the owner confirms them
  * (`tokenWaitsForOwner`). One entry for all of them, and only for the owner. It
  * goes once each is kept or revoked.
  */
+/** One waiting access token, as the owner is asked to keep it. */
+export interface WaitingTokenToKeep {
+  id: string;
+  name: string;
+  /** Whose it is: who anything that holds it acts as. */
+  ownerPrincipalId: string;
+  /** What it was made with, and may do again once kept. */
+  scope: string;
+  /** The device that made it, while Station still knows its name. */
+  madeBy?: string;
+  createdAt: number;
+  /** `null`: never used. */
+  lastUsedAt: number | null;
+  /** `null`: never expires. */
+  expiresAt: number | null;
+}
+
 export interface AccessTokensWaitingAttentionItem extends AttentionItemBase {
   kind: 'access-tokens-waiting';
   /** Full names in source.tokenIds order. Older Stations put names in the body. */
   tokenNames?: string[];
+  /**
+   * The first of them, for a viewer Station takes "Keep" from (the Station
+   * app's own access, or the operator credential): asked one at a time, with
+   * what it is. Absent: the entry names where they can be kept.
+   */
+  nextToKeep?: WaitingTokenToKeep;
   source: { tokenIds: string[] };
   openHref: string;
 }
@@ -790,6 +839,7 @@ export interface ToolRequestAttentionItem extends AttentionItemBase {
 }
 
 export type AttentionItem =
+  | DeviceOwnerAttentionItem
   | ToolRequestAttentionItem
   | AutomationStoppedAttentionItem
   | ApprovalAttentionItem
@@ -868,6 +918,7 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'automations-held',
   // Resolved by the owner's answer.
   'login-owner',
+  'device-owner',
   // Resolved at the automation: moved, changed or paused.
   'automation-stopped',
 ]);
@@ -946,6 +997,7 @@ const NEEDS_YOU_BY_KIND = {
   'automations-held': true,
   'access-tokens-waiting': true,
   'login-owner': true,
+  'device-owner': true,
   'gate-exception': true,
   review_pending: true,
   'session-failed': false,

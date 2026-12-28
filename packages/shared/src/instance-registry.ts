@@ -41,6 +41,7 @@ import {
   mkdirSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -57,6 +58,7 @@ import {
   admitStationRuntimeHome,
   resolveRuntimeHome,
 } from './runtime-path-resolver.js';
+import { openWindowsPrivateFile } from './windows-file-security.js';
 
 export type InstanceType = 'service' | 'sidecar' | 'worktree' | 'inline';
 
@@ -171,8 +173,14 @@ function assertTrustedInstanceRegistryParent(path: string): void {
       typeof process.getuid === 'function' &&
       (parentInfo.uid !== process.getuid() || (parentInfo.mode & 0o077) !== 0))
   ) {
+    const open =
+      parentInfo.isDirectory() && parentInfo.uid === process.getuid?.();
     throw new Error(
-      `Station instance registry directory is not owner-controlled: ${parent}`,
+      `Station instance registry directory is not owner-controlled: ${parent}${
+        open
+          ? `. Other accounts on this computer can open it. Make it private with: chmod 700 '${parent.replaceAll("'", "'\\''")}'`
+          : ''
+      }`,
     );
   }
 }
@@ -253,23 +261,37 @@ function publishInstanceRegistry(
   const directory = dirname(path);
   const directoryIdentityBefore = lstatSync(directory);
   const serialized = `${JSON.stringify(registry, null, 2)}\n`;
+  const windows = process.platform === 'win32';
   const temporary = join(
-    directory,
+    // No link on the way there: Windows makes the private file only then.
+    windows ? realpathSync(directory) : directory,
     `.instances-${process.pid}-${randomUUID()}.tmp`,
   );
   let fd: number | undefined;
   let publishedFd: number | undefined;
   try {
-    fd = openSync(
-      temporary,
-      constants.O_WRONLY |
-        constants.O_CREAT |
-        constants.O_EXCL |
-        (constants.O_NOFOLLOW ?? 0),
-      0o600,
-    );
-    writeFileSync(fd, serialized, 'utf8');
-    fsyncSync(fd);
+    if (windows) {
+      // It can hold a token, and the folder around it may be open: private
+      // from the moment it exists. Written and flushed in one step.
+      const file = openWindowsPrivateFile(temporary, 'create');
+      try {
+        file.write(Buffer.from(serialized, 'utf8'));
+      } finally {
+        file.close();
+      }
+      fd = openSync(temporary, constants.O_RDONLY);
+    } else {
+      fd = openSync(
+        temporary,
+        constants.O_WRONLY |
+          constants.O_CREAT |
+          constants.O_EXCL |
+          (constants.O_NOFOLLOW ?? 0),
+        0o600,
+      );
+      writeFileSync(fd, serialized, 'utf8');
+      fsyncSync(fd);
+    }
     const temporaryInfo = fstatSync(fd);
     const temporaryIdentity = {
       dev: temporaryInfo.dev,
@@ -562,6 +584,8 @@ export function reconcileStaleInstance(
   options: InstanceRegistryLivenessOptions = {},
 ): ReconcileStaleInstanceResult {
   let result: ReconcileStaleInstanceResult = { kind: 'absent' };
+  // Nothing to tidy up, and no reason to make the folder for it.
+  if (!existsSync(dirname(resolveInstanceRegistryPath(home)))) return result;
   lockedReadModifyWrite(home, (current) => {
     const existing = current.instances[id];
     if (!existing) return current;

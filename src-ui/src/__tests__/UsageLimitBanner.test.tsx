@@ -476,6 +476,22 @@ describe('UsageLimitBanner (#3157)', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  test('work whose access ended while nobody was looking says so when the chat is opened, until the chat goes on', async () => {
+    answers.read = () => ({
+      recovery: projection({
+        outcome: 'canceled',
+        outcomeReason: 'access-ended',
+      }),
+    });
+    const { rerenderWith } = renderBanner();
+    expect((await banner()).textContent).toBe(
+      'Not continued by itself. Send a message to go on.',
+    );
+    expect(button('Resume now')).toBeNull();
+    rerenderWith({ active: false, eventCount: 2 });
+    expect(screen.queryByTestId('usage-limit-banner')).toBeNull();
+  });
+
   test('no banner without a usage-limit intent', async () => {
     answers.read = () => ({ recovery: null });
     renderBanner();

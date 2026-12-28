@@ -148,6 +148,7 @@ import {
 } from '../../services/projects/project-icon-discovery.js';
 import { ProjectIdentityService } from '../../services/projects/project-identity-service.js';
 import {
+  ProjectLibraryBusyError,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
   ProjectLibraryUnavailableError,
@@ -556,6 +557,7 @@ function projectMutationStatus(
   if (error instanceof FileStorageNotFoundError) return 404;
   if (error instanceof FileStorageUnavailableError) return 503;
   // Delete refused before anything was removed.
+  if (error instanceof ProjectLibraryBusyError) return 503;
   if (error instanceof ProjectLibraryPermissionError) return 503;
   if (error instanceof ProjectLibraryPathError) return 409;
   if (error instanceof ProjectLibraryUnavailableError) return 503;
@@ -581,6 +583,13 @@ function projectMutationMessage(error: unknown): string {
   if (error instanceof FileStorageUnavailableError) {
     return 'Project storage is unavailable';
   }
+  if (error instanceof ProjectLibraryBusyError)
+    return "Somebody is using this Project's files right now, so nothing was deleted. Try again in a moment.";
+  if (
+    error instanceof ProjectLibraryPermissionError &&
+    process.platform === 'win32'
+  )
+    return "Windows didn't let Station move this Project's files. Somebody may still be using them, or Station has no permission. Nothing was deleted. If it keeps happening, check the folder's permissions.";
   if (error instanceof ProjectLibraryPermissionError)
     return "Station doesn't have permission to move this Project's Library folder, so nothing was deleted. Check the folder's permissions and try again.";
   if (error instanceof ProjectLibraryPathError)

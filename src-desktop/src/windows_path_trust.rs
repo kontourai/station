@@ -183,6 +183,96 @@ fn invoke(_operation: &str, _paths: &[(TrustKind, TrustPolicy, &Path)]) -> Resul
     Ok(())
 }
 
+/// The start of every name that `new_private_folder` gives.
+#[cfg(any(windows, test))]
+pub(crate) const PRIVATE_FOLDER_NAME: &str = "station-update.";
+
+/// The program that install.ps1 uses for its own working folder.
+#[cfg(any(windows, test))]
+const PRIVATE_FOLDER_SCRIPT: &str =
+    include_str!("../../packages/shared/src/installer/private-folder.ps1");
+
+/// What a command with a short answer says, or nothing when it doesn't end in
+/// time: then it is ended.
+#[cfg(any(windows, test))]
+fn output_within(
+    command: &mut std::process::Command,
+    limit: std::time::Duration,
+) -> std::io::Result<Option<std::process::Output>> {
+    use std::process::Stdio;
+    let start = std::time::Instant::now();
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    while child.try_wait()?.is_none() {
+        if start.elapsed() >= limit {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    child.wait_with_output().map(Some)
+}
+
+/// Without its comments: Windows takes 32,767 letters on a command line, and
+/// each one of the program becomes almost three.
+#[cfg(any(windows, test))]
+fn private_folder_program(parent: &Path) -> String {
+    let script = PRIVATE_FOLDER_SCRIPT
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("\n");
+    // A test may not write into the real profile, so it names its own.
+    #[cfg(test)]
+    let script = match std::env::var("STATION_TEST_PROFILE") {
+        Ok(profile) => {
+            assert_eq!(script.matches("(Get-ProfileOfUser)").count(), 2);
+            script.replace("(Get-ProfileOfUser)", &format!("('{profile}')"))
+        }
+        Err(_) => script,
+    };
+    format!(
+        "$ErrorActionPreference = 'Stop'\n$ProgressPreference = 'SilentlyContinue'\n{script}\ntry {{\n\
+         [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)\n\
+         $parent = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}'))\n\
+         [Console]::Out.Write((New-PrivateFolder $parent 'update'))\n\
+         }} catch {{ [Console]::Out.Write($_.Exception.Message); exit 3 }}\nexit 0",
+        base64_utf8(&parent.display().to_string()),
+    )
+}
+
+/// Makes a folder in `parent`, or else in the user's profile, that programs can
+/// be started from: closed from the start, where no other account can put
+/// another in its place. Otherwise the sentence for the person.
+#[cfg(windows)]
+pub(crate) fn new_private_folder(parent: &Path) -> Result<PathBuf, String> {
+    let program = private_folder_program(parent);
+    let mut command = std::process::Command::new(powershell_path()?);
+    crate::apply_no_window(&mut command);
+    command.args(encoded_powershell_command(&program));
+    let output = output_within(&mut command, std::time::Duration::from_secs(60))
+        .map_err(|error| format!("could not make a private folder: {error}"))?
+        .ok_or_else(|| {
+            format!(
+                "Station can't update safely: Windows didn't say within a minute who can change \
+                 {}. Nothing was changed. To go on, restart the computer and try again.",
+                parent.display()
+            )
+        })?;
+    // The name or the sentence. PowerShell adds markup of its own to stderr.
+    let said = String::from_utf8_lossy(&output.stdout);
+    if output.status.success() && !said.is_empty() {
+        return Ok(PathBuf::from(said.as_ref()));
+    }
+    let error = String::from_utf8_lossy(&output.stderr);
+    let why = if said.is_empty() { error } else { said };
+    Err(why.trim().to_string())
+}
+
 pub fn ensure(paths: &[(TrustKind, &Path)]) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -230,7 +320,45 @@ pub fn verify_execution_paths(paths: &[(TrustKind, &Path)]) -> Result<(), String
 
 #[cfg(test)]
 mod tests {
-    use super::{encoded_powershell_command, result_is_trusted, TRUST_SCRIPT};
+    use super::{encoded_powershell_command, output_within, result_is_trusted, TRUST_SCRIPT};
+
+    #[test]
+    fn the_folder_program_fits_on_a_command_line_with_the_longest_path() {
+        let parent = std::path::PathBuf::from("ü".repeat(260));
+        let program = super::private_folder_program(&parent);
+        let letters: usize = encoded_powershell_command(&program)
+            .iter()
+            .map(|part| part.len() + 1)
+            .sum();
+        assert!(letters < 30_000, "{letters}");
+    }
+
+    #[test]
+    fn a_command_that_hangs_is_ended_and_another_ones_answer_is_whole() {
+        use std::process::Command;
+        use std::time::{Duration, Instant};
+        let (mut says, mut hangs) = if cfg!(windows) {
+            let (mut says, mut hangs) = (Command::new("cmd"), Command::new("ping"));
+            says.args(["/c", "echo yes"]);
+            hangs.args(["-n", "60", "127.0.0.1"]);
+            (says, hangs)
+        } else {
+            let (mut says, mut hangs) = (Command::new("echo"), Command::new("sleep"));
+            says.arg("yes");
+            hangs.arg("60");
+            (says, hangs)
+        };
+        let said = output_within(&mut says, Duration::from_secs(30))
+            .unwrap()
+            .unwrap();
+        assert!(said.status.success());
+        assert_eq!(String::from_utf8(said.stdout).unwrap().trim(), "yes");
+        let start = Instant::now();
+        assert!(output_within(&mut hangs, Duration::from_millis(200))
+            .unwrap()
+            .is_none());
+        assert!(start.elapsed() < Duration::from_secs(30));
+    }
 
     #[cfg(windows)]
     #[test]

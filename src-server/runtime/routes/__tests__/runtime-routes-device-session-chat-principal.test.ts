@@ -1063,6 +1063,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       agentTools: new Map(),
       agentStats: new Map(),
       agentStatus: new Map(),
+      createMemoryAdapter: () =>
+        new FileMemoryAdapter({ projectHomeDir: roomHomeDir }),
       memoryAdapters:
         (await orchestrationExtras.chatFiles?.(roomHomeDir)) ?? new Map(),
       metricsLog: [],
@@ -4220,16 +4222,29 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     await check();
   });
 
+  const COMPUTER_USER = 'the computer user name';
+  const MAYAS_OWN = 'human:tailscale-serve:maya@example.test';
+  const OWNERS_WAYS = [
+    'the operator',
+    'the operator’s phone with delegation access',
+  ] as const;
   test.each([
-    ['the operator', 'can'],
-    ['another person’s phone', 'cannot'],
-    ['the operator’s phone with delegation access', 'can'],
-  ] as const)(
-    '%s %s continue a file chat saved under the computer user name',
-    async (caller, permission) => {
+    ...OWNERS_WAYS.flatMap((caller) => [
+      [caller, 'can', COMPUTER_USER] as const,
+      [caller, 'can', 'agent:assistant'] as const,
+      [caller, 'can', LOCAL_OPERATOR_PRINCIPAL_ID] as const,
+      // Whole, and somebody else's own: the owner starts a chat of theirs.
+      [caller, 'cannot', MAYAS_OWN] as const,
+    ]),
+    ['Maya’s phone', 'can', MAYAS_OWN] as const,
+    ['another person’s phone', 'cannot', COMPUTER_USER] as const,
+  ])(
+    '%s %s continue a file chat saved under %s',
+    async (caller, permission, savedUnder) => {
       const conversationId = 'old-file-chat';
-      const userId = getCachedUser().alias;
-      expect(userId).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+      const userId =
+        savedUnder === COMPUTER_USER ? getCachedUser().alias : savedUnder;
+      expect(getCachedUser().alias).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
       const streamText = vi.fn<IAgent['streamText']>(async () => ({
         fullStream: (async function* () {
           yield { type: 'text-start', id: 'reply' };
@@ -4289,8 +4304,19 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         );
         return { status: response.status, body: await response.text() };
       };
-      if (permission === 'can') {
+      if (caller !== 'another person’s phone') {
         let credential = OPERATOR_SECRET;
+        if (caller === 'Maya’s phone') {
+          credential = pairPersonDevice(
+            h.pairing,
+            'maya@example.test',
+          ).credential;
+          // Only the gate in front of the route: people don't chat yet.
+          vi.spyOn(
+            memberCaller,
+            'agentAudienceForMemberCaller',
+          ).mockResolvedValue({ kind: 'operator' });
+        }
         if (caller === 'the operator’s phone with delegation access') {
           h.pairing.setDeviceScope(
             h.paired.device.id,
@@ -4302,7 +4328,23 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           );
           credential = h.paired.credential;
         }
+        const stored = h.memoryAdapters.get('assistant')!;
+        const before = await stored.getMessages(userId, conversationId);
         const answer = await chat(credential, conversationId);
+        if (permission === 'cannot') {
+          expect(answer).toEqual({
+            status: 404,
+            body: JSON.stringify({
+              success: false,
+              error: 'Conversation not found',
+            }),
+          });
+          expect(streamText).not.toHaveBeenCalled();
+          expect(await stored.getMessages(userId, conversationId)).toEqual(
+            before,
+          );
+          return;
+        }
         expect(answer.status, answer.body).toBe(200);
         expect(streamText, answer.body).toHaveBeenCalledExactlyOnceWith(
           'Continue here',

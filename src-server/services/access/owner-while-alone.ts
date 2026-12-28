@@ -5,7 +5,8 @@
  *
  * Two questions, because they need different proof:
  * - `alone`: nobody else is here now, the owner refused no waiting device
- *   and they have not said a login is somebody else's.
+ *   and they have not said a login is somebody else's, also if they removed
+ *   its name since.
  * - `aloneSoFar`: and nothing says that anybody ever was: no device or guest,
  *   and no login that isn't on record as the owner's or this computer's own. A
  *   record of a phone that has been deleted could be anybody's who had access
@@ -30,10 +31,14 @@ export interface OwnerWhileAloneFacts {
     listDevices(): readonly PairedDevice[];
     unconfirmedDeviceIds(): readonly string[];
     otherPeopleSeen(): boolean;
+    /** The owner said so of a login whose name they have removed since. */
+    anothersLoginRemoved(): boolean;
     /** Every Tailscale login that anything here came under. */
     loginsHere(): readonly string[];
     /** Absent for a device that is gone or was removed. */
     deviceOwner(deviceId: string): { readonly kind: string } | undefined;
+    /** The login a device came under, also once its record is deleted. */
+    loginOfDevice(deviceId: string): string | undefined;
     isOperatorOwnedPrincipalId(principalId: string): boolean;
     /** Not once a list of devices was lost. */
     earlierDevicesKnown(): boolean;
@@ -49,6 +54,7 @@ export interface OwnerWhileAlone {
   /** The Tailscale logins of chats and automations, as principal ids. */
   recordedLogins(): readonly string[];
   peopleHere(): { principalIds: readonly string[]; otherPeople: boolean };
+  recordedUnder: StationPeopleSources['recordedUnder'];
   /**
    * Whether a recorded id can be the owner's although nothing says so: a device
    * Station no longer has, or a login nobody has answered for. Only with
@@ -67,7 +73,10 @@ export function ownerWhileAlone(facts: OwnerWhileAloneFacts): OwnerWhileAlone {
   const alone = (includeEarlier = false) => {
     try {
       const devices = pairing.listDevices();
-      if (stationHasOtherPeople({ ...people, devices: () => devices, logins }))
+      if (
+        pairing.anothersLoginRemoved() ||
+        stationHasOtherPeople({ ...people, devices: () => devices, logins })
+      )
         return false;
       // A login follows its own answer. Reconnecting the same client is
       // automatic, whereas removing a waiting phone by hand is “Not mine”.
@@ -111,6 +120,7 @@ export function ownerWhileAlone(facts: OwnerWhileAloneFacts): OwnerWhileAlone {
   return {
     alone,
     recordedLogins: () => people.recordedLogins(),
+    recordedUnder: people.recordedUnder,
     peopleHere: () => {
       const sharing = people.sharingHistory?.();
       return {
@@ -128,8 +138,10 @@ export function ownerWhileAlone(facts: OwnerWhileAloneFacts): OwnerWhileAlone {
       const id = principalId.startsWith(DEVICE_RECORD)
         ? principalId.slice(DEVICE_RECORD.length)
         : undefined;
-      const device = pairing.listDevices().find((item) => item.id === id);
-      const login = device ? deviceLogin(device) : recordedLogin(principalId);
+      const login =
+        id === undefined
+          ? recordedLogin(principalId)
+          : pairing.loginOfDevice(id);
       if (login !== undefined) return pairing.whoseLogin(login) === 'open';
       return id !== undefined && pairing.deviceOwner(id) === undefined;
     },

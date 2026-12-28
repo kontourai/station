@@ -264,23 +264,6 @@ export async function keepStationPersonToken(
 }
 
 /**
- * `POST /api/pairing/waiting-tokens/keep`: the same answer for all of these,
- * in one step. A token that stopped waiting meanwhile is left as it is.
- */
-export async function keepWaitingAccessTokens(
-  tokenIds: readonly string[],
-  apiBase?: string,
-): Promise<void> {
-  const base = await resolveApiBase(apiBase);
-  await requireCompletedWrite(
-    await authenticatedFetch(
-      `${base}/api/pairing/waiting-tokens/keep`,
-      json('POST', { tokenIds }),
-    ),
-  );
-}
-
-/**
  * `POST /api/pairing/logins/owner`: whether a Tailscale login is the owner's.
  * It settles everything that came under it, and can be answered again.
  */
@@ -395,13 +378,6 @@ export function useKeepStationPersonTokenMutation(apiBase?: string) {
   return useApiMutation(
     (input: { principalId: string; tokenId: string }) =>
       keepStationPersonToken(input.principalId, input.tokenId, apiBase),
-    { invalidateKeys: [[...STATION_PEOPLE_QUERY_KEY], ['attention']] },
-  );
-}
-
-export function useKeepWaitingAccessTokensMutation(apiBase?: string) {
-  return useApiMutation(
-    (tokenIds: readonly string[]) => keepWaitingAccessTokens(tokenIds, apiBase),
     { invalidateKeys: [[...STATION_PEOPLE_QUERY_KEY], ['attention']] },
   );
 }

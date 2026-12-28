@@ -555,6 +555,17 @@
   opacity: 1;
 }
 
+/* On a phone two actions would squeeze the text beside them: they go below it. */
+@media (max-width: 560px) {
+  .station-connect-row__actions--static:has(> button + button) {
+    flex-basis: 100%;
+  }
+
+  .station-connect-row__actions--static > button:not(:only-child) {
+    flex: 1 1 0;
+  }
+}
+
 /* The row's own gap already spaces these; the chip's own margin would double it. */
 .station-connect-row__actions--static .station-connect-btn--inline {
   margin-left: 0;
@@ -896,6 +907,44 @@
   gap: 10px;
   margin-top: 8px;
   padding-top: 10px;
+}
+
+.station-connect-whose {
+  border: 0;
+  border-top: 1px solid var(--border-primary, #333);
+  flex-basis: 100%;
+  margin: var(--k-space-2, 8px) 0 0;
+  min-width: 0;
+  padding: var(--k-space-2, 8px) 0 0;
+}
+
+.station-connect-whose legend {
+  float: left;
+  font-weight: 600;
+  width: 100%;
+}
+
+.station-connect-whose .station-connect-footer {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.station-connect-whose .station-connect-btn {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+@media (max-width: 560px) {
+  .station-connect-whose .station-connect-btn {
+    flex: 1 1 100%;
+  }
+}
+
+.station-connect-whose .station-connect-row__meta {
+  clear: both;
+  margin-block: var(--k-space-1, 4px) var(--k-space-2, 8px);
+  white-space: normal;
 }
 
 .station-connect-scope-editor__group {

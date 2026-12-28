@@ -13,7 +13,7 @@ import { TechnicalDetails } from '../../views/settings/coreUpdatePresentation';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { SkeletonList } from '../state';
-import { desktopInstallFailureMessage } from './desktopUpdatePresentation';
+import { InstallFailureText } from './InstallFailureText';
 import type { DesktopRestartServerImpact } from './restartImpact';
 import { useDesktopRestartServerImpact } from './useDesktopRestartServerImpact';
 import './DesktopUpdate.css';
@@ -156,7 +156,7 @@ function DesktopUpdateRestartDialogView({
       <div className="desktop-update-dialog">
         {installError && (
           <p role="alert">
-            {desktopInstallFailureMessage(installError.reason)}
+            <InstallFailureText error={installError} />
           </p>
         )}
         <p>Installed version {currentVersion}</p>

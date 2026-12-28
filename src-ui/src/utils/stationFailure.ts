@@ -3,7 +3,11 @@ import {
   SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
-import { SOMEBODY_ELSES_PART_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  CHAT_OWNER_UNREADABLE_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+  SOMEBODY_ELSES_PART_CODE,
+} from '@kontourai/station-contracts/orchestration';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
@@ -70,6 +74,26 @@ export function somebodyElsesPart(error: unknown): string | undefined {
     : undefined;
 }
 
+const WHO_MAY_GO_ON = new Set<unknown>([
+  OWNER_ANSWERS_FIRST_CODE,
+  'engine_owner_only',
+  'access_ended',
+]);
+
+/**
+ * Station's own sentence when a message goes no further because of who it is
+ * for or from. Nothing was sent, and sending it again changes nothing by
+ * itself, so no Retry stands beside it.
+ */
+export function saidByStation(error: unknown): string | undefined {
+  return error instanceof Error &&
+    'code' in error &&
+    WHO_MAY_GO_ON.has(error.code) &&
+    error.message
+    ? error.message
+    : somebodyElsesPart(error);
+}
+
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
   error: unknown,
@@ -92,11 +116,9 @@ export function describeStationFailure(
       ? value.code
       : undefined;
   const details = value && 'details' in value ? value.details : undefined;
-  const verified =
-    value &&
-    'stationEnvelope' in value &&
-    value.stationEnvelope === true &&
-    (!connection || connection.isCurrent());
+  const stationsOwn =
+    value && 'stationEnvelope' in value && value.stationEnvelope === true;
+  const verified = stationsOwn && (!connection || connection.isCurrent());
   const target =
     connection?.routeKind === 'relay' && verified && status === 424
       ? parsePeerChatTargetRefusal(
@@ -179,7 +201,12 @@ export function describeStationFailure(
       delivery: refused ? 'refused' : 'uncertain',
       recovery: 'retry',
     };
-  const elses = somebodyElsesPart(error);
+  // Station's own sentence. It names the file, and only the Station's owner is
+  // answered with it (`chatOwnerUnreadable`).
+  const elses =
+    stationsOwn && code === CHAT_OWNER_UNREADABLE_CODE
+      ? message.replace('Not sent. ', '')
+      : saidByStation(error);
   if (elses)
     return {
       title: 'Not sent',

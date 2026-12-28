@@ -23,6 +23,7 @@ import { stationControlRequestAuthority } from '../../security/station-control-r
 import { heldToProjectRoles } from '../../services/identity/principal-kinds.js';
 import type { ProjectLibraryUnavailableReason } from '../../services/projects/project-library-directory.js';
 import {
+  ProjectLibraryBusyError,
   ProjectLibraryFullError,
   ProjectLibraryNotFoundError,
   ProjectLibraryPathError,
@@ -201,7 +202,21 @@ function respondError(c: Context, error: unknown) {
         code: 'library-permission-denied',
         persisted: false,
         error:
-          "Station doesn't have permission to change this Library folder. Check the folder's permissions and try again.",
+          process.platform === 'win32'
+            ? "Windows didn't let Station change this Project's files. Somebody may still be using them, or Station has no permission. If it keeps happening, check the folder's permissions."
+            : "Station doesn't have permission to change this Library folder. Check the folder's permissions and try again.",
+      },
+      503,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryBusyError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-busy',
+        persisted: false,
+        error:
+          "Somebody is using this Project's files right now. Try again in a moment.",
       },
       503,
       NO_STORE,

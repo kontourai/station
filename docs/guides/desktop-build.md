@@ -68,6 +68,12 @@ Updating has three separate steps:
    free space on the volume where Station is installed, then choose **Retry
    install**. **Copy details** copies the full diagnostic.
 
+   On Windows the setup program runs from a new folder that no other account
+   can replace. It lies beside the download, or in your user folder when others
+   can change that place, and a later start removes it. When neither place is
+   safe, nothing is installed, and the app names the folder and the steps that
+   make it safe.
+
 The Updates panel and Settings show check failures with the updater's own
 text; the sidebar control does not announce routine check failures. The
 desktop package includes the built-in Station server, so installing

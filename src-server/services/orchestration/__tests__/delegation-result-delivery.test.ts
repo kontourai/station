@@ -1050,6 +1050,76 @@ describe('upgrading a home created at f352640350 (#3158)', () => {
   });
 });
 
+test('a helper’s report waits as long as nobody can say who it is for, and is handed over once', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(DELEGATION_RESULT_DELIVERY_SCHEMA);
+    const store = createSqliteDelegationResultStore(db, () => Date.now());
+    let waits = true;
+    const starts: string[] = [];
+    const delivery = new DelegationResultDelivery({
+      store,
+      foldEvents: () => [],
+      headSequence: () => 0,
+      turnEvents: () => [],
+      conversationOf: (threadId) => threadId,
+      currentSessionId: (conversationId) => conversationId,
+      readInputlessTurnDisposition: () => ({ kind: 'inputless' }),
+      coordinatorBusy: () => false,
+      sessionOwnerId: () => 'station:asked',
+      accessWaits: () => waits,
+      start: async ({ clientTurnId, parentConversationId }) => {
+        starts.push(clientTurnId);
+        return {
+          outcome: 'started',
+          conversationId: parentConversationId,
+          sessionId: parentConversationId,
+          turnId: 'parent-turn',
+        };
+      },
+      steer: async () => ({ outcome: 'unsupported-engine' }),
+      subscribe: () => () => {},
+      logger: { warn: vi.fn() },
+      retryDelaysMs: [],
+    });
+    delivery.arm({
+      childConversationId: 'task:helper',
+      taskId: 'task:helper',
+      parentConversationId: 'parent',
+      actor: { userId: 'station:asked', attribution: 'verified-bound' },
+    });
+    const at = Date.now();
+    db.prepare(
+      `INSERT INTO delegation_result_deliveries
+         (child_conversation_id, transition_key, transition, parent_conversation_id,
+          child_session_id, child_turn_id, outcome, delivery_id, text, state,
+          created_at, updated_at)
+       VALUES ('task:helper', 'settled:task:helper:turn-1', 'settled', 'parent',
+               'task:helper', 'turn-1', 'completed', 'dr-helper', 'The report',
+               'pending', ?, ?)`,
+    ).run(at, at);
+    await delivery.reconcile();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(starts).toEqual([]);
+    expect(store.listForChild('task:helper')[0]).toMatchObject({
+      state: 'pending',
+      attempts: 0,
+    });
+
+    waits = false;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(starts).toHaveLength(1);
+    expect(store.listForChild('task:helper')[0]).toMatchObject({
+      state: 'delivered',
+    });
+    delivery.stop();
+  } finally {
+    vi.useRealTimers();
+    db.close();
+  }
+});
+
 describe('EventStore.listTurnEventsByMethods bound (#3158)', () => {
   const stores: EventStore[] = [];
   afterEach(() => {

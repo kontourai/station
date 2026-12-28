@@ -15,3 +15,8 @@
   accent-color: var(--k-action);
   max-width: 20rem;
 }
+
+.desktop-update-failure {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

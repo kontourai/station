@@ -539,7 +539,57 @@ host_target() {
   printf '%s-%s\n' "$host_os" "$host_arch"
 }
 
-tmp_root="$(mktemp -d "${TMPDIR:-/tmp}/station-install.XXXXXX")"
+# One word a person can paste into a POSIX shell.
+shell_word() {
+  case "$1" in
+    ''|*[!A-Za-z0-9_./:@%+,-]*)
+      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# Programs are started from the working folder, so nobody else may put another
+# in its place: in no folder above it may others move what is there. The sticky
+# bit of /tmp prevents that.
+# Prints the first folder, from $1 up, where they may; nothing when there is none.
+changeable_folder() {
+  above="$1"
+  while :; do
+    changeable="$(find "$above" -prune \( ! \( -user "$(id -u)" -o -user 0 \) -o \
+      \( -perm -0020 -o -perm -0002 \) ! -perm -1000 \) -print 2>&1)" || changeable="$above"
+    if [ -n "$changeable" ] || [ "$above" = / ]; then
+      printf '%s\n' "$changeable"
+      return
+    fi
+    above="$(dirname "$above")"
+  done
+}
+tmp_root=""
+tmp_open=""
+for tmp_parent in "${TMPDIR:-/tmp}" /tmp; do
+  # Where it really lies: a link on the way could be led elsewhere later.
+  tmp_place="$(cd "$tmp_parent" 2>/dev/null && pwd -P)" || continue
+  tmp_changeable="$(changeable_folder "$tmp_place")"
+  if [ -z "$tmp_changeable" ]; then
+    tmp_root="$(mktemp -d "$tmp_place/station-install.XXXXXX")"
+    break
+  fi
+  # The first is the person's own choice, so that is the one to name.
+  tmp_open="${tmp_open:-$tmp_changeable}"
+done
+if [ -z "$tmp_root" ]; then
+  tmp_action=install
+  [ "${1:-}" != uninstall ] || tmp_action=uninstall
+  # One line to copy. With an open home folder a folder in it would be no help.
+  tmp_home="$(cd "$HOME" 2>/dev/null && pwd -P)" || tmp_home=""
+  tmp_fix="mkdir -p -m 700 ~/station-tmp && export TMPDIR=~/station-tmp"
+  if [ -n "$tmp_home" ]; then
+    tmp_changeable="$(changeable_folder "$tmp_home")"
+    [ -z "$tmp_changeable" ] || tmp_fix="chmod go-w $(shell_word "$tmp_changeable") && $tmp_fix"
+  fi
+  fail "Station can't $tmp_action safely: other accounts on this computer can change ${tmp_open:-$tmp_parent}. Nothing was changed. To fix it, run this line, then the same command again:
+  $tmp_fix"
+fi
 state_stage=""
 cleanup() {
   if [ -n "$state_stage" ]; then
@@ -2022,15 +2072,6 @@ hand_off_to_launcher() {
     poll();
   ' "$install_root/runtime" "$release_version" "${STATION_INSTALL_HANDOFF_TIMEOUT_SECONDS:-1200}" || handoff_status=$?
   exit "$handoff_status"
-}
-
-# One word a person can paste into a POSIX shell.
-shell_word() {
-  case "$1" in
-    ''|*[!A-Za-z0-9_./:@%+,-]*)
-      printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
-    *) printf '%s' "$1" ;;
-  esac
 }
 
 # After this install switched `current` for a launcher-run service that is

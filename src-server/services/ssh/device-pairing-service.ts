@@ -50,6 +50,7 @@ import {
   type DevicePairingCodeRequestResponse,
   deviceRequestedExtraScopes,
   type LoginOwnerAnswer,
+  type LoginUse,
   MATCH_NUMBER_PATTERN,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
@@ -390,7 +391,9 @@ type PairingRequestInput = {
 
 /** Who was here before, as far as the list of devices can't tell. */
 type EarlierPeople = Pick<OwnerWhileAlone, 'aloneSoFar'> &
-  Partial<Pick<OwnerWhileAlone, 'recordedLogins' | 'peopleHere'>>;
+  Partial<
+    Pick<OwnerWhileAlone, 'recordedLogins' | 'peopleHere' | 'recordedUnder'>
+  >;
 
 interface PairingApprovalGrant {
   /** The paired device approving, when the approver is one. */
@@ -650,6 +653,7 @@ export class DevicePairingError extends Error {
       | 'login_answer_required'
       | 'login_is_owners'
       | 'login_is_anothers'
+      | 'login_in_use'
       | 'login_save_failed'
       | 'approval_requires_operator'
       | 'device_revoked'
@@ -1534,6 +1538,10 @@ export class DevicePairingService {
     return this.#ownerReview?.ownLogin;
   }
 
+  anothersLoginRemoved(): boolean {
+    return this.#ownerReview?.state.anothersLoginRemoved === true;
+  }
+
   otherPeopleSeen(): boolean {
     return this.#ownerReview?.state.otherPeopleSeen === true;
   }
@@ -1577,10 +1585,11 @@ export class DevicePairingService {
     } catch {
       // The People page says so when tokens can't be read.
     }
-    for (const id of [
-      ...owners,
-      ...(this.#ownerWhileAlone?.recordedLogins?.() ?? []),
-    ])
+    // What was on record as Station started can be gone since.
+    const recorded = (this.#ownerWhileAlone?.recordedLogins?.() ?? []).filter(
+      (id) => !this.#removedLogins.has(recordedLogin(id) ?? ''),
+    );
+    for (const id of [...owners, ...recorded])
       if (id.startsWith(TAILNET_PRINCIPAL_PREFIX))
         logins.add(id.slice(TAILNET_PRINCIPAL_PREFIX.length).toLowerCase());
     const review = this.#ownerReview?.state;
@@ -1626,8 +1635,62 @@ export class DevicePairingService {
           whose === 'owners' ? 'mine' : whose === 'anothers' ? 'keep' : 'open',
         ownLogin: this.ownLogin() === login,
         preparedDeviceIds: [...(prepared.get(login) ?? [])],
+        usedBy: this.#loginUse(login),
       };
     });
+  }
+
+  /** Logins whose name was removed since this start. */
+  readonly #removedLogins = new Set<string>();
+
+  /** What stands under an answered login; `undefined`: it can't be said now. */
+  #loginUse(login: string, now = false): LoginUse | undefined {
+    if (this.whoseLogin(login) === 'open' || login === this.ownLogin())
+      return undefined;
+    const id = `${TAILNET_PRINCIPAL_PREFIX}${login}`;
+    const its = (recorded: string) => recorded.toLowerCase() === id;
+    const counted = (counts: LoginUse): LoginUse =>
+      Object.fromEntries(
+        Object.entries(counts).filter(([, count]) => count > 0),
+      );
+    try {
+      const { peopleHere, recordedUnder } = this.#ownerWhileAlone ?? {};
+      if (!peopleHere || !recordedUnder) return undefined;
+      const use = counted({
+        devices: this.#registry.devices.filter(
+          (device) => deviceLogin(device) === login,
+        ).length,
+        tokens: this.#tokens
+          .list()
+          .filter((token) => its(token.ownerPrincipalId)).length,
+        people: peopleHere().principalIds.filter(its).length,
+      });
+      // Counting chats costs more, and one reason is enough.
+      if (Object.keys(use).length > 0) return use;
+      return counted(
+        recordedUnder(
+          new Set([
+            id,
+            ...Object.entries(this.#ownerReview?.state.deletedDevices ?? {})
+              .filter(([, under]) => under === login)
+              .map(([deviceId]) => `${DEVICE_PRINCIPAL_PREFIX}${deviceId}`),
+          ]),
+          now,
+        ),
+      );
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Removes the name of an answered login that nothing stands under. */
+  removeLogin(login: string): void {
+    const name = login.toLowerCase();
+    const use = this.#loginUse(name, true);
+    if (!this.#ownerReview || !use || Object.keys(use).length > 0)
+      throw new DevicePairingError('login_in_use');
+    this.#ownerReview.removeLogin(name, this.#now());
+    this.#removedLogins.add(name);
   }
 
   /** The logins the owner is asked about: "Is <login> you?" */
@@ -1647,6 +1710,25 @@ export class DevicePairingService {
         [...this.#offers.values()].some(
           (offer) => offer.request?.source === 'tailnet',
         ))
+    );
+  }
+
+  /**
+   * Whether a device or token came under a login nobody has answered for while
+   * this computer's own isn't known: it can be the owner's or anybody's.
+   */
+  waitsForOwnLogin(credentialId: string): boolean {
+    if (!this.ownLoginWanted()) return false;
+    const open = (deviceId: string) =>
+      this.isOpenPrincipalId(`${DEVICE_PRINCIPAL_PREFIX}${deviceId}`);
+    // First: a list of tokens that can't be read says nothing about a device.
+    if (this.#registry.devices.some(({ id }) => id === credentialId))
+      return open(credentialId);
+    const token = this.#tokens.list().find(({ id }) => id === credentialId);
+    if (!token) return false;
+    return (
+      this.isOpenPrincipalId(token.ownerPrincipalId) ||
+      (token.madeByDevice !== undefined && open(token.madeByDevice.deviceId))
     );
   }
 
@@ -1771,6 +1853,34 @@ export class DevicePairingService {
       now: this.#now(),
     });
     for (const id of review.state.unconfirmed) this.#notifyAccessChanged(id);
+  }
+
+  /**
+   * Once, at the first start that does this: which devices have chats here but
+   * are gone, with nothing on record about whose they were. From then on a
+   * deleted device leaves a record, so later it couldn't be told any more. It
+   * decides nothing: these chats stay closed.
+   */
+  noteForgottenDevices(chatsByDevice: () => ReadonlyMap<string, number>): void {
+    const review = this.#ownerReview;
+    if (!review || review.state.forgottenDevices) return;
+    // Then every device is gone, also those in use until now. What reads the
+    // note has to know that, also before a new list is written.
+    if (this.#registryWasMissing && !this.#newHome)
+      this.#provenance.rememberDeviceListLost();
+    const known = new Set([
+      ...this.#registry.devices.map((device) => device.id),
+      ...this.#provenance.retiredOperatorDeviceIds(),
+      ...review.state.unconfirmed,
+      ...Object.keys(review.state.deletedDevices ?? {}),
+    ]);
+    review.noteForgottenDevices(
+      Object.fromEntries(
+        [...chatsByDevice()].filter(
+          ([id]) => !known.has(id) && !this.#provenance.isNamedAsStation(id),
+        ),
+      ),
+    );
   }
 
   /** Legacy devices whose owner nothing says: neither standing nor a login. */
@@ -3129,7 +3239,8 @@ export class DevicePairingService {
     if (!principalId.startsWith(DEVICE_PRINCIPAL_PREFIX)) return false;
     const id = principalId.slice(DEVICE_PRINCIPAL_PREFIX.length);
     const device = this.#registry.devices.find((item) => item.id === id);
-    if (device?.kind !== 'device' || this.#provenance.isNamedAsStation(id))
+    if (!device) return this.#deletedDeviceWhose(id) === 'open';
+    if (device.kind !== 'device' || this.#provenance.isNamedAsStation(id))
       return false;
     const login = deviceLogin(device);
     return login === undefined
@@ -3148,7 +3259,8 @@ export class DevicePairingService {
     if (!principalId.startsWith(DEVICE_PRINCIPAL_PREFIX)) return false;
     const id = principalId.slice(DEVICE_PRINCIPAL_PREFIX.length);
     const device = this.#registry.devices.find((item) => item.id === id);
-    if (device?.kind !== 'device' || this.#provenance.isNamedAsStation(id))
+    if (!device) return this.#deletedDeviceWhose(id) === 'anothers';
+    if (device.kind !== 'device' || this.#provenance.isNamedAsStation(id))
       return false;
     const login = deviceLogin(device);
     return login === undefined
@@ -3172,10 +3284,28 @@ export class DevicePairingService {
     );
   }
 
+  /** Whether an id that isn't on the list may have stood on one that was lost. */
+  get deviceListLost(): boolean {
+    return this.#provenance.deviceListLost;
+  }
+
+  /** The login a device came under, also once its record is deleted. */
+  loginOfDevice(deviceId: string): string | undefined {
+    const device = this.#registry.devices.find(({ id }) => id === deviceId);
+    return device
+      ? deviceLogin(device)
+      : this.#ownerReview?.deletedDeviceLogin(deviceId);
+  }
+
+  #deletedDeviceWhose(deviceId: string) {
+    const login = this.#ownerReview?.deletedDeviceLogin(deviceId);
+    return login === undefined ? undefined : this.whoseLogin(login);
+  }
+
   /** Whether what a device made is the operator's, also once it is removed. */
   #wasOwnersDevice(deviceId: string): boolean {
     const device = this.#registry.devices.find(({ id }) => id === deviceId);
-    const login = device && deviceLogin(device);
+    const login = this.loginOfDevice(deviceId);
     if (login !== undefined) {
       const whose = this.whoseLogin(login);
       if (whose !== 'open') return whose === 'owners';
@@ -3205,6 +3335,7 @@ export class DevicePairingService {
     for (const id of [
       ...this.#registry.devices.map((device) => device.id),
       ...this.#provenance.retiredOperatorDeviceIds(),
+      ...Object.keys(this.#ownerReview?.state.deletedDevices ?? {}),
     ])
       if (this.#wasOwnersDevice(id)) ids.add(`${DEVICE_PRINCIPAL_PREFIX}${id}`);
     for (const login of this.#ownerReview?.ownersLogins() ?? [])
@@ -3232,11 +3363,11 @@ export class DevicePairingService {
       if (requester && !this.#saidAnothers(requester.id))
         owners.add(requester.id);
     }
-    for (const login of [
-      ...(this.#ownerReview?.ownersLogins() ?? []),
-      ...this.openLogins(),
-    ])
-      owners.add(`${TAILNET_PRINCIPAL_PREFIX}${login}`);
+    // Also what is theirs without a device here any more.
+    for (const id of this.operatorOwnedPrincipalIds()) owners.add(id);
+    if (!this.anothersLoginRemoved())
+      for (const login of this.openLogins())
+        owners.add(`${TAILNET_PRINCIPAL_PREFIX}${login}`);
     return [...owners];
   }
 
@@ -3279,8 +3410,12 @@ export class DevicePairingService {
         : devicePrincipal(device).id === principalId;
     });
     if (known || !historicalOwner) return known;
+    // A device of theirs that has been deleted.
+    if (principalId.startsWith(DEVICE_PRINCIPAL_PREFIX))
+      return this.isOperatorOwnedPrincipalId(principalId);
     // A login that nobody here has a device for (any more): the owner reads
-    // what is theirs, and what they are asked about.
+    // what is theirs, and what they are asked about. Not once they took out the
+    // name of somebody else: this may be that login, and nobody can say so.
     if (!principalId.startsWith(TAILNET_PRINCIPAL_PREFIX)) return false;
     const login = principalId
       .slice(TAILNET_PRINCIPAL_PREFIX.length)
@@ -3288,7 +3423,9 @@ export class DevicePairingService {
     const whose = this.whoseLogin(login);
     return (
       whose === 'owners' ||
-      (whose === 'open' && this.loginsHere().includes(login))
+      (whose === 'open' &&
+        !this.anothersLoginRemoved() &&
+        this.loginsHere().includes(login))
     );
   }
 
@@ -3853,6 +3990,7 @@ export class DevicePairingService {
     if (device.revokedAt === null)
       throw new DevicePairingError('device_active');
     this.noteWhoIsHere();
+    const login = deviceLogin(device);
     if (device.kind === 'device') {
       const wasOwners = this.#wasOwnersDevice(device.id);
       if (wasOwners) this.#provenance.retireOperatorDevice(device.id);
@@ -3862,11 +4000,14 @@ export class DevicePairingService {
         device.id,
         !wasOwners &&
           device.principalBinding === undefined &&
-          deviceLogin(device) === undefined &&
+          login === undefined &&
           device.revocation.state === 'recorded' &&
           device.revocation.reason === 'owner-request',
+        login,
       );
-    }
+    } else if (login !== undefined)
+      // It may have been a device under that login before it was a Station.
+      this.#ownerReview?.rememberRemovedDevice(device.id, false, login);
     // With its record goes what says that it was removed; what it made ended
     // with it.
     this.#provenance.endMakerGeneration(device.id);
@@ -4907,6 +5048,59 @@ export class DevicePairingService {
   }
 
   /**
+   * Whether somebody the owner said isn't them may still start something here
+   * under their Tailscale login: by any active device or token of theirs that
+   * holds `scope`. `waits`: it can't be told yet, because the list of devices
+   * was lost, or because nobody has said whose a phone without a login is. One
+   * that came under another login is not theirs. `undefined`: no such login.
+   */
+  anothersLoginAccess(
+    principalId: string,
+    scope: PairingScope,
+  ): 'stands' | 'waits' | 'ended' | undefined {
+    const login = recordedLogin(principalId);
+    if (login === undefined || this.whoseLogin(login) !== 'anothers')
+      return undefined;
+    const active = this.#registry.devices.filter(
+      (device) =>
+        device.kind === 'device' &&
+        device.revokedAt === null &&
+        device.pendingEnrollmentId === undefined,
+    );
+    try {
+      const may = [
+        ...active.filter((device) => deviceLogin(device) === login),
+        ...this.#tokens
+          .list()
+          .filter((token) => recordedLogin(token.ownerPrincipalId) === login),
+      ].map(({ id }) => this.credentialScopeAccess(id, scope));
+      if (may.includes(true)) return 'stands';
+      if (may.includes(null)) return 'waits';
+    } catch {
+      return 'waits';
+    }
+    return this.deviceListLost ||
+      active.some(
+        (device) =>
+          deviceLogin(device) === undefined &&
+          this.#ownerConfirmation(device) === 'unconfirmed',
+      )
+      ? 'waits'
+      : 'ended';
+  }
+
+  /** Whether a recorded id is a guest account's whose sign-in is disabled. */
+  isDisabledAccount(principalId: string): boolean {
+    return (
+      this.#accountDirectory
+        ?.list()
+        .some(
+          ({ principal, disabled }) => disabled && principal.id === principalId,
+        ) === true
+    );
+  }
+
+  /**
    * #3586: whether a token can be made for the person `binding` names: a
    * Tailscale-tied person always; an account-tied person only when this
    * Station's account directory answers for their issuer.
@@ -5099,27 +5293,11 @@ export class DevicePairingService {
   }
 
   /**
-   * The operator keeps tokens Station can't tell the maker of: from then on
-   * each is one they answered for. Returns the ids that were waiting for that.
+   * The operator keeps one of `ownerPrincipalId`'s tokens that Station can't
+   * tell the maker of: from then on it is one they answered for. One at a
+   * time: nobody keeps several with one answer. False when it wasn't waiting
+   * for that.
    */
-  async keepPersonalTokens(
-    ids: readonly string[],
-    assertCurrent?: () => void,
-  ): Promise<string[]> {
-    if (!this.#tokens.usable()) throw new PersonalTokenUnavailableError();
-    const kept: string[] = [];
-    await this.#tokens.edit((token) => {
-      if (!ids.includes(token.id)) return token;
-      assertCurrent?.();
-      if (!tokenWaitsForOwner(this.#tokenView(token))) return token;
-      kept.push(token.id);
-      const { madeByDevice: _unknown, askOwner: _asked, ...rest } = token;
-      return { ...rest, settled: 'kept' };
-    });
-    return kept;
-  }
-
-  /** {@link keepPersonalTokens} for one of `ownerPrincipalId`'s own. */
   async keepPersonalToken(
     id: string,
     ownerPrincipalId: string,
@@ -5128,14 +5306,37 @@ export class DevicePairingService {
     const theirs = this.listPersonalTokens(ownerPrincipalId).some(
       (token) => token.id === id,
     );
-    return (
-      theirs && (await this.keepPersonalTokens([id], assertCurrent)).length > 0
-    );
+    if (!theirs) return false;
+    if (!this.#tokens.usable()) throw new PersonalTokenUnavailableError();
+    let kept = false;
+    await this.#tokens.edit((token) => {
+      if (token.id !== id) return token;
+      assertCurrent?.();
+      if (!tokenWaitsForOwner(this.#tokenView(token))) return token;
+      kept = true;
+      const { madeByDevice: _unknown, askOwner: _asked, ...rest } = token;
+      return { ...rest, settled: 'kept' };
+    });
+    return kept;
   }
 
   /** The tokens the owner has to confirm before they work again. */
   tokensWaitingForOwner(): PersonalAccessToken[] {
     return this.listPersonalTokens().filter(tokenWaitsForOwner);
+  }
+
+  /**
+   * The name of the device that made a token, while Station still knows it.
+   * A removed or revoked maker ends its tokens (`endMakerGeneration`, or
+   * `revokedAt`), so no waiting token is left that only a deleted device's
+   * sign-in could name.
+   */
+  tokenMakerName(tokenId: string): string | undefined {
+    const deviceId = this.#tokens.list().find((token) => token.id === tokenId)
+      ?.madeByDevice?.deviceId;
+    return deviceId === undefined
+      ? undefined
+      : this.#registry.devices.find((device) => device.id === deviceId)?.name;
   }
 
   /**

@@ -37,6 +37,8 @@ export class ProjectLibraryFullError extends Error {}
  * a race. Still a Library path refusal, so callers that handle those keep working.
  */
 export class ProjectLibraryPermissionError extends ProjectLibraryPathError {}
+/** Another program keeps the folder open (Windows); trying again can help. */
+export class ProjectLibraryBusyError extends ProjectLibraryPathError {}
 
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/;
 const UUID =
@@ -121,6 +123,8 @@ function refuseChangedPath(error: unknown): never {
     throw new ProjectLibraryPermissionError(
       'Station may not change this Library folder',
     );
+  if (code === 'EBUSY')
+    throw new ProjectLibraryBusyError('Library folder busy');
   if (code && PATH_CHANGE_ERRORS.has(code))
     throw new ProjectLibraryPathError('Library path changed');
   if (code) logger.warn('Unexpected Library file operation error', { code });
@@ -145,6 +149,8 @@ function refuseLibraryAccess(error: unknown): never {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   if (code === 'ENOENT')
     throw new ProjectLibraryNotFoundError('Library file not found');
+  if (code === 'EBUSY')
+    throw new ProjectLibraryBusyError('Library folder busy');
   if (!code || !PATH_CHANGE_ERRORS.has(code))
     logger.warn('Unexpected Library read error', { code: code ?? 'none' });
   throw new ProjectLibraryPathError('Library path changed');

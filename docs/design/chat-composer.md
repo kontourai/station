@@ -1459,7 +1459,8 @@ folded open in place (grid rows `0fr` to `1fr`, so neighbours do not jump):
 "Sends when connected", "No answer yet. Resends only if it never arrived.",
 "Waits for the unsent message above", "Waits for its own Station", "Queued.
 Sends after this reply.", "Not sent" with Retry and Edit (Discard is in the
-bubble's ⋯ menu), "May have reached the agent" with Check and Discard…, and
+bubble's ⋯ menu; no Retry where Station's reason says it can't help), "May
+have reached the agent" with Check and Discard…, and
 "Not confirmed" for this window's send with no answer. The outline stays solid
 for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming

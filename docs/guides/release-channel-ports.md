@@ -246,6 +246,14 @@ and keeps the data.
 The launcher directory must not be writable by accounts other than the
 user, SYSTEM and Administrators.
 
+Both installers work in a new folder that no other account can replace, and
+remove it at the end. `install.ps1` makes it in your local app data, or in your
+user folder when others can change that place. `install.sh` makes it in
+`TMPDIR`, or in `/tmp` when others can change that place. When neither is safe,
+the installer changes nothing, names the folder and tells you what to do. On
+Windows it also stops when a whole drive is mounted as a folder on the way
+there.
+
 A Station the installer starts keeps Windows PowerShell's own output handle
 (.NET passes every inheritable handle to the processes it starts). A caller
 that reads `install.ps1`'s output through a pipe therefore sees its end only

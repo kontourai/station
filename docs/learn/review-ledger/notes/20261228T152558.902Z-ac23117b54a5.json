@@ -1,0 +1,7 @@
+{
+  "revision": "c2896fbf4dbb9b12ddddf569e52b7b22f7d358a7",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Its line for design/station-connection.md (\"dock connection and relay contract, retained delivery state, shared surface migrations and evidence limits\") stays true: the only change on that page is one added sentence naming the refusals whose message Station wrote itself (owner_answers_first, chat-owner-unreadable).","inputs":["docs/README.md","docs/design/station-connection.md"]}
+  ]
+}

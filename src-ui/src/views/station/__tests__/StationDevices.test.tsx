@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   readPeople: undefined as (() => Promise<unknown[]>) | undefined,
   peopleRead: { isLoading: false, failureCount: 0 },
   attentionRead: { isLoading: false, failureCount: 0 },
+  attentionItems: [] as unknown[],
+  navigate: vi.fn(),
+  jobs: undefined as unknown[] | undefined,
   thisDeviceId: undefined as string | undefined,
   authorityKey: 'a',
   fetch: vi.fn(),
@@ -64,6 +67,7 @@ function useInventory() {
 vi.mock('../../../contexts/NavigationContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigation: () => ({ navigate: state.navigate }),
 }));
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -77,7 +81,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     ...state.attentionRead,
     data: state.attentionRead.isLoading
       ? undefined
-      : { items: [], pendingCount: 0 },
+      : { items: state.attentionItems, pendingCount: 0 },
   }),
   usePairedDevicesQuery: useInventory,
   usePairedDeviceInventoryQuery: () => {
@@ -104,6 +108,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           data: state.peopleReadable ? state.people : undefined,
         };
   },
+  useSchedulerJobs: () => ({ data: state.jobs }),
   authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
   useConfirmDevicePairingRequestMutation: () => ({
     mutate: vi.fn(),
@@ -281,6 +286,9 @@ beforeEach(() => {
   state.people = [];
   state.peopleRead = { isLoading: false, failureCount: 0 };
   state.attentionRead = { isLoading: false, failureCount: 0 };
+  state.attentionItems = [];
+  state.navigate.mockClear();
+  state.jobs = undefined;
 });
 
 afterEach(() => vi.useRealTimers());
@@ -293,7 +301,10 @@ describe('Devices with access', () => {
     const button = (name: string, description?: string) =>
       screen.getByRole('button', { name, description });
 
-    async function open() {
+    async function open(
+      removed: ReturnType<typeof device>[] = [],
+      answer: Record<string, unknown> = { decision: 'open', ownLogin: true },
+    ) {
       const forbidden = new StationHttpError(403, 'Forbidden');
       let finish!: () => void;
       const renewed = new Promise<never>((_, reject) => {
@@ -305,15 +316,14 @@ describe('Devices with access', () => {
         .mockRejectedValueOnce(forbidden)
         .mockReturnValueOnce(renewed);
       state.readPeople = read;
-      state.loginAnswers = [
-        { login, decision: 'open', ownLogin: true, preparedDeviceIds: [] },
-      ];
+      state.loginAnswers = [{ login, preparedDeviceIds: [], ...answer }];
       state.devices = [
         device({
           name: 'Phone',
           ownerConfirmation: 'unconfirmed',
           viewerCanAnswerOwner: true,
         }),
+        ...removed,
       ];
       const { refresh } = renderDevices();
       expect(screen.getByLabelText('Loading devices')).toBeTruthy();
@@ -417,18 +427,73 @@ describe('Devices with access', () => {
       },
     );
 
+    it('keeps a failed “Take back” at its button, and says after the retry what came back', async () => {
+      const gone = device({
+        id: 'gone',
+        name: 'Old phone',
+        ownerConfirmation: 'unconfirmed',
+        viewerCanAnswerOwner: true,
+        revokedAt: new Date(2026, 5, 20, 12).getTime(),
+      });
+      state.jobs = [];
+      state.fetch
+        .mockResolvedValueOnce(refused(503))
+        .mockResolvedValueOnce(ok());
+      const page = await open([gone]);
+      const name = 'Take back: Old phone';
+      fireEvent.click(button(name));
+      expect(await page.renew(), 'list hidden').toBe(false);
+      page.remount();
+      expect(screen.queryByText(/^Taken back/)).toBeNull();
+      const phone = state.devices[0];
+      state.readInventory = async () => {
+        state.devices = [phone, { ...gone, ownerConfirmation: undefined }];
+        return state.devices;
+      };
+      fireEvent.click(button(name, failure));
+      const done =
+        'Taken back. Its older chats are yours again. To use the device, connect it again.';
+      await screen.findByText(done);
+      expect(state.fetch).toHaveBeenCalledTimes(2);
+      expect(state.fetch).toHaveBeenLastCalledWith(
+        expect.stringContaining('/devices/gone/owner'),
+        expect.objectContaining({ body: JSON.stringify({ decision: 'mine' }) }),
+      );
+      expect(screen.queryByText(failure)).toBeNull();
+      state.readInventory = undefined;
+      page.remount();
+      expect(screen.getByText(done)).toBeTruthy();
+    });
+
+    it('keeps a failed removal of a sign-in’s name at its button through renewal and retry', async () => {
+      state.fetch
+        .mockResolvedValueOnce(refused(503))
+        .mockResolvedValueOnce(ok());
+      const page = await open([], { decision: 'keep', usedBy: {} });
+      const name = `Remove the name ${login}`;
+      fireEvent.click(button(name));
+      fireEvent.click(button(name));
+      expect(await page.renew(), 'list hidden').toBe(false);
+      page.remount();
+      // Still the question: the next press sends it again.
+      expect(button(name, failure).textContent).toBe('Yes, remove it');
+      fireEvent.click(button(name, failure));
+      await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(2));
+      expect(state.fetch).toHaveBeenLastCalledWith(
+        expect.stringContaining('/logins/remove'),
+        expect.objectContaining({ body: JSON.stringify({ login }) }),
+      );
+      await waitFor(() => expect(screen.queryByText(failure)).toBeNull());
+    });
+
     it('puts a refused removal at Not mine through a remount', async () => {
       state.fetch.mockResolvedValueOnce(refused(503));
       const page = await open();
       fireEvent.click(button('Not mine'));
       const dialog = await screen.findByRole('alertdialog', {
-        name: 'Remove Phone?',
+        name: 'Is Phone not yours?',
       });
-      fireEvent.click(
-        within(dialog).getByRole('button', {
-          name: PAIRING_LABELS.removeDevice,
-        }),
-      );
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Not mine' }));
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       page.remount();
       expect(
@@ -667,14 +732,246 @@ describe('Devices with access', () => {
       renderDevices();
       fireEvent.click(screen.getByRole('button', { name: 'Not mine' }));
       const dialog = await screen.findByRole('alertdialog', {
-        name: 'Remove Code phone?',
+        name: 'Is Code phone not yours?',
       });
+      expect(dialog.textContent).toContain(
+        'It loses access right away. You can take this back later, under Removed.',
+      );
+      expect(
+        within(dialog).getByRole('button', { name: 'Not mine' }),
+      ).toBeTruthy();
       expect(state.fetch).not.toHaveBeenCalled();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       expect(state.fetch).not.toHaveBeenCalled();
     });
 
-    it('confirms the selected phone and clears its question while keeping the device listed', async () => {
+    it.each([
+      [
+        'another device',
+        true,
+        [],
+        'Station then asks you about your other devices. ',
+      ],
+      [
+        'automations',
+        false,
+        ['automations-held'],
+        'Station then holds older automations until you confirm them. ',
+      ],
+      [
+        'all of it',
+        true,
+        ['automations-held', 'access-tokens-waiting'],
+        'Station then asks you about your other devices, and holds older automations and access tokens until you confirm them. ',
+      ],
+    ])(
+      '“Not mine” names what waits then: %s',
+      async (_what, other, kinds, says) => {
+        state.devices = [
+          { ...phone, ...waiting },
+          ...(other ? [device({ id: 'b', name: 'Tablet', ...waiting })] : []),
+        ];
+        state.attentionItems = kinds.map((kind) => ({ kind }));
+        renderDevices();
+        const card = screen.getByRole('region', {
+          name: 'Whose is Code phone?',
+        });
+        fireEvent.click(within(card).getByRole('button', { name: 'Not mine' }));
+        const dialog = await screen.findByRole('alertdialog');
+        expect(dialog.textContent).toContain(
+          `It loses access right away. ${says}You can take this back later, under Removed.`,
+        );
+      },
+    );
+
+    it('a refused phone stays under Removed until the owner says it was theirs after all', async () => {
+      const refused = {
+        ...phone,
+        ...waiting,
+        revokedAt: new Date(2026, 5, 20, 12).getTime(),
+      };
+      state.devices = [device({}), refused];
+      state.readInventory = async () => [
+        device({}),
+        { ...refused, ownerConfirmation: undefined },
+      ];
+      state.fetch.mockResolvedValueOnce(ok({ device: phone }));
+      const job = (more: object) => ({
+        enabled: true,
+        wontRun: 'no-creator',
+        createdBy: { userId: 'human:device:phone' },
+        ...more,
+      });
+      // Two stand still; one is off, one runs, one is another device's.
+      state.jobs = [
+        job({}),
+        job({}),
+        job({ enabled: false }),
+        job({ wontRun: undefined }),
+        job({ createdBy: { userId: 'human:device:tablet' } }),
+      ];
+      renderDevices();
+      expect(
+        screen.getByRole('region', { name: 'Removed devices' }).textContent,
+      ).toContain(
+        'If it was yours, its older chats are yours again and its 2 automations start again.',
+      );
+      // It has no access, so it is no device with access, nor asked about there.
+      expect(within(screen.getByRole('table')).queryByText('Code phone')).toBe(
+        null,
+      );
+      expect(screen.queryByRole('region', { name: /Whose is/ })).toBeNull();
+      const removed = screen.getByRole('region', { name: 'Removed devices' });
+      fireEvent.click(
+        within(removed).getByRole('button', {
+          name: 'Take back: Code phone',
+        }),
+      );
+      await waitFor(() =>
+        expect(within(removed).getByRole('status').textContent).toBe(
+          'Taken back. Its older chats are yours again and its 2 automations started again. To use the device, connect it again.',
+        ),
+      );
+      expect(removed.textContent).not.toContain('Still on hold');
+      const [path, init] = state.fetch.mock.calls[0]!;
+      expect(String(path)).toMatch(/\/api\/pairing\/devices\/phone\/owner$/);
+      expect(JSON.parse(String(init?.body))).toEqual({ decision: 'mine' });
+      expect(state.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'both',
+        ['automations-held', 'access-tokens-waiting'],
+        'Still on hold: other automations and access tokens.',
+        ['/automations', '/station/people'],
+      ],
+      [
+        'automations',
+        ['automations-held'],
+        'Still on hold: other automations.',
+        ['/automations'],
+      ],
+      [
+        'access tokens',
+        ['access-tokens-waiting'],
+        'Still on hold: access tokens.',
+        ['/station/people'],
+      ],
+    ])(
+      'after taking the answer back, what still waits is named and leads there: %s',
+      async (_what, kinds, says, hrefs) => {
+        const refused = { ...phone, ...waiting, revokedAt: Date.now() };
+        state.devices = [device({}), refused];
+        state.readInventory = async () => [
+          device({}),
+          { ...refused, ownerConfirmation: undefined },
+        ];
+        state.fetch.mockResolvedValueOnce(ok({ device: phone }));
+        state.attentionItems = kinds.map((kind) => ({
+          kind,
+          openHref:
+            kind === 'automations-held' ? '/automations' : '/station/people',
+        }));
+        renderDevices();
+        const removed = screen.getByRole('region', { name: 'Removed devices' });
+        expect(removed.textContent).not.toContain('Still on hold');
+        fireEvent.click(
+          within(removed).getByRole('button', {
+            name: 'Take back: Code phone',
+          }),
+        );
+        await waitFor(() => expect(removed.textContent).toContain(says));
+        expect(
+          within(removed)
+            .getAllByRole('link')
+            .map((link) => link.getAttribute('href')),
+        ).toEqual(hrefs);
+        // Opens in place, as every link in the app.
+        fireEvent.click(within(removed).getAllByRole('link')[0]!);
+        expect(state.navigate).toHaveBeenCalledWith(hrefs[0]);
+      },
+    );
+
+    it.each([
+      [0, 'its older chats are yours again.'],
+      [1, 'its older chats are yours again and its automation starts again.'],
+      [
+        undefined,
+        'its older chats are yours again and its older automations start again.',
+      ],
+    ])(
+      'a refused phone with %s automations says what comes back',
+      (count, says) => {
+        state.devices = [
+          device({}),
+          { ...phone, ...waiting, revokedAt: Date.now() },
+        ];
+        state.jobs =
+          count === undefined
+            ? undefined
+            : Array.from({ length: count }, () => ({
+                enabled: true,
+                wontRun: 'no-creator',
+                createdBy: { userId: 'human:device:phone' },
+              }));
+        renderDevices();
+        expect(
+          screen.getByRole('region', { name: 'Removed devices' }).textContent,
+        ).toContain(`If it was yours, ${says}`);
+      },
+    );
+
+    it.each([
+      ['nobody here may answer', { viewerCanAnswerOwner: false }],
+      ['the owner answered it', { ownerConfirmation: undefined }],
+      [
+        'its sign-in answers it',
+        {
+          requester: { provider: 'tailscale-serve', login: 'sam@example.test' },
+        },
+      ],
+    ])('a removed phone isn’t listed when %s', (_why, change) => {
+      state.devices = [
+        device({}),
+        { ...phone, ...waiting, revokedAt: Date.now(), ...change },
+      ];
+      renderDevices();
+      expect(
+        screen.queryByRole('region', { name: 'Removed devices' }),
+      ).toBeNull();
+    });
+
+    it('a phone that waits stands there once, as its question; one with a sign-in stays listed to be removed', () => {
+      state.devices = [
+        device({}),
+        { ...phone, ...waiting },
+        {
+          ...phone,
+          ...waiting,
+          id: 'login',
+          name: 'Login phone',
+          requester: { provider: 'tailscale-serve', login: 'sam@example.test' },
+        },
+      ];
+      renderDevices();
+      const table = within(screen.getByRole('table'));
+      expect(screen.getAllByText('Code phone')).toHaveLength(1);
+      expect(table.queryByText('Code phone')).toBeNull();
+      const row = within(table.getByText('Login phone').closest('tr')!);
+      expect(row.getByText('Waiting for your answer')).toBeTruthy();
+    });
+
+    it('with only a waiting phone the page says that nothing has access yet', () => {
+      state.devices = [{ ...phone, ...waiting }];
+      renderDevices();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(
+        screen.getByText('Devices appear here once you answer for them'),
+      ).toBeTruthy();
+    });
+
+    it('confirms the selected phone, clears its question and lists it', async () => {
       state.devices = [device({}), { ...phone, ...waiting }];
       state.readInventory = async () => [device({}), phone];
       state.fetch.mockResolvedValueOnce(ok({ device: phone }));

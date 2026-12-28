@@ -68,6 +68,18 @@ export interface RuntimeAttentionRouteDependencies {
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
   /** Read under the automations' own rules. Absent on a hosted Station. */
   stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
+  /**
+   * The owner-answer rules of the pairing routes themselves, so the inbox
+   * offers an answer exactly where its route takes it. Absent, none.
+   */
+  ownerAnswers?: () => OwnerAnswerRules | undefined;
+}
+
+export interface OwnerAnswerRules {
+  /** Devices with access's `viewerCanAnswerOwner`. */
+  mayAnswerOwner(c: Context): boolean;
+  /** Who the waiting-token keep routes let keep a token. */
+  mayKeepWaitingTokens(c: Context): boolean;
 }
 
 /**
@@ -115,6 +127,9 @@ export function runtimeAttentionRouteOptions(
       !(await deps.isProjectMemberCaller(c.req.raw)),
     viewerIsOperator: (c) =>
       !isNarrowedDeviceRequest(c.req.raw) && isOperator(c),
+    viewerMayAnswerOwner: (c) => ownerRule(deps, c, 'mayAnswerOwner'),
+    viewerMayKeepWaitingTokens: (c) =>
+      ownerRule(deps, c, 'mayKeepWaitingTokens'),
     // Models the two gates this Station applies before the handler of the
     // route that answers a paired-Station request: the HTTP boundary
     // (credential + pairing scope for that exact path), then the
@@ -327,4 +342,19 @@ export function mayAnswerDelegatedRequest(
       answer ? 'execute' : 'approve',
     )
   );
+}
+
+function ownerRule(
+  deps: RuntimeAttentionRouteDependencies,
+  c: Context,
+  rule: keyof OwnerAnswerRules,
+): boolean {
+  if (isNonPersonCaller(c.req.raw) || isNarrowedDeviceRequest(c.req.raw))
+    return false;
+  try {
+    return deps.ownerAnswers?.()?.[rule](c) === true;
+  } catch {
+    // An unanswerable check offers nothing.
+    return false;
+  }
 }

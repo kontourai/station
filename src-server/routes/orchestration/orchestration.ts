@@ -2734,6 +2734,7 @@ export function createOrchestrationRoutes(
         Pick<
           ThreadInboxDelivery,
           | 'editQueued'
+          | 'heldToItsOwn'
           | 'moveQueued'
           | 'promoteQueued'
           | 'currentSteerTarget'
@@ -5007,6 +5008,29 @@ export function createOrchestrationRoutes(
    * same list. A conversation the caller may not read answers 404, like one
    * that does not exist.
    */
+  /** A phone the owner is still asked about changes only its own messages. */
+  const heldToItsOwnMessages = (
+    c: Context,
+    inbox: { heldToItsOwn?: ThreadInboxDelivery['heldToItsOwn'] },
+    conversationId: string,
+    keys: readonly string[],
+  ) =>
+    inbox.heldToItsOwn?.(
+      conversationId,
+      keys,
+      resolveClientOriginForRequest(c.req.raw),
+    )
+      ? c.json(
+          {
+            success: false,
+            code: 'device_waiting',
+            error:
+              'You can change this once the Station owner has confirmed this phone.',
+          },
+          403,
+        )
+      : undefined;
+
   app.get('/conversations/:conversationId/inbox', async (c) => {
     const conversationId = param(c, 'conversationId');
     if (!deps.threadInbox)
@@ -5081,6 +5105,16 @@ export function createOrchestrationRoutes(
           { success: false, error: 'Receiver-local conversation required' },
           403,
         );
+      const touched =
+        body.kind === 'edit'
+          ? [body.key]
+          : body.kind === 'move'
+            ? [body.key, body.neighbor]
+            : body.kind === 'promote'
+              ? [body.source]
+              : [];
+      const held = heldToItsOwnMessages(c, inbox, conversationId, touched);
+      if (held) return held;
       if (body.kind === 'edit') {
         if (!inbox.editQueued)
           return c.json(
@@ -5096,6 +5130,7 @@ export function createOrchestrationRoutes(
             actor.userId,
             // RD-1: the editor is recorded on the entry, with its standing.
             resolveClientOriginForRequest(c.req.raw),
+            personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)),
           )
         )
           return c.json({ success: false, error: 'The queue changed.' }, 409);
@@ -5323,6 +5358,10 @@ export function createOrchestrationRoutes(
         ))
       )
         return notFound();
+      const held = heldToItsOwnMessages(c, deps.threadInbox, conversationId, [
+        clientTurnId,
+      ]);
+      if (held) return held;
       const result = deps.threadInbox.cancel(
         conversationId,
         clientTurnId,

@@ -427,7 +427,6 @@ Stations (refused in v1, D11), and confirming pairing requests remotely (D9).
 | `POST /api/pairing/people/:principalId/tokens` (D13) | mint directly | 202 + transaction; no mint | commit mints; secret once in commit response | refuse |
 | `DELETE /api/pairing/people/:principalId/tokens/:tokenId` (D13) | revoke directly | 202 + transaction; no mutation | commit revokes | refuse |
 | `POST /api/pairing/people/:principalId/tokens/:tokenId/keep` | keep directly | 202 + transaction; no mutation | commit keeps | refuse, except the Station app's local grant |
-| `POST /api/pairing/waiting-tokens/keep` | keep directly | 202 + transaction; no mutation | commit keeps | refuse, except the Station app's local grant |
 | `DELETE /api/pairing/operator-passkeys/:id` (D8) | revoke directly | 202 + transaction; no mutation | different-passkey commit revokes | refuse |
 
 S4 preserves independently authorized `access:devices` administration and

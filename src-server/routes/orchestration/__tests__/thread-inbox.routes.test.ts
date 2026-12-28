@@ -621,6 +621,59 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     expect(world.adapter.turns).toHaveLength(1);
   });
 
+  test('a phone the owner is asked about is told that it can’t change, move, remove or steer what others have waiting', async () => {
+    const world = station();
+    await world.busy();
+    for (const key of ['one', 'two'])
+      expect((await world.send(key, key, { whenBusy: 'queue' })).status).toBe(
+        202,
+      );
+    const before = world.inbox.list(CONVERSATION);
+    const held = vi.spyOn(world.inbox, 'heldToItsOwn').mockReturnValue(true);
+    const inbox = `/api/orchestration/conversations/${CONVERSATION}/inbox`;
+    const post = (body: object) =>
+      world.app.request(inbox, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    for (const [touched, ask] of [
+      [
+        ['one'],
+        () => post({ kind: 'edit', key: 'one', previous: 'one', message: 'x' }),
+      ],
+      [
+        ['two', 'one'],
+        () =>
+          post({ kind: 'move', key: 'two', neighbor: 'one', direction: 'up' }),
+      ],
+      [
+        ['one'],
+        () =>
+          post({
+            kind: 'promote',
+            key: '00000000-0000-4000-8000-000000000001',
+            source: 'one',
+            message: 'one',
+            expectedTurn: 'turn',
+          }),
+      ],
+      [['one'], () => world.app.request(`${inbox}/one`, { method: 'DELETE' })],
+    ] as const) {
+      held.mockClear();
+      const answer = await ask();
+      expect(answer.status).toBe(403);
+      expect(await answer.json()).toEqual({
+        success: false,
+        code: 'device_waiting',
+        error:
+          'You can change this once the Station owner has confirmed this phone.',
+      });
+      expect(held.mock.calls[0]?.slice(0, 2)).toEqual([CONVERSATION, touched]);
+    }
+    expect(world.inbox.list(CONVERSATION)).toEqual(before);
+  });
+
   test.each(['steer', 'follow-up'] as const)(
     '%s admission rejects a stale head and leaves the inbox empty',
     async (kind) => {

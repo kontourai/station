@@ -9,6 +9,10 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'src-server/tools/instance-registry-bridge.ts:OthersFilesChangedError.code': [
+    'STATION_OTHERS_FILES_CHANGED',
+    "Desktop helper answer: the app hears once, before its server starts, that closing the data folder changed another account's files; no turn, start or engine failure.",
+  ],
   'packages/contracts/src/config.ts:SETTINGS_FILE_CHANGED_CODE': [
     'settings_file_changed',
     'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',

@@ -209,6 +209,13 @@ const alphaAuthority = () =>
     hostedRegistry,
   );
 
+/** What a rename makes of the record the mock store holds. */
+async function writtenTo(adapter: ReturnType<typeof createMockAdapter>) {
+  const [id, update] = adapter.updateConversation.mock.calls.at(-1)!;
+  expect(id).toBe('c1');
+  return update(await adapter.getConversation(id));
+}
+
 function createMockAdapter() {
   const convs = [
     {
@@ -2178,9 +2185,37 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: { existing: 'value', titleSource: 'user' },
+    });
+  });
+
+  test('PATCH /:slug/conversations/:id keeps what a turn that just ended wrote', async () => {
+    const adapter = createMockAdapter();
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      mockLogger,
+    );
+    const before = await adapter.getConversation('c1');
+    // The turn's statistics land after the route has read the record.
+    const now = {
+      ...before,
+      metadata: { ...before.metadata, stats: { turns: 1 } },
+    };
+    adapter.updateConversation.mockImplementation(
+      async (_id: string, update: any) => ({ ...now, ...update(now) }),
+    );
+    const body = await json(
+      await app.request('/station/conversations/c1', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New Title' }),
+      }),
+    );
+    expect(body.data).toMatchObject({
+      title: 'New Title',
+      metadata: { stats: { turns: 1 }, titleSource: 'user' },
     });
   });
 
@@ -2243,7 +2278,7 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: { existing: 'value', titleSource: 'user' },
     });
@@ -2424,7 +2459,7 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: {
         acpSessionId: 'acp-session-original',
@@ -2461,7 +2496,7 @@ describe('Conversation Routes', () => {
       }),
     );
     expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+    expect(await writtenTo(adapter)).toEqual({
       title: 'New Title',
       metadata: {
         projectSlug: 'my-project',
@@ -2504,7 +2539,7 @@ describe('Conversation Routes', () => {
       // archive#1566: a rename still stamps titleSource:'user' even when the
       // metadata payload itself was invalid and stripped — existing valid
       // metadata (here, the real acpSessionId) survives alongside it.
-      expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
+      expect(await writtenTo(adapter)).toEqual({
         title: 'New Title',
         metadata: {
           acpSessionId: 'acp-session-original',

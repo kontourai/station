@@ -5471,14 +5471,6 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
               () =>
                 call(
                   'POST',
-                  '/api/pairing/waiting-tokens/keep',
-                  credential,
-                  { tokenIds: [ids[name]] },
-                  headers,
-                ),
-              () =>
-                call(
-                  'POST',
                   `${one}/${ids[name]}/keep`,
                   credential,
                   undefined,
@@ -5520,33 +5512,24 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             );
           };
 
-          test('the Station app on this computer keeps several, or one, or revokes one', async () => {
+          test('the Station app on this computer keeps one at a time, or revokes one; no address keeps several', async () => {
             const world = await waitingTokens();
             const { pairing } = world.harness;
             const app = world.session('local-grant').credential;
-            for (const tokenIds of [
-              [],
-              'all',
-              [world.ids.Backup, world.ids.Backup],
-              [1],
-            ])
-              expect(
-                (
-                  await world.call(
-                    'POST',
-                    '/api/pairing/waiting-tokens/keep',
-                    app,
-                    { tokenIds },
-                  )
-                ).status,
-              ).toBe(400);
-            const [keepAll] = world.attempts('Backup', app);
-            const kept = await keepAll!();
-            expect(kept.status, await kept.clone().text()).toBe(200);
-            expect(await kept.json()).toEqual({ kept: [world.ids.Backup] });
-            const [, keepOne] = world.attempts('Deploy', app);
+            const several = await world.call(
+              'POST',
+              '/api/pairing/waiting-tokens/keep',
+              app,
+              { tokenIds: [world.ids.Backup, world.ids.Deploy] },
+            );
+            // Gone: whatever refuses it, nothing is kept.
+            expect([403, 404]).toContain(several.status);
+            expect(pairing.tokensWaitingForOwner()).toHaveLength(3);
+            const [keepOne] = world.attempts('Backup', app);
             expect((await keepOne!()).status).toBe(200);
-            const [, , revoke] = world.attempts('Old', app);
+            const [keepNext] = world.attempts('Deploy', app);
+            expect((await keepNext!()).status).toBe(200);
+            const [, revoke] = world.attempts('Old', app);
             expect((await revoke!()).status).toBe(200);
             expect(pairing.tokensWaitingForOwner()).toEqual([]);
             expect(pairing.verifyCredential(world.secrets.Backup!)).toBe(true);
@@ -5558,8 +5541,7 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             const world = await waitingTokens();
             const { pairing } = world.harness;
             const app = world.session('local-grant').credential;
-            const [keepAll, keepOne, revoke] = world.attempts('Works', app);
-            expect(await (await keepAll!()).json()).toEqual({ kept: [] });
+            const [keepOne, revoke] = world.attempts('Works', app);
             expect((await keepOne!()).status).toBe(404);
             expect((await revoke!()).status).toBe(403);
             expect(
@@ -5586,8 +5568,8 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             );
             await refusedEverywhere(world, MASTER_CREDENTIAL, marked);
             // The same call without the mark is the owner's.
-            const [keepAll] = world.attempts('Backup', MASTER_CREDENTIAL);
-            expect((await keepAll!()).status).toBe(200);
+            const [keepOne] = world.attempts('Backup', MASTER_CREDENTIAL);
+            expect((await keepOne!()).status).toBe(200);
           });
 
           test('no other person answers: not from their device, nor with a token', async () => {

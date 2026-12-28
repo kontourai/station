@@ -159,7 +159,7 @@ Current command availability, with background in the [CLI product design](../des
 | Tier | Verbs | Bundled `station` | `./station` |
 |------|-------|-------------------|-------------|
 | Client | `chat`, `agents`, `sessions`, `approvals`, `security`, `operate`, `projects`, `tasks`, `skills`, every surface verb, `registry`, `stations`, `target`, `triage`, `setup existing`/`hosted`, `config`, `checkpoints`, `export`/`import`, `plugin`, `environment access request`, `environment access devices`/`scope`/`revoke`/`remove` (explicit administration grant) | yes | yes |
-| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
+| Host-local | `open`, `doctor`, `environment show`, `environment credential show`, `environment offer`, `environment access list`/`approve`/`deny`, `environment operator passkeys`, `environment people`, interactive `service`, `service status`/`start`/`stop` | yes, existing local installation required for local authority | yes |
 | Host mutation | `environment credential rotate`, `environment reset`, `environment peers`, service install/uninstall | repository launcher required | yes |
 | Contributor | `build`, `dev`, `fresh`, `home`, `link`, `restart`, `shortcut`, `start`, `stop`, `supervisor`, `upgrade` | fails, naming `./station <command>` | yes |
 
@@ -3787,7 +3787,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--build` | — | Force rebuild before starting (even if dist exists) |
 | `--safe-mode` | — | Start the shell in [Safe mode](../guides/plugins.md#safe-mode) with plugin browser code paused. The operator can leave Safe mode from the recovery screen. |
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
-| `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
+| `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base`. On Windows, another program (such as Codex) can open a folder that lies directly in your user folder, such as `C:\Users\me\Station`, to other accounts again. Station then makes it private again at each start, which takes longer with many files |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
 | `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the Chat images from the host setting on a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
 | `--instance=<name>` | derived from `{cwd, base, ports}` | Stable instance name for targeted stop/restart flows |
@@ -4008,6 +4008,12 @@ station environment operator passkeys [list] [--json] [--api-base=<loopback-url>
 station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
+station environment people [list] [--json] [--api-base=<loopback-url>|--station=<name>]
+station environment people keep <token-id> [--api-base=<loopback-url>|--station=<name>]
+station environment people revoke <token-id> [--force] [--api-base=<loopback-url>|--station=<name>]
+station environment people sign-ins [--json] [--api-base=<loopback-url>|--station=<name>]
+station environment people mine <sign-in> [--api-base=<loopback-url>|--station=<name>]
+station environment people not-mine <sign-in> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
 station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--my-device|--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
@@ -4542,6 +4548,11 @@ If `--output` is omitted, Station creates a timestamped sibling of the home.
 Choose a new directory outside the home. Station checks the location of the
 parent directory on disk, including ancestors reached through links.
 
+On Windows, a drive that can't keep others out, such as many USB sticks, still
+takes the backup. Station first says that whoever has the drive can read it,
+with your keys. The automatic backup before an update never goes to such a
+drive.
+
 New backups use `station.home-backup/v2` and retain empty directories as well
 as file content. Restore them with a CLI that supports v2; older tools refuse
 this archive version. The current reader also accepts v1 backups, whose
@@ -4740,6 +4751,12 @@ skipping every one of those checks. Agent execution does not use
 `Last starts` appears as a fail-level check when Station's last start on this
 home failed: how many times in a row, the step it ended at and when. The next
 start that succeeds removes it.
+
+`Older chats` appears when chats were started on devices Station no longer
+knows, because they were deleted earlier or its list of devices was lost. It
+says how many, without titles. Station can't tell whose these chats are, so it
+keeps them and doesn't show them to anybody. The number is counted once, at the
+first start after the update.
 
 For each running instance, `Terminal shell host (<instance>)` passes when its
 supervisor granted the core `workloads` (read from the supervisor's status),

@@ -161,36 +161,41 @@ test.each(['writeFile', 'sync', 'close'] as const)(
   },
 );
 
-test('a changed upload folder leaves no temporary files beside the independent file', async () => {
-  const homeDir = makeTempDir('library-exclusive-open-');
-  const library = new ProjectLibraryUploads({ homeDir });
-  const folder = library.folderFor('project');
-  const parent = join(folder, 'notes');
-  const parked = join(folder, 'parked');
-  const separate = join(homeDir, 'separate');
-  await library.write(
-    'project',
-    'notes/report.txt',
-    Buffer.from('Library report'),
-  );
-  await mkdir(separate);
-  await writeFile(join(separate, 'report.txt'), 'Independent report');
-  beforeExclusiveOpen = async () => {
-    await rename(parent, parked);
-    await symlink(separate, parent, 'dir');
-  };
-  await expect(
-    library.write('project', 'notes/report.txt', Buffer.from('New contents')),
-  ).rejects.toThrow('Library path');
-  expect(await readdir(separate)).toEqual(['report.txt']);
-  expect(await readFile(join(separate, 'report.txt'), 'utf8')).toBe(
-    'Independent report',
-  );
-  expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
-    'Library report',
-  );
-  expect(await readdir(parked)).toEqual(['report.txt']);
-});
+// Windows refuses to move a folder that is in use
+// (project-library-directory.windows.test.ts).
+test.skipIf(process.platform === 'win32')(
+  'a changed upload folder leaves no temporary files beside the independent file',
+  async () => {
+    const homeDir = makeTempDir('library-exclusive-open-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    const parent = join(folder, 'notes');
+    const parked = join(folder, 'parked');
+    const separate = join(homeDir, 'separate');
+    await library.write(
+      'project',
+      'notes/report.txt',
+      Buffer.from('Library report'),
+    );
+    await mkdir(separate);
+    await writeFile(join(separate, 'report.txt'), 'Independent report');
+    beforeExclusiveOpen = async () => {
+      await rename(parent, parked);
+      await symlink(separate, parent, 'dir');
+    };
+    await expect(
+      library.write('project', 'notes/report.txt', Buffer.from('New contents')),
+    ).rejects.toThrow('Library path');
+    expect(await readdir(separate)).toEqual(['report.txt']);
+    expect(await readFile(join(separate, 'report.txt'), 'utf8')).toBe(
+      'Independent report',
+    );
+    expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
+      'Library report',
+    );
+    expect(await readdir(parked)).toEqual(['report.txt']);
+  },
+);
 
 test.skipIf(process.platform === 'win32')(
   'staging follows the held Library directory during a folder move and is cleared on refusal',
@@ -241,17 +246,20 @@ test.skipIf(process.platform === 'win32')(
   },
 );
 
-test('an upload whose parent disappears during exclusive open returns a Library refusal', async () => {
-  const homeDir = makeTempDir('library-missing-parent-');
-  const library = new ProjectLibraryUploads({ homeDir });
-  const folder = library.folderFor('project');
-  beforeExclusiveOpen = () =>
-    rename(join(folder, 'notes'), join(folder, 'parked'));
-  await expect(
-    library.write('project', 'notes/report.txt', Buffer.from('Draft')),
-  ).rejects.toBeInstanceOf(ProjectLibraryPathError);
-  expect(await readdir(join(folder, 'parked'))).toEqual([]);
-});
+test.skipIf(process.platform === 'win32')(
+  'an upload whose parent disappears during exclusive open returns a Library refusal',
+  async () => {
+    const homeDir = makeTempDir('library-missing-parent-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    beforeExclusiveOpen = () =>
+      rename(join(folder, 'notes'), join(folder, 'parked'));
+    await expect(
+      library.write('project', 'notes/report.txt', Buffer.from('Draft')),
+    ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+    expect(await readdir(join(folder, 'parked'))).toEqual([]);
+  },
+);
 
 test.each(['EINVAL', 'EACCES', 'ENOTEMPTY'] as const)(
   'an upload interrupted by %s returns a Library refusal',

@@ -12,6 +12,11 @@ import {
 } from 'react';
 import { deviceRevokeError } from '../../core/deviceActivity';
 import {
+  deleteDeviceRecord,
+  removeSignInName,
+  shownAsQuestionOnly,
+} from '../../core/deviceOwnerRequests';
+import {
   answerDeviceOwner,
   answerSignIn,
   checkStationLogin,
@@ -135,7 +140,8 @@ export function PairedDevicesPanel({
       const review =
         operatorSession &&
         (path.startsWith('/api/pairing/devices/') ||
-          path === '/api/pairing/logins/owner')
+          path === '/api/pairing/logins/owner' ||
+          path === '/api/pairing/logins/remove')
           ? window.open('about:blank', '_blank')
           : null;
       const response = await authenticatedFetch(path, init);
@@ -470,14 +476,17 @@ export function PairedDevicesPanel({
   );
 
   const removeRevoked = useCallback(
-    async (device: PairedDevice) => {
+    async (device: PairedDevice, wasMine?: boolean) => {
       await whileDeviceBusy(device.id, async () => {
         try {
-          const response = await deviceAdminFetch(
-            `/api/pairing/devices/${device.id}/record`,
-            { method: 'DELETE' },
+          const response = await deleteDeviceRecord(
+            deviceAdminFetch,
+            device.id,
+            wasMine,
           );
           if (!response.ok) {
+            // The answer may be saved already; then it isn't asked again.
+            if (wasMine) await refresh(true);
             setActionError(
               response.status === 401
                 ? allowManualCredentials
@@ -572,13 +581,14 @@ export function PairedDevicesPanel({
         </div>
       ) : (
         <>
-          {(devices ?? []).filter(needsOwnerAnswer).map((device) => (
+          {(devices ?? []).filter(needsOwnerAnswer).map((device, _, asked) => (
             <DeviceOwnerCard
               key={`owner-${device.id}`}
               device={device}
               busy={busyIds.has(device.id)}
               failed={failedAnswer}
               onDismiss={() => setFailedAnswer(undefined)}
+              othersWait={asked.length > 1}
               onRemove={(device) => void revoke(device)}
               confirmRemovalInline
               onAnswer={(decision) =>
@@ -601,17 +611,29 @@ export function PairedDevicesPanel({
                 answerSignIn(deviceAdminFetch, login, decision),
               )
             }
+            onRemoveName={(login) =>
+              void answerOwner({ id: login, decision: 'remove' }, () =>
+                removeSignInName(deviceAdminFetch, login),
+              )
+            }
             confirmRemovalInline
             onRemove={(device) => void revoke(device)}
           />
           <PairedDeviceList
-            devices={devices ?? []}
+            devices={(devices ?? []).filter(
+              (device) => !shownAsQuestionOnly(device),
+            )}
+            {...(devices?.length
+              ? { emptyMessage: 'No device currently has access.' }
+              : {})}
             now={now}
             onRevoke={(device) => void revoke(device)}
             onChangeScope={(device, scope, expectedScope) =>
               void changeScope(device, scope, expectedScope)
             }
-            onRemoveRevoked={(device) => void removeRevoked(device)}
+            onRemoveRevoked={(device, wasMine) =>
+              void removeRevoked(device, wasMine)
+            }
             busyIds={busyIds}
           />
         </>

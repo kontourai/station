@@ -484,6 +484,10 @@
       "exempt": "person-only",
       "reason": "Pairing offers, device access approval, peer credentials (/api/pairing/*)."
     },
+    "environment people": {
+      "exempt": "person-only",
+      "reason": "Who can connect, their access tokens and Tailscale sign-ins; keeping or revoking a waiting token, or answering \"Is <sign-in> you?\", answers for the owner (/api/pairing/people/*, /api/pairing/logins/owner). Station's own agent tools can't do either, and no agent tool is offered for it."
+    },
     "environment remove": {
       "tools": ["remove_ssh_environment"]
     },

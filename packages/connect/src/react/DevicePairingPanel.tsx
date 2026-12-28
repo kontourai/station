@@ -60,6 +60,7 @@ import {
   deriveDefaultDeviceName,
   type NavigatorUAData,
 } from '../core/deviceLabel';
+import { deleteDeviceRecord } from '../core/deviceOwnerRequests';
 import {
   accessRequestNeedsOwnAddress,
   clearPendingExchange,
@@ -3026,17 +3027,23 @@ export function HostDevicePairingPanel({
     }
   };
 
-  const removeRevokedDevice = async (device: PairedDevice) => {
+  const removeRevokedDevice = async (
+    device: PairedDevice,
+    wasMine?: boolean,
+  ) => {
     if (deviceActionIdsRef.current.has(device.id)) return;
     setError(null);
     deviceActionIdsRef.current.add(device.id);
     setDeviceActionIds(new Set(deviceActionIdsRef.current));
     try {
-      const response = await authenticatedFetch(
-        `/api/pairing/devices/${device.id}/record`,
-        { method: 'DELETE' },
+      const response = await deleteDeviceRecord(
+        authenticatedFetch,
+        device.id,
+        wasMine,
       );
       if (!response.ok) {
+        // The answer may be saved already; then it isn't asked again.
+        if (wasMine) await refresh();
         setError(
           `This Station could not remove the revoked record for “${device.name}” (HTTP ${response.status}).`,
         );
@@ -4497,7 +4504,9 @@ export function HostDevicePairingPanel({
             devices={devices}
             now={now}
             onRevoke={(device) => void revokeDevice(device)}
-            onRemoveRevoked={(device) => void removeRevokedDevice(device)}
+            onRemoveRevoked={(device, wasMine) =>
+              void removeRevokedDevice(device, wasMine)
+            }
             onChangeScope={(device, scope, expectedScope) =>
               void changeDeviceScope(device, scope, expectedScope)
             }

@@ -1906,7 +1906,9 @@ When something needs your attention instead, the bubble opens one short line:
 - **Waits for its own Station**, for a message written for another Station
 - **Not sent**, with **Retry** (the same message again, never a second copy) and
   **Edit** (the text goes back to the composer); **Discard unsent message** is in
-  the message's **⋯** menu (on a phone, listed in its sheet)
+  the message's **⋯** menu (on a phone, listed in its sheet). Where sending again
+  can't help yet, the reason stands there instead of **Retry**; if a question to
+  you comes first, **See the question** leads to it
 - **May have reached the agent**, with **Check**, which asks Station again and
   never resends
 - **Not confirmed**, for a message this device sent with no answer from Station

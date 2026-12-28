@@ -3463,11 +3463,6 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     // An agent's call starts no review, not even on the owner's session.
     for (const [method, path, body] of [
       ['POST', keepPath, undefined],
-      [
-        'POST',
-        '/api/pairing/waiting-tokens/keep',
-        { tokenIds: [token2.token.id] },
-      ],
       ['DELETE', keepPath.replace(/\/keep$/, ''), undefined],
     ] as const) {
       const refused = await h.api.request(path, {

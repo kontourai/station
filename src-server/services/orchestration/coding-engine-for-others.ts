@@ -12,6 +12,8 @@
  *   Station starts by itself for a chat (a resume, a recovery) asks for the
  *   chat's owner.
  * - An owner that is not known is not the owner.
+ * - Whoever has no access any more starts nothing new, on any engine: what runs
+ *   may finish, and nothing goes on by itself afterwards.
  * - A hosted Station keeps its tenant rules; this is a personal Station's.
  *
  * {@link engineRunRefusal} answers without throwing (for showing an Agent as
@@ -19,13 +21,20 @@
  * are written so that a strict sandbox can later turn "refuse" into "run
  * strictly" here, in one place.
  */
+
+import {
+  OWNER_ANSWERS_FIRST_CODE,
+  OWNER_ANSWERS_FIRST_MESSAGE,
+} from '@kontourai/station-contracts/orchestration';
 import { SendTurnRefusedError } from '../../providers/adapter-shape.js';
+import { recordedLogin } from '../access/station-people.js';
 import {
   isOperatorOwner,
   ownerIsAsked,
   sameStation,
 } from '../identity/operator-owner.js';
 import { isRemoteStationPrincipal } from '../identity/principal-kinds.js';
+import type { AccessState } from '../ssh/environment-security-service.js';
 import { StationItself } from './station-itself.js';
 
 /**
@@ -44,9 +53,16 @@ export const ENGINE_OWNER_ONLY_CODE = 'engine_owner_only' as const;
 export const ENGINE_OWNER_ONLY_REASON =
   "This agent works on the owner's computer and can't be used by others yet.";
 
-/** The owner wrote in a chat that may be theirs (`ownerIsAsked`). */
-const OWNER_ANSWERS_FIRST_REASON =
-  "Station doesn't know yet whose chat this is. Answer under Needs you whether its sign-in is yours.";
+/** The refusal for whoever has no access any more. */
+export const ACCESS_ENDED_CODE = 'access_ended' as const;
+export const ACCESS_ENDED_REASON =
+  "Won't continue: the access of the device, sign-in or Station this is for has ended.";
+const ACCESS_WAITS_REASON =
+  "Not started: Station can't tell yet whether the device, sign-in or Station this is for still has access.";
+
+/** In a chat, where whoever reads it may well have access again. */
+export const NOT_CONTINUED_REASON =
+  'Not continued by itself. Send a message to go on.';
 
 /** Station's own engine; every other provider is a coding engine. */
 export const STATION_OWN_ENGINE = 'station-agent';
@@ -56,6 +72,8 @@ export interface EngineRunQuestion {
   readonly provider: string;
   /** Who sends this run; absent: Station, for the chat's owner. */
   readonly askerId?: string | undefined;
+  /** Station sends it in the asker's name; nobody pressed anything now. */
+  readonly sentByStation?: boolean;
   /** Who reads its answers: the chat's owner (absent: not known). */
   readonly readerId: string | undefined;
   /**
@@ -78,6 +96,19 @@ export interface EngineRunQuestion {
    */
   readonly isOwner?: (principalId: string | undefined) => boolean;
   /**
+   * Whether the access of whoever this is for still stands (`undefined`: it
+   * can't end, or nothing is known against it). Left out for words into a turn
+   * that already runs: that turn may finish.
+   */
+  readonly accessState?:
+    | ((principalId: string) => AccessState | undefined)
+    | undefined;
+  /**
+   * That access stood as this run was accepted, and it is asked again before
+   * the engine gets it: an end since then counts for whoever wrote it, too.
+   */
+  readonly stoodBefore?: boolean;
+  /**
    * Why, in the asker's terms, when another caller decides it (another
    * Station: "The owner hasn't said yet that this computer is theirs").
    */
@@ -85,7 +116,10 @@ export interface EngineRunQuestion {
 }
 
 export interface EngineRunRefusal {
-  readonly code: typeof ENGINE_OWNER_ONLY_CODE;
+  readonly code:
+    | typeof ENGINE_OWNER_ONLY_CODE
+    | typeof OWNER_ANSWERS_FIRST_CODE
+    | typeof ACCESS_ENDED_CODE;
   readonly reason: string;
 }
 
@@ -102,7 +136,36 @@ export function engineRunRefusal(
     StationItself.is(question.stationItself)
   )
     return undefined;
-  if (isOwner(asker) && isOwner(question.readerId)) return undefined;
+  const byItself =
+    question.askerId === undefined || question.sentByStation === true;
+  if (isOwner(asker) && isOwner(question.readerId))
+    // A phone the owner is asked about counts as theirs until this computer's
+    // own login is known. It goes on meanwhile; Station does nothing for it.
+    return byItself &&
+      [asker, question.readerId].some(
+        (id) => id !== undefined && question.accessState?.(id) === 'waits',
+      )
+      ? { code: ACCESS_ENDED_CODE, reason: ACCESS_WAITS_REASON }
+      : undefined;
+  // Somebody writing now under a login has access, or they couldn't. The phone
+  // needn't be on record as theirs, so only what Station sends is asked about.
+  const loginInPerson =
+    !byItself && recordedLogin(question.askerId ?? '') !== undefined;
+  // Not a removed device of the owner's: its chats are still theirs.
+  const state =
+    asker === undefined || isOwner(asker)
+      ? undefined
+      : question.accessState?.(asker);
+  const access =
+    loginInPerson && !(question.stoodBefore && state === 'ended')
+      ? undefined
+      : state;
+  if (access === 'ended')
+    return { code: ACCESS_ENDED_CODE, reason: ACCESS_ENDED_REASON };
+  // Station starts nothing by itself meanwhile. A device that asks in person
+  // keeps the rule for people below.
+  if (access === 'waits' && (byItself || isRemoteStationPrincipal(asker!)))
+    return { code: ACCESS_ENDED_CODE, reason: ACCESS_WAITS_REASON };
   if (CONNECTED_STATIONS_HAVE_THEIR_OWN_RULE) {
     // Its own chat from before connections had an id of their own: only where
     // exactly that connection asks. Nobody else reads the older id as a Station.
@@ -128,27 +191,64 @@ export function engineRunRefusal(
     question.reachesComputer === false
   )
     return undefined;
+  // The owner wrote in a chat that may be theirs.
+  if (
+    question.reason === undefined &&
+    isOwner(asker) &&
+    ownerIsAsked(question.readerId)
+  )
+    return {
+      code: OWNER_ANSWERS_FIRST_CODE,
+      reason: OWNER_ANSWERS_FIRST_MESSAGE,
+    };
   return {
     code: ENGINE_OWNER_ONLY_CODE,
-    reason:
-      question.reason ??
-      (isOwner(asker) && ownerIsAsked(question.readerId)
-        ? OWNER_ANSWERS_FIRST_REASON
-        : ENGINE_OWNER_ONLY_REASON),
+    reason: question.reason ?? ENGINE_OWNER_ONLY_REASON,
   };
 }
 
 export class EngineOwnerOnlyError extends SendTurnRefusedError {
-  readonly code = ENGINE_OWNER_ONLY_CODE;
-
-  constructor(reason: string = ENGINE_OWNER_ONLY_REASON) {
+  constructor(
+    reason: string = ENGINE_OWNER_ONLY_REASON,
+    readonly code: EngineRunRefusal['code'] = ENGINE_OWNER_ONLY_CODE,
+  ) {
     super(reason, 'permission_denied');
     this.name = 'EngineOwnerOnlyError';
   }
 }
 
+const RUN_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  ENGINE_OWNER_ONLY_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+  ACCESS_ENDED_CODE,
+]);
+/** They name nobody, so whoever reads the chat may read them. */
+const RUN_REFUSAL_REASONS: ReadonlySet<string> = new Set([
+  ENGINE_OWNER_ONLY_REASON,
+  OWNER_ANSWERS_FIRST_MESSAGE,
+  ACCESS_ENDED_REASON,
+  ACCESS_WAITS_REASON,
+]);
+
+/**
+ * What a refused message may say beside it, where others read it too: a fixed
+ * sentence from here, never another caller's own words.
+ */
+export function whoMayGoOnRefusal(
+  error: unknown,
+): EngineRunRefusal | undefined {
+  if (!(error instanceof Error) || !('code' in error)) return undefined;
+  return RUN_REFUSAL_CODES.has(error.code as string) &&
+    RUN_REFUSAL_REASONS.has(error.message)
+    ? {
+        code: error.code as EngineRunRefusal['code'],
+        reason: error.message,
+      }
+    : undefined;
+}
+
 /** Refuses a run {@link engineRunRefusal} refuses, before anything starts. */
 export function assertEngineRunAllowed(question: EngineRunQuestion): void {
   const refusal = engineRunRefusal(question);
-  if (refusal) throw new EngineOwnerOnlyError(refusal.reason);
+  if (refusal) throw new EngineOwnerOnlyError(refusal.reason, refusal.code);
 }

@@ -122,3 +122,19 @@
     opacity: 0;
   }
 }
+
+.station-connect-owner .station-connect-whose .station-connect-row__meta {
+  margin-block: var(--k-space-1) var(--k-space-2);
+}
+
+/* One question at a time: the open one takes the place of the choice. */
+.station-connect-owner .station-connect-footer:has(> .station-connect-whose) {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.station-connect-owner
+  .station-connect-footer:has(> .station-connect-whose)
+  > :is(.station-connect-btn, .station-connect-owner__notice) {
+  display: none;
+}

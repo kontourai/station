@@ -91,6 +91,7 @@ import {
   runDeviceScopeCommand,
   runDevicesCommand,
 } from './device-access.js';
+import { PEOPLE_USAGE, runPeopleCommand } from './environment-people.js';
 import { DEFAULT_SERVER_PORT } from './helpers.js';
 import {
   assertOutsideClientsAvailable,
@@ -288,6 +289,7 @@ ${ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => `  ${usage}`).join('\n')}
   station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
+${PEOPLE_USAGE.map((line) => `  ${line}`).join('\n')}
   station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--client-channel=<stable|nightly>] [--tailscale] [--tailscale-serve-port=<port>] [--payload-only] [--advertise-url=<url>]
   station environment hosts [--api-base=<url>]
   station environment list [--api-base=<url>]
@@ -438,6 +440,19 @@ export async function runEnvironmentCommand(
             dependencies.credentialStore ?? getProfileCredentialStore(),
         });
       },
+    });
+    return;
+  }
+  if (args[0] === 'people') {
+    const parsed = parseCoreArgs(normalizeEnvironmentArgsForParsing(args));
+    await runPeopleCommand(parsed.positionals.slice(1), parsed.flags, {
+      write: stdout,
+      isInteractive: dependencies.isInteractive === true,
+      confirm: dependencies.confirm,
+      readLine: dependencies.readNumber ?? readTerminalAnswer,
+      openChannel: async () =>
+        (await openLocalOperatorChannel(parsed, 'people', dependencies))
+          .requestOperatorJson,
     });
     return;
   }
@@ -1301,6 +1316,8 @@ function suggestDirectAccessInvocation(
   action: string,
   apiBase: string,
 ): string {
+  if (action === 'people')
+    return `station environment people --api-base=${apiBase}`;
   const base = `station environment access ${action} --api-base=${apiBase}`;
   if (action === 'list') return `${base}.`;
   if (action === 'approve')
