@@ -125,8 +125,8 @@ function localItem(): NeedsInputAttentionItem {
     createdAt: now,
     updatedAt: now,
     sessionId: 'thread-local',
-    projectSlug: 'campfit',
-    openHref: '/projects/campfit?chat=thread-local&dock=open',
+    projectSlug: 'orchard',
+    openHref: '/projects/orchard?chat=thread-local&dock=open',
     source: { threadId: 'thread-local' },
   };
 }
@@ -139,7 +139,7 @@ function peerItem(): NeedsInputAttentionItem {
     createdAt: now,
     updatedAt: now,
     sessionId: PEER_THREAD,
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     openHref: PEER_HREF,
     source: { threadId: PEER_THREAD },
     environmentKind: 'peer',
@@ -167,7 +167,7 @@ function reviewItem(
     sessionId: threadId,
     openHref: peer
       ? activityDeepLink({ sessionId: threadId })
-      : `/projects/campfit?chat=${threadId}&dock=open`,
+      : `/projects/orchard?chat=${threadId}&dock=open`,
     source: { threadId },
     requestType: 'approval',
     requestReference: {
