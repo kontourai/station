@@ -2,7 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -380,18 +380,22 @@ describe('installer release order', () => {
 
 describe('installer Windows install-root rule (#2675 W1)', () => {
   it('accepts a root beneath the profile and refuses one outside it, or the profile itself', () => {
+    // The rule gets canonical paths, so in the form of the system it runs on.
+    const profile = resolve('/home/u');
+    const outside = resolve('/srv/station/installs/nightly');
     expect(
-      windowsInstallRootRefusal('/home/u/.station/installs/nightly', '/home/u'),
+      windowsInstallRootRefusal(
+        join(profile, '.station', 'installs', 'nightly'),
+        profile,
+      ),
     ).toBeNull();
-    expect(
-      windowsInstallRootRefusal('/srv/station/installs/nightly', '/home/u'),
-    ).toBe(
-      'on Windows, install.ps1 installs only beneath your user profile (/home/u); /srv/station/installs/nightly is outside it',
+    expect(windowsInstallRootRefusal(outside, profile)).toBe(
+      `on Windows, install.ps1 installs only beneath your user profile (${profile}); ${outside} is outside it`,
     );
-    expect(windowsInstallRootRefusal('/home/u', '/home/u')).not.toBeNull();
+    expect(windowsInstallRootRefusal(profile, profile)).not.toBeNull();
     // A sibling that shares the profile's prefix is not inside it.
     expect(
-      windowsInstallRootRefusal('/home/user2/.station', '/home/u'),
+      windowsInstallRootRefusal(resolve('/home/user2/.station'), profile),
     ).not.toBeNull();
   });
 });
