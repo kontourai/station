@@ -35,6 +35,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { pluginLifecycleUnapplied } from '../../packages/contracts/src/plugin.ts';
+import { isolatedRunnerEnv } from '../../scripts/lib/e2e-host-engines.mjs';
 import { APP_DESTINATION_REGISTRY } from '../../src-ui/src/app-shell/destination-registry.ts';
 import {
   DEVELOPER_TABS,
@@ -590,7 +591,7 @@ try {
     return response.ok;
   });
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, env: isolatedRunnerEnv() });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
