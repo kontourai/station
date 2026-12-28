@@ -13,7 +13,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openExternalLink } from '../../platform/openExternalLink';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeWriteFailure,
+} from '../../utils/stationFailure';
 import { Button } from '../Button';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -127,7 +130,7 @@ function InstallBlock({
         <small role="alert">
           {other
             ? `${other} is being installed. Wait for it to finish.`
-            : describeStationFailure(mutation.error).body}
+            : describeWriteFailure(mutation.error, `install ${engineName}`)}
         </small>
       )}
     </div>

@@ -81,12 +81,16 @@ function serve(
             attempt?: unknown;
             data?: unknown;
             refused?: string;
+            status?: number;
           }
         | undefined;
       if (custom?.refused)
         return new Response(
           JSON.stringify({ success: false, error: custom.refused }),
-          { status: 409, headers: { 'Content-Type': 'application/json' } },
+          {
+            status: custom.status ?? 409,
+            headers: { 'Content-Type': 'application/json' },
+          },
         );
       if (custom?.view) view = custom.view;
       if (custom && 'data' in custom) return reply(custom.data);
@@ -824,6 +828,19 @@ test('an engine Station downloads waits for another installation: said at the pr
   expect(
     calls.filter((call) => call.path.endsWith('/managed-install')),
   ).toHaveLength(1);
+});
+
+test('a download this device may not start says that Station refused the install', async () => {
+  serve(bundleView, (call) =>
+    call.path.endsWith('/managed-install')
+      ? { refused: 'This device is not allowed.', status: 403 }
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  expect(
+    await screen.findByText(/refused to install Kiro \(KAS, no CLI\)\.$/),
+  ).toBeTruthy();
 });
 
 test('a download shows how far it is, also after leaving the page and coming back', async () => {
