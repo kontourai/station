@@ -39,6 +39,7 @@
   color: inherit;
   background: transparent;
   font: inherit;
+  font-size: max(var(--st-field-floor, 0px), var(--st-body));
   border: none;
   resize: vertical;
   max-height: 25dvh;
@@ -52,25 +53,11 @@
 .child-parent-bar details p {
   white-space: pre-wrap;
 }
-@media (pointer: coarse) {
-  .child-parent-bar button {
-    min-height: var(--touch-target-min, 44px);
-  }
-  .child-parent-bar__field textarea {
-    font-size: max(var(--st-field-floor), var(--st-body));
-  }
+.child-instructions--composer:has(.child-parent-bar__field) {
+  max-height: calc(100% - var(--k-space-3));
 }
-@media (max-height: 480px) {
-  .child-instructions--composer:has(.child-parent-bar__field) {
-    max-height: calc(100% - var(--k-space-3));
-  }
-  .child-parent-bar {
-    gap: var(--k-space-1);
-    padding: var(--k-space-2);
-  }
-  .child-parent-bar__actions {
-    position: sticky;
-    bottom: 0;
-    background: var(--k-panel-raised);
-  }
+.child-parent-bar__actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--k-panel-raised);
 }
