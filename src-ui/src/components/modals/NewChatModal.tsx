@@ -2868,9 +2868,10 @@ export function NewChatModal({
                   Boolean(draftContext) ||
                   !selectedContextResolved
                 }
-                onOpen={(trigger) =>
+                onOpen={(trigger, offer) =>
                   setChipMenu({
                     kind: 'station',
+                    offer,
                     trigger,
                     agentSlug: draftAgent?.slug,
                   })

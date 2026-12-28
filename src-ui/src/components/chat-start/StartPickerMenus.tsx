@@ -122,6 +122,11 @@ export type StartPickerMenu = {
     | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
+  /** Only connected destinations can replace a missing local engine. */
+  offer?: Pick<
+    ComponentProps<typeof StartStationMenu>,
+    'stations' | 'peerListUpdatedAt' | 'onChoose'
+  >;
   /** The person chose a Station before choosing an Agent. */
   forStation?: { id: string; name: string };
   /** With `agents`: Start asks who should do it. */
@@ -296,6 +301,24 @@ export function StartPickerMenus({
         onClose={close}
       />
     );
+  if (menu.kind === 'station' && menu.offer) {
+    const { stations, peerListUpdatedAt, onChoose } = menu.offer;
+    return (
+      <StartStationMenu
+        anchor={menu.trigger}
+        layer={layer}
+        stations={stations}
+        selectedId="current"
+        stationsUnavailable={false}
+        peerListUpdatedAt={peerListUpdatedAt}
+        onChoose={(station) => {
+          close();
+          onChoose(station);
+        }}
+        onClose={close}
+      />
+    );
+  }
   const agent = viewModel.scopedAgents.find(
     (entry) => entry.slug === menu.agentSlug,
   );

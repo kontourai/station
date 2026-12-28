@@ -1148,24 +1148,34 @@ describe('a first chat with no engine here', () => {
       {
         ...receiver,
         environmentId: 'away',
+        label: 'Garage',
         readiness: { status: 'recovering' },
       },
-      { ...receiver, environmentId: 'read', scope: 'orchestration:read' },
+      {
+        ...receiver,
+        environmentId: 'read',
+        label: 'Office',
+        scope: 'orchestration:read',
+      },
     ];
     const ui = renderBoth(undefined, { only: 'home', noEngine: true });
-    const select = await screen.findByRole('combobox', {
-      name: 'Use another Station',
-    });
-    expect(
-      within(select)
-        .getAllByRole('option')
-        .map((row) => row.textContent),
-    ).toEqual(['Choose a Station', 'Workshop', 'Library']);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use another Station' }),
+    );
+    const list = within(
+      await screen.findByRole('dialog', { name: 'Where this work runs' }),
+    );
+    expect(list.queryByRole('button', { name: /Garage|Office/ })).toBeNull();
+    expect(list.getByRole('button', { name: /Workshop/ })).toBeTruthy();
+    const library = list.getByRole('button', { name: /Library/ });
+    state.peers = [receiver];
+    fireEvent.click(library);
+    await screen.findByText(/Library isn’t connected/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use Workshop' })).toBeTruthy();
     state.featurePreviews = [];
     ui.rerender();
-    expect(
-      screen.queryByRole('combobox', { name: 'Use another Station' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use Workshop' })).toBeNull();
     expect(screen.getByText('Choose an engine above to start')).toBeTruthy();
   });
 });

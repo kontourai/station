@@ -1149,8 +1149,13 @@ export function HomeStartComposer({
                 : undefined
             }
             disabled={stationChoiceDisabled}
-            onOpen={(trigger) =>
-              setMenu({ kind: 'station', trigger, agentSlug: agent?.slug })
+            onOpen={(trigger, offer) =>
+              setMenu({
+                kind: 'station',
+                offer,
+                trigger,
+                agentSlug: agent?.slug,
+              })
             }
           />
         }

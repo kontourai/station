@@ -1,5 +1,4 @@
 import type { EnvironmentRef } from '@kontourai/station-contracts/execution-target';
-import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import {
   type ExecutionStation,
@@ -13,6 +12,7 @@ import {
 } from '../../utils/executionPlacement';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
+import type { StartPickerMenu } from './StartPickerMenus';
 
 /**
  * Names the Station this start runs on ("Runs on brian-media"). When the
@@ -90,13 +90,14 @@ export function useStartStationChoice({
     stations,
     paired,
     offers,
+    peerListUpdatedAt: peers.dataUpdatedAt,
     refresh: () => peers.refetch(),
   };
 }
 
 interface StationTriggerProps {
   disabled?: boolean;
-  onOpen: (trigger: HTMLElement) => void;
+  onOpen: (trigger: HTMLElement, offer?: StartPickerMenu['offer']) => void;
   onSetup?: () => void;
   onUse?: (station: ExecutionStation, trigger: HTMLElement) => void;
   onBack?: () => void;
@@ -109,6 +110,7 @@ export function StationChoiceTrigger({
   choosable,
   label,
   offers,
+  peerListUpdatedAt,
   refresh,
   onSetup,
   onUse,
@@ -150,45 +152,31 @@ export function StationChoiceTrigger({
         >
           Choose an engine
         </button>
-        {offers.length === 1 ? (
-          <button
-            type="button"
-            className="choice-trigger start-composer__station"
-            disabled={disabled || !!checking}
-            onClick={(event) =>
-              void checkStation(offers[0], event.currentTarget)
-            }
-          >
-            <span role="status">
-              {checking ? `Checking ${checking}…` : `Use ${offers[0].name}`}
-            </span>
-          </button>
-        ) : offers.length > 1 ? (
-          <span className="choice-trigger start-composer__workspace">
-            {checking ? `Checking ${checking}…` : 'Use another Station'}{' '}
-            <ArrowDownGlyph className="choice-caret" />
-            <Select
-              aria-label="Use another Station"
-              value=""
-              disabled={disabled || !!checking}
-              onChange={(event) => {
-                const station = offers.find(
-                  ({ id }) => id === event.target.value,
-                );
-                if (station) void checkStation(station, event.currentTarget);
-              }}
-            >
-              <option value="" disabled>
-                Choose a Station
-              </option>
-              {offers.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
+        <button
+          type="button"
+          className="choice-trigger start-composer__station"
+          aria-haspopup={offers.length > 1 ? 'dialog' : undefined}
+          disabled={disabled || !!checking}
+          onClick={(event) => {
+            const trigger = event.currentTarget;
+            if (offers.length === 1) void checkStation(offers[0], trigger);
+            else
+              onOpen(trigger, {
+                stations: offers,
+                peerListUpdatedAt,
+                onChoose: (station) => void checkStation(station, trigger),
+              });
+          }}
+        >
+          <span role="status">
+            {checking
+              ? `Checking ${checking}…`
+              : offers.length === 1
+                ? `Use ${offers[0].name}`
+                : 'Use another Station'}
           </span>
-        ) : null}
+          {offers.length > 1 && <ArrowDownGlyph className="choice-caret" />}
+        </button>
       </>
     );
   if (!choosable)
