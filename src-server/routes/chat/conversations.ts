@@ -59,6 +59,7 @@ import {
 import * as ConversationManager from '../../runtime/conversation/conversation-manager.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import type { RuntimeContext } from '../../runtime/types.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import type { CurrentRuntimeRequestPrincipalSecurity } from '../../security/runtime-request-security.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
 import {
@@ -68,6 +69,14 @@ import {
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  ownerIdsFor,
+  sameOwner,
+} from '../../services/identity/operator-owner.js';
+import {
+  isRemoteStationPrincipal,
+  mayUseStoredConversation,
+} from '../../services/identity/principal-kinds.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -314,60 +323,24 @@ function createRequestAuthorityResolver(
     );
 }
 
-async function sanitizePublicConversationUpdate(
-  body: Record<string, unknown>,
-  adapter: FileMemoryAdapter,
-  conversationId: string,
-) {
-  const sanitized = { ...body };
-  if (
-    'metadata' in sanitized &&
-    (sanitized.metadata === null ||
-      typeof sanitized.metadata !== 'object' ||
-      Array.isArray(sanitized.metadata))
-  ) {
-    delete sanitized.metadata;
-  }
+const ONLY_THE_NAME = 'Only the name of this chat can be changed.';
 
-  // archive#1566: a user-initiated rename always stamps `titleSource:
-  // 'user'` into metadata, even when the PATCH body carries no `metadata`
-  // field of its own — this is the durable signal
-  // `generateAndPersistAutoTitle` (chat-lifecycle.ts) checks before ever
-  // overwriting a title, so a human rename can never be clobbered by a
-  // later (slower, async) auto-generated one.
-  const isRename = typeof sanitized.title === 'string';
-  const hasPublicMetadataUpdate =
-    sanitized.metadata &&
-    typeof sanitized.metadata === 'object' &&
-    !Array.isArray(sanitized.metadata);
-
-  if (hasPublicMetadataUpdate || isRename) {
-    const conversation = await adapter.getConversation(conversationId);
-    const existingMetadata =
-      conversation?.metadata &&
-      typeof conversation.metadata === 'object' &&
-      !Array.isArray(conversation.metadata)
-        ? (conversation.metadata as Record<string, unknown>)
-        : {};
-    const existingAcpSessionId = existingMetadata.acpSessionId;
-    const publicMetadata = hasPublicMetadataUpdate
-      ? (sanitized.metadata as
-          | Record<string, unknown>
-          | { acpSessionId?: unknown })
-      : {};
-    const { acpSessionId: _acpSessionId, ...metadata } = publicMetadata as
-      | Record<string, unknown>
-      | { acpSessionId?: unknown };
-    sanitized.metadata = {
-      ...existingMetadata,
-      ...metadata,
-      ...(existingAcpSessionId !== undefined
-        ? { acpSessionId: existingAcpSessionId }
+/**
+ * A person's rename. It always stamps `titleSource: 'user'` (archive#1566),
+ * the durable sign `generateAndPersistAutoTitle` (chat-lifecycle.ts) checks
+ * before it writes over a title: a slower generated one never replaces it.
+ */
+function renamedByPerson(title: string, stored: { metadata?: unknown }) {
+  const { metadata } = stored;
+  return {
+    title,
+    metadata: {
+      ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+        ? (metadata as Record<string, unknown>)
         : {}),
-      ...(isRename ? { titleSource: 'user' } : {}),
-    };
-  }
-  return sanitized;
+      titleSource: 'user',
+    },
+  };
 }
 
 /**
@@ -385,6 +358,8 @@ interface SessionMessageReader {
   canUserRenameConversation?(
     conversationId: string,
     authority: SessionReadAuthority,
+    /** The call came from a device paired with limited access (RD-1). */
+    narrowed: boolean,
   ): boolean;
   nameUnstartedFork?(
     conversationId: string,
@@ -396,6 +371,8 @@ interface SessionMessageReader {
     conversationId: string,
     name: string | undefined,
     authority: SessionReadAuthority,
+    /** The call came from a device paired with limited access (RD-1). */
+    narrowed: boolean,
   ): { title: string } | undefined;
   readForkConversationTranscript?(
     id: string,
@@ -619,7 +596,9 @@ async function _listAllPersonalFileConversations(
   after: Pick<ConversationListItem, 'id' | 'updatedAt'> | undefined,
   lineage: Pick<SessionMessageReader, 'successorConversationId'> | undefined,
 ): Promise<{ items: ConversationListItem[]; hasMore: boolean }> {
-  const rows = (await adapter.getConversationsByUserId(userId))
+  const rows = (
+    await adapter.queryConversations(ownedConversationQuery(userId))
+  )
     .filter(
       (row) =>
         lineage?.successorConversationId?.(row.id) === undefined &&
@@ -655,6 +634,15 @@ function nextFileHistoryCursor(page: {
     : {};
 }
 
+/**
+ * The file-store query for the caller's own conversations: their id, and for
+ * the owner every id that is theirs (`ownerIdsFor`).
+ */
+function ownedConversationQuery(userId: string) {
+  const userIds = ownerIdsFor(userId);
+  return userIds.length > 1 ? { userId, userIds } : { userId };
+}
+
 async function _listPersonalFileConversationItems(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   userId: string,
@@ -675,7 +663,7 @@ async function _listPersonalFileConversationItems(
       if (page) {
         const after = page.after;
         const rows = await adapter.queryConversations({
-          userId,
+          ...ownedConversationQuery(userId),
           resourceId: slug,
         });
         const eligible = rows.filter(
@@ -688,7 +676,7 @@ async function _listPersonalFileConversationItems(
       } else {
         for (let offset = 0; conversations.length <= limit; ) {
           const batch = await adapter.queryConversations({
-            userId,
+            ...ownedConversationQuery(userId),
             resourceId: slug,
             orderBy: 'updated_at',
             orderDirection: 'DESC',
@@ -864,6 +852,12 @@ export function createConversationRoutes(
    * now, it throws and goes on by itself.
    */
   forgetInKnowledge?: (conversationIds: readonly string[]) => Promise<void>,
+  /**
+   * v2: whether a person may start work in a Project, asked before a fork is
+   * labelled with it. The dispatch scope asks only agents. Absent (a narrow
+   * composition), nobody but the operator reaches this route.
+   */
+  mayStartInProject?: (principalId: string, projectSlug: string) => boolean,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1446,9 +1440,20 @@ export function createConversationRoutes(
         const sourceAdapter = isHostedSessionReadAuthority(authority)
           ? null
           : getAdapter(runtimeAgentKey(sourceAgent));
-        const sourceRecord = sourceAdapter
+        const storedSource = sourceAdapter
           ? await sourceAdapter.getConversation(sourceConversationId)
           : null;
+        // v2 (E-29): forking copies the transcript, so a stored conversation
+        // needs its owner, or the operator; anyone else's reads as absent.
+        const sourceRecord =
+          storedSource &&
+          mayUseStoredConversation(
+            storedSource.userId,
+            authority.userId,
+            isPrincipalScopedAgentRequest(c.req.raw),
+          )
+            ? storedSource
+            : null;
         // An orchestration conversation's history is read the way a handoff
         // reads it: whole Sessions, authorized as one, with no page budget
         // that a long or tool-heavy conversation can outgrow. It is read
@@ -1651,6 +1656,18 @@ export function createConversationRoutes(
         }
         const targetRefused = refuseOutOfScopeTarget(targetProjectSlug);
         if (targetRefused) return targetRefused;
+        // As if the Project had no such Agent: a person without a role there
+        // learns nothing of it, nor whether it exists.
+        if (
+          targetProjectSlug &&
+          mayStartInProject?.(authority.userId, targetProjectSlug) === false
+        )
+          return forkRefusal(
+            c,
+            404,
+            CONVERSATION_FORK_REFUSAL_CODES.targetUnavailable,
+            'Target agent not available in this Project',
+          );
         // #6067: a chat's default tools copy a chat into another Project (or
         // to the reserved Station Agent) only after the person approves. The
         // question is put below, once the target Agent is known to be
@@ -2214,6 +2231,7 @@ export function createConversationRoutes(
               sessionMessageReader?.canUserRenameConversation?.(
                 item.id,
                 authority,
+                isNarrowedDeviceRequest(c.req.raw),
               ) === true),
         }));
       return c.json({
@@ -2238,6 +2256,41 @@ export function createConversationRoutes(
       );
     }
   });
+
+  /**
+   * v2 (E-29): who may change a stored conversation (rename it, retitle it,
+   * delete it). Its owner, or the operator, who passes every check. An agent
+   * acts only on conversations its session's owner owns, even for the
+   * operator: it never answers for another principal. A conversation of
+   * anyone else's reads as absent. A conversation with no stored record
+   * (an unstarted fork) is left to the route's own authority checks, except
+   * for an agent, which acts only on a stored conversation its owner owns.
+   * An id with no principal kind is the host account name an older
+   * composition passes for its single owner (`getUserId`), so it is the
+   * operator too.
+   */
+  const mayChangeStoredConversation = (
+    request: Request,
+    stored: { userId: string } | null | undefined,
+    userId: string,
+  ): boolean => {
+    const agent = isPrincipalScopedAgentRequest(request);
+    if (!stored) return !agent && !isRemoteStationPrincipal(userId);
+    return mayUseStoredConversation(stored.userId, userId, agent);
+  };
+
+  /** A chat that lives outside the file store and that this caller may read. */
+  const readableWithoutRecord = async (
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): Promise<boolean> =>
+    Boolean(
+      sessionMessageReader?.readForkConversation?.(conversationId, authority) ??
+        (await sessionMessageReader?.readSessionConversation(
+          conversationId,
+          authority,
+        )),
+    );
 
   // Update conversation (e.g., title)
   app.patch(
@@ -2272,13 +2325,7 @@ export function createConversationRoutes(
         if (runtime) {
           const { title } = getBody(c) as { title?: string };
           if (title === undefined)
-            return c.json(
-              {
-                success: false,
-                error: 'Only the name of this chat can be changed.',
-              },
-              409,
-            );
+            return c.json({ success: false, error: ONLY_THE_NAME }, 409);
           const requested = requestedConversationName(title);
           if ('error' in requested)
             return c.json({ success: false, error: requested.error }, 400);
@@ -2286,6 +2333,7 @@ export function createConversationRoutes(
             runtime.id,
             requested.name,
             authority,
+            isNarrowedDeviceRequest(c.req.raw),
           );
           if (!renamed)
             return c.json(
@@ -2307,14 +2355,25 @@ export function createConversationRoutes(
           return c.json({ success: false, error: 'Agent not found' }, 404);
         }
 
-        const body = await sanitizePublicConversationUpdate(
-          getBody(c),
-          adapter,
-          conversationId,
-        );
-        const updated = await adapter.updateConversation(conversationId, body);
+        // Renaming changes a stored record: one the store doesn't hold is as
+        // absent as a hidden one, for everybody.
+        const stored = await adapter.getConversation(conversationId);
+        if (
+          !stored ||
+          !mayChangeStoredConversation(c.req.raw, stored, authority.userId)
+        )
+          return c.json(
+            { success: false, error: 'Conversation not found' },
+            404,
+          );
         const { title } = getBody(c) as { title?: string };
-        if (title?.trim())
+        if (title === undefined)
+          return c.json({ success: false, error: ONLY_THE_NAME }, 409);
+        const updated = await adapter.updateConversation(
+          conversationId,
+          renamedByPerson(title, stored),
+        );
+        if (title.trim())
           sessionMessageReader?.nameUnstartedFork?.(
             conversationId,
             title.trim(),
@@ -2350,7 +2409,15 @@ export function createConversationRoutes(
         }
         const adapter = getAdapter(runtimeAgentKey(slug));
         const conversation = await adapter?.getConversation(conversationId);
-        if (!adapter || !conversation) {
+        if (
+          !adapter ||
+          !conversation ||
+          !mayChangeStoredConversation(
+            c.req.raw,
+            conversation,
+            authority.userId,
+          )
+        ) {
           chatTitleRegenerated.add(1, { outcome: 'not_found' });
           return c.json(
             { success: false, error: 'Conversation not found' },
@@ -2520,13 +2587,18 @@ export function createConversationRoutes(
       // its session's owner owns (a bound operator caller is not scoped).
       // The file store deletes by id alone, so the owner is compared here,
       // before it, and a conversation of anyone else's reads as absent.
-      if (isPrincipalScopedAgentRequest(c.req.raw)) {
-        const stored = await adapter.getConversation(conversationId);
-        if (!stored || stored.userId !== authority.userId)
-          return c.json(
-            { success: false, error: 'Conversation not found' },
-            404,
-          );
+      // v2 (E-29): anyone else deletes only their own, and the operator any.
+      const storedNow = await adapter.getConversation(conversationId);
+      if (
+        !mayChangeStoredConversation(c.req.raw, storedNow, authority.userId) ||
+        // What follows also clears everybody's inbox marks of this id, so an
+        // id of somebody else's chat must not pass for an unstarted one.
+        (!storedNow &&
+          !mayUseStoredConversation(undefined, authority.userId, false) &&
+          !(await readableWithoutRecord(conversationId, authority)))
+      ) {
+        if (ownerOnly) return ownedNotFound();
+        return c.json({ success: false, error: 'Conversation not found' }, 404);
       }
       // #5869: a held chat's Agent deletes no conversation outside its own
       // and its delegates; decided once the conversation was found.
@@ -2543,7 +2615,8 @@ export function createConversationRoutes(
       const ownsStoredConversation = (
         stored: { userId: string; resourceId: string } | null,
       ) =>
-        stored?.userId === authority.userId &&
+        !!stored &&
+        sameOwner(stored.userId, authority.userId) &&
         (stored.resourceId === agentKey || stored.resourceId === slug);
       if (
         ownerOnly &&
@@ -2728,6 +2801,17 @@ export function createConversationRoutes(
     const storedConversation = adapter
       ? await adapter.getConversation(conversationId)
       : null;
+    // v2 (E-29): a summary reads the transcript, so a stored conversation
+    // needs its owner, or the operator.
+    if (
+      storedConversation &&
+      !mayUseStoredConversation(
+        storedConversation.userId,
+        authority.userId,
+        isPrincipalScopedAgentRequest(request),
+      )
+    )
+      return undefined;
     const sessionConversation = storedConversation
       ? null
       : await sessionMessageReader?.readSessionConversation(
@@ -3248,6 +3332,29 @@ export function createConversationRoutes(
             404,
           );
         }
+        // v2 (E-29): adding context or clearing history changes the
+        // conversation, so it needs its owner, or the operator outside an
+        // agent; a remote Station never may. A conversation that is not
+        // stored yet is the operator's to start.
+        const storedConversation =
+          (await getAdapter(runtimeAgentKey(slug))?.getConversation(
+            conversationId,
+          )) ?? null;
+        const agent = isPrincipalScopedAgentRequest(c.req.raw);
+        if (
+          !(storedConversation
+            ? mayUseStoredConversation(
+                storedConversation.userId,
+                authority.userId,
+                agent,
+              )
+            : !agent &&
+              mayUseStoredConversation(undefined, authority.userId, false))
+        )
+          return c.json(
+            { success: false, error: 'Conversation not found' },
+            404,
+          );
         const { action, content } = getBody(c);
         const result = await ConversationManager.manageConversationContext(
           runtimeAgentKey(slug),
@@ -3274,6 +3381,27 @@ export function createConversationRoutes(
       const slug = param(c, 'slug');
       const conversationId = param(c, 'conversationId');
       const authority = authorityFor(c.req.raw);
+      // v2 (E-29): a stored conversation's stats describe its transcript, so
+      // they need its owner, or the operator; anyone else's reads as absent.
+      const storedConversation = isHostedSessionReadAuthority(authority)
+        ? null
+        : await getAdapter(runtimeAgentKey(slug))?.getConversation(
+            conversationId,
+          );
+      const mayUse = mayUseStoredConversation(
+        storedConversation?.userId,
+        authority.userId,
+        isPrincipalScopedAgentRequest(c.req.raw),
+      );
+      // Without a stored record, a chat the caller can read is the only other
+      // reason to answer: an invented id would tell an Agent's model and size.
+      if (
+        !isHostedSessionReadAuthority(authority) &&
+        !mayUse &&
+        (storedConversation ||
+          !(await readableWithoutRecord(conversationId, authority)))
+      )
+        return c.json({ success: false, error: 'Conversation not found' }, 404);
       const data = await ConversationManager.getConversationStats(
         runtimeAgentKey(slug),
         conversationId,
@@ -3486,7 +3614,7 @@ async function ownedFileConversationVersion(
     if (
       conversation &&
       conversation.id === conversationId &&
-      conversation.userId === authority.userId &&
+      sameOwner(conversation.userId, authority.userId) &&
       (conversation.resourceId || slug) === slug
     )
       return conversationReadVersion(conversation);
@@ -3631,6 +3759,7 @@ export function createGlobalConversationRoutes(
     canUserRenameConversation?(
       conversationId: string,
       authority: SessionReadAuthority,
+      narrowed: boolean,
     ): boolean;
   },
   getUserId: () => string = () => getCachedUser().alias,
@@ -3835,11 +3964,13 @@ export function createGlobalConversationRoutes(
   const mayRenameItem = (
     item: ConversationListItem,
     authority: SessionReadAuthority,
+    narrowed: boolean,
   ) =>
     item.source === 'store' ||
     sessionConversationReader.canUserRenameConversation?.(
       item.id,
       authority,
+      narrowed,
     ) === true;
 
   // Global conversation-inventory endpoint. Hosted requests read only the
@@ -4001,7 +4132,9 @@ export function createGlobalConversationRoutes(
           ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
-          canRename: mayRename && mayRenameItem(item, authority),
+          canRename:
+            mayRename &&
+            mayRenameItem(item, authority, isNarrowedDeviceRequest(c.req.raw)),
         };
       });
 

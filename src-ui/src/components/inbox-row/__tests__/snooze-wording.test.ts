@@ -1,9 +1,7 @@
 // @vitest-environment jsdom
 import { expect, test, vi } from 'vitest';
-import {
-  inboxContextActions,
-  inboxRowMenuItems,
-} from '../../chat-dock/ChatDockInboxRows';
+import { inboxRowMenuItems } from '../../chat-dock/ChatDockInboxRows';
+import { contextMenuActions } from '../../ItemContextMenu';
 import { inboxRowActions } from '../inbox-row-actions';
 
 test.each([
@@ -24,7 +22,7 @@ test.each([
     );
     // The right-click menu has the same heading over the same choices.
     expect(
-      inboxContextActions(actions, document.createElement('button')).filter(
+      contextMenuActions(inboxRowMenuItems(actions), () => null).filter(
         ({ group }) => group === heading,
       ),
     ).toHaveLength(snoozes.length);

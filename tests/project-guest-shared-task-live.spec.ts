@@ -804,7 +804,7 @@ test.describe
           .click();
         await devices
           .getByRole('radio', {
-            name: /Use guest\.commenter’s Project access/,
+            name: /guest\.commenter’s device/,
           })
           .check();
         await devices

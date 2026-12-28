@@ -18,6 +18,7 @@ import { JsonFileStore } from '../infra/json-store.js';
 import { ProjectDeletionCleanup } from './project-deletion-cleanup.js';
 import {
   defaultedProjectWorkingDirectory,
+  type NewFolder,
   type ProjectService,
 } from './project-service.js';
 import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
@@ -70,6 +71,8 @@ type CreationAttempt = z.infer<typeof attemptSchema>;
 export type PublishProject = (
   projectId: string,
   request: Record<string, unknown>,
+  /** For a Project that names no folder: what an earlier attempt made. */
+  newFolder?: NewFolder,
 ) => Promise<ProjectConfig>;
 
 /** Gives a Project that exists the parts it misses. */
@@ -87,8 +90,10 @@ export function requestedProjectPublisher(
   return async (
     reservedId: string | undefined,
     request: Record<string, unknown>,
+    newFolder?: NewFolder,
   ): Promise<ProjectConfig> => {
     const {
+      parentDirectory,
       repositoryAcquisitionId,
       starterLayoutId: _starterLayoutId,
       slugFromName,
@@ -110,6 +115,12 @@ export function requestedProjectPublisher(
       config,
       reservedId,
       slugFromName === true ? 'from-name' : 'chosen',
+      {
+        ...newFolder,
+        ...(typeof parentDirectory === 'string'
+          ? { parent: parentDirectory }
+          : {}),
+      },
     );
   };
 }
@@ -176,6 +187,11 @@ export class ProjectCreationService {
       project = await publish(
         record.projectId,
         JSON.parse(JSON.stringify(record.request)),
+        {
+          folder: this.attempt(record.requestId).read()?.makesFolder,
+          announce: (makesFolder) =>
+            this.attempt(record.requestId).write({ makesFolder }),
+        },
       );
       if (project.id !== record.projectId)
         throw new Error(

@@ -23,6 +23,7 @@ export type ChatStatusKind =
   | 'restored'
   | 'resumed'
   | 'waiting'
+  | 'stopping'
   | 'sending'
   | 'working';
 
@@ -56,6 +57,8 @@ export interface ChatStatusInput {
   inputCount?: number;
   stream?: ChatStreamStatus;
   turnLive: boolean;
+  /** A person stopped the turn, and its end isn't on the record yet. */
+  stopping?: boolean;
   showRunningTool?: boolean;
   /** Paused for the user with no approval behind it (needs input). */
   waitingOnUser: boolean;
@@ -89,7 +92,7 @@ const STREAM_DETAIL =
 
 /**
  * The one status a chat pane shows: transport recovery, then failed-read
- * recovery, then approvals, connection confirmation and turn activity.
+ * recovery, Stop, approvals, connection confirmation and turn activity.
  * Cached approvals cannot hide repair while their observation is unverified.
  *
  * Pure; times are carried as epoch starts, never as rendered durations, so
@@ -137,6 +140,15 @@ export function deriveChatStatus(
         },
       ],
       action: 'resync',
+    };
+  if (input.stopping)
+    return {
+      kind: 'stopping',
+      tone: 'neutral',
+      glyph: 'working',
+      label: 'Stopping…',
+      details: [],
+      action: undefined,
     };
   if (input.approvalCount > 0) {
     return {

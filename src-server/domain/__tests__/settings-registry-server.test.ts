@@ -33,6 +33,19 @@ describe('sanitizeAppConfigUpdate', () => {
     expect(result.violations).toEqual([]);
   });
 
+  test('old checkout thresholds cannot be set even alongside a live setting', () => {
+    const result = sanitizeAppConfigUpdate({
+      checkoutStaleAfterCommits: 1,
+      checkoutStaleAfterDays: 1,
+      defaultChatFontSize: 18,
+    });
+    expect(result.accepted).toEqual({ defaultChatFontSize: 18 });
+    expect(result.ignored).toEqual([
+      { key: 'checkoutStaleAfterCommits', reason: 'unknown' },
+      { key: 'checkoutStaleAfterDays', reason: 'unknown' },
+    ]);
+  });
+
   test('strips and reports runtime-derived (internal) keys', () => {
     const result = sanitizeAppConfigUpdate({
       pluginFrameOrigin: 'http://127.0.0.1:4556',
@@ -69,11 +82,11 @@ describe('sanitizeAppConfigUpdate', () => {
   });
 
   test('reports an integer violation for a whole-number-only field', () => {
-    const result = sanitizeAppConfigUpdate({ defaultMaxTurns: 2.5 });
+    const result = sanitizeAppConfigUpdate({ terminalHistoryMaxAgeDays: 2.5 });
     expect(result.violations).toEqual([
       {
-        key: 'defaultMaxTurns',
-        message: 'defaultMaxTurns: expected an integer',
+        key: 'terminalHistoryMaxAgeDays',
+        message: 'terminalHistoryMaxAgeDays: expected an integer',
       },
     ]);
   });
@@ -375,16 +388,9 @@ describe('buildAppConfigProvenance', () => {
     expect(provenance.mcpUiHost).toEqual({ source: 'file' });
   });
 
-  /**
-   * `loadAppConfigFile` writes these into `config/app.json` itself when they
-   * are missing, and the file records no difference between "Station seeded
-   * this" and "the operator typed this". Reported as `'file'`, the seeded
-   * prompt survived every "Reset Station settings" — the plan is built from
-   * exactly this distinction, so the prompt was named, cleared, re-seeded on
-   * the next load, and named again.
-   */
+  // Reset offers only settings a person chose, even after a reload.
   describe('values the loader seeds are not decisions the operator made', () => {
-    test('the seeded system prompt is source "default"', () => {
+    test('empty shared instructions have source "default"', () => {
       const provenance = buildAppConfigProvenance(
         {
           defaultModel: 'claude-3',
@@ -403,7 +409,7 @@ describe('buildAppConfigProvenance', () => {
           defaultModel: 'claude-3',
           invokeModel: 'nova',
           structureModel: 'nova-micro',
-          systemPrompt: `${APP_CONFIG_SEED.systemPrompt}\n\nAlways answer in French.`,
+          systemPrompt: 'Always answer in French.',
         },
         { injected: {} },
       );

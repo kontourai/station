@@ -4,23 +4,16 @@ import { isRecord } from './isRecord';
 /**
  * Which cards Home's one slot has already shown and the person closed.
  *
- * Home shows one card under the composer at a time (usage sharing, then the
+ * Home shows one card under the composer at a time (the question about usage numbers, then the
  * offer to import Codex prompts, then the tip about apps), so each card needs
  * to remember that it was seen, or the slot would hand the same card back on
  * every visit. A closed card writes only here, on this device and for this
- * Station. It is not a Station setting and it never reaches the server, so
- * closing the usage-sharing card records no notice and makes no choice: what
- * Station may send is decided only by the choices that card saves.
+ * Station. It is not a Station setting. The question about usage numbers also
+ * tells Station that it was closed, so it does not come back on another device;
+ * that is no answer, and nothing is sent on it.
  */
 export type HomeCardId =
   | 'usage-sharing'
-  /**
-   * The usage-sharing card was closed once while its choice was unconfirmed:
-   * it may come back one time. Holds the time of the close and the wording
-   * revision it was closed for (`<ms>@<revision>`); the final close writes
-   * `usage-sharing` instead.
-   */
-  | 'usage-sharing-later'
   | 'codex-import'
   | 'apps-tip'
   /**
@@ -41,9 +34,9 @@ const storageKey = (namespace: string) =>
 const UNVERIFIED = '';
 
 /**
- * What each closed card was closed for: the usage-sharing card is closed for
- * the notice revision it showed, so changed wording shows it again; the other
- * cards have no revision.
+ * What each closed card was closed for: the question about usage numbers is
+ * closed for the words and receivers it asked about; the other cards have no
+ * revision.
  */
 type Dismissals = Partial<Record<HomeCardId, string>>;
 
@@ -94,7 +87,6 @@ function read(namespace: string | null): Dismissals {
     if (isRecord(parsed))
       for (const id of [
         'usage-sharing',
-        'usage-sharing-later',
         'codex-import',
         'apps-tip',
         'home-visited',
@@ -151,24 +143,6 @@ export function useHomeCardDismissals(namespace: string | null) {
   return {
     /** Whether `id` was closed (for `revision`, where it has one). */
     isDismissed: (id: HomeCardId, revision = '') => entries[id] === revision,
-    /**
-     * When the usage-sharing card was closed for its one return, if it was
-     * closed for this wording revision (epoch milliseconds).
-     */
-    returnScheduledAt: (revision: string): number | undefined => {
-      const value = entries['usage-sharing-later'];
-      if (value === undefined) return undefined;
-      const split = value.indexOf('@');
-      const closedAt = Number(value.slice(0, split));
-      return split > 0 &&
-        Number.isFinite(closedAt) &&
-        value.slice(split + 1) === revision
-        ? closedAt
-        : undefined;
-    },
-    /** Close the usage-sharing card now and let it return once, later. */
-    scheduleReturn: (revision: string, now: number) =>
-      dismiss(namespace, 'usage-sharing-later', `${now}@${revision}`),
     dismiss: useCallback(
       (id: HomeCardId, revision = '') => dismiss(namespace, id, revision),
       [namespace],

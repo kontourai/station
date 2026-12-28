@@ -113,6 +113,7 @@ vi.mock('../components/header/OverflowMenu', () => ({
 }));
 
 import { HeaderActions } from '../components/header/HeaderActions';
+import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import {
   consumePendingConnectionsModal,
@@ -524,6 +525,36 @@ describe('HeaderActions — self-describing connection surface', () => {
     expect(screen.getByTestId('connection-status').dataset.state).toBe(
       'connected',
     );
+  });
+
+  test('a Station notice is named on the button and marked again on its Review row', async () => {
+    const button = renderConnButton();
+    try {
+      act(() => {
+        bannerStore.present({
+          id: BANNER_IDS.homeRecovery,
+          priority: 80,
+          tone: 'warning',
+          message: 'Home could not be loaded.',
+        });
+      });
+      expect
+        .soft(button.getAttribute('aria-label'))
+        .toBe('Default, needs a look, Station menu');
+      const mark = button.querySelector('.app-toolbar__conn-notice path');
+      expect(mark).not.toBeNull();
+      fireEvent.click(button);
+      const review = await screen.findByRole('button', {
+        name: 'Review 1 Station notice',
+      });
+      expect(review.querySelector('path')?.getAttribute('d')).toBe(
+        mark?.getAttribute('d'),
+      );
+    } finally {
+      act(() => bannerStore.dismiss(BANNER_IDS.homeRecovery));
+    }
+    expect(button.getAttribute('aria-label')).toBe('Default, Station menu');
+    expect(screen.queryByText('Review 1 Station notice')).toBeNull();
   });
 
   test('a second known Station keeps the active saved profile visible in the compact chip', () => {

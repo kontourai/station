@@ -236,6 +236,25 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'Sends when connected');
   });
 
+  it('shows where to reply without offering Retry for a channel answer', () => {
+    const description = 'This answer was given in a channel. Reply there.';
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        state: 'not-sent',
+        description,
+        diagnostic: '',
+        canRetry: false,
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expectLine(bubble, 'Not sent');
+    expect(within(bubble).getByText(description)).toBeTruthy();
+    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('not-sent: Retry resends the same key; no Check', async () => {
     setChat({
       outboundQueuedTurns: [
@@ -249,6 +268,31 @@ describe('MessageBubble delivery state', () => {
     fireEvent.click(within(bubble).getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(outbox.retry).toHaveBeenCalledWith(KEY));
     expect(outbox.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['chat-part-somebody-elses', false],
+    [undefined, true],
+  ])('not-sent with the code %s: Retry offered: %s', (code, offered) => {
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        description: 'Why it was not sent.',
+        diagnostic: '',
+        state: 'not-sent',
+        ...(code ? { code } : {}),
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expectLine(bubble, 'Not sent');
+    expect(within(bubble).getByText('Why it was not sent.')).toBeTruthy();
+    expect(within(bubble).getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(
+      within(bubble).queryByRole('button', { name: 'Retry' }) !== null,
+    ).toBe(offered);
+    expect(within(bubble).queryByText('Details')).toBeNull();
   });
 
   it('not-sent: Edit puts the text back in the composer and takes the unsent bubble out', async () => {

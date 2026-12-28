@@ -53,6 +53,11 @@ export interface ToolPermissions {
   allowedPaths?: string[];
 }
 
+/** A tool server save refused because someone else's save came first. */
+export const TOOL_SERVER_CHANGED_CODE = 'tool-server-changed';
+export const TOOL_SERVER_CHANGED_MESSAGE =
+  'This tool server was changed elsewhere. Nothing was saved.';
+
 export interface ToolDef {
   id: string;
   kind: 'mcp' | 'builtin';

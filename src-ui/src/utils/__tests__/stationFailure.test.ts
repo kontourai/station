@@ -56,6 +56,17 @@ describe('Station authority failure translation', () => {
       'raw_machine_code',
     );
   });
+  it('asks to check the newer tool server settings without repeating diagnostics', () => {
+    const refusal = new StationHttpError(409, 'raw diagnostic', {
+      code: 'tool-server-changed',
+    });
+    expect(describeStationFailure(refusal)).toMatchObject({
+      title: 'Not saved',
+      body: 'This tool server was changed elsewhere. Nothing was saved.',
+      retryable: false,
+      recovery: 'check',
+    });
+  });
   it('says a settings change was not saved when the file was edited meanwhile', () => {
     // The shape `updateAppConfig` throws for a refused settings save.
     const refusal = Object.assign(new Error('raw_machine_text'), {
@@ -361,6 +372,29 @@ describe('Station authority failure translation', () => {
     expect(result.body).not.toMatch(
       /arbitrary_machine_code|ECONNRESET|Unexpected token|local model/i,
     );
+  });
+  it("says Station's own sentence for a chat with a part of somebody else's, and offers no second try", () => {
+    const said = describeStationFailure(
+      new ChatHttpError(
+        400,
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        'chat-part-somebody-elses',
+      ),
+      connection('direct'),
+    );
+    expect(said).toMatchObject({
+      title: 'Not sent',
+      body: 'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+      retryable: false,
+      delivery: 'refused',
+    });
+    // Any other refusal without words of its own keeps the general line.
+    expect(
+      describeStationFailure(
+        new ChatHttpError(400, 'Something', 'another-code'),
+        connection('direct'),
+      ).body,
+    ).toBe('Try again in a moment.');
   });
   it('composes typed approval repair and terminal workspace policy', () => {
     const approval = describeStationFailure(

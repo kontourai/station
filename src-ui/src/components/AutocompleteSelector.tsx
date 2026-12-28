@@ -251,8 +251,10 @@ export function AutocompleteSelector({
             e.preventDefault(); // Prevent blur
             if (!item.disabled) onSelect(item);
           }}
-          onMouseEnter={() => {
-            highlightIndex(idx);
+          // Moving over it, not a list that opens under a resting pointer:
+          // Enter would run a command nobody chose.
+          onMouseMove={() => {
+            if (idx !== activeIndex) highlightIndex(idx);
           }}
           style={{
             padding: '10px 12px',

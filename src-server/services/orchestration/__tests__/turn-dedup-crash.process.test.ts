@@ -23,6 +23,7 @@ import type {
   ProviderSendTurnInput,
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -62,6 +63,18 @@ const OWNER_PROGRAM = `
     started = new Set();
     async startSession(input) {
       this.started.add(input.threadId);
+      // As a real engine does, the start is reported with its metadata, so
+      // the chat's owner is on record for the next process.
+      this.events.push({
+        eventId: 'started:' + input.threadId,
+        provider: this.provider,
+        threadId: input.threadId,
+        sessionId: input.threadId,
+        createdAt: new Date().toISOString(),
+        method: 'session.started',
+        initialState: 'created',
+        metadata: { ...input.metadata },
+      });
       return super.startSession(input);
     }
     async hasSession(threadId) {
@@ -81,10 +94,21 @@ const OWNER_PROGRAM = `
     logger: { debug() {}, warn() {} },
   });
   service.initialize();
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId, provider: 'claude' },
-  });
+  // The chat is the Station owner's, as one they started: a restarted
+  // Station answers its retry for that owner.
+  const owner = ${JSON.stringify(LOCAL_OPERATOR_PRINCIPAL_ID)};
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId, provider: 'claude', metadata: { userId: owner } },
+    },
+    { userId: owner },
+  );
+  const startedDeadline = Date.now() + 20_000;
+  while (!eventStore.latestEventByMethod(threadId, 'session.started')) {
+    if (Date.now() > startedDeadline) throw new Error('session start never landed');
+    await new Promise((r) => setTimeout(r, 10));
+  }
   const send = (input) =>
     void service
       .dispatch({ type: 'sendTurn', input: { threadId, ...input } })

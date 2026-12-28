@@ -46,6 +46,14 @@ import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import type { RecoveryDispatchAdapter } from '../recovery-dispatch-adapter.js';
 
+// Here it is about what the service does with a run, whoever it is for: most
+// runs below name nobody, or a made-up person. Who may run an engine at all is
+// asked in `coding-engine-for-others(.service).test.ts`.
+vi.mock('../coding-engine-for-others.js', async (original) => ({
+  ...(await original<typeof import('../coding-engine-for-others.js')>()),
+  engineRunRefusal: () => undefined,
+}));
+
 class RecoveryAdapter extends GateTestAdapter {
   override readonly metadata: ProviderAdapterMetadata = {
     displayName: 'Recovery fixture',

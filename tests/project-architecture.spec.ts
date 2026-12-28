@@ -283,6 +283,29 @@ function addView(page: Page) {
   return page.getByRole('button', { name: 'Add view', exact: true });
 }
 
+function alphaView(page: Page, name: string) {
+  return page
+    .getByRole('tablist', { name: 'Alpha views' })
+    .getByRole('tab', { name, exact: true });
+}
+
+function viewPicker(page: Page) {
+  return page.getByRole('dialog', { name: 'Views in Alpha' });
+}
+
+/** The installed app whose view `PLANNING_BOARD_CATALOG` offers. */
+async function seedPlanningApp(page: Page) {
+  await page.route('**/api/plugins', (route) =>
+    route.fulfill({
+      json: {
+        plugins: [
+          { name: 'planning', displayName: 'Planning board', version: '1.0.0' },
+        ],
+      },
+    }),
+  );
+}
+
 /** Opens the Customize page from the sidebar and returns its item list. */
 async function openCustomize(page: Page) {
   await primaryNavigation(page)
@@ -353,9 +376,11 @@ test.describe('Project Sidebar', () => {
       }),
     );
     await page.goto('/projects/alpha/layouts/chat');
-    await expect(
-      page.getByRole('button', { name: 'Switch layout' }),
-    ).toBeVisible({ timeout: 10_000 });
+    await expect(alphaView(page, 'Chat')).toHaveAttribute(
+      'aria-selected',
+      'true',
+      { timeout: 10_000 },
+    );
 
     expect(
       await page.evaluate(() =>
@@ -367,9 +392,11 @@ test.describe('Project Sidebar', () => {
     ).toBe('');
   });
 
-  test('header shows a layout switcher on a layout view', async ({ page }) => {
-    // Override the seedRoutes catch-all `**/layouts` (→ []) so the switcher's
-    // project-layouts query resolves to the real list (last route wins).
+  test('a view keeps the other views of its project within reach', async ({
+    page,
+  }) => {
+    // Override the seedRoutes catch-all `**/layouts` (→ []) so the project's
+    // views resolve to the real list (last route wins).
     await page.route('**/api/projects/alpha/layouts', (r) =>
       r.fulfill({
         status: 200,
@@ -378,14 +405,15 @@ test.describe('Project Sidebar', () => {
       }),
     );
     await page.goto('/projects/alpha/layouts/chat');
-    // The breadcrumb's layout segment is now a switcher dropdown. Target it
-    // directly — a layout view renders two `banner` headers (app toolbar +
-    // workspace tab header), so a bare getByRole('banner') is ambiguous.
-    const switcher = page.getByRole('button', { name: 'Switch layout' });
-    await expect(switcher).toBeVisible({ timeout: 10_000 });
-    await switcher.click();
-    await expect(page.getByRole('menu')).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: /Chat/ })).toBeVisible();
+    await expect(alphaView(page, 'Chat')).toHaveAttribute(
+      'aria-selected',
+      'true',
+      { timeout: 10_000 },
+    );
+    await alphaView(page, 'Files').click();
+    await expect(page).toHaveURL(/\/projects\/alpha\/files$/);
+    await alphaView(page, 'Chat').click();
+    await expect(page).toHaveURL(/\/projects\/alpha\/layouts\/chat$/);
   });
 
   test('project overview adds views and Files offers panes', async ({
@@ -404,12 +432,12 @@ test.describe('Project Sidebar', () => {
     ).toBeVisible();
   });
 
-  test('browser Back dismisses the layout picker without leaving the project', async ({
+  test('browser Back dismisses the view picker without leaving the project', async ({
     page,
   }) => {
     await alphaProjectButton(page).click();
     await addView(page).click();
-    const dialog = page.getByRole('dialog', { name: 'Add layout' });
+    const dialog = viewPicker(page);
     await expect(dialog).toBeVisible();
     const projectUrl = page.url();
 
@@ -422,7 +450,7 @@ test.describe('Project Sidebar', () => {
     ).toBeVisible();
   });
 
-  test('layout picker does not invent a starter while the catalog loads', async ({
+  test('the view picker does not invent an app while the catalog loads', async ({
     page,
   }) => {
     let releaseCatalog!: () => void;
@@ -441,25 +469,28 @@ test.describe('Project Sidebar', () => {
     await alphaProjectButton(page).click();
     await addView(page).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Add layout' });
+    const dialog = viewPicker(page);
     try {
       await expect(
-        dialog.getByRole('status', { name: 'Loading more layouts' }),
+        dialog.getByRole('status', { name: 'Loading apps' }),
       ).toBeVisible();
-      await expect(dialog.getByRole('button', { name: /Coding/ })).toHaveCount(
-        0,
-      );
+      await expect(
+        dialog.getByRole('button', { name: 'Add', exact: true }),
+      ).toHaveCount(0);
     } finally {
       releaseCatalog();
     }
-    await expect(dialog.getByText('Nothing to add yet')).toBeVisible();
+    await expect(
+      dialog.getByText('None of your apps has a project view yet.'),
+    ).toBeVisible();
   });
 
-  test('failed layout catalog remains stable, bounded, and recoverable', async ({
+  test('a failed view catalog remains stable, bounded, and recoverable', async ({
     page,
   }) => {
     let catalogRequests = 0;
     let catalogAvailable = false;
+    await seedPlanningApp(page);
     await page.route('**/api/projects/layouts/available', (route) => {
       catalogRequests += 1;
       return catalogAvailable
@@ -480,16 +511,14 @@ test.describe('Project Sidebar', () => {
       if (width === 320) {
         await addView(page).click();
       }
-      const dialog = page.getByRole('dialog', { name: 'Add layout' });
-      await expect(
-        dialog.getByRole('button', { name: /Planning board/ }),
-      ).toHaveCount(0);
+      const dialog = viewPicker(page);
+      await expect(dialog.getByText('Planning board')).toHaveCount(0);
       await expect(dialog.getByRole('alert')).toContainText(
-        "Couldn't load layouts",
+        "Couldn't load your apps",
         { timeout: 10_000 },
       );
       await expect(
-        dialog.getByRole('button', { name: 'Retry now' }),
+        dialog.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
       const box = await dialog.boundingBox();
       expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -499,17 +528,13 @@ test.describe('Project Sidebar', () => {
       ).toBeLessThanOrEqual(width);
     }
 
-    const dialog = page.getByRole('dialog', { name: 'Add layout' });
+    const dialog = viewPicker(page);
     expect(catalogRequests).toBe(4);
     catalogAvailable = true;
-    await dialog.getByRole('button', { name: 'Retry now' }).click();
-    await expect(
-      dialog.getByRole('button', { name: /Planning board/ }),
-    ).toBeVisible({
-      timeout: 5_000,
-    });
+    await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(dialog.getByText('Planning board')).toBeVisible();
     await dialog
-      .getByRole('button', { name: 'Close layout picker', exact: true })
+      .getByRole('button', { name: 'Close views', exact: true })
       .click();
 
     const requestsAfterClose = catalogRequests;
@@ -524,6 +549,7 @@ test.describe('Project Sidebar', () => {
     page,
   }) => {
     let appliedLayoutBody: Record<string, unknown> | null = null;
+    await seedPlanningApp(page);
     await page.route('**/api/projects/layouts/available', (route) =>
       route.fulfill({
         status: 200,
@@ -555,17 +581,15 @@ test.describe('Project Sidebar', () => {
       page.getByRole('tablist', { name: 'Alpha views' }),
     ).toBeVisible();
     await addView(page).click();
-    await page
-      .getByRole('dialog', { name: 'Add layout' })
-      .getByRole('button', { name: /Planning board/ })
+    await expect(viewPicker(page)).toContainText('Planning board');
+    await viewPicker(page)
+      .getByRole('button', { name: 'Add', exact: true })
       .click();
 
     await expect
       .poll(() => appliedLayoutBody)
       .toMatchObject({ layoutId: 'plugin:planning-board' });
-    await expect(page.getByRole('dialog', { name: 'Add layout' })).toHaveCount(
-      0,
-    );
+    await expect(viewPicker(page)).toHaveCount(0);
   });
 });
 
@@ -579,7 +603,7 @@ test.describe('Project Navigation', () => {
     });
   });
 
-  test('clicking a layout chip navigates to that layout', async ({ page }) => {
+  test('choosing a view on the project page opens it', async ({ page }) => {
     // `seedRoutes` registers its catch-all `**/layouts` after the Alpha
     // layouts route, and the last-registered route wins, so the chip row
     // would be empty. Re-declare Alpha's route, then reload so Home's
@@ -594,14 +618,12 @@ test.describe('Project Navigation', () => {
     await page.reload();
     await alphaProjectButton(page).click();
     await expect(page).toHaveURL(/\/projects\/alpha$/);
-    await page
-      .getByRole('toolbar', { name: 'Alpha layouts' })
-      .getByRole('button', { name: 'Chat', exact: true })
-      .click();
+    await alphaView(page, 'Chat').click();
     await expect(page).toHaveURL(/\/projects\/alpha\/layouts\/chat$/);
-    await expect(
-      page.getByRole('button', { name: 'Switch layout' }),
-    ).toBeVisible();
+    await expect(alphaView(page, 'Chat')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   test('new project form renders', async ({ page }) => {

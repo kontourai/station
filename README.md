@@ -1,6 +1,6 @@
 # Station
 
-**Code from anywhere. On your own, or with your team.**
+**Your coding agents, within reach.**
 
 [![Docs](https://img.shields.io/badge/docs-kontourai.github.io-blue)](https://kontourai.github.io/station/)
 [![Site](https://img.shields.io/badge/site-station.kontourai.io-blue)](https://station.kontourai.io)

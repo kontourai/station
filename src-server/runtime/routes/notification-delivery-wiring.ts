@@ -54,6 +54,10 @@ export interface NotificationDeliveryWiringDeps {
     deviceLocality(deviceId: string): 'home-possession' | undefined;
     /** Owner standing, so an owner device reads as its own requests do. */
     deviceHasOwnerStanding?(deviceId: string): boolean;
+    /** RD-10: its calls named it another Station, so it reads as one. */
+    isNamedAsStation?(deviceId: string): boolean;
+    /** RD-2: a recorded principal that is the operator's. */
+    isOperatorOwnedPrincipalId?(principalId: string): boolean;
     /**
      * This Station's environment id, which every OS alert link carries so a
      * client connected elsewhere opens it here. Read per delivery: an
@@ -160,8 +164,11 @@ export function wireNotificationDelivery(
           device,
           deps.devicePairing.deviceLocality(device.id),
           deps.devicePairing.deviceHasOwnerStanding?.(device.id) === true,
+          deps.devicePairing.isNamedAsStation?.(device.id) === true,
         ).id,
       operatorPrincipalId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      isOperatorOwnedPrincipal: (principalId) =>
+        deps.devicePairing.isOperatorOwnedPrincipalId?.(principalId) === true,
       // Personal mode only (delivery is off in hosted mode), minted the way
       // the session-list route mints a device's authority.
       canPrincipalReadSession: (sessionId, principalId) =>

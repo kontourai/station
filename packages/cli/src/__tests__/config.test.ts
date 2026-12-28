@@ -20,7 +20,6 @@ import {
   vi,
 } from 'vitest';
 import type { ParsedCoreArgs } from '../commands/core-api.js';
-import { DEFAULT_SERVER_PORT } from '../commands/helpers.js';
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -47,6 +46,7 @@ const OFFLINE: ParsedCoreArgs = {
 };
 
 let tempHome: string;
+let defaultServerPort: number;
 let previousStationHome: string | undefined;
 let previousApiBase: string | undefined;
 let previousPort: string | undefined;
@@ -61,7 +61,7 @@ function markCurrentHome(): void {
   );
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   tempHome = mkdtempSync(join(tmpdir(), 'station-config-'));
   previousStationHome = process.env.STATION_HOME;
   previousApiBase = process.env.STATION_API_BASE;
@@ -76,6 +76,9 @@ beforeEach(() => {
     PROJECT_HOME: tempHome,
   }));
 
+  // Read the default from the same environment as the command under test.
+  defaultServerPort = (await import('../commands/helpers.js'))
+    .DEFAULT_SERVER_PORT;
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
   consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -128,7 +131,7 @@ describe('telemetry commands', () => {
       '--api-base=http://127.0.0.1:43129',
     ]);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (anonymous); This build has no Station usage destination, so nothing is sent to Kontour',
+      'Kontour: Daily report (daily); this build has no address at Kontour, so nothing is sent',
     );
     expect(consoleLog.mock.calls.flat().join(' ')).not.toContain(
       'waiting for your review',
@@ -149,12 +152,10 @@ describe('telemetry commands', () => {
     );
     const { runTelemetryCommand } = await import('../commands/telemetry.js');
     await runTelemetryCommand(['status', '--api-base=http://127.0.0.1:43129']);
-    expect(consoleLog).toHaveBeenCalledWith(
-      'Kontour: Anonymous usage counts (anonymous)',
-    );
+    expect(consoleLog).toHaveBeenCalledWith('Kontour: Daily report (daily)');
     expect(consoleLog).toHaveBeenCalledTimes(2);
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (anonymous); environment defaults cannot enable detailed sharing. Choose Detailed usage to help improve Station in Privacy & sharing to review and save your choice.',
+      'Additional destination: Daily report (daily); the environment cannot turn on Detailed. Choose it in Settings › Privacy & sharing.',
     );
   });
 
@@ -176,10 +177,10 @@ describe('telemetry commands', () => {
       'http://127.0.0.1:43129/api/usage-telemetry/status',
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      "Kontour: Don't share (off); Do Not Track is on, so nothing is shared",
+      'Kontour: Send nothing (off); Do Not Track is on, so nothing is sent',
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      'Additional destination: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing',
+      'Additional destination: Daily report (daily); Detailed waits for you to confirm it in Settings › Privacy & sharing, so only the daily report is sent',
     );
   });
   test.each(['operator', 'kontour', 'publisher:writer'] as const)(
@@ -219,7 +220,7 @@ describe('telemetry commands', () => {
       expect(consoleLog).toHaveBeenCalledWith(
         publisher === 'publisher:writer'
           ? "writer: Plugin usage counts (lite); Detailed plugin sharing is waiting for this publisher's confirmation"
-          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Anonymous usage counts (anonymous); Detailed sharing is waiting for your review in Privacy & sharing`,
+          : `${publisher === 'kontour' ? 'Kontour' : 'Additional destination'}: Daily report (daily); Detailed waits for you to confirm it in Settings › Privacy & sharing, so only the daily report is sent`,
       );
     },
   );
@@ -284,7 +285,7 @@ describe('configSet', () => {
     )!;
     const requestInit = request!;
     expect(requestUrl).toBe(
-      `http://127.0.0.1:${DEFAULT_SERVER_PORT}/config/app/log-level`,
+      `http://127.0.0.1:${defaultServerPort}/config/app/log-level`,
     );
     expect(requestInit).toMatchObject({
       method: 'PUT',
@@ -367,7 +368,7 @@ describe('configSet', () => {
       code: 'approval-full-access-not-granted',
       status: 403,
     });
-    const WHERE = `http://127.0.0.1:${DEFAULT_SERVER_PORT} (default)`;
+    const WHERE = `http://127.0.0.1:${defaultServerPort} (default)`;
     const printed = explainFullAccessRefusal(error, getResolvedApiBase());
     expect(printed).toBe(`Full access was not applied.
 Refused by the Station at ${WHERE}.
@@ -931,7 +932,7 @@ describe('configGet', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      `http://127.0.0.1:${DEFAULT_SERVER_PORT}/config/app`,
+      `http://127.0.0.1:${defaultServerPort}/config/app`,
       { headers: { 'X-Station-Client-Protocol': '4' } },
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -948,14 +949,17 @@ describe('configGet', () => {
     fetchMock.mockResolvedValueOnce(
       jsonResponse({
         success: true,
-        data: { defaultMaxTurns: 40, checkoutStaleAfterDays: 9 },
+        data: {
+          terminalHistoryMaxAgeDays: 40,
+          terminalHistoryMaxTerminalMiB: 9,
+        },
         provenance: {
-          defaultMaxTurns: {
+          terminalHistoryMaxAgeDays: {
             source: 'managed',
             locked: true,
             organization: 'Acme',
           },
-          checkoutStaleAfterDays: {
+          terminalHistoryMaxTerminalMiB: {
             source: 'managed',
             locked: false,
             organization: 'Acme',
@@ -964,7 +968,7 @@ describe('configGet', () => {
       }),
     );
     const { configGet } = await import('../commands/config.js');
-    await configGet('defaultMaxTurns', NONE);
+    await configGet('terminalHistoryMaxAgeDays', NONE);
     expect(consoleLog).toHaveBeenCalledWith('40');
     expect(consoleError).toHaveBeenCalledWith(
       '  (managed by Acme; it cannot be changed here)',

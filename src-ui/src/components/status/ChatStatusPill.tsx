@@ -169,6 +169,7 @@ export function ChatStatusPill({
     const was = previousKind.current;
     previousKind.current = status?.kind;
     if (
+      status?.kind === 'stopping' ||
       status?.kind === 'approval' ||
       status?.kind === 'answer' ||
       status?.kind === 'blocked'
@@ -186,16 +187,17 @@ export function ChatStatusPill({
     );
   }, [status?.kind]);
 
-  const shown: ChatStatus | undefined = celebrating
-    ? {
-        kind: 'resumed',
-        tone: 'active',
-        glyph: 'done',
-        label: 'Resumed',
-        details: [],
-        action: undefined,
-      }
-    : status;
+  const shown: ChatStatus | undefined =
+    celebrating && status?.kind !== 'stopping'
+      ? {
+          kind: 'resumed',
+          tone: 'active',
+          glyph: 'done',
+          label: 'Resumed',
+          details: [],
+          action: undefined,
+        }
+      : status;
 
   // Presence: the last status stays on screen for the float-out, then goes.
   const lastShown = useRef<ChatStatus | undefined>(undefined);
@@ -330,7 +332,7 @@ export function ChatStatusPill({
       className="chat-status-pill__body"
       // Re-keyed per state: the morph animation replays on a change of kind,
       // never on a label or clock update within one.
-      key={current.kind}
+      key={current.kind === 'stopping' ? 'working' : current.kind}
     >
       <LiveStatusGlyph kind={current.glyph} />
       <span className="chat-status-pill__label">

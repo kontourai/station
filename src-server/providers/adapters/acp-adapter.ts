@@ -4270,15 +4270,20 @@ export class AcpAdapter implements ProviderAdapterShape {
       argumentHint?: string;
       passthrough: boolean;
       route: EngineCommandRoute;
+      connectionIds: string[];
     }>
   > {
     const commands = new Map<
       string,
       AcpSlashCommand & { route: EngineCommandRoute }
     >();
+    const listedBy = new Map<string, Set<string>>();
+    const lists = (name: string, connectionId: string) =>
+      listedBy.set(name, (listedBy.get(name) ?? new Set()).add(connectionId));
     for (const record of this.sessions.values()) {
       const handshake = record.process.initResult;
       for (const command of record.slashCommands ?? []) {
+        lists(command.name, record.connectionId);
         commands.set(command.name, {
           ...command,
           route: resolveAcpCommandRoute(handshake, {
@@ -4288,6 +4293,7 @@ export class AcpAdapter implements ProviderAdapterShape {
         });
       }
       for (const command of acpDeclaredCommands(handshake)) {
+        lists(command.name, record.connectionId);
         if (!commands.has(command.name)) commands.set(command.name, command);
       }
     }
@@ -4297,6 +4303,7 @@ export class AcpAdapter implements ProviderAdapterShape {
       argumentHint: command.argumentHint,
       passthrough: true,
       route: command.route,
+      connectionIds: [...(listedBy.get(command.name) ?? [])],
     }));
   }
 

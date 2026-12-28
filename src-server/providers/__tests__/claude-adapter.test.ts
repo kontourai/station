@@ -1425,7 +1425,10 @@ describe('ClaudeAdapter', () => {
     });
     const promptQueue = mockQuery.mock.calls[0][0].prompt;
     const iterator = promptQueue[Symbol.asyncIterator]();
-    await iterator.next();
+    // A turn's text reaches Claude unchanged (a filled-in command, too).
+    expect((await iterator.next()).value).toMatchObject({
+      message: { role: 'user', content: 'initial' },
+    });
     await events.next();
     await events.next();
     await events.next();

@@ -126,16 +126,41 @@ describe('typing a command skill', () => {
     });
 
     await expect(run('/release-check')).resolves.toBe(true);
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content: '/release-check needs a value for {{ticket}} — nothing was sent',
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/release-check',
+        text: 'Nothing was sent. /release-check needs: a value for “ticket”.',
+        attempt: 1,
+      },
     });
+    expect(mocks.addEphemeralMessage).not.toHaveBeenCalled();
     expect(mocks.runSkill).not.toHaveBeenCalled();
     // It did not run: the line stays in the composer to be completed (#5491).
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {
       input: '',
     });
+  });
+
+  test('says what is missing in the words its author gave it, once however often it is sent', async () => {
+    seedSkills([{ name: 'review', command: { enabled: true, global: true } }]);
+    mocks.readSkillDetail.mockResolvedValue({
+      name: 'review',
+      body: 'Review {{what}} for {{who}}',
+      variables: [{ name: 'what', description: 'The file.' }, { name: 'who' }],
+    });
+    const text =
+      'Nothing was sent. /review needs: The file, a value for “who”.';
+    await run('/review');
+    expect(mocks.updateChat).toHaveBeenLastCalledWith('session-1', {
+      commandNotice: { line: '/review', text, attempt: 1 },
+    });
+    mocks.chatState.commandNotice = { line: '/review', text, attempt: 1 };
+    await run('/review');
+    mocks.chatState.commandNotice = undefined;
+    expect(mocks.updateChat).toHaveBeenLastCalledWith('session-1', {
+      commandNotice: { line: '/review', text, attempt: 2 },
+    });
+    expect(mocks.addEphemeralMessage).not.toHaveBeenCalled();
   });
 
   // args parse shell-style — quotes group into one value.
@@ -195,11 +220,12 @@ describe('typing a command skill', () => {
 
     await expect(run('/release-check "unclosed')).resolves.toBe(true);
     expect(mocks.readSkillDetail).not.toHaveBeenCalled();
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content:
-        'Could not read /release-check "unclosed: unterminated double quote (") — it never closes',
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/release-check "unclosed',
+        text: 'Nothing was sent. A quote (") is opened and never closed.',
+        attempt: 1,
+      },
     });
     // It did not run: the line stays in the composer to correct (#5491).
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {
@@ -218,11 +244,12 @@ describe('typing a command skill', () => {
     });
 
     await expect(run('/release-check a b')).resolves.toBe(true);
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content:
-        "/release-check: no variable left for 'b' — this command takes 1 value — nothing was sent",
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/release-check a b',
+        text: 'Nothing was sent. /release-check takes 1 value, so there is no place for “b”.',
+        attempt: 1,
+      },
     });
     expect(mocks.runSkill).not.toHaveBeenCalled();
     // It did not run: the line stays in the composer to correct (#5491).

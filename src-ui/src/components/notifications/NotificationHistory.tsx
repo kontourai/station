@@ -5,8 +5,7 @@ import {
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { type RefObject, useEffect, useRef } from 'react';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { toastStore } from '../../contexts/ToastContext';
 import {
@@ -15,10 +14,10 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { AttentionCard } from '../attention/AttentionCard';
 import { PluginProposalAttentionActions } from '../attention/PluginProposalAttentionActions';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
@@ -83,6 +82,8 @@ interface NotificationHistoryProps {
   onViewAll: () => void;
   /** The person has more than one Station, so a row names its own. */
   severalStations?: boolean;
+  /** The bell: focus returns to it, and a press on it is its own toggle. */
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 /** What draws one row below the cards: a restart for all its chats, or a chat. */
@@ -100,6 +101,7 @@ export default function NotificationHistory({
   onClose,
   onViewAll,
   severalStations,
+  anchorRef,
 }: NotificationHistoryProps) {
   const inbox = useAttentionInbox();
   if (!isOpen) return null;
@@ -113,6 +115,7 @@ export default function NotificationHistory({
       onClose={onClose}
       onViewAll={onViewAll}
       severalStations={severalStations}
+      anchorRef={anchorRef}
     />
   );
 }
@@ -122,6 +125,7 @@ function NotificationHistoryPanel({
   onClose,
   onViewAll,
   severalStations = false,
+  anchorRef,
 }: Omit<NotificationHistoryProps, 'isOpen'> & {
   inbox: AttentionInboxController;
 }) {
@@ -150,9 +154,6 @@ function NotificationHistoryPanel({
     projects.map(({ slug, name }) => [slug, name || slug]),
   );
   const unsent = useUnsentHere();
-
-  useClickOutside(!sheet, dropdownRef, onClose);
-  useMenuFocus(!sheet, onClose, dropdownRef, { retainFocus: isDialogTarget });
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
   const lists = inboxLists(
@@ -568,40 +569,28 @@ function NotificationHistoryPanel({
       </ResponsiveDialogSurface>
     );
   }
-  return createPortal(
-    <div ref={dropdownRef} className="notification-history" tabIndex={-1}>
+  // Positioned by its stylesheet, under the toolbar at the window's edge. A
+  // named group, not a dialog: it is a non-modal popover over the page.
+  return (
+    <AnchoredMenu
+      role="group"
+      aria-labelledby="notification-history-title"
+      className="notification-history"
+      panelRef={dropdownRef}
+      anchorRef={anchorRef}
+      layer="--layer-dialog"
+      onClose={onClose}
+      retainFocus={isDialogTarget}
+    >
       {content}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 
+/** A dialog the tray opened (a row's details) sits outside it and keeps it open. */
 function isDialogTarget(target: Node): boolean {
   return (
     target instanceof Element &&
     target.closest('.responsive-surface-overlay') !== null
   );
-}
-
-function useClickOutside(
-  isOpen: boolean,
-  dropdownRef: RefObject<HTMLDivElement | null>,
-  onClose: () => void,
-) {
-  // A lazy reveal can paint before passive effects run. Arm dismissal
-  // before that paint so the first outside press is handled.
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        event.target instanceof Node &&
-        !dropdownRef.current.contains(event.target) &&
-        !isDialogTarget(event.target)
-      )
-        onClose();
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, onClose, dropdownRef]);
 }

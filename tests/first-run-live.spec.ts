@@ -792,7 +792,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
       .getByRole('menuitem', { name: 'Back to chat', exact: true })
       .click();
 
-    await expect(page.getByText(REPLY, { exact: true })).toBeVisible();
+    await expect(chatDock.getByText(REPLY, { exact: true })).toBeVisible();
     expect(chatRequests).toHaveLength(1);
 
     expect(

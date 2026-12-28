@@ -12,7 +12,7 @@ import {
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ArchiveGlyph, BrainGlyph } from '../../components/icons/Glyph';
@@ -25,9 +25,17 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../../components/state/AttachedNotice';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import './KnowledgeStoreSection.css';
 import { KnowledgeSnapshot } from './KnowledgeSnapshot';
 import { MemoryReview } from './MemoryReview';
@@ -42,10 +50,12 @@ const CONVERSATION_ADAPTER_ID = 'conversation-store';
 function ConnectPersonalSource({
   authority,
   folder = false,
+  onStart,
   onClose,
 }: {
   authority?: ApiRequestScope;
   folder?: boolean;
+  onStart?: () => void;
   onClose: () => void;
 }) {
   const createRoot = useCreateKnowledgeRootMutation(authority);
@@ -59,6 +69,49 @@ function ConnectPersonalSource({
     validateRoot.variables?.storeRoot === path ? validateRoot.data : undefined;
   const identity = folder ? validation?.folderIdentity : undefined;
   const checked = validation?.ok === true && (!folder || !!identity);
+  // Every check and connect is an answer to the person who pressed.
+  const attempt = 1;
+  const notice: AttachedNoticeMessage | null = createRoot.isError
+    ? {
+        tone: 'warning',
+        text: folder
+          ? 'The folder wasn’t connected.'
+          : 'The vault wasn’t connected.',
+        detail: userFacingErrorMessage(createRoot.error),
+        attempt,
+      }
+    : validateRoot.isError
+      ? {
+          tone: 'warning',
+          text: 'Couldn’t check the folder.',
+          detail: userFacingErrorMessage(validateRoot.error),
+          action: {
+            label: 'Retry',
+            onClick: () => validateRoot.mutate(target),
+            pending: validateRoot.isPending,
+          },
+          attempt,
+        }
+      : validation?.ok === false
+        ? {
+            tone: 'warning',
+            text: validation.reason ?? 'This folder can’t be used.',
+            attempt,
+          }
+        : checked
+          ? { tone: 'success', text: 'Folder found. Ready to connect.' }
+          : validation?.ok
+            ? {
+                tone: 'warning',
+                text: 'Update Station to verify this folder.',
+                attempt,
+              }
+            : null;
+  // A good check replaces its own button, so the next step takes the focus.
+  const connect = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (checked) connect.current?.focus();
+  }, [checked]);
   return (
     <div className="knowledge-store-section__connect content-stack">
       <PageRow
@@ -92,11 +145,13 @@ function ConnectPersonalSource({
         placeholder={folder ? '/path/to/notes' : '/path/to/vault'}
         className="editor-input"
       />
-      <p id={hintId} className="settings__field-hint">
-        {folder
-          ? 'You and your personal agents can read Markdown and text files here, including future edits.'
-          : 'Choose a nonempty vault on this Station. Only compatible records appear in search.'}
-      </p>
+      <AttachedNotice notice={notice}>
+        <p id={hintId} className="settings__field-hint">
+          {folder
+            ? 'You and your personal agents can read Markdown and text files here, including future edits.'
+            : 'Choose a nonempty vault on this Station. Only compatible records appear in search.'}
+        </p>
+      </AttachedNotice>
       <ActionRow
         overflowLabel="More connection actions"
         secondary={
@@ -109,19 +164,22 @@ function ConnectPersonalSource({
                 validateRoot.mutate(target);
               }}
             >
-              {folder ? 'Check folder' : 'Validate'}
+              Check folder
             </Button>
           )
         }
         primary={
           <Button
+            ref={connect}
             variant="primary"
             disabled={!checked}
             pending={createRoot.isPending}
             onClick={() => {
               const input = { scope: { kind: 'personal' as const }, ...target };
-              if (!folder) createRoot.mutate(input);
-              else if (identity)
+              if (!folder) {
+                onStart?.();
+                createRoot.mutate(input);
+              } else if (identity)
                 createRoot.mutate(
                   { ...input, expectedFolderIdentity: identity },
                   { onSuccess: onClose, onError: () => validateRoot.reset() },
@@ -133,40 +191,6 @@ function ConnectPersonalSource({
         }
       />
       {folder && !path && <KnowledgeSnapshot />}
-      {validation?.ok && !checked && (
-        <ErrorState
-          variant="compact"
-          title="Update Station to verify this folder."
-        />
-      )}
-      {validation?.ok === false && (
-        <ErrorState
-          variant="compact"
-          title={folder ? 'Check the folder' : 'Vault validation failed'}
-          description={validation.reason}
-        />
-      )}
-      {validateRoot.isError && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t check the folder"
-          description={userFacingErrorMessage(validateRoot.error)}
-          action={
-            <Button onClick={() => validateRoot.mutate(target)}>Retry</Button>
-          }
-        />
-      )}
-      {createRoot.isError && (
-        <ErrorState
-          variant="compact"
-          title={
-            folder
-              ? 'Couldn’t connect the folder'
-              : "Couldn't connect that vault"
-          }
-          description={userFacingErrorMessage(createRoot.error)}
-        />
-      )}
     </div>
   );
 }
@@ -189,6 +213,11 @@ function PersonalFolders({
   const manage =
     !checking && !capabilities.isError && capabilities.data?.canManageSources;
   const canConnect = manage && capabilities.data?.canCheckHostPaths;
+  const connectButton = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => connectButton.current?.focus());
+  };
   if (capabilities.isError)
     return (
       <ErrorState
@@ -201,7 +230,9 @@ function PersonalFolders({
     );
   if (capabilities.isPending)
     return <SkeletonBlock count={1} label="Checking folder access" />;
-  if (!canConnect && !folders.length) return null;
+  // An open form stays while the permission is checked again, also for the
+  // first folder.
+  if (!canConnect && !folders.length && !(checking && open)) return null;
   return (
     <div className="content-stack">
       <PageRow
@@ -214,15 +245,17 @@ function PersonalFolders({
         }
         control={
           canConnect &&
-          !open && <Button onClick={() => setOpen(true)}>Connect folder</Button>
+          !open && (
+            <Button ref={connectButton} onClick={() => setOpen(true)}>
+              Connect folder
+            </Button>
+          )
         }
       />
-      {canConnect && open && (
-        <ConnectPersonalSource
-          authority={authority}
-          folder
-          onClose={() => setOpen(false)}
-        />
+      {/* Connecting refreshes the permission too. Unmounting the form for that
+          moment would lose its result and bring it back empty. */}
+      {(canConnect || checking) && open && (
+        <ConnectPersonalSource authority={authority} folder onClose={close} />
       )}
       {folders.map((root) => (
         <MarkdownFolderRow
@@ -286,6 +319,9 @@ export function KnowledgeStoreSection({
   const adaptersQuery = useKnowledgeAdaptersQuery(query);
   const createRoot = useCreateKnowledgeRootMutation(authority);
   const [connectingVault, setConnectingVault] = useState(false);
+  const [tries, setTries] = useState(0);
+  const store = useRef<HTMLDivElement>(null);
+  const vaultButton = useRef<HTMLButtonElement>(null);
   const ordinary = (rootsQuery.data ?? []).filter(
     (root) =>
       root.scope.kind === 'personal' &&
@@ -295,6 +331,14 @@ export function KnowledgeStoreSection({
   const personalRoot = ordinary.find(
     (root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
   );
+  // The controls that made the store are gone once it exists.
+  const startedStore = useRef(false);
+  const personalRootId = personalRoot?.id;
+  useEffect(() => {
+    if (!personalRootId || !startedStore.current) return;
+    startedStore.current = false;
+    if (document.activeElement === document.body) store.current?.focus();
+  }, [personalRootId]);
   const folders = ordinary.filter(
     (root): root is KnowledgeStoreRoot =>
       root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
@@ -332,6 +376,7 @@ export function KnowledgeStoreSection({
       <MemoryReview />
       <div
         {...settingsRow('personal-knowledge-store')}
+        ref={store}
         className="content-stack"
         tabIndex={-1}
       >
@@ -353,6 +398,7 @@ export function KnowledgeStoreSection({
               <>
                 <Empty
                   variant="prominent"
+                  className="knowledge-store-section__setup"
                   icon={
                     <span
                       className="knowledge-store-section__icon"
@@ -366,40 +412,63 @@ export function KnowledgeStoreSection({
                       ? 'Save personal notes'
                       : 'Personal knowledge is off'
                   }
-                  description="Optional. Nothing is imported automatically."
+                  description="Notes your agents can look up in any Project."
                   action={
-                    <Button
-                      variant="primary"
-                      disabled={createRoot.isPending}
-                      onClick={() =>
-                        createRoot.mutate({
-                          scope: { kind: 'personal' },
-                          adapterId: PERSONAL_DEFAULT_ADAPTER_ID,
-                        })
-                      }
-                    >
-                      {createRoot.isPending
-                        ? 'Creating…'
-                        : 'Create recommended store'}
-                    </Button>
+                    <div className="content-stack knowledge-store-section__create">
+                      <Button
+                        variant="primary"
+                        disabled={createRoot.isPending}
+                        onClick={() => {
+                          startedStore.current = true;
+                          setTries((count) =>
+                            createRoot.isError ? count + 1 : 1,
+                          );
+                          createRoot.mutate({
+                            scope: { kind: 'personal' },
+                            adapterId: PERSONAL_DEFAULT_ADAPTER_ID,
+                          });
+                        }}
+                      >
+                        {createRoot.isPending
+                          ? 'Creating…'
+                          : 'Create recommended store'}
+                      </Button>
+                      <AttachedNotice
+                        notice={
+                          createRoot.isError
+                            ? {
+                                tone: 'warning',
+                                text: describeFailedAction(
+                                  'Your knowledge store wasn’t created.',
+                                  describeStationFailure(createRoot.error),
+                                ),
+                                attempt: tries,
+                              }
+                            : null
+                        }
+                      >
+                        <p className="settings__field-hint">
+                          Nothing is added until you choose it.
+                        </p>
+                      </AttachedNotice>
+                    </div>
                   }
                 />
-                {createRoot.isError && (
-                  <ErrorState
-                    className="knowledge-store-section__create-error"
-                    variant="default"
-                    title="Couldn't create your knowledge store"
-                    description={userFacingErrorMessage(createRoot.error)}
-                  />
-                )}
                 {connectingVault ? (
                   <ConnectPersonalSource
                     key={scopeKey}
                     authority={authority}
-                    onClose={() => setConnectingVault(false)}
+                    onStart={() => {
+                      startedStore.current = true;
+                    }}
+                    onClose={() => {
+                      setConnectingVault(false);
+                      requestAnimationFrame(() => vaultButton.current?.focus());
+                    }}
                   />
                 ) : (
                   <Button
+                    ref={vaultButton}
                     variant="ghost"
                     tone="link"
                     onClick={() => setConnectingVault(true)}
@@ -413,8 +482,8 @@ export function KnowledgeStoreSection({
             ) : (
               <div className="knowledge-store-section__card">
                 <div className="knowledge-store-section__status">
-                  Personal knowledge is on. Agents with access can look up saved
-                  records.
+                  Personal knowledge is on. Agents with access can look up your
+                  notes.
                 </div>
                 <KnowledgeSourceSearch root={personalRoot} />
                 <details className="knowledge-store-section__details">

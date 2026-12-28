@@ -558,6 +558,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // see that seam; under the ordinary four-worker corpus two of its cases
   // timed out at canonical phase load.
   'packages/shared/src/__tests__/plugin-build.test.ts',
+  // The plugin builders launch npm and its children through the build API.
+  'packages/shared/src/__tests__/plugin-dependency-install.test.ts',
+  'src-server/routes/plugins/__tests__/plugin-bundles-npm.test.ts',
   // Builds the docs bundle with esbuild and invokes the verified stdio child
   // through the Claude SDK server's MCP interface.
   'src-server/tools/__tests__/station-docs-bundle.test.ts',
@@ -588,6 +591,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/interactive-workspace-driver-artifact.test.ts',
   // Real runtime identity probes and SQLite workers for source-absent recovery.
   'src-server/services/orchestration/__tests__/home-reference-recovery.test.ts',
+  // Sets a real Windows access rule on a temporary picture folder.
+  'src-server/services/orchestration/__tests__/host-image-capture.windows.test.ts',
   // Owns a real loopback listener and fsync-backed source records; no child process.
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
   // Runs real `git init` and `git config` children to give the scanned folder a
@@ -726,6 +731,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and waits for its exit before reclaiming the exact on-disk record. This is
   // a real child ownership boundary, so it belongs in the two-worker pool.
   'packages/cli/src/__tests__/profile.test.ts',
+  // Ends a real first use of the saved Stations after each of its file changes.
+  'packages/cli/src/__tests__/profile-store-cut-off.test.ts',
   'packages/cli/src/__tests__/service.integration.test.ts',
   // #2917: proves the reinstall remedy's shell escaping by handing the
   // rendered command to a REAL `sh -c` for word-splitting — simulating the
@@ -1019,6 +1026,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the nightly's shard admission and merge steps under bash against
   // disposable Git repositories and shard artifacts.
   'scripts/__tests__/gallery-shards.test.ts',
+  // Runs the iOS verdict and runner checks in bounded Bash children with
+  // local job data and a stand-in for the GitHub CLI.
+  'scripts/__tests__/ci-workflow-contract.test.ts',
   // Starts the script once to read a missing part.
   'scripts/__tests__/browser-specs-by-hand.test.ts',
   // Starts the wrapper and a stand-in runner, once through a bash pipe.
@@ -1182,6 +1192,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/device-code-login.process.test.ts',
   // Starts each of Station's own sign-ins as one short-lived Node child.
   'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
+  // Runs a short-lived Node stand-in for each Tailscale invocation.
+  'src-server/services/connections/__tests__/tailscale-login.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
@@ -1956,6 +1968,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #3043: owns Chromium to measure the shared inbox row's height before
   // and during hover, and its action targets at desktop and phone viewports.
   'src-ui/src/components/inbox-row/__tests__/InboxRow.geometry.test.tsx',
+  // Owns Chromium to measure that the @ list of a room moves no message.
+  'src-ui/src/components/room/__tests__/RoomMentionPicker.geometry.test.tsx',
   // Owns Chromium to measure an agent's and a project's glyph icon font size
   // against the real BrandIcon cascade at two icon sizes.
   'src-ui/src/components/icons/__tests__/BrandIcon.glyph.geometry.test.tsx',
@@ -2408,8 +2422,8 @@ const BRACE_UNSAFE = /[*?[\]{}(),!+@\\]|\.\./;
 
 /**
  * The same exact files as fewer patterns: the files of one directory become
- * one brace alternation of their literal names, `dir/{a.test.ts,b.test.ts}`,
- * which matches those files and nothing else. A name holding a glob
+ * one brace alternation of their literal names, `dir/{a,b}.test.ts`, which
+ * matches those files and nothing else. A name holding a glob
  * metacharacter, or `..` (a range inside braces), stays a pattern of its own. Order is deterministic.
  */
 export function compactExactPaths(paths) {
@@ -2422,17 +2436,18 @@ export function compactExactPaths(paths) {
       literal.push(path);
       continue;
     }
-    const directory = path.slice(0, slash);
-    const names = byDirectory.get(directory) ?? [];
-    names.push(name);
-    byDirectory.set(directory, names);
+    // Said once for all of them: `.test.ts` or `.test.tsx`.
+    const ending = /\.test\.[a-z]+$/.exec(name)?.[0] ?? '';
+    const key = `${path.slice(0, slash)}/\0${ending}`;
+    const names = byDirectory.get(key) ?? [];
+    names.push(ending ? name.slice(0, -ending.length) : name);
+    byDirectory.set(key, names);
   }
   const compact = [];
-  for (const [directory, names] of byDirectory) {
+  for (const [key, names] of byDirectory) {
+    const [directory, ending] = key.split('\0');
     compact.push(
-      names.length === 1
-        ? `${directory}/${names[0]}`
-        : `${directory}/{${names.join(',')}}`,
+      `${directory}${names.length === 1 ? names[0] : `{${names.join(',')}}`}${ending}`,
     );
   }
   return [...compact, ...literal];

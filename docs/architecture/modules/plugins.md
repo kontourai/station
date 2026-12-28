@@ -281,8 +281,10 @@ for consent and extraction limits and the route/component evidence owners.
 
 [The lifecycle check](../../../src-server/routes/plugins/plugin-operator-authority.ts)
 is the one rule for every verb that changes Station plugin code or its
-configuration: the operator in person or one of their own devices, never an
-agent. It is built on `isOperatorInPersonNotAgent` and reads only the principal
+configuration. Only the operator may do so, never an agent. On a personal
+Station, an operator's paired device needs both `orchestration:operate` and
+`terminal:operate` to act as the owner. The check uses
+`isOperatorInPersonNotAgent` and reads only the principal
 the auth boundary bound to the request.
 
 **Intent and Interface.** `stationPluginOperatorOnly(what)` is route middleware;

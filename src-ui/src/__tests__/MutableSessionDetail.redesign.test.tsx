@@ -310,7 +310,7 @@ describe('composer', () => {
       screen
         .getByRole('textbox', { name: 'Message' })
         .getAttribute('placeholder'),
-    ).toContain('Type a message');
+    ).toContain('Write a message');
   });
 });
 

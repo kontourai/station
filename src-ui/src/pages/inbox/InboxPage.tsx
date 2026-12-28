@@ -129,6 +129,7 @@ export function InboxPage({
         />
       </div>
     );
+  if (inbox.member) return <MemberInbox />;
   return (
     <Inbox
       // Another Station, or another person on it, starts with an empty page.
@@ -137,6 +138,33 @@ export function InboxPage({
       authority={authority}
       onNavigate={onNavigate}
     />
+  );
+}
+
+/**
+ * RD-7: a Project member's Inbox is what is for them. Requests and the
+ * Station's activity go to its owner, so the page says so rather than showing
+ * lists it cannot read.
+ */
+function MemberInbox() {
+  return (
+    <div className="inbox-page" data-columns="1">
+      <div className="inbox-page__column">
+        <p className="inbox-page__member-note">
+          Requests and Station activity go to this Station's owner. Mentions of
+          you in your Projects are here.
+        </p>
+        <ForYou
+          empty={
+            <Empty
+              variant="prominent"
+              label="No mentions yet"
+              description="When someone mentions you in one of your Projects, it shows here."
+            />
+          }
+        />
+      </div>
+    </div>
   );
 }
 

@@ -1,11 +1,13 @@
 import type { FlowConsoleGateProjection } from '@kontourai/flow';
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
+  type AccessTokensWaitingAttentionItem,
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
   AUTOMATIONS_NOT_RUNNING,
   type AutomationStoppedAttentionItem,
+  type AutomationsHeldAttentionItem,
   canMarkAttentionItemDone,
   type DevicePairingAttentionItem,
   type FollowUpDueAttentionItem,
@@ -15,6 +17,7 @@ import {
   isEngineRequest,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  type LoginOwnerAttentionItem,
   type NoticeAttentionItem,
   needsYou,
   type PluginLifecycleProposalAttentionItem,
@@ -47,9 +50,11 @@ import {
   publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type { PersonalAccessToken } from '@kontourai/station-contracts/personal-tokens';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   INTERRUPTION_SENTENCES,
   type InterruptedWork,
@@ -94,6 +99,7 @@ import {
   type StoppedFlowRun,
   stoppedFlowRunAttention,
 } from '../flow/stopped-flow-runs.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
 import { resolveNotificationOpenHref } from '../notifications/notification-deep-link.js';
 import type { NotificationService } from '../notifications/notification-service.js';
 import { CHAT_COMMANDS_PATH } from '../orchestration/chat-command-access.js';
@@ -139,6 +145,8 @@ import {
 import type { ProposedChangeService } from './proposed-change-service.js';
 import type { DueFollowUp } from './work-follow-up.js';
 
+/** The Station page's People section, where tokens are kept or revoked. */
+const PEOPLE_PATH = '/station/people';
 const logger = createLogger({ name: 'attention-projection' });
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
@@ -310,6 +318,19 @@ function taskQuestionItem({
     openHref: `/tasks/${encodeURIComponent(task.id)}?taskView=plan&taskQuestion=${encodeURIComponent(target)}`,
   };
 }
+type PairingDecisionFor = (request: {
+  kind: 'device' | 'delegation';
+  scope: string;
+  requireAccountBinding?: boolean;
+  pairingRequest?: DevicePairingRequest;
+}) => {
+  approve: boolean;
+  deny: boolean;
+  numberEntry?: 'here' | 'passkey-page';
+  mayShareLoad?: true;
+  deviceOwner?: DevicePairingRequest['deviceOwner'];
+  ownerHostLogin?: true;
+};
 
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
@@ -421,13 +442,22 @@ export class AttentionProjectionService {
    * about this requirement and not about this process's uptime.
    */
   private setupRequirementFirstObserved?: { identity: string; at: string };
+  private heldAutomationsFirstObserved?: { identity: string; at: string };
+  private readonly openLoginsFirstObserved = new Map<string, string>();
+  private accessTokensFirstObserved?: { identity: string; at: string };
 
   constructor(
     private readonly notificationService: Pick<NotificationService, 'list'>,
     private readonly orchestrationService: Pick<
       OrchestrationService,
       'listSessionReadModel' | 'readSessionFlowRun' | 'readSession'
-    >,
+    > &
+      Partial<
+        Pick<
+          OrchestrationService,
+          'canUserReadSession' | 'sessionHasNamedOwner'
+        >
+      >,
     private readonly flowRunService: Pick<FlowRunService, 'getRunConsole'> &
       Partial<Pick<FlowRunService, 'decisionCount'>>,
     /**
@@ -542,6 +572,13 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /** Every automation, as its list reads it. Absent (hosted): none. */
+      automations?: () => Promise<readonly SchedulerJob[]>;
+      /** Access tokens that wait for the owner. Absent (hosted): none. */
+      accessTokensWaiting?: () => readonly PersonalAccessToken[];
+      /** Tailscale logins nobody has answered for. Absent (hosted): none. */
+      openLogins?: () => readonly string[];
+      ownLogin?: () => string | undefined;
       /**
        * Flow runs that are out of attempts, over the live project inventory
        * the composition root owns. Every Project's: {@link
@@ -636,16 +673,7 @@ export class AttentionProjectionService {
        * delegation is not a host-issued browser's to decide). Absent reads as
        * the coarse answer above for both.
        */
-      pairingDecisionFor?: (request: {
-        kind: 'device' | 'delegation';
-        scope: string;
-        requireAccountBinding?: boolean;
-      }) => {
-        approve: boolean;
-        deny: boolean;
-        numberEntry?: 'here' | 'passkey-page';
-        mayShareLoad?: true;
-      };
+      pairingDecisionFor?: PairingDecisionFor;
       /**
        * The slugs of the Projects the caller may read, asked at the HTTP seam
        * and only when an item needs it. Absent means unknown, which projects
@@ -733,12 +761,33 @@ export class AttentionProjectionService {
       // otherwise a bravo notification would survive simply because its
       // session was filtered before this projection built its lookup map.
       .filter((notification) => {
-        if (readAuthority.mode !== 'hosted') return true;
         const metadata = notification.metadata ?? {};
         const sessionId =
           stringValue(metadata.sessionId) ??
           stringValue(metadata.conversationId) ??
           stringValue(metadata.threadId);
+        if (readAuthority.mode !== 'hosted') {
+          // RD-7, personal: a row about a chat is for whoever may read that
+          // chat (the reader's listed Sessions, else the Session read rule);
+          // a row whose chat Station knows no owner of is the owner's alone.
+          if (sessionId && sessionsById.has(sessionId)) return true;
+          try {
+            const known =
+              sessionId !== undefined &&
+              this.orchestrationService.sessionHasNamedOwner?.(sessionId) ===
+                true;
+            if (!sessionId || !known)
+              return isOperatorOwner(readAuthority.userId);
+            return (
+              this.orchestrationService.canUserReadSession?.(
+                sessionId,
+                readAuthority,
+              ) === true
+            );
+          } catch {
+            return false;
+          }
+        }
         // Approval and notification rows without a session are never generic
         // inbox data in hosted mode. Registry approvals additionally require
         // their private registry binding to authorize this exact request.
@@ -834,6 +883,13 @@ export class AttentionProjectionService {
       )),
       ...proposedChangeItems,
       ...pluginProposalItems,
+      ...(viewer?.isOperator
+        ? [
+            ...(await this.projectHeldAutomations(readAuthority)),
+            ...this.projectAccessTokensWaiting(readAuthority),
+            ...this.projectOpenLogins(readAuthority),
+          ]
+        : []),
       ...(viewer?.isOperator &&
       !isHostedSessionReadAuthority(readAuthority) &&
       this.toolLibrary
@@ -1725,6 +1781,134 @@ export class AttentionProjectionService {
   }
 
   /**
+   * The automations that are on but won't run. One that is paused waits for
+   * nobody. A scheduler that can't be read says so on its own page; the rest of
+   * the inbox stays.
+   */
+  private async projectHeldAutomations(
+    authority: SessionReadAuthority,
+  ): Promise<AutomationsHeldAttentionItem[]> {
+    const { automations } = this.sources;
+    if (!automations || isHostedSessionReadAuthority(authority)) return [];
+    const held = (await automations().catch(() => [])).filter(
+      (job) => job.wontRun && job.enabled,
+    );
+    if (held.length === 0) {
+      this.heldAutomationsFirstObserved = undefined;
+      return [];
+    }
+    const jobIds = held.map(
+      (job) => job.unattendedPrincipal?.jobId ?? job.name,
+    );
+    const identity = [...jobIds].sort().join(' ');
+    if (this.heldAutomationsFirstObserved?.identity !== identity)
+      this.heldAutomationsFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.heldAutomationsFirstObserved;
+    const names = held.slice(0, 3).map((job) => job.displayName ?? job.name);
+    const more = held.length - names.length;
+    return [
+      {
+        id: 'automations-held',
+        kind: 'automations-held',
+        title:
+          held.length === 1
+            ? "An automation won't run"
+            : `${held.length} automations won't run`,
+        body: `${names.join(', ')}${more > 0 ? ` and ${more} more` : ''}. Take over what you want to keep.`,
+        createdAt: at,
+        updatedAt: at,
+        source: { jobIds },
+        openHref:
+          held.length === 1
+            ? `/automations/${encodeURIComponent(held[0]!.name)}`
+            : '/automations',
+      },
+    ];
+  }
+
+  /** One question per Tailscale login that nobody has answered for. */
+  private projectOpenLogins(
+    authority: SessionReadAuthority,
+  ): LoginOwnerAttentionItem[] {
+    const read = this.sources.openLogins;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    const logins = read();
+    for (const login of this.openLoginsFirstObserved.keys())
+      if (!logins.includes(login)) this.openLoginsFirstObserved.delete(login);
+    return logins.map((login) => {
+      const at =
+        this.openLoginsFirstObserved.get(login) ?? new Date().toISOString();
+      this.openLoginsFirstObserved.set(login, at);
+      return {
+        id: `login-owner:${login}`,
+        kind: 'login-owner' as const,
+        title: `Is ${login} you?`,
+        body: 'Devices, chats or automations on this Station came under this Tailscale sign-in. If it is yours, so are they, and they work as before.',
+        createdAt: at,
+        updatedAt: at,
+        source: {
+          login,
+          ...(login === this.sources.ownLogin?.()
+            ? { ownLogin: true as const }
+            : {}),
+        },
+        openHref: PEOPLE_PATH,
+      };
+    });
+  }
+
+  /**
+   * A script whose token stopped working fails without its owner seeing it, so
+   * this says so. Never for somebody alone on their Station: their tokens go
+   * on.
+   */
+  private projectAccessTokensWaiting(
+    authority: SessionReadAuthority,
+  ): AccessTokensWaitingAttentionItem[] {
+    const read = this.sources.accessTokensWaiting;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    let tokens: readonly PersonalAccessToken[];
+    try {
+      tokens = read();
+    } catch {
+      // The People page says so when tokens can't be read.
+      return [];
+    }
+    if (tokens.length === 0) {
+      this.accessTokensFirstObserved = undefined;
+      return [];
+    }
+    const tokenIds = tokens.map((token) => token.id);
+    const identity = [...tokenIds].sort().join(' ');
+    if (this.accessTokensFirstObserved?.identity !== identity)
+      this.accessTokensFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.accessTokensFirstObserved;
+    const subject = tokens.length === 1 ? 'it' : 'them';
+    return [
+      {
+        id: 'access-tokens-waiting',
+        kind: 'access-tokens-waiting',
+        title:
+          tokens.length === 1
+            ? 'An access token stopped working: Station can’t tell which device made it'
+            : `${tokens.length} access tokens stopped working: Station can’t tell which device made them`,
+        body: `Keep or revoke ${subject} under People in the Station app on its computer, or replace your own in Settings on your phone.`,
+        tokenNames: tokens.map((token) => token.name),
+        createdAt: at,
+        updatedAt: at,
+        source: { tokenIds },
+        openHref: PEOPLE_PATH,
+      },
+    ];
+  }
+
+  /**
    * #2064 (D4): every proposed change still awaiting a decision.
    *
    * The filter is `status: 'pending'` and nothing else — the same read
@@ -1991,16 +2175,7 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
-    decisionFor?: (request: {
-      kind: 'device' | 'delegation';
-      scope: string;
-      requireAccountBinding?: boolean;
-    }) => {
-      approve: boolean;
-      deny: boolean;
-      numberEntry?: 'here' | 'passkey-page';
-      mayShareLoad?: true;
-    },
+    decisionFor?: PairingDecisionFor,
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -2032,6 +2207,7 @@ export class AttentionProjectionService {
           // direction of a delegation.
           const decision = viewerCanDecide
             ? (decisionFor?.({
+                pairingRequest: request,
                 kind: request.kind ?? 'device',
                 scope: request.scope,
                 ...(request.requireAccountBinding
@@ -2042,24 +2218,24 @@ export class AttentionProjectionService {
           // Decidable when either action is open: a viewer who can do neither
           // is told one is waiting, not whose or what.
           const decidable = decision.approve || decision.deny;
+          // Only the connect dialog offers the choice of whose device it is.
+          const reviewAccount =
+            request.requireAccountBinding ||
+            request.accountCandidate !== undefined;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
             requestInstanceId: pairingRequestInstance(request.requestId),
-            title: request.requireAccountBinding
-              ? 'A browser is asking for access'
-              : 'A device is asking to connect',
-            body: request.requireAccountBinding
-              ? 'A browser is waiting for approval on this Station.'
+            title: 'A device is asking to connect',
+            body: reviewAccount
+              ? 'A device is waiting for approval on this Station.'
               : decidable
                 ? `${request.deviceName} is waiting for approval on this Station.`
                 : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
             deviceName: decidable ? request.deviceName : 'A device',
-            ...(request.requireAccountBinding
-              ? { requiresAccountBinding: true as const }
-              : {}),
+            ...(reviewAccount ? { requiresAccountBinding: true as const } : {}),
             // What it asks for, to a viewer who can decide it. Only an
             // ordinary device request may be trimmed, so only it carries
             // `requestedScope` (a client that reads that field offers the
@@ -2067,7 +2243,7 @@ export class AttentionProjectionService {
             // for a delegation). A delegation is approved as asked: it is
             // marked as one and its scope goes in a field no older client
             // edits. An account-bound grant is reviewed in the connect dialog.
-            ...(decidable && !request.requireAccountBinding
+            ...(decidable && !reviewAccount
               ? {
                   ...(request.kind === 'delegation'
                     ? {
@@ -2085,6 +2261,17 @@ export class AttentionProjectionService {
             // `viewer` option. The card renders each action only when its own
             // flag is true; a viewer who can do neither gets the remedy
             // instead of dead buttons.
+            ...(decidable && decision.deviceOwner
+              ? { deviceOwner: decision.deviceOwner }
+              : {}),
+            ...(decidable && decision.deviceOwner && request.requester
+              ? {
+                  requesterLogin: request.requester.login,
+                  ...(decision.ownerHostLogin
+                    ? { ownerHostLogin: true as const }
+                    : {}),
+                }
+              : {}),
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
             ...(decision.approve &&

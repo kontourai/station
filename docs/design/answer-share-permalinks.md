@@ -57,7 +57,10 @@ id-plus-secret split, so possession of the token is the whole authentication.
 `/api/environments/peers` use, because *minting a share mints a credential*.
 The named pairing presets omit `access:manage`, but historical/default grants
 can include it. This is a scope boundary, not a blanket operator-only identity
-check: share operations also use the request's session-read authority. The `GET` is deliberately not split down to
+check. Share operations also use the request's Session read authority.
+Minting a link requires permission to change the chat. A caller with only
+read access gets the same 404 as for a missing answer, and Station stores
+no link. The `GET` is deliberately not split down to
 `orchestration:read`: the list names which answers have been published and to
 how many live links, which is a relationship fact of the same class
 `/api/environments/peers` is gated for.
@@ -290,7 +293,7 @@ idempotent and does not move the recorded moment.
   access from the Provenance dialog. The status points to **Devices with
   access** for approval and asks the person to share again afterwards. The
   six-digit number sits below that status for whoever approves to enter.
-- **Manage** links in Settings → Privacy & sharing → *Shared answers*.
+- **Manage** links in Settings → Privacy & sharing → *Links to your answers*.
   Match the link by its short record ID. Settings checks server state again
   at the next expiry. Each row shows Live, Revoked or Expired. Expand the turn to check its
   full identifier. Only live links offer **Revoke**, then **Revoke link**.

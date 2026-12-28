@@ -381,6 +381,16 @@ html:root {
   }
 }
 
+/* A wide landscape phone still has room for side-by-side actions and
+   constrained text, even when it needs the mobile touch targets. */
+@media (max-width: 768px) {
+  :root {
+    --st-narrow-width: 100%;
+    --st-narrow-action-direction: column-reverse;
+    --st-narrow-primary-order: 1;
+  }
+}
+
 /* In high contrast modes decorative artwork yields to opaque surfaces. */
 @media (forced-colors: active), (prefers-contrast: more) {
   :root {

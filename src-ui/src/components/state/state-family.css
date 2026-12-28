@@ -195,9 +195,17 @@
 }
 
 /* Short labels like Retry can be narrower than the touch target. Keep the
-   SDK's intrinsic width and compact height on a fine-pointer desktop. */
-.empty__action .button,
+   SDK's intrinsic width and compact height on a fine-pointer desktop. A Button
+   that asks for a tap target (index.css) has 44px everywhere. */
+.empty__action .button:where(:not(.tap-target)),
 .held-read-note .button {
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
+
+/* A plain `<button>` there gets the touch floor. `:where` keeps this weaker
+   than any rule of the surface around it, so it never makes a button smaller. */
+:where(.empty__action) button:where(:not([class])) {
+  min-width: var(--touch-target-min, auto);
+  min-height: var(--touch-target-min, auto);
 }

@@ -343,6 +343,7 @@ import {
 import { useListedChats } from './listed-chats';
 import { withOpenRequests } from './row-requests';
 import './ChatWorkspaceHeader.css';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { giveTypingTo } from '../../lib/typing-ahead';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
@@ -1129,7 +1130,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const durableTasks = useTasksQuery();
   // Tasks are held back until their wording has loaded (#5057).
   const durableTaskStatus = useHomeTaskStatus(durableTasks.data);
-  const remoteBlocked = remoteInventoryBlocked(authorityObservation);
+  // RD-7: remote work and the host's conversations are the owner's.
+  const stationMember = useIsStationMember();
+  const remoteBlocked =
+    stationMember || remoteInventoryBlocked(authorityObservation);
   const remoteInboxSessions = useRemoteSessionsQuery({
     ...stationViewReadQueryOptions,
     enabled: !remoteBlocked,
@@ -1143,18 +1147,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     durableTasks.data,
     remoteInboxUnavailable ? undefined : remoteInboxSessions.data?.environments,
   );
-  const inventory = useConversationInventoryQuery();
+  const inventoryQuery = useConversationInventoryQuery({
+    enabled: !stationMember,
+  });
+  const inventory = stationMember ? undefined : inventoryQuery;
   useConversationActivityFeed({
     sessions: orchestrationSessions,
     sessionsFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
-    conversations: inventory.data,
-    conversationsFetchedAfterMount: inventory.isFetchedAfterMount,
+    conversations: inventory?.data,
+    conversationsFetchedAfterMount: inventory?.isFetchedAfterMount ?? false,
   });
   const taskItemsPending =
     orchestrationSessionsStatus === 'pending' ||
     durableTasks.isPending ||
     durableTaskStatus.pending ||
-    inventory.isPending ||
+    inventory?.isLoading ||
     remoteInboxSessions.isLoading ||
     !agentsLoaded;
   const remoteInboxFailed =
@@ -1170,9 +1177,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           retainedAt: orchestrationSessionsUpdatedAt,
         },
         inventory: {
-          failed: inventory.isError,
-          error: inventory.error,
-          retainedAt: inventory.dataUpdatedAt,
+          failed: inventory?.isError ?? false,
+          error: inventory?.error,
+          retainedAt: inventory?.dataUpdatedAt,
         },
         tasks: {
           failed: durableTasks.isError,
@@ -1189,9 +1196,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       orchestrationSessionsFailed,
       orchestrationSessionsError,
       orchestrationSessionsUpdatedAt,
-      inventory.isError,
-      inventory.error,
-      inventory.dataUpdatedAt,
+      inventory?.isError,
+      inventory?.error,
+      inventory?.dataUpdatedAt,
       durableTasks.isError,
       durableTasks.error,
       durableTasks.dataUpdatedAt,
@@ -1201,7 +1208,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     ],
   );
   const taskItemsFailed = inboxFailedReadList.length > 0;
-  const refetchInventory = inventory.refetch;
+  const refetchInventory = inventory?.refetch;
   const refetchTasks = durableTasks.refetch;
   const refetchRemote = remoteInboxSessions.refetch;
   const refreshInbox = useCallback(
@@ -1212,7 +1219,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       if (recover) resyncOrchestrationEventStream(apiBase);
       await refreshListQueries(
         refetchOrchestrationSessions,
-        refetchInventory,
+        ...(refetchInventory ? [refetchInventory] : []),
         refetchTasks,
         ...(remoteInboxUnavailable
           ? []
@@ -1239,12 +1246,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The newest answer any of the lists gave: what "From 4:52 PM" says when a
   // later refresh fails and the rows are the ones already held.
   const inboxHeldSince = Math.max(
-    inventory.dataUpdatedAt ?? 0,
+    inventory?.dataUpdatedAt ?? 0,
     durableTasks.dataUpdatedAt ?? 0,
   );
   // Retry is offered unless a read that failed names a refusal Retry cannot fix.
   const inboxRetryableNow = inboxRetryable({
-    inventory: inventory.error,
+    inventory: inventory?.error,
     tasks: durableTasks.error,
     remote: remoteInboxSessions.error,
     orchestration: orchestrationSessionsError,
@@ -1275,12 +1282,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inventoryById = useMemo(
     () =>
       new Map(
-        (inventory.data ?? []).map((conversation) => [
+        (inventory?.data ?? []).map((conversation) => [
           conversation.id,
           conversation,
         ]),
       ),
-    [inventory.data],
+    [inventory?.data],
   );
   // Which Automation owns each listed chat, for the inbox rows' Automation
   // tag (kept off the work items: see `OwningAutomations`).
@@ -2607,7 +2614,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : undefined;
   // Only an ACP connection names a Session on the generic ACP provider; the
   // header's engine label reads it the same way the composer's chip does.
-  const { data: acpConnections } = useACPConnections();
+  const { data: acpConnections } = useACPConnections(!stationMember);
   // A conversation override runs on its execution Agent's engine; the header
   // and the composer chip both resolve that Agent with `chatExecutionBinding`.
   const activeExecutionAgent = activeSession
@@ -2969,7 +2976,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   useEffect(() => {
     if (chatWorkspace && sideChatsEnabled)
-      void refetchInventory({ cancelRefetch: false });
+      void refetchInventory?.({ cancelRefetch: false });
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
@@ -5885,13 +5892,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inspectorEffort =
     activeOrchestrationSession?.effectiveModelOptions?.effort ??
     activeOrchestrationSession?.effectiveModelOptions?.reasoningEffort;
+  const inspectorModelId =
+    activeOrchestrationSession?.reportedModel ??
+    activeOrchestrationSession?.appliedModel ??
+    activeChatModelId ??
+    undefined;
   const inspectorIdentity = useAgentModelLabel({
-    agent: activeChatAgent?.name ?? activeSession?.agentName,
-    modelId:
-      activeOrchestrationSession?.reportedModel ??
-      activeOrchestrationSession?.appliedModel ??
-      activeChatModelId ??
-      undefined,
+    modelId: inspectorModelId,
     models: effectiveModels,
     effort:
       typeof inspectorEffort === 'string'
@@ -5922,6 +5929,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         engine: chatEngineConnection?.name ?? inspectorEngine,
         provider: inspectorEngine,
         model: inspectorIdentity.model,
+        modelId: inspectorModelId,
         effort: inspectorIdentity.effort,
         where:
           conversationConnection?.stationName ??

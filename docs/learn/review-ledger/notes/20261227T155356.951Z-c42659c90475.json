@@ -1,0 +1,7 @@
+{
+  "revision": "9319a86ee18611bf994bf9e9d3a4b3cddcaf44e8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Usage numbers section: only where the opened list stands changed; the described steps and names are the same.","inputs":["docs/user/settings.md","src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]}
+  ]
+}

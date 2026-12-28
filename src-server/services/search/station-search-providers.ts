@@ -186,16 +186,23 @@ export function createPersonalTaskSearchProvider(input: {
       const {
         projectId,
         projectRefs = projectId ? [projectId] : undefined,
+        taskRefs,
         taskId,
       } = request.filters ?? {};
-      if (!queryMatchesFilter(request, 'task') || projectRefs?.length === 0) {
+      if (
+        !queryMatchesFilter(request, 'task') ||
+        projectRefs?.length === 0 ||
+        taskRefs?.length === 0
+      ) {
         return { version: UNIFIED_SEARCH_V1, state: 'available', results: [] };
       }
+      const only = taskRefs && new Set(taskRefs);
       const scoped = input.source
         .listAuthorizedTasks()
         .filter(
           (task) =>
             (!projectRefs || taskBelongsToProject(task, projectRefs)) &&
+            (!only || only.has(task.id)) &&
             (!taskId || task.id === taskId),
         );
       // The owner already bounds the canonical file. Select by cheap identity

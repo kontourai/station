@@ -194,7 +194,8 @@ Tasks section switches between this board and a list. The Chats inbox uses the
 board's words and lanes for what a Task's run and the Task itself say. Home
 counts a Project's open Tasks and those that wait: blocked or ready for review.
 Neither reads a Task's pull requests, so a Task the board files by one (In
-review, Ready to merge, PR merged) reads differently there.
+review, Ready to merge, PR merged, or MR merged for a GitLab merge request)
+reads differently there.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is
@@ -221,7 +222,9 @@ inline and offers **Download** for the rest.
 - **Add files** or **Add a folder** uploads into the Project. A folder keeps its
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
-  of uploaded data in each Project.
+  of uploaded data in each Project. If you lose access during an upload,
+  Station stops sending the remaining files. Check the Library to see
+  which files arrived before you try again.
 - To remove an upload, open its **More actions** menu and choose **Remove…**.
   Confirm to delete the Library copy. The original file stays in your folder.
   If removal fails, check the file list before trying again.
@@ -281,6 +284,9 @@ recreate an observation when its pending read settles. Other conversations and
 Stations retain their own observations. Use **Resync** on the
 conversation, or **Retry** when the inbox says it could not refresh, to request
 fresh observations.
+
+Work you handed to another Station also says **Last known:** when that Station
+stops answering. Its next answer brings the current status back.
 
 The pending-message list above the composer also shows follow-ups Station
 holds in the open conversation's server inbox, marked **Held by Station**,

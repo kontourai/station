@@ -17,7 +17,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station adds **Instructions for Station's own agents** before the Agent’s own instructions. The shared field starts empty. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
@@ -376,16 +376,18 @@ decides who can act. Records live in `security/agent-stewardship.json` in the
 Station home. An older Station ignores that file, so resume or hand over held
 Agents before downgrading if you rely on them staying stopped.
 
-The Station operator installs and connects sources. Project Admins and Owners
-can create and edit Project agents and attach permitted installed sources. An
+The Station operator installs and connects sources. On a personal Station,
+only the Station owner can create or edit Project Agents, attach sources or
+change the Project's tool policy. Project Admins and Owners can request
+sources and manage teams and maintainers within their Project. An
 uninstalled source offers **Request**, then **Pending**. The operator handles
 requests in the existing Inbox, including connection or plugin consent setup.
 Requests survive restarts and become available only when setup succeeds and the
-Project still permits the source. Installation approval never widens an Owner's
-selected policy.
+Project still permits the source. Installation approval never widens the
+Project's tool policy.
 
 Project **Tool permissions** defaults to all sources shared by the operator. A
-Project Owner can select a smaller list. The operator can withdraw a source from
+Station owner can select a smaller list. The operator can withdraw a source from
 Projects using **About this source → Share with Projects**. This setting covers
 all Projects on the Station; turning it off blocks new Project runs using the
 source without uninstalling it. Already-running engines without pre-tool
@@ -409,14 +411,18 @@ Admins and Owners can reach **Agents and tools** there and from their shared
 Project. Shared Project pages load Agent management only when it is opened;
 viewers and contributors do not load the tool catalog. This authoring surface
 grants no execution permission. Direct Agent and orchestration HTTP routes
-retain their member-execution gate. Explicit Project Room Agent requests
-separately require current Project execution authority, transport permission,
+retain their member-execution gate. Only the Station's owner makes
+explicit Project Room Agent requests; they also require transport permission,
 host execution permission and the selected execution root. These source paths
 do not by themselves qualify provider execution. The engine picker includes
 managed **Station** alongside enabled external connections. Connections that
 still need setup appear with their status and cannot be newly selected. For an
 unavailable saved binding, use **Set up engine** to review the connection.
 Station Agents keep their managed choice and tool approvals when edited and saved.
+
+When other people can read a Session's answers, Station starts Claude
+without the owner's personal instructions, Skills, subagents or automatic
+folder memory. Settings and hooks still apply.
 
 Explicit Room Agent requests capture only Task summaries already shared to the
 Project, even for an operator. The immutable snapshot includes Task/share
@@ -440,7 +446,9 @@ the browser runs outside that session's sandbox, so it is not offered there. Cod
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
 unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. [Computer access](computer-access.md)
+access is independent of attaching MCP sources. A turn sent or steered from a
+device paired with limited access gets no browser or Computer access, and the
+refusal says why. [Computer access](computer-access.md)
 is not an editor setting: the operator approves one window per Session in
 Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
@@ -551,9 +559,7 @@ protocol-version field, and there is no era selector to maintain.
 To restore a default, open the Agent’s **Advanced** page, clear **Region**,
 **Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
 Clearing one override keeps the others. **Steps per turn** is editable for
-custom Agents using Station’s VoltAgent runtime. For the built-in Station
-Agent, change the step limit under
-**Settings → General → Agent runs → Default max turns**.
+custom Agents using Station’s VoltAgent runtime. The built-in Assistant uses the framework’s own step limit.
 
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
@@ -569,8 +575,8 @@ Station guardrail declaration does not establish external enforcement:
 }
 ```
 
-- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
-- `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
+- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset for a limit of 200 steps. Strands and external engines use their own limits.
+- `maxTokens` — maximum output tokens per model call (otherwise the model’s own limit applies)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
 
@@ -744,7 +750,8 @@ The `InjectableStream` wrapper ensures approval events are emitted in the correc
 
 With the **Chat workspace** preview on, use **Deny** or **Allow once** on the
 approval card in the chat. The card's **⋯** menu offers the session grants
-available for that request.
+available for that request. If someone else started all or part of the chat,
+Station refuses approval. You can still choose **Deny**.
 
 When several approvals are waiting, **Review all** opens the **Approvals**
 sheet. Select the requests to include, then choose **Allow all** to allow

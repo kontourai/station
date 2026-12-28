@@ -25,6 +25,7 @@ import {
   subscribeStreamConnectionState,
 } from './orchestration/streamConnectionState';
 import { useScopedAttention } from './useScopedAttention';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 const emptySnapshot = () => emptyReceipts;
 
@@ -48,10 +49,13 @@ export function readInboxAgain(
 export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
   const current = authority?.isCurrent() ? authority : undefined;
+  // RD-7: the Station's activity feed is the owner's; a member's Inbox is
+  // their own mentions.
+  const member = useIsStationMember();
   const notificationsQuery = useNotificationsQuery(
     { inbox: true },
     {
-      enabled: !!current,
+      enabled: !!current && !member,
       // Live events keep a good read fresh, but nothing repeats a failed one.
       refetchIntervalForError: (error) =>
         error && !isStationReadAccessRefusal(error)
@@ -124,6 +128,8 @@ export function useAttentionInbox() {
     notificationsComplete: !!stored && !notificationsQuery.error,
     loading: query.isLoading || notificationsQuery.isLoading,
     authority,
+    /** A Project member: the Station's queue and activity are not theirs. */
+    member,
     needsYouCount: needsYouAttentionTotal(attention),
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,

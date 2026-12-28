@@ -121,7 +121,15 @@ beforeEach(async () => {
   app.route(
     '/api/orchestration',
     createOrchestrationRoutes(
-      {} as never,
+      // The chat is one the caller may read and change, so the Station's
+      // own refusal is what answers.
+      {
+        hasReadableSession: async () => true,
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: () => true,
+        canUserMutateSession: () => true,
+        currentConversationSessionId: (id: string) => id,
+      } as never,
       {
         eventBus,
         logger,

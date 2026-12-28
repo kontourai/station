@@ -12,7 +12,7 @@ const makeTempDir = trackTempDirs();
 /** One runner instance with a report, a Station log and two failed tests. */
 function results(tests: { file: string; title: string; error: string }[]) {
   const root = makeTempDir('e2e-public-failures-');
-  const phase = join(root, 'test-results/e2e-product-1/parallel-safe');
+  const phase = join(root, 'test-results/e2e-product-1-a/parallel-safe');
   mkdirSync(phase, { recursive: true });
   writeFileSync(join(phase, '../station.log'), 'GET /api/devices secret');
   writeFileSync(join(root, 'outside.png'), 'outside');
@@ -113,6 +113,23 @@ describe('what a public workflow keeps of failed browser specs', () => {
       'personal-board-authoring',
     ])
       expect(isPrivateSpec(`tests/${name}.spec.ts`), name).toBe(false);
+  });
+
+  it('names a suite that stopped before its first test', () => {
+    const { dir, out } = results([
+      { file: 'schedule.spec.ts', title: 'lists jobs', error: 'row missing' },
+    ]);
+    const stopped = join(dir, 'e2e-starter-clean-install-1798160374101-avhuw6');
+    mkdirSync(stopped);
+    writeFileSync(join(stopped, 'station.log'), 'GET /api/devices secret');
+    const { summary, lines } = collectPublicFailures(dir, out);
+    expect(lines).toHaveLength(2);
+    expect(summary).toContain(
+      '- suite `starter-clean-install`: red, it stopped before its first test; run `npm run test:e2e:starter-clean-install`',
+    );
+    expect(files(out)).not.toContain('station.log');
+    // The log wrapper asks for one such folder at a time.
+    expect(collectPublicFailures(stopped, out).lines).toEqual([lines[1]]);
   });
 
   it('says so when nothing was reported', () => {

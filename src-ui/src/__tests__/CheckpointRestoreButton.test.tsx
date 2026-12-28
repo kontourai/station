@@ -209,6 +209,25 @@ test('keeps an uncertain transport failure outcome unconfirmed', async () => {
   );
 });
 
+test("in a chat with a part of somebody else's, a restore says why not and that nothing changed", async () => {
+  const words =
+    'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+  confirm.mockRejectedValueOnce(
+    new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Somebody else started all or part of this chat, so you can’t restore files from it. No files were changed.',
+    ),
+  );
+});
+
 // #2708 A-3b: the restore fetcher's validation refusal names each field in its
 // message for CLI readers; the dialog shows the server's reason instead.
 test('an unconfirmed validation refusal reads as its reason, not its field key', async () => {

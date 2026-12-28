@@ -40,6 +40,7 @@ export {
   useSchedulerProviders,
   useSchedulerStats,
   useSchedulerStatus,
+  useTakeOverJob,
   useToggleJob,
 } from '@kontourai/station-sdk';
 

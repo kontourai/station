@@ -2,97 +2,73 @@
 
 Station product telemetry is server-side only and sends no prompts, paths, repository names, hostnames, branches, account identities, or other free text. It does not read third-party vendor configuration or credential homes.
 
-Home shows a **Usage sharing** card under the message field, ahead of the other
-cards, with the combined choice. Detailed is unavailable in the combined choice
-when Kontour's build-provided receiver accepts Lite only. The card selects the
-setting in force: a fresh install preselects Anonymous usage counts, and a saved
-Detailed preference awaiting renewed confirmation shows Detailed. If the two
-destinations differ, no option is selected and **Save choice** is disabled until
-an option is chosen. **See exactly what is sent** opens what Anonymous usage
-counts include. **Save choice** confirms the choice: the host saves it, and a
-send then rests on that confirmation for the saved choice. The
-× closes the card and decides nothing: it records no notice, confirms no choice
-and writes no choice, so until a choice is confirmed, here or in Settings →
-Privacy & sharing, anonymous counts stay paused, and the card says so.
-A start from a terminal prints how to confirm a choice; printing it confirms
-nothing. All the browser keeps is that the card was closed, and when. While the
-choice is unconfirmed, the card comes back once, on the first Home visit at least
-seven days later; closed again, it stays closed until the wording changes. The card is shown
-once on a new Station's Home, even when the notice was already printed to the
-log (the card is still shown), and on any other Home only while a choice is
-outstanding for the current wording. Where nothing can be sent (no destination
-has an address, Do Not Track is on, or a managed policy forbids it), the card
-isn't shown: the choice would change nothing. Settings has it. No screen opens the two-action sharing
-dialog on this tree (Home's card replaced it); the component remains until it is
-removed, and a direct action in it applies its named choice to both
-destinations, with initial keyboard focus on the selected radio, or the first
-radio when none is selected, applied after the launch dialog closes when
-startup is still covering the app. Settings → Privacy & sharing uses the same
-labels:
+Nothing is sent until somebody chooses. Home asks one question, **Send usage
+numbers?**, while a receiver has an address and nobody has answered for it:
 
-| Display label | Config/API/CLI value | Meaning |
-| --- | --- | --- |
-| Don't share | `off` | No automatic usage sharing. |
-| Anonymous usage counts | `lite` | One daily aggregate, without an installation ID, account identity or content. An explicit confirmation is required. |
-| Detailed usage to help improve Station | `full` | Classified usage events with a monthly rotating installation code. Selecting this choice shows What's included; saving acknowledges that displayed revision before enabling detailed sharing. |
+- Nothing is marked beforehand. The answers are **Send nothing** and **Send the
+  daily report**, with the same weight. An answer is saved only for the receivers
+  the question named; an answer given before stays as it is.
+- It takes no focus and waits while somebody is typing.
+- It says that nothing is sent until somebody chooses, and who gets the report
+  after a yes.
+- The × closes it without an answer. Nothing is chosen and nothing is sent.
+  Station notes only that the question was closed (a notice for that receiver and
+  wording, on which no send rests), so it does not come back on another device
+  either. If that note cannot be saved, it stays closed in this browser.
+- It is not shown under Do Not Track or a managed policy that turns telemetry
+  off, where no receiver has an address, or to a device that may not choose.
 
-Each choice has a short explanation and the same row spacing. Detailed's
-**What's included** begins with a short list: app/build and device information,
-feature and connection outcomes, the anonymous daily counts (sent without a
-code), a destination-specific monthly code, and the
-account/content/path information that is never collected. The full server-owned
-field definitions remain available in a nested, initially collapsed
-**Technical details** disclosure. Its position does not change the revision
-that Save acknowledges.
+The choice stays in **Settings → Privacy & sharing**:
 
-In **Settings → Privacy & sharing**, the usage sharing options stay unselected
-until Station has a status to show. Opening the page leaves consent unchanged.
-If the sharing status fails to load, **Retry** checks it again without reloading
-the page or saving your edits. **Retry loading** checks which choices you can
-make when Station cannot load the sharing options.
-Choosing an option creates a draft and reveals the **Save / Discard** bar.
-Detailed shows the same inline explanation
-as first run and says to select **Save** to confirm. Only that Save action sends
-the required acknowledgements and writes the choice; the Settings intro does
-not send users back to the page they are already on.
+| Display label | Config/API value | CLI value | Meaning |
+| --- | --- | --- | --- |
+| Send nothing | `off` | `off` | No usage numbers go to that receiver. |
+| Daily report | `lite` | `daily` | One small report for each day Station was used, with no code that links one day to the next. |
+| Detailed | `full` | `full` | The daily report and single events with their time. One code links them; it changes every month. It has to be confirmed first. |
 
-The primary choice applies to Kontour and the configured additional destination.
-With a Lite-only Kontour receiver, use **Advanced** to choose Detailed for a
-compatible additional destination. An existing Kontour Detailed preference
-uses anonymous daily counts, subject to its saved choice and policy.
-Saving an available Detailed choice acknowledges each selected destination separately
-before storing `full` for both. Kontour's acknowledgement is bound to its
-build-provided address as well as the displayed definition revision. Without a
-Kontour address, its stored choice cannot produce traffic; a newly configured
-or changed address requires review again. An additional configured endpoint is introduced as **Additional destination:
-&lt;host&gt;**, without its path, credentials or query. The disclosure projects only the additional host for environment-configured addresses too; full addresses stay out of that response. Third-party destinations
-are excluded from first run. Their separate controls, existing built-in choices,
-connection details and local history live in the collapsed **Advanced** section.
-Advanced retains independent choices and the same three option labels. Importing a `full` setting does not acknowledge unseen details. Settings requires an explicit Detailed choice bound to the displayed revision before it creates that acknowledgement; a changed revision requires choosing Detailed again.
+### Asked once more
 
-Closing the card preserves the existing setting (the new-install default is
-`lite`) and records nothing. Merely displaying the card, even past
-its ten-second send interval, records nothing and does not enable daily counts:
-a daily count needs a confirmation receipt for the saved choice, which only a
-saved choice writes (Save choice, Settings, `station telemetry confirm`, or an
-explicit `STATION_TELEMETRY_TIER`).
-In the two-action sharing dialog component (no screen opens it today), Lite is preselected
-and **Share anonymous counts** confirms it; choosing **Don't share** changes the
-button to **Turn off**, which saves Off. Detailed sharing has its own
-confirmation. **Not now**, close, Escape and backdrop dismissal defer the
-decision without saving a choice.
-Save choice on the visibly presented card also records the notice with the
-choice, which no send rests on. On the card the host
-stages the receipts first, under a journal (`config/telemetry-consent-pending.json`)
-that keeps every send closed, then writes the chosen preference, then completes
-the choice; saving Don't share therefore cannot temporarily enable a count.
-Closing during a pending Save does not record early; that save owns the choice.
-Closing never writes a notice or a choice.
-A usage-sharing-only save applies through the Station settings store without
-waiting for Agent configuration or nearby discovery.
-A failed choice
-save records no notice. On Home's card the choice and its receipts are one
-request, and only a host whose status reports `bundledConsent` is sent it.
+The daily report used to be called "anonymous". That word promised too much, so
+the consent now covers the words it was given under
+(`LITE_DISCLOSURE_WORDING_REVISION`). When Station starts and finds a yes from
+under earlier words, it takes that choice back out of the settings and Home asks
+once more, saying why. Nothing is sent for that receiver until somebody answers.
+A saved **Send nothing** stands and is not asked about again, and a choice made
+with `STATION_TELEMETRY_TIER` stands too. If the settings cannot be written, the
+earlier yes still sends nothing, and the next start tries again. What a report
+holds did not change.
+
+### Privacy & sharing
+
+The page has one row for each receiver and says who gets what: **Usage numbers**
+(Kontour), **Links to your answers**, and **Your own monitoring** when a
+collector or an own receiver is set up or Developer tools are on. An app that can
+report to its own maker has a row too; it is off until somebody turns it on.
+**Your messages** has a neutral mark, because Station cannot tell whether an engine or
+tool you use keeps them on this computer, as a local model does.
+Everything else is one click further:
+
+- **Usage numbers** has the choice for Kontour, below it what the receiver sees
+  of your network address, **Sent last** with the newest
+  reports of the last 30 days, word for word, and **Everything a report can hold**. Kontour's official
+  receiver takes only the daily report, so **Detailed** is not shown there.
+- **Your own monitoring** has the collector's address and key, the choice for
+  your own receiver with its address and key, and the delivery counts.
+
+Each receiver has its own choice. A choice is a draft until **Save**. Picking
+**Detailed** shows what it adds; Save then confirms exactly what was shown. If
+that changed in the meantime, nothing is confirmed and Settings asks you to read
+it again. Importing `full` does not confirm anything: the page then says that
+only the daily report is sent, with **Confirm this choice**. While what is in force
+cannot be read, only **Send nothing** is offered.
+
+A confirmation for Kontour is bound to its build-provided address as well as to
+the displayed definitions. A new or changed address has to be confirmed again.
+Clients see only the host of an own receiver, never its path, credentials or
+query.
+
+Clients of the app older than this can still save a choice and its receipts in
+one request (`telemetryConsent`), which is what the journal below is for.
 
 How a choice is applied, and what holds sending while it is:
 
@@ -120,7 +96,7 @@ How a choice is applied, and what holds sending while it is:
   it will write. A journal that already stands is undone first, or the new choice
   is refused with 500 `telemetry_consent_recovery_pending`; it is never written
   over.
-- **Delivery is held while it stands.** Nothing is admitted for the daily count
+- **Delivery is held while it stands.** Nothing is admitted for the daily report
   or for Detailed product usage while the journal exists: a flush already running
   cannot reserve a day or send, and a service that finds the journal after a
   restart undoes it before admitting anything.
@@ -137,7 +113,7 @@ How a choice is applied, and what holds sending while it is:
   removed: delivery stays closed. Only a read that finds the file absent counts as
   no journal.
 - **What it holds.** The journal holds the sends that rest on the receipts and
-  tier a Home choice changes: the daily anonymous count and Full product usage
+  tier a Home choice changes: the daily report and Full product usage
   for Kontour and the additional destination. Plugin telemetry that Station's own
   daily and Full flush starts waits while a journal stands (those flushes return
   first), but plugin telemetry rests on its own consent, not on these receipts.
@@ -146,9 +122,8 @@ How a choice is applied, and what holds sending while it is:
 
 **Resetting by hand.** Two things can leave Station unable to finish a choice
 without help. A journal that cannot be read or does not validate keeps the daily
-count and Detailed usage closed, and the usage-sharing card answers a new choice
-with "Your sharing choice could not be saved or fully undone, so Station sends
-nothing until it is undone. Try again, or restart Station." A lock that never
+report and Detailed usage closed, and every new choice is refused with 500
+`telemetry_consent_recovery_pending`. A lock that never
 clears answers every choice with 409 `telemetry_consent_busy`, even after a
 restart (the lock file is unreadable or empty, or a live process that is not
 Station holds that process id). If neither a retry nor a restart helps, stop
@@ -184,43 +159,28 @@ Station and do the following. It restores what the journal's undo would have.
    `telemetryTier` empty).
 6. **Delete the journal**, then start Station.
 
-Station then sends whatever the restored choice allows. If the restored choice
-was a saved anonymous-counts choice, counts resume with the first full UTC day
-of sharing; if
-nothing was saved, or the choice was Don't share, nothing is sent until a
-choice is saved on Home or in Privacy & sharing.
+Station then sends whatever the restored choice allows. If the restored choice was
+a saved daily report, reports resume with the first full UTC day of sharing. If
+nothing was saved, or the choice was to send nothing, nothing is sent until
+somebody chooses.
 
-The request carries nothing but the choice and its receipts. In Privacy & sharing and
-Advanced a Detailed acknowledgement is written separately, then the choice, and
-the saved choice is itself the confirmation; neither records a notice. Viewing
-Privacy & sharing also records nothing. DNT still refuses notice writes.
-Headless starts with an outstanding choice print how to confirm and record
-nothing: printing is not confirming. A foreground or background `station start`
-prints that again while an unfinished choice's journal stands, because what that
-choice saved is undone on the next start and is not a confirmation yet; the
-server's own standard error goes to the instance log, never to that terminal.
-Under a managed policy with `limits.telemetry: false`, neither `station start`
-nor a headless server prints it. A status fetch alone never records
-presentation. A confirmed choice means the card is not shown on a Home with
-work; a changed notice revision shows it again. Off remains available in
-Settings. Resetting Station settings preserves sharing choices.
+In Privacy & sharing a Detailed acknowledgement is written first, then the choice,
+and the saved choice is itself the confirmation. Viewing the page records nothing.
+Headless starts with an open choice print what the daily report holds and how to
+choose, and record nothing. A foreground or background `station start` prints that
+again while an unfinished choice's journal stands, or while an earlier yes waits to
+be asked about once more. The server's own standard error goes to the instance log,
+never to that terminal. Under a managed policy with `limits.telemetry: false`,
+neither `station start` nor a headless server prints it. Resetting Station settings
+keeps the choices.
 
-When Do Not Track is on, the callout in Settings says: “Do Not Track is on, so nothing
-is shared. The choice below applies if you turn it off.” Saving records the
-chosen setting for both built-in destinations without creating an acknowledgement.
-A Detailed choice without a current acknowledgement remains pending after Do
-Not Track is removed; a previously valid acknowledgement retains its existing
-meaning. Save failures use the existing page-callout tone system and leave the
-choice available to retry or dismiss.
+When Do Not Track is on, Home does not ask, and the page says that nothing is sent
+and that the choice applies when it is turned off. A Detailed choice without a
+current acknowledgement stays pending after that.
 
-The app-wide disclosure stays closed when both effective publishers are Off
-and no product endpoint is configured. After a successful Off/Lite save, a
-device refused acknowledgement remembers a local decision for this host and
-disclosure revision across reloads. It does not create a server receipt or
-authorize Full; a changed revision or a saved Full choice prompts again.
-Setting-save failures show the server's refusal message.
-
-A standard paired device may lower or keep tiers. Only the operator (including
+On a personal Station these controls are for the Station owner. A Project
+member cannot change them. The owner's standard paired device may lower or
+keep tiers. Only the operator (including
 one of the owner's own devices with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 or a device with `access:manage` may raise tiers. Agent-originated requests cannot
@@ -233,21 +193,12 @@ POST), `lower` (a tier write that keeps or lowers every destination) and `raise`
 (a tier write that raises any destination). It also reports `defaults`: for a
 destination with no saved choice, the tier a write is compared against, which
 is Off until confirmed. The comparison ignores Do Not Track because it blocks
-sending while preserving the choice. The usage-sharing prompt does not
-open for a caller that cannot complete it: outside DNT confirming a choice
-needs `raise` (closing the card records nothing), and under DNT a kept or
-lowered choice needs `lower`. Standard paired devices lack the
-authority to confirm sharing on a fresh host. Under DNT they can save a kept
-or lowered choice. The prompt, Settings and Advanced
-controls disable each choice the server would refuse and say that more sharing
-is chosen on the host computer. A device that cannot acknowledge is told that
-Detailed is confirmed on the host computer instead of being asked to save it.
-Settings offers no choice until the disclosure has loaded. If that read fails
-before any answer, only Don't share is offered, with Retry loading; the server
-still decides whether the write is allowed. An earlier answer holds through a
-failed refetch, and a failed read of the Kontour destination's disclosure
-alone limits neither the choices nor the destination line. Hosts that do not report `capabilities` keep the
-earlier behavior.
+sending while preserving the choice. Home does not ask
+a device that cannot answer: that needs `raise`. Settings disables each choice the
+server would refuse and says that sending more is chosen on the computer Station
+runs on. Settings offers no choice until the read has answered. If that read fails
+before any answer, only **Send nothing** is offered; the server still decides
+whether the write is allowed.
 `STATION_TELEMETRY_TIER` and the legacy boolean environment aliases supply
 defaults, reported as `environment`, and cannot grant Full. Only the explicit
 tier variable confirms Lite. Hosts that previously
@@ -260,9 +211,33 @@ After migration only `telemetryTier` is persisted. Legacy boolean writes are
 translated into tier changes under the same authorization rules.
 
 
-Open **Settings → Privacy & sharing → What usage sharing includes** to review
-the fields this Station reports. The disclosure is separate from the sharing
-choice and does not change it.
+Open **Settings → Privacy & sharing → Usage numbers → Everything a report can
+hold** to read the fields. That does not change the choice.
+
+### What Detailed adds
+
+Before somebody confirms Detailed, the page says of each event what is sent and
+what is not:
+
+| What the page says | Event | Sent of it |
+| --- | --- | --- |
+| Station started. | `station_started` | version, system, processor |
+| An engine finished an answer, was stopped or failed. The event says which kind of engine and which of the three, not the model, the chat or what was written. | `engine_turn` | kind of engine; finished, stopped or failed |
+| An engine failed in a chat, for example at a usage limit, and Station dealt with it. The events say what kind of failure it was, what Station decided and how each step went, not which engine or chat, nor the error text. | `session_recovery` | kind of failure; decision; how the step went |
+| The desktop app, a browser or the command line connected to Station. The event says which of the three, not which device or who. | `client_connected` | app, browser or command line; the same as a kind of device; Station's version |
+| A setting of this Station was changed. The event says whether it was about usage numbers or something else, not which setting or its value. | `setting_category_changed` | `privacy` or `other` |
+| An app was installed, new or once more. The event doesn’t say which one. | `plugin_installed` | always `custom` |
+| An app was removed. The event doesn’t say which one. | `plugin_removed` | always `custom` |
+
+Each event also carries the minute it happened, Station's version and build, and
+the system and processor of the computer Station runs on. One code links the
+events; it changes with the UTC month in which they are sent.
+
+Station sends no event that has no sentence here, although the inventory below
+has five more: opened panes, setup that was left, engines that could not be
+reached, safe mode, and apps turned off after a crash. The sentences are part of
+the consent, so a new or changed one asks everybody who chose Detailed again.
+They are not part of the revision receivers check.
 
 ## Disclosure and activation
 
@@ -287,9 +262,8 @@ leaving it unset preserves the empty constant. A build address under
 `/v1/lite/` only receives Lite daily counts and fixed-choice feedback.
 The existing Full acknowledgement covers operator only. Author Full requires a
 separate receipt bound to Kontour, the current inventory and the displayed
-build destination. Settings saves each required acknowledgement before changing either built-in
-preference to Full; Home's card stages them with the choice under its journal and
-completes them only once the preference is written. A refusal prevents the
+build destination. Settings saves each required acknowledgement before changing that
+preference to Full. A refusal prevents the
 preference write; an acknowledgement for one destination never authorizes the other.
 
 Headless starts with an outstanding choice print what Lite would send and how
@@ -310,9 +284,10 @@ Log output has no effect on delivery eligibility.
 Built-in daily delivery requires a confirmation in
 `STATION_HOME/config/telemetry-daily.json`. The confirmation records
 `publisher`, `tier`, `inventoryRevision`, `confirmedAt` and `via`. The status
-API exposes these records as `liteConfirmations`. An existing explicit tier
-migrates to a confirmation. Installs with only an old shown notice remain
-paused until a choice is confirmed. The Lite notice POST remains compatible
+API exposes these records as `liteConfirmations`. A choice written to the settings while
+Station was stopped becomes a confirmation on the next start; a yes from under
+earlier words does not (see [Asked once more](#asked-once-more)). Installs with
+only an old shown notice send nothing until somebody chooses. The Lite notice POST remains compatible
 with older clients and plugin publishers.
 
 A native phone without a saved Station shows connection setup first; it does
@@ -330,26 +305,21 @@ fresh Detailed acknowledgement.
 
 Use `station telemetry status` to read effective tiers and reasons (`DNT`,
 `managed`, `policy`, `default`, `user`, `disclosure`, `environment`) from a running Station. Use
-`station telemetry set operator off` or `station telemetry set kontour anonymous`
-to save a single publisher choice. For `kontour` and `operator` only, `anonymous`
-is an input alias for `lite`; `lite` remains accepted and is the stored value.
-Plugin publishers accept `off|lite|full`, never `anonymous`.
-`STATION_TELEMETRY_TIER` also retains `off|lite|full`. Requesting Full without its
+`station telemetry set operator off` or `station telemetry set kontour daily`
+to save the choice for one receiver. For `kontour` and `operator`, `daily` is the
+word for `lite`; `lite` is still accepted and is the stored value.
+Plugin publishers accept `off|lite|full`.
+`STATION_TELEMETRY_TIER` takes `off|lite|full`. Requesting Full without its
 receipt remains Lite. These commands support the normal target/credential flags. The status API also
-returns the exact Lite field catalog alongside its revision so a notice consumer
-can display the server inventory rather than an older bundled copy. Use `station telemetry outbox` or
+returns the exact Lite field catalog alongside its revision so a client can show
+what this server sends rather than an older bundled copy. Use `station telemetry outbox` or
 `station telemetry outbox --publisher operator` to inspect the bounded ledger.
-Settings always exposes Kontour and Operator controls, plus any registered publisher. A failed status read is shown explicitly; Full stays disabled unless status reports `fullAvailable: true` for that publisher. Older servers without this field leave Full disabled in Advanced. A configured Lite-only Kontour receiver reports `endpointConfigured: true` and `fullAvailable: false`. The acknowledgement endpoint refuses Detailed for that receiver with HTTP 409 and `telemetry_detailed_unavailable`.
-Settings exposes a collapsed **What was sent to {publisher}** section below each publisher’s tier row, showing
-the newest 50 records for that publisher and an explicit empty/error state.
-Sent entries have a collapsible JSON viewer. Unsent entries expose only their
-reason and observation count, with Off/DNT/disclosure/notice/unconfigured
-classified as suppressed and transport/rejected/overflow/expired as dropped. There is no
-payload viewer for either unsent category. Refresh reads the current ledger.
-Opening status/outbox views refetches their current data. Tier writes refresh
-both views, including after a partial Settings failure; Full acknowledgement
-refreshes effective status again, so a cached Lite label does not outlive Off
-or a newly admitted Full choice.
+A configured Lite-only Kontour receiver reports `endpointConfigured: true` and
+`fullAvailable: false`. The acknowledgement endpoint refuses Detailed for that
+receiver with HTTP 409 and `telemetry_detailed_unavailable`.
+**Sent last** on each page reads that ledger again every minute and shows the
+newest 50 records. What was sent is shown word for word. For what was not sent it
+says only when and why.
 
 `station telemetry producers` is unrelated to these tiers: it manages the
 tokens external programs use to add rows to this Station's local monitoring
@@ -363,14 +333,13 @@ an operator receipt cannot authorize it. The default selector remains operator.
 
 A receipt records its acknowledgement timestamp and the SHA-256 revision of this inventory under `STATION_HOME/config/usage-telemetry-disclosure.json`. A changed inventory invalidates an older receipt and stops emission until it is shown and acknowledged again: new data must not leave before the user has seen it.
 
-Full disclosure wording revision 2 participates only in the acknowledgement hash;
+The Full disclosure wording revision participates only in the acknowledgement hash;
 batches and probes use the separate data inventory revision. Existing
-acknowledgements were reset because the earlier lede overstated anonymity; the
-accurate pseudonymous disclosure must be acknowledged again before Full resumes.
-Under DNT, the disclosure offers Off, Lite, and Full saves without writing an
-acknowledgement. Full saved this way remains pending; after DNT is removed the
-card appears again on Home, and only the confirmed choice's anonymous counts are
-sent until Full is allowed. The acknowledgement
+acknowledgements were reset with revision 2, because the earlier lede overstated
+anonymity, and with revision 3, which calls the daily part a report. Full has to be
+acknowledged again before it resumes. Under DNT a Full choice is saved without an
+acknowledgement and stays pending; after DNT is removed, Settings says that only
+the daily report is sent until it is confirmed. The acknowledgement
 API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).
@@ -411,14 +380,15 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 
 The preview is off by default. On a personal official Nightly or Stable host,
 enable **Installation analytics** under Settings → Advanced → Feature previews.
-Confirm **Anonymous usage counts** for Kontour, then in Privacy & sharing →
-Advanced review **Installation analytics**, choose Regular use, Kontour internal,
-or Testing and select **Agree and share linked reports**. The preview switch,
+Choose the **Daily report** for Kontour, then under Privacy & sharing → Usage
+numbers review **Installation analytics** and select **Agree and share linked
+reports**. With Developer tools on, Kontour's own people and testers also pick
+their usage group. The preview switch,
 Lite confirmation and Full disclosure alone never authorize linked reports.
 The choice covers activity on the whole Station home, including other people
 using that host. Use it only where you can consent for the installation.
 
-This opt-in replaces the Kontour daily count while active. It leaves additional
+This opt-in replaces the daily report to Kontour while active. It leaves additional
 destinations alone. A random local deletion secret derives a code used only by
 Kontour's installation endpoint. The code links days across restarts and
 upgrades. Copying a Station home can duplicate it. Never use the code as a
@@ -441,10 +411,10 @@ after each UTC day closes. A matching UUID receipt retires the report.
 Unacknowledged reports retry with backoff up to one hour for seven days.
 Settings shows pending and expired counts and the latest 30 acknowledged
 day summaries. **Stop linked reports** clears the pending queue and restores
-the underlying sharing choice. **Don't share** disables automatic product
-sharing and clears pending linked reports. Returning to anonymous counts
+the underlying sharing choice. **Send nothing** stops all reports to Kontour
+and clears pending linked reports. Returning to the daily report
 does not restart linked reporting. Disabling the preview pauses the saved
-enrollment. Days awaiting linked delivery stay out of anonymous counts. **Delete linked
+enrollment. Days awaiting linked delivery stay out of the daily report. **Delete linked
 reports** stops sending, requests erasure using the deletion secret and clears
 local enrollment on confirmation. If offline, retry deletion here. Enroll
 again after deletion to get a new code. Keep the Station home until deletion
@@ -456,7 +426,7 @@ recovery history can persist up to 30 more days.
 [Private Insights](https://telemetry.kontourai.io/insights) requires the owner's
 Cloudflare Access sign-in. **Overview** compares 7, 28 or 42 closed UTC days
 with the preceding period. Switch between a line, bars and a daily table.
-By default this counts anonymous reports by arrival day. With the separate
+By default this counts daily reports by arrival day. With the separate
 installation preview enabled, Overview shows opt-in activity by activity day
 and self-selected group. Gaps mean no linked report arrived for the day.
 A zero means a report arrived with none of the selected outcome. Comparison
@@ -547,8 +517,8 @@ The contract validator checks every outgoing daily field. Current sources are:
 | safe_mode_entered/plugin_disabled_after_crash | Zero: no safe-mode or crash-disable lifecycle producer exists today. |
 
 Lite and feedback requests send no Full API key or secret-binding credential:
-a per-install authentication key could otherwise join anonymous days. Receivers
-for these bodies need the separate anonymous admission path.
+a per-install authentication key could otherwise link one day to the next. Receivers
+for these bodies need the separate path without a key.
 
 Full adds server-observed plugin install/remove, settings-category changes
 (`privacy` for product tier/destination settings and `other` for remaining app configuration), and the authenticated
@@ -592,10 +562,9 @@ optional reason before the new choice is persisted and applied, including Off.
 Feedback persistence or transport failure never prevents applying the lower tier.
 An unchanged or raised choice sends no reason. A repeated request cannot replay
 the reason. DNT suppresses the signal and does not record a feedback window.
-Settings offers the fixed reasons and Skip when lowering a publisher's choice;
-the comparison uses the saved tier, so editing an unsaved raise back down is not a lowering. The pending tier stays visible in the selector and is named in the reason prompt. The reason is staged until Save. Cancel or Escape closes the Settings prompt, restores the prior draft tier and focus, and sends nothing. Each edited publisher is written independently,
-with its optional reason in that same config request, preserving omitted
-publishers. Successful writes are marked saved even if a later write fails; the error identifies a partial save and retry includes only unsaved changes. In the combined sharing choice (Home's card), Full acknowledgements are staged with the choice and undone if it fails; if that undo fails, no usage is sent until a later choice or the next start completes it; that choice does not offer tier-lowering feedback. The older operator-only compatibility disclosure retains its separate optional feedback and write-then-acknowledge path. Skip sends no feedback, and DNT suppresses feedback. A failed setting write is not reported as saved; an acknowledgement already written is not rolled back by that failure. Feedback is action metadata, not a persisted setting. The Settings reason prompt focuses its heading when opened and returns focus to the tier control after a reason or Skip is chosen. A failed dialog setting write focuses its error so keyboard users can find the retry actions.
+No screen asks for a reason: Settings and Home save a lower choice without one,
+so a reason goes out only when a program adds it to the request. Skip sends no
+feedback. Feedback is action metadata, not a persisted setting.
 
 `POST /api/usage-telemetry/feedback` accepts exactly publisher (`kontour` or
 `operator`), action and a fixed-enum reason. Non-skip reasons require action
@@ -637,7 +606,7 @@ for the current workflow and remaining acceptance limits.
 
 ## Delivery status and connection checks
 
-Settings → Privacy & sharing → Advanced shows the connected Station's current-process queue,
+`GET /api/usage-telemetry/delivery-status` reports the current process's queue,
 acknowledged observations, failed attempts and discarded observations. These
 are process counters, not lifetime accounting or a durable spool. Failed
 attempts count every unsuccessful request, so one batch retried three times
@@ -653,10 +622,15 @@ The latest failed attempt remains visible alongside historical success; for a
 refusal, `lastFailure.detail` carries the receiver's stated reason (its JSON
 `error`/`code`/`message`/`reason` strings, or plain text), at most 200
 characters with installation hashes, event IDs, receiver keys, URLs and paths
-masked. It is never logged; Settings shows it as plain text under Product
-delivery while delivery has failed. Refreshing or unavailable status hides cached success.
+masked. It is never logged. `failingSince` says since when nothing was taken, and
+is empty again once something is; Settings shows that time.
 
-An operator's **Check connection** calls a separate
+Station finds out by itself whether its collector takes what it sends. What was
+really sent says it; only after five minutes in which nothing was sent does Station
+ask with an empty request. Privacy & sharing then says since when the collector has
+not taken anything, or not everything. There is no button to press.
+
+The API also has a check for an own product receiver. It calls a separate
 `station-product-probe/v1` source-key endpoint when the configured address has
 the supported `/v1/product/events` shape. The probe verifies source authority
 and compatible PostgreSQL schema/query readiness without inserting a source,
@@ -666,7 +640,7 @@ guessing a credential-bearing request path. Revoked keys and incompatible
 storage fail. Probe readiness is distinct from an acknowledged usage event.
 Under a managed policy with `limits.telemetry: false` both checks are refused,
 and the delivery status carries the policy sentence as `managedDenial` on the
-product and OTel rows, so Settings disables both **Check connection** buttons.
+product and OTel rows.
 
 Status reads require `orchestration:read`; connection checks require
 `access:manage`, including paired callers. Status responses contain presence
@@ -683,7 +657,8 @@ in Settings. A saved address wins over the environment address and does not
 inherit the environment key. A saved key reference requires an exact
 `instance-telemetry-destination` product grant for that address. Missing,
 revoked, person-owned or ungranted bindings fail without environment fallback.
-Create the reference under Integrations → Advanced: Secret bindings, then use
+Settings offers the saved keys by name and says when the chosen one is not allowed
+for its receiver yet. Create the reference under Integrations → Advanced: Secret bindings, then use
 Telemetry destination grants to choose an instance reference, a product receiver
 or OTel collector, and the exact address. Existing grants can be removed there;
 each change requires the reference's current revision and operator authority.
@@ -799,13 +774,14 @@ real HTTP receivers and writer-shaped files, including restart and eviction.
 [Service tests](../../src-server/services/__tests__/usage-telemetry-service.test.ts)
 and the [disclosure route test](../../src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts)
 cover activation, inventory rejection, buffering and disclosure.
-The [UI route-seam tests](../../src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx)
+The [UI route-seam tests](../../src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx)
 mount the real components against config and telemetry routes with real local
-persistence, and observe feedback transport before Off is persisted. They also
-exercise hidden notices, stale revisions, and dropped-payload presentation.
-The [gallery](../../tests/screenshots.spec.ts) defines desktop and 390px mobile
-usage-sharing choices (including Do Not Track, additional-endpoint and light-theme variants), outbox and feedback scenes. These are controlled local evidence;
-they do not establish a packaged native-shell or live-receiver deployment. They use
+persistence. They cover saved choices, a choice for one receiver that leaves the
+other alone, Detailed only where it can be sent, what a paired device may
+change, and the record of what was sent.
+The [gallery](../../tests/screenshots.spec.ts) has three scenes, each on a desktop
+and a 390px phone: Home's question, the Privacy & sharing page, and the usage
+numbers under Do Not Track. These are controlled local evidence; they do not establish a packaged native-shell or live-receiver deployment. They use
 controlled endpoints; a live ingestion deployment needs its own delivery evidence.
 
 # Event inventory

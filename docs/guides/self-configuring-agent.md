@@ -389,10 +389,18 @@ tool answers an approval for them.
 
 ### Dispatch authority
 
-Station checks an Agent's dispatch against its verified Session caller:
+Station checks an Agent's dispatch against its verified Session caller.
+Reading a chat does not grant permission to continue it. On a personal
+Station, if the owner has identified any part of a chat as somebody else's,
+the owner and their Agent cannot write in it (`chat-part-somebody-elses`).
+Start a new chat instead. The owner can still stop work and deny requests.
+A Project role alone does not let another person run a coding engine
+on the owner's computer (`engine_owner_only`).
 
 - A bound caller acting for the operator retains the operator's reach, subject
-  to the route's existing Session authorization.
+  to the route's existing Session authorization, except in a turn sent or
+  steered from a device paired with limited access, which is refused and told
+  why.
 - Other bound callers can reach only their own owner's Sessions on this Station,
   with that owner's `execute` action in the target Project.
 - Other verified callers also stay within their calling Session's Project or
@@ -525,8 +533,9 @@ cannot carry an approval mode. That covers `setApprovalMode` and the
 `approvalMode`, `mode`, `permissionMode` and `autoMode` model options, whatever
 their value. Station refuses such a request with
 `station_control_posture_not_allowed` rather than adjusting it. Without an
-approval mode, the Session uses the conversation's recorded mode. A new
-delegated Session (`delegate_task`) then starts at the approval level of the
+approval mode, the Session uses the conversation's recorded mode. A sender
+who cannot use the chat's full access gets normal approvals for that turn.
+A new delegated Session (`delegate_task`) starts at the approval level of the
 chat that delegated it: Ask, Auto or Full access, above the target Agent's
 saved default. Otherwise it uses the Agent's saved default, else this
 Station's default. The inherited level is a start default, not a grant: the
@@ -811,7 +820,9 @@ only on its own chat and the chats it delegated to
   The engine's own tool-call id is not visible to Station's tool server, so
   `requestKey` is what identifies the call in the sender's transcript.
 
-Send and interrupt use the dispatch scope above for their target Session: the
+Sending also requires permission to change the target Session. An
+interrupt needs permission to end work there. Both use the dispatch scope
+above for their target Session: the
 same owner, in the caller's Project (or both global), never a conversation that
 runs unconfined and never on another Station, unless the caller is a bound
 operator, with the owner's Project `execute` action. `wait_session` is an
@@ -1240,7 +1251,9 @@ An agent cannot create an Automation source or rule. It can ask for one
 
 With signed deliveries and GitHub automation Tasks enabled, a verified
 Session can call `watch_pull_request` or `watch_workflow_run` for its own
-conversation. End the turn after registration. See the
+conversation. End the turn after registration. Station reads GitHub with its
+owner's sign-in, so only a chat that acts for the owner can wait, and not in a
+turn sent from a device with limited access. See the
 [delivery and restart limits](../design/automations.md#observe-only-github-preview).
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
@@ -1264,6 +1277,7 @@ grant more than this chat could do itself:
 
 - a Project or Agent outside the chat's dispatch scope;
 - an action outside `dispatch-task` and `post-to-thread`, or a different chat as the target;
+- `post-to-thread` in a chat that is not the Station owner's own;
 - `approvalMode: "auto"`;
 - `fullAccessGrant`, a credential, a secret, `enabled` or `mode`.
 
@@ -1298,7 +1312,9 @@ run is a turn in this chat; any other conversation is refused
 `run_job`, `enable_job`, `disable_job` and `delete_job` on a job that already
 runs in a conversation are likewise refused unless that conversation is this
 agent's own (`automation_target_out_of_scope`), whatever the request body
-names, and no edit changes the creator a job runs as. Use a cron schedule for calendar recurrence, `every`
+names, and no edit changes the creator a job runs as. Only the Station owner's
+automations run: for anybody else, creating, changing or starting one is refused
+`automation_owner_only`. Use a cron schedule for calendar recurrence, `every`
 for a fixed interval, or `at` for one future instant:
 
 ```json

@@ -182,6 +182,22 @@ describe('ConversationContextResetDialog', () => {
     );
   });
 
+  test("in a chat with a part of somebody else's, a refused reset says why and asks for no check", async () => {
+    const words =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    reserve.mockRejectedValue(
+      new ChatHttpError(403, words, 'chat-part-somebody-elses'),
+    );
+    renderDialog();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset agent context' }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(words),
+    );
+    expect(localStorage.length).toBe(0);
+  });
+
   test.each([403, 409])(
     'keeps the original key after a first-attempt HTTP %s with no confirmed reservation',
     async (httpStatus) => {

@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the notification-delivery edit (an unconfirmed device reads as itself and receives none of the owner's notices); this page's references remain accurate.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

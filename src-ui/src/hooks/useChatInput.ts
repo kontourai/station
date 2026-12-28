@@ -106,6 +106,7 @@ type ComposerChatSlice = Pick<
   | 'providerId'
   | 'defaultProviderId'
   | 'orchestrationProvider'
+  | 'commandNotice'
 > & { turnInFlight: boolean };
 
 function selectComposerSlice(
@@ -131,6 +132,7 @@ function selectComposerSlice(
     providerId: state.providerId,
     defaultProviderId: state.defaultProviderId,
     orchestrationProvider: state.orchestrationProvider,
+    commandNotice: state.commandNotice,
   };
 }
 
@@ -208,6 +210,36 @@ export interface PreparedOutgoingText {
   text: string;
   draft: string;
   quotes: readonly DraftQuote[];
+}
+
+function droppedModelNotice(
+  dropped: string,
+  current: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  // A model absent from the picker can still be running in this chat.
+  if (dropped === current) return;
+  const before = modelIdentityLabel(dropped, models);
+  const after = current
+    ? modelIdentityLabel(current, models)
+    : 'the default model';
+  if (current && before === after) {
+    // Several connections can offer the same id. Don't guess which one ran.
+    const provider = (id: string) => {
+      const matches = models.filter((model) => model.id === id);
+      if (matches.length !== 1) return;
+      const model = matches[0];
+      return (
+        model.catalogRoute?.providerId ?? model.providerName ?? model.providerId
+      );
+    };
+    const from = provider(dropped);
+    const to = provider(current);
+    if (from && to && from !== to)
+      return `${before} is no longer offered by ${from}. Using ${after} from ${to}.`;
+    return;
+  }
+  return `${before} is no longer offered. Using ${after}.`;
 }
 
 export function useChatInput({
@@ -302,6 +334,7 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
@@ -392,6 +425,11 @@ export function useChatInput({
 
   // Input value
   const input = activeChatState?.input || '';
+  /** Only while the box still holds the line it answers. */
+  const commandNotice =
+    activeChatState?.commandNotice?.line === input.trim()
+      ? activeChatState.commandNotice
+      : undefined;
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -460,11 +498,11 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel, availableModels)} is no longer offered. Using ${
-          currentModel
-            ? modelIdentityLabel(currentModel, availableModels)
-            : 'the default model'
-        }.`
+      ? droppedModelNotice(
+          activeChatState.droppedModel,
+          currentModel,
+          availableModels,
+        )
       : modelsUnchecked &&
           chosenModel &&
           !availableModels.some((model) => model.id === chosenModel)
@@ -1163,22 +1201,21 @@ export function useChatInput({
       });
       return;
     }
-    // the notice used to be written BEFORE anything was known —
-    // "User canceled the ongoing request" was posted whether the interrupt
-    // succeeded, was refused, or never answered, and it described the user's
-    // intent rather than the engine's outcome. Now it renders the outcome the
-    // server derived (cooperative / forced / already-finished) or an honest
-    // indeterminate/failed state, and nothing at all when there was no turn.
     // Pass the tab's store key: useCancelMessage keys its activeChatsStore
     // snapshot by this id and resolves the receipted child session itself.
     // Passing currentSessionId here made that lookup miss whenever the child
     // id drifted from the tab id, so Stop silently answered not-running.
     const outcome = await cancelMessage(sessionId);
     if (outcome.kind === 'not-running') return;
+    const content = describeStopTurnOutcome(
+      outcome,
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId,
+    );
+    if (!content) return;
     addEphemeralMessage(sessionId, {
       role: 'system',
       endsWhen: 'next-send',
-      content: describeStopTurnOutcome(outcome),
+      content,
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
@@ -1759,6 +1796,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,
@@ -1821,6 +1859,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,

@@ -104,6 +104,7 @@ export function AgentEditorForm(
       pinnedAdd={props.pinnedSkillAdd}
       onOpenAddModal={onOpenAddModal}
       finding={findingFor('skills')}
+      callable={matrix.commands.state !== 'unsupported'}
       engineDefaultSkillsHint={engineDefaultSkillsHint}
     />
   );

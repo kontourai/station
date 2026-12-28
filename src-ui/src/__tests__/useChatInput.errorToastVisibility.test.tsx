@@ -43,7 +43,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   return {
     ...actual,
     useSkillsQuery: () => ({ data: [] }),
-    useProviderCommandsQuery: () => ({ data: [] }),
+    useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
     useRunSkill: () => ({ mutateAsync: vi.fn() }),
     useSkillDetailReader: () => vi.fn(),
     agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],

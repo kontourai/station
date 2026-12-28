@@ -46,6 +46,10 @@ import { createRequestDelegationResolver } from '../../../runtime/agents/request
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import type { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../../services/orchestration/somebody-elses-part.js';
+import {
   type ReceiverExecutionAdmission,
   ReceiverExecutionRefusal,
 } from '../../../services/projects/project-contribution-service.js';
@@ -300,7 +304,10 @@ describe('delegated child fan-out (delegated_tool_blocked)', () => {
    * station-control caller, behind the real routes. `started` is the caller's
    * own first `session.started` metadata.
    */
-  function appFor(started: Record<string, unknown>) {
+  function appFor(
+    started: Record<string, unknown>,
+    { somebodyElses = false } = {},
+  ) {
     const delegateTask = vi.fn().mockResolvedValue({ taskId: 'task:1' });
     const executeForegroundMessage = vi.fn().mockResolvedValue({
       conversationId: 'conversation-a',
@@ -308,7 +315,12 @@ describe('delegated child fan-out (delegated_tool_blocked)', () => {
       providerTurnId: 'turn-a',
     });
     const app = createOrchestrationRoutes(
-      {} as never,
+      // Continuing a chat asks whose parts it has and whether the caller
+      // reads it; this stand-in's chat is the caller's own and unread here.
+      {
+        ownerWritesInSomebodyElses: () => somebodyElses,
+        hasReadableSession: async () => false,
+      } as never,
       baseDeps({
         delegateTask,
         executeForegroundMessage,
@@ -404,6 +416,22 @@ describe('delegated child fan-out (delegated_tool_blocked)', () => {
       (delegateTask.mock.calls[0]![0] as { delegation?: { depth: number } })
         .delegation?.depth,
     ).toBe(1);
+  });
+
+  test('a root caller sends nothing into a chat with somebody else’s part, and is told why', async () => {
+    const { app, executeForegroundMessage } = appFor(
+      { agentSlug: 'root-agent' },
+      { somebodyElses: true },
+    );
+    const sent = await post(app, '/chat/delegated', claimedMessageBody);
+    // The chat routes answer this refusal as a bad request, as the rule's own
+    // route tests accept; the code and the sentence are what the page reads.
+    expect(sent.status, await sent.clone().text()).toBe(400);
+    expect(await sent.json()).toMatchObject({
+      code: SOMEBODY_ELSES_PART_CODE,
+      error: SOMEBODY_ELSES_PART_COPY,
+    });
+    expect(executeForegroundMessage).not.toHaveBeenCalled();
   });
 });
 

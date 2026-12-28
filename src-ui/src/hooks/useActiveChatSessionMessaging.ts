@@ -107,7 +107,10 @@ import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeStationFailure,
+  somebodyElsesPart,
+} from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
 import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
@@ -1050,19 +1053,26 @@ export function useSendMessage(
           if (liveSteer) {
             const code = errorCodeOf(error);
             if (
-              (code === 'inbox_stale_head' || isSteerConflictCode(code)) &&
+              (code === 'inbox_stale_head' ||
+                isSteerConflictCode(code) ||
+                somebodyElsesPart(error)) &&
               stationAnswered(error)
             ) {
               failureMessage =
-                code === 'inbox_stale_head'
+                somebodyElsesPart(error) ??
+                (code === 'inbox_stale_head'
                   ? 'The conversation changed before Station could accept the steer. Try again.'
-                  : 'This steer conflicted with an earlier message. Review the conversation.';
+                  : 'This steer conflicted with an earlier message. Review the conversation.');
               await liveSteer.refused();
+              const typed =
+                activeChatsStore.getSnapshot()[sessionId]?.input ?? '';
               if (options?.takenText) options.takenText.giveBack();
-              else if (
-                (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
-              )
+              else if (typed === '')
                 updateChat(sessionId, { input: submittedDraft });
+              else if (submittedDraft && somebodyElsesPart(error))
+                updateChat(sessionId, {
+                  input: `${submittedDraft}\n\n${typed}`,
+                });
             } else {
               await liveSteer.unanswered();
               addEphemeralMessage(sessionId, {
@@ -2433,9 +2443,27 @@ export function useSendMessage(
         // archive#191). Translated via the same shared table the mid-stream
         // SSE path uses, so the copy is consistent regardless of which of
         // the two raw-error surfaces produced it.
-        const failure =
+        const refusal =
           foreground?.translation ??
           describeStationFailure(err, connection, resolvedTurnId);
+        // Channel answers carry the same agent in both fields. The refusal
+        // has no code, so keep the match specific to this response.
+        const sent = options?.executionSnapshot ?? currentState;
+        const channelReply =
+          'delivery' in refusal &&
+          refusal.delivery === 'refused' &&
+          err.status === 400 &&
+          !err.code &&
+          !!sent?.projectSlug &&
+          sent.executionAgentId === agentSlug &&
+          err.message ===
+            'Execution override requires an available receiver-owned default engine Agent';
+        const failure = channelReply
+          ? {
+              ...refusal,
+              body: 'This answer was given in a channel. Reply there.',
+            }
+          : refusal;
         // Which computer is full depends on where this person sits. A chat of
         // another Station keeps the server's neutral words.
         const translated =
@@ -2499,12 +2527,14 @@ export function useSendMessage(
             foregroundIndeterminate ||
             terminalSession ||
             turnStartBlocked ||
-            providerAmbiguityRefused
+            providerAmbiguityRefused ||
+            somebodyElsesPart(err)
               ? 'idle'
               : 'error',
-          error: providerAmbiguityRefused
-            ? translated.body
-            : userFacingErrorMessage(err),
+          error:
+            channelReply || providerAmbiguityRefused
+              ? translated.body
+              : userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
             ? {
@@ -2603,15 +2633,19 @@ export function useSendMessage(
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
+                  ...(channelReply ? { canRetry: false } : {}),
                   ...(providerAmbiguityRefused
                     ? {
                         code: MODEL_PROVIDER_AMBIGUOUS_CODE,
                         environmentId: station.environmentId,
                       }
-                    : {}),
-                  diagnostic: [err.code, err.message]
-                    .filter(Boolean)
-                    .join(': '),
+                    : somebodyElsesPart(err)
+                      ? { code: err.code }
+                      : {}),
+                  // The sentence already says all of it.
+                  diagnostic: somebodyElsesPart(err)
+                    ? ''
+                    : [err.code, err.message].filter(Boolean).join(': '),
                   state: 'not-sent' as const,
                 },
               }
@@ -2656,6 +2690,7 @@ export function useSendMessage(
               : terminalSession ||
                   foregroundIndeterminate ||
                   turnStartBlocked ||
+                  channelReply ||
                   dispatchClaim ||
                   err.code === SESSION_START_INDETERMINATE_CODE ||
                   // #3290: refused again until the configuration or mode
@@ -2670,6 +2705,7 @@ export function useSendMessage(
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE ||
+                  somebodyElsesPart(err) ||
                   providerAmbiguityRefused
                 ? undefined
                 : (startInCheckout ?? retry),
@@ -2820,9 +2856,20 @@ export type StopTurnOutcome =
   | { kind: 'not-running' };
 
 /** The user-facing sentence for a settled/failed/indeterminate Stop. */
-export function describeStopTurnOutcome(outcome: StopTurnOutcome): string {
+export function describeStopTurnOutcome(
+  outcome: StopTurnOutcome,
+  stoppingTurnId?: string,
+): string | undefined {
   switch (outcome.kind) {
     case 'settled':
+      // The answer itself will say Canceled. An extra message at receipt
+      // time would both announce the end too soon and move the answer.
+      if (
+        (outcome.result.outcome === 'cooperative' ||
+          outcome.result.outcome === 'forced') &&
+        outcome.result.turnId === stoppingTurnId
+      )
+        return;
       switch (outcome.result.outcome) {
         case 'cooperative':
           // Deliberately not "the engine was stopped": on this path Station
@@ -2910,8 +2957,11 @@ export function useCancelMessage(
         (abortController as UserCancelableAbortController)._userInitiated =
           true;
       }
-      updateChat(sessionId, { stopPending: true });
       const target = liveTurnTarget(state, sessionId);
+      updateChat(sessionId, {
+        stopPending: true,
+        stoppingTurnId: target.turnId ?? state.openTurnId,
+      });
       const stillOwnsTurn = () => {
         const latest = activeChatsStore.getSnapshot()[sessionId];
         const latestTarget = latest
@@ -2991,6 +3041,7 @@ export function useCancelMessage(
             status: 'idle',
             abortController: undefined,
             stopPending: false,
+            ...(!turnSettled && { stoppingTurnId: undefined }),
             ...(turnSettled
               ? {
                   orchestrationTurnOpen: false,

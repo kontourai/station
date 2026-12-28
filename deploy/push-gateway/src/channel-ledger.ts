@@ -32,6 +32,7 @@
 // RPC, so this module needs no `cloudflare:workers` import and runs under
 // Node for tests against real SQLite.
 
+import { GatewayFault, logCrash } from './log-safe.ts';
 /** Eight hours of activity plus four of dismissal. */
 export const CHANNEL_LIFETIME_SECONDS = 12 * 60 * 60;
 /** How long a channel may stay unrecorded before the sweep deletes it. */
@@ -251,7 +252,17 @@ export class ChannelLedger {
     this.store = new ChannelLedgerStore(state.storage.sql);
   }
 
+  /** A crash here would be logged with its own text, so it is caught. */
   async fetch(request: Request): Promise<Response> {
+    try {
+      return await this.answer(request);
+    } catch (error) {
+      logCrash('ledger', error);
+      return Response.json({ error: 'ledger failure' }, { status: 500 });
+    }
+  }
+
+  private async answer(request: Request): Promise<Response> {
     const operation = parseOperation(await request.json().catch(() => null));
     if (!operation)
       return Response.json({ error: 'invalid operation' }, { status: 400 });
@@ -387,7 +398,7 @@ export function ledgerClient(namespace: LedgerNamespace): Ledger {
       }),
     );
     if (!response.ok)
-      throw new Error(`channel ledger answered ${response.status}`);
+      throw new GatewayFault(`channel ledger answered ${response.status}`);
     return response.json();
   };
   return {

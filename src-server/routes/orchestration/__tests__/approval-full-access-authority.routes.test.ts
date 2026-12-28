@@ -25,6 +25,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import { AgentConfigNotFoundError } from '../../../domain/config-loader-agents.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
@@ -59,6 +60,8 @@ afterEach(async () => {
 });
 
 const THREAD = 'full-access-thread';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds('operator');
 
 async function fixture(
   options: {
@@ -115,10 +118,13 @@ async function fixture(
     await service.shutdown();
     store.close();
   });
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: THREAD, provider: 'claude' },
-  });
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: THREAD, provider: 'claude' },
+    },
+    { userId: 'operator' },
+  );
   // Owned by the routes' caller, as an engine records it: a session with no
   // recorded owner accepts no one's command.
   engine.events.push({

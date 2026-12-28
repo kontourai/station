@@ -70,6 +70,13 @@ export interface StoredTelemetryProducer {
    */
   ownerPrincipalId: string;
   lastUsedAt: number | null;
+  /**
+   * The paired device that made this token, and whose device it was then:
+   * the token ends with that device or when its owner changes. Absent on a
+   * token the operator made in person, and on records from before it was
+   * kept (maker unknown).
+   */
+  madeByDevice?: { deviceId: string; owner: string; generation?: number };
 }
 
 interface StoredProducers {
@@ -241,6 +248,7 @@ export class TelemetryProducerStore {
     allowRemote: boolean;
     expiresInDays: number | null;
     ownerPrincipalId: string;
+    madeByDevice?: { deviceId: string; owner: string; generation?: number };
   }): Promise<{ producer: StoredTelemetryProducer; secret: string }> {
     if (!isTelemetryProducerName(input.name))
       throw new TelemetryProducerError(
@@ -275,6 +283,9 @@ export class TelemetryProducerStore {
       allowRemote: input.allowRemote,
       ownerPrincipalId: input.ownerPrincipalId,
       lastUsedAt: null,
+      ...(input.madeByDevice
+        ? { madeByDevice: { ...input.madeByDevice } }
+        : {}),
     };
     await this.#mutate((producers) => {
       if (producers.some((held) => held.name === input.name))

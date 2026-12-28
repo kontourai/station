@@ -307,7 +307,7 @@ export class FeaturePreviewRegistry {
     this.rememberConsumer({
       id: 'usage-views',
       label: 'Usage views',
-      description: 'Chart recorded usage and save custom views on this device.',
+      description: 'Compare recorded usage by day, model, provider or project.',
     });
     this.state = featurePreviewStateStore(homeDir);
   }

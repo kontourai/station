@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 import {
   isDocumentVisible,
   subscribeDocumentVisibility,
@@ -67,13 +68,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [provider, setProvider] = useState<string>('');
   const [user, setUser] = useState<{ alias: string } | null>(null);
   const [isRenewing, setIsRenewing] = useState(false);
-  const { data, error, refetch: refreshAuthStatus } = useAuthStatusQuery();
+  // RD-7: the Station's engine sign-in is the owner's; a member never reads
+  // it, so it stays unknown for them instead of refused once a minute.
+  const member = useIsStationMember();
+  const {
+    data,
+    error,
+    refetch: refreshAuthStatus,
+  } = useAuthStatusQuery({ enabled: !member });
   const renewAuthMutation = useRenewAuthMutation();
   const { activeConnection } = useConnections();
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
   const previousConnectionEvidence = useRef(connectionEvidence);
 
   const checkStatus = useCallback(async () => {
+    if (member) return;
     try {
       const result = await refreshAuthStatus();
       const authStatus = result.data;
@@ -89,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       setStatus('missing');
     }
-  }, [refreshAuthStatus]);
+  }, [member, refreshAuthStatus]);
 
   // `renewAuthMutation` itself is a fresh object every render (TanStack
   // returns a new result object); `mutateAsync` is the stable handle, so

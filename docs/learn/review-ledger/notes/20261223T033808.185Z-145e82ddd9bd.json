@@ -1,0 +1,19 @@
+{
+  "revision": "1bf8a027a5e332d66e552fc9b950699234feac08",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked each citing page: the suite now holds a non-account person's agent to Project roles (RD-7). The pages cite it as mounted caller and Project-check evidence in general terms, which still holds; the API reference's every-Project wording was corrected to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]}
+  ]
+}

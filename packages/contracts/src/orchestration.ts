@@ -1009,6 +1009,13 @@ export const TURN_START_HELD_UNTIL_RESTART_CODE =
 export const TURN_START_BUSY_CODE = 'turn_start_busy' as const;
 
 /**
+ * The Station's owner writes nothing in a chat with a part that is somebody
+ * else's, and approves nothing there. The refusal's message is the sentence
+ * for the person; the same request is refused again.
+ */
+export const SOMEBODY_ELSES_PART_CODE = 'chat-part-somebody-elses' as const;
+
+/**
  * Exact evidence returned when foreground start effects completed but the
  * accepted command receipt is not known durable. Callers must not retry.
  */
@@ -1100,6 +1107,11 @@ export interface OrchestrationDelegationContext {
    * `environmentId`, never by a local `respondToRequest`.
    */
   peerPendingRequest?: OrchestrationPeerPendingRequest;
+  /**
+   * On a delegator-side peer record: the paired Station didn't answer the last
+   * reads of this task, so its state is the last known.
+   */
+  statusUnavailable?: true;
 }
 
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
@@ -1710,8 +1722,11 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * sequence of the same terminal event, monotonic across every Session. Turn
    * and invocation ids say whether two facts name the same turn, never which
    * is later; this says which is later, so an older summary never restores a
-   * cut-off or reopens a card for a turn that has since finished. Absent where
-   * the host built the summary without it, and on older hosts.
+   * cut-off or reopens a card for a turn that has since finished. A
+   * process-level error that names no turn carries its own sequence here
+   * with no `lastTurnTerminalTurnId`: it is not assigned to a turn, and a
+   * client orders it by this sequence like any other terminal fact. Absent
+   * where the host built the summary without it, and on older hosts.
    */
   lastTurnTerminalSequence?: number;
   /**

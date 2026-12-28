@@ -49,6 +49,7 @@ import {
   ForegroundMessageIndeterminateError,
   ForegroundMessageTurnIdentityUnavailableError,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { createServerLogReader } from '../../../services/infra/server-log-reader.js';
 import {
   installServerLogSink,
@@ -85,6 +86,19 @@ import {
   createOrchestrationRoutes,
   resolveStreamResumePlan,
 } from '../orchestration.js';
+
+/**
+ * A service stub for a route that continues a chat: the caller may read and
+ * change it, so the route's own change-rule check (asked before anything is
+ * stored) passes and the test reaches what it is about.
+ */
+const READABLE_CHAT = {
+  hasReadableSession: async () => true,
+  ownerWritesInSomebodyElses: () => false,
+  canUserEndSession: () => true,
+  canUserMutateSession: () => true,
+  currentConversationSessionId: (id: string) => id,
+};
 
 test.each([
   ['/chat', {}],
@@ -139,7 +153,7 @@ test.each([
 });
 
 test('reports a delegated engine start capacity refusal as retryable', async () => {
-  const app = createOrchestrationRoutes({} as never, {
+  const app = createOrchestrationRoutes({ ...READABLE_CHAT } as never, {
     eventBus: new EventBus(),
     logger: { debug: vi.fn() },
     getUserId: () => 'operator',
@@ -175,7 +189,7 @@ test.each(['/chat', '/delegations'])(
     const refusal = async () => {
       throw new CreateRequestCapacityError('records');
     };
-    const app = createOrchestrationRoutes({} as never, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as never, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'operator',
@@ -503,10 +517,15 @@ describe('answer assessment producer route', () => {
     workspaceId: 'workspace-a',
     principalId: 'local:route-user',
   };
+  // The caller may change the Session these tests write beside.
+  const mayChange = {
+    ownerWritesInSomebodyElses: () => false,
+    canUserMutateSession: () => true,
+  };
 
   test('passes a strict public reviewed-source association to its producer', async () => {
     const publish = vi.fn().mockResolvedValue({ revision: 1, active: true });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes(mayChange as any, {
       getUserId: () => 'route-user',
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -540,7 +559,7 @@ describe('answer assessment producer route', () => {
 
   test('rejects unknown reviewed-source association fields before calling its producer', async () => {
     const publish = vi.fn();
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes(mayChange as any, {
       getUserId: () => 'route-user',
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -569,6 +588,71 @@ describe('answer assessment producer route', () => {
     expect(response.status).toBe(400);
     expect(publish).not.toHaveBeenCalled();
   });
+  // Writing beside a turn changes its Session: a caller who may read the
+  // Session but not change it (a narrowed device on someone else's chat)
+  // writes nothing, and is told there is nothing there.
+  // Each body passes its route's own schema, so only the change rule refuses.
+  test.each([
+    [
+      'PUT',
+      'assessment',
+      'Assessment not found',
+      {
+        expectedAnswer: {},
+        publicationId: 'publication-a',
+        bundle: {},
+        claimId: 'answer-claim',
+        expectedRevision: 0,
+      },
+    ],
+    ['DELETE', 'assessment', 'Assessment not found', { expectedRevision: 1 }],
+    [
+      'PUT',
+      'narrative',
+      'Narrative not found',
+      {
+        expectedAnswer: {},
+        publicationId: 'publication-a',
+        expectedRevision: 0,
+        ownerId: 'flow-agents.project-narratives/v1',
+        narrativeRef: {},
+      },
+    ],
+    ['DELETE', 'narrative', 'Narrative not found', { expectedRevision: 1 }],
+  ] as const)(
+    '%s %s needs the right to change the Session',
+    async (method, kind, error, body) => {
+      const publish = vi.fn();
+      const remove = vi.fn();
+      const canUserMutateSession = vi.fn().mockReturnValue(false);
+      const app = createOrchestrationRoutes({ canUserMutateSession } as any, {
+        getUserId: () => 'route-user',
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        isRequestPrincipalCurrent: () => true,
+        answerAssessmentModule: { publish, remove } as any,
+        answerNarrativeBindingModule: { publish, remove } as any,
+      });
+      const response = await app.request(
+        `/sessions/session-a/turns/turn-a/${kind}`,
+        {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      );
+      expect(canUserMutateSession).toHaveBeenCalledWith(
+        'session-a',
+        expect.any(String),
+        undefined,
+        false,
+      );
+      expect(response.status).toBe(404);
+      expect(await readJson(response)).toEqual({ success: false, error });
+      expect(publish).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+    },
+  );
 });
 
 /** Minimal `OrchestrationService`-shaped fake backed by a real EventStore
@@ -653,7 +737,7 @@ function makeResumeTestService(
   return service;
 }
 
-const ROUTE_TEST_USER_ID = 'orchestration-route-test-user';
+const ROUTE_TEST_USER_ID = LOCAL_OPERATOR_PRINCIPAL_ID;
 const personalReadAuthority = (userId: string) =>
   expect.objectContaining({
     userId,
@@ -928,7 +1012,7 @@ describe('Orchestration Routes', () => {
   describe('missing principal fails closed (station#4075 stage 2)', () => {
     test('POST /chat refuses with a typed error and never reaches executeForegroundMessage', async () => {
       const executeForegroundMessage = vi.fn();
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         executeForegroundMessage,
@@ -1060,6 +1144,8 @@ describe('Orchestration Routes', () => {
     const service = {
       dispatchWithReceipt,
       canUserReadSession: vi.fn(() => true),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: vi.fn(() => true),
       canUserMutateSession: vi.fn(() => true),
     };
     const app = createOrchestrationRoutes(service as any, {
@@ -1790,7 +1876,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('POST /chat returns the exact continuation workspace refusal code', async () => {
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -1848,7 +1934,7 @@ describe('Orchestration Routes', () => {
       target: { kind: 'agent', id: 'agent-a' },
     });
     const app = createOrchestrationRoutes(
-      { inspectInputReplyContext } as unknown as Parameters<
+      { ...READABLE_CHAT, inspectInputReplyContext } as unknown as Parameters<
         typeof createOrchestrationRoutes
       >[0],
       {
@@ -1902,7 +1988,7 @@ describe('Orchestration Routes', () => {
     // error envelope — never an opaque 500.
     const reason =
       "Agent 'codex' has no authored Agent definition, so Station cannot start new sessions or continue existing conversations with it. Enable this engine by creating an Agent for it — new chats will run as that Agent; existing conversations stay readable.";
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -1942,7 +2028,7 @@ describe('Orchestration Routes', () => {
       createdAt: '2026-08-13T00:00:00.000Z',
       updatedAt: '2026-08-13T00:00:00.000Z',
     };
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2010,7 +2096,7 @@ describe('Orchestration Routes', () => {
       context: resolvedDelegation,
       provenance: 'runtime-attested',
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2067,7 +2153,7 @@ describe('Orchestration Routes', () => {
     expect(forwarded).not.toHaveProperty('delegationAttestation');
 
     // Without a resolver, no claimed context is ever stamped.
-    const unresolved = createOrchestrationRoutes({} as any, {
+    const unresolved = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2088,7 +2174,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('POST /chat maps an unreachable workspace mount to 503, not 400 (#2552)', async () => {
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2152,7 +2238,7 @@ describe('Orchestration Routes', () => {
         providerTurnId: 'provider-turn-1',
         target: { kind: 'agent', id: 'station' },
       });
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         getUserId: () => 'bound-user',
@@ -2188,7 +2274,7 @@ describe('Orchestration Routes', () => {
       ['an extra field on station', { kind: 'station', connectionId: 'x' }],
     ])('rejects %s', async (_label, expectedEngine) => {
       const executeForegroundMessage = vi.fn();
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         getUserId: () => 'bound-user',
@@ -2202,7 +2288,7 @@ describe('Orchestration Routes', () => {
       const { ExecutionEngineChangedError } = await import(
         '../../../services/execution-target/execution-target-resolver.js'
       );
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         getUserId: () => 'bound-user',
@@ -2234,7 +2320,7 @@ describe('Orchestration Routes', () => {
       providerTurnId: 'provider-turn-1',
       target: { kind: 'agent', id: 'codex' },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2356,7 +2442,7 @@ describe('Orchestration Routes', () => {
     const inner = createOrchestrationRoutes(service, {
       eventBus,
       logger: { debug: vi.fn() },
-      getUserId: () => 'route-user',
+      getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
       executeForegroundMessage: (input) =>
         executeResolvedForegroundMessage(input, {
           resolveEnvironmentAccess: async () => ({
@@ -2375,7 +2461,7 @@ describe('Orchestration Routes', () => {
           startSession: async (_access, startInput) => {
             const started = await service.sessionCommands.execute(
               { type: 'start-session', input: startInput },
-              { userId: 'route-user' },
+              { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
             );
             if (started.status !== 'accepted') throw new Error(started.message);
             // The provider contract returns a started-session handle; this mock
@@ -2514,7 +2600,7 @@ describe('Orchestration Routes', () => {
         const minted = await shareService.mint({
           sessionId: 'conversation:route-origin',
           turnId: 'provider-turn-origin',
-          ownerUserId: 'route-user',
+          ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         expect(minted).not.toEqual({ error: 'answer-not-found' });
       } finally {
@@ -2530,7 +2616,7 @@ describe('Orchestration Routes', () => {
   test.each(['/chat', '/chat/conversation%3Aempty/continue'])(
     'POST %s projects a missing provider turn id as detail-less indeterminate',
     async (path) => {
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         getUserId: () => 'bound-user',
@@ -2585,6 +2671,7 @@ describe('Orchestration Routes', () => {
       });
       const app = createOrchestrationRoutes(
         {
+          ...READABLE_CHAT,
           readCurrentConversationSession: async () => ({
             events: [
               {
@@ -2619,7 +2706,7 @@ describe('Orchestration Routes', () => {
   );
 
   test('POST /chat/:conversationId/continue preserves typed indeterminacy', async () => {
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -2664,7 +2751,7 @@ describe('Orchestration Routes', () => {
           outcome: 'indeterminate',
         },
       );
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         getUserId: () => ROUTE_TEST_USER_ID,
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
@@ -2712,7 +2799,7 @@ describe('Orchestration Routes', () => {
       createdAt: '2026-08-13T00:00:00.000Z',
       updatedAt: '2026-08-13T00:00:00.000Z',
     };
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -2762,7 +2849,7 @@ describe('Orchestration Routes', () => {
       providerTurnId: 'provider-turn-default-environment',
       target: { kind: 'agent', id: 'codex' },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -2815,7 +2902,7 @@ describe('Orchestration Routes', () => {
     const projectDefaultEnvironment = vi.fn(() => {
       throw new Error('default environment store unavailable');
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -2854,7 +2941,7 @@ describe('Orchestration Routes', () => {
       providerTurnId: 'provider-turn-image',
       target: { kind: 'agent', id: 'station' },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -2905,7 +2992,7 @@ describe('Orchestration Routes', () => {
         providerTurnId: 'provider-turn-correlation',
         target: { kind: 'agent', id: 'codex' },
       });
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: realLogger,
         getUserId: () => 'bound-user',
@@ -2967,7 +3054,7 @@ describe('Orchestration Routes', () => {
         providerTurnId: 'provider-turn-resolved',
         target: { kind: 'agent', id: 'codex' },
       });
-      const app = createOrchestrationRoutes({} as any, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
         eventBus: new EventBus(),
         logger: realLogger,
         getUserId: () => 'bound-user',
@@ -3013,7 +3100,7 @@ describe('Orchestration Routes', () => {
       providerTurnId: 'provider-turn-continue-1',
       target: { kind: 'agent', id: 'codex' },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3074,7 +3161,7 @@ describe('Orchestration Routes', () => {
       kind: 'human' as const,
       display: 'Alice',
     };
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       resolvePrincipal: () => principal,
@@ -3107,7 +3194,7 @@ describe('Orchestration Routes', () => {
       providerTurnId: 'provider-turn-continue-model',
       target: { kind: 'agent', id: 'codex' },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3172,7 +3259,7 @@ describe('Orchestration Routes', () => {
         '../../../services/projects/worktree-provisioning-service.js'
       );
       const refusal = vi.fn().mockRejectedValue(new WorktreeUnavailableError());
-      const app = createOrchestrationRoutes({} as never, {
+      const app = createOrchestrationRoutes({ ...READABLE_CHAT } as never, {
         eventBus: new EventBus(),
         logger: { debug: vi.fn() },
         getUserId: () => 'bound-user',
@@ -3201,7 +3288,7 @@ describe('Orchestration Routes', () => {
     const { ExecutionEngineChangedError } = await import(
       '../../../services/execution-target/execution-target-resolver.js'
     );
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3244,7 +3331,7 @@ describe('Orchestration Routes', () => {
       status: 'dispatched',
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3305,7 +3392,7 @@ describe('Orchestration Routes', () => {
       status: 'dispatched',
       resumable: true,
     });
-    const routes = createOrchestrationRoutes({} as any, {
+    const routes = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3371,7 +3458,7 @@ describe('Orchestration Routes', () => {
       status: 'dispatched',
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3413,7 +3500,7 @@ describe('Orchestration Routes', () => {
 
   test('POST /delegations rejects direct engine execution before dispatch', async () => {
     const delegateTask = vi.fn();
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3438,7 +3525,7 @@ describe('Orchestration Routes', () => {
       environment: { id: 'env-remote', name: 'Remote', kind: 'ssh' },
       targets: [],
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3469,7 +3556,7 @@ describe('Orchestration Routes', () => {
 
   test('bounds delegation discovery identifiers before connecting', async () => {
     const discoverDelegationOptions = vi.fn();
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3492,7 +3579,7 @@ describe('Orchestration Routes', () => {
       tasks: [],
       truncated: false,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3516,7 +3603,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('GET /delegations is unavailable without a bound dep and rejects an invalid limit', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3525,7 +3612,7 @@ describe('Orchestration Routes', () => {
     expect(unavailableRes.status).toBe(503);
 
     const listDelegatedTasks = vi.fn();
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3540,7 +3627,7 @@ describe('Orchestration Routes', () => {
     const listDelegatedTasks = vi
       .fn()
       .mockRejectedValue(new Error('Delegated task inventory is unavailable'));
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3561,7 +3648,7 @@ describe('Orchestration Routes', () => {
       status: 'running',
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3583,7 +3670,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('GET /delegations/:taskId is unavailable without a bound dep and 400s on rejection', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3593,7 +3680,7 @@ describe('Orchestration Routes', () => {
     const observeDelegatedTask = vi
       .fn()
       .mockRejectedValue(new Error('Delegated task not found'));
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3614,7 +3701,7 @@ describe('Orchestration Routes', () => {
       nextCursor: 'station-task-events:v1:5',
       hasMore: false,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3639,7 +3726,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('GET /delegations/:taskId/events is unavailable without a bound dep and 400s on rejection', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3651,7 +3738,7 @@ describe('Orchestration Routes', () => {
     const observeDelegatedTaskEvents = vi
       .fn()
       .mockRejectedValue(new Error('Invalid task event cursor'));
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3673,7 +3760,7 @@ describe('Orchestration Routes', () => {
       status: 'dispatched',
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3719,7 +3806,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('POST /delegations/:taskId/continue is unavailable without a bound dep and 400s on rejection', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3740,7 +3827,7 @@ describe('Orchestration Routes', () => {
     const continueDelegatedTask = vi
       .fn()
       .mockRejectedValue(new Error('Delegated task not found'));
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3769,7 +3856,7 @@ describe('Orchestration Routes', () => {
       decision: 'accept',
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3811,7 +3898,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('POST /delegations/:taskId/respond is unavailable without a bound dep, rejects an invalid decision, and 400s on rejection', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3827,7 +3914,7 @@ describe('Orchestration Routes', () => {
     expect(unavailableRes.status).toBe(503);
 
     const respondToDelegatedTaskRequest = vi.fn();
-    const invalidApp = createOrchestrationRoutes({} as any, {
+    const invalidApp = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3844,12 +3931,15 @@ describe('Orchestration Routes', () => {
     const rejecting = vi
       .fn()
       .mockRejectedValue(new Error('Delegated task request is not open'));
-    const rejectingApp = createOrchestrationRoutes({} as any, {
-      getUserId: () => ROUTE_TEST_USER_ID,
-      eventBus: new EventBus(),
-      logger: { debug: vi.fn() },
-      respondToDelegatedTaskRequest: rejecting,
-    });
+    const rejectingApp = createOrchestrationRoutes(
+      { ...READABLE_CHAT } as any,
+      {
+        getUserId: () => ROUTE_TEST_USER_ID,
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        respondToDelegatedTaskRequest: rejecting,
+      },
+    );
     const rejectingRes = await rejectingApp.request(
       '/delegations/task:1/respond',
       {
@@ -3872,7 +3962,7 @@ describe('Orchestration Routes', () => {
       interruptRequested: true,
       resumable: true,
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
       getUserId: () => 'bound-user',
@@ -3904,7 +3994,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('POST /delegations/:taskId/interrupt is unavailable without a bound dep and 400s on rejection', async () => {
-    const unavailable = createOrchestrationRoutes({} as any, {
+    const unavailable = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -3924,7 +4014,7 @@ describe('Orchestration Routes', () => {
       .mockRejectedValue(
         new Error('Delegated task cannot be interrupted while completed'),
       );
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -4196,12 +4286,15 @@ describe('Orchestration Routes', () => {
         })
         .mockResolvedValue({ kind: 'updated' }),
     };
-    const app = createOrchestrationRoutes({ dispatchWithReceipt } as any, {
-      eventBus: new EventBus(),
-      logger: { debug: vi.fn() },
-      getUserId: () => ROUTE_TEST_USER_ID,
-      actionOperations: actionOperations as any,
-    });
+    const app = createOrchestrationRoutes(
+      { dispatchWithReceipt, canUserAdoptSession: () => true } as any,
+      {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => ROUTE_TEST_USER_ID,
+        actionOperations: actionOperations as any,
+      },
+    );
 
     const res = await app.request('/commands', {
       method: 'POST',
@@ -4260,6 +4353,38 @@ describe('Orchestration Routes', () => {
     );
   });
 
+  test('POST /commands stores nothing about an adoption that the caller may not make', async () => {
+    const dispatchWithReceipt = vi.fn();
+    const canUserAdoptSession = vi.fn(() => false);
+    const actionOperations = { create: vi.fn(), update: vi.fn() };
+    const app = createOrchestrationRoutes(
+      { dispatchWithReceipt, canUserAdoptSession } as any,
+      {
+        getUserId: () => ROUTE_TEST_USER_ID,
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        actionOperations: actionOperations as any,
+      },
+    );
+    const response = await app.request('/commands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'adoptSession',
+        sourceThreadId: 'external:claude:opaque',
+      }),
+    });
+    expect(response.status).toBe(404);
+    expect(canUserAdoptSession).toHaveBeenCalledWith(
+      'external:claude:opaque',
+      ROUTE_TEST_USER_ID,
+      undefined,
+      false,
+    );
+    expect(actionOperations.create).not.toHaveBeenCalled();
+    expect(dispatchWithReceipt).not.toHaveBeenCalled();
+  });
+
   test('POST /commands rejects a malformed adoption idempotency key', async () => {
     const dispatchWithReceipt = vi.fn();
     const app = createOrchestrationRoutes({ dispatchWithReceipt } as any, {
@@ -4296,12 +4421,15 @@ describe('Orchestration Routes', () => {
         })
         .mockResolvedValue({ kind: 'updated' }),
     };
-    const app = createOrchestrationRoutes({ dispatchWithReceipt } as any, {
-      getUserId: () => ROUTE_TEST_USER_ID,
-      eventBus: new EventBus(),
-      logger: { debug: vi.fn() },
-      actionOperations: actionOperations as any,
-    });
+    const app = createOrchestrationRoutes(
+      { dispatchWithReceipt, canUserAdoptSession: () => true } as any,
+      {
+        getUserId: () => ROUTE_TEST_USER_ID,
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        actionOperations: actionOperations as any,
+      },
+    );
 
     const response = await app.request('/commands', {
       method: 'POST',
@@ -5109,6 +5237,9 @@ describe('Orchestration Routes', () => {
         }),
       },
       dispatch: vi.fn(),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: vi.fn().mockReturnValue(true),
+      canUserMutateSession: vi.fn().mockReturnValue(true),
     };
     const app = createOrchestrationRoutes(service as any, {
       eventBus: new EventBus(),
@@ -5150,6 +5281,87 @@ describe('Orchestration Routes', () => {
       source: 'user_action',
       message: 'Needs review',
     });
+  });
+
+  // Moving a chat on the board changes it: a caller who may read it but not
+  // change it (a narrowed device on someone else's chat) moves nothing.
+  test('POST /sessions/:threadId/lifecycle needs the right to change the Session', async () => {
+    const transition = vi.fn();
+    const canUserMutateSession = vi.fn().mockReturnValue(false);
+    const app = createOrchestrationRoutes(
+      { sessionLifecycles: { transition }, canUserMutateSession } as any,
+      {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => ROUTE_TEST_USER_ID,
+      },
+    );
+    const refused = await app.request('/sessions/thread-board/lifecycle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ state: 'blocked', reason: 'blocked_by_user' }),
+    });
+    expect(refused.status).toBe(404);
+    expect(await readJson(refused)).toEqual({
+      success: false,
+      error: 'Session not found',
+    });
+    expect(canUserMutateSession).toHaveBeenCalledWith(
+      'thread-board',
+      ROUTE_TEST_USER_ID,
+      undefined,
+      false,
+    );
+    expect(transition).not.toHaveBeenCalled();
+  });
+
+  // A context boundary changes the conversation's current Session: a caller
+  // who may read the chat but not change it reserves and cancels nothing.
+  test('a context boundary is reserved and cancelled only by who may change the chat', async () => {
+    const reserve = vi.fn();
+    const cancel = vi.fn();
+    const canUserMutateSession = vi.fn().mockReturnValue(false);
+    const app = createOrchestrationRoutes(
+      {
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: canUserMutateSession,
+        canUserMutateSession,
+        currentConversationSessionId: () => 'session-current',
+      } as any,
+      {
+        eventBus: new EventBus(),
+        logger: { debug: vi.fn() },
+        getUserId: () => ROUTE_TEST_USER_ID,
+        reserveConversationContextBoundary: reserve,
+        cancelConversationContextBoundary: cancel,
+      },
+    );
+    const reserved = await app.request(
+      '/conversations/conversation-a/context-boundary',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          policy: 'continue-from-history',
+          idempotencyKey: 'key-a',
+          expectedCurrentSessionId: 'session-current',
+        }),
+      },
+    );
+    expect(reserved.status).toBe(404);
+    const cancelled = await app.request(
+      '/conversations/conversation-a/context-boundary/key-a',
+      { method: 'DELETE' },
+    );
+    expect(cancelled.status).toBe(409);
+    expect(canUserMutateSession).toHaveBeenCalledWith(
+      'session-current',
+      ROUTE_TEST_USER_ID,
+      undefined,
+      false,
+    );
+    expect(reserve).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   test('GET /runs exposes a read-only agent run ledger surface', async () => {
@@ -5499,6 +5711,8 @@ describe('Orchestration Routes', () => {
       listProviders: vi.fn(),
       listSessions: vi.fn().mockResolvedValue([]),
       canUserReadSession: vi.fn().mockReturnValue(true),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: vi.fn().mockReturnValue(true),
       canUserMutateSession: vi.fn().mockReturnValue(true),
       dispatch: vi.fn(),
     };
@@ -5551,6 +5765,8 @@ describe('Orchestration Routes', () => {
       listProviders: vi.fn(),
       listSessions: vi.fn().mockResolvedValue([]),
       canUserReadSession: vi.fn().mockReturnValue(true),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: vi.fn().mockReturnValue(true),
       canUserMutateSession: vi.fn().mockReturnValue(true),
       dispatch: vi.fn(),
     };
@@ -5789,7 +6005,7 @@ describe('Orchestration Routes', () => {
   });
 
   test('terminal process routes answer 503 when no terminal sessions are composed', async () => {
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },
@@ -5812,7 +6028,7 @@ describe('Orchestration Routes', () => {
       read: vi.fn(),
       close: vi.fn(),
     };
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes({ ...READABLE_CHAT } as any, {
       getUserId: () => ROUTE_TEST_USER_ID,
       eventBus: new EventBus(),
       logger: { debug: vi.fn() },

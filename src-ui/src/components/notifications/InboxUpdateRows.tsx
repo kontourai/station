@@ -6,6 +6,7 @@ import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { attentionKindLabel } from '../../utils/notificationLabels';
 import { describeStationFailure } from '../../utils/stationFailure';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
 import { SessionFailureFacts } from '../attention/SessionFailureFacts';
 import {
@@ -29,7 +30,6 @@ import { attentionKindMark, withEngineMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { NotificationHistoryItem, UpdateLink } from './NotificationHistoryItem';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
-import type { RowMenuItem } from './RowMenu';
 import {
   isDeferredNotification,
   snoozeMenuItems,
@@ -59,7 +59,7 @@ export function InboxUpdateRows({
   return rows.map((row) => {
     const key = completion.key(row);
     if (completion.phase(row)) return null;
-    const menuItems: RowMenuItem[] = [];
+    const menuItems: AnchoredMenuAction[] = [];
     if (completion.eligible(row)) {
       menuItems.push({
         id: 'dismiss',
@@ -233,7 +233,7 @@ function PullRequestFeedbackUpdate({
   item: PullRequestFeedbackAttentionItem;
   authority: Scope;
   context: readonly InboxContextPart[];
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {

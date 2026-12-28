@@ -440,6 +440,28 @@ describe('Notification Routes', () => {
     });
     app.route('/', inner);
 
+    // A chat with somebody else's part: the card says why, and stays open.
+    let approvesNothing = true;
+    approvalRegistry.setHostedAuthorization({
+      isHosted: () => false,
+      resolveSessionTenant: () => undefined,
+      canReadSession: () => true,
+      approvesNothing: () => approvesNothing,
+    });
+    const theirs = await app.request(`/${notification.id}/action/accept`, {
+      method: 'POST',
+    });
+    expect(theirs.status).toBe(403);
+    expect(await json(theirs)).toEqual({
+      success: false,
+      code: 'chat-part-somebody-elses',
+      error:
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+    });
+    expect(approvalRegistry.has('approval-route-origin')).toBe(true);
+    expect(resolutions).toHaveLength(0);
+    approvesNothing = false;
+
     const response = await app.request(`/${notification.id}/action/accept`, {
       method: 'POST',
       headers: { 'X-Station-Client-Origin': '1;mobile;1.2.3' },
@@ -452,7 +474,12 @@ describe('Notification Routes', () => {
         approvalId: 'approval-route-origin',
         clientOrigin: {
           version: 1,
-          actor: { kind: 'device', deviceId: 'authenticated-device-42' },
+          // A device without owner standing answers with a narrowed standing.
+          actor: {
+            kind: 'device',
+            deviceId: 'authenticated-device-42',
+            standing: 'narrowed',
+          },
           reported: { version: 1, surface: 'mobile', build: '1.2.3' },
         },
       }),

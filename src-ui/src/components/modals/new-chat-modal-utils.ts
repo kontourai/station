@@ -6,7 +6,11 @@ function repositoryLabel(remote: string): string {
 }
 
 import type { AgentId } from '@kontourai/station-contracts/agent-identity';
-import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
+import {
+  isDetectedEngineApp,
+  isEngineProvenanceAgent,
+  isStationAgentIdentity,
+} from '@kontourai/station-contracts/agent-identity';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
@@ -43,7 +47,6 @@ import type {
   ModelProviderOption,
   SelectableModel,
 } from '../../utils/modelCapabilities';
-import { isEngineProvenanceAgent } from '../agent-provenance';
 import {
   AGENT_NOT_SET_UP_LABEL,
   agentRunnability,
@@ -529,8 +532,7 @@ export function aliasFoldedAway(
     if (agent.engineDefault || !connectionId) continue;
     anyBound.add(connectionId);
     // Station's own Agent may run on an engine; it doesn't stand for it.
-    if (isEngineProvenanceAgent(agent) && !isStationAgentIdentity(agent.slug))
-      engineOwned.add(connectionId);
+    if (isDetectedEngineApp(agent)) engineOwned.add(connectionId);
   }
   return (agent) => {
     const connectionId = agent.execution?.agentConnectionId;
@@ -885,10 +887,7 @@ export function buildNewChatModalViewModel({
       note: 'Work on code in a folder',
       // Not Station's lightning mark: two groups under one icon read as one.
       glyph: 'code',
-      agents: ordered.filter(
-        (agent) =>
-          !isStationAgentIdentity(agent.slug) && isEngineProvenanceAgent(agent),
-      ),
+      agents: ordered.filter(isDetectedEngineApp),
     },
     {
       label: 'My agents',

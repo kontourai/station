@@ -44,6 +44,7 @@ import {
 import {
   type ClientOrigin,
   isClientOrigin,
+  withStorableClientOrigins,
 } from '@kontourai/station-contracts/client-origin';
 import { projectEffortApplies } from '@kontourai/station-contracts/project';
 import type {
@@ -620,6 +621,13 @@ function openTaskForWorkItem(
       task.status !== 'done' &&
       task.status !== 'canceled',
   );
+}
+
+export class TaskProposalProjectConflictError extends Error {
+  constructor() {
+    super('This proposal was already accepted in another Project');
+    this.name = 'TaskProposalProjectConflictError';
+  }
 }
 
 /**
@@ -2058,7 +2066,14 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
       declaredPullRequestKeeps: [],
       declaredPullRequestKeepTombstones: [],
     },
-    { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes },
+    {
+      onCorruption: 'throw',
+      durableAtomicWrite: true,
+      maxReadBytes,
+      // An older Station refuses the whole graph for an origin it does not
+      // read; going back a version must never make every Task unreadable.
+      prepareForWrite: withStorableClientOrigins,
+    },
   );
 }
 
@@ -3388,9 +3403,7 @@ export class TaskGraphService {
         );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
-          throw new Error(
-            'This proposal was already accepted in another Project',
-          );
+          throw new TaskProposalProjectConflictError();
         return { data, result: { task: prior, existing: true } };
       }
       if (prior) {

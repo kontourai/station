@@ -31,6 +31,7 @@ import {
 import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
+import { loadMenus } from '../components/menu-loader';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import { renderChatList as render } from './helpers/chat-list-providers';
 
@@ -193,7 +194,7 @@ function expectSharedRowAnatomy(root: ParentNode) {
 // (`home-task-status-loader.test.tsx` covers that wait); these tests read
 // the loaded wording.
 beforeAll(async () => {
-  await loadHomeTaskStatus();
+  await Promise.all([loadHomeTaskStatus(), loadMenus()]);
 });
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
@@ -1022,6 +1023,68 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       expect(screen.queryByRole('menuitem', { name: 'Pin to top' })).toBeNull();
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
       expect(screen.queryByRole('menu')).toBeNull();
+    }
+  });
+
+  it.each([
+    { environmentId: 'away' },
+    { delegationEnvironmentKind: 'peer' as const },
+    { conversationId: undefined },
+  ])(
+    'does not make local links for remote or temporary rows %o',
+    (overrides) => {
+      render(
+        <InboxRow
+          item={workItem({ conversationId: 'chat-id', ...overrides })}
+          isCurrent={false}
+          isSnoozed={false}
+          now={NOW}
+          onActivate={vi.fn()}
+          done={{ done: false, onSelect: vi.fn() }}
+        />,
+      );
+      fireEvent.contextMenu(screen.getByTestId('inbox-row'));
+      expect(screen.getByRole('menuitem', { name: 'Mark done' })).toBeTruthy();
+      expect(screen.queryByRole('menuitem', { name: 'Copy link' })).toBeNull();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Open in a new tab' }),
+      ).toBeNull();
+    },
+  );
+
+  it('keeps pending Task commands disabled and opens a new tab without activating the row', () => {
+    const activate = vi.fn();
+    const done = vi.fn();
+    render(
+      <InboxTaskRow
+        item={workItem({ kind: 'task', id: 'task-id' })}
+        isSnoozed={false}
+        now={NOW}
+        onActivate={activate}
+        done={{ done: false, pending: true, onSelect: done }}
+      />,
+    );
+    const row = screen.getByRole('button', {
+      name: /^Open task Shared row title/,
+    });
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    const pending = screen.getByRole('menuitem', { name: 'Mark done' });
+    expect(pending).toHaveProperty('disabled', true);
+    fireEvent.click(pending);
+    expect(done).not.toHaveBeenCalled();
+    const newTab = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      fireEvent.click(
+        screen.getByRole('menuitem', { name: 'Open in a new tab' }),
+      );
+      expect(newTab).toHaveBeenCalledWith(
+        `${window.location.origin}/tasks/task-id`,
+        '_blank',
+        'noopener,noreferrer',
+      );
+      expect(activate).not.toHaveBeenCalled();
+    } finally {
+      newTab.mockRestore();
     }
   });
 

@@ -280,6 +280,7 @@ export class SchedulerService {
       if (
         !job.enabled ||
         job.projectHold ||
+        job.wontRun ||
         !schedule ||
         validateSchedule(schedule)
       )
@@ -460,6 +461,14 @@ export class SchedulerService {
     return p === this.builtin
       ? this.builtin.disableJob(target, job?.unattendedPrincipal?.jobId)
       : p.disableJob(target);
+  }
+
+  /** Only Station's own scheduler records whose a job is. */
+  async takeOverJob(
+    target: string,
+    input: Parameters<BuiltinScheduler['takeOverJob']>[1],
+  ): Promise<void> {
+    return this.builtin.takeOverJob(target, input);
   }
 
   async restartMonitor(

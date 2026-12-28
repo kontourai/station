@@ -212,9 +212,7 @@ describe('ChatDockInboxPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
     const earlier = screen.getByRole('region', { name: /^Earlier/ });
     const row = within(earlier).getByRole('button', { name: rowName });
-    expect(within(row).getAllByText('30m ago', { exact: true })).toHaveLength(
-      1,
-    );
+    expect(within(row).getAllByText('30m', { exact: true })).toHaveLength(1);
     expect(within(row).queryByText(/last activity/i)).toBeNull();
     const running = screen.getByRole('region', { name: /^Working/ });
     expect(within(running).queryByRole('button', { name: rowName })).toBeNull();
@@ -1831,7 +1829,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     expect(within(row).getByText('idle project')).toBeTruthy();
     // Without a mark for the agent, its name is still read out.
     expect(row.textContent).toContain('idle agent');
-    expect(within(row).getAllByText('1m ago')).toHaveLength(1);
+    expect(within(row).getAllByText('1m')).toHaveLength(1);
   });
 });
 

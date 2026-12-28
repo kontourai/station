@@ -15,10 +15,10 @@ function Separator() {
 }
 
 /** The page on screen, last in the trail. */
-function CurrentCrumb({ name }: { name: string }) {
+function CurrentCrumb({ name, first }: { name: string; first?: boolean }) {
   return (
     <>
-      <Separator />
+      {!first && <Separator />}
       <span
         aria-current="page"
         className="app-toolbar__breadcrumb-current"
@@ -33,15 +33,17 @@ function CurrentCrumb({ name }: { name: string }) {
 function PaneCrumb({
   projectSlug,
   descriptorId,
+  first,
 }: {
   projectSlug: string;
   descriptorId: string;
+  first: boolean;
 }) {
   const { data } = useProjectWorkspacePanesQuery(projectSlug);
   const name = data?.descriptors.find(
     (descriptor) => descriptor.id === descriptorId,
   )?.name;
-  return name ? <CurrentCrumb name={name} /> : null;
+  return name ? <CurrentCrumb name={name} first={first} /> : null;
 }
 
 export default function HeaderBreadcrumb({
@@ -50,6 +52,7 @@ export default function HeaderBreadcrumb({
   onNavigate,
 }: {
   breadcrumb: NonNullable<ReturnType<typeof getHeaderBreadcrumb>>;
+  /** Absent when no Project of that address is known: its slug is no name. */
   projectName?: string;
   onNavigate: (view: NavigationView) => void;
 }) {
@@ -60,23 +63,28 @@ export default function HeaderBreadcrumb({
   if (projectSlug) {
     return (
       <>
-        <span
-          className="app-toolbar__breadcrumb-link"
-          {...activatable(
-            () => onNavigate({ type: 'project', slug: projectSlug }),
-            {
-              role: 'link',
-            },
-          )}
-        >
-          {projectName ?? projectSlug}
-        </span>
+        {projectName && (
+          <span
+            className="app-toolbar__breadcrumb-link"
+            {...activatable(
+              () => onNavigate({ type: 'project', slug: projectSlug }),
+              {
+                role: 'link',
+              },
+            )}
+          >
+            {projectName}
+          </span>
+        )}
         {/* A phone's bar has room for the project's name alone. */}
-        {projectPage && !isMobile && <CurrentCrumb name={projectPage} />}
+        {projectPage && !isMobile && (
+          <CurrentCrumb name={projectPage} first={!projectName} />
+        )}
         {paneDescriptorId && (
           <PaneCrumb
             projectSlug={projectSlug}
             descriptorId={paneDescriptorId}
+            first={!projectName}
           />
         )}
       </>

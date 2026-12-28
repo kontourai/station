@@ -36,9 +36,12 @@
   background: var(--st-success);
 }
 
+/* The caution word is the kit caution the Home rows use (#5781): on this
+   fill it measures at least 5:1 on every light and dark surface
+   (caution-pill-contrast.chromium.test.tsx records the ratios). */
 .status-pill--caution {
   background: var(--st-warning-soft);
-  color: var(--st-warning-ink);
+  color: var(--k-caution);
 }
 .status-pill--caution .status-pill__dot {
   background: var(--st-warning);

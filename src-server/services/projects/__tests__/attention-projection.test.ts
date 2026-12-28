@@ -9,6 +9,7 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import {
   SESSION_LIFECYCLE_STATES,
@@ -23,6 +24,7 @@ import { afterAll, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import {
   APPROVAL_BETWEEN_TURNS_EVENTS,
   INTERRUPTED_WITH_NO_REQUEST_EVENTS,
@@ -135,6 +137,12 @@ function makeService(opts: {
     }): void;
   };
   getUserId?: () => string;
+  /**
+   * Who each chat belongs to, for the Session read rule (`canUserReadSession`,
+   * an exact owner match here) and for which chats Station knows. Absent: the
+   * stub reads every listed session for every reader.
+   */
+  sessionOwners?: Record<string, string>;
   /** #765 D5: the pairing service's current request list. */
   pairingRequests?: unknown[];
   /**
@@ -153,6 +161,9 @@ function makeService(opts: {
    * rather than stamped.
    */
   proposedChanges?: unknown[];
+  automations?: () => Promise<readonly SchedulerJob[]>;
+  accessTokensWaiting?: () => readonly never[];
+  openLogins?: () => readonly string[];
   /** #2323 S5: the real proposal store, read live on every `list()`. */
   pluginProposals?: Pick<PluginLifecycleProposalService, 'listOpen'>;
   gateReviews?:
@@ -168,7 +179,9 @@ function makeService(opts: {
     sessionEvents = {},
     unanswerable = [],
     acknowledgementStore,
-    getUserId,
+    // The reader is the Station owner unless a test names another: a row
+    // that names no chat is the owner's alone (RD-7).
+    getUserId = () => LOCAL_OPERATOR_PRINCIPAL_ID,
     pairingRequests,
     stationSetupRequirement,
     proposedChanges,
@@ -186,7 +199,25 @@ function makeService(opts: {
   return new AttentionProjectionService(
     { list: () => notifications } as never,
     {
-      listSessionReadModel: async () => sessions.map(decorate(unanswerable)),
+      listSessionReadModel: async (authority: { userId: string }) =>
+        sessions
+          .filter(
+            (session) =>
+              !opts.sessionOwners ||
+              opts.sessionOwners[(session as { threadId: string }).threadId] ===
+                authority.userId,
+          )
+          .map(decorate(unanswerable)),
+      ...(opts.sessionOwners
+        ? {
+            canUserReadSession: (
+              threadId: string,
+              authority: { userId: string },
+            ) => opts.sessionOwners![threadId] === authority.userId,
+            sessionHasNamedOwner: (threadId: string) =>
+              opts.sessionOwners![threadId] !== undefined,
+          }
+        : {}),
       readSessionFlowRun: async (threadId: string) =>
         flowRuns[threadId] ?? null,
       // Defaults every thread to "no events" (never null) so a session with
@@ -247,6 +278,9 @@ function makeService(opts: {
     opts.toolLibrary,
     opts.snoozing,
     {
+      automations: opts.automations,
+      accessTokensWaiting: opts.accessTokensWaiting,
+      openLogins: opts.openLogins,
       signInWorkingSince: opts.signInWorkingSince,
       connectedEngine: opts.connectedEngine,
       errorCutOffWork: (threadId) => threadId === 'worked',
@@ -367,6 +401,57 @@ describe('AttentionProjectionService', () => {
     expect(
       await projection.acknowledge('session-failed:bravo-session', alpha),
     ).toBe(false);
+  });
+
+  // RD-7, personal: an approval row about a chat is for whoever may read that
+  // chat; one naming no chat Station knows is the Station owner's alone.
+  test('approval rows follow the Session read rule of their chat', async () => {
+    const MEMBER = 'human:tailscale-serve:member@example.test';
+    const approval = (id: string, sessionId?: string): Notification => ({
+      id,
+      source: 'approval-inbox',
+      category: 'approval-request',
+      title: `Allow ${id}`,
+      priority: 'high',
+      status: 'delivered',
+      createdAt: now,
+      updatedAt: now,
+      metadata: sessionId ? { sessionId } : {},
+    });
+    const service = makeService({
+      notifications: [
+        approval('owner-row', 'owner-chat'),
+        approval('member-row', 'member-chat'),
+        approval('unlisted-owner-row', 'owner-background'),
+        approval('no-chat-row'),
+        approval('unknown-chat-row', 'agent-own-id'),
+      ],
+      sessions: [
+        baseSession({ threadId: 'owner-chat', lifecycleState: 'needs_input' }),
+        baseSession({ threadId: 'member-chat', lifecycleState: 'needs_input' }),
+      ],
+      sessionOwners: {
+        'owner-chat': LOCAL_OPERATOR_PRINCIPAL_ID,
+        'member-chat': MEMBER,
+        'owner-background': LOCAL_OPERATOR_PRINCIPAL_ID,
+      },
+    });
+    const rows = async (userId: string) =>
+      (
+        await service.list(
+          sessionReadAuthorityFromRequest(userId, undefined, undefined),
+        )
+      ).items
+        .filter((item) => item.kind === 'approval')
+        .map((item) => item.id)
+        .sort();
+    expect(await rows(LOCAL_OPERATOR_PRINCIPAL_ID)).toEqual([
+      'approval:no-chat-row',
+      'approval:owner-row',
+      'approval:unknown-chat-row',
+      'approval:unlisted-owner-row',
+    ]);
+    expect(await rows(MEMBER)).toEqual(['approval:member-row']);
   });
 
   test('keeps active persisted approvals and suppresses their lifecycle duplicate', async () => {
@@ -3640,6 +3725,28 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(JSON.stringify(result)).not.toContain('coding:exec');
   });
 
+  test('a signed-in account with optional binding goes to the connect dialog', async () => {
+    const projection = makeService({
+      pairingRequests: [
+        pairingRequest({
+          accountCandidate: {
+            issuer: 'private-issuer',
+            subject: 'private-subject',
+            displayName: 'Private Person',
+          },
+        }),
+      ],
+    });
+    const result = await projection.list(undefined, {
+      mayDecidePairingRequests: true,
+    });
+    expect(result.items).toMatchObject([
+      { kind: 'device-pairing', requiresAccountBinding: true },
+    ]);
+    expect(result.items[0]).not.toHaveProperty('requestedScope');
+    expect(JSON.stringify(result)).not.toContain('private-subject');
+  });
+
   test('account-bound requests expose only a generic handoff, not the candidate identity', async () => {
     const projection = makeService({
       pairingRequests: [
@@ -3660,8 +3767,8 @@ describe('device pairing requests need attention (#765 D5)', () => {
       expect.objectContaining({
         kind: 'device-pairing',
         requiresAccountBinding: true,
-        title: 'A browser is asking for access',
-        body: 'A browser is waiting for approval on this Station.',
+        title: 'A device is asking to connect',
+        body: 'A device is waiting for approval on this Station.',
       }),
     ]);
     expect(JSON.stringify(result)).not.toContain('Private Person');
@@ -4985,4 +5092,199 @@ test('structured questions keep exact request inspection despite input display m
     ]),
   );
   expect(projection.items.some((item) => 'inputReference' in item)).toBe(false);
+});
+
+describe('access tokens that wait for the owner', () => {
+  const token = (name: string) =>
+    ({ id: `id-${name}`, name, waiting: 'maker-not-recorded' }) as never;
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'access-tokens-waiting',
+    );
+
+  test('are one entry for the owner, until each is settled', async () => {
+    const tokens = ['Backup', 'Deploy', 'c', 'd'].map(token);
+    const service = makeService({ accessTokensWaiting: () => tokens });
+    const [first, ...others] = await entries(service);
+    expect(others).toEqual([]);
+    expect(first).toMatchObject({
+      title:
+        '4 access tokens stopped working: Station can’t tell which device made them',
+      tokenNames: ['Backup', 'Deploy', 'c', 'd'],
+      body: 'Keep or revoke them under People in the Station app on its computer, or replace your own in Settings on your phone.',
+      source: { tokenIds: ['id-Backup', 'id-Deploy', 'id-c', 'id-d'] },
+      openHref: '/station/people',
+    });
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(1);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first!.updatedAt);
+
+    tokens.splice(1);
+    expect((await entries(service))[0]).toMatchObject({
+      title:
+        'An access token stopped working: Station can’t tell which device made it',
+      tokenNames: ['Backup'],
+      body: 'Keep or revoke it under People in the Station app on its computer, or replace your own in Settings on your phone.',
+    });
+    tokens.splice(0);
+    expect(await entries(service)).toEqual([]);
+  });
+
+  test('marking the notice done leaves the token waiting', async () => {
+    const versions = new Map<string, string>();
+    const service = makeService({
+      accessTokensWaiting: () => [token('Backup')],
+      acknowledgementStore: {
+        getMany: () => versions,
+        acknowledge: ({ conversationId, updatedAt }) => {
+          versions.set(conversationId, updatedAt);
+        },
+      },
+    });
+    const [notice] = await entries(service);
+    expect(
+      await service.acknowledge(notice!.id, undefined, undefined, {
+        isOperator: true,
+      }),
+    ).toBe(true);
+    expect(await entries(service)).toMatchObject([
+      {
+        acknowledgedAt: notice!.updatedAt,
+        source: { tokenIds: ['id-Backup'] },
+      },
+    ]);
+  });
+
+  test('both long token names survive separately from the directions', async () => {
+    const names = [
+      'nightly-production-database-backup-us-west',
+      'nightly-production-database-backup-us-east',
+    ];
+    const service = makeService({
+      accessTokensWaiting: () => names.map(token),
+    });
+    const [notice] = await entries(service);
+    expect(notice?.body).toContain(
+      'Keep or revoke them under People in the Station app on its computer, or replace your own in Settings on your phone.',
+    );
+    expect(notice).toMatchObject({ tokenNames: names });
+    expect(notice?.body?.length).toBeLessThanOrEqual(140);
+  });
+
+  test('are nobody else’s to see, and none when they can’t be read', async () => {
+    const service = makeService({
+      accessTokensWaiting: () => [token('Backup')],
+    });
+    expect(await entries(service, false)).toEqual([]);
+    const unread = makeService({
+      accessTokensWaiting: () => {
+        throw new Error('not opened yet');
+      },
+    });
+    expect(await entries(unread)).toEqual([]);
+  });
+});
+
+describe('“Is <login> you?”', () => {
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'login-owner',
+    );
+
+  test('is one entry per login for the owner, until it is answered', async () => {
+    const logins = ['casey@example.test', 'sam@example.test'];
+    const service = makeService({ openLogins: () => logins });
+    const first = await entries(service);
+    expect(first).toMatchObject([
+      {
+        title: 'Is casey@example.test you?',
+        source: { login: 'casey@example.test' },
+      },
+      { title: 'Is sam@example.test you?' },
+    ]);
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(2);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first[0]!.updatedAt);
+    expect(await entries(service, false)).toEqual([]);
+    logins.splice(0);
+    expect(await entries(service)).toEqual([]);
+  });
+});
+
+describe('automations that won’t run', () => {
+  const held = (name: string, over: Partial<SchedulerJob> = {}) =>
+    ({
+      name,
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      wontRun: 'another-person',
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: `id-${name}` },
+      ...over,
+    }) as SchedulerJob;
+  const runs = held('mine', { wontRun: undefined });
+  const entries = async (
+    service: ReturnType<typeof makeService>,
+    isOperator = true,
+  ) =>
+    (await service.list(undefined, { isOperator } as never)).items.filter(
+      ({ kind }) => kind === 'automations-held',
+    );
+
+  test('are one entry for the owner, counted once, until each is settled', async () => {
+    const jobs = [
+      runs,
+      held('digest', { displayName: 'Daily digest' }),
+      held('b'),
+      held('c'),
+      held('d'),
+      // Off already: it waits for nobody.
+      held('paused', { enabled: false }),
+    ];
+    const service = makeService({ automations: async () => jobs });
+    const [first, ...others] = await entries(service);
+    expect(others).toEqual([]);
+    expect(first).toMatchObject({
+      title: "4 automations won't run",
+      body: 'Daily digest, b, c and 1 more. Take over what you want to keep.',
+      source: { jobIds: ['id-digest', 'id-b', 'id-c', 'id-d'] },
+      openHref: '/automations',
+    });
+    const read = await service.list(undefined, { isOperator: true } as never);
+    expect(read.needsYouCount).toBe(1);
+    // Reading it again is no news.
+    expect((await entries(service))[0]!.updatedAt).toBe(first!.updatedAt);
+
+    jobs.splice(2);
+    expect((await entries(service))[0]).toMatchObject({
+      title: "An automation won't run",
+      openHref: '/automations/digest',
+    });
+    jobs.splice(1);
+    expect(await entries(service)).toEqual([]);
+  });
+
+  test('are nobody else’s to see', async () => {
+    const service = makeService({
+      automations: async () => [held('digest')],
+    });
+    expect(await entries(service, false)).toEqual([]);
+  });
+
+  test('a scheduler that cannot be read leaves the rest of the inbox', async () => {
+    const service = makeService({
+      automations: async () => {
+        throw new Error('database is locked');
+      },
+    });
+    expect(await entries(service)).toEqual([]);
+  });
 });

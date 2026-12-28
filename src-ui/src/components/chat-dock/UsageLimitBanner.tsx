@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useUsageLimitRecovery } from '../../hooks/useUsageLimitRecovery';
 import type { ChatSession } from '../../types';
 import { clockTime } from '../../utils/relativeTime';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useWarningVisibility } from '../notifications/hidden-warnings';
@@ -319,11 +320,8 @@ function UsageLimitBannerFor({
       : dueKnown
         ? null
         : 'Reset time unknown. Resume when your limit is back.';
-  const failed =
-    resume.isError ||
-    resumeAtReset.isError ||
-    hold.isError ||
-    continueOn.isError;
+  const failure =
+    resume.error ?? resumeAtReset.error ?? hold.error ?? continueOn.error;
   const busy =
     resume.isPending ||
     resumeAtReset.isPending ||
@@ -466,9 +464,9 @@ function UsageLimitBannerFor({
           ) : null}
         </p>
       ) : null}
-      {failed ? (
+      {failure ? (
         <p className="usage-limit-banner__error" role="alert">
-          That didn't go through. Try again.
+          {somebodyElsesPart(failure) ?? "That didn't go through. Try again."}
         </p>
       ) : notSwitched ? (
         <p className="usage-limit-banner__error" role="alert">

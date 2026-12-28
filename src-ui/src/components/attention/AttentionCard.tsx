@@ -3,6 +3,11 @@ import {
   defaultKeptScope,
   keptScopeForApproval,
 } from '@kontourai/station-connect';
+import {
+  confirmOtherLogin,
+  OWNER_ANSWER_FAILURE,
+  ownLoginWarning,
+} from '@kontourai/station-connect/device-owner-card';
 import type {
   AttentionPeerRequestReference,
   AttentionRequestReference,
@@ -17,6 +22,7 @@ import type {
   DevicePairingAttentionItem,
   GateBlockedAttentionItem,
   GateRouteBackAttentionItem,
+  LoginOwnerAttentionItem,
   NeedsInputAttentionItem,
   PluginLifecycleProposalAttentionItem,
   ProposedChangeAttentionItem,
@@ -30,6 +36,7 @@ import {
   useDismissNotificationMutation,
   useNotificationActionMutation,
   useQueryClient,
+  useStationPeopleQuery,
   useSystemStatusForApiBaseQuery,
 } from '@kontourai/station-sdk';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
@@ -46,7 +53,12 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  ANSWER_ON_OWNER_DEVICE,
+  useOperatorNarrowedByDevice,
+} from '../../hooks/useOperatorNarrowedByDevice';
 import {
   publishInboxDecision,
   useRecordInboxDecision,
@@ -78,10 +90,21 @@ import {
 import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import { ConfirmWithPasskey } from '../../views/station/ConfirmWithPasskey';
+import {
+  LoginOwnerDestination,
+  useLoginAnswer,
+} from '../../views/station/TailscaleSignIns';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
+import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
 import { LazyBoundary } from '../LazyBoundary';
+import { ConfirmModal } from '../modals/ConfirmModal';
 import { DecisionError } from '../notifications/DecisionError';
 import {
   InboxContextLine,
@@ -94,7 +117,6 @@ import {
   withEngineMark,
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonBlock, SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
@@ -165,7 +187,7 @@ export function AttentionCard({
    * button. Absent — every other surface that renders this card — keeps the
    * visible dismiss exactly as it was.
    */
-  menuItems?: readonly RowMenuItem[];
+  menuItems?: readonly AnchoredMenuAction[];
   onOpen?: () => void;
   confirmedDecision?: string;
   onDecisionConfirmed?: (
@@ -213,7 +235,7 @@ export function AttentionCard({
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] =
+  const dismissItems: AnchoredMenuAction[] =
     menuMode &&
     markDoneAvailable &&
     canMarkAttentionItemDone(item) &&
@@ -227,6 +249,15 @@ export function AttentionCard({
           },
         ]
       : [];
+  const rowMenuItems = menuMode ? [...dismissItems, ...menuItems] : [];
+  // A held finger here selects the request's text, so only a right-click and
+  // the menu key open the `⋯`.
+  const { menu, gesture } = useItemContextMenu({
+    label: `Actions for ${item.title}`,
+    actions: contextMenuActions(rowMenuItems, () =>
+      cardRef.current?.querySelector('.row-menu button'),
+    ),
+  });
   useEffect(() => {
     if (!focused) return;
     const focusRow = () => cardRef.current?.focus();
@@ -243,6 +274,7 @@ export function AttentionCard({
       className={`attention-item${focused ? ' attention-item--focused' : ''}`}
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
+      {...gesture}
     >
       <InboxMarkTile
         mark={
@@ -266,9 +298,7 @@ export function AttentionCard({
               <time className="attention-item__time" dateTime={item.updatedAt}>
                 {formatNotificationTime(item.updatedAt)}
               </time>
-              {menuMode ? (
-                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
-              ) : null}
+              {menuMode ? <AnchoredMenuActions items={rowMenuItems} /> : null}
             </span>
           </div>
           {(signInNeeded || line) && (
@@ -298,6 +328,15 @@ export function AttentionCard({
               <div className="attention-item__detail">{item.body}</div>
             )
           )}
+          {item.kind === 'access-tokens-waiting' &&
+            item.tokenNames?.map((name, index) => (
+              <div
+                className="attention-item__detail"
+                key={item.source.tokenIds[index]}
+              >
+                <bdi>{name}</bdi>
+              </div>
+            ))}
           {item.kind === 'approval' && !item.requestReference && (
             <GuardianApprovalReason reason={item.guardianReason} />
           )}
@@ -341,7 +380,7 @@ export function AttentionCard({
           only row that says why chat cannot start would leave the inbox
           claiming nothing needs you while it still does. One predicate, shared
           with "Dismiss all" and with the server's own refusal. */}
-        {!menuMode &&
+        {(!menuMode || item.kind === 'access-tokens-waiting') &&
           item.kind !== 'approval' &&
           isAcknowledgeableAttentionItem(item) && (
             <div className="attention-item__quiet">
@@ -350,6 +389,7 @@ export function AttentionCard({
           )}
         {menuMode && <MutationError error={acknowledge.error} />}
       </div>
+      {menu}
     </article>
   );
 }
@@ -417,7 +457,9 @@ export function AttentionDecisionReceipt({
   return (
     <p className="exact-request__note" role="status">
       {label}{' '}
-      {isPeerHostedAttentionItem(item) ? (
+      {item.kind === 'login-owner' ? (
+        <LoginOwnerDestination onOpen={onOpen} />
+      ) : isPeerHostedAttentionItem(item) ? (
         <OpenSessionLink href={item.openHref} label="Open in activity" />
       ) : chatLinked ? null : item.kind === 'approval' ||
         item.kind === 'review_pending' ||
@@ -595,6 +637,19 @@ function AttentionAction({
     // the item resolves by configuring a connection, not by answering here.
     case 'setup-incomplete':
       return <OpenModelConnectionsLink href={item.openHref} />;
+    // Taken over, paused or deleted on its own page, where what it does stands.
+    case 'automations-held':
+      return (
+        <a className="attention-open-link" href={item.openHref}>
+          {item.source.jobIds.length === 1
+            ? 'Open automation'
+            : 'Open automations'}
+        </a>
+      );
+    case 'access-tokens-waiting':
+      return <OpenPeople href={item.openHref} />;
+    case 'login-owner':
+      return <LoginOwnerActions item={item} onOpen={onOpen} />;
     case 'automation-stopped':
       return (
         <OneStepThere
@@ -895,6 +950,99 @@ function ProposedChangeActions({
   );
 }
 
+function OpenPeople({ href }: { href: string }) {
+  const people = useStationPeopleQuery(undefined, { refetchOnMount: 'always' });
+  if (!people.isSuccess) return null;
+  return (
+    <a className="attention-open-link" href={href}>
+      Open People
+    </a>
+  );
+}
+
+/** "Is <login> you?": one answer for everything under that login. */
+function LoginOwnerActions({
+  item,
+  onOpen,
+}: {
+  item: LoginOwnerAttentionItem;
+  onOpen?: () => void;
+}) {
+  const stationName = useThisStationName() ?? 'This Station';
+  const [confirming, setConfirming] = useState<'mine' | 'keep' | null>(null);
+  const { busy, failed, review, answer } = useLoginAnswer(item);
+  useAttentionDraft(false, busy);
+  if (useOperatorNarrowedByDevice())
+    return (
+      <p className="notice-actions__elsewhere">{ANSWER_ON_OWNER_DEVICE}</p>
+    );
+  const { login, ownLogin } = item.source;
+  return (
+    <>
+      <div className="notice-actions">
+        <NoticeAction
+          type="button"
+          className="notice-action--primary"
+          disabled={busy}
+          onClick={() => (ownLogin ? void answer(true) : setConfirming('mine'))}
+        >
+          It’s me
+        </NoticeAction>
+        <NoticeAction
+          type="button"
+          className="notice-action--secondary"
+          disabled={busy}
+          onClick={() => setConfirming('keep')}
+        >
+          Somebody else’s
+        </NoticeAction>
+      </div>
+      <MutationError safeDescription={failed ? OWNER_ANSWER_FAILURE : null} />
+      <p className="exact-request__note">
+        <LoginOwnerDestination onOpen={onOpen} />
+      </p>
+      <ConfirmModal
+        isOpen={confirming !== null}
+        role="alertdialog"
+        variant="warning"
+        title={
+          confirming === 'mine'
+            ? `Is ${login} you?`
+            : `Is ${login} somebody else?`
+        }
+        message={
+          confirming === 'mine'
+            ? confirmOtherLogin(login)
+            : `${ownLogin ? ownLoginWarning(login) + ' ' : ''}Station then treats ${login} as another person: chats made under it leave your list, and its automations stay but don’t run. Nothing is deleted.`
+        }
+        details={
+          <LoginOwnerDestination
+            onOpen={() => {
+              setConfirming(null);
+              onOpen?.();
+            }}
+          />
+        }
+        confirmLabel={
+          confirming === 'mine' ? 'Yes, it’s me' : 'Yes, somebody else’s'
+        }
+        onConfirm={() => {
+          setConfirming(null);
+          void answer(confirming === 'mine');
+        }}
+        onCancel={() => setConfirming(null)}
+      />
+      {review && (
+        <ConfirmWithPasskey
+          stationName={stationName}
+          reviewUrl={review.reviewUrl}
+          onClose={review.close}
+        />
+      )}
+    </>
+  );
+}
+
 function ApprovalActions({
   item,
   dismissInMenu = false,
@@ -912,6 +1060,8 @@ function ApprovalActions({
   useAttentionDraft(false, mutation.isPending);
   const livePending = isApprovalLivePending(item);
   useDecisionSurface('attention-approval-actions', livePending);
+  // RD-1: the operator through a narrowed device cannot answer here.
+  const narrowed = useOperatorNarrowedByDevice();
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
   // sets `status: 'dismissed'` and keeps the record; what differs from the bulk
   // acknowledge is the subject and terminality, not destruction.
@@ -945,6 +1095,15 @@ function ApprovalActions({
       ? actionsFromApprovalDecisions(item.allowedDecisions)
       : item.actions
   ).filter(({ id }) => !denyOnly || id === 'decline');
+  if (narrowed && livePending)
+    return (
+      <p
+        className="notice-actions__elsewhere"
+        data-approval-controls="elsewhere"
+      >
+        {ANSWER_ON_OWNER_DEVICE}
+      </p>
+    );
   return (
     <>
       {denyOnly && (

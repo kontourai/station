@@ -14,6 +14,7 @@ import {
   WalkthroughImportError,
   type WalkthroughService,
 } from '../services/walkthroughs/walkthrough-service.js';
+import { callerActsForRecordedOwner } from '../tools/station-control-shared.js';
 import { errorMessage } from './schemas/schemas.js';
 
 export interface WalkthroughRouteDependencies {
@@ -42,7 +43,7 @@ export function createWalkthroughRoutes(deps: WalkthroughRouteDependencies) {
       if (
         control?.kind === 'caller-less' ||
         (control?.kind === 'caller' &&
-          (!control.caller.principal?.elevationEligible ||
+          (!callerActsForRecordedOwner(control.caller.principal) ||
             (!control.boundOperator &&
               (control.caller.projectIdSource !== 'session-record' ||
                 control.caller.localProjectId !== project.id))))

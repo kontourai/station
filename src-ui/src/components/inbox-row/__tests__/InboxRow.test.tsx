@@ -26,7 +26,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   FOLD_FIXTURES,
   FOLD_SESSION_CREATED_AT,
@@ -48,6 +56,7 @@ import {
 import { OwningAutomations } from '../../chat-dock/AutomationOwnerTag';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import { InboxGroupList } from '../../chat-dock/InboxGroupList';
+import { loadMenus } from '../../menu-loader';
 import {
   resetPendingUndoForTest,
   undoLatestAction,
@@ -195,6 +204,10 @@ const FAILED = {
       'The engine reported an error: Claude model "claude-opus-5" failed: stream ended early.',
   },
 } satisfies Partial<OrchestrationSessionSummary>;
+
+beforeAll(async () => {
+  await loadMenus();
+});
 
 // The ticking duration reads the wall clock, so the wall clock is the
 // fixtures' NOW. Only `Date` is faked here: timers stay real for the lazy
@@ -644,24 +657,28 @@ describe('a reason is readable in full on every surface', () => {
       const heading = screen.getByText('Snooze until');
       expect(
         screen
-          .getByRole('menuitem', { name: 'In 1 hour' })
+          .getByRole('menuitem', { name: /^In 1 hour/ })
           .getAttribute('aria-describedby'),
       ).toBe(heading.id);
       // These come with the Inbox row actions preview.
-      expect(entries.join()).not.toMatch(/Pin|Copy|View details/);
+      expect(entries.join()).not.toMatch(
+        /Pin|Copy (chat|Session)|View details/,
+      );
       fireEvent.keyDown(screen.getAllByRole('menuitem')[0]!, { key: 'Escape' });
       expect(screen.queryAllByRole('menuitem')).toEqual([]);
     }
     expect(onSnoozeWake).not.toHaveBeenCalled();
   });
 
-  it('a row with nothing to offer leaves the right-click to the browser', () => {
+  it('a row with no actions of its own still offers its chat and its link', () => {
     renderRow(rowFor(), { hoverCard: true });
     const open = screen.getByRole('button', {
       name: /^Migrate sessions table/,
     });
-    expect(fireEvent.contextMenu(open)).toBe(true);
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(fireEvent.contextMenu(open)).toBe(false);
+    expect(
+      screen.getAllByRole('menuitem').map((entry) => entry.textContent),
+    ).toEqual(['Open chat', 'Open in a new tab', 'Copy link']);
   });
 
   it('hover chrome offers no Details action: its card opens on hover and focus', () => {

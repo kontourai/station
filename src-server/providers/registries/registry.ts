@@ -23,6 +23,7 @@ import {
   awaitSettlementWithin,
   raceWithSignal,
 } from '../../utils/bounded-async.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   type ProviderAdapterShape,
@@ -652,11 +653,21 @@ export async function withPluginProviderSourceGeneration<T>(
   });
 }
 
+/**
+ * Replaces the providers of all apps at once. What belongs to one app counts
+ * for that app alone: `unchanged` keeps what it has, and one whose files are
+ * no longer the prepared ones is left out and named in the answer.
+ */
 export async function replacePluginProviders(
   registrations: PreparedPluginProviderRegistration[],
-  isCurrent: () => boolean = () => true,
-): Promise<void> {
-  await serializePluginProviderMutation(async () => {
+  options: {
+    isCurrent?: () => boolean;
+    isAppCurrent?: (source: string) => boolean;
+    unchanged?: ReadonlySet<string>;
+  } = {},
+): Promise<ReadonlySet<string>> {
+  const { isCurrent, isAppCurrent, unchanged = new Set<string>() } = options;
+  return serializePluginProviderMutation(async () => {
     const priorSources = new Set([
       ...[...pluginStore.values()].flatMap((entries) =>
         [...entries.values()].map((entry) => entry.source),
@@ -665,30 +676,46 @@ export async function replacePluginProviders(
         entries.map((entry) => entry.source),
       ),
     ]);
-    const { active, displaced } = splitPreparedPluginProviders(registrations);
-    try {
-      await disposePreparedPluginProviders(displaced);
-    } catch (error) {
-      const cleanupErrors: unknown[] = [error];
+    const disposeForItself = async (
+      unused: PreparedPluginProviderRegistration[],
+    ) => {
       try {
-        await disposePreparedPluginProviders(active);
-      } catch (cleanupError) {
-        cleanupErrors.push(cleanupError);
+        await disposePreparedPluginProviders(unused);
+      } catch (error) {
+        // The attempt stays with the app it belongs to; no other one waits.
+        logger.error('A replaced plugin provider did not stop cleanly', {
+          plugins: [...new Set(unused.map((entry) => entry.source))],
+          error: errorMessage(error),
+        });
       }
-      throw new AggregateError(
-        cleanupErrors,
-        'Plugin provider generation preparation failed.',
-      );
-    }
-    if (!isCurrent()) {
+    };
+    const { active, displaced } = splitPreparedPluginProviders(registrations);
+    await disposeForItself(displaced);
+    if (isCurrent && !isCurrent()) {
       await disposePreparedPluginProviders(active);
       throw new Error(
         'Plugin provider generation was superseded before publication.',
       );
     }
+    const changed = new Set(
+      [...new Set(active.map((entry) => entry.source))].filter(
+        (source) => isAppCurrent?.(source) === false,
+      ),
+    );
+    const accepted = active.filter((entry) => !changed.has(entry.source));
     const nextStore = new Map<string, Map<string, ProviderEntry>>();
+    for (const [type, entries] of pluginStore) {
+      const kept = [...entries].filter(([, entry]) =>
+        unchanged.has(entry.source),
+      );
+      if (kept.length > 0) nextStore.set(type, new Map(kept));
+    }
     const nextAdditiveStore = new Map<string, ProviderEntry[]>();
-    for (const registration of active) {
+    for (const [type, entries] of pluginAdditiveStore) {
+      const kept = entries.filter((entry) => unchanged.has(entry.source));
+      if (kept.length > 0) nextAdditiveStore.set(type, kept);
+    }
+    for (const registration of accepted) {
       registerPreparedInto(nextStore, nextAdditiveStore, registration);
     }
 
@@ -702,13 +729,20 @@ export async function replacePluginProviders(
     for (const [type, entries] of nextAdditiveStore) {
       pluginAdditiveStore.set(type, entries);
     }
-    const nextSources = new Set(active.map((entry) => entry.source));
+    const nextSources = accepted.map((entry) => entry.source);
     for (const source of new Set([...priorSources, ...nextSources])) {
-      advancePluginProviderSourceGeneration(source);
+      if (!unchanged.has(source)) advancePluginProviderSourceGeneration(source);
     }
     if (hadPluginAdapters || hasPluginAdapters) {
       commitProviderAdapterLaunchabilityRevision();
     }
+    const used = new Set(accepted.map((entry) => entry.provider));
+    await disposeForItself(
+      active.filter(
+        (entry) => changed.has(entry.source) && !used.has(entry.provider),
+      ),
+    );
+    return changed;
   });
 }
 

@@ -573,9 +573,10 @@ test('each route records the requesting principal as the dispatched session owne
   expect((await f.dispatchTask(phone.credential, 'ask')).status).toBe(200);
   expect((await f.launchStarter(phone.credential, 'ask')).status).toBe(201);
   expect((await f.dispatchTask(f.operator.credential, 'ask')).status).toBe(200);
-  // The device's own principal, never the operator's or an OS alias, and
-  // each acts for its owner (no unattributed marker).
-  const device = { ownerUserId: `human:device:${phone.device.id}` };
+  // RD-2 (inverted): a phone approved without a person binding is the
+  // operator's, so its sessions are the operator's too, never an OS alias,
+  // and each acts for its owner (no unattributed marker).
+  const device = { ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID };
   expect(f.owners).toEqual([
     device,
     device,
@@ -668,7 +669,8 @@ test.each([
         const phone = f.pair('Phone');
         if (caller === 'granted') f.grant(phone.device.id);
         credential = phone.credential;
-        owner = { ownerUserId: `human:device:${phone.device.id}` };
+        // RD-2 (inverted): an unbound phone is the operator's.
+        owner = { ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID };
       }
       response = await f.post(credential, '/api/starter-work/launch', body);
     }
@@ -695,8 +697,10 @@ test.each([
   '%s at never by a granted device is reset and re-confined after revoke',
   async (_label, route) => {
     const f = await fixture({ realStarts: true });
-    const phone = f.pair('Phone');
-    f.grant(phone.device.id);
+    // Without a host shell: with one it would be the owner's own device, which
+    // gives full access by its standing, not by the scope taken back here.
+    const phone = f.pair('Phone', 'delegation');
+    f.grant(phone.device.id, 'delegation');
     const response =
       route === 'task'
         ? await f.dispatchTask(phone.credential, 'never')
@@ -722,7 +726,7 @@ test.each([
     const revoked = await f.post(
       f.operator.credential,
       `/api/pairing/devices/${encodeURIComponent(phone.device.id)}/scope`,
-      { scope: [...PAIRING_SCOPE_PRESETS.standard] },
+      { scope: [...PAIRING_SCOPE_PRESETS.delegation] },
     );
 
     expect(revoked.status).toBe(200);

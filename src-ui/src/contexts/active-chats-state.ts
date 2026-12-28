@@ -229,6 +229,8 @@ export type ChatMessage = {
   timestamp?: number;
   /** See `ChatMessage.steerInterruptedRun` in types.ts. */
   steerInterruptedRun?: boolean;
+  /** See `ChatMessage.fullAccessRefused` in types.ts. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /** See `ChatMessage.stationCheckBack` in types.ts. */
   stationCheckBack?: boolean;
@@ -573,6 +575,8 @@ export type ChatUIState = {
    * pending state with nothing pending behind it.
    */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   /**
    * review: the per-turn idempotency key of a dispatch that has
    * been sent but whose `turn.started` has not arrived yet. Stop sends it with
@@ -803,6 +807,12 @@ export type ChatUIState = {
   orchestrationHistoryRevision?: number;
   messages?: ChatMessage[];
   ephemeralMessages?: EphemeralMessage[];
+  /**
+   * Why the command in the box was not sent, shown on the box while it still
+   * holds that line. One at a time; each press on Send replaces it. Not
+   * persisted.
+   */
+  commandNotice?: { line: string; text: string; attempt: number };
   toolCalls?: ToolCallState[];
   streamingMessage?: StreamingMessage;
   model?: string;
@@ -1801,6 +1811,12 @@ export function mergeChatUpdates(
     ...(nextUpdates.orchestrationTurnOpen === false
       ? { openTurnStartedAt: undefined }
       : {}),
+    // It answers one line: gone once something else is written there.
+    ...(nextUpdates.input &&
+    current.commandNotice &&
+    nextUpdates.input.trim() !== current.commandNotice.line
+      ? { commandNotice: undefined }
+      : {}),
   };
   // #2309: a chat's activity record never regresses. Every writer (the
   // store's carrier seam, an open-resolution patch, a snapshot) passes
@@ -1844,6 +1860,18 @@ export function mergeChatUpdates(
     chat.sendAwaitingTurnStart = undefined;
   }
   if (!chat.sendAwaitingTurnStart) chat.sendAwaitingPriorTurnId = undefined;
+  // Only the stopped reply may wait for its final row. A new send or a
+  // different execution takes the status line immediately.
+  if (chat.stoppingTurnId) {
+    const turnId = chat.conversationActivity ? openTurnId : chat.openTurnId;
+    if (
+      chat.conversationId !== current.conversationId ||
+      chat.currentSessionId !== current.currentSessionId ||
+      chat.sendAwaitingTurnStart ||
+      (turnId && turnId !== chat.stoppingTurnId)
+    )
+      chat.stoppingTurnId = undefined;
+  }
   // A settled Stop names one turn; once the record shows a different open
   // turn (or none), the note has done its job.
   if (

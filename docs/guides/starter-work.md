@@ -14,7 +14,8 @@ feature only where those owners are available. Hosted tenant execution has no
 personal-home Starter route.
 
 New Project asks where the work lives: **Start empty**, **A folder** or **Clone
-from Git**. It offers no layout to choose, so a new Project is created without
+from Git**. A folder that Station makes is shown before it is made, and can go
+elsewhere. The form offers no layout to choose, so a new Project is created without
 one. Add documents and connected tools after creation in **Files & connections**.
 Saved creation requests retain their original destination, including earlier
 requests that open Sources or Tools. Opening the recovered Project completes

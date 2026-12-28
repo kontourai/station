@@ -147,6 +147,10 @@ function app(options: { lineageUnreadable?: boolean } = {}) {
       canUserReadSession: effects.read,
       hasReadableSession: async (_id: string, authority: unknown) =>
         readable(authority),
+      ownerWritesInSomebodyElses: () => false,
+      canUserEndSession: () => true,
+      canUserMutateSession: () => true,
+      currentConversationSessionId: (id: string) => id,
       dispatchWithReceipt: effects.command,
     } as never,
     {

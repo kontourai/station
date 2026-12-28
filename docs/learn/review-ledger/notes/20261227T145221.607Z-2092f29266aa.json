@@ -1,0 +1,19 @@
+{
+  "revision": "9601103642fcc613b5037c27acf4a28517101788",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/architecture/module-map.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/guides/workspace-packages.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/reference/api.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["docs/strategy/station-delivery-retirement.md","src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"projects.ts changed in one answer only: the sentence for a place where no folder can be made now comes from a fixed list instead of the error's text. The sentences, the status 400 and the route are the same. Searched this page for those sentences: it doesn't quote them.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

@@ -93,7 +93,7 @@ async function startVoice(serverPort: number) {
     getActiveCount: vi.fn(() => 0),
   };
   const wss = attachVoiceWebSocket(0, voiceService as never, '127.0.0.1', {
-    verifyCredential: () => false,
+    redeemTicket: () => undefined,
     browserOrigins: stationOriginPolicy({
       port: serverPort,
       host: '127.0.0.1',

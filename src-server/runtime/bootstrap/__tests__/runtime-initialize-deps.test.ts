@@ -40,9 +40,13 @@ describe('createRuntimeInitializationDeps', () => {
         identifyDevice: vi.fn(() => null),
         canSharePersonalConversation: vi.fn(() => false),
         personalConversationOwnerIds: vi.fn(() => undefined),
-        isOperatorsConversationOwner: vi.fn(() => false),
         deviceHoldsFullAccess: vi.fn(() => false),
+        onlyOwnersSoFar: vi.fn(() => false),
         readExistingRecord: vi.fn(),
+        isOperatorOwnedPrincipalId: vi.fn(() => false),
+        devicePairing: {
+          operatorOwnedPrincipalIds: vi.fn(() => []),
+        } as any,
         resolveGrantedScope: vi.fn(
           () =>
             'orchestration:read orchestration:operate terminal:operate access:manage',

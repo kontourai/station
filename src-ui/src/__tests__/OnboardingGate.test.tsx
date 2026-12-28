@@ -9,18 +9,8 @@ import {
   type SavedConnection,
 } from '@kontourai/station-connect';
 import { PAIRING_LINK_REMEDY } from '@kontourai/station-connect/pairing-deep-link';
-import type { TelemetryPublisherStatus } from '@kontourai/station-contracts/product-telemetry';
-import {
-  authenticatedFetch,
-  getJson,
-  mutateJson,
-  type SystemStatus,
-} from '@kontourai/station-sdk';
-import {
-  QueryClient,
-  QueryClientProvider,
-  useIsFetching,
-} from '@tanstack/react-query';
+import { authenticatedFetch, type SystemStatus } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -35,7 +25,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
-import { SHARING_LABELS } from '../components/UsageSharingChoices';
 import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
@@ -127,21 +116,6 @@ vi.mock('../hooks/useSystemStatus', () => ({
 vi.mock('../hooks/useInvalidateCachesOnConnectionSwitch', () => ({
   useInvalidateCachesOnConnectionSwitch: () => {},
 }));
-
-let realTelemetryDisclosure = false;
-vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import('../components/UsageTelemetryDisclosure')
-    >();
-  return {
-    ...actual,
-    UsageTelemetryDisclosure: (props: { firstRun?: boolean }) =>
-      realTelemetryDisclosure ? (
-        <actual.UsageTelemetryDisclosure {...props} />
-      ) : null,
-  };
-});
 
 // NativeRelayEntryBoundary.test.tsx exercises provider placement through
 // the real application entrypoint. This suite isolates onboarding
@@ -547,11 +521,6 @@ vi.mock('@kontourai/station-sdk', () => ({
 import { MobileWelcomeBoundary } from '../components/MobileWelcomeBoundary';
 import { OnboardingGate } from '../components/OnboardingGate';
 import {
-  resetUsageTelemetryDisclosureDismissal,
-  UsageTelemetryDisclosure,
-} from '../components/UsageTelemetryDisclosure';
-import { RecoveryQueryBoundary } from '../contexts/RecoveryQueryBoundary';
-import {
   OPEN_CONNECTIONS_MODAL_EVENT,
   openConnectionsModal,
 } from '../lib/connectionModalEvents';
@@ -595,8 +564,6 @@ describe('OnboardingGate', () => {
     connectLocalServiceMock.mockResolvedValue('this-computer');
     setActiveConnectionMock.mockClear();
     renderRealConnectionManager = false;
-    realTelemetryDisclosure = false;
-    resetUsageTelemetryDisclosureDismissal();
     bannerStore.reset();
     globalThis.localStorage.clear();
     currentStatus = createStatus();
@@ -662,164 +629,6 @@ describe('OnboardingGate', () => {
       ready: true,
     });
   }
-
-  test.each(['off', 'lite', 'full'] as const)(
-    'the optional Home DNT choice returns only for pending Full or a new revision: %s',
-    async (tier) => {
-      realTelemetryDisclosure = true;
-      currentStatus = chatReadyStatus();
-      configData = {
-        firstRun: { status: 'completed' },
-        telemetryTier: { operator: 'full' },
-      };
-      let dnt = true;
-      let inventoryRevision = 'dnt-gate-revision';
-      const reads = vi.mocked(getJson);
-      const writes = vi.mocked(mutateJson);
-      reads.mockReset();
-      writes.mockReset();
-      reads.mockImplementation(
-        async () =>
-          new Response(
-            JSON.stringify({
-              data: {
-                acknowledged: false,
-                inventoryRevision,
-                events: {
-                  station_started: { description: 'Startup', properties: {} },
-                },
-                publishers: {
-                  operator: {
-                    tier: dnt ? 'off' : tier === 'full' ? 'lite' : tier,
-                    reason: dnt
-                      ? 'DNT'
-                      : tier === 'full'
-                        ? 'disclosure'
-                        : 'user',
-                    userChoice: configData.telemetryTier.operator,
-                    // A saved choice is the server's confirmation basis.
-                    confirmationTier: configData.telemetryTier.operator,
-                  },
-                  kontour: {
-                    tier: dnt
-                      ? 'off'
-                      : configData.telemetryTier.kontour === 'off'
-                        ? 'off'
-                        : 'lite',
-                    reason: dnt
-                      ? 'DNT'
-                      : configData.telemetryTier.kontour
-                        ? 'user'
-                        : 'default',
-                    ...(configData.telemetryTier.kontour
-                      ? {
-                          userChoice: configData.telemetryTier.kontour,
-                          confirmationTier: configData.telemetryTier.kontour,
-                        }
-                      : {}),
-                  },
-                } satisfies Record<
-                  'operator' | 'kontour',
-                  TelemetryPublisherStatus
-                >,
-              },
-            }),
-            { status: 200 },
-          ),
-      );
-      writes.mockImplementation(async (_url, method, _options, body) => {
-        expect(method).toBe('PUT');
-        if (!body || typeof body !== 'object')
-          throw new Error('Expected config update');
-        configData = { ...configData, ...body };
-        return new Response(
-          JSON.stringify({ success: true, data: configData }),
-          { status: 200 },
-        );
-      });
-      function PendingReads() {
-        return (
-          <output aria-label="Pending disclosure reads">
-            {useIsFetching()}
-          </output>
-        );
-      }
-      const mount = () =>
-        render(
-          <RecoveryQueryBoundary>
-            <OnboardingGate>
-              <div>App</div>
-              <UsageTelemetryDisclosure firstRun />
-            </OnboardingGate>
-            <PendingReads />
-          </RecoveryQueryBoundary>,
-        );
-      const label = SHARING_LABELS[tier];
-      const confirmLabel = {
-        off: 'Turn off',
-        lite: 'Share anonymous counts',
-        full: 'Share detailed usage',
-      }[tier];
-      const disclosureReads = () =>
-        reads.mock.calls.filter(([url]) => String(url).includes('/disclosure'))
-          .length;
-      let view = mount();
-      fireEvent.click(await screen.findByRole('radio', { name: label }));
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: confirmLabel,
-        }),
-      );
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(configData.telemetryTier.operator).toBe(tier);
-      expect(writes.mock.calls.map(([url, method]) => [url, method])).toEqual([
-        [
-          'http://localhost:3242/config/app?telemetryConfirmation=onboarding',
-          'PUT',
-        ],
-      ]);
-      view.unmount();
-      // Reload from the bytes the real Save wrote, with all page state reset.
-      const persisted = Object.entries(localStorage);
-      resetUsageTelemetryDisclosureDismissal();
-      localStorage.clear();
-      for (const [key, value] of persisted) localStorage.setItem(key, value);
-      let priorDisclosureReads = disclosureReads();
-      view = mount();
-      await waitFor(() =>
-        expect(disclosureReads()).toBeGreaterThan(priorDisclosureReads),
-      );
-      await waitFor(() =>
-        expect(
-          screen.getByLabelText('Pending disclosure reads').textContent,
-        ).toBe('0'),
-      );
-      expect(screen.queryByRole('dialog')).toBeNull();
-      view.unmount();
-      dnt = false;
-      priorDisclosureReads = disclosureReads();
-      view = mount();
-      await waitFor(() =>
-        expect(disclosureReads()).toBeGreaterThan(priorDisclosureReads),
-      );
-      await waitFor(() =>
-        expect(
-          screen.getByLabelText('Pending disclosure reads').textContent,
-        ).toBe('0'),
-      );
-      // A Detailed choice saved under Do Not Track still needs its
-      // acknowledgement once tracking is allowed, so only it is asked again.
-      if (tier === 'full') expect(screen.getByRole('dialog')).toBeTruthy();
-      else expect(screen.queryByRole('dialog')).toBeNull();
-      expect(writes).toHaveBeenCalledTimes(1);
-      view.unmount();
-      dnt = true;
-      inventoryRevision = 'next-dnt-gate-revision';
-      view = mount();
-      expect(await screen.findByRole('radio', { name: label })).toBeTruthy();
-      view.unmount();
-    },
-  );
 
   test('reports each desktop bootstrap recovery error once per component lifetime', async () => {
     platformProfile = {

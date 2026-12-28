@@ -39,6 +39,17 @@ const fields = {
   motion: z.enum(MOTION_PREFERENCES),
   diffStyle: z.enum(['unified', 'split']),
   diffWrap: z.boolean(),
+  replySignature: z
+    .object({
+      model: z.boolean(),
+      cost: z.boolean(),
+      duration: z.boolean(),
+      tokens: z.boolean(),
+      time: z.boolean(),
+      estimates: z.boolean(),
+    })
+    .partial()
+    .strict(),
   chatFontSize: z.number().int().min(10).max(24).nullable(),
   chatAnswerWidth: z.enum(['comfortable', 'wide', 'full']),
   chatDockAutoHide: z.boolean(),
@@ -200,6 +211,7 @@ const patchSchema = z
     motion: fields.motion.nullable().optional(),
     diffStyle: fields.diffStyle.nullable().optional(),
     diffWrap: fields.diffWrap.nullable().optional(),
+    replySignature: fields.replySignature.nullable().optional(),
     ...retiredPatchFields,
     chatFontSize: fields.chatFontSize.nullable().optional(),
     chatAnswerWidth: fields.chatAnswerWidth.nullable().optional(),

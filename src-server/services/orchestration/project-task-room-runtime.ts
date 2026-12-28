@@ -290,6 +290,11 @@ interface ProjectTaskRoomRuntimeDeps {
     id: string,
     taskId: string,
   ) => Promise<string | undefined>;
+  /** The name of somebody a member of this Task's Project can see there now. */
+  readonly readVisibleName?: (
+    id: string,
+    taskId: string,
+  ) => Promise<string | undefined>;
   readonly readAgentLabel?: (agentId: string) => Promise<string | undefined>;
   readonly readSharedTaskRoomTurn?: (
     sessionId: string,
@@ -555,6 +560,23 @@ export class ProjectTaskRoomRuntime {
     return Boolean(existing);
   }
 
+  async #visibleNames(result: ProjectTaskRoomReadOutcome) {
+    const names = new Map<string, string>();
+    if (result.kind !== 'available') return names;
+    const taskIds = new Map(
+      result.records.flatMap(({ principal, scope }) =>
+        principal.kind === 'agent'
+          ? []
+          : [[personIdOf(principal), scope.taskId] as const],
+      ),
+    );
+    for (const [id, taskId] of taskIds) {
+      const name = await this.#deps.readVisibleName?.(id, taskId);
+      if (name) names.set(id, name);
+    }
+    return names;
+  }
+
   async #hydrateHistoryLabels(result: ProjectTaskRoomReadOutcome) {
     if (result.kind !== 'available') return;
     const people = new Set<string>();
@@ -562,10 +584,7 @@ export class ProjectTaskRoomRuntime {
     const sessions = new Set<string>();
     for (const record of result.records) {
       if (record.principal.kind !== 'agent') {
-        const personId =
-          record.principal.kind === 'member'
-            ? record.principal.principalId
-            : record.principal.operatorId;
+        const personId = personIdOf(record.principal);
         if (people.has(personId)) continue;
         people.add(personId);
         const name = await this.#deps.readDisplayName?.(
@@ -2186,16 +2205,21 @@ export class ProjectTaskRoomRuntime {
     const reader = this.#issued.get(grant.opaqueToken)?.principal;
     if (reader?.kind !== 'granted') return { kind: 'not-found' };
     if (reader.member && result.kind === 'available') {
-      // General history and SSE use view permission and carry no publication
-      // ID. Members read shared answers only through the exact result route.
-      result = {
-        ...result,
-        records: result.records.filter(
-          (record) =>
-            record.principal.kind !== 'agent' ||
-            !record.principal.deviceId.startsWith('shared-agent:'),
-        ),
-      };
+      // Whichever way a member asks, they read what the shared page shows.
+      // Shared answers come only through the exact result route.
+      result = { ...result, records: whatMembersRead(result.records) };
+    }
+    if (input.project && reader.member) {
+      const names = await this.#visibleNames(result);
+      if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')
+        return { kind: 'not-found' };
+      return projectHistory(
+        result,
+        // Whoever isn't in the Project, or has left it, stays unnamed.
+        (id, principal) => names.get(id) ?? participantLabel(principal),
+        () => undefined,
+        () => undefined,
+      ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
     }
     if (input.project) {
       await this.#hydrateHistoryLabels(result);
@@ -2280,7 +2304,7 @@ export class ProjectTaskRoomRuntime {
       if (!(await input.current())) return { kind: 'not-found' } as const;
       if (page.kind === 'denied') return { kind: 'not-found' } as const;
       if (page.kind !== 'available') return project(page);
-      const human = page.records.filter(sharedHumanMessage);
+      const human = whatMembersRead(page.records);
       // Keep the next physical page intact if its human records do not fit.
       // Private-only pages may advance the cursor without becoming empty chat pages.
       if (records.length && records.length + human.length > 100)
@@ -3474,7 +3498,7 @@ export class ProjectTaskRoomRuntime {
       result,
       // #checkpointLive may advance the session safe clock. Never take a
       // projection with the stale pre-checkpoint clock.
-      snapshot: this.#liveSnapshot(entry, authorization, now, true),
+      snapshot: this.#liveSnapshot(entry, authorization, now, principal, true),
     };
     this.#notify(document, { type: 'live', ...event });
     return event;
@@ -3586,7 +3610,7 @@ export class ProjectTaskRoomRuntime {
           type: 'snapshot',
           generation: entry.generation,
           viewerActorId: actorIdFor(principal),
-          live: this.#liveSnapshot(entry, authorization, now),
+          live: this.#liveSnapshot(entry, authorization, now, principal),
           document: documentProjection,
         },
         unsubscribe: () => {
@@ -3647,7 +3671,7 @@ export class ProjectTaskRoomRuntime {
       scope: entry.room.scope,
       capabilities: new Set(['read']),
     };
-    const snapshot = this.#liveSnapshot(entry, authorization, now);
+    const snapshot = this.#liveSnapshot(entry, authorization, now, principal);
     if (snapshot.outcome !== 'available') return false;
     // snapshot() is also the TTL prune point. Persist that pre-effect image
     // before attempting the newly materialized closure(s), so a crash can
@@ -3681,7 +3705,7 @@ export class ProjectTaskRoomRuntime {
       })) !== 'stored'
     )
       return false;
-    const current = this.#liveSnapshot(entry, authorization, now);
+    const current = this.#liveSnapshot(entry, authorization, now, principal);
     if (current.outcome !== 'available') return false;
     if (reconciled) await this.#publishHistory(document);
     this.#notify(document, {
@@ -3762,6 +3786,7 @@ export class ProjectTaskRoomRuntime {
               capabilities: new Set(['read']),
             },
             Date.now(),
+            principal,
           );
         },
       );
@@ -4530,6 +4555,7 @@ export class ProjectTaskRoomRuntime {
     entry: LiveRoomEntry,
     authorization: LiveWorkAuthorization,
     now: number,
+    reader: { readonly member?: true },
     afterMutation = false,
   ) {
     this.#endLostAccess(entry, now);
@@ -4538,19 +4564,29 @@ export class ProjectTaskRoomRuntime {
       ? entry.room.snapshotAfterMutation(authorization, now)
       : entry.room.snapshot(authorization, now);
     if (read.outcome !== 'available') return read;
-    const participants = read.snapshot.participants.map((participant) => {
-      const token = entry.ttlAuthorities.get(participant.actor.actorId);
-      const principal = token
-        ? entry.authorities.get(token)?.principal
-        : undefined;
-      return principal?.member
+    const isMember = (actorId: string) => {
+      const token = entry.ttlAuthorities.get(actorId);
+      return !!(token && entry.authorities.get(token)?.principal.member);
+    };
+    // A member sees only members, each of whom asked to be seen. The owner's
+    // own page announces them by opening a Task, so they, like their agents,
+    // stay out of a member's view.
+    const present = reader.member
+      ? read.snapshot.participants.filter(({ actor }) =>
+          isMember(actor.actorId),
+        )
+      : read.snapshot.participants;
+    const participants = present.map((participant) => {
+      return isMember(participant.actor.actorId)
         ? {
             ...participant,
             actor: { ...participant.actor, standing: 'member' as const },
           }
         : participant;
     });
-    for (const participant of entry.agentParticipants.values())
+    for (const participant of reader.member
+      ? []
+      : entry.agentParticipants.values())
       if (
         !participants.some(
           (candidate) => candidate.actor.actorId === participant.actor.actorId,
@@ -4568,6 +4604,18 @@ export class ProjectTaskRoomRuntime {
       snapshot: {
         ...read.snapshot,
         participants,
+        ...(reader.member
+          ? {
+              panes: read.snapshot.panes.filter(
+                ({ actorId, targetActorId }) =>
+                  visibleActors.has(actorId) &&
+                  (!targetActorId || visibleActors.has(targetActorId)),
+              ),
+              typing: read.snapshot.typing.filter(({ actorId }) =>
+                visibleActors.has(actorId),
+              ),
+            }
+          : {}),
         cursors: [...entry.cursors.values()]
           .filter((cursor) => visibleActors.has(cursor.actorId))
           .sort((left, right) => left.actorId.localeCompare(right.actorId))
@@ -4799,7 +4847,13 @@ export class ProjectTaskRoomRuntime {
     return {
       ...(event as Record<string, unknown>),
       viewerActorId: actorIdFor(current.principal),
-      snapshot: this.#liveSnapshot(entry, authorization, Date.now(), true),
+      snapshot: this.#liveSnapshot(
+        entry,
+        authorization,
+        Date.now(),
+        current.principal,
+        true,
+      ),
     };
   }
   #deliver(subscriber: RoomSubscriber, event: unknown) {
@@ -5760,13 +5814,34 @@ function sharedHumanMessage(
   );
 }
 
+/**
+ * What a member of the Project reads of a shared Task's chat: what people
+ * wrote in it, as text. The owner's own Agent runs, what they wrote in those
+ * threads, the details of files and the ids of people mentioned stay out. Every
+ * way of reading the chat asks this, so that no address says more than the page.
+ */
+export function whatMembersRead(
+  records: readonly ProjectTaskRoomRecord[],
+): ProjectTaskRoomRecord[] {
+  return records.filter(sharedHumanMessage).flatMap((record) =>
+    record.body.kind === 'human-message'
+      ? [
+          {
+            ...record,
+            body: { kind: 'human-message', text: record.body.text },
+          },
+        ]
+      : [],
+  );
+}
+
 function guestAuthorLabel(
   principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
   memberId: string | undefined,
 ) {
   if (principal.kind === 'member' && principal.principalId === memberId)
     return 'You';
-  return `Participant ${actorIdFor(principal).slice(-12)}`;
+  return participantLabel(principal);
 }
 
 /** A person arriving or leaving. Recorded, and never shown as a message. */
@@ -5777,6 +5852,14 @@ function humanPresence(record: ProjectTaskRoomRecord): boolean {
     record.principal.kind !== 'agent'
   );
 }
+const personIdOf = (
+  principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+) =>
+  principal.kind === 'member' ? principal.principalId : principal.operatorId;
+
+const participantLabel = (
+  principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+) => `Participant ${actorIdFor(principal).slice(-12)}`;
 
 /**
  * Browser history is a deliberately smaller DTO than the durable record.
@@ -5785,7 +5868,10 @@ function humanPresence(record: ProjectTaskRoomRecord): boolean {
  */
 function projectHistory(
   value: any,
-  displayName: (id: string) => string | undefined,
+  displayName: (
+    id: string,
+    principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+  ) => string | undefined,
   agentName: (id: string) => string | undefined,
   runId: (id: string) => string | undefined,
   guest?: { memberId: string | undefined },
@@ -5821,9 +5907,8 @@ function projectHistory(
                 : guest
                   ? guestAuthorLabel(record.principal, guest.memberId)
                   : (displayName(
-                      record.principal.kind === 'member'
-                        ? record.principal.principalId
-                        : record.principal.operatorId,
+                      personIdOf(record.principal),
+                      record.principal,
                     ) ?? 'Teammate'),
           },
           sequence: record.envelope.seq,

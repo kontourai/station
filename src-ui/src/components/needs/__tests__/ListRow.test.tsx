@@ -12,7 +12,7 @@ import {
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from '../../../app-shell/chat-workspace-preview';
 import type { ContextMenuGestureHandlers } from '../../../hooks/useContextMenuGesture';
-import type { RowMenuItem } from '../../notifications/RowMenu';
+import type { AnchoredMenuAction } from '../../AnchoredMenuActions';
 import { ListRow } from '../ListRow';
 
 const device = vi.hoisted(() => ({ mobile: true, gestures: true }));
@@ -26,12 +26,12 @@ vi.mock('../../../hooks/useSheetGesturesPreview', () => ({
 const gesture = {} as ContextMenuGestureHandlers;
 const done = vi.fn();
 const snooze = vi.fn();
-const items: RowMenuItem[] = [
+const items: AnchoredMenuAction[] = [
   { id: 'dismiss', label: 'Mark done', onSelect: done },
   { id: 'snooze-1h', label: 'In 1 hour', onSelect: vi.fn() },
 ];
 
-function row(name: string, menuItems: readonly RowMenuItem[] = items) {
+function row(name: string, menuItems: readonly AnchoredMenuAction[] = items) {
   return (
     <ListRow
       key={name}

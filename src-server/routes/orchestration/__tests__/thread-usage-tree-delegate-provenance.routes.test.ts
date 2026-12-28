@@ -45,6 +45,8 @@ import { createRequestDelegationResolver } from '../../../runtime/agents/request
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { createAgentDispatchActorResolver } from '../../../runtime/mcp/station-control-caller.js';
 import { isStationInternalRequest } from '../../../services/browser/browser-request-origin.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_REASON } from '../../../services/orchestration/coding-engine-for-others.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -63,7 +65,8 @@ const CURRENT_API = 'http://usage-provenance.test';
 process.env.STATION_API_BASE = CURRENT_API;
 
 const TENANT = 'tenant-user';
-const OPERATOR = 'station-operator';
+/** The operator principal Station's own requests resolve to. */
+const OPERATOR = LOCAL_OPERATOR_PRINCIPAL_ID;
 const MALLORY = 'other-user';
 const CONVERSATION = 'conv-tenant';
 const AGENT = 'codex-agent';
@@ -361,13 +364,13 @@ async function fixture() {
     return started.metadata ?? {};
   };
 
-  const post = async (
+  const send = (
     as: { user: string; internal?: boolean; caller?: boolean },
     path: string,
     body: unknown,
   ) => {
     currentUser = as.user;
-    const response = await app.request(
+    return app.request(
       path,
       {
         method: 'POST',
@@ -393,6 +396,14 @@ async function fixture() {
         ? ({ incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never)
         : undefined,
     );
+  };
+
+  const post = async (
+    as: { user: string; internal?: boolean; caller?: boolean },
+    path: string,
+    body: unknown,
+  ) => {
+    const response = await send(as, path, body);
     const text = await response.text();
     expect(response.status, text).toBe(200);
     const data = JSON.parse(text).data as {
@@ -417,7 +428,7 @@ async function fixture() {
     return { tree: JSON.parse(text).data as ThreadUsageTree, text };
   };
 
-  return { post, usageTree, service, store, startedMetadata };
+  return { engine, post, send, usageTree, service, store, startedMetadata };
 }
 
 const tenantChild = () =>
@@ -512,32 +523,32 @@ describe('#3323 an unreadable delegate Station linked to the conversation makes 
 });
 
 describe('#3323 an unreadable session that only claims the conversation is ignored', () => {
-  test("another user's direct request naming the tenant's conversation leaves the total complete", async () => {
+  test("another user's direct request naming the tenant's conversation is refused and leaves the total complete", async () => {
     const f = await fixture();
-    const forged = await f.post(
+    const refused = await f.send(
       { user: MALLORY },
       '/api/orchestration/delegations',
       delegateBody({ delegation: tenantChild() }),
     );
-    // The claim is stamped as it arrived, and marked as a claim.
-    expect(forged.metadata).toMatchObject({
-      userId: MALLORY,
-      delegation: { parentConversationId: CONVERSATION },
-      [DELEGATION_PROVENANCE_METADATA_KEY]: 'direct-claim',
+    // Another person's run starts no coding engine.
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      success: false,
+      error: ENGINE_OWNER_ONLY_REASON,
     });
-    const { tree, text } = await f.usageTree();
+    expect(f.engine.starts).toHaveLength(0);
+    const { tree } = await f.usageTree();
     expect(tree.total.tokens).toMatchObject({
       totalTokens: OWN_TOKENS,
       complete: true,
     });
     expect(tree.total.cost.complete).toBe(true);
     expect(tree.total.partialReasons).toEqual([]);
-    expect(text).not.toContain(forged.threadId);
   });
 
-  test('a provenance a request body supplies is never what is stamped', async () => {
+  test('a request whose body supplies a provenance is refused for another user, and nothing is stamped', async () => {
     const f = await fixture();
-    const forged = await f.post(
+    const refused = await f.send(
       { user: MALLORY },
       '/api/orchestration/delegations',
       delegateBody({
@@ -550,12 +561,13 @@ describe('#3323 an unreadable session that only claims the conversation is ignor
         metadata: { [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived' },
       }),
     );
-    expect(forged.metadata[DELEGATION_PROVENANCE_METADATA_KEY]).toBe(
-      'direct-claim',
-    );
-    expect(forged.metadata.delegation).not.toHaveProperty(
-      DELEGATION_PROVENANCE_METADATA_KEY,
-    );
+    // Another person's run starts no coding engine.
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      success: false,
+      error: ENGINE_OWNER_ONLY_REASON,
+    });
+    expect(f.engine.starts).toHaveLength(0);
     const { tree } = await f.usageTree();
     expect(tree.total.tokens.complete).toBe(true);
     expect(tree.total.partialReasons).toEqual([]);
@@ -563,7 +575,7 @@ describe('#3323 an unreadable session that only claims the conversation is ignor
 });
 
 describe('#3323 the provenance stamp is reserved', () => {
-  test('a start whose caller metadata carries the stamp has it stripped; only the dispatch seam writes it', async () => {
+  test("another user's start carrying the stamp is refused at both seams, and nothing is stamped", async () => {
     const f = await fixture();
     // The public command seam: the same untyped metadata bag any caller's
     // start could carry.
@@ -582,16 +594,15 @@ describe('#3323 the provenance stamp is reserved', () => {
       },
       { userId: MALLORY },
     );
-    expect(forged.status).toBe('accepted');
-    const forgedMetadata = await f.startedMetadata('forged-stamp');
-    expect(forgedMetadata.delegation).toMatchObject({
-      parentConversationId: CONVERSATION,
+    // Another person's run starts no coding engine: the command seam refuses
+    // it before anything starts, as a refusal and not as a failed start.
+    expect(forged).toMatchObject({
+      status: 'rejected',
+      message: expect.stringContaining(ENGINE_OWNER_ONLY_REASON),
     });
-    expect(forgedMetadata).not.toHaveProperty(
-      DELEGATION_PROVENANCE_METADATA_KEY,
-    );
+    expect(f.engine.starts).toHaveLength(0);
 
-    // The internal seam re-stamps its own value over a forged one.
+    // The internal seam refuses it too.
     const restamped = await f.service.startSessionInternal(
       {
         type: 'start-session',
@@ -613,13 +624,82 @@ describe('#3323 the provenance stamp is reserved', () => {
         },
       },
     );
+    expect(restamped).toMatchObject({
+      status: 'rejected',
+      message: expect.stringContaining(ENGINE_OWNER_ONLY_REASON),
+    });
+    expect(f.engine.starts).toHaveLength(0);
+
+    const { tree } = await f.usageTree();
+    expect(tree.total.tokens.complete).toBe(true);
+    expect(tree.total.partialReasons).toEqual([]);
+  });
+
+  test("the owner's start carrying the stamp has it stripped at the public seam", async () => {
+    const f = await fixture();
+    // The public command seam: the same untyped metadata bag any caller's
+    // start could carry.
+    const forged = await f.service.sessionCommands.execute(
+      {
+        type: 'start-session',
+        input: {
+          threadId: 'owner-forged-stamp',
+          provider: 'codex',
+          metadata: {
+            userId: OPERATOR,
+            delegation: tenantChild(),
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+          },
+        },
+      },
+      { userId: OPERATOR },
+    );
+    expect(forged.status).toBe('accepted');
+    const forgedMetadata = await f.startedMetadata('owner-forged-stamp');
+    expect(forgedMetadata.delegation).toMatchObject({
+      parentConversationId: CONVERSATION,
+    });
+    expect(forgedMetadata).not.toHaveProperty(
+      DELEGATION_PROVENANCE_METADATA_KEY,
+    );
+
+    // Unstamped, so the tenant's total ignores it.
+    const { tree } = await f.usageTree();
+    expect(tree.total.tokens.complete).toBe(true);
+    expect(tree.total.partialReasons).toEqual([]);
+  });
+
+  test("the internal seam writes its own stamp over a forged one on the owner's start", async () => {
+    const f = await fixture();
+    const restamped = await f.service.startSessionInternal(
+      {
+        type: 'start-session',
+        input: {
+          threadId: 'owner-restamped',
+          provider: 'codex',
+          metadata: {
+            userId: OPERATOR,
+            delegation: tenantChild(),
+            [DELEGATION_PROVENANCE_METADATA_KEY]: 'caller-derived',
+          },
+        },
+      },
+      { userId: OPERATOR },
+      {
+        delegationProvenance: {
+          context: tenantChild(),
+          provenance: 'direct-claim',
+        },
+      },
+    );
     expect(restamped.status).toBe('accepted');
     expect(
-      (await f.startedMetadata('restamped'))[
+      (await f.startedMetadata('owner-restamped'))[
         DELEGATION_PROVENANCE_METADATA_KEY
       ],
     ).toBe('direct-claim');
 
+    // A direct claim is ignored by the tenant's total.
     const { tree } = await f.usageTree();
     expect(tree.total.tokens.complete).toBe(true);
     expect(tree.total.partialReasons).toEqual([]);

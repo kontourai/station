@@ -34,6 +34,9 @@ phone/native behavior.
 
 ## Check a connection in the UI
 
+On a personal Station, run this check as the Station owner. The check uses
+that owner's connection in a temporary Session.
+
 **Customize → Engines → Check connection** runs the same bounded turn, with a
 visible allowance disclosure. Save changes first. The check can retry retained
 authentication failures; missing binaries and other prerequisites still block it.

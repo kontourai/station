@@ -23,7 +23,7 @@ import {
 } from '../conversation/ConversationConnectionContext';
 import {
   ArrowDownGlyph,
-  EngineGlyph,
+  FullAccessGlyph,
   HandGlyph,
   ReturnGlyph,
   SettingsGlyph,
@@ -46,7 +46,7 @@ const MODE_GLYPH: Record<ApprovalMode, ReactNode> = {
   'connection-default': <ReturnGlyph />,
   ask: <HandGlyph />,
   auto: '›_',
-  never: <EngineGlyph />,
+  never: <FullAccessGlyph />,
 };
 
 interface ComposerModeSheetProps {

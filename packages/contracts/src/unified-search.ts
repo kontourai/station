@@ -81,6 +81,13 @@ export interface UnifiedSearchCandidate {
   currentness: UnifiedSearchCurrentness;
   relevance: number;
   openIntent: UnifiedSearchOpenIntent;
+  /**
+   * The forge of the linked pull request a chat result matched (`github`,
+   * `gitlab`), so a client can name it a pull or a merge request. Only the
+   * linked pull request provider sets it; absent elsewhere and from older
+   * Stations. Not the search provider, which is `providerId`.
+   */
+  provider?: string;
 }
 
 /** Owner-qualified, collision-free result emitted by the aggregator. */

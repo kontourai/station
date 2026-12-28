@@ -24,10 +24,8 @@ history.pushState = (state, title, url) => {
   }
   nativePush(state, title, url);
 };
-const nativeBack = history.back.bind(history);
-history.back = () => {
+const onBack = () => {
   handoff.backs += 1;
-  nativeBack();
   if (handoff.backs === handoff.replacementAt) {
     flushSync(() => handoff.openReader());
     handoff.openedAtPops = handoff.pops;
@@ -40,6 +38,17 @@ history.back = () => {
     }
     if (handoff.synthetic) window.dispatchEvent(new PopStateEvent('popstate'));
   }
+};
+const nativeBack = history.back.bind(history);
+history.back = () => {
+  nativeBack();
+  onBack();
+};
+const navigateBack = navigation.back.bind(navigation);
+navigation.back = options => {
+  const result = navigateBack(options);
+  onBack();
+  return result;
 };
 window.addEventListener('popstate', event => { if (event.isTrusted) handoff.pops += 1; });
 function App() {

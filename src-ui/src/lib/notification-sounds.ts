@@ -2,26 +2,15 @@ import type {
   NotificationSound,
   NotificationSoundPreferences,
 } from '@kontourai/station-contracts/device-settings';
+import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 import { isDocumentVisible } from './documentVisibility';
 
-const SOUND_FREQUENCIES: Record<
-  Exclude<NotificationSound, 'none'>,
-  readonly [number, number]
-> = {
-  chime: [880, 1_176],
-  bell: [660, 880],
-  pulse: [392, 523.25],
-};
-
-export const NOTIFICATION_SOUND_OPTIONS: ReadonlyArray<{
-  value: NotificationSound;
-  label: string;
-}> = [
-  { value: 'chime', label: 'Chime' },
-  { value: 'bell', label: 'Bell' },
-  { value: 'pulse', label: 'Pulse' },
-  { value: 'none', label: 'None' },
-];
+const SOUND_FREQUENCIES: Record<NotificationSound, readonly [number, number]> =
+  {
+    chime: [880, 1_176],
+    bell: [660, 880],
+    pulse: [392, 523.25],
+  };
 
 function createAudioContext(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -41,7 +30,6 @@ function createAudioContext(): AudioContext | undefined {
  * preview cannot create or deliver a notification.
  */
 export function previewNotificationSound(sound: NotificationSound): void {
-  if (sound === 'none') return;
   const context = createAudioContext();
   if (!context) return;
 
@@ -64,12 +52,9 @@ export function previewNotificationSound(sound: NotificationSound): void {
   });
 }
 
-/** Resolves a stored category preference, preserving a safe audible fallback for new categories. */
-export function notificationSoundForCategory(
-  category: string,
-  preferences: NotificationSoundPreferences,
-): NotificationSound {
-  return preferences[category as keyof NotificationSoundPreferences] ?? 'chime';
+function isNeedsYouNotification(category: string): boolean {
+  const outcome = classifyNotificationCategory(category);
+  return outcome === 'needs-input' || outcome === 'failed';
 }
 
 const PLAYED_KEY = 'station:played-notification-sounds';
@@ -104,10 +89,10 @@ export function playDeliveredNotificationSound(
   preferences: NotificationSoundPreferences,
   id?: string,
 ): void {
-  const sound = notificationSoundForCategory(category, preferences);
-  if (sound === 'none') return;
+  if (!preferences.enabled || !isNeedsYouNotification(category)) return;
   const play = () => {
-    if (id === undefined || !alreadyPlayed(id)) previewNotificationSound(sound);
+    if (id === undefined || !alreadyPlayed(id))
+      previewNotificationSound(preferences.tone);
   };
   if (id === undefined || (isDocumentVisible() && document.hasFocus())) play();
   else

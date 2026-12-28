@@ -111,7 +111,9 @@ and backs off for 15 minutes (a restart tries again).
   behind a running turn, a new turn when idle, never a steer. Its text is a
   fixed line saying the quoted lines were written on GitHub and are data,
   then each item's kind, GitHub id, ref, login, class and time, then its
-  text quoted and cut to about 1,000 characters.
+  text quoted and cut to about 1,000 characters. If any item comes from outside
+  the `member` class, including a failing check, Station marks the whole
+  message as outside text. It cannot use the chat's full access.
   - Bots, other authors and passing checks never wake. Neither do comments
     made with the GitHub account Station's `gh` uses (agents post with it), so
     on a single-user Station a person's own GitHub comments are recorded but

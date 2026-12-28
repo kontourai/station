@@ -37,6 +37,7 @@ async function fixture(
   options: {
     checkLedgerBeforeCreate?: boolean;
     prompt?: string;
+    canChangeSession?: () => boolean;
     automationChatHold?: NonNullable<
       Parameters<typeof createTaskRoutes>[1]
     >['automationChatHold'];
@@ -56,10 +57,10 @@ async function fixture(
   const directory = temp('station-proposal-');
   const service = new TaskGraphService(directory, {
     projectService: {
-      getProject: () => ({
-        id: 'alpha',
-        slug: 'alpha',
-        name: 'Alpha',
+      getProject: (slug) => ({
+        id: slug,
+        slug,
+        name: slug,
         workingDirectory: directory,
         createdAt: '2026-10-15T00:00:00Z',
         updatedAt: '2026-10-15T00:00:00Z',
@@ -128,6 +129,7 @@ async function fixture(
     readAuthorityForRequest: () =>
       sessionReadAuthorityFromRequest('owner', undefined, undefined),
     canReadSession: () => true,
+    canChangeSession: options.canChangeSession ?? (() => true),
     readAssistantTurn: read,
     seedProposalBrief: (input) => room.seedProposalBrief(input),
     ...(options.automationChatHold
@@ -287,6 +289,7 @@ test('a document that stays unwritable reports recoverable creation and retry se
   expect(fault.mock.calls.length).toBeGreaterThan(1);
   expect(failed.status).toBe(503);
   expect(await failed.json()).toMatchObject({
+    code: 'task_proposal_brief_unsaved',
     error: expect.stringContaining(
       'Task created, but its brief could not be saved',
     ),
@@ -350,6 +353,33 @@ test('accepted proposals remain unassigned work and reconciliation publishes no 
       (record) => record.body.kind === 'live-work-started',
     ),
   ).toEqual([]);
+});
+
+test('two Projects accepting one proposal create only one Task and disclose no destination in the refusal', async () => {
+  const { accept, service } = await fixture(
+    {},
+    {
+      status: 'found',
+      sessionId: 'shaping-session',
+      turnId: 'shaping-turn',
+      message: {
+        id: 'answer',
+        role: 'assistant',
+        parts: [{ type: 'text', text: proposalAnswer }],
+      },
+    },
+  );
+  const results = await Promise.all([accept(), accept({ projectId: 'beta' })]);
+  expect(results.map((response) => response.status).sort()).toEqual([201, 400]);
+  expect(
+    await results.find((response) => response.status === 400)?.json(),
+  ).toEqual({
+    success: false,
+    code: 'task_proposal_other_project',
+    error:
+      'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
+  });
+  expect(service.listTasks()).toHaveLength(1);
 });
 
 test('concurrent acceptance saves one brief and both callers succeed', async () => {
@@ -672,4 +702,15 @@ test('restores a selected issue from the first prompt and accepts a later propos
   expect(service.listTasks()).toMatchObject([
     { workItemRef: 'github:acme/widgets#42', description: input.description },
   ]);
+});
+
+test('a chat that the caller may read but not change shapes no Task', async () => {
+  const { service, accept, read } = await fixture({
+    canChangeSession: () => false,
+  });
+  // The Task would show the chat's words to everybody who sees the Task.
+  expect((await accept()).status).toBe(404);
+  expect(read).not.toHaveBeenCalled();
+  expect(service.listTasks()).toEqual([]);
+  expect(service.readSessionRelations('shaping-session').links).toEqual([]);
 });

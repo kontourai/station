@@ -26,6 +26,7 @@ import type {
   ConversationDeletionRefusal,
   DeleteConversationResult,
 } from '@kontourai/station-contracts/orchestration';
+import { isLocalOperatorPrincipalId } from '../../security/narrowed-operator-device.js';
 import { errorMessage } from '../../utils/error-message.js';
 import {
   type ConversationDeletion,
@@ -55,8 +56,9 @@ export interface ConversationDeletionCaller {
 
 /**
  * Whose chat it is, which is not the same as who may read it. A chat goes for
- * its recorded owner, and for the operator when it is the operator's own or
- * was started on a device that is tied to no person.
+ * its recorded owner. What is the operator's goes only for the operator with
+ * full standing: a device of theirs that was paired for less has their name,
+ * and doesn't delete their chats.
  */
 export function mayDeleteConversationOf(
   ownerId: string | undefined,
@@ -64,9 +66,9 @@ export function mayDeleteConversationOf(
   ownedByOperator: (ownerId: string) => boolean,
 ): boolean {
   if (!ownerId || !caller.userId) return false;
+  if (caller.asOperator === true && ownedByOperator(ownerId)) return true;
   return (
-    ownerId === caller.userId ||
-    (caller.asOperator === true && ownedByOperator(ownerId))
+    ownerId === caller.userId && !isLocalOperatorPrincipalId(caller.userId)
   );
 }
 

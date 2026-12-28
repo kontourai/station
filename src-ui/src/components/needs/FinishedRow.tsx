@@ -3,9 +3,12 @@ import { type ReactNode, useState } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { DecisionError } from '../notifications/DecisionError';
 import type { InboxContextPart } from '../notifications/inboxContext';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { useNotificationOpen } from '../notifications/useNotificationOpen';
 import { FinishedLine } from './FinishedLine';
 import {
@@ -38,7 +41,7 @@ export function FinishedRow({
   authority: NonNullable<AttentionInboxController['authority']>;
   context: readonly InboxContextPart[];
   unread: boolean;
-  menuItems?: readonly RowMenuItem[];
+  menuItems?: readonly AnchoredMenuAction[];
   onOpen?: () => void;
   /** Set where the page shows an entry beside the list. */
   selected?: boolean;
@@ -118,7 +121,7 @@ export function FinishedRow({
       )}
       {menuItems.length > 0 && (
         <span className="finished-row__menu">
-          <RowMenu
+          <AnchoredMenuActions
             items={menuItems}
             label={`Actions for ${title}`}
             open={menuOpen}

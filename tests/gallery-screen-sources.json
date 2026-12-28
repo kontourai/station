@@ -557,58 +557,16 @@
     ],
     "telemetry-dialog-default-desktop": [
       "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
+      "src-ui/src/components/UsageNumbersCard.tsx"
     ],
     "telemetry-dialog-default-mobile": [
       "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-mixed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-endpoint-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-detailed-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-desktop": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
-    ],
-    "telemetry-dialog-light-mobile": [
-      "src-ui/src/views/HomeView.tsx",
-      "src-ui/src/components/UsageTelemetryDisclosure.tsx"
+      "src-ui/src/components/UsageNumbersCard.tsx"
     ],
     "telemetry-settings-desktop": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-mobile": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-dnt-desktop": ["src-ui/src/views/SettingsView.tsx"],
     "telemetry-settings-dnt-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-outbox-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-desktop": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-feedback-mobile": ["src-ui/src/views/SettingsView.tsx"],
-    "telemetry-settings-dnt-after-fix-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
-    "telemetry-settings-detailed-expanded-mobile": [
-      "src-ui/src/views/SettingsView.tsx"
-    ],
     "mobile-http-consent-320": [
       "src-ui/src/views/SettingsView.tsx",
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"

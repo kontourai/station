@@ -28,6 +28,7 @@ import {
   beginOtelTelemetryDelivery,
   failOtelTelemetryBootstrap,
   markOtelTelemetryManagedOff,
+  watchOtelTelemetryConnection,
 } from './telemetry-delivery-state.js';
 import { requestRecordForExport } from './telemetry-request-records.js';
 import { loadOtelSdkDependencies } from './telemetry-sdk.cjs';
@@ -329,18 +330,21 @@ export async function initializeTelemetry(
     'os.type': platform(),
   };
   let sdk: TelemetrySdk;
+  let stopWatching = () => {};
   try {
     sdk = options.createSdk
       ? options.createSdk(resourceAttributes, endpoint)
       : createSdk(resourceAttributes, endpoint, delivery);
     sdk.start();
     delivery.status.phase = 'initialized';
+    stopWatching = watchOtelTelemetryConnection(delivery);
   } catch (error) {
     delivery.status.phase = 'failed';
     throw error;
   }
   let shutdown: Promise<void> | undefined;
   const fence = () => {
+    stopWatching();
     delivery.probeAbort?.abort();
     delivery.credentialAbort.abort();
     if (

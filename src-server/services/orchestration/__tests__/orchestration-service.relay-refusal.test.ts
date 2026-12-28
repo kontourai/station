@@ -34,6 +34,7 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../execution-target/execution-target-execution.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -47,7 +48,9 @@ afterEach(async () => {
 
 const agentId = 'relay-agent';
 const threadId = 'relay-session';
-const owner = 'relay-owner';
+// The Station's owner in person: Station's own engine runs a chat that may
+// reach the computer only for them, so a made-up id would be refused first.
+const owner = LOCAL_OPERATOR_PRINCIPAL_ID;
 const conversationId = threadId;
 const environmentId = 'relay-environment';
 const readScope = sessionReadAuthorityFromRequest(owner, undefined, undefined);

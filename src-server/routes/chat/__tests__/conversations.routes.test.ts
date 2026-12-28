@@ -154,6 +154,8 @@ function prepareForkAdapter(adapter: InstanceType<typeof FileMemoryAdapter>) {
   });
 }
 
+/** `mayStartInProject`, the last of `createConversationRoutes`' parameters. */
+const MAY_START_IN_PROJECT = 30;
 function createForkConversationRoutes(
   ...args: Parameters<typeof createConversationRoutes>
 ) {
@@ -957,8 +959,10 @@ describe('Conversation Routes', () => {
 
   test('POST regenerate-title requires explicit confirmation before replacing a manual title', async () => {
     const adapter = createMockAdapter();
+    // The caller owns it, as every stored conversation has an owner (v2).
     adapter.getConversation.mockResolvedValue({
       id: 'c1',
+      userId: 'agent:default',
       title: 'My hand-picked title',
       metadata: { titleSource: 'user' },
     });
@@ -1019,9 +1023,14 @@ describe('Conversation Routes', () => {
     // First read (snapshot) sees the original title; the re-read sees the
     // user's rename that landed while the model was thinking.
     adapter.getConversation
-      .mockResolvedValueOnce({ id: 'c1', title: 'Original' })
       .mockResolvedValueOnce({
         id: 'c1',
+        userId: 'agent:default',
+        title: 'Original',
+      })
+      .mockResolvedValueOnce({
+        id: 'c1',
+        userId: 'agent:default',
         title: 'My hand-picked title',
         metadata: { titleSource: 'user' },
       });
@@ -1740,6 +1749,76 @@ describe('Conversation Routes', () => {
     expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
   });
 
+  test('v2 (E-29): forking a stored conversation needs its owner or the operator', async () => {
+    const fork = async (caller: string) => {
+      const source = createMockAdapter();
+      source.getMessages.mockResolvedValue(completedForkTranscript());
+      source.getConversation.mockResolvedValue({
+        id: 'c1',
+        userId: 'human:tailscale-serve:owner@example.test',
+        title: 'Owned',
+        metadata: {},
+      });
+      const target = createMockAdapter();
+      const eventStore = {
+        appendConversationFork: vi.fn(),
+        readConversationForkProvenance: vi.fn(() => ({ forkedTo: [] })),
+      };
+      const createTargetConversation = vi.fn(ensureChatConversation);
+      const app = createForkConversationRoutes(
+        new Map([
+          ['default', source],
+          ['codex', target],
+        ]) as any,
+        mockLogger,
+        undefined,
+        undefined,
+        { loadAgent: vi.fn().mockResolvedValue({ slug: 'codex' }) } as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => caller,
+        undefined,
+        undefined,
+        eventStore,
+        () => true,
+        createTargetConversation,
+        { getProject: () => ({ agents: [agentId('codex')] }) },
+        undefined,
+        undefined,
+        {
+          create: vi.fn().mockResolvedValue({ id: 'op', revision: 1 }),
+          update: vi.fn().mockResolvedValue({
+            kind: 'updated',
+            operation: { id: 'op', revision: 2 },
+          }),
+        } as any,
+      );
+      const response = await app.request('/station/conversations/c1/fork', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetAgent: 'codex' }),
+      });
+      return {
+        status: response.status,
+        copied: createTargetConversation.mock.calls.length > 0,
+      };
+    };
+    // A fork copies the transcript: someone else's stored conversation is
+    // absent to them, and nothing is copied.
+    expect(await fork('human:tailscale-serve:bob@example.test')).toEqual({
+      status: 404,
+      copied: false,
+    });
+    // Its owner and the operator fork it as before.
+    for (const caller of [
+      'human:tailscale-serve:owner@example.test',
+      'human:local:operator',
+    ])
+      expect(await fork(caller)).toEqual({ status: 200, copied: true });
+  });
+
   test('fork preserves a source project scope for an eligible target agent', async () => {
     const source = createMockAdapter();
     source.getMessages.mockResolvedValue(completedForkTranscript());
@@ -2110,7 +2189,7 @@ describe('Conversation Routes', () => {
   // archive#1566: a rename always stamps `titleSource: 'user'` into
   // metadata (merged with whatever metadata already existed on the
   // conversation), even though this PATCH body carries no `metadata` field
-  // of its own — see `sanitizePublicConversationUpdate`.
+  // of its own — see `renamedByPerson`.
   test('PATCH /:slug/conversations/:id updates title and stamps titleSource user', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
@@ -2129,10 +2208,51 @@ describe('Conversation Routes', () => {
     });
   });
 
-  // archive#1566: a rename's titleSource:'user' stamp must survive
-  // alongside a caller-supplied metadata patch too, not just the
-  // no-metadata-in-body case above.
-  test('PATCH /:slug/conversations/:id stamps titleSource user alongside an explicit metadata update', async () => {
+  // A chat this caller can't read and that the Agent's file store doesn't
+  // hold either: renaming it answers like a hidden one, and nothing is
+  // written. (The owner renaming a stored chat is the test above.)
+  test('PATCH /:slug/conversations/:id on a chat the store does not hold answers 404, not a failure', async () => {
+    const adapter = createMockAdapter();
+    adapter.getConversation = vi.fn().mockResolvedValue(null);
+    adapter.updateConversation = vi.fn(async (id: string) => {
+      throw new Error(`Conversation ${id} not found`);
+    });
+    const adapters = new Map([['default', adapter]]);
+    const app = createConversationRoutes(
+      adapters as any,
+      mockLogger,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => 'human:account:somebody-else',
+      undefined,
+      () =>
+        sessionReadAuthorityFromRequest(
+          'human:account:somebody-else',
+          undefined,
+          undefined,
+        ),
+    );
+    const response = await app.request('/station/conversations/not-held', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Renamed' }),
+    });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Conversation not found',
+    });
+    expect(adapter.updateConversation).not.toHaveBeenCalled();
+  });
+
+  // Only the name is a person's to change here: metadata in the body goes no
+  // further, and what the record holds stays.
+  test('PATCH /:slug/conversations/:id takes the title and leaves metadata alone', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
     const app = createConversationRoutes(adapters as any, mockLogger);
@@ -2149,28 +2269,27 @@ describe('Conversation Routes', () => {
     expect(body.success).toBe(true);
     expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
       title: 'New Title',
-      metadata: { existing: 'value', color: 'blue', titleSource: 'user' },
+      metadata: { existing: 'value', titleSource: 'user' },
     });
   });
 
-  // archive#1566: a metadata-only PATCH (no title in the body) must NOT
-  // stamp titleSource:'user' — only a real rename should mark the title as
-  // human-owned.
-  test('PATCH /:slug/conversations/:id does not stamp titleSource when only metadata changes (no rename)', async () => {
+  test('PATCH /:slug/conversations/:id without a title is refused and changes nothing', async () => {
     const adapter = createMockAdapter();
-    const adapters = new Map([['default', adapter]]);
-    const app = createConversationRoutes(adapters as any, mockLogger);
-    const body = await json(
-      await app.request('/station/conversations/c1', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ metadata: { color: 'blue' } }),
-      }),
+    const app = createConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      mockLogger,
     );
-    expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
-      metadata: { existing: 'value', color: 'blue' },
+    const response = await app.request('/station/conversations/c1', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metadata: { color: 'blue' } }),
     });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Only the name of this chat can be changed.',
+    });
+    expect(adapter.updateConversation).not.toHaveBeenCalled();
   });
 
   describe('PATCH a conversation an engine runs', () => {
@@ -2247,6 +2366,8 @@ describe('Conversation Routes', () => {
         'thread-runtime',
         'Friday notes',
         expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
+        // Not from a device paired with limited access.
+        false,
       );
       expect(adapter.updateConversation).not.toHaveBeenCalled();
     });
@@ -2261,6 +2382,7 @@ describe('Conversation Routes', () => {
         'thread-runtime',
         undefined,
         expect.anything(),
+        false,
       );
     });
 
@@ -2299,40 +2421,6 @@ describe('Conversation Routes', () => {
     });
   });
 
-  test('PATCH /:slug/conversations/:id preserves existing ACP session metadata when public metadata omits it', async () => {
-    const adapter = createMockAdapter();
-    adapter.getConversation.mockResolvedValue({
-      id: 'c1',
-      userId: 'agent:default',
-      title: 'Test Chat',
-      metadata: {
-        acpSessionId: 'acp-session-original',
-        existing: 'value',
-      },
-    });
-    const adapters = new Map([['default', adapter]]);
-    const app = createConversationRoutes(adapters as any, mockLogger);
-    const body = await json(
-      await app.request('/station/conversations/c1', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          metadata: {
-            color: 'blue',
-          },
-        }),
-      }),
-    );
-    expect(body.success).toBe(true);
-    expect(adapter.updateConversation).toHaveBeenCalledWith('c1', {
-      metadata: {
-        acpSessionId: 'acp-session-original',
-        color: 'blue',
-        existing: 'value',
-      },
-    });
-  });
-
   test('PATCH /:slug/conversations/:id strips spoofed ACP session metadata while preserving title updates', async () => {
     const adapter = createMockAdapter();
     adapter.getConversation.mockResolvedValue({
@@ -2364,18 +2452,13 @@ describe('Conversation Routes', () => {
       title: 'New Title',
       metadata: {
         acpSessionId: 'acp-session-original',
-        color: 'blue',
         existing: 'value',
         titleSource: 'user',
       },
     });
   });
 
-  // S1 of archive#1302: the metadata merge in `sanitizePublicConversationUpdate`
-  // preserves arbitrary existing fields the client's PATCH body doesn't
-  // mention — pinning this for `projectSlug` specifically (not just the
-  // `acpSessionId` case already covered above) so a title/color rename
-  // never silently drops the conversation's project attribution.
+  // S1 of archive#1302: a rename never drops the conversation's Project.
   test('PATCH /:slug/conversations/:id preserves existing projectSlug metadata when public metadata omits it', async () => {
     const adapter = createMockAdapter();
     adapter.getConversation.mockResolvedValue({
@@ -2406,7 +2489,6 @@ describe('Conversation Routes', () => {
       title: 'New Title',
       metadata: {
         projectSlug: 'my-project',
-        color: 'blue',
         existing: 'value',
         titleSource: 'user',
       },
@@ -3188,6 +3270,48 @@ describe('Conversation Routes', () => {
       source: 'orchestration',
       outcome: 'restored',
     });
+  });
+
+  test('v2 (E-29): stats of a stored conversation need its owner or the operator', async () => {
+    const stats = async (caller: string) => {
+      (getConversationStats as any).mockClear();
+      const adapter = createMockAdapter();
+      adapter.getConversation.mockResolvedValue({
+        id: 'owned',
+        userId: 'human:tailscale-serve:owner@example.test',
+        title: 'Owned',
+        metadata: {},
+      });
+      const app = createConversationRoutes(
+        new Map([['default', adapter]]) as any,
+        mockLogger,
+        new Map(),
+        new Map(),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => caller,
+      );
+      const response = await app.request('/station/conversations/owned/stats');
+      return {
+        status: response.status,
+        read: (getConversationStats as any).mock.calls.length > 0,
+      };
+    };
+    // Someone else, and another Station: absent, and nothing read.
+    for (const caller of [
+      'human:tailscale-serve:bob@example.test',
+      'station:peer-station',
+    ])
+      expect(await stats(caller)).toEqual({ status: 404, read: false });
+    // Its owner and the operator read it as before.
+    for (const caller of [
+      'human:tailscale-serve:owner@example.test',
+      'human:local:operator',
+    ])
+      expect((await stats(caller)).read).toBe(true);
   });
 
   test('GET /:slug/conversations/:id/stats threads the session-usage reader through to getConversationStats (station#1299 slice 1)', async () => {
@@ -5249,12 +5373,15 @@ describe('Conversation export route (station#1999 S2)', () => {
   );
 
   test.each([
-    [undefined, 404],
-    ['different-project', 404],
-    ['owned-project', 200],
+    [undefined, 404, undefined],
+    ['different-project', 404, undefined],
+    ['owned-project', 200, undefined],
+    // Whoever forks needs a role in that Project themselves.
+    ['owned-project', 404, false],
+    ['owned-project', 200, true],
   ])(
-    'project-owned target requires exact eligible owned scope %s',
-    async (targetProjectSlug, expected) => {
+    'project-owned target requires exact eligible owned scope %s (%s, a role there: %s)',
+    async (targetProjectSlug, expected, role) => {
       const source = createMockAdapter();
       source.getConversation.mockResolvedValue({
         id: 'c1',
@@ -5265,7 +5392,7 @@ describe('Conversation export route (station#1999 S2)', () => {
       const target = createMockAdapter();
       target.getConversation.mockResolvedValue(null);
       const forks: any[] = [];
-      const app = createForkConversationRoutes(
+      const args: Parameters<typeof createForkConversationRoutes> = [
         new Map([
           ['codex', source],
           ['owned', target],
@@ -5297,7 +5424,16 @@ describe('Conversation export route (station#1999 S2)', () => {
               ? { agents: [agentId('owned')] }
               : (undefined as never),
         },
-      );
+      ];
+      if (role !== undefined)
+        args[MAY_START_IN_PROJECT] = ((
+          principalId: string,
+          projectSlug: string,
+        ) => {
+          expect([principalId, projectSlug]).toEqual(['user', 'owned-project']);
+          return role;
+        }) as never;
+      const app = createForkConversationRoutes(...args);
       const response = await app.request('/codex/conversations/c1/fork', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -522,6 +522,14 @@ public `station` Agent; the adapter alone maps it to the private runtime key.
 The operator projection exposes the principal for standing-grant management,
 but creation/update does not accept caller-declared execution authority.
 
+**Who can run a job.** On a personal Station the built-in scheduler holds
+jobs that belong to somebody else or whose creator it cannot identify as
+the Station owner. The job stays on its schedule and `wontRun` says why
+it is held. The Station owner can take it over when no run is in progress.
+The ledger keeps its history and skips occurrences due before the takeover.
+A rule that posts to a chat also needs the Station owner's own chat. Station
+checks the current Session and every earlier Session with a recorded owner.
+
 **Project jobs and Project lifecycle (#5069, #5070).** A job with a
 `projectId` replaces the scheduled-turn adapter with
 [ScheduledProjectRuns](../../../src-server/services/scheduling/scheduled-project-runs.ts):
@@ -538,10 +546,13 @@ no override. Dispatch refuses a different engine if the binding changes.
 That Task and turn act as the job's `createdBy` exactly as recorded (#5126):
 the dispatch's `ownerUserId` and owner attribution and the queued turn's actor
 are the creator's, so the Session's station-control caller, Project role and
-scope follow from them. The run first checks that the creator holds `execute`
+scope follow from them. On a personal Station the runner checks that the
+creator is the Station owner. It also checks that the creator holds `execute`
 in the Project (`createProjectPrincipalPermission`, the dispatch scope's
 membership rule) and refuses before creating a Task otherwise; an ownerless
-Project job starts nothing and its view carries `ownerNeeded`.
+Project job starts nothing and its view carries `ownerNeeded`. A job created
+from a device paired with limited access records that standing
+(`createdBy.standing: 'narrowed'`), and its runs have no bound-operator reach.
 [Agent schedule composition](../../../src-server/runtime/routes/agent-schedule-composition.ts)
 supplies the Project existence and creator `execute` checks for creation,
 edits, enablement and manual runs. Disabling and deleting use the existing
@@ -1224,10 +1235,9 @@ driven by `STATION_DAILY_FIELDS`, daily network keys, source parsing,
 publication cells, cursors and response shapes. It is shared with the
 [Cloudflare Worker receiver](../../../deploy/telemetry-worker/README.md), whose
 [SQLite Durable Object](../../../deploy/telemetry-worker/src/receiver.ts) stores
-the open day's salt, erases closed days' salts and contributor keys from live
-storage (Durable Object point-in-time recovery can still restore them for 30
-days; restoring is forbidden by policy), refuses arrivals for closed days,
-finalizes each day once, and adds an exact per-day insights view for its owner
+nothing that comes from a client address, coded or not, and therefore counts
+reports where the Node receiver counts networks. It refuses arrivals for closed
+days, finalizes each day once, and adds an exact per-day insights view for its owner
 dashboard.
 Each receiver keeps only its storage adapter. The Worker implements the Lite
 and public routes, not the Full-tier, private-usage or publisher routes.

@@ -11,6 +11,13 @@ evidence. Source links name the code that owns each claim.
 - [Devices](#devices)
 - [Walkthroughs](#walkthroughs)
 
+On personal Stations, the [HTTP access check](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+runs before the individual handlers. People limited to Project roles cannot
+open Browser, Device, Device lab or Project Walkthrough routes, even as
+Project admins or owners. A request that fails this check returns 403.
+The Project checks below also apply to work that reaches a handler through
+Station's own services.
+
 ## Browser
 
 The Browser pane shows a page running in a Station-owned Chromium process on
@@ -47,10 +54,9 @@ host while that requirement and shared-target verification remain open.
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not
 mount the browser or live-surface routes. The Station operator may view and
-control browser sessions across profiles; an active Project admin or owner may
-use sessions in their own profile for that Project. Project contributors and
-viewers do not receive browser access. Pairing or knowing a session ID does not
-replace those checks.
+control browser sessions across profiles. An operator's own paired device
+may have view access alone. A device awaiting confirmation as the operator's
+does not get that access. Knowing a session ID grants no access.
 
 Open a Browser pane for the Project and choose a session or open a URL. The
 [pane](../../src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx) provides
@@ -143,7 +149,7 @@ in the Browser pane, the Device pane and the chat floater.
 
 The [session registry](../../src-server/services/browser/browser-session-registry.ts)
 keys profiles by canonical Project ID and principal: the operator has one
-profile per Project, and each Project admin has a separate profile. Directories
+profile per Project. A Project admin profile, when present, is separate. Directories
 use digests under `<STATION_HOME>/browser/profiles/`. Cookies and site storage
 belong to that profile, not to the viewer's browser. The operator can access
 other profiles' sessions; this is not isolation from the host operator or
@@ -191,7 +197,10 @@ select, type, press, scroll, color-scheme emulation, wait and evaluation operati
 a verified, bound calling Session, its recorded owner and Project, and current
 operator/admin standing. Bearer-exposed or delegated-custody credentials do not
 satisfy that caller contract. A tool-supplied Session or Project ID cannot
-create authority.
+create authority. A turn sent or steered from an operator device with
+limited access cannot use the operator's browser or device tools. The
+[caller check](../../src-server/tools/station-control-browser-tools.ts)
+returns `principal-unverified` and explains which device can send the turn.
 
 Claude Agents receive `station-browser` in-process unless the Agent switches it
 off. Listing `station-browser` in an Agent's `tools.mcpServers` is redundant:
@@ -358,9 +367,8 @@ The existing producer, authority and control contracts still apply.
 
 **Let agents run JavaScript in this Project's pages** (**Settings → Advanced →
 Browser & devices**) is off by
-default and is a separate permission from ordinary read/click/type tools. A
-person with operator or Project-admin authority can change it; Agent-originated
-requests cannot. Enabled scripts act with the page's privileges and may keep
+default and is a separate permission from ordinary read/click/type tools.
+The Station operator can change it. Agent-originated requests cannot. Enabled scripts act with the page's privileges and may keep
 running after the tool call ends. Even without evaluation, dynamic pages can
 move targets between checking and input. Do not treat a tool response or a
 screenshot as independent verification of the application under test.
@@ -678,7 +686,7 @@ off suppresses both streams. Reduced motion disables the tap animation.
 
 Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
-A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
+The operator's own paired device can view Browser sessions and agent reveals within its granted scope once ownership is established. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority. Controlling a session requires separate authority and scope. A stale credential or missing Project standing is reported in the pane.
 
 ## Devices
 
@@ -711,8 +719,8 @@ accepts one reservation at a time. A regular device share stays independent.
 | AWS Device Farm | US West (Oregon) project and device ARNs, access key ID and secret | Open a running remote access session in the provider viewer |
 | Firebase Test Lab | Project ID, OAuth access token, Android model ID/API level and APK at `gs://` | One Android Robo matrix, status and cancellation. Results go under `station-results` beside the APK. |
 
-Accounts belong to the operator or a canonical Project. Project admins and
-owners may use their own account or an explicitly shared operator account.
+Accounts belong to the operator or a canonical Project. For a reservation
+in a Project, use its account or an operator account shared with it.
 The account selected at reservation time pays. New connections in the
 dialog default to the Station host's OS credential store (Keychain,
 Credential Manager or Linux Secret Service). An unavailable keychain
@@ -892,8 +900,10 @@ or, for a foldable with **Rotate picture to fit** on, turned a quarter to fill
 a portrait screen. A browser fitted to its pane fits again on entering and
 leaving full screen.
 
-Devices belong to the operator. An active admin/owner of a Project may view or
-drive only devices shared with that Project, on the named host. Android shares
+Devices belong to the operator. A Project share names the device and host.
+It does not open the Device routes to Project members. The hub checks the
+viewer's credentials before sending each video chunk and every three seconds
+while the stream is open. A failed check ends the stream. Android shares
 resolve to AVD identity rather than treating a reusable emulator serial as a
 permanent grant. Starting a shared device uses drive authorization; powering it
 off and ending a session for everyone are operator operations. Membership,
@@ -1349,9 +1359,10 @@ report their platform. A transcription failure is a failed import. A video
 without an audio stream imports with transcript coverage `absent`; an engine
 that ran and heard no speech reports `present` with no transcript events.
 
-Project `drive` admits imports, and `view` admits reads. These currently mean
-the operator or an active Project admin/owner, using the same authorizer as
-Browser sessions. Every image read repeats authorization. Station-control
+Project `drive` admits imports, and `view` admits reads. The Project check
+recognizes the operator and active Project admins and owners. On a personal
+Station, only the operator can reach these HTTP routes directly. Every
+image read repeats authorization. Station-control
 `list_walkthroughs` and `get_walkthrough` also enforce the caller's recorded
 Project unless the caller is a bound operator. A bearer-exposed connection
 (such as Codex's wire MCP transport) does not inherit the operator's standing:

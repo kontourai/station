@@ -465,9 +465,14 @@ test('a chat goes for its own person, not for everyone who may read it', () => {
   expect(may(OPERATOR, COLLEAGUE)).toBe(false);
   expect(may(OWN_PHONE, COLLEAGUE)).toBe(false);
   expect(may(COLLEAGUE, OPERATOR, true)).toBe(false);
-  // A phone that was narrowed keeps its own chats only.
+  // A device nobody has answered for yet keeps its own chats only.
   expect(may(OWN_PHONE, OWN_PHONE)).toBe(true);
   expect(may(OPERATOR, OWN_PHONE)).toBe(false);
+  // A device of the operator's that was paired for less has the operator's
+  // name, and deletes none of their chats.
+  expect(may(OPERATOR, OPERATOR)).toBe(false);
+  expect(may(OWN_PHONE, OPERATOR)).toBe(false);
+  expect(may(OPERATOR, OPERATOR, true)).toBe(true);
   // Nobody asked, or nobody is recorded.
   expect(may(OPERATOR)).toBe(false);
   expect(may(undefined, OPERATOR, true)).toBe(false);

@@ -115,6 +115,8 @@ export interface StoredSchedulerJob {
    * before it no longer count toward fatigue.
    */
   failureCountResetAt?: string;
+  /** See {@link SchedulerJob.ownerSince}. */
+  ownerSince?: SchedulerJob['ownerSince'];
   /** When what it does, who does it or where was last changed. */
   workChangedAt?: string;
   createdAt: string;
@@ -876,6 +878,27 @@ export interface SchedulerLedger {
    * many jobs it changed.
    */
   backfillJobOwners(owner: SchedulerAutomationCreator | undefined): number;
+  /**
+   * Records `owner` on every job `mine` answers true for, and since when.
+   * Returns how many changed.
+   */
+  adoptJobs(
+    owner: SchedulerAutomationCreator,
+    mine: (job: StoredSchedulerJob) => boolean,
+    now: number,
+  ): number;
+  /**
+   * Makes `owner` the one the job runs as, if it still is the job `jobId` with
+   * the creator `from`. Occurrences that came due before are not caught up.
+   */
+  takeOver(input: {
+    name: string;
+    jobId: string;
+    from: string | undefined;
+    owner: SchedulerAutomationCreator;
+    target?: SchedulerAutomationTarget;
+    now: number;
+  }): SchedulerUpdateOutcome;
   update(
     name: string,
     update: Record<string, unknown>,
@@ -1400,6 +1423,96 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     } catch (error) {
       if (unavailableFrom(error).reason === 'corrupt') return 0;
       throw error;
+    }
+  }
+
+  adoptJobs(
+    owner: SchedulerAutomationCreator,
+    mine: (job: StoredSchedulerJob) => boolean,
+    now: number,
+  ): number {
+    if (this.refuseIfCorrupt()) return 0;
+    const adoptable = () =>
+      (
+        this.db.prepare('SELECT data FROM scheduler_jobs').all() as Array<{
+          data: string;
+        }>
+      ).flatMap(({ data }) => {
+        try {
+          const job = parseStoredJob(data);
+          return mine(job) ? [job] : [];
+        } catch {
+          // Set aside as `claimDue` sets it aside (#3563).
+          return [];
+        }
+      });
+    // Almost always none, so nothing is locked for it.
+    if (adoptable().length === 0) return 0;
+    return this.transaction(() => {
+      const jobs = adoptable();
+      for (const job of jobs) {
+        const from = job.createdBy?.userId;
+        const next: StoredSchedulerJob = {
+          ...job,
+          createdBy: owner,
+          ownerSince: {
+            at: new Date(now).toISOString(),
+            how: 'alone',
+            ...(from ? { from } : {}),
+          },
+        };
+        this.db
+          .prepare(
+            'UPDATE scheduler_jobs SET data = ?, revision = revision + 1 WHERE name = ?',
+          )
+          .run(JSON.stringify(next), job.name);
+      }
+      return jobs.length;
+    });
+  }
+
+  takeOver(
+    input: Parameters<SchedulerLedger['takeOver']>[0],
+  ): SchedulerUpdateOutcome {
+    const refused = this.refuseIfCorrupt();
+    if (refused) return refused;
+    try {
+      return this.transaction(() => {
+        const current = this.rowForJob(input.name);
+        if (!current || current.job_id !== input.jobId)
+          return { kind: 'not-found' };
+        const job = parseStoredJob(current.data);
+        // Somebody took it over since it was read.
+        if (job.createdBy?.userId !== input.from) return { kind: 'not-found' };
+        // A run that is under way still acts for whoever it was.
+        if (this.claimRow(current.job_id)) return { kind: 'busy' };
+        const at = new Date(input.now).toISOString();
+        const next: StoredSchedulerJob = {
+          ...job,
+          createdBy: input.owner,
+          ownerSince: {
+            at,
+            how: 'taken-over',
+            ...(input.from ? { from: input.from } : {}),
+          },
+          failureCountResetAt: at,
+          lastRunMs: input.now,
+          ...(input.target ? { target: input.target } : {}),
+        };
+        this.db
+          .prepare('DELETE FROM scheduler_dedicated_intents WHERE job_id = ?')
+          .run(current.job_id);
+        this.db
+          .prepare(
+            `UPDATE scheduler_jobs
+           SET revision = revision + 1, data = ?, last_run_ms = ?
+           WHERE name = ?`,
+          )
+          .run(JSON.stringify(next), input.now, input.name);
+        return { kind: 'updated' };
+      });
+    } catch (error) {
+      return unavailableFrom(error);
     }
   }
 

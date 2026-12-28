@@ -215,7 +215,11 @@ export function createScheduledTurnAdapter(
       // gets no caller, and the model is told it has no Station tools.
       const owner = receipt.job.createdBy;
       const run = owner
-        ? openNativeStationControlRequestRun({ principalId: owner.userId })
+        ? openNativeStationControlRequestRun({
+            principalId: owner.userId,
+            // RD-1: the standing of the device that created the job.
+            narrowed: owner.standing === 'narrowed',
+          })
         : undefined;
       const generate = () =>
         agent.generateText(
@@ -747,6 +751,8 @@ export function configureRuntimeSupportServices(
     /** Follows runs a restart cut off to their result in their chats. */
     interruptedRuns?: InterruptedRunFollower;
     jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
+    /** Whose automations run. Absent (hosted): everybody's. */
+    jobOwnership?: import('../../services/scheduling/job-owner-hold.js').JobOwnership;
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -1063,6 +1069,7 @@ export function configureRuntimeSupportServices(
       ...(options.interruptedRuns
         ? { interruptedRuns: options.interruptedRuns }
         : {}),
+      ...(options.jobOwnership ? { jobOwnership: options.jobOwnership } : {}),
       turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
         context.agentService.assertMayWork(slug),
       ),
@@ -1141,11 +1148,13 @@ export function configureRuntimeSupportServices(
               provider: 'task-dispatch',
               sourceSurface: 'external-monitor',
               fullAccessGrant: null,
-              // An external monitor acts for no request; this Station's
-              // operator configured it and owns (reads) the session it
-              // dispatches, but the monitored source drives it, so it acts
-              // for no one.
-              ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              // An external monitor acts for no request. Whoever set the job
+              // up owns (reads) the session it dispatches, but the monitored
+              // source drives it, so it acts for no one. A job without a
+              // creator gets here only as the owner's: else it is held
+              // (`job-owner-hold.ts`).
+              ownerUserId:
+                input.createdBy?.userId ?? LOCAL_OPERATOR_PRINCIPAL_ID,
               ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
               monitor: {
                 agentId: input.agentId,
@@ -1356,6 +1365,10 @@ export function configureRuntimeSupportServices(
         ),
       deviceHasOwnerStanding: (deviceId) =>
         context.environmentSecurityService.deviceHasOwnerStanding(deviceId),
+      isNamedAsStation: (deviceId) =>
+        context.environmentSecurityService.devicePairing.isNamedAsStation(
+          deviceId,
+        ),
       finishedAlertHeld: (threadId) =>
         finishedAlertEpisodes.isPending(threadId),
       finishedAlertRelease: (threadId) =>
@@ -1457,6 +1470,13 @@ export function configureRuntimeSupportServices(
     },
     {
       pullRequestFeedback: options.pullRequestFeedback,
+      automations: () => schedulerService.listJobs(),
+      accessTokensWaiting: () =>
+        context.environmentSecurityService.devicePairing.tokensWaitingForOwner(),
+      openLogins: () =>
+        context.environmentSecurityService.devicePairing.openLogins(),
+      ownLogin: () =>
+        context.environmentSecurityService.devicePairing.ownLogin(),
       ...(options.flowRunProjects
         ? {
             stoppedFlowRuns: () =>

@@ -26,9 +26,9 @@ const listCover = (scene: number) =>
  * scene is drawn taller, so a page's rows scroll over its subject. At this
  * share a row's title, meta line and time keep their contrast over every
  * part of every scene, in both themes (the same test measures it). The veil
- * is the rest, so a fainter scene gets a lighter one. A wide window's content
- * column stands on the page colour itself: its faintest lines (a chart's
- * axis, an info mark) only keep 4.5:1 there, and the scene shows beside it.
+ * is the rest, so a fainter scene gets a lighter one. A wide window's page
+ * stands on the page colour itself: its faintest lines (a chart's axis, an
+ * info mark) only keep 4.5:1 there, and the scene shows below its content.
  */
 const SCENE_PAGE_PICTURE = 0.2;
 
@@ -172,21 +172,39 @@ export function customAppearanceVisualCss(
       '.tool-call:has(.approval-review-card) {',
       'background-image: linear-gradient(var(--st-warning-soft), var(--st-warning-soft)) !important; }',
     );
-    // A page's own content, not the space under it: the veil ends with the
-    // content, fading out in its closing pad, and a route that paints its own
-    // background keeps it.
     const veil = Math.max(
       0,
       Math.round((1 - SCENE_PAGE_PICTURE / landscape) * 100),
     );
-    // A phone turns the share into its veil (`--station-page-veil`, with the
-    // phone's other tokens in index.css); a wide window's is whole.
     kept.push(
       `:root { --station-page-veil-share: ${veil}%; }`,
+      // A phone turns the share into its veil (`--station-page-veil`, with
+      // the phone's other tokens in index.css); a wide window's is whole.
       ':where(.main-content :is(.route-transition > *, .page-frame)) {',
       'background-image: linear-gradient(to bottom, color-mix(in srgb,',
       'var(--k-bg) var(--station-page-veil, 100%), transparent)',
       'calc(100% - var(--k-space-6)), transparent); }',
+      // A wide window's page colour reaches from edge to edge, the scroll
+      // bar's room included, so it is drawn behind the scroller. It is
+      // anchored to the content's end and fades out below it, never under
+      // text. A browser without anchors keeps the column above alone.
+      ':where(.main-content .route-transition > *) { anchor-name: --station-route; }',
+      ':where(.main-content .page-frame) { anchor-name: --station-frame; }',
+      // Two layers, the colour and its soft end, and neither may reach below
+      // the page area: a layer there lets the area itself scroll when a field
+      // takes the focus, and nobody can scroll its top back into view.
+      '@supports (bottom: anchor(--a bottom)) {',
+      '.main-content::before, .main-content::after {',
+      "content: var(--station-page-layer, ''); position: absolute; inset: 0;",
+      'z-index: -1; pointer-events: none; }',
+      '.main-content::before { background: var(--k-bg);',
+      'bottom: max(0px, min(anchor(--station-route bottom, 100%),',
+      'anchor(--station-frame bottom, 100%))); }',
+      '.main-content::after { --page-fade: clamp(24px, 15vw - 130px, 160px);',
+      'top: min(100%, max(anchor(--station-route bottom, 0%),',
+      'anchor(--station-frame bottom, 0%)) - 1px);',
+      'background: linear-gradient(to bottom, var(--k-bg), transparent)',
+      '0 0 / 100% var(--page-fade) no-repeat; } }',
     );
   }
   if (background) {

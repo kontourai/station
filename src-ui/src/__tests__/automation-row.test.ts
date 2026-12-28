@@ -17,6 +17,7 @@ import {
   nextRunText,
   outcomesSummary,
   ownChatMessage,
+  statusClass,
   statusRank,
 } from '../views/schedule/automationRow';
 
@@ -358,5 +359,48 @@ describe('automationCreatedLabel', () => {
     expect(
       automationCreatedLabel(job({ createdAt: 'not a date' }), now),
     ).toBeUndefined();
+  });
+});
+
+describe('one that won’t run', () => {
+  const now = Date.parse('2026-12-24T12:00:00.000Z');
+  const row = (overrides: Partial<SchedulerJob>) =>
+    ({
+      name: 'digest',
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      wontRun: 'another-person',
+      ...overrides,
+    }) as SchedulerJob;
+
+  test('says so and why, below the ones that run', () => {
+    expect(automationStatus(row({}), false, now)).toBe("Won't run");
+    expect(statusClass("Won't run")).toBe('won-t-run');
+    expect(nextRunText(row({}), now)).toBe('Somebody else set this up');
+    expect(nextRunText(row({ wontRun: 'no-creator' }), now)).toBe(
+      'Nobody is recorded for it',
+    );
+    expect(
+      nextRunText(
+        row({
+          wontRun: 'no-creator',
+          createdBy: { userId: 'human:tailscale-serve:bob@example.test' },
+        }),
+        now,
+      ),
+    ).toBe(
+      'It was made under bob@example.test. Answer whose sign-in that is on Station’s computer first.',
+    );
+    expect(statusRank(row({}), now)).toBeGreaterThan(
+      statusRank(row({ wontRun: undefined }), now),
+    );
+  });
+
+  test('one that is paused is paused first', () => {
+    expect(automationStatus(row({ enabled: false }), false, now)).toBe(
+      'Paused',
+    );
   });
 });

@@ -73,6 +73,7 @@ import {
 } from '../orchestration/delegation-tool-policy.js';
 import type { DispatchCwdAdmission } from '../orchestration/dispatch-cwd-admission.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import { SomebodyElsesPartError } from '../orchestration/somebody-elses-part.js';
 import { ConversationTurnQueuedError } from '../orchestration/thread-inbox.js';
 import {
   foregroundTurnSubmissionDigest,
@@ -517,6 +518,12 @@ export interface ExecutionTargetExecutionDependencies
   extends ExecutionTargetResolverDependencies {
   /** Private local owner: native prompt history supplies its own authorized lineage. */
   nativeMemoryOwnsTranscript?: boolean;
+  /** Whether the Station's owner would write in a chat with somebody else's part. */
+  ownerWritesInSomebodyElses?: (
+    access: EnvironmentAccess,
+    conversationId: string,
+    userId: string,
+  ) => boolean;
   /** Request-bound authorization for shared personal conversations; never caller input. */
   canContinueConversation?: (
     access: EnvironmentAccess,
@@ -1001,6 +1008,16 @@ export async function executeForegroundMessage(
   // Ownership, Environment and workspace are immutable conversation facts.
   // Check them before any handoff reservation so an unauthorized request is
   // strictly read-only.
+  if (
+    binding &&
+    input.userId !== undefined &&
+    deps.ownerWritesInSomebodyElses?.(
+      resolved.access,
+      conversationId,
+      input.userId,
+    )
+  )
+    throw new SomebodyElsesPartError();
   if (
     binding &&
     (binding.environmentId !== resolved.access.environmentId ||

@@ -1,5 +1,6 @@
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { SOMEBODY_ELSES_PART_CODE } from '@kontourai/station-contracts/orchestration';
 import { readTaskProposal } from '@kontourai/station-contracts/task-graph';
 import {
   isSupportedTurnProvenanceEnvelope,
@@ -8,6 +9,7 @@ import {
 import {
   Fragment,
   memo,
+  type ReactElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -56,6 +58,7 @@ import {
 } from './agent-message/IncomingAgentHeader';
 import { ConversationContextBoundary } from './ConversationContextBoundary';
 import { ConversationHandoffBoundary } from './ConversationHandoffBoundary';
+import { FullAccessNote } from './FullAccessNote';
 import {
   type ForkTurnSource,
   forkTurnSource,
@@ -89,7 +92,10 @@ import {
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
-import { TaskProposalDetails } from './TaskProposalDetails';
+import {
+  PendingTaskProposal,
+  TaskProposalDetails,
+} from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import {
   MarkerDisclosure,
@@ -247,6 +253,8 @@ interface MessageBubbleProps {
   /** The previous row belongs to the same turn (a steer, or the rest of a
    * steered answer): no exchange starts here. */
   continuesTurn?: boolean;
+  /** The message before it already said the same about full access. */
+  repeatsFullAccessNote?: boolean;
   /** #2216: nearest preceding completed assistant turn, if any. */
   userForkSource?: ForkTurnSource | null;
   onNewChatFromMessage?: (text: string) => void;
@@ -309,6 +317,7 @@ function MessageBubbleComponent({
   onCopy,
   onForkFromTurn,
   continuesTurn = false,
+  repeatsFullAccessNote = false,
   userForkSource,
   onNewChatFromMessage,
   resendSource,
@@ -381,12 +390,14 @@ function MessageBubbleComponent({
   );
   const providerAmbiguityRefused =
     msg.deliveryNotice?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
-  const deliveryPort = providerAmbiguityRefused
+  const retryBlocked =
+    providerAmbiguityRefused || msg.deliveryNotice?.canRetry === false;
+  const deliveryPort = retryBlocked
     ? {
         ...(recordDelivery?.port ?? dockDeliveryPort),
         retry: undefined,
         canRetry: false,
-        edit: undefined,
+        ...(providerAmbiguityRefused ? { edit: undefined } : {}),
       }
     : recordDelivery
       ? recordDelivery.port
@@ -397,7 +408,9 @@ function MessageBubbleComponent({
               await msg.action?.handler();
             },
           }
-        : dockDeliveryPort;
+        : msg.deliveryNotice?.code === SOMEBODY_ELSES_PART_CODE
+          ? { ...dockDeliveryPort, canRetry: false }
+          : dockDeliveryPort;
   // A right-click on the bubble opens its own ⋯ — the user menu on a user
   // bubble, the answer menu on an answer — with the rows that ⋯ shows. Only on
   // the desktop layout and only for the pointer: a held finger in a message is
@@ -1295,6 +1308,20 @@ function MessageBubbleComponent({
       </button>
     ) : null;
   const plainAnswer = chatWorkspace && isAssistant && !sender;
+  // The projection appends a separate italic marker to a partial reply.
+  // Show it once in the space already kept for the answer's controls.
+  // Keep the original parts for copying and for the other transcript views.
+  const finalPart = msg.contentParts?.at(-1);
+  const canceled =
+    chatWorkspace &&
+    showReplySignature &&
+    msg.turnEnded === 'aborted' &&
+    (msg.contentParts?.length ?? 0) > 1 &&
+    finalPart?.type === 'text' &&
+    finalPart.content === `_${endedTurnMarker(msg)}_`;
+  const visibleParts = canceled
+    ? msg.contentParts?.slice(0, -1)
+    : msg.contentParts;
   const replySignature = showReplySignature && (
     <ReplySignature
       model={
@@ -1390,8 +1417,22 @@ function MessageBubbleComponent({
   // 44px per control plus the compact row's 8px gap.
   const userControlCount = (inlineCopy ? 1 : 0) + (details ? 1 : 0);
 
+  // Below the bubble, not in it: these are Station's words, not the sender's.
+  const withFullAccessNote = (row: ReactElement) =>
+    msg.role === 'user' && msg.fullAccessRefused && !repeatsFullAccessNote ? (
+      <div className="message-noted">
+        {row}
+        <FullAccessNote
+          refusal={msg.fullAccessRefused}
+          besideAgent={sender !== undefined}
+        />
+      </div>
+    ) : (
+      row
+    );
+
   if (isMobile && sender)
-    return (
+    return withFullAccessNote(
       <div
         className="message-row message-row--agent message-row--compact"
         data-surface="message"
@@ -1414,11 +1455,11 @@ function MessageBubbleComponent({
           {metadataIdentity}
           {metadataAfter}
         </IncomingAgentCause>
-      </div>
+      </div>,
     );
 
   const personRow = msg.role === 'user' && !sender;
-  return (
+  return withFullAccessNote(
     <div
       className={`message-row ${personRow ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
@@ -1552,7 +1593,7 @@ function MessageBubbleComponent({
               sessionId={answerSessionId}
               contentParts={
                 sentCitations.length
-                  ? msg.contentParts?.map((part) =>
+                  ? visibleParts?.map((part) =>
                       part.type === 'text' && part.content
                         ? {
                             ...part,
@@ -1561,7 +1602,7 @@ function MessageBubbleComponent({
                         : part,
                     )
                   : taskProposal
-                    ? msg.contentParts?.map((part) =>
+                    ? visibleParts?.map((part) =>
                         part.type === 'text'
                           ? {
                               ...part,
@@ -1572,7 +1613,7 @@ function MessageBubbleComponent({
                             }
                           : part,
                       )
-                    : msg.contentParts
+                    : visibleParts
               }
               messageKey={anchorKey}
               pagedHistoryRowKey={
@@ -1613,6 +1654,7 @@ function MessageBubbleComponent({
             answerSessionId &&
             (canExportContent ? (
               <LazyBoundary
+                key={JSON.stringify([answerSessionId, msg.turnId])}
                 load={loadTaskProposalCard}
                 shareAcrossMounts
                 componentProps={{
@@ -1622,7 +1664,13 @@ function MessageBubbleComponent({
                   turnId: msg.turnId,
                   projectId: activeSession.projectSlug,
                 }}
-                pending={<TaskProposalDetails proposal={taskProposal} />}
+                pending={
+                  <PendingTaskProposal
+                    proposal={taskProposal}
+                    sessionId={answerSessionId}
+                    turnId={msg.turnId}
+                  />
+                }
                 unavailable={(retry) => (
                   <>
                     <TaskProposalDetails proposal={taskProposal} />
@@ -1726,6 +1774,10 @@ function MessageBubbleComponent({
         )}
         {!chatWorkspace && !isMobile && replySignature}
       </div>
+      {rowIsLiveTurn &&
+        ((plainAnswer && isLastMessage) || (chatWorkspace && personRow)) && (
+          <div className="message-action-space" aria-hidden="true" />
+        )}
       {chatWorkspace &&
       (showReplySignature ||
         (msg.role === 'user' && !sender && !rowIsLiveTurn)) ? (
@@ -1741,6 +1793,11 @@ function MessageBubbleComponent({
               : undefined
           }
         >
+          {canceled && (
+            <span className="message__turn-outcome-label">
+              {endedTurnMarker(msg)}
+            </span>
+          )}
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
           {rating}
@@ -1749,7 +1806,7 @@ function MessageBubbleComponent({
       ) : (
         isMobile && !chatWorkspace && mobileDetails
       )}
-    </div>
+    </div>,
   );
 }
 

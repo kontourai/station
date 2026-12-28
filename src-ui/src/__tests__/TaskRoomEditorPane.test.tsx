@@ -118,6 +118,9 @@ function planned() {
   };
 }
 
+/** The editor's own line; its notice has a status region of its own. */
+const statusLine = () =>
+  document.querySelector<HTMLElement>('[id^="task-room-editor-status-"]')!;
 function editor() {
   return screen.getByRole('textbox', { name: 'Plan' });
 }
@@ -260,9 +263,7 @@ describe('TaskRoomEditorPane', () => {
     mocks.discovery.data.capabilities.documentWrite = false;
     rerender(<TaskRoomEditorPane taskId="task-1" startInPreview />);
     expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
-    expect(screen.getByRole('status').textContent).toBe(
-      'This plan is read-only.',
-    );
+    expect(statusLine().textContent).toBe('This plan is read-only.');
     expect(screen.queryByText(/Changes save automatically/)).toBeNull();
   });
 
@@ -294,7 +295,7 @@ describe('TaskRoomEditorPane', () => {
     );
     await act(async () => finishPlanning(planned()));
     expect(mocks.batch).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status').textContent).toBe('Saved');
+    expect(statusLine().textContent).toBe('Saved');
   });
 
   test('autosaves without a Save gesture and retains typing during an in-flight commit', async () => {
@@ -667,9 +668,7 @@ describe('TaskRoomEditorPane', () => {
     expect(mocks.plan).toHaveBeenCalledOnce();
     expect(unload.defaultPrevented).toBe(true);
     await waitFor(() => expect(mocks.batch).toHaveBeenCalledOnce());
-    await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe('Saved'),
-    );
+    await waitFor(() => expect(statusLine().textContent).toBe('Saved'));
     const cleanUnload = new Event('beforeunload', { cancelable: true });
     fireEvent(window, cleanUnload);
     expect(cleanUnload.defaultPrevented).toBe(false);
@@ -780,7 +779,7 @@ describe('TaskRoomEditorPane', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Room policy changed',
     );
-    expect(screen.getByRole('status').textContent).toContain(
+    expect(statusLine().textContent).toContain(
       'Your draft is retained for retry.',
     );
     expect((editor() as HTMLTextAreaElement).value).toBe('refused draft');
@@ -1448,12 +1447,10 @@ describe('TaskRoomEditorPane', () => {
 
     mocks.document.isError = true;
     rerender(<TaskRoomEditorPane taskId="task-1" />);
-    expect(screen.getByRole('alert').textContent).toBe(
-      "Couldn't load the latest plan",
-    );
-    expect(screen.getByRole('status').textContent).toBe(
-      'This plan is read-only until it refreshes.',
-    );
+    expect(screen.getByText("Couldn't load the latest plan")).toBeTruthy();
+    expect(
+      screen.getByText('This plan is read-only until it refreshes.'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reload plan' }));
     expect(mocks.document.refetch).toHaveBeenCalledOnce();
   });
@@ -1469,9 +1466,7 @@ describe('TaskRoomEditorPane', () => {
     mocks.document.data = read.data as never;
     mocks.document.isError = read.isError;
     render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the latest plan",
-    );
+    expect(screen.getByText("Couldn't load the latest plan")).toBeTruthy();
     expect(screen.queryByText(/Add a goal/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.document.refetch).toHaveBeenCalledOnce();

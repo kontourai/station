@@ -107,6 +107,7 @@ import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispat
 import {
   type AuthoredTaskGraph,
   type NewTaskChat,
+  TaskProposalProjectConflictError,
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
@@ -673,6 +674,13 @@ export function createTaskRoutes(
     /** Personal-only association owner; it captures Task pins under its lock. */
     answerNarrativeBindingModule?: AnswerNarrativeBindingModule;
     /**
+     * Whether the caller may change the chat. Needed where a Task takes over
+     * a chat's words: everybody who sees the Task, and its agents, read them.
+     */
+    canChangeSession?: (request: Request, sessionId: string) => boolean;
+    /** Whether the caller may edit the Tasks of this Project. */
+    mayEditProjectTasks?: (request: Request, projectId: string) => boolean;
+    /**
      * #5869: a chat an automation rule started shapes no new Task and is
      * referenced by no Task but its own; and another chat's Agent reads no
      * Task answer, input, tool result or basis that came from it.
@@ -1155,7 +1163,8 @@ export function createTaskRoutes(
         const { sessionId, turnId } = input.shapingSource;
         authorize = () =>
           options.isRequestPrincipalCurrent?.(c.req.raw) !== false &&
-          (options.canReadSession?.(sessionId, authority) ?? false);
+          (options.canReadSession?.(sessionId, authority) ?? false) &&
+          options.canChangeSession?.(c.req.raw, sessionId) !== false;
         if (!authorize()) return hostedNotFound(c);
         const answer = await options.readAssistantTurn({
           sessionId,
@@ -1342,6 +1351,7 @@ export function createTaskRoutes(
           return c.json(
             {
               success: false,
+              code: 'task_proposal_brief_unsaved',
               error:
                 'Task created, but its brief could not be saved. Retry Create Task to finish saving the same Task.',
             },
@@ -1361,6 +1371,16 @@ export function createTaskRoutes(
       }
       return c.json({ success: true, data }, 201);
     } catch (error) {
+      if (error instanceof TaskProposalProjectConflictError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_proposal_other_project',
+            error:
+              'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
+          },
+          400,
+        );
       if (error instanceof TaskWorkItemTakenError)
         return c.json(
           {
@@ -1832,6 +1852,14 @@ export function createTaskRoutes(
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);
+      // A reference is a change to the Task. It shows a chat to nobody: each
+      // reader needs the chat's own read right, so reading it is enough here.
+      const linked = service.readTaskTurnReferenceScope(param(c, 'taskId'));
+      if (
+        linked &&
+        options.mayEditProjectTasks?.(c.req.raw, linked.projectId) === false
+      )
+        return hostedNotFound(c);
       if ('sessionId' in input) {
         const held = automationChatHeldRefusal(
           c,

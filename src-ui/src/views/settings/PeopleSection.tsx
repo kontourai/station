@@ -2,7 +2,10 @@ import {
   describeDeviceGrant,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
-import type { MintedPersonalAccessToken } from '@kontourai/station-contracts/personal-tokens';
+import {
+  type MintedPersonalAccessToken,
+  tokenWaitsForOwner,
+} from '@kontourai/station-contracts/personal-tokens';
 import {
   STATION_GROUP_LABELS,
   STATION_GROUPS,
@@ -16,6 +19,9 @@ import {
   type PersonalTokenInput,
   STATION_PEOPLE_QUERY_KEY,
   StationAccessError,
+  StationStepUpRequiredError,
+  useKeepStationPersonTokenMutation,
+  useKeepWaitingAccessTokensMutation,
   useMintStationPersonTokenMutation,
   useRevokeStationPersonTokenMutation,
   useSetStationPersonGroupMutation,
@@ -29,16 +35,24 @@ import { PersonList } from '../../components/people/PersonList';
 import { PersonRow } from '../../components/people/PersonRow';
 import { Empty, ErrorState } from '../../components/state';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
+import { useApiBase } from '../../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useThisStationName } from '../../hooks/useActiveStationName';
+import { settingsStationAccess } from '../../hooks/useStationPolicyReadOnly';
+import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
+import { ConfirmWithPasskey } from '../station/ConfirmWithPasskey';
+import { stationSectionLabel } from '../station/station-sections';
 import {
-  OPERATOR_CREDENTIAL_REQUIRED_MESSAGE,
+  OwnerNeeded,
   PersonalTokens,
   SecretOnce,
   sameScope,
+  tokenActionMessage,
 } from './PersonalTokens';
 import './PeopleSection.css';
-import { ArrowRightGlyph } from '../../components/icons/Glyph';
+import { ArrowRightGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 /**
@@ -53,9 +67,8 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
  */
 
 /** A refused group change, said as what to do next. */
-function groupChangeMessage(error: unknown): string {
-  if (isOperatorCredentialRequired(error))
-    return OPERATOR_CREDENTIAL_REQUIRED_MESSAGE;
+function groupChangeMessage(error: unknown): ReactNode {
+  if (isOperatorCredentialRequired(error)) return <OwnerNeeded />;
   if (error instanceof StationAccessError) {
     switch (error.code) {
       case 'invalid_group':
@@ -80,6 +93,24 @@ interface HeldSecret {
   minted: MintedPersonalAccessToken;
 }
 
+/** The person's tokens that stopped working until the owner confirms them. */
+function waitingTokens(person: StationPerson) {
+  return person.tokens.filter(tokenWaitsForOwner);
+}
+
+/** A token change that waits for the operator's passkey. */
+interface PasskeyStep {
+  reviewUrl: string;
+  /** Whether the list shows that it was confirmed. */
+  done: (people: readonly StationPerson[]) => boolean;
+}
+
+/** Runs a token change; one that asks for a passkey hands the step over. */
+type SettleTokens = (
+  change: () => Promise<unknown>,
+  done: PasskeyStep['done'],
+) => Promise<void>;
+
 function limitedDevices(person: StationPerson): number {
   return person.devices.filter(
     (device) => !sameScope(device.scope, device.effectiveScope),
@@ -89,6 +120,7 @@ function limitedDevices(person: StationPerson): number {
 /** `needle` arrives trimmed and lower-cased. */
 function matchesFilter(person: StationPerson, needle: string): boolean {
   return (
+    (person.stationOwner === true && 'you'.includes(needle)) ||
     person.displayName.toLowerCase().includes(needle) ||
     person.principalId.toLowerCase().includes(needle)
   );
@@ -106,14 +138,29 @@ function PeopleFrame({ children }: { children: ReactNode }) {
   );
 }
 
+const MAKE_TOKEN_ON_PHONE =
+  'Make a new one on your phone or tablet, in its Settings under “Your access tokens”.';
+
+const PHONE_ACCESS_TOKEN_HINT =
+  'You can make an access token on your phone or tablet, in its Settings under “Your access tokens”.';
+
 function PeopleReadRefusal() {
+  const { observation } = useAuthorityPersistence();
+  const owner = settingsStationAccess(observation) === 'Owner';
   return (
     <PeopleFrame>
       <AttachedNotice
         notice={{
           tone: 'info',
           text: 'This device can’t show people',
-          detail: 'Open Station on the computer it runs on.',
+          detail: owner ? (
+            <>
+              <span>{`Open ${stationSectionLabel('people')} in the Station app on Station’s computer to see who can connect, and to keep or revoke waiting tokens.`}</span>{' '}
+              <span>{PHONE_ACCESS_TOKEN_HINT}</span>
+            </>
+          ) : (
+            'Ask the Station’s owner who can connect.'
+          ),
         }}
       />
     </PeopleFrame>
@@ -126,7 +173,31 @@ export function PeopleSection({
   showReadRefusal?: boolean;
 } = {}) {
   useDecisionSurface('people-roles');
-  const people = useStationPeopleQuery();
+  const { apiBase } = useApiBase();
+  const stationName = useThisStationName() ?? 'The Station';
+  const [passkeyStep, setPasskeyStep] = useState<PasskeyStep | null>(null);
+  // The confirmation happens on another page, so look until it shows here.
+  const people = useStationPeopleQuery(
+    undefined,
+    passkeyStep ? { refetchInterval: 2_000 } : undefined,
+  );
+  if (passkeyStep && people.data && passkeyStep.done(people.data))
+    setPasskeyStep(null);
+  const settleTokens = useCallback<SettleTokens>(
+    async (change, done) => {
+      try {
+        await change();
+      } catch (cause) {
+        const reviewUrl =
+          cause instanceof StationStepUpRequiredError
+            ? consentReviewUrl(apiBase, cause.transaction.reviewUrl)
+            : undefined;
+        if (!reviewUrl) throw cause;
+        setPasskeyStep({ reviewUrl, done });
+      }
+    },
+    [apiBase],
+  );
   const mintMutation = useMintStationPersonTokenMutation();
   // Held HERE, above the list query: a refetch that fails or is refused after
   // the mint must not take the only copy of the secret with it.
@@ -251,6 +322,7 @@ export function PeopleSection({
                 The list couldn’t be refreshed: {errorText(people.error)}
               </p>
             )}
+            <WaitingTokens people={list} settle={settleTokens} />
             <PersonList
               items={list}
               itemKey={(person) => person.principalId}
@@ -292,6 +364,7 @@ export function PeopleSection({
                       : null
                   }
                   mint={(input) => mint(person, input)}
+                  settle={settleTokens}
                   onDone={() => setHeld(null)}
                   onBusyChange={setRowBusy}
                   // One secret at a time: a second mint would replace the
@@ -307,8 +380,93 @@ export function PeopleSection({
             />
           </>
         )}
+        {passkeyStep && (
+          <ConfirmWithPasskey
+            stationName={stationName}
+            reviewUrl={passkeyStep.reviewUrl}
+            onClose={() => setPasskeyStep(null)}
+          />
+        )}
       </div>
     </PeopleFrame>
+  );
+}
+
+/**
+ * Several tokens stopped working at once, for example after an update: one
+ * answer for all of them. A single one is answered for in its own row.
+ */
+function WaitingTokens({
+  people,
+  settle,
+}: {
+  people: readonly StationPerson[];
+  settle: SettleTokens;
+}) {
+  const keepAll = useKeepWaitingAccessTokensMutation();
+  // What the dialog lists is what is kept, whatever the list says meanwhile.
+  const [asked, setAsked] = useState<{ ids: string[]; names: string } | null>(
+    null,
+  );
+  const [error, setError] = useState<ReactNode>(null);
+  const waiting = people.flatMap((person) =>
+    waitingTokens(person).map((token) => ({
+      id: token.id,
+      label: `${token.name} (${person.displayName})`,
+    })),
+  );
+  if (waiting.length < 2 && !asked) return null;
+  return (
+    <div className="people__confirm-all">
+      {waiting.length > 1 && (
+        <>
+          <p>
+            <WarningGlyph />
+            {waiting.length} access tokens stopped working until you confirm
+            them.
+          </p>
+          <Button
+            size="sm"
+            className="people__compact"
+            onClick={() => {
+              setError(null);
+              setAsked({
+                ids: waiting.map((token) => token.id),
+                names: waiting.map((token) => token.label).join(', '),
+              });
+            }}
+          >
+            Keep all
+          </Button>
+        </>
+      )}
+      <ConfirmModal
+        isOpen={asked !== null}
+        title={`Keep ${asked?.ids.length ?? 0} access tokens?`}
+        message={`${asked?.names ?? ''}. They work again: anything that has one acts as that person. Keep them only if you know what uses them.`}
+        confirmLabel="Keep all"
+        pending={keepAll.isPending}
+        error={error}
+        onConfirm={async () => {
+          if (!asked) return;
+          setError(null);
+          const { ids } = asked;
+          try {
+            await settle(
+              () => keepAll.mutateAsync(ids),
+              (list) =>
+                !list.some((person) =>
+                  waitingTokens(person).some((token) => ids.includes(token.id)),
+                ),
+            );
+            setAsked(null);
+          } catch (cause) {
+            setError(tokenActionMessage(cause, true));
+          }
+        }}
+        onCancel={() => setAsked(null)}
+      />
+    </div>
   );
 }
 
@@ -346,11 +504,13 @@ function PersonCard({
   onToggle,
   minted,
   mint,
+  settle,
   onDone,
   onBusyChange,
   newDisabledReason,
 }: {
   person: StationPerson;
+  settle: SettleTokens;
   onBusyChange: (principalId: string, busy: boolean) => void;
   newDisabledReason?: string;
   /** What the reader (or the default) asked for. */
@@ -363,13 +523,16 @@ function PersonCard({
   const client = useQueryClient();
   const setGroup = useSetStationPersonGroupMutation();
   const revoke = useRevokeStationPersonTokenMutation();
-  const [groupError, setGroupError] = useState<string | null>(null);
+  const keep = useKeepStationPersonTokenMutation();
+  const [groupError, setGroupError] = useState<ReactNode>(null);
   const [groupNotice, setGroupNotice] = useState<string | null>(null);
   const [pendingDemotion, setPendingDemotion] = useState<StationGroup | null>(
     null,
   );
   const [editing, setEditing] = useState(false);
   const principalId = person.principalId;
+  const own = person.stationOwner === true;
+  const name = own ? 'You' : person.displayName;
   const onEditingChange = useCallback(
     (next: boolean) => {
       setEditing(next);
@@ -381,6 +544,7 @@ function PersonCard({
   const groupLabel = STATION_GROUP_LABELS[person.group].label;
   const pinned = editing || minted !== null;
   const limited = limitedDevices(person);
+  const toConfirm = waitingTokens(person).length;
 
   async function applyGroup(group: StationGroup) {
     setGroupError(null);
@@ -423,15 +587,21 @@ function PersonCard({
   return (
     <PersonRow
       principalId={person.principalId}
-      name={person.displayName}
+      name={name}
       meta={
         <>
-          {plural(person.devices.length, 'device')} ·{' '}
+          {!own && <>{plural(person.devices.length, 'device')} · </>}
           {plural(person.tokens.length, 'token')}
           {limited > 0 && (
             <span className="people__attention">
               <span className="people__attention-dot" aria-hidden="true" />
               {limited} limited
+            </span>
+          )}
+          {toConfirm > 0 && (
+            <span className="people__attention">
+              <span className="people__attention-dot" aria-hidden="true" />
+              {plural(toConfirm, 'token')} to confirm
             </span>
           )}
         </>
@@ -444,20 +614,24 @@ function PersonCard({
       pinned={pinned}
       pinnedReason="Finish the new token first"
       actions={
-        <select
-          className="editor-select people__group-select"
-          value={person.group}
-          disabled={setGroup.isPending}
-          aria-label={`Group for ${person.displayName}`}
-          title={STATION_GROUP_LABELS[person.group].summary}
-          onChange={(event) => chooseGroup(event.target.value as StationGroup)}
-        >
-          {STATION_GROUPS.map((group) => (
-            <option key={group} value={group}>
-              {STATION_GROUP_LABELS[group].label}
-            </option>
-          ))}
-        </select>
+        own ? undefined : (
+          <select
+            className="editor-select people__group-select"
+            value={person.group}
+            disabled={setGroup.isPending}
+            aria-label={`Group for ${person.displayName}`}
+            title={STATION_GROUP_LABELS[person.group].summary}
+            onChange={(event) =>
+              chooseGroup(event.target.value as StationGroup)
+            }
+          >
+            {STATION_GROUPS.map((group) => (
+              <option key={group} value={group}>
+                {STATION_GROUP_LABELS[group].label}
+              </option>
+            ))}
+          </select>
+        )
       }
       status={
         <>
@@ -488,51 +662,74 @@ function PersonCard({
       }
       body={
         <>
-          <span className="people__principal">{person.principalId}</span>
-          <section className="people__sub" aria-labelledby={`${id}-devices`}>
-            <div className="people__sub-header">
-              <h5 className="people__sub-title" id={`${id}-devices`}>
-                Devices
-              </h5>
-            </div>
-            {person.devices.length === 0 ? (
-              <Empty
-                className="people__none"
-                label="None tied to them right now."
-              />
-            ) : (
-              <ul
-                className="people__rows"
-                aria-label={`Devices for ${person.displayName}`}
+          {!own && (
+            <>
+              <span className="people__principal">{person.principalId}</span>
+              <section
+                className="people__sub"
+                aria-labelledby={`${id}-devices`}
               >
-                {person.devices.map((device) => (
-                  <DeviceRow
-                    key={device.id}
-                    device={device}
-                    group={person.group}
+                <div className="people__sub-header">
+                  <h5 className="people__sub-title" id={`${id}-devices`}>
+                    Devices
+                  </h5>
+                </div>
+                {person.devices.length === 0 ? (
+                  <Empty
+                    className="people__none"
+                    label="None tied to them right now."
                   />
-                ))}
-              </ul>
-            )}
-          </section>
+                ) : (
+                  <ul
+                    className="people__rows"
+                    aria-label={`Devices for ${person.displayName}`}
+                  >
+                    {person.devices.map((device) => (
+                      <DeviceRow
+                        key={device.id}
+                        device={device}
+                        group={person.group}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
 
           <PersonalTokens
             heading="Access tokens"
             tokens={person.tokens}
-            ownerLabel={person.displayName}
-            limitedBy={groupLabel}
+            ownerLabel={own ? 'you' : person.displayName}
+            {...(own ? {} : { limitedBy: groupLabel })}
             canMint={person.canHoldTokens}
-            cannotMintReason="No device ties them by a Tailscale identity, and tokens work only for people tied that way."
+            cannotMintReason={
+              own
+                ? MAKE_TOKEN_ON_PHONE
+                : 'No device ties them by a Tailscale identity, and tokens work only for people tied that way.'
+            }
             minted={minted}
             mint={mint}
             onDone={onDone}
             onEditingChange={onEditingChange}
             {...(newDisabledReason ? { newDisabledReason } : {})}
             revoke={(token) =>
-              revoke.mutateAsync({
-                principalId: person.principalId,
-                tokenId: token.id,
-              })
+              settle(
+                () => revoke.mutateAsync({ principalId, tokenId: token.id }),
+                (list) =>
+                  !list.some((entry) =>
+                    entry.tokens.some(({ id }) => id === token.id),
+                  ),
+              )
+            }
+            keep={(token) =>
+              settle(
+                () => keep.mutateAsync({ principalId, tokenId: token.id }),
+                (list) =>
+                  !list.some((entry) =>
+                    waitingTokens(entry).some(({ id }) => id === token.id),
+                  ),
+              )
             }
           />
         </>

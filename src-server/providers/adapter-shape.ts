@@ -915,6 +915,8 @@ export interface ProviderAdapterShape {
        * request where the live session declared one. Absent: prompt text.
        */
       route?: EngineCommandRoute;
+      /** The engine connections that list it, where one adapter runs several. */
+      connectionIds?: string[];
     }>
   >;
   listModels?(options?: { signal?: AbortSignal; maxEntries?: number }): Promise<

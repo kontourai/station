@@ -20,7 +20,10 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
-import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
+import {
+  useAuthorityPersistence,
+  useClientBootstrapReadiness,
+} from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
@@ -37,13 +40,17 @@ type EventHandler = (data: Record<string, unknown>) => void;
  * so a turn-off missed then still unloads the plugin. A window that never
  * listed a plugin has nothing to unload, and looks for a first one.
  */
-function refreshPluginRegistry(onlyIfChanged?: boolean): void {
+function refreshPluginRegistry(
+  onlyIfAdmissionChanged?: boolean,
+  changed: readonly string[] | null = null,
+  switched = false,
+): void {
   void import('../core/PluginRegistry')
-    .then(async ({ pluginRegistry }) => {
-      if (!onlyIfChanged) await pluginRegistry.reload();
-      else if (pluginRegistry.turnOff) await pluginRegistry.turnOff.reconcile();
-      else pluginRegistry.readAgainQuietly();
-    })
+    .then(({ pluginRegistry }) =>
+      onlyIfAdmissionChanged
+        ? pluginRegistry.turnOff?.reconcile()
+        : pluginRegistry.reload(changed, switched),
+    )
     .catch(() => {});
 }
 
@@ -375,9 +382,25 @@ const PLUGIN_REGISTRY_RELOAD_EVENTS: ReadonlySet<string> = new Set([
 export function invalidateQueriesForServerEvent(
   event: string,
   queryClient: { invalidateQueries: (options: any) => unknown },
+  data?: string,
 ) {
   EVENT_HANDLERS[event]?.(queryClient);
-  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event)) refreshPluginRegistry();
+  if (PLUGIN_REGISTRY_RELOAD_EVENTS.has(event))
+    refreshPluginRegistry(
+      false,
+      changedPlugins(data),
+      event === SERVER_EVENTS.PLUGINS_BROWSER_ADMISSION_CHANGED,
+    );
+}
+
+/** The app a plugin event is about, or null when the event does not say. */
+function changedPlugins(data?: string): readonly string[] | null {
+  try {
+    const name = data && JSON.parse(data)?.name;
+    return typeof name === 'string' && name ? [name] : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -414,10 +437,11 @@ const DATA_CHANGED_KEYS = [
  * refetches (`useQueryCacheReconnectSync`).
  *
  * Not replayed: toasts, navigation and the unconditional plugin registry
- * reload. The rebuild disposes every loaded plugin, which is too much to do on
- * each reconnect without knowing a plugin event was missed; instead the
- * registry compares its plugins (`PluginTurnOff.reconcile`) and rebuilds only
- * when one changed, so a turn-off missed while disconnected still unloads it.
+ * reload. It starts every plugin again that the Station lists without a mark
+ * of its files, which is too much to do on each reconnect without knowing a
+ * plugin event was missed; instead the registry compares admission
+ * (`PluginTurnOff.reconcile`) and reloads only when it changed, so a turn-off
+ * missed while disconnected still unloads the plugin.
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -458,6 +482,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
+  const { reobserve } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -486,6 +511,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
+          reobserve?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -541,7 +567,7 @@ export function useServerEventsListener(
           }
         }
         if (event !== SERVER_EVENTS.ACP_STATUS && EVENT_HANDLERS[event]) {
-          invalidateQueriesForServerEvent(event, queryClient);
+          invalidateQueriesForServerEvent(event, queryClient, message.data);
           // Also run data handler if one exists for this event
           if (DATA_HANDLERS[event]) {
             try {
@@ -585,6 +611,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
+    reobserve,
     bootstrap.status,
   ]);
 }

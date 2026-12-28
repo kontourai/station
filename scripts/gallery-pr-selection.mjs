@@ -7,8 +7,9 @@ import {
 } from './lib/gallery-screen-coverage.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
-// The PR job stops at 60 minutes, and 628 screens took 51 to 58 of them. A
-// larger selection waits for Nightly instead of timing out.
+// The PR job stops at 90 minutes. 628 screens took 51 to 58 of them, and the
+// comparison with main may take 15 more. A larger selection waits for Nightly
+// instead of coming close to that limit.
 export const MAX_PR_GALLERY_SCREENS = 500;
 
 const options = { includeHelpers: true };

@@ -5,13 +5,16 @@ import {
 } from '../../hooks/useContextMenuGesture';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { WorkFacts } from '../../views/home/work-facts';
-import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 import {
-  inboxContextActions,
+  inboxRowMenuItems,
   isContextMenuKey,
+  workItemPath,
 } from '../chat-dock/ChatDockInboxRows';
 import { inboxRowActions } from '../inbox-row/inbox-row-actions';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
+import { MenuLoad } from '../MenuLoad';
+import { warmMenus } from '../menu-loader';
 
 /**
  * A piece of work in a row, as the control that opens it. A
@@ -68,6 +71,10 @@ export function WorkEntry({
         type="button"
         className={className}
         {...gesture}
+        onPointerMove={(event) => {
+          if (event.pointerType === 'mouse') warmMenus();
+          gesture.onPointerMove(event);
+        }}
         onKeyDown={(event) => {
           if (!isContextMenuKey(event)) return;
           event.preventDefault();
@@ -78,20 +85,13 @@ export function WorkEntry({
         {children}
       </button>
       {menu && button.current && (
-        <ContextMenu
+        <MenuLoad
           at={menu}
           origin={button.current}
-          label={`Actions for ${item.title}`}
-          actions={[
-            {
-              key: 'open',
-              label: item.kind === 'task' ? 'Open task' : 'Open chat',
-              onSelect: onOpen,
-            },
-            ...(enabled ? [pinAction] : []),
-            ...copyActions,
-            ...inboxContextActions(actions, button.current),
-          ]}
+          item={item}
+          path={workItemPath(item, facts)}
+          items={inboxRowMenuItems(actions)}
+          identity={enabled ? [pinAction, ...copyActions] : copyActions}
           onClose={close}
         />
       )}

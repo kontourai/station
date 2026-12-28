@@ -140,6 +140,12 @@
   margin-block-start: var(--k-space-4);
 }
 
+.inbox-page__member-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .inbox-page__heading {
   display: flex;
   min-height: var(--inbox-heading);

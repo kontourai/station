@@ -32,6 +32,7 @@ import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.j
 import { createRuntimeSelfIntegration } from '../../../runtime/agents/runtime-default-agent.js';
 import { builtinStationControlServerPath } from '../../../runtime/bootstrap/station-control-runtime-env.js';
 import type { ACPProcess } from '../../acp/acp-process.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -177,6 +178,8 @@ async function waitFor(check: () => boolean) {
 }
 
 const makeTempDir = trackTempDirs();
+/** The person at their own Station: a coding engine starts for its owner. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 describe('Station orchestration instructions on the first turn', () => {
   let tmp: string;
@@ -238,15 +241,18 @@ describe('Station orchestration instructions on the first turn', () => {
     resumeCursor?: unknown,
     provider: 'claude' | 'codex' = 'codex',
   ) {
-    await orchestration.dispatch({
-      type: 'startSession',
-      input: {
-        threadId,
-        provider,
-        metadata: { agentSlug: 'station' },
-        ...(resumeCursor !== undefined ? { resumeCursor } : {}),
+    await orchestration.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider,
+          metadata: { agentSlug: 'station', ...OWNER },
+          ...(resumeCursor !== undefined ? { resumeCursor } : {}),
+        },
       },
-    });
+      OWNER,
+    );
     await waitFor(() =>
       eventStore
         .listEvents(threadId)
@@ -261,10 +267,13 @@ describe('Station orchestration instructions on the first turn', () => {
     input: string,
   ) {
     const calls = adapter.sendTurn.mock.calls.length;
-    await orchestration.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId, input },
+      },
+      OWNER,
+    );
     await waitFor(() =>
       eventStore
         .listEvents(threadId)
@@ -553,10 +562,13 @@ describe('Station orchestration instructions on the first turn', () => {
         .listEvents(threadId)
         .filter((event) => event.method === 'turn.completed').length;
     const previous = completed();
-    await orchestration.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId, input },
+      },
+      OWNER,
+    );
     await waitFor(() => (processes[0]?.promptContents.length ?? 0) > 0);
     const child = processes[0]!;
     const text = child.promptContents[0]!.map((block) =>
@@ -571,16 +583,19 @@ describe('Station orchestration instructions on the first turn', () => {
     orchestration: OrchestrationService,
     threadId: string,
   ) {
-    await orchestration.dispatch({
-      type: 'startSession',
-      input: {
-        threadId,
-        provider: 'acp',
-        cwd: tmp,
-        persistSession: true,
-        metadata: { agentSlug: 'station', connectionId: 'gemini' },
+    await orchestration.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'acp',
+          cwd: tmp,
+          persistSession: true,
+          metadata: { agentSlug: 'station', connectionId: 'gemini', ...OWNER },
+        },
       },
-    });
+      OWNER,
+    );
     await waitFor(() =>
       eventStore
         .listEvents(threadId)

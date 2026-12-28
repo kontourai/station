@@ -16,6 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   captureOwnedProcessOutput,
   executeOwnedProcess,
+  terminateSuiteExecution,
+  waitForSuiteSettlement,
 } from '../../../../scripts/lib/owned-process.mjs';
 import { EventStore } from '../event-store.js';
 import {
@@ -2343,43 +2345,52 @@ describe('ProjectTaskRoomHistory v2', () => {
     await room.close();
   });
 
-  it('revalidates after SQLite contention and commits nothing after midflight revocation', async () => {
-    let revoked = false;
-    const authority: ProjectTaskRoomCapabilityAuthority = {
-      async resolve({ required }) {
-        if (revoked) return { kind: 'revoked' };
-        return {
-          kind: 'granted',
-          receipt: {
-            receiptId: `stable-${required}`,
-            capability: required,
-            scope,
-            principal: {
-              kind: 'operator',
-              operatorId: 'operator',
-              deviceId: 'device',
-            },
-            policyRevision: 'policy-1',
-          },
-        };
-      },
+  // The worker asks again only after it has tried the locked database.
+  function onWriteRetry(retried: () => void) {
+    let attempts = 0;
+    return async () => {
+      if (++attempts === 2) retried();
+      return true;
     };
+  }
+
+  it('revalidates after SQLite contention and commits nothing after midflight revocation', async () => {
     const path = databasePath();
-    const room = history(path, { capabilities: authority });
-    await room.open({ grant: grant('discover') });
+    let revoked = false;
+    const checks: string[] = [];
+    const room = history(path, {
+      capabilities: {
+        async resolve(input) {
+          const answer = revoked
+            ? { kind: 'revoked' as const }
+            : await capabilities.resolve(input);
+          if (input.required === 'message-write') checks.push(answer.kind);
+          return answer;
+        },
+      },
+    });
     const blocker = new DatabaseSync(path, { timeout: 100 });
-    blocker.exec('BEGIN IMMEDIATE');
-    const operation = room.append(message('revoked-during-lock'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    revoked = true;
-    blocker.exec('ROLLBACK');
-    blocker.close();
-    await expect(operation).resolves.toEqual({ kind: 'denied' });
-    revoked = false;
-    await expect(
-      room.read({ grant: grant('history-read') }),
-    ).resolves.toMatchObject({ kind: 'available', records: [] });
-    await room.close();
+    try {
+      await room.open({ grant: grant('discover') });
+      blocker.exec('BEGIN IMMEDIATE');
+      const result = await room.append({
+        ...message('revoked-during-lock'),
+        admitNewWrite: onWriteRetry(() => {
+          revoked = true;
+        }),
+      });
+      blocker.exec('ROLLBACK');
+      expect(checks[0]).toBe('granted');
+      expect(checks.at(-1)).toBe('revoked');
+      expect(result).toEqual({ kind: 'denied' });
+      revoked = false;
+      await expect(
+        room.read({ grant: grant('history-read') }),
+      ).resolves.toMatchObject({ kind: 'available', records: [] });
+    } finally {
+      blocker.close();
+      await room.close();
+    }
   });
 
   it('keeps EventStore synchronous shutdown nonblocking and exposes async worker settlement', async () => {
@@ -2389,23 +2400,33 @@ describe('ProjectTaskRoomHistory v2', () => {
     await room.open({ grant: grant('discover') });
     const blocker = new DatabaseSync(path, { timeout: 100 });
     blocker.exec('BEGIN IMMEDIATE');
-    const append = room.append(message('shutdown-race'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    const started = performance.now();
-    store.close();
-    expect(performance.now() - started).toBeLessThan(100);
-    let timerFired = false;
-    await new Promise<void>((resolve) =>
-      setTimeout(() => {
-        timerFired = true;
-        resolve();
-      }, 0),
-    );
-    expect(timerFired).toBe(true);
-    blocker.exec('ROLLBACK');
-    blocker.close();
-    await expect(append).resolves.toEqual({ kind: 'unavailable' });
-    await expect(room.close()).resolves.toEqual({ kind: 'closed' });
+    let retried!: () => void;
+    const contention = new Promise<void>((resolve) => {
+      retried = resolve;
+    });
+    const append = room.append({
+      ...message('shutdown-race'),
+      admitNewWrite: onWriteRetry(retried),
+    });
+    try {
+      await Promise.race([
+        contention,
+        append.then(() => {
+          throw new Error('Append finished before retrying the locked write');
+        }),
+      ]);
+      const started = performance.now();
+      store.close();
+      expect(performance.now() - started).toBeLessThan(100);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      blocker.exec('ROLLBACK');
+      await expect(append).resolves.toEqual({ kind: 'unavailable' });
+      await expect(room.close()).resolves.toEqual({ kind: 'closed' });
+    } finally {
+      blocker.close();
+      store.close();
+      await room.close();
+    }
   });
 
   it('fences an in-flight read before disclosure once close starts', async () => {
@@ -2472,14 +2493,21 @@ describe('ProjectTaskRoomHistory v2', () => {
     }
   });
 
-  it('uses EventStore composition for cross-process duplicate and equivocation', async () => {
-    const path = databasePath();
-    const initial = history(path);
-    await initial.open({ grant: grant('discover') });
-    await initial.close();
-    const eventStorePath = new URL('../event-store.ts', import.meta.url)
-      .pathname;
-    const source = `import { EventStore } from ${JSON.stringify(eventStorePath)};
+  // The three cold starts are serial. The first two writes run together,
+  // followed by a separate equivocation attempt.
+  const roomChildReadyMs = 30_000;
+  const roomWriteMs = 10_000;
+  const roomProcessTestMs = 3 * roomChildReadyMs + 2 * roomWriteMs + 5_000;
+  it(
+    'uses EventStore composition for cross-process duplicate and equivocation',
+    async () => {
+      const path = databasePath();
+      const initial = history(path);
+      await initial.open({ grant: grant('discover') });
+      await initial.close();
+      const eventStorePath = new URL('../event-store.ts', import.meta.url)
+        .pathname;
+      const source = `import { EventStore } from ${JSON.stringify(eventStorePath)};
       const scope={projectId:'7188ca57-2ddc-4b70-9792-bb7f9a5f76a1',projectSlug:'canonical-project',taskId:'task-a'};
       const capability=Object.freeze({schemaVersion:'station.project-task-room-grant/v1',capability:'message-write',opaqueToken:'valid'});
       const store=new EventStore(process.argv[1]);
@@ -2487,115 +2515,150 @@ describe('ProjectTaskRoomHistory v2', () => {
       process.stdout.write('ready\\n');await new Promise((resolve)=>process.stdin.once('data',resolve));
       const result=await room.append({grant:capability,intent:{proposalId:'shared-proposal',occurredAt:'2026-08-16T00:00:00.000Z',body:{kind:'human-message',text:process.argv[2]}}});
       const closed=await room.close();store.close();process.stdout.write(JSON.stringify({result,closed}),()=>process.exit(0));`;
-    const run = (text: string) => {
-      const execution = executeOwnedProcess(
-        process.execPath,
-        ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
-        undefined,
-        `project task room ${text}`,
-        { stdio: ['pipe', 'pipe', 'pipe'] },
-      );
-      let readyOutput = '';
-      const ready = new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          void execution.terminate();
-          reject(new Error(`owned room child did not become ready: ${text}`));
-        }, 10_000);
-        const onData = (chunk: Buffer) => {
-          readyOutput += chunk.toString('utf8');
-          if (readyOutput.includes('ready\n')) {
+      const run = (text: string) => {
+        const execution = executeOwnedProcess(
+          process.execPath,
+          ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
+          undefined,
+          `project task room ${text}`,
+          { stdio: ['pipe', 'pipe', 'pipe'] },
+        );
+        const capture = captureOwnedProcessOutput(execution);
+        const ready = new Promise<void>((resolve, reject) => {
+          let output = '';
+          const timeout = setTimeout(() => {
+            reject(new Error(`owned room child did not become ready: ${text}`));
+          }, roomChildReadyMs);
+          const onData = (chunk: Buffer) => {
+            output += chunk.toString('utf8');
+            if (!output.includes('ready\n')) return;
             execution.child.stdout?.off('data', onData);
             clearTimeout(timeout);
             resolve();
-          }
+          };
+          execution.child.stdout?.on('data', onData);
+          void execution.promise.then(({ status, signal, error }) => {
+            if (output.includes('ready\n')) return;
+            clearTimeout(timeout);
+            reject(
+              error ??
+                new Error(
+                  `owned room child exited before ready (${signal ?? status}): ${capture.finish().stderr.text}`,
+                ),
+            );
+          });
+        });
+        return {
+          execution,
+          capture,
+          ready,
+          release: () => execution.child.stdin?.write('go'),
         };
-        execution.child.stdout?.on('data', onData);
-      });
-      return {
-        execution,
-        capture: captureOwnedProcessOutput(execution),
-        ready,
-        release: () => execution.child.stdin?.write('go'),
       };
-    };
-    const firstExecution = run('same-content');
-    await firstExecution.ready;
-    const secondExecution = run('same-content');
-    await secondExecution.ready;
-    const executions = [firstExecution, secondExecution];
-    for (const execution of executions) execution.release();
-    const completions = await Promise.all(
-      executions.map(async ({ execution }) => {
-        const timeout = setTimeout(() => void execution.terminate(), 10_000);
+      const start = async (...texts: string[]) => {
+        const children: ReturnType<typeof run>[] = [];
         try {
-          return await execution.promise;
-        } finally {
-          clearTimeout(timeout);
-          if (execution.isAlive()) await execution.forceTerminate();
+          for (const text of texts) {
+            const child = run(text);
+            children.push(child);
+            await child.ready;
+          }
+          return children;
+        } catch (error) {
+          // A sibling may already be waiting on stdin when a later start fails.
+          await Promise.all(
+            children.map(async ({ execution }) => {
+              const result = await terminateSuiteExecution(execution, {
+                waitForSuiteSettlement,
+                terminationGraceMs: 1_000,
+                terminationForceMs: 1_000,
+              });
+              expect(result).toMatchObject({ settled: true, errors: [] });
+            }),
+          );
+          throw error;
         }
-      }),
-    );
-    const outputs = executions.map(({ capture }) => capture.finish());
-    for (const [index, completion] of completions.entries())
-      expect(completion, outputs[index]?.stderr.text).toMatchObject({
-        status: 0,
-        signal: null,
-      });
-    for (const output of outputs) {
-      expect(output.truncated).toBe(false);
-      expect(output.invalidUtf8).toBe(false);
+      };
+      const executions = await start('same-content', 'same-content');
+      for (const execution of executions) execution.release();
+      const completions = await Promise.all(
+        executions.map(async ({ execution }) => {
+          const timeout = setTimeout(
+            () => void execution.terminate(),
+            roomWriteMs,
+          );
+          try {
+            return await execution.promise;
+          } finally {
+            clearTimeout(timeout);
+            if (execution.isAlive()) await execution.forceTerminate();
+          }
+        }),
+      );
+      const outputs = executions.map(({ capture }) => capture.finish());
+      for (const [index, completion] of completions.entries())
+        expect(completion, outputs[index]?.stderr.text).toMatchObject({
+          status: 0,
+          signal: null,
+        });
+      for (const output of outputs) {
+        expect(output.truncated).toBe(false);
+        expect(output.invalidUtf8).toBe(false);
+        expect(
+          JSON.parse(output.stdout.text.trim().split('\n').at(-1)!),
+        ).toMatchObject({
+          closed: { kind: 'closed' },
+        });
+        expect(output.stderr.text).toBe('');
+      }
       expect(
-        JSON.parse(output.stdout.text.trim().split('\n').at(-1)!),
-      ).toMatchObject({
-        closed: { kind: 'closed' },
+        outputs
+          .map(
+            (output) =>
+              JSON.parse(output.stdout.text.trim().split('\n').at(-1)!).result
+                .kind,
+          )
+          .sort(),
+      ).toEqual(['committed', 'duplicate']);
+      for (const { execution } of executions)
+        expect(execution.isAlive()).toBe(false);
+      const [equivocation] = await start('different-content');
+      equivocation.release();
+      const equivocationTimeout = setTimeout(
+        () => void equivocation.execution.terminate(),
+        roomWriteMs,
+      );
+      let equivocationResult:
+        | { status: number | null; signal: string | null; error?: unknown }
+        | undefined;
+      try {
+        equivocationResult = await equivocation.execution.promise;
+      } finally {
+        clearTimeout(equivocationTimeout);
+        if (equivocation.execution.isAlive())
+          await equivocation.execution.forceTerminate();
+      }
+      const equivocationOutput = equivocation.capture.finish();
+      expect(equivocationResult).toMatchObject({ status: 0, signal: null });
+      expect(
+        JSON.parse(equivocationOutput.stdout.text.trim().split('\n').at(-1)!)
+          .result,
+      ).toEqual({
+        kind: 'rejected',
+        reason: 'idempotency-conflict',
       });
-      expect(output.stderr.text).toBe('');
-    }
-    expect(
-      outputs
-        .map(
-          (output) =>
-            JSON.parse(output.stdout.text.trim().split('\n').at(-1)!).result
-              .kind,
-        )
-        .sort(),
-    ).toEqual(['committed', 'duplicate']);
-    for (const { execution } of executions)
-      expect(execution.isAlive()).toBe(false);
-    const equivocation = run('different-content');
-    await equivocation.ready;
-    equivocation.release();
-    const equivocationTimeout = setTimeout(
-      () => void equivocation.execution.terminate(),
-      10_000,
-    );
-    let equivocationResult:
-      | { status: number | null; signal: string | null; error?: unknown }
-      | undefined;
-    try {
-      equivocationResult = await equivocation.execution.promise;
-    } finally {
-      clearTimeout(equivocationTimeout);
-      if (equivocation.execution.isAlive())
-        await equivocation.execution.forceTerminate();
-    }
-    const equivocationOutput = equivocation.capture.finish();
-    expect(equivocationResult).toMatchObject({ status: 0, signal: null });
-    expect(
-      JSON.parse(equivocationOutput.stdout.text.trim().split('\n').at(-1)!)
-        .result,
-    ).toEqual({
-      kind: 'rejected',
-      reason: 'idempotency-conflict',
-    });
-    expect(equivocation.execution.isAlive()).toBe(false);
-    const reopened = history(path);
-    const replay = await reopened.read({ grant: grant('history-read') });
-    expect(replay.kind).toBe('available');
-    if (replay.kind === 'available')
-      expect(replay.records.map((record) => record.envelope.seq)).toEqual([1]);
-    await reopened.close();
-  }, 45_000);
+      expect(equivocation.execution.isAlive()).toBe(false);
+      const reopened = history(path);
+      const replay = await reopened.read({ grant: grant('history-read') });
+      expect(replay.kind).toBe('available');
+      if (replay.kind === 'available')
+        expect(replay.records.map((record) => record.envelope.seq)).toEqual([
+          1,
+        ]);
+      await reopened.close();
+    },
+    roomProcessTestMs,
+  );
 
   it('composes from the current EventStore without changing populated old tables', async () => {
     const path = databasePath();

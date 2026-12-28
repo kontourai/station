@@ -31,6 +31,7 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -283,6 +284,7 @@ function localService() {
     currentConversationSessionId: vi.fn(
       (conversationId: string) => conversationId,
     ),
+    ownerWritesInSomebodyElses: vi.fn(() => false),
     // Every conversation a test names already has a Session, unless a test
     // says it is new.
     conversationSessionIds: vi.fn((conversationId: string) => [conversationId]),
@@ -519,6 +521,7 @@ function localDelegatedTaskService(
       canRead(authority) ? detail : null,
     ),
     currentConversationSessionId: vi.fn(() => 'task-alpha'),
+    ownerWritesInSomebodyElses: vi.fn(() => false),
     reservedConversationHandoff: vi.fn(() => undefined),
     resolveConversationContinuation: vi.fn(async () => ({
       sessionId:
@@ -732,6 +735,8 @@ function requestDelegatedWorktree(app: Pick<Hono, 'request'>) {
 }
 
 describe('Station Control canonical Environment + Agent execution', () => {
+  // The worktree fixture's user stands for the Station's owner.
+  testUsesOwnerIds('worktree-owner');
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
@@ -1144,9 +1149,11 @@ describe('Station Control canonical Environment + Agent execution', () => {
         expect(directory).toBe(repo);
         return repo;
       });
+      // The route passes the caller's id, here the Station's owner.
       const handle = await delegateTask(
         {
           prompt: 'Run in an isolated checkout',
+          userId: 'worktree-owner',
           dispatchCwdAdmission: { recheck },
           ...delegatedWorktreeTarget,
         },
@@ -1357,6 +1364,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           {
             ...delegatedWorktreeTarget,
             prompt: 'Run in an isolated checkout',
+            userId: 'worktree-owner',
           },
           service,
         ),
@@ -3851,8 +3859,9 @@ describe('Station Control canonical Environment + Agent execution', () => {
         eventStore,
         logger: { debug: vi.fn(), warn: vi.fn() },
       });
+      // The Station's owner continues their own Task.
       const authority = sessionReadAuthorityFromRequest(
-        'shared-user',
+        'worktree-owner',
         undefined,
         undefined,
       );
@@ -3864,7 +3873,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
         environmentName: 'Current environment',
         targetKind: 'agent',
         targetId: 'reviewer',
-        userId: 'shared-user',
+        userId: 'worktree-owner',
       };
       const started = await service.sessionCommands.execute(
         {
@@ -3872,10 +3881,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
           input: {
             threadId: conversationId,
             provider: 'claude',
-            metadata: { userId: 'shared-user' },
+            metadata: { userId: 'worktree-owner' },
           },
         },
-        { userId: 'shared-user' },
+        { userId: 'worktree-owner' },
       );
       if (started.status !== 'accepted') throw new Error(started.message);
       eventStore.appendEvent({
@@ -6965,6 +6974,187 @@ describe('peer delegation Activity and inventory', () => {
       await expect(list('receiver-peer-device')).resolves.toMatchObject({
         tasks: [],
       });
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('work on a Station that doesn’t answer is marked as last known until that Station answers again', async () => {
+    const { service, eventStore, dispatch, authorityFor } = peerActivity();
+    try {
+      dispatch('task-peer-unread', 'owner-user');
+      let peer: 'running' | 'completed' | 'error' | 'off' = 'running';
+      fetchMock.mockImplementation(async (input) => {
+        const url = String(input);
+        if (url === `${CURRENT_API}/.well-known/station/v1`)
+          return json({ environmentId: 'environment-current' });
+        if (!url.startsWith(`${REMOTE_API}/api/orchestration/delegations/`))
+          throw new Error(`Unexpected request: ${url}`);
+        if (peer === 'off') throw new TypeError('fetch failed');
+        if (peer === 'error')
+          return new Response(
+            JSON.stringify({ success: false, error: 'No such task' }),
+            { status: 400, headers: { 'Content-Type': 'application/json' } },
+          );
+        return json({
+          success: true,
+          data: {
+            conversationId: 'task-peer-unread',
+            taskId: 'task-peer-unread',
+            sessionId: 'task-peer-unread',
+            currentSessionId: 'task-peer-unread',
+            status: peer,
+            environment: {
+              id: 'environment-remote',
+              name: 'Station B',
+              kind: 'peer',
+            },
+            target: { kind: 'agent', id: 'codex' },
+            eventCount: 1,
+            canInterrupt: false,
+            resumable: false,
+          },
+        });
+      });
+      const { observeDelegatedTask, refreshPeerDelegationActivity } =
+        await import('../station-control-delegation.js');
+      const authority = authorityFor('owner-user');
+      const look = { userId: 'owner-user', readAuthority: authority };
+      const row = async (
+        answers: typeof peer,
+        read = () => refreshPeerDelegationActivity(look, service),
+      ) => {
+        peer = answers;
+        await read();
+        const session = (
+          await service.listSessionReadModel(authority, {
+            purpose: 'session-list',
+          })
+        ).find(({ delegation }) => delegation?.taskId === 'task-peer-unread');
+        return [
+          session?.lifecycleState,
+          session?.delegation?.statusUnavailable ?? false,
+        ];
+      };
+      expect(await row('running')).toEqual(['running', false]);
+      // One miss says nothing yet; the second in a row does.
+      expect(await row('error')).toEqual(['running', false]);
+      expect(await row('error')).toEqual(['running', true]);
+      expect(await row('off')).toEqual(['running', true]);
+      expect(await row('running')).toEqual(['running', false]);
+      expect(await row('off')).toEqual(['running', false]);
+      expect(await row('running')).toEqual(['running', false]);
+      expect(await row('off')).toEqual(['running', false]);
+      expect(await row('off')).toEqual(['running', true]);
+      // The task's own page can be the first to hear that it is done.
+      expect(
+        await row('completed', async () => {
+          await observeDelegatedTask(
+            {
+              ...look,
+              taskId: 'task-peer-unread',
+              environmentId: 'environment-remote',
+            },
+            service,
+          );
+        }),
+      ).toEqual(['completed', false]);
+    } finally {
+      await service.shutdown();
+      eventStore.close();
+    }
+  });
+
+  test('who may not see the work elsewhere neither sets nor clears that its state is the last known, and two looks that fail together are one', async () => {
+    const { service, eventStore, dispatch, authorityFor } = peerActivity();
+    try {
+      const taskId = 'task-peer-two-people';
+      dispatch(taskId, 'owner-user');
+      const asked: Array<(answer: Response | Error) => void> = [];
+      fetchMock.mockImplementation(async (input, init) => {
+        const url = String(input);
+        if (url === `${CURRENT_API}/.well-known/station/v1`)
+          return json({ environmentId: 'environment-current' });
+        if (!url.startsWith(`${REMOTE_API}/api/orchestration/delegations/`))
+          throw new Error(`Unexpected request: ${url}`);
+        return new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason),
+          );
+          asked.push((answer) =>
+            answer instanceof Error ? reject(answer) : resolve(answer),
+          );
+        });
+      });
+      const { refreshPeerDelegationActivity } = await import(
+        '../station-control-delegation.js'
+      );
+      const look = (userId: string) =>
+        refreshPeerDelegationActivity(
+          { userId, readAuthority: authorityFor(userId) },
+          service,
+        );
+      const lastKnown = async () =>
+        (
+          await service.listSessionReadModel(authorityFor('owner-user'), {
+            purpose: 'session-list',
+          })
+        ).find(({ delegation }) => delegation?.taskId === taskId)?.delegation
+          ?.statusUnavailable ?? false;
+      const askedCount = (count: number) =>
+        vi.waitFor(() => expect(asked).toHaveLength(count));
+      const off = () => new TypeError('fetch failed');
+
+      // Two looks at one moment fail together.
+      const both = [look('owner-user'), look('owner-user')];
+      await askedCount(2);
+      asked[0](off());
+      asked[1](off());
+      await Promise.all(both);
+      expect(await lastKnown()).toBe(false);
+
+      await look('other-user');
+      expect(asked).toHaveLength(2);
+      expect(await lastKnown()).toBe(false);
+
+      const again = look('owner-user');
+      await askedCount(3);
+      asked[2](off());
+      await again;
+      expect(await lastKnown()).toBe(true);
+
+      await look('other-user');
+      expect(asked).toHaveLength(3);
+      expect(await lastKnown()).toBe(true);
+
+      // A slow line's answer is an answer.
+      const slow = look('owner-user');
+      await askedCount(4);
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      asked[3](
+        json({
+          success: true,
+          data: {
+            conversationId: taskId,
+            taskId,
+            sessionId: taskId,
+            currentSessionId: taskId,
+            status: 'running',
+            environment: {
+              id: 'environment-remote',
+              name: 'Station B',
+              kind: 'peer',
+            },
+            target: { kind: 'agent', id: 'codex' },
+            eventCount: 1,
+            canInterrupt: false,
+            resumable: false,
+          },
+        }),
+      );
+      await slow;
+      expect(await lastKnown()).toBe(false);
     } finally {
       await service.shutdown();
       eventStore.close();

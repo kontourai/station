@@ -9,6 +9,7 @@
 
 .agent-model-trigger__marks {
   display: inline-flex;
+  align-items: center;
   position: relative;
   flex: none;
 }
@@ -34,9 +35,9 @@
 }
 
 .agent-model-trigger__safety {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: var(--k-space-1);
   color: var(--k-caution);
 }
 
@@ -89,14 +90,14 @@
 
 .agent-model-picker__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.3fr) minmax(0, 1.25fr);
   flex: 1 1 auto;
   min-block-size: 0;
   overflow: hidden;
 }
 
 .agent-model-picker__body[data-options="false"] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
 
 .agent-model-picker__rail,
@@ -108,8 +109,8 @@
   padding: var(--k-space-2);
 }
 
-.agent-model-picker__rail .brand-icon:not(.brand-icon--identicon),
-.agent-model-picker__models .brand-icon:not(.brand-icon--identicon) {
+.agent-model-picker__picture > .brand-icon:not(.brand-icon--identicon),
+.agent-model-picker__models .brand-icon {
   border: 0;
   background: transparent;
 }
@@ -135,19 +136,62 @@
 
 .agent-model-picker__rail [data-rail] {
   position: relative;
+  padding-inline: var(--k-space-2);
+  min-block-size: var(--touch-target-min, 44px);
+}
+
+.agent-model-picker__rail-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  flex: 1;
+}
+
+.agent-model-picker__picture {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  margin-inline-end: var(--k-space-1);
+}
+
+/* File-backed marks use the same visual inset as bundled engine glyphs. */
+.agent-model-picker__picture .brand-icon[data-brand-key] > img {
+  inline-size: 72%;
+  block-size: 72%;
+}
+.agent-model-picker__rail-symbol {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+}
+.agent-model-picker__rail:not([data-collapsed], [data-paired])
+  .agent-model-picker__rail-symbol,
+.agent-model-picker__rail summary .agent-model-picker__rail-symbol {
+  inline-size: 32px;
+  margin-inline-end: var(--k-space-1);
+}
+.agent-model-picker__picture > .agent-model-picker__engine-mark.brand-icon {
+  position: absolute;
+  inset-inline-end: calc(-1 * var(--k-space-1));
+  inset-block-end: calc(-1 * var(--k-space-1));
+  background: var(--k-panel);
+  border-radius: 50%;
 }
 
 .agent-model-picker__rail hr {
-  inline-size: 64%;
+  inline-size: 100%;
   border: 0;
   border-block-start: 1px solid var(--k-line);
   margin: var(--k-space-1) auto;
 }
 
 .agent-model-picker__rail details summary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--k-space-2);
+  padding-inline: var(--k-space-2);
+  border: 1px solid transparent;
   min-inline-size: var(--touch-target-min, 44px);
   min-block-size: var(--touch-target-min, 44px);
   border-radius: var(--st-radius-control, var(--k-radius-md));
@@ -160,7 +204,7 @@
   display: none;
 }
 
-.agent-model-picker__models {
+.agent-model-picker__models:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-1);
@@ -197,6 +241,12 @@
   color: var(--k-text-muted);
 }
 
+.agent-model-picker[data-touch-targets]
+  .agent-model-picker__row
+  > button:last-child {
+  min-inline-size: var(--touch-target-min, 44px);
+  min-block-size: var(--touch-target-min, 44px);
+}
 .agent-model-picker__row > button[aria-pressed="true"] {
   color: var(--k-caution);
 }
@@ -225,7 +275,10 @@
   font-weight: 600;
 }
 
-.agent-model-picker__rail [aria-pressed="true"] {
+/* Hover can linger after a tap. Keep the viewed list highlighted even
+   when a different agent has the check for the current chat. */
+.agent-model-picker .agent-model-picker__rail [data-rail][aria-pressed="true"] {
+  border-color: transparent;
   background: color-mix(in srgb, var(--st-accent) 14%, transparent);
   color: var(--k-text);
 }
@@ -250,6 +303,31 @@
   align-items: center;
   flex: none;
   margin-block-end: var(--k-space-2);
+}
+
+.agent-model-picker:not([data-compact]) .agent-model-picker__search-field {
+  margin-block-start: var(--k-space-1);
+  margin-inline: var(--k-space-1);
+}
+
+/* A second column for the link leaves only a few letters for the message. */
+.agent-model-picker__models .empty.agent-model-picker__elsewhere {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "label"
+    "label"
+    "action";
+  justify-items: start;
+}
+
+.agent-model-picker__elsewhere.empty--compact > .empty__action {
+  margin: 0;
+}
+
+.agent-model-picker__elsewhere .button--link {
+  padding-inline: 0;
+  white-space: normal;
+  text-align: start;
 }
 
 .agent-model-picker__search-icon {
@@ -284,8 +362,14 @@
   font-size: var(--k-text-sm);
 }
 
+/* Keep the controls still when browsing away from the chat's agent. */
+.agent-model-picker__meta-note[aria-hidden="true"] {
+  visibility: hidden;
+}
+
 /* Segmented radio pills (visually hidden native radios retain full keyboard & ARIA semantics). */
 .agent-model-picker__option.model-runtime-choices {
+  min-inline-size: 0;
   border: 0;
   padding: 0;
   margin: 0;
@@ -309,7 +393,7 @@
   align-items: center;
   justify-content: center;
   min-block-size: var(--k-space-8, 32px);
-  padding: var(--k-space-1) var(--k-space-3);
+  padding: var(--k-space-1);
   border: 1px solid color-mix(in srgb, var(--k-line) 85%, transparent);
   border-radius: var(--st-radius-control);
   background: var(--k-panel-raised, var(--k-panel));
@@ -482,55 +566,78 @@
 }
 
 .agent-model-picker[data-compact] .agent-model-picker__body {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-
-.agent-model-picker[data-compact]
-  .agent-model-picker__body[data-options="false"] {
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
 }
 
 .agent-model-picker[data-compact] .agent-model-picker__rail {
-  grid-column: 1;
-  grid-row: 1;
-  align-items: center;
-  inline-size: calc(var(--touch-target-min, 44px) + var(--k-space-2));
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: var(--k-space-2) var(--k-space-1);
+  border-inline-end: 0;
+  flex: 1;
 }
 
-.agent-model-picker[data-compact] .agent-model-picker__rail > div {
-  inline-size: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.agent-model-picker[data-compact] .agent-model-picker__rail[data-paired] {
+  display: grid;
+  flex: none;
+  max-block-size: 55%;
+  grid-template-columns: minmax(0, 1fr) var(--touch-target-min, 44px);
+  grid-template-rows: auto auto auto;
+  border-block-end: 1px solid var(--k-line);
+  padding-block: var(--k-space-1);
 }
 
-.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] {
+.agent-model-picker__rail[data-paired] > button {
+  grid-area: 1 / 2;
   justify-content: center;
-  inline-size: var(--touch-target-min, 44px);
-  min-inline-size: var(--touch-target-min, 44px);
-  min-block-size: var(--touch-target-min, 44px);
-  padding-inline: 0;
 }
 
-.agent-model-picker[data-compact] .agent-model-picker__rail-label,
-.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] small {
+.agent-model-picker__rail[data-paired] > div:nth-of-type(2) {
+  grid-column: 1 / -1;
+}
+.agent-model-picker__rail[data-paired] > details {
+  grid-area: 3 / 1 / 4 / -1;
+}
+
+.agent-model-picker__rail[data-paired]
+  > button
+  .agent-model-picker__rail-label {
   display: none;
 }
 
+.agent-model-picker[data-compact] .agent-model-picker__rail[data-collapsed] {
+  flex: none;
+  flex-direction: row-reverse;
+  align-items: center;
+  border-block-end: 1px solid var(--k-line);
+  padding-block: var(--k-space-1);
+}
+
+.agent-model-picker__rail[data-collapsed] > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.agent-model-picker__rail[data-collapsed] > button {
+  inline-size: var(--touch-target-min, 44px);
+  flex: none;
+  justify-content: center;
+}
+
+.agent-model-picker__rail[data-collapsed]
+  > button
+  .agent-model-picker__rail-label {
+  display: none;
+}
+
+.agent-model-picker[data-compact] .agent-model-picker__rail [data-rail] {
+  font-size: var(--k-text-md);
+}
+
 .agent-model-picker[data-compact] .agent-model-picker__models {
-  grid-column: 2;
-  grid-row: 1;
+  flex: 1;
 }
 
 .agent-model-picker[data-compact] .agent-model-picker__options {
-  grid-column: 1 / -1;
-  grid-row: 2;
+  flex: 0 1 auto;
   border-inline-start: 0;
   border-block-start: 1px solid var(--k-line);
   padding: var(--k-space-2) var(--k-space-3);
@@ -569,7 +676,9 @@
   font-size: var(--k-text-md);
 }
 
-.agent-model-picker[data-compact] .agent-model-picker__footer .choice-trigger,
+.agent-model-picker[data-compact]
+  .agent-model-picker__footer
+  button.choice-trigger,
 .agent-model-picker[data-compact] .agent-model-picker__summary-toggle,
 .agent-model-picker[data-compact]
   .agent-model-picker__option:not(.model-runtime-choices),
@@ -581,6 +690,7 @@
   border: 0 solid transparent;
   --picker-inset: calc(var(--k-space-3) / 2);
   border-block-width: var(--picker-inset);
+  border-block-color: transparent;
   /* Keep the transparent touch inset outside the visible corners. */
   border-radius:
     var(--st-radius-control) /
@@ -590,6 +700,14 @@
   font-size: var(--k-text-sm);
   line-height: 1.4;
   font-weight: 500;
+}
+
+.agent-model-picker[data-compact]
+  .agent-model-picker__footer
+  button.choice-trigger,
+.agent-model-picker[data-compact] .agent-model-picker__summary-toggle {
+  box-sizing: border-box;
+  white-space: normal;
 }
 
 .agent-model-picker[data-compact]
@@ -631,7 +749,6 @@
   max-block-size: 84dvh;
 }
 
-.agent-model-picker__rail [data-rail] > span,
 .agent-model-picker__row > button:first-child > span {
   overflow: hidden;
   text-overflow: ellipsis;

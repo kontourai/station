@@ -13,15 +13,50 @@
  *   the document reloads the next time it is hidden. The reload goes through
  *   the browser's own unload, so an unsaved-work prompt still runs; if the
  *   person stays, it is tried again the next time the window is hidden.
+ *
+ * It also knows what runs: a registry reload stops the apps that changed and
+ * leaves the others, with whatever a person typed into them.
  */
 // No runtime imports: the registry reads the inventory for it, so loading
 // this module fetches this one file and nothing the shell has not loaded.
 interface TurnOffRegistry {
-  reload(): Promise<unknown>;
+  reload(changed: readonly string[]): Promise<unknown>;
   readInventory(
     apiBase: string,
     signal: AbortSignal,
   ): Promise<{ plugins: any[] } | { refusedStatus: number }>;
+  readonly layouts: Map<string, any>;
+  readonly pluginMeta: Map<string, any>;
+  readonly pluginDisposers: ReadonlyMap<string, unknown>;
+  disposePlugin(name: string): void;
+}
+
+/** What one app added here, and what it must still match to go on running. */
+interface RunningPlugin {
+  readonly identity: string | undefined;
+  readonly connection: number;
+  readonly layouts: RunningLayouts;
+  /** The addresses its script and styles carry in this document. */
+  readonly nodes: readonly string[];
+}
+
+type RunningLayouts = readonly (readonly [
+  string,
+  { readonly owner: { generation: number } },
+])[];
+
+/**
+ * The exact files and permissions an app runs with. Undefined when Station
+ * does not name its files, and then nobody can tell that it is unchanged.
+ */
+function runningIdentity(plugin: any): string | undefined {
+  return plugin.installationGeneration
+    ? JSON.stringify([
+        plugin.installationGeneration,
+        plugin.version,
+        plugin.permissions?.granted,
+      ])
+    : undefined;
 }
 
 /** Reloads this document: the only way to stop code that already ran. */
@@ -31,26 +66,22 @@ export const documentReload = { run: () => window.location.reload() };
 export const RECONCILE_RETRY_DELAYS_MS = [2_000, 8_000, 30_000];
 
 /**
- * What this window's plugins were loaded from: which are listed, whether each
- * is turned off, ready and carries a bundle, and the version and permissions
- * it runs with. A hidden tab closes its stream on purpose (ADR 0018), so it
- * misses updates and permission changes too, not only a turn-off.
+ * What decides whether each listed plugin's bundle may run here, and what it
+ * may do: whether it is turned off, ready and carries a bundle, and its
+ * granted permissions, some of which only this window enforces.
  */
-function admissionFingerprint(plugins: readonly any[]): string {
-  return plugins
-    .map((plugin) =>
+function admissions(plugins: readonly any[]): Map<string, string> {
+  return new Map(
+    plugins.map((plugin) => [
+      String(plugin?.name),
       JSON.stringify([
-        String(plugin?.name),
         plugin?.browserDisabled === true,
         plugin?.installationReadiness?.state,
         plugin?.hasBundle === true,
-        plugin?.version,
-        plugin?.installationGeneration,
-        [...(plugin?.permissions?.granted ?? [])].sort(),
+        plugin?.permissions?.granted,
       ]),
-    )
-    .sort()
-    .join('\n');
+    ]),
+  );
 }
 
 /** Whether a fresh window would load this listed plugin's bundle. */
@@ -78,7 +109,7 @@ export class PluginTurnOff {
   >();
   /** Withdrawn plugins whose code may have run here, by name: display name. */
   private withdrawn = new Map<string, string>();
-  private admission: string | undefined;
+  private admission = new Map<string, string>();
   private apiBase = '';
   private signal = new AbortController().signal;
   private documentReloadScheduled = false;
@@ -88,15 +119,146 @@ export class PluginTurnOff {
     | Promise<'unchanged' | 'reloaded' | 'unavailable'>
     | undefined;
 
+  /** Apps somebody turned off, as far as this window knows. */
+  private off = new Set<string>();
+  /** Every loaded app, in the listed order, which decides a shared name. */
+  private running = new Map<string, RunningPlugin>();
+
   constructor(private readonly registry: TurnOffRegistry) {
     globalThis.document?.addEventListener('visibilitychange', () => {
       if (this.reconcileOwed && visible()) void this.reconcile();
     });
   }
 
+  /** An app was loaded, or stays: its components and what it is known by. */
+  entered(
+    pluginMeta: any,
+    layouts: RunningLayouts,
+    connection: number,
+    nodes: readonly string[] = [],
+  ): void {
+    const { name } = pluginMeta;
+    for (const [id, layout] of layouts) this.registry.layouts.set(id, layout);
+    this.registry.pluginMeta.delete(name);
+    this.registry.pluginMeta.set(name, pluginMeta);
+    this.running.delete(name);
+    this.running.set(name, {
+      identity: runningIdentity(pluginMeta),
+      connection,
+      layouts,
+      nodes,
+    });
+  }
+
+  /** Puts an app that stays in its listed place; false when it has stopped. */
+  enterAgain(pluginMeta: any): boolean {
+    const running = this.running.get(pluginMeta.name);
+    if (!running) return false;
+    this.entered(
+      pluginMeta,
+      running.layouts,
+      running.connection,
+      running.nodes,
+    );
+    return true;
+  }
+
+  /**
+   * Stops every app the new list does not vouch for, lets the others go on
+   * under this pass's generation, and answers their names.
+   */
+  keep(plugins: readonly any[], generation: number): ReadonlySet<string> {
+    const staying = new Set<string>(
+      plugins
+        .filter((plugin) => {
+          const identity = runningIdentity(plugin);
+          return (
+            identity &&
+            loadable(plugin) &&
+            this.running.get(plugin.name)?.identity === identity
+          );
+        })
+        .map((plugin) => plugin.name),
+    );
+    this.keepOnly((name) => staying.has(name));
+    for (const { layouts } of this.running.values())
+      for (const [, { owner }] of layouts) owner.generation = generation;
+    return staying;
+  }
+
+  /**
+   * What may go on running while the list is read: not an app of another
+   * connection, one that failed, or one without a mark of its files.
+   */
+  keepCurrent(connection: number, failed: readonly string[]): void {
+    this.keepOnly((name) => {
+      const running = this.running.get(name);
+      return (
+        running?.identity !== undefined &&
+        running.connection === connection &&
+        !failed.includes(name)
+      );
+    });
+  }
+
+  /**
+   * Stops the named apps, or every app for null; whether one was running.
+   * One that ran when its switch was used is off, before any list says so.
+   */
+  stop(names: readonly string[] | null, switched = false): boolean {
+    const stopping = [...this.running.keys()].filter(
+      (name) => names?.includes(name) ?? true,
+    );
+    for (const name of stopping) {
+      this.takeDown(name);
+      if (switched) this.off.add(name);
+    }
+    return stopping.length > 0;
+  }
+
+  /** Stops one app and removes all it left in this document. */
+  private takeDown(name: string): void {
+    const { layouts, pluginMeta } = this.registry;
+    this.registry.disposePlugin(name);
+    const nodes = this.running.get(name)?.nodes ?? [];
+    this.running.delete(name);
+    pluginMeta.delete(name);
+    layouts.clear();
+    for (const running of this.running.values())
+      for (const [id, layout] of running.layouts) layouts.set(id, layout);
+    for (const node of document.querySelectorAll('[data-station-plugin]'))
+      if (nodes.includes(node.getAttribute('data-station-plugin') ?? ''))
+        node.remove();
+    // Tidying, not the guarantee: a bundle still in flight from an earlier
+    // pass writes here again right after it runs (archive#4302), so the
+    // registry requires each load to observe its own registration.
+    delete window.__station_ai_plugins?.[name];
+  }
+
+  /**
+   * Stops every app `stays` refuses, and removes what failed loads left.
+   * Only between loads: a load in flight has nothing here to be known by.
+   */
+  keepOnly(stays: (name: string) => boolean): void {
+    for (const name of new Set([
+      ...this.registry.pluginDisposers.keys(),
+      ...this.running.keys(),
+    ]))
+      if (!stays(name)) this.takeDown(name);
+    const nodes = new Set<string | null>(
+      [...this.running.values()].flatMap((running) => running.nodes),
+    );
+    for (const node of document.querySelectorAll('[data-station-plugin]'))
+      if (!nodes.has(node.getAttribute('data-station-plugin'))) node.remove();
+    if (!this.running.size) delete window.__station_ai_plugins;
+  }
+
   /** Each registry pass, with the inventory it read successfully. */
   listed(plugins: readonly any[], apiBase: string, signal: AbortSignal): void {
-    this.admission = admissionFingerprint(plugins);
+    this.admission = admissions(plugins);
+    this.off = new Set(
+      plugins.filter((it) => it?.browserDisabled === true).map((it) => it.name),
+    );
     this.apiBase = apiBase;
     this.signal = signal;
     // A full pass read the inventory itself, so no older check is owed.
@@ -152,6 +314,11 @@ export class PluginTurnOff {
     return null;
   }
 
+  /** Whether somebody turned this app off, so its views can say so. */
+  isOff(name: string): boolean {
+    return this.off.has(name);
+  }
+
   /** Withdrawn plugins whose code may have run in this window. */
   turnedOffPluginNames(): readonly string[] {
     return [...this.withdrawn.keys()];
@@ -194,8 +361,12 @@ export class PluginTurnOff {
       return this.check(attempt + 1);
     }
     this.reconcileOwed = false;
-    if (admissionFingerprint(plugins) === this.admission) return 'unchanged';
-    await this.registry.reload();
+    const now = admissions(plugins);
+    const changed = [
+      ...new Set([...now.keys(), ...this.admission.keys()]),
+    ].filter((name) => now.get(name) !== this.admission.get(name));
+    if (!changed.length) return 'unchanged';
+    await this.registry.reload(changed);
     return 'reloaded';
   }
 

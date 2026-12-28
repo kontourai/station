@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { getPathForView } from '../../app-shell/routing';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
@@ -23,9 +24,11 @@ import {
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
+import { rowLinkUrl } from '../../utils/shareUiOrigin';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   rowReadStateUnknown,
@@ -49,11 +52,7 @@ import {
   AnchoredMenuActions,
 } from '../AnchoredMenuActions';
 import { Button } from '../Button';
-import {
-  ContextMenu,
-  type ContextMenuAction,
-  contextMenuAnchor,
-} from '../ContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
@@ -90,6 +89,8 @@ import { useRowArrival } from '../inbox-row/RowArrival';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
+import { MenuLoad } from '../MenuLoad';
+import { warmMenus } from '../menu-loader';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import {
   ResponsiveDialogHeader,
@@ -425,26 +426,41 @@ export function inboxRowMenuItems(
   });
 }
 
-export function inboxContextActions(
-  actions: readonly InboxRowAction[],
-  trigger: HTMLButtonElement,
-): ContextMenuAction[] {
-  return inboxRowMenuItems(actions).flatMap((action) => {
-    if (action.id === 'open' || action.disabled) return [];
-    return [
-      {
-        key: action.id,
-        label: action.label,
-        group: action.group,
-        tone: action.danger ? 'danger' : undefined,
-        onSelect: () => action.onSelect(trigger),
-      },
-    ];
-  });
+// Resolve the route only when a menu is requested. A tab key, a peer's
+// conversation and an Activity fallback are not local conversation URLs.
+export function workItemPath(item: HomeWorkItem, facts?: WorkFacts) {
+  if (
+    item.kind === 'remote-session' ||
+    item.environmentId ||
+    item.delegationEnvironmentKind === 'peer' ||
+    facts?.station ||
+    facts?.hostDetails === false
+  )
+    return null;
+  if (item.kind === 'task') {
+    return item.id ? getPathForView({ type: 'task', taskId: item.id }) : null;
+  }
+  const action = resolveWorkItemOpenAction(item);
+  const chatId =
+    action.kind === 'rehydrate'
+      ? action.conversationId
+      : action.kind === 'focus'
+        ? item.conversationId
+        : undefined;
+  return chatId ? getPathForView({ type: 'chats', chatId }) : null;
 }
 
 export function isContextMenuKey(event: React.KeyboardEvent) {
-  return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+  return (
+    (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) &&
+    !wantsNativeContextMenu({
+      target: event.target,
+      button: 0,
+      shiftKey: event.shiftKey,
+      clientX: 0,
+      clientY: 0,
+    })
+  );
 }
 
 function InboxPinIndicator() {
@@ -845,16 +861,16 @@ export function InboxRowSummary({
             Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}
           </span>
         ) : status.rung !== 'running' &&
-          status.childWorkCount === undefined &&
           !headline?.coversTime &&
           item.updatedAt > 0 ? (
+          // Sub-agent work with no open turn shows its recency here, in the
+          // desktop row's compact form (`3m`, never "ago") (#6137).
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
                 ? (item.terminalAt ?? item.updatedAt)
                 : item.updatedAt,
               now,
-              'explicit',
             )}
           </span>
         ) : null}
@@ -1013,7 +1029,11 @@ export function InboxRow({
       chatList?.option ||
       detailsOpen ||
       !rowButtonRef.current ||
-      contextActions().length === 0
+      (!rowActionsEnabled &&
+        !onCloseChat &&
+        !serverDiscard &&
+        actions.every((action) => action.id === 'open') &&
+        !rowLinkUrl(workItemPath(item, facts)))
     )
       return false;
     rowButtonRef.current.focus();
@@ -1132,49 +1152,6 @@ export function InboxRow({
       }}
     />
   );
-  // Right-click and the menu key. A pin, the ids and the details' own dialog
-  // still come with the Inbox row actions preview.
-  const contextActions = (): ContextMenuAction[] => {
-    const trigger = rowButtonRef.current;
-    if (!trigger) return [];
-    return [
-      ...(rowActionsEnabled
-        ? [
-            pinAction,
-            ...(hoverCard
-              ? [
-                  {
-                    key: 'details',
-                    label: 'View details',
-                    onSelect: openDetails,
-                  },
-                ]
-              : []),
-            ...copyActions,
-          ]
-        : []),
-      ...inboxContextActions(actions, trigger),
-      ...(onCloseChat
-        ? [
-            {
-              key: 'close-chat',
-              label: 'Close chat',
-              onSelect: () => onCloseChat(item, trigger),
-            },
-          ]
-        : []),
-      ...(serverDiscard
-        ? [
-            {
-              key: 'discard-draft',
-              label: serverDiscard.label,
-              tone: 'danger' as const,
-              onSelect: () => discardButtonRef.current?.click(),
-            },
-          ]
-        : []),
-    ];
-  };
   const gesture = useContextMenuGesture({
     enabled: chrome === 'hover' ? !chatList?.option : details || !!onHoldRow,
     touchHold: chrome !== 'hover',
@@ -1286,6 +1263,12 @@ export function InboxRow({
         swipe.onPointerDown(event);
       }}
       onPointerMove={(event) => {
+        if (
+          chrome === 'hover' &&
+          !chatList?.option &&
+          event.pointerType === 'mouse'
+        )
+          warmMenus();
         gesture.onPointerMove(event);
         swipe.onPointerMove(event);
         if (canPreview()) hover.onPointerMove(event);
@@ -1309,11 +1292,12 @@ export function InboxRow({
           event.target === rowButtonRef.current &&
           isContextMenuKey(event)
         ) {
+          if (chrome === 'hover') {
+            if (!openContext(rowButtonRef.current, null)) return;
+          } else if (onHoldRow) onHoldRow(item);
+          else openDetails();
           event.preventDefault();
           event.stopPropagation();
-          if (chrome === 'hover') openContext(rowButtonRef.current, null);
-          else if (onHoldRow) onHoldRow(item);
-          else openDetails();
           return;
         }
         if (
@@ -1699,12 +1683,17 @@ export function InboxRow({
             }}
           />
         )}
-      {context && rowButtonRef.current && (
-        <ContextMenu
+      {chrome === 'hover' && context && rowButtonRef.current && (
+        <MenuLoad
           at={context}
           origin={rowButtonRef.current}
-          label={`Actions for ${item.title}`}
-          actions={contextActions()}
+          item={item}
+          path={workItemPath(item, facts)}
+          items={inboxRowMenuItems(actions)}
+          identity={rowActionsEnabled ? [pinAction, ...copyActions] : []}
+          openDetails={rowActionsEnabled && hoverCard ? openDetails : undefined}
+          closeChat={onCloseChat}
+          discard={serverDiscard ? discardButtonRef.current : null}
           onClose={closeContext}
         />
       )}

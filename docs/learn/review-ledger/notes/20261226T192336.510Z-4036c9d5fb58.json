@@ -1,0 +1,15 @@
+{
+  "revision": "3a5a711ab9f48e71dcccf215e49a8b036789007e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The test presses the button by its new name; the lanes the citing page lists are unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Its button says \"Show the report\"; the citing page does not quote it.","inputs":["src-ui/src/views/settings/privacy/SentReports.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Its button says \"Show the list\"; the citing pages do not quote it.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Its button says \"Show the list\"; the citing pages do not quote it.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The test presses the button by its new name.","inputs":["src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"]}
+  ]
+}

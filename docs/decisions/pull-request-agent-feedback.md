@@ -58,11 +58,13 @@ flag. Hosted Stations do not offer it, and GitLab reads as `unsupported`.
    kind whose switch is on (checks under "Fix failing checks", reviews under
    "Address review comments"). While feedback is paused, unavailable or
    closed, the lead is woken as before. Issue comments always wake.
-6. **Origin.** The message is a Station-framed turn: Station's internal
-   client origin with the `pull-request-feedback` sender naming the Session
-   it reaches (so the chat labels it "Pull request feedback from Station",
-   not an unknown sender), the
-   chat's recorded owner as actor, no dispatch origin (the inbox records
+6. **Origin.** Station names the receiving Session in the
+   `pull-request-feedback` sender and keeps the chat's recorded owner as
+   actor. The client origin is normally `internal`. If the batch carries
+   check or review text from somebody else's fork, or quotes a reviewer
+   Station cannot identify as a writer on the repository, the whole turn
+   has origin `unknown` and cannot use the chat's full access.
+   Station sets no dispatch origin (the inbox records
    `task-dispatch` on a Task's Session, `unknown` elsewhere). Never
    `interactive`, never a person's typed text, never `automation`. A
    distinct `forge-feedback` dispatch origin is a follow-up.

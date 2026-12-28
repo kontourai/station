@@ -111,6 +111,7 @@ function renderList(
   session: ChatSession,
   suppressStreamingRow = false,
   liveStatusUnavailable = false,
+  stoppingTurnId?: string,
 ) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -121,6 +122,7 @@ function renderList(
         activeSession={session}
         suppressStreamingRow={suppressStreamingRow}
         liveStatusUnavailable={liveStatusUnavailable}
+        stoppingTurnId={stoppingTurnId}
         fontSize={14}
         showReasoning
       />
@@ -221,6 +223,35 @@ describe('station#3300 — settled turn stays settled on resume', () => {
       true,
     );
     expect(screen.queryByTestId('streaming-message')).toBeNull();
+  });
+
+  test('a stopped turn keeps the look of a running one until its end is on the record', () => {
+    const stopped = (ended: boolean) =>
+      managedSession({
+        orchestrationTurnOpen: false,
+        stopSettledTurnId: ended ? undefined : 'turn-1',
+        backgroundTasks: [],
+        conversationActivity: {
+          conversationId: 'stream-honesty-session',
+          asOfSequence: ended ? 10 : 9,
+          ...(ended
+            ? {}
+            : {
+                openTurn: {
+                  turnId: 'turn-1',
+                  threadId: 'stream-honesty-session',
+                  startedAt: '2026-09-25T12:00:00.000Z',
+                },
+              }),
+          runningChildWork: { count: 1, producers: ['engine-subagent'] },
+        },
+      });
+    const { unmount } = renderList(stopped(false), true, false, 'turn-1');
+    // Not "it's over, work goes on" yet: that comes together with "Canceled".
+    expect(screen.queryByText('Background task running')).toBeNull();
+    unmount();
+    renderList(stopped(true), true);
+    expect(screen.getByText('Background task running')).toBeTruthy();
   });
 
   test('#2654: a projected open turn with running child work does not show the turn-over background banner', () => {

@@ -14,8 +14,9 @@
  *  - A: the Station operator (`human:local:operator`);
  *  - B: another person, a deployment account (its own requests are admitted
  *    to Projects by membership), owner of `b-project`;
- *  - C: another person who is not an account (a tailnet identity), whose own
- *    requests see every Project on a personal Station.
+ *  - C: another person who is not an account (a tailnet identity), a member
+ *    of no Project. RD-7: every person is held to Project roles, so C's own
+ *    requests and its agent's see no Project.
  *
  * Callers: bound (in-process), delegated-custody (ACP header token) and
  * bearer-exposed (Codex URL token) callers for B's session; a bound operator;
@@ -69,6 +70,7 @@ import { __resetStationServerSelfAttestationForTests } from '../../../security/s
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
+import { registerOperatorOwnerSource } from '../../../services/identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -991,7 +993,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   );
 
   test.each([
-    ['member-bound', { principalBinding: { provider: 'local', id: 'member' } }],
+    // A person's binding as pairing stores it: a Tailscale login.
+    [
+      'member-bound',
+      {
+        principalBinding: {
+          provider: 'tailscale-serve',
+          subject: 'carol',
+          approvedAt: 0,
+          approvalId: 'approval-carol',
+          approvedBy: A,
+        },
+      },
+    ],
     ['delegated', { kind: 'delegation' }],
   ] as const)(
     'production terminal ticket mint refuses a current %s device with terminal scope',
@@ -1023,12 +1037,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
           origin: base,
         },
       });
-      // The route's own refusal, not an earlier HTTP admission failure.
+      // A refusal, not an earlier HTTP admission failure: a person's device
+      // stops at the gate for other people, which keeps the terminal for the
+      // Station's owner; a Station's connection reaches the route's own.
       expect(response.status).toBe(403);
-      expect(await response.json()).toEqual({
-        success: false,
-        error: 'Terminal access refused',
-      });
+      expect(await response.json()).toEqual(
+        name === 'delegated'
+          ? { success: false, error: 'Terminal access refused' }
+          : {
+              success: false,
+              code: 'station_owner_only',
+              error: "This is for this Station's owner.",
+            },
+      );
     },
   );
 
@@ -1166,6 +1187,67 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     });
     expect((await chat('a-chat', 'normal')).status).toBe(200);
     expect((await propose()).status).toBe(201);
+  });
+
+  /**
+   * Chat memory settings, asked by the owner, with one chat an old device of
+   * theirs started (recorded under that device's id).
+   */
+  async function oldDeviceChatMemory(
+    check: (
+      chat: (id: string) => Promise<{ status: number; body: unknown }>,
+    ) => Promise<void>,
+  ) {
+    const OLD_PHONE = 'human:device:old-phone';
+    const { base, featurePreviews, home, store } = await setup();
+    vi.stubEnv('STATION_HOME', home);
+    closers.push(() => {
+      vi.unstubAllEnvs();
+    });
+    registerOperatorOwnerSource({
+      isOperatorOwned: (id) => id === OLD_PHONE,
+      operatorOwnedIds: () => [A, OLD_PHONE],
+    });
+    try {
+      store.appendEvent({
+        eventId: 'old-phone-chat:start',
+        threadId: 'old-phone-chat',
+        sessionId: 'old-phone-chat',
+        provider: 'claude',
+        method: 'session.started',
+        createdAt: NOW,
+        metadata: { userId: OLD_PHONE },
+      });
+      await featurePreviews.setEnabled('private-memory', true);
+      await check(async (id) => {
+        const response = await fetch(
+          `${base}/api/knowledge/memory/chats/${id}`,
+          { headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` } },
+        );
+        return { status: response.status, body: await response.json() };
+      });
+    } finally {
+      registerOperatorOwnerSource(undefined);
+    }
+  }
+
+  test('the owner’s chat memory setting reaches a chat an old device of theirs started', async () => {
+    await oldDeviceChatMemory(async (chat) => {
+      expect(await chat('old-phone-chat')).toEqual({
+        status: 200,
+        body: { success: true, data: { mode: 'normal' } },
+      });
+    });
+  });
+
+  test('another person’s chat memory setting stays refused to the owner, as a chat that does not exist', async () => {
+    await oldDeviceChatMemory(async (chat) => {
+      // The owner's own chat is theirs.
+      expect((await chat('a-chat')).status).toBe(200);
+      const missing = await chat('missing-chat');
+      expect(missing.status).toBe(403);
+      expect(await chat('b-chat')).toEqual(missing);
+    });
   });
 
   test('the public MCP client reads a cataloged Agent and reports a missing slug under its caller credential', async () => {
@@ -1550,16 +1632,16 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect((await unpin('b-chat')).code).not.toBe(
       'board_reference_unresolvable',
     );
-    // C is not an account: its own requests reach every Task, and so does
-    // its agent.
+    // RD-7 (inverted): C is not an account but is still a person held to
+    // Project roles. A member of no Project, its agent reaches no Task face.
     expect(
       (
         await board(
           C_BEARER,
           `kind=task&id=${aTask.id}&projectId=${aProject.id}`,
         )
-      ).success,
-    ).toBe(true);
+      ).code,
+    ).toBe('board_reference_unresolvable');
     expect(
       (await board(BOUND_OPERATOR, 'kind=session&id=a-chat')).success,
     ).toBe(true);
@@ -1568,7 +1650,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     );
   });
 
-  test('Projects: an account owner’s agent sees exactly its member Projects; the operator and a non-account owner see them all', async () => {
+  test('Projects: an account owner’s agent sees exactly its member Projects; the operator sees them all and a non-account owner none', async () => {
     const { base } = await setup();
     const slugs = (body: any) =>
       ((body?.data ?? []) as { slug: string }[]).map((p) => p.slug).sort();
@@ -1592,10 +1674,8 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       'a-project',
       'b-project',
     ]);
-    expect(slugs(await asTool(C_BEARER, '/api/projects'))).toEqual([
-      'a-project',
-      'b-project',
-    ]);
+    // RD-7 (inverted): C is a person who is a member of no Project.
+    expect(slugs(await asTool(C_BEARER, '/api/projects'))).toEqual([]);
     expect((await asTool('raw-token', '/api/projects')).code).toBe(
       'station_control_caller_required',
     );
@@ -2028,33 +2108,32 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(cards(ungranted)).toEqual([]);
   });
 
-  test('monitoring: an agent reads its owner’s rows; another person’s rows need a bound operator', async () => {
+  test('monitoring: an agent reads its owner’s rows, whoever it names; only the operator in person names another person', async () => {
     const { base } = await setup();
     const owners = (body: any) =>
       ((body?.data ?? []) as { userId?: string }[]).map((row) => row.userId);
+    // A named owner counts only for the operator in person: every agent,
+    // the operator's own included, reads its Session owner's rows.
     for (const [label, caller] of Object.entries(B_CALLERS)) {
       expect([
         label,
         owners(await asTool(caller, '/monitoring/events?start=0')),
-        (await asTool(caller, `/monitoring/events?start=0&userId=${A}`)).code,
-      ]).toEqual([label, [B], 'station_control_role_required']);
+        owners(await asTool(caller, `/monitoring/events?start=0&userId=${A}`)),
+      ]).toEqual([label, [B], [B]]);
     }
-    expect(
-      (
-        await asTool(
-          DELEGATED_OPERATOR,
-          `/monitoring/events?start=0&userId=${encodeURIComponent(B)}`,
-        )
-      ).code,
-    ).toBe('station_control_role_required');
-    expect(
-      owners(
-        await asTool(
-          BOUND_OPERATOR,
-          `/monitoring/events?start=0&userId=${encodeURIComponent(B)}`,
+    for (const [label, caller] of [
+      ['delegated operator', DELEGATED_OPERATOR],
+      ['bound operator', BOUND_OPERATOR],
+    ] as const)
+      expect([
+        label,
+        owners(
+          await asTool(
+            caller,
+            `/monitoring/events?start=0&userId=${encodeURIComponent(B)}`,
+          ),
         ),
-      ),
-    ).toEqual([B]);
+      ]).toEqual([label, [A]]);
     expect((await asTool('raw-token', '/monitoring/events?start=0')).code).toBe(
       'station_control_caller_required',
     );
@@ -3097,12 +3176,10 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
         label,
         ['B-PROJECT-NOTE'],
       ]);
-    // C is not an account: every Project root, as in its own requests; not
-    // the operator's personal store.
-    expect(await titles(C_BEARER)).toEqual([
-      'A-PROJECT-NOTE',
-      'B-PROJECT-NOTE',
-    ]);
+    // RD-7 (inverted): C is a person held to Project roles and a member of
+    // none, so it finds no Project root and never the operator's personal
+    // store.
+    expect(await titles(C_BEARER)).toEqual([]);
     const everything = [
       'A-PROJECT-NOTE',
       'B-PROJECT-NOTE',

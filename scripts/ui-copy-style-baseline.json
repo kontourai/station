@@ -145,9 +145,6 @@
     "src-ui/src/app-shell/ShellBootBoundary.tsx": {
       "title-case": 2
     },
-    "src-ui/src/app-shell/builtinCodingStack.tsx": {
-      "title-case": 2
-    },
     "src-ui/src/app-shell/destination-registry.ts": {
       "title-case": 3
     },
@@ -180,12 +177,6 @@
     },
     "src-ui/src/components/StationConnectingScreen.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/components/TelemetryFeedbackPrompt.tsx": {
-      "em-dash": 1
-    },
-    "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "title-case": 1
     },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "em-dash": 1,
@@ -310,9 +301,6 @@
     "src-ui/src/components/chat/ComposerStopButton.tsx": {
       "em-dash": 2
     },
-    "src-ui/src/components/chat/ConversationHistory.tsx": {
-      "load-variant": 1
-    },
     "src-ui/src/components/chat/DeferredTaskShapingHost.tsx": {
       "title-case": 2
     },
@@ -337,7 +325,7 @@
     "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/TranscriptAppTools.tsx": {
@@ -525,9 +513,6 @@
     "src-ui/src/components/registry/PluginRegistryGate.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/registry/RegistryCatalog.tsx": {
       "title-case": 1
     },
@@ -581,9 +566,6 @@
     "src-ui/src/components/session/SessionBoardLayout.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/session/SessionConversationItem.tsx": {
-      "em-dash": 1
-    },
     "src-ui/src/components/setup/CodexPromptImportDialog.tsx": {
       "title-case": 3
     },
@@ -595,9 +577,6 @@
     },
     "src-ui/src/components/skill-experiences/SkillExperiencePicker.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/components/state/describeReadFailure.ts": {
-      "retry-filler": 1
     },
     "src-ui/src/components/status/ChatAgentsSheet.tsx": {
       "title-case": 1
@@ -701,9 +680,6 @@
     "src-ui/src/hooks/useServerEventsListener.ts": {
       "title-case": 1,
       "em-dash": 1
-    },
-    "src-ui/src/hooks/useTelemetryNotice.ts": {
-      "jargon:receipt": 1
     },
     "src-ui/src/hooks/useUnsavedGuard.tsx": {
       "title-case": 1
@@ -923,9 +899,6 @@
     "src-ui/src/views/account/GuestProjectAccessView.tsx": {
       "slug": 1
     },
-    "src-ui/src/views/agent-editor/AgentEditorCommandsTab.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/views/agent-editor/AgentEditorIdentityFields.tsx": {
       "title-case": 1
     },
@@ -1002,9 +975,6 @@
     },
     "src-ui/src/views/home/HomeRolePane.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/home/blocks/activity-bars.tsx": {
-      "em-dash": 1
     },
     "src-ui/src/views/home/work-item-open-policy.ts": {
       "em-dash": 1
@@ -1137,18 +1107,8 @@
       "title-case": 3,
       "em-dash": 1
     },
-    "src-ui/src/views/project-settings/BriefSection.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "title-case": 2,
-      "load-variant": 1
-    },
     "src-ui/src/views/project-settings/MemorySection.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx": {
-      "title-case": 1
     },
     "src-ui/src/views/project-settings/ProjectDocumentImport.tsx": {
       "title-case": 1
@@ -1295,12 +1255,6 @@
     },
     "src-ui/src/views/settings/SystemSection.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/settings/TelemetryOutbox.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "em-dash": 3
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "slug": 2,

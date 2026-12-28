@@ -90,6 +90,31 @@ const fixtures = {
     },
     key: 'proposed-change:change',
   },
+  'automations-held': {
+    item: {
+      ...row,
+      kind: 'automations-held',
+      source: { jobIds: ['job'] },
+    },
+    key: row.id,
+  },
+  'access-tokens-waiting': {
+    item: {
+      ...row,
+      kind: 'access-tokens-waiting',
+      source: { tokenIds: ['token'] },
+    },
+    key: row.id,
+  },
+  'login-owner': {
+    item: {
+      ...row,
+      kind: 'login-owner',
+      source: { login: 'casey@example.test' },
+      openHref: '/',
+    },
+    key: row.id,
+  },
   'plugin-lifecycle-proposal': {
     item: {
       ...row,

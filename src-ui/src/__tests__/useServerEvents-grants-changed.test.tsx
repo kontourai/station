@@ -62,6 +62,26 @@ test('the events that already reloaded the registry still do', async () => {
   expect(reload).toHaveBeenCalledTimes(1);
 });
 
+test('the reload is told which app a change is about, and that nobody knows when it is not said', async () => {
+  const about = async (data?: string) => {
+    reload.mockClear();
+    invalidateQueriesForServerEvent(
+      SERVER_EVENTS.PLUGINS_GRANTS_CHANGED,
+      { invalidateQueries: vi.fn() },
+      data,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reload).toHaveBeenCalledOnce();
+    return reload.mock.calls[0]?.[0];
+  };
+  expect(await about(JSON.stringify({ name: 'notes', granted: [] }))).toEqual([
+    'notes',
+  ]);
+  // A withdrawn permission may be behind it, so every app stops (`null`).
+  for (const data of [undefined, '{', 'null', '{"name":7}', '{"name":""}'])
+    expect(await about(data)).toBeNull();
+});
+
 test('an unrelated plugin event does not reload the registry', async () => {
   await dispatch(SERVER_EVENTS.PLUGINS_UPDATES_AVAILABLE);
   expect(reload).not.toHaveBeenCalled();
@@ -94,6 +114,11 @@ test('turning a plugin off or on rebuilds the loaded registry and re-reads the l
   );
   expect(invalidations).toHaveBeenCalledWith({ queryKey: ['plugins'] });
   expect(reload).toHaveBeenCalledOnce();
+  // Only this event is an app's switch; its panel says so from then on.
+  expect(reload.mock.calls[0]?.[1]).toBe(true);
+  reload.mockClear();
+  await dispatch(SERVER_EVENTS.PLUGINS_REMOVED);
+  expect(reload.mock.calls[0]?.[1]).toBe(false);
 });
 
 /**

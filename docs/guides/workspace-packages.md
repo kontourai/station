@@ -183,8 +183,10 @@ record, not a signed authority transfer or idempotency key.
 
 ## Register the restored checkout as a target Project
 
-Use the existing Project API through `station projects create`. There is no
-second cloud-specific Project registry. Select an already enrolled target
+Use the existing Project API through `station projects create`. On a personal
+Station, connect as the Station owner. A Project role alone cannot create a
+Project. There is no second cloud-specific Project registry. Select an
+already enrolled target
 Station explicitly with `--station`; do not rely on whichever local server
 happens to be the current default. The JSON file below is a reviewed request to
 create a **new** target Project, not a portable identity or authority manifest.

@@ -328,6 +328,10 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           ...(input.createdBy.principal
             ? { principal: input.createdBy.principal }
             : {}),
+          // RD-1: each run keeps the standing its creator had.
+          ...(input.createdBy.standing === 'narrowed'
+            ? { standing: 'narrowed' as const }
+            : {}),
         },
       });
     } catch (error) {

@@ -316,7 +316,7 @@ A skill is a reusable bundle of instructions and behavior that an agent adopts â
 
 Skills are a capability Station owns for agents it runs. For an agent bound to an external engine, whether the skill reaches the engine depends on that engine having a delivery channel for skills. Some engines do; others do not.
 
-When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor shows the authored content read-only with a diagnostic naming the engine that cannot deliver it.
+When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor says that the engine cannot look up skills by itself. The agent's skills stay editable there: a skill you call with `/` still works, because Station sends its text as your message.
 
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.

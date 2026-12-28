@@ -1081,4 +1081,123 @@ describe('Draft lifecycle derivation (#2310)', () => {
       expect(store.conversationSessions(ROOT)).toEqual([]);
     });
   });
+
+  describe('a command needs the right to change the Session (RD-7)', () => {
+    const PERSON = 'human:tailscale-serve:someone@example.test';
+    // May read the person's Session (through a Project, say), never change it.
+    const READER = 'human:tailscale-serve:reader@example.test';
+    const STATION = 'station:22222222-2222-4222-8222-222222222222';
+
+    async function sharedService(): Promise<OrchestrationService> {
+      const instance = new OrchestrationService({
+        adapterRegistry: registry(),
+        eventBus: new EventBus(),
+        eventStore: store,
+        logger,
+        personalConversationAccess: {
+          canRead: (requester) => requester === OWNER || requester === READER,
+          ownerIds: () => [OWNER],
+        },
+      });
+      instance.initialize();
+      await awaitSessionAttachmentSettled(instance);
+      return instance;
+    }
+
+    const commands = [
+      ['stop', { type: 'stopSession', threadId: ROOT }],
+      ['steer', { type: 'steerTurn', threadId: ROOT, input: 'go on' }],
+      ['send', { type: 'sendTurn', input: { threadId: ROOT, input: 'hello' } }],
+      [
+        'adopt',
+        { type: 'adoptSession', sourceThreadId: ROOT, idempotencyKey: 'k-1' },
+      ],
+    ] as const;
+
+    test.each(commands)(
+      '%s: a person who may read it and another Station are refused',
+      async (_name, command) => {
+        upsert(ROOT);
+        seedNeverPrompted(ROOT, ROOT, { userId: PERSON });
+        const instance = await sharedService();
+        expect(
+          await instance.readSession(
+            ROOT,
+            sessionReadAuthorityFromRequest(READER, undefined, undefined),
+          ),
+        ).not.toBeNull();
+        for (const userId of [READER, STATION])
+          await expect(
+            instance.dispatchWithReceipt(command as never, { userId }),
+            userId,
+          ).rejects.toThrow(`Session not found: ${ROOT}`);
+      },
+    );
+
+    test('an external engine’s Session is continued only by the owner, whoever is on its record', async () => {
+      upsert(ROOT, { controlMode: 'read-only-attached' });
+      seedNeverPrompted(ROOT, ROOT, { userId: PERSON });
+      const instance = await sharedService();
+      const adopt = (sourceThreadId: string, context: object) =>
+        instance
+          .dispatchWithReceipt(
+            { type: 'adoptSession', sourceThreadId } as never,
+            context as never,
+          )
+          .then(
+            () => 'passed',
+            (error: Error) => error.message,
+          );
+      const narrowed = {
+        version: 1 as const,
+        actor: {
+          kind: 'device' as const,
+          deviceId: 'phone',
+          standing: 'narrowed',
+        },
+      };
+      // One that Station doesn't know yet is treated the same.
+      for (const source of [ROOT, 'external:claude:not-read-yet']) {
+        const refused = `Session not found: ${source}`;
+        for (const userId of [PERSON, READER, STATION])
+          expect(await adopt(source, { userId }), userId).toBe(refused);
+        expect(
+          await adopt(source, { userId: OWNER, clientOrigin: narrowed }),
+        ).toBe(refused);
+        expect(await adopt(source, { userId: OWNER })).not.toBe(refused);
+      }
+    });
+
+    test('the operator stops it, and the command is recorded as the operator’s', async () => {
+      upsert(ROOT);
+      seedNeverPrompted(ROOT, ROOT, { userId: PERSON });
+      const instance = await sharedService();
+      const operatorOrigin = {
+        version: 1 as const,
+        actor: { kind: 'operator' as const },
+        reported: {
+          version: 1 as const,
+          surface: 'desktop' as const,
+          build: 'test',
+        },
+      };
+      const outcome = await instance
+        .dispatchWithReceipt(
+          { type: 'stopSession', threadId: ROOT },
+          { userId: OWNER, clientOrigin: operatorOrigin },
+        )
+        .then(
+          () => 'passed',
+          (error: Error) => error.message,
+        );
+      expect(outcome).not.toBe(`Session not found: ${ROOT}`);
+      const stops = store
+        .listCommandReceipts(ROOT)
+        .filter((entry) => entry.commandType === 'stopSession');
+      expect(stops.map((entry) => entry.status)).not.toContain('rejected');
+      expect(stops.map((entry) => entry.clientOrigin?.actor)).toEqual([
+        { kind: 'operator' },
+      ]);
+    });
+  });
 });

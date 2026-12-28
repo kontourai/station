@@ -1,7 +1,9 @@
 import '../page-layout.css';
 import './project-access.css';
+import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type {
   ProjectAccessAdministrationView,
+  ProjectInvitationView,
   ProjectMemberView,
 } from '@kontourai/station-contracts/project-membership';
 import type {
@@ -10,6 +12,7 @@ import type {
 } from '@kontourai/station-sdk/project-access';
 import { type ReactNode, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import {
   LinkGlyph,
   PeopleGlyph,
@@ -35,6 +38,71 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { StatusChip } from '../../components/StatusChip';
 import { formatDateTime } from '../../utils/relativeTime';
 import { projectAccessErrorMessage } from './projectAccessErrorText';
+
+/**
+ * What stays open after a removal, named in its question. A link that the
+ * removed person sent lets nobody in while they are out, and works again with
+ * their access.
+ */
+function OpenLinks({
+  person,
+  invitations,
+  cancelLinks,
+  onCancelLinksChange,
+  busy,
+}: {
+  person: PrincipalRef;
+  invitations: readonly ProjectInvitationView[];
+  cancelLinks: boolean;
+  onCancelLinksChange: (checked: boolean) => void;
+  busy: boolean;
+}) {
+  const one = invitations.length === 1;
+  const usable = invitations.some(
+    ({ invitedBy }) => invitedBy.id !== person.id,
+  );
+  return (
+    <div className="project-access__open-links">
+      <p>
+        {one
+          ? '1 invitation link is still open.'
+          : `${invitations.length} invitation links are still open.`}{' '}
+        {usable
+          ? `${person.display} can’t use ${one ? 'it' : 'them'}, but others can.`
+          : `Nobody can use ${one ? 'it' : 'them'} until ${person.display} has access again.`}
+      </p>
+      <Checkbox
+        checked={cancelLinks}
+        onChange={onCancelLinksChange}
+        disabled={busy}
+      >
+        {one ? 'Cancel this link too' : 'Cancel these links too'}
+      </Checkbox>
+      <ul>
+        {invitations.map((invitation) => (
+          <li key={invitation.id}>
+            <LinkGlyph />
+            <span>
+              <strong>
+                {invitation.recipientEmail
+                  ? `For ${invitation.recipientEmail}`
+                  : 'For whoever has the link'}
+              </strong>
+              <span>
+                {ROLE_NAMES[invitation.role]} · Sent by{' '}
+                {invitation.invitedBy.display} · Expires{' '}
+                {formatDateTime(invitation.expiresAt)}
+                {usable &&
+                  invitation.invitedBy.id === person.id &&
+                  ' · Works again only with their access'}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Shares the authorized administration view; enablement stays with the caller. */
 export function AccessPanelView({
@@ -65,10 +133,17 @@ export function AccessPanelView({
     role: string;
   }>();
   const [error, setError] = useState<string>();
+  const [cancelLinks, setCancelLinks] = useState(true);
   const [confirmation, setConfirmation] = useState<{
     title: string;
     message: string;
     command: ProjectAccessCommand;
+    /** A removal that also cancels these; `command` is the removal alone. */
+    openLinks?: {
+      person: PrincipalRef;
+      invitations: readonly ProjectInvitationView[];
+      command: ProjectAccessCommand;
+    };
   }>();
   // Capture the actor with the action; refreshing must not restamp stale intent.
   const stamp = (
@@ -116,6 +191,41 @@ export function AccessPanelView({
     }
   }
 
+  /** The removal, and what would still let somebody in after it. */
+  function askToRevoke(member: ProjectMemberView) {
+    const command = {
+      kind: 'change-member' as const,
+      scope: view.scope,
+      principalId: member.principal.id,
+      revision: member.revision,
+      role: member.role as GrantableProjectRole,
+      status: 'revoked' as const,
+    };
+    // A link without an address works for whoever has it, under any account.
+    const invitations = view.invitations.filter(
+      (invitation) =>
+        invitation.status === 'pending' &&
+        (invitation.recipientEmail === null ||
+          invitation.invitedBy.id === member.principal.id),
+    );
+    setCancelLinks(true);
+    setConfirmation({
+      title: `Revoke ${member.principal.display}’s access?`,
+      message:
+        'They won’t be able to open this Project any more. Their account and their devices stay as they are.',
+      command: stamp(command),
+      ...(invitations.length > 0
+        ? {
+            openLinks: {
+              person: member.principal,
+              invitations,
+              command: stamp({ ...command, cancelInvitations: true }),
+            },
+          }
+        : {}),
+    });
+  }
+
   function memberRow(member: ProjectMemberView) {
     if (member.role === 'owner')
       return (
@@ -161,12 +271,10 @@ export function AccessPanelView({
             <Button
               disabled={busy || readOnly || !canGrant(member.role)}
               title={readOnly ? writeDisabledReason : undefined}
-              onClick={() =>
+              onClick={() => {
+                if (member.status === 'active') return askToRevoke(member);
                 setConfirmation({
-                  title:
-                    member.status === 'active'
-                      ? 'Revoke Project access?'
-                      : 'Restore Project access?',
+                  title: 'Restore Project access?',
                   message: `${member.principal.display}’s account and Device access stay the same.`,
                   command: stamp({
                     kind: 'change-member',
@@ -174,10 +282,10 @@ export function AccessPanelView({
                     principalId: member.principal.id,
                     revision: member.revision,
                     role: member.role as GrantableProjectRole,
-                    status: member.status === 'active' ? 'revoked' : 'active',
+                    status: 'active',
                   }),
-                })
-              }
+                });
+              }}
             >
               {member.status === 'active' ? 'Revoke access' : 'Restore access'}
             </Button>
@@ -359,8 +467,25 @@ export function AccessPanelView({
         error={error}
         onCancel={() => setConfirmation(undefined)}
         onConfirm={() => {
-          if (confirmation) void submit(confirmation.command);
+          if (confirmation)
+            void submit(
+              cancelLinks && confirmation.openLinks
+                ? confirmation.openLinks.command
+                : confirmation.command,
+            );
         }}
+        {...(confirmation?.openLinks && {
+          confirmLabel: 'Revoke access',
+          cancelLabel: 'Keep access',
+          details: (
+            <OpenLinks
+              {...confirmation.openLinks}
+              cancelLinks={cancelLinks}
+              onCancelLinksChange={setCancelLinks}
+              busy={busy}
+            />
+          ),
+        })}
       />
     </PageSection>
   );

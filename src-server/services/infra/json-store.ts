@@ -78,6 +78,11 @@ export interface JsonFileStoreOptions {
    * write, the retained `.previous` copy) under this bounded store name.
    */
   metricStore?: JsonFileStoreMetricName;
+  /**
+   * The value as it is written (never what `read` returns): a store whose
+   * records an older Station also reads puts them in a shape it accepts.
+   */
+  prepareForWrite?: (data: unknown) => unknown;
 }
 
 export class JsonFileStoreCorruptionError extends Error {
@@ -174,7 +179,11 @@ export class JsonFileStore<T> {
 
   write(data: T): void {
     mkdirSync(dirname(this.filePath), { recursive: true });
-    const serialized = JSON.stringify(data, null, 2);
+    const serialized = JSON.stringify(
+      this.options.prepareForWrite ? this.options.prepareForWrite(data) : data,
+      null,
+      2,
+    );
     if (!this.options.durableAtomicWrite) {
       writeFileSync(this.filePath, serialized);
       this.recordWriteBytes('primary', Buffer.byteLength(serialized));

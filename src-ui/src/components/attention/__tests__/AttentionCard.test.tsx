@@ -15,16 +15,37 @@ import type {
   GateBlockedAttentionItem,
   GateExceptionAttentionItem,
   GateRouteBackAttentionItem,
+  LoginOwnerAttentionItem,
   PluginLifecycleProposalAttentionItem,
   PullRequestFeedbackAttentionItem,
   SessionFailedAttentionItem,
   SetupIncompleteAttentionItem,
 } from '@kontourai/station-sdk';
-import { evaluateFlowGate } from '@kontourai/station-sdk';
+import {
+  evaluateFlowGate,
+  answerLoginOwner as submitLoginAnswer,
+} from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useMutation,
+} from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  loginApproved,
+  loginDenied,
+  loginReview,
+} from '../../../../../tests/helpers/login-replies';
+import { insufficientScope } from '../../../../../tests/helpers/people-replies';
 import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 
@@ -35,6 +56,9 @@ const acknowledgeAsync = vi.fn(() => Promise.resolve());
 let mockAcknowledgeError: Error | null = null;
 const navigate = vi.fn();
 const dismissProposal = vi.fn();
+const answerLoginOwner = vi.fn();
+const invalidate = vi.fn();
+const pollReview = vi.fn();
 
 const pairingMocks = vi.hoisted(() => {
   class MockDevicePairingRequestActionError extends Error {
@@ -106,55 +130,66 @@ vi.mock('../../../hooks/useActiveStationName', () => ({
   useThisStationName: () => 'The Station',
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
-  StationStepUpRequiredError: class extends Error {},
-  DevicePairingRequestActionError:
-    pairingMocks.MockDevicePairingRequestActionError,
-  evaluateFlowGate: vi.fn(),
-  sendOrchestrationTurn: vi.fn(),
-  useAcknowledgeAttentionItemMutation: (apiBase?: string) => {
-    acknowledgeApiBases.push(apiBase);
-    return {
+vi.mock('@kontourai/station-sdk', async (importOriginal) => {
+  const { StationStepUpRequiredError, answerLoginOwner: submit } =
+    await importOriginal<typeof import('@kontourai/station-sdk')>();
+  return {
+    StationStepUpRequiredError,
+    answerLoginOwner: submit,
+    authenticatedFetch: (...args: unknown[]) => pollReview(...args),
+    DevicePairingRequestActionError:
+      pairingMocks.MockDevicePairingRequestActionError,
+    evaluateFlowGate: vi.fn(),
+    sendOrchestrationTurn: vi.fn(),
+    useAcknowledgeAttentionItemMutation: (apiBase?: string) => {
+      acknowledgeApiBases.push(apiBase);
+      return {
+        isPending: false,
+        error: mockAcknowledgeError,
+        mutate: acknowledge,
+        mutateAsync: acknowledgeAsync,
+      };
+    },
+    useConfirmDevicePairingRequestMutation: () => ({
+      isPending: pairingMocks.confirmPairingState.isPending,
+      error: pairingMocks.confirmPairingState.error,
+      variables: pairingMocks.confirmPairingState.variables,
+      mutateAsync: async (...args: unknown[]) =>
+        pairingMocks.confirmPairing(...args),
+    }),
+    useDenyDevicePairingRequestMutation: () => ({
+      isPending: pairingMocks.denyPairingState.isPending,
+      error: pairingMocks.denyPairingState.error,
+      mutateAsync: async (...args: unknown[]) =>
+        pairingMocks.denyPairing(...args),
+    }),
+    useAnswerLoginOwnerMutation: () =>
+      useMutation({
+        mutationFn: async (input: { login: string; isMine: boolean }) =>
+          answerLoginOwner(input),
+      }),
+    useDismissNotificationMutation: () => ({
       isPending: false,
-      error: mockAcknowledgeError,
-      mutate: acknowledge,
-      mutateAsync: acknowledgeAsync,
-    };
-  },
-  useConfirmDevicePairingRequestMutation: () => ({
-    isPending: pairingMocks.confirmPairingState.isPending,
-    error: pairingMocks.confirmPairingState.error,
-    variables: pairingMocks.confirmPairingState.variables,
-    mutateAsync: async (...args: unknown[]) =>
-      pairingMocks.confirmPairing(...args),
-  }),
-  useDenyDevicePairingRequestMutation: () => ({
-    isPending: pairingMocks.denyPairingState.isPending,
-    error: pairingMocks.denyPairingState.error,
-    mutateAsync: async (...args: unknown[]) =>
-      pairingMocks.denyPairing(...args),
-  }),
-  useDismissNotificationMutation: () => ({
-    isPending: false,
-    mutateAsync: async (...args: unknown[]) => dismiss(...args),
-  }),
-  useSystemStatusForApiBaseQuery: () => ({
-    data: { build: { channel: pairingMocks.statusChannel } },
-  }),
-  useDismissPluginLifecycleProposalMutation: () => ({
-    isPending: false,
-    error: null,
-    mutateAsync: async (...args: unknown[]) => dismissProposal(...args),
-  }),
-  useNotificationActionMutation: () => ({
-    isPending: false,
-    mutateAsync: async (...args: unknown[]) => action(...args),
-  }),
-  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
-}));
+      mutateAsync: async (...args: unknown[]) => dismiss(...args),
+    }),
+    useSystemStatusForApiBaseQuery: () => ({
+      data: { build: { channel: pairingMocks.statusChannel } },
+    }),
+    useDismissPluginLifecycleProposalMutation: () => ({
+      isPending: false,
+      error: null,
+      mutateAsync: async (...args: unknown[]) => dismissProposal(...args),
+    }),
+    useNotificationActionMutation: () => ({
+      isPending: false,
+      mutateAsync: async (...args: unknown[]) => action(...args),
+    }),
+    useQueryClient: () => ({ invalidateQueries: invalidate }),
+  };
+});
 
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
-import { AttentionCard } from '../AttentionCard';
+import { AttentionCard, AttentionDecisionReceipt } from '../AttentionCard';
 
 beforeEach(() => {
   action.mockReset();
@@ -166,6 +201,9 @@ beforeEach(() => {
   acknowledgeApiBases.length = 0;
   navigate.mockReset();
   dismissProposal.mockReset();
+  answerLoginOwner.mockReset();
+  invalidate.mockReset();
+  pollReview.mockReset();
   pairingMocks.confirmPairing.mockReset();
   pairingMocks.denyPairing.mockReset();
   pairingMocks.confirmPairingState.isPending = false;
@@ -259,6 +297,49 @@ describe('AttentionCard — approval kind', () => {
     expect(screen.getByText(/it can only be denied here/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
+  });
+});
+
+describe('AttentionCard — an approval the operator’s narrowed device cannot answer (RD-1)', () => {
+  const asOperatorDevice = (grantedScopes: string[], item: AttentionItem) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'fixture-authority',
+            observation: {
+              schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+              environmentId: 'fixture-station',
+              principal: { kind: 'human', id: 'human:local:operator' },
+              grant: { kind: 'device', deviceId: 'kitchen', grantedScopes },
+            },
+          }}
+        >
+          <AttentionCard item={item} />
+        </AuthorityPersistenceContext.Provider>
+      </QueryClientProvider>,
+    );
+
+  test('says where to answer it, with no button Station would refuse', () => {
+    asOperatorDevice(
+      ['orchestration:read', 'orchestration:operate'],
+      baseApproval({ openHref: '/projects/demo?chat=thread-1' }),
+    );
+    expect(
+      screen.getByText(
+        'Answer this on the computer running Station, or on a device paired with standard access.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+  });
+
+  test('an owner device (orchestration and the host shell) still answers it', () => {
+    asOperatorDevice(
+      ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+      baseApproval({ openHref: '/projects/demo?chat=thread-1' }),
+    );
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
   });
 });
 
@@ -738,6 +819,210 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Try again in a moment.',
     );
+  });
+});
+
+describe('AttentionCard — whose Tailscale sign-in it is', () => {
+  const now = new Date().toISOString();
+  const question: LoginOwnerAttentionItem = {
+    id: 'login-owner:sam@example.com',
+    kind: 'login-owner',
+    title: 'Is sam@example.com you?',
+    createdAt: now,
+    updatedAt: now,
+    source: { login: 'sam@example.com' },
+    openHref: '/settings',
+  };
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+
+  const own: LoginOwnerAttentionItem = {
+    ...question,
+    source: { ...question.source, ownLogin: true },
+  };
+  const wayBack =
+    'You can change this in Manage Station › Devices with access.';
+  const failed =
+    'Your answer wasn’t saved. Try again, or answer on the computer Station runs on.';
+
+  test('the question and its confirmation open Tailscale sign-ins without answering', () => {
+    renderCard(question);
+    press('Manage Station › Devices with access');
+    expect(navigate).toHaveBeenCalledWith('/station/devices', {
+      section: 'tailscale-sign-ins',
+    });
+    for (const label of ['It’s me', 'Somebody else’s']) {
+      navigate.mockClear();
+      press(label);
+      const dialog = screen.getByRole('alertdialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', {
+          name: 'Manage Station › Devices with access',
+        }),
+      );
+      expect(navigate).toHaveBeenCalledWith('/station/devices', {
+        section: 'tailscale-sign-ins',
+      });
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(answerLoginOwner).not.toHaveBeenCalled();
+    }
+  });
+
+  test.each(['sam@example.com is you.', 'sam@example.com is somebody else.'])(
+    'the receipt opens the sign-in section after %s',
+    (label) => {
+      render(<AttentionDecisionReceipt item={question} label={label} />);
+      expect(screen.getByRole('status').textContent).toContain(wayBack);
+      press('Manage Station › Devices with access');
+      expect(navigate).toHaveBeenCalledWith('/station/devices', {
+        section: 'tailscale-sign-ins',
+      });
+    },
+  );
+
+  test('only another sign-in needs a second “It’s me”', async () => {
+    const first = renderCard(question);
+    press('It’s me');
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain(
+      'Only if sam@example.com is your own. Everything under it will act as you, the Station owner, and can run commands on Station’s computer.',
+    );
+    expect(dialog.textContent).toContain(wayBack);
+    expect(answerLoginOwner).not.toHaveBeenCalled();
+    press('Cancel');
+    first.unmount();
+    renderCard(own);
+    press('It’s me');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() =>
+      expect(answerLoginOwner).toHaveBeenCalledWith({
+        login: question.source.login,
+        isMine: true,
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  function answerWith(reply: { status: number; body: object }) {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json(reply.body, { status: reply.status }),
+      );
+    vi.stubGlobal('fetch', request);
+    answerLoginOwner.mockImplementationOnce(({ login, isMine }) =>
+      submitLoginAnswer(login, isMine, feedbackScope.apiBase),
+    );
+    return request;
+  }
+  test.each(['mine', 'keep', 'denied'] as const)(
+    'the browser finishes a passkey review for %s',
+    async (outcome) => {
+      const previousBase = feedbackScope.apiBase;
+      feedbackScope.apiBase = 'http://station.example.test';
+      const pending = loginReview();
+      const { reviewUrl } = pending.body.transaction;
+      const post = answerWith(pending);
+      const poll =
+        outcome === 'denied'
+          ? loginDenied
+          : loginApproved(question.source.login, outcome);
+      pollReview.mockResolvedValueOnce(
+        Response.json(poll.body, { status: poll.status }),
+      );
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        renderCard(own);
+        if (outcome === 'keep') {
+          press('Somebody else’s');
+          expect(screen.getByRole('alertdialog').textContent).toContain(
+            'sam@example.com is the sign-in of Station’s computer. Your own phones under it stop working until you change this answer on that computer.',
+          );
+          press('Yes, somebody else’s');
+        } else press('It’s me');
+        await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+        expect(post).toHaveBeenCalledWith(
+          `${feedbackScope.apiBase}/api/pairing/logins/owner`,
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              login: question.source.login,
+              decision: outcome === 'keep' ? 'keep' : 'mine',
+            }),
+          }),
+        );
+        expect(answerLoginOwner).toHaveBeenCalledWith({
+          login: question.source.login,
+          isMine: outcome !== 'keep',
+        });
+        expect(screen.queryByRole('alert')).toBeNull();
+        press('Confirm with passkey');
+        expect(open).toHaveBeenCalledWith(reviewUrl, '_blank', 'noopener');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), {
+          timeout: 4000,
+        });
+        expect(pollReview).toHaveBeenCalledWith(
+          'http://station.example.test/api/pairing/device-access-transactions/abc',
+          expect.objectContaining({ credentials: 'include' }),
+        );
+        if (outcome === 'denied')
+          expect((await screen.findByRole('alert')).textContent).toBe(failed);
+        else expect(screen.queryByRole('alert')).toBeNull();
+        expect(invalidate).toHaveBeenCalled();
+      } finally {
+        feedbackScope.apiBase = previousBase;
+        open.mockRestore();
+      }
+    },
+  );
+
+  test('a refused answer says where to try again', async () => {
+    const post = answerWith(insufficientScope);
+    renderCard(own);
+    expect(screen.queryByRole('alert')).toBeNull();
+    press('It’s me');
+    expect((await screen.findByRole('alert')).textContent).toBe(failed);
+    expect(post).toHaveBeenCalledWith(
+      `${feedbackScope.apiBase}/api/pairing/logins/owner`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          login: question.source.login,
+          decision: 'mine',
+        }),
+      }),
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['attention'] });
+    expect(
+      screen.queryByText("Station didn't accept this message."),
+    ).toBeNull();
+  });
+
+  test('“Somebody else’s” says what follows first, and Cancel answers nothing', async () => {
+    renderCard(question);
+    press('Somebody else’s');
+    const asked = screen.getByRole('alertdialog');
+    expect(asked.textContent).toContain(wayBack);
+    expect(asked.textContent).toContain(
+      'Station then treats sam@example.com as another person: chats made under it leave your list, and its automations stay but don’t run. Nothing is deleted.',
+    );
+    // The key a slip presses next is the safe one.
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await act(async () => {
+      press('Cancel');
+    });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(answerLoginOwner).not.toHaveBeenCalled();
+
+    press('Somebody else’s');
+    press('Yes, somebody else’s');
+    await waitFor(() => expect(answerLoginOwner).toHaveBeenCalledTimes(1));
+    expect(answerLoginOwner).toHaveBeenCalledWith({
+      login: 'sam@example.com',
+      isMine: false,
+    });
   });
 });
 

@@ -118,6 +118,8 @@ export interface WorkFacts {
   station?: { id: string; label: string };
   /** The channel or Task the chat was asked in, until the person writes in it. */
   askedIn?: OrchestrationSessionSummary['askedIn'];
+  /** That Station didn't answer the last looks: the state is the last known. */
+  stationSilent?: true;
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
   /** What cut the work off, where `attention` is `interrupted`. */
@@ -374,6 +376,7 @@ export function buildWorkFacts({
         id: session.delegation.environmentId,
         label: pairedStationName(session.delegation.environmentName),
       };
+      if (session.delegation.statusUnavailable) entry.stationSilent = true;
     }
     if (
       session &&

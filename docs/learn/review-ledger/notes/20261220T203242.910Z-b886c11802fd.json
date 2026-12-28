@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Approval without --bind-person now makes the device the operator's. Checked against the pairing confirm route and deviceBoundPrincipal.","inputs":["docs/reference/cli.md"]}
+  ]
+}

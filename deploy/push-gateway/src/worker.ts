@@ -14,6 +14,7 @@ import {
   handleRequest,
   type RateLimiter,
 } from './gateway.ts';
+import { faultForLog, logCrash } from './log-safe.ts';
 
 export interface Env {
   /** Service-account JSON for station-push-gateway (a Worker secret). */
@@ -64,32 +65,23 @@ const list = (value: string) =>
     .map((entry) => entry.trim())
     .filter(Boolean);
 
+/**
+ * The outermost catches. Cloudflare logs an error nobody caught with its own
+ * text, which this gateway did not write and so can't vouch for. Work that
+ * outlives the answer is caught where the gateway defers it.
+ */
 export default {
   async fetch(
     request: Request,
     env: Env,
     ctx?: ExecutionContextLike,
   ): Promise<Response> {
-    if (!parsed || parsed.raw !== env.FCM_SERVICE_ACCOUNT) {
-      parsed = {
-        raw: env.FCM_SERVICE_ACCOUNT,
-        account: parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
-      };
+    try {
+      return await answer(request, env, ctx);
+    } catch (error) {
+      logCrash('request', error);
+      return Response.json({ error: 'internal error' }, { status: 500 });
     }
-    return handleRequest(
-      request,
-      {
-        audiences: list(env.AUDIENCES),
-        allowedPackages: list(env.ALLOWED_PACKAGES),
-        serviceAccount: parsed.account,
-        perIpLimiter: env.PER_IP_LIMITER,
-        globalLimiter: env.GLOBAL_LIMITER,
-        perKeyLimiter: env.PER_KEY_LIMITER,
-        perTokenLimiter: env.PER_TOKEN_LIMITER,
-        apns: apnsConfig(env),
-      },
-      ctx,
-    );
   },
 
   /** Cron: reclaim every channel Apple holds that the ledger does not. */
@@ -98,9 +90,38 @@ export default {
     env: Env,
     ctx: ExecutionContextLike,
   ): Promise<void> {
-    ctx.waitUntil(sweep(env));
+    ctx.waitUntil(
+      sweep(env).catch((error: unknown) => logCrash('sweep', error)),
+    );
   },
 };
+
+async function answer(
+  request: Request,
+  env: Env,
+  ctx?: ExecutionContextLike,
+): Promise<Response> {
+  if (!parsed || parsed.raw !== env.FCM_SERVICE_ACCOUNT) {
+    parsed = {
+      raw: env.FCM_SERVICE_ACCOUNT,
+      account: parseServiceAccount(env.FCM_SERVICE_ACCOUNT),
+    };
+  }
+  return handleRequest(
+    request,
+    {
+      audiences: list(env.AUDIENCES),
+      allowedPackages: list(env.ALLOWED_PACKAGES),
+      serviceAccount: parsed.account,
+      perIpLimiter: env.PER_IP_LIMITER,
+      globalLimiter: env.GLOBAL_LIMITER,
+      perKeyLimiter: env.PER_KEY_LIMITER,
+      perTokenLimiter: env.PER_TOKEN_LIMITER,
+      apns: apnsConfig(env),
+    },
+    ctx,
+  );
+}
 
 /**
  * Ships dark: every piece must be present, or the APNs routes answer 503.
@@ -173,9 +194,6 @@ export async function sweep(
     });
     console.error(`apns channel sweep: ${JSON.stringify(report)}`);
   } catch (error) {
-    console.error(
-      'apns channel sweep aborted:',
-      error instanceof Error ? error.message : 'unknown error',
-    );
+    console.error('apns channel sweep aborted:', faultForLog(error));
   }
 }

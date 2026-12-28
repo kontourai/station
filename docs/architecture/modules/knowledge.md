@@ -125,7 +125,9 @@ A repeated approved routine is tied to its review decision. The
 [skill editor](../../../src-ui/src/views/settings/MemorySkillDraft.tsx)
 checks eligibility again before exporting the local file.
 [`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
-binds settings to owner and conversation across engine changes. A restricted
+binds settings to owner and conversation across engine changes. When older
+devices of the same owner saved different choices, the strictest applies
+(Temporary, then Read-only, then Normal). A restricted
 first send saves its choice before dispatch. Attributed proposals require
 Normal mode for every source session. A Task room binding overrides the
 private choice and restricts registered sources to the recorded Project.
@@ -159,7 +161,10 @@ Project ID saved at confirmation to the Session record and current Project.
 The owner’s explicit brief can include entries from multiple Projects.
 [Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
 [external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
-check the current owner, preview and chat policy at invocation. For Claude Code,
+check the current owner, preview and chat policy at invocation. Station's
+[chat preparation](../../../src-server/routes/chat/chat-request-preparation.ts)
+leaves private memory, personal answers and feedback guidelines out of replies
+that others can read. For Claude Code,
 Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
 Station keeps the brief out of the authored message and replay metadata. Engines
 may keep it in their own conversation history.

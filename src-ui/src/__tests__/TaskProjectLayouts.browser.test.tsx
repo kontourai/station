@@ -220,6 +220,20 @@ test('the worktree branch fits in the Board card at phone and desktop widths', a
       await page
         .locator(`.project-task-board[data-layout="${layout}"]`)
         .waitFor();
+      if (layout === 'board') {
+        const headings = await page
+          .locator(
+            '.project-task-board__lane-header, .project-task-board__shelf > button',
+          )
+          .evaluateAll((nodes) =>
+            nodes.map((node) => {
+              const style = getComputedStyle(node);
+              return [style.fontSize, style.fontWeight];
+            }),
+          );
+        expect(headings).toHaveLength(7);
+        expect(headings).toEqual(Array(7).fill(headings[0]));
+      }
       if (width === 320) {
         await page.evaluate(() => {
           document.documentElement.dataset.density = 'compact';
@@ -546,6 +560,16 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
     }
     const done = picker.getByRole('button', { name: 'Done · 0' });
     await done.tap();
+    const underlined = await picker.getByRole('button').evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const style = getComputedStyle(button);
+        return (
+          Number.parseFloat(style.borderBottomWidth) > 0 &&
+          style.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+        );
+      }),
+    );
+    expect(underlined).toEqual([false, false, false, true]);
     const doneLane = page.getByRole('region', { name: 'Done', exact: true });
     await expect
       .poll(() =>

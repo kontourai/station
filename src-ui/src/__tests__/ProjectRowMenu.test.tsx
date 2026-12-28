@@ -3,6 +3,7 @@ import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -107,6 +108,19 @@ function mount(member = false) {
   );
 }
 
+test('the chevron answers a right-click too, but not a finger’s hold', async () => {
+  mount();
+  const chevron = screen.getByRole('button', {
+    name: /Docs Site (views|contents)$/,
+  });
+  const hold = createEvent.contextMenu(chevron);
+  Object.defineProperty(hold, 'pointerType', { value: 'touch' });
+  fireEvent(chevron, hold);
+  expect(hold.defaultPrevented).toBe(false);
+  expect(fireEvent.contextMenu(chevron)).toBe(false);
+  expect(await screen.findByRole('menu')).toBeTruthy();
+});
+
 test('right-click opens the operator actions in order and Move down calls the shared reorder', async () => {
   mount();
   expect(
@@ -115,6 +129,8 @@ test('right-click opens the operator actions in order and Move down calls the sh
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
   const rows = await screen.findAllByRole('menuitem');
   expect(rows.map((row) => row.textContent)).toEqual([
+    'Open in a new tab',
+    'Copy link',
     'New chat in project',
     'New task',
     'Rename',
@@ -132,6 +148,9 @@ test('right-click opens the operator actions in order and Move down calls the sh
   );
   fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }));
   expect(moveBy).toHaveBeenCalledWith(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Docs Site actions' }));
+  expect(screen.getByRole('menuitem', { name: 'New task' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Copy link' })).toBeNull();
 });
 
 test('New task opens the Project Tasks layout with the new form selected', async () => {

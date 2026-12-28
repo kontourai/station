@@ -54,7 +54,7 @@ export function StationPath({
       className={['station-path', className].filter(Boolean).join(' ')}
       title={`${stationName}: ${path}`}
     >
-      {!end && <span className="station-path__host">{stationName}</span>}
+      {!short && <span className="station-path__host">{stationName}</span>}
       {end && !whole ? (
         <button
           type="button"

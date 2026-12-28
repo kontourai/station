@@ -121,6 +121,7 @@ export function createLinkedPullRequestSearchProvider(
             observedAt: new Date(link.observedAt).toISOString(),
           },
           relevance: 0.9,
+          provider: link.provider,
           openIntent: {
             kind: 'station-resource',
             resourceKind: 'session',

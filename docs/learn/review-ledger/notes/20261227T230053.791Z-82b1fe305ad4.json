@@ -1,0 +1,7 @@
+{
+  "revision": "78dc09e3639d0171d0fe015eee045b19ff9cedd7",
+
+  "notes": [
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Looked at the picture: it shows the shared account with its scopes and Sign in. The editor's new notice for a tool server that was changed elsewhere stands beside Save, outside this section, and only when that happened.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/views/integrations/IntegrationEditorPanel.tsx"]}
+  ]
+}

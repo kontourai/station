@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, win32 } from 'node:path';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { loadConfigFile, writeConfigFileAtomically } from './config.js';
@@ -26,6 +26,11 @@ interface RegistryManifest {
 /** Official registry, GitHub-hosted, used when none is configured. */
 const DEFAULT_REGISTRY_REF = 'kontourai/station-registry';
 
+// win32.isAbsolute also recognizes slash-rooted paths on every host.
+function isRegistryFile(value: string) {
+  return win32.isAbsolute(value) || value.startsWith('.');
+}
+
 /**
  * Resolve a registry reference to a fetchable manifest URL. A GitHub repo can
  * serve as a registry via a shorthand, so anyone can host their own:
@@ -36,7 +41,7 @@ const DEFAULT_REGISTRY_REF = 'kontourai/station-registry';
  */
 export function resolveRegistryUrl(ref: string): string {
   const trimmed = ref.trim();
-  if (trimmed.startsWith('/') || trimmed.startsWith('.')) return trimmed;
+  if (isRegistryFile(trimmed)) return trimmed;
 
   let owner: string | undefined;
   let repo: string | undefined;
@@ -204,7 +209,7 @@ function parseRegistryManifest(raw: unknown): RegistryManifest {
 async function fetchRegistryManifest(
   registryUrl: string,
 ): Promise<RegistryManifest> {
-  if (registryUrl.startsWith('/') || registryUrl.startsWith('.')) {
+  if (isRegistryFile(registryUrl)) {
     return parseRegistryManifest(
       JSON.parse(readFileSync(registryUrl, 'utf-8')),
     );

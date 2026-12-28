@@ -28,6 +28,8 @@ import {
   AUTH_RATE_LIMITED_ERROR_CODE,
   type ConnectionRetryClassification,
   isTerminalConnectionStatus,
+  plannedReconnectDelayMs,
+  SSE_PLANNED_RECONNECT_EVENT,
 } from '@kontourai/station-contracts/http';
 import {
   envelopeCode,
@@ -2415,6 +2417,8 @@ export function fetchSSE(
       let attemptMessages = 0;
       let attemptOpenedAt: number | undefined;
       let classification: ConnectionRetryClassification | null = null;
+      // Set when the server announced it is ending this stream on purpose.
+      let plannedReconnectMs: number | undefined;
       let accountEnded = false;
       try {
         const headers = { ...(opts.headers ?? {}) };
@@ -2477,6 +2481,12 @@ export function fetchSSE(
           response,
           attemptSignal,
           (message) => {
+            // A transport frame, not the caller's: the stream is about to end
+            // so that it can be decided afresh.
+            if (message.event === SSE_PLANNED_RECONNECT_EVENT) {
+              plannedReconnectMs = plannedReconnectDelayMs(message.data);
+              return false;
+            }
             const accepted = opts.onMessage(message) !== false;
             if (accepted) attemptMessages++;
             return accepted;
@@ -2498,7 +2508,7 @@ export function fetchSSE(
             ? undefined
             : (opts.stallTimeoutMs ?? 75_000),
         );
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && plannedReconnectMs === undefined) {
           throw new Error('SSE stream ended unexpectedly');
         }
       } catch (error) {
@@ -2511,13 +2521,18 @@ export function fetchSSE(
           opts.onError?.(reason);
           continue;
         }
+        // An end the server announced, then a cut connection: still planned.
+        const planned =
+          plannedReconnectMs !== undefined &&
+          !controller.signal.aborted &&
+          !restartPending;
         if (!controller.signal.aborted && restartPending) {
           restartPending = false;
           retryDelay = baseRetryDelay;
           retryCount = 0;
           continue;
         }
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !planned) {
           classification = accountEnded
             ? 'transient'
             : classifySseFailure(error);
@@ -2584,6 +2599,26 @@ export function fetchSSE(
         }
       } finally {
         if (activeAttempt === attemptController) activeAttempt = null;
+      }
+      // A planned end: no failure, no backoff. Come back after the delay the
+      // server asked for, from the same `Last-Event-ID`.
+      if (
+        plannedReconnectMs !== undefined &&
+        !controller.signal.aborted &&
+        !restartPending
+      ) {
+        const pause = interruptibleDelay(
+          plannedReconnectMs,
+          controller.signal,
+          plannedReconnectMs,
+        );
+        wake = pause.wake;
+        try {
+          await pause.promise;
+        } finally {
+          wake = null;
+        }
+        continue;
       }
       if (controller.signal.aborted) break;
       if (restartPending) {

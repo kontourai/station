@@ -208,6 +208,33 @@ function gitPathChanges(ref) {
   return { renames, added };
 }
 
+/**
+ * The scanned sources this branch changes since its common ancestor with
+ * origin/main (#6136). Only they can fail the ratchet: a file already over its
+ * ceiling that a pull request leaves alone is someone else's work. Without a
+ * common ancestor every source counts.
+ */
+function changedSources(ref) {
+  if (!ref) return null;
+  return new Set(
+    execFileSyncBounded(
+      'git',
+      ['diff', '--name-only', '-z', ref, '--', 'src-ui/src', 'src-server'],
+      GIT_OPTIONS,
+    )
+      .split('\0')
+      .filter(Boolean),
+  );
+}
+
+/** The measured entries whose source this change touches. */
+function touched(entries, changed) {
+  if (!changed) return entries;
+  return new Map(
+    [...entries].filter(([key]) => changed.has(functionFile(key))),
+  );
+}
+
 function functionIdentity(key) {
   return key.slice(functionFile(key).length);
 }
@@ -364,6 +391,7 @@ function main(args) {
     if (renamed) functionFiles.add(renamed);
   }
   const current = scan(functionFiles);
+  const changed = changedSources(ref);
   const violations = [];
   if (base?.enforced && !baseline.enforced)
     violations.push(
@@ -408,7 +436,11 @@ function main(args) {
       keys.map((key) => [key, entries[category].get(key)]),
     );
     violations.push(
-      ...overages(entries[category], ceilings[category], threshold),
+      ...overages(
+        touched(entries[category], changed),
+        ceilings[category],
+        threshold,
+      ),
     );
   }
   const mode = enforced ? 'ENFORCED' : 'ADVISORY';

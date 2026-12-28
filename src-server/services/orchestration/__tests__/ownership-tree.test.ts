@@ -9,10 +9,13 @@ import {
 import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_CODE } from '../coding-engine-for-others.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
+const owner = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 const makeTempDir = trackTempDirs();
 function readEdges(path: string) {
   const db = new DatabaseSync(path);
@@ -71,7 +74,7 @@ test('the start path strips a forged provenance but commits an internally derive
   try {
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
-    store.appendEvent(start('parent'));
+    store.appendEvent(start('parent', owner));
     const delegation = createChildDelegationContext({
       agentSlug: 'planner',
       conversationId: 'parent-conversation',
@@ -87,12 +90,13 @@ test('the start path strips a forged provenance but commits an internally derive
             provider: 'claude',
             cwd: root,
             metadata: {
+              ...owner,
               delegation,
               stationDelegationProvenance: 'caller-derived',
             },
           },
         },
-        {},
+        owner,
         trusted
           ? {
               delegationProvenance: {
@@ -297,7 +301,7 @@ test('a child still in provider start is enrolled before cancellation and stoppe
   try {
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
-    store.appendEvent(start('parent'));
+    store.appendEvent(start('parent', owner));
     service.seedSessionRecord({
       threadId: 'parent',
       provider: 'claude',
@@ -315,10 +319,10 @@ test('a child still in provider start is enrolled before cancellation and stoppe
           provider: 'claude',
           threadId: 'child',
           cwd: root,
-          metadata: { delegation },
+          metadata: { ...owner, delegation },
         },
       },
-      {},
+      owner,
       {
         delegationProvenance: {
           context: delegation,
@@ -326,7 +330,9 @@ test('a child still in provider start is enrolled before cancellation and stoppe
         },
       },
     );
-    await starting;
+    // Surface an early refusal instead of waiting forever for the adapter.
+    await expect(Promise.race([starting, child])).resolves.toBeUndefined();
+    expect(attempts).toEqual(['child']);
     await expect(
       service.dispatch({ type: 'stopSession', threadId: 'parent' }),
     ).rejects.toThrow('Owned Session stops remain pending');
@@ -342,10 +348,10 @@ test('a child still in provider start is enrolled before cancellation and stoppe
           provider: 'claude',
           threadId: 'late-child',
           cwd: root,
-          metadata: { delegation },
+          metadata: { ...owner, delegation },
         },
       },
-      {},
+      owner,
       {
         delegationProvenance: {
           context: delegation,
@@ -354,6 +360,7 @@ test('a child still in provider start is enrolled before cancellation and stoppe
       },
     );
     expect(late.status).not.toBe('accepted');
+    expect(late).not.toMatchObject({ code: ENGINE_OWNER_ONLY_CODE });
     expect(attempts).toEqual(['child']);
   } finally {
     release();

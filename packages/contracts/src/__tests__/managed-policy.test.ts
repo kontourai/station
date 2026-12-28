@@ -329,7 +329,7 @@ describe('managed settings (#4517)', () => {
     const value = { enabled: true, mode: 'review' };
     const result = parseManagedPolicyDocument(
       policy({
-        defaultMaxTurns: { value: 40, locked: true },
+        terminalHistoryMaxAgeDays: { value: 40, locked: true },
         workspaceCheckpoints: { value: true, locked: false },
         approvalGuardian: { value, locked: true },
         builtinAgentEngineConnectionId: { value: null, locked: true },
@@ -337,7 +337,7 @@ describe('managed settings (#4517)', () => {
     );
     if (!result.ok) throw new Error(JSON.stringify(result.problems));
     expect(result.document.settings).toEqual({
-      defaultMaxTurns: { value: 40, locked: true },
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
       workspaceCheckpoints: { value: true, locked: false },
       approvalGuardian: {
         value: { enabled: true, mode: 'review' },
@@ -354,7 +354,7 @@ describe('managed settings (#4517)', () => {
     expect(summarizeManagedPolicy(result.document).lockedSettings).toEqual([
       'approvalGuardian',
       'builtinAgentEngineConnectionId',
-      'defaultMaxTurns',
+      'terminalHistoryMaxAgeDays',
     ]);
   });
 
@@ -373,9 +373,9 @@ describe('managed settings (#4517)', () => {
     ],
     [
       'a field inside a scalar setting',
-      { 'defaultMaxTurns.max': { value: 1, locked: true } },
-      'settings["defaultMaxTurns.max"]',
-      '"defaultMaxTurns" has no fields; manage "defaultMaxTurns" itself',
+      { 'terminalHistoryMaxAgeDays.max': { value: 1, locked: true } },
+      'settings["terminalHistoryMaxAgeDays.max"]',
+      '"terminalHistoryMaxAgeDays" has no fields; manage "terminalHistoryMaxAgeDays" itself',
     ],
     [
       'a device setting',
@@ -403,9 +403,9 @@ describe('managed settings (#4517)', () => {
     ],
     [
       'a wrong type',
-      { defaultMaxTurns: { value: 'many', locked: true } },
-      'settings.defaultMaxTurns.value',
-      'defaultMaxTurns: expected a number',
+      { terminalHistoryMaxAgeDays: { value: 'many', locked: true } },
+      'settings.terminalHistoryMaxAgeDays.value',
+      'terminalHistoryMaxAgeDays: expected a number',
     ],
     [
       'an enum value the registry does not list',
@@ -415,8 +415,8 @@ describe('managed settings (#4517)', () => {
     ],
     [
       'null on a setting that cannot store null',
-      { defaultMaxTurns: { value: null, locked: true } },
-      'settings.defaultMaxTurns.value',
+      { terminalHistoryMaxAgeDays: { value: null, locked: true } },
+      'settings.terminalHistoryMaxAgeDays.value',
       'value must not be null',
     ],
     [
@@ -427,26 +427,26 @@ describe('managed settings (#4517)', () => {
     ],
     [
       'a missing value',
-      { defaultMaxTurns: { locked: true } },
-      'settings.defaultMaxTurns.value',
+      { terminalHistoryMaxAgeDays: { locked: true } },
+      'settings.terminalHistoryMaxAgeDays.value',
       'is required',
     ],
     [
       'a missing or non-boolean locked',
-      { defaultMaxTurns: { value: 4, locked: 'yes' } },
-      'settings.defaultMaxTurns.locked',
+      { terminalHistoryMaxAgeDays: { value: 4, locked: 'yes' } },
+      'settings.terminalHistoryMaxAgeDays.locked',
       'must be true (a fixed value) or false (a default users can change)',
     ],
     [
       'an unknown entry key',
-      { defaultMaxTurns: { value: 4, locked: true, force: true } },
-      'settings.defaultMaxTurns.force',
+      { terminalHistoryMaxAgeDays: { value: 4, locked: true, force: true } },
+      'settings.terminalHistoryMaxAgeDays.force',
       'unknown key; this version of Station refuses keys it cannot enforce',
     ],
     [
       'an entry that is not an object',
-      { defaultMaxTurns: 4 },
-      'settings.defaultMaxTurns',
+      { terminalHistoryMaxAgeDays: 4 },
+      'settings.terminalHistoryMaxAgeDays',
       'must be an object with "value" and "locked"',
     ],
   ])('refuses %s', (_name, settings, path, message) => {
@@ -551,9 +551,9 @@ describe('withoutLockedProjectFields (#4517)', () => {
   });
 
   test('nothing locked returns the record itself', () => {
-    expect(withoutLockedProjectFields(project, ['defaultMaxTurns'])).toBe(
-      project,
-    );
+    expect(
+      withoutLockedProjectFields(project, ['terminalHistoryMaxAgeDays']),
+    ).toBe(project);
   });
 });
 
@@ -1046,8 +1046,8 @@ describe('managed settings with the approval ceiling', () => {
     schemaVersion: 1,
     organization: 'Acme',
     settings: {
-      defaultMaxTurns: { value: 40, locked: true },
-      checkoutStaleAfterDays: { value: 9, locked: false },
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
+      terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
       defaultApprovalMode: { value: defaultApprovalMode, locked: true },
     },
     limits: { maxApprovalMode: 'auto' },
@@ -1061,8 +1061,8 @@ describe('managed settings with the approval ceiling', () => {
         schemaVersion: 1,
         organization: 'Acme',
         settings: {
-          defaultMaxTurns: { value: 40, locked: true },
-          checkoutStaleAfterDays: { value: 9, locked: false },
+          terminalHistoryMaxAgeDays: { value: 40, locked: true },
+          terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
           defaultApprovalMode: { value: 'ask', locked: true },
         },
         limits: { maxApprovalMode: 'auto' },
@@ -1075,7 +1075,7 @@ describe('managed settings with the approval ceiling', () => {
       organization: 'Acme',
       supportUrl: null,
       // Locked paths only; the unlocked default is not listed.
-      lockedSettings: ['defaultApprovalMode', 'defaultMaxTurns'],
+      lockedSettings: ['defaultApprovalMode', 'terminalHistoryMaxAgeDays'],
       limits: { maxApprovalMode: 'auto' },
     });
 

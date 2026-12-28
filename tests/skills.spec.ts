@@ -370,7 +370,10 @@ test.describe('Command skills', () => {
     await page
       .getByRole('switch', { name: 'Runnable as a slash command' })
       .click();
-    await page.getByRole('switch', { name: 'Offer to every agent' }).click();
+    // Offered to every agent without a second press.
+    await expect(
+      page.getByRole('switch', { name: 'Offer to every agent' }),
+    ).toBeChecked();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Skill saved')).toBeVisible();
 

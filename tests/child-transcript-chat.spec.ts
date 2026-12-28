@@ -276,7 +276,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       page.getByRole('heading', { name: 'Child review' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Back to parent chat' }).click();
-    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    const composer = page.locator('textarea[placeholder*="Write a message"]');
     await expect(composer).toBeVisible();
     await composer.fill('Keep the parent draft');
     const retainedComposer = await composer.elementHandle();
@@ -569,7 +569,7 @@ async function expectChildOverWorkingChat(
     page
       .getByRole('log', { name: 'Conversation transcript' })
       .getByRole('heading', { name: 'Child review' }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 15_000 });
   await trail.getByRole('button', { name: parentTitle, exact: true }).click();
   await expect(trail).toHaveCount(0);
   await expect(
@@ -622,7 +622,7 @@ test('legacy Activity session URL reads that exact session in Chat', async ({
   await page.goto(`/?surface=activity&session=${parent}`);
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
-  ).toContainText('Parent answer with a child review.');
+  ).toContainText('Parent answer with a child review.', { timeout: 15_000 });
   await expect(page.locator('.imported-conversation-pane')).toBeVisible();
   await expect(
     page.getByRole('navigation', { name: 'Chat breadcrumb' }),

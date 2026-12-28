@@ -11,26 +11,29 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { workIdentityMarks } from '../../utils/identity-marks';
+import { rowLinkUrl } from '../../utils/shareUiOrigin';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { Button } from '../Button';
-import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 import { CheckGlyph } from '../icons/Glyph';
 import { ChatRowAgent, ChatRowCorners } from '../inbox-row/ChatRowCorners';
 import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
 import { inboxRowActions } from '../inbox-row/inbox-row-actions';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { LazyBoundary } from '../LazyBoundary';
+import { MenuLoad } from '../MenuLoad';
+import { warmMenus } from '../menu-loader';
 import {
   hasPlace,
   InboxRowProjectLine,
   type InboxRowProps,
   InboxRowTitle,
-  inboxContextActions,
   inboxRowMenuItems,
   isContextMenuKey,
   loadChatInboxDetailsSheet,
+  workItemPath,
 } from './ChatDockInboxRows';
 import { pressChooses } from './mobile-inbox-selection';
 import { useSnoozeOnlyHere } from './useWorkSnoozes';
@@ -101,7 +104,15 @@ export function InboxTaskRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    rowButtonRef.current?.focus();
+    if (
+      detailsOpen ||
+      !rowButtonRef.current ||
+      (!rowActionsEnabled &&
+        (!menu || attention) &&
+        !rowLinkUrl(workItemPath(item, facts)))
+    )
+      return false;
+    rowButtonRef.current.focus();
     setContext(contextMenuAnchor(element, point));
     return true;
   };
@@ -127,10 +138,8 @@ export function InboxTaskRow({
   });
   const menu = actions.length > 1;
   // A pointer's right-click and the menu key, or a finger's hold.
-  const opensMenu =
-    chrome === 'hover' ? rowActionsEnabled || menu : Boolean(onHoldRow);
   const gesture = useContextMenuGesture({
-    enabled: opensMenu,
+    enabled: chrome === 'hover' || Boolean(onHoldRow),
     touchHold: chrome !== 'hover',
     onOpen: (element, point) => {
       if (chrome === 'hover') return openContext(element, point);
@@ -165,6 +174,10 @@ export function InboxTaskRow({
       onClick={pressChooses(
         selectedIds && onSelectRow ? () => onSelectRow(item) : undefined,
       )}
+      onPointerMove={(event) => {
+        if (chrome === 'hover' && event.pointerType === 'mouse') warmMenus();
+        gesture.onPointerMove(event);
+      }}
     >
       {/* The visible row supplies its name in reading order after "Open task",
           as a chat row's does; only the attention reason outside it is a
@@ -175,11 +188,13 @@ export function InboxTaskRow({
         ref={rowButtonRef}
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         onKeyDown={(event) => {
-          if (!opensMenu || !isContextMenuKey(event)) return;
+          if (!isContextMenuKey(event) || (chrome !== 'hover' && !onHoldRow))
+            return;
+          if (chrome === 'hover') {
+            if (!openContext(event.currentTarget, null)) return;
+          } else onHoldRow?.(item);
           event.preventDefault();
           event.stopPropagation();
-          if (chrome === 'hover') openContext(event.currentTarget, null);
-          else onHoldRow?.(item);
         }}
         aria-describedby={attention ? `${id}-reason` : undefined}
         onClick={() =>
@@ -226,15 +241,18 @@ export function InboxTaskRow({
         />
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>
-      {context && rowButtonRef.current && (
-        <ContextMenu
+      {chrome === 'hover' && context && rowButtonRef.current && (
+        <MenuLoad
           at={context}
           origin={rowButtonRef.current}
-          label={`Actions for task ${item.title}`}
-          actions={[
-            ...(rowActionsEnabled ? [pinAction, ...copyActions] : []),
-            ...inboxContextActions(actions, rowButtonRef.current),
-          ]}
+          item={item}
+          path={workItemPath(item, facts)}
+          items={inboxRowMenuItems(
+            attention
+              ? actions.filter((action) => action.id === 'open')
+              : actions,
+          )}
+          identity={rowActionsEnabled ? [pinAction, ...copyActions] : []}
           onClose={closeContext}
         />
       )}

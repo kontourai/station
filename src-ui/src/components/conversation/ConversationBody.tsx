@@ -71,6 +71,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useTTS } from '../../hooks/useTTS';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -95,6 +96,7 @@ import {
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import type { CitationSource, SavedCitation } from '../../utils/citations';
+import { stoppingReply } from '../../utils/conversation-activity';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -188,7 +190,7 @@ import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
-import { ErrorState, SkeletonList } from '../state';
+import { AttachedNotice, ErrorState, SkeletonList } from '../state';
 import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
 import {
@@ -863,8 +865,9 @@ function LiveConversationBody({
           credentialState: mentionCredentialEvidence.credentialState,
         })
       : null;
+  const member = useIsStationMember();
   const { data: acpConnections = [], isSuccess: acpConnectionsVerified } =
-    useACPConnections(!station || station.routeKind === 'host');
+    useACPConnections(!member && (!station || station.routeKind === 'host'));
   const activeAcpConnection = useMemo(
     () =>
       acpConnections.find(
@@ -1067,6 +1070,10 @@ function LiveConversationBody({
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   // On phones, Stop lives in the compact composer bar (when empty) or its
   // whisper strip (when typing) so the status row stays slim.
+  const stoppingTurnId = stoppingReply(
+    activeSession,
+    transcript.enabled ? transcript.messages : activeSession.messages,
+  );
   const {
     pill: statusPill,
     statusInPill,
@@ -1080,6 +1087,12 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
+    stopping:
+      !!stoppingTurnId ||
+      (!!activeSession.stopPending &&
+        !activeSession.conversationActivity?.openTurn &&
+        !activeSession.openTurnId &&
+        isTurnStreamLive(activeSession)),
     enabled: !activeSession.replay,
     stopControl: !isMobile && turnInFlight && (
       <ConversationStopControl
@@ -2723,6 +2736,7 @@ function LiveConversationBody({
                 visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
               recordAgents: agents,
               suppressStreamingRow: transcript.openTurnProjected,
+              stoppingTurnId,
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               composerLayoutReservationRef,
@@ -3782,6 +3796,25 @@ function LiveConversationBody({
               }
             />
           )}
+          <div className="chat-command-notice">
+            <AttachedNotice
+              place="over"
+              side="top"
+              notice={
+                chatInput.commandNotice
+                  ? {
+                      tone: 'info',
+                      text: chatInput.commandNotice.text,
+                      attempt: chatInput.commandNotice.attempt,
+                      onDismiss: () =>
+                        updateChat(activeSession.id, {
+                          commandNotice: undefined,
+                        }),
+                    }
+                  : null
+              }
+            />
+          </div>
           <ConversationComposer
             activity={
               activeSession.conversationId &&
@@ -3991,7 +4024,12 @@ function LiveConversationBody({
                     ?.execution?.modelId ?? undefined)
                 : (agentDefaultModelId ?? undefined)
             }
-            newChatDefaultModel={newChatDefaultModel}
+            newChatDefaultModel={
+              stagedSelection &&
+              stagedSelection.agent.slug !== activeSession.agentSlug
+                ? undefined
+                : newChatDefaultModel
+            }
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
             pickerModels={

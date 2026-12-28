@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Board words paragraph now names MR merged for a GitLab merge request, matching deriveTaskLane; the inbox status test change only moved recency to the compact form.","inputs":["docs/user/concepts.md","src-ui/src/__tests__/InboxOpenChatStatusConsistency.test.tsx"]}
+  ]
+}

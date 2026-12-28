@@ -997,18 +997,35 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'telemetry-decline-pending-full',
-    test: 'src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx',
+    id: 'usage-question-answers-for-others',
+    test: 'src-ui/src/components/home/__tests__/HomeCardSlot.routes.test.tsx',
     failure:
-      'declining initial full saves Off without a Full acknowledgement and survives Settings restart',
+      'only the receiver nobody has answered for is asked about, and the other answer stays',
     files: [
       {
-        path: 'src-ui/src/components/UsageSharingPrompt.tsx',
+        path: 'src-ui/src/components/UsageNumbersCard.tsx',
         change: (source) =>
           exactReplace(
             source,
-            "\n      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {",
-            "\n      if (next === 'off') return { ...target, dnt, noticeSaved: true };\n      await write('/config/app?telemetryConfirmation=onboarding', 'PUT', {",
+            'question.map((id) => [id, tier])',
+            "['kontour', 'operator'].map((id) => [id, tier])",
+          ),
+      },
+    ],
+  },
+  {
+    id: 'telemetry-earlier-words-renewed',
+    test: 'src-server/services/__tests__/telemetry-publishers.test.ts',
+    failure:
+      'while the settings cannot be written, an earlier yes still sends nothing',
+    files: [
+      {
+        path: 'src-server/services/telemetry-publisher-service.ts',
+        change: (source) =>
+          exactReplace(
+            source,
+            'agreedToEarlierLiteWording(state, publisher)',
+            'false',
           ),
       },
     ],

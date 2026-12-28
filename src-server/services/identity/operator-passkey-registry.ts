@@ -294,6 +294,14 @@ export class OperatorPasskeyRegistry {
       .run(sessionId);
   }
 
+  removeDeviceSessions(deviceId: string): number {
+    return Number(
+      this.#db
+        .prepare('DELETE FROM operator_sessions WHERE device_id = ?')
+        .run(deviceId).changes,
+    );
+  }
+
   close(): void {
     this.#db.close();
   }

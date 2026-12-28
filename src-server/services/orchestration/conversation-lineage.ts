@@ -307,6 +307,16 @@ interface ConversationLineageDeps {
     authority: SessionReadScope,
   ) => Promise<OrchestrationSessionDetail | null>;
   /**
+   * The owner recorded for a Session (its row or its own start record),
+   * undefined when none was ever recorded; with `canUserReadSession`, which
+   * decides a reader of a successor that recorded one.
+   */
+  recordedSessionOwnerId?: (threadId: string) => string | undefined;
+  canUserReadSession?: (
+    threadId: string,
+    authority: SessionReadScope,
+  ) => boolean;
+  /**
    * #764: observed per-connection resume support, consulted BEFORE a
    * continuation takes the resumeCursor path. `false` must mean an OBSERVED
    * capability absence (an ACP initialize handshake that did not advertise
@@ -949,6 +959,16 @@ export class ConversationLineage {
       !currentLineage ||
       currentLineage.sessionId !== currentSessionId ||
       !currentLineage.predecessorSessionId
+    )
+      return null;
+    // In every arm below: a tail whose owner was recorded (a start that
+    // failed, someone else continuing) is followed back only for a reader of
+    // that tail too, so a chat continued by someone else is never presented
+    // through its earlier Session. A tail that never recorded an owner was
+    // never started and is followed as before.
+    if (
+      this.deps.recordedSessionOwnerId?.(currentSessionId) !== undefined &&
+      this.deps.canUserReadSession?.(currentSessionId, authority) !== true
     )
       return null;
     const boundary =

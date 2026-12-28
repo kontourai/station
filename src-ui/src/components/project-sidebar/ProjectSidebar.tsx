@@ -42,6 +42,10 @@ import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import {
+  useDeviceWaitsForOwner,
+  useIsStationMember,
+} from '../../hooks/useStationPolicyReadOnly';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -91,6 +95,8 @@ const loadQuietSidebar = () => import('./QuietSidebar');
 // The Customize items a person pinned load only once they have one.
 const loadPinnedRows = () => import('./PinnedRows');
 const loadSections = () => import('./SidebarSections');
+const loadWaitingDeviceRow = () =>
+  import('../../views/home/HomeWaitingDeviceNotice');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
@@ -235,6 +241,8 @@ function ProjectSidebarImpl() {
     [attention, unsent],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
+  const awaitingOwner = useDeviceWaitsForOwner();
+  const member = useIsStationMember();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
     useProjectListReorder(
@@ -258,6 +266,7 @@ function ProjectSidebarImpl() {
   const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
   const emptyOrbitProjects =
+    !awaitingOwner &&
     projectsConfirmedEmpty &&
     (pathname === '/standing-agents' ||
       pathname?.startsWith('/standing-agents/'));
@@ -391,7 +400,7 @@ function ProjectSidebarImpl() {
         }}
       />
     ) : null;
-  const addProject = (
+  const addProject = member ? null : (
     <button
       type="button"
       className="sidebar__section-add"
@@ -415,7 +424,17 @@ function ProjectSidebarImpl() {
     />
   ) : null;
   const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
-  const projectRows = (
+  const projectRows = awaitingOwner ? (
+    !effectiveCollapsed && (
+      <div className="sidebar__waiting-device">
+        <LazyBoundary
+          load={loadWaitingDeviceRow}
+          pending={null}
+          componentProps={{}}
+        />
+      </div>
+    )
+  ) : (
     <>
       {offlineNothingHeld &&
       projectsRead.data === undefined &&

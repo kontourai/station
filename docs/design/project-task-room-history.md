@@ -112,8 +112,9 @@ remain v5 and older writers are refused. Existing records keep their bytes.
 The stored member principal carries the resolved principal and Device IDs, not
 an authorization grant. The personal room runtime separately checks the
 current share, membership revision and transport before effects and delivery.
-For signed members, history and live history updates omit shared agent
-answers before resolving labels. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
+For signed members, history and live updates carry only what people wrote, as
+the shared Task's page does: no agent answer, start or end, no chat, turn or run
+ID, no status line, thread reply or file. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
 checks the current publication and execution permission again. A Contributor
 who becomes a Viewer can still read Task messages. They lose access to
 the published answers and [their comments](../reference/api.md#shared-answer-comments).

@@ -1464,6 +1464,13 @@ function createRuntimeMessageProjection(
         }
         if (userParts.length > 0) {
           pushMessage('user', userParts, ev.inputKind);
+          if (ev.fullAccessRefused) {
+            const row = messages[messages.length - 1]!;
+            row.metadata = {
+              ...row.metadata,
+              fullAccessRefused: ev.fullAccessRefused,
+            };
+          }
           if (isStationCheckBackTurn(ev)) {
             const row = messages[messages.length - 1]!;
             row.metadata = { ...row.metadata, stationCheckBack: true };

@@ -1073,6 +1073,12 @@ describe('fast-checks shard execution verdicts', () => {
           args.includes(`./${candidate}`),
         )!;
         started.push(file);
+        const progress = args.filter((arg) =>
+          arg.endsWith('vitest-process-progress.mjs'),
+        );
+        expect(progress).toHaveLength(
+          file === heavy && process.platform !== 'win32' ? 1 : 0,
+        );
         const { failed, signal } = children[file];
         if (signal) return { status: null, signal, launch: { started: true } };
         const output = args.find((arg) => arg.startsWith('--outputFile='))!;
@@ -1112,6 +1118,49 @@ describe('fast-checks shard execution verdicts', () => {
         ),
       };
     }
+
+    test.skipIf(process.platform === 'win32')(
+      'streams progress from the real process-heavy Vitest child and preserves its verdict',
+      async () => {
+        const directory = realpathSync(makeTempDir('station-shard-progress-'));
+        const file = 'example.test.ts';
+        symlinkSync(
+          join(root, 'node_modules'),
+          join(directory, 'node_modules'),
+        );
+        writeFileSync(
+          join(directory, file),
+          'import { test, expect } from "vitest"; test("sample", () => expect(2 + 2).toBe(4));\n',
+        );
+        const files = [file];
+        const output = vi.spyOn(process.stderr, 'write');
+        try {
+          const result = await runChangedVerificationShard(
+            { deferredLanes: [] },
+            { files, groups: [{ resourceGroup: 'process-heavy', files }] },
+            {
+              root: directory,
+              assertDependencyProvenance: () => {},
+              vitestPath: join(root, 'node_modules/vitest/vitest.mjs'),
+              prepareExecution: () => ({ env: { ...process.env } }),
+            },
+          );
+          expect(result.status).toBe('completed');
+          expect(result.counts.executed).toBe(1);
+          const lines = output.mock.calls
+            .map(([part]) => String(part))
+            .filter((line) => line.startsWith('[process-heavy]'));
+          expect(lines).toEqual([
+            '[process-heavy] start example.test.ts\n',
+            expect.stringMatching(
+              /^\[process-heavy\] end example\.test\.ts \d+ms\n$/,
+            ),
+          ]);
+        } finally {
+          output.mockRestore();
+        }
+      },
+    );
 
     test('a test failure does not keep the groups after it from running', async () => {
       const result = await runGroups({

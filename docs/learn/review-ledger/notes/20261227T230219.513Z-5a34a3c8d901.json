@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts","src-server/capabilities/__tests__/consumed-capability-flag-names.ts","packages/contracts/src/system-status.ts","scripts/__tests__/provider-failure-inventory.test.ts","src-ui/src/hooks/useActiveChatSessionMessaging.ts"]}
+  ]
+}

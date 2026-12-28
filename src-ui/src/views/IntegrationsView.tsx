@@ -1,5 +1,5 @@
+import { TOOL_SERVER_CHANGED_CODE } from '@kontourai/station-contracts/tool';
 import {
-  hideRefusedArguments,
   type MoveToolServerArgument,
   toolServerConfigIssue,
 } from '@kontourai/station-contracts/tool-server-arguments';
@@ -17,6 +17,8 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
+import { ChangedElsewhereLine } from '../components/ChangedElsewhere';
+import { ReplaceNewerDialog } from '../components/modals/ReplaceNewerDialog';
 import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
 import { StatusChip } from '../components/StatusChip';
@@ -31,6 +33,7 @@ import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
 import { toolServerUsers } from '../lib/agentAttachments';
+import { rebaseDraft } from '../lib/rebase-draft';
 import { AddToolServerDialog } from './integrations/AddToolServerDialog';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
 import { IntegrationEditorPanel } from './integrations/IntegrationEditorPanel';
@@ -38,40 +41,20 @@ import {
   configProblemMessage,
   extractPastedSecrets,
 } from './integrations/pastedSecrets';
+import {
+  EDITED_FIELDS,
+  editableVersion,
+  FIELD_LABEL,
+  fields,
+  fieldText,
+  secureFieldNames,
+} from './integrations/toolServerDraft';
 import { toolServerStatus } from './integrations/toolServerStatus';
 import { useToolServerActions } from './integrations/useToolServerActions';
 import { filterIntegrationItems, formToMcpJson } from './integrations/utils';
 import './PluginManagementView.css';
 import './IntegrationsView.css';
 import './editor-layout.css';
-
-function secureFieldNames(form: IntegrationViewModel | undefined): string[] {
-  return [
-    ...(form?.secureArgumentNames ?? form?.secretEnvKeys ?? []),
-    ...(form?.requiredEnvNames ?? []),
-    ...Object.entries(form?.secretEnv ?? {})
-      .filter(([, value]) => value !== '')
-      .map(([name]) => name),
-  ].filter((name) => !form?.removeSecretEnvKeys?.includes(name));
-}
-
-function fields(form: IntegrationViewModel | undefined) {
-  return {
-    displayName: form?.displayName,
-    description: form?.description,
-    transport: form?.transport,
-    command: form?.command,
-    args: form?.args,
-    endpoint: form?.endpoint,
-    env: form?.env,
-    secretEnv: form?.secretEnv,
-    removeSecretEnvKeys: form?.removeSecretEnvKeys,
-    oauthClient: form?.oauthClient,
-    contentTrust: form?.contentTrust,
-    trustReadOnlyHints: form?.trustReadOnlyHints,
-    untrustedContentPermissions: form?.untrustedContentPermissions,
-  };
-}
 
 export function IntegrationsView({
   basePath = '/customize/tools',
@@ -292,8 +275,15 @@ function ToolServerEditor({
 }) {
   const detail = useIntegrationQuery(id);
   const previews = useFeaturePreviewsQuery();
-  const [draft, setDraft] = useState<IntegrationViewModel>();
-  const [disabledTools, setDisabledTools] = useState<string[]>();
+  // What the person edited, and the saved version they edited it from.
+  const [draft, setDraftVersions] = useState<{
+    base: IntegrationViewModel;
+    values: IntegrationViewModel;
+  }>();
+  // Untouched tools keep following the latest read.
+  const [toolChoices, setToolChoices] = useState<Record<string, boolean>>({});
+  const [comparing, setComparing] = useState(false);
+  const [writing, setWriting] = useState(false);
   const [viewMode, setViewMode] = useState<'form' | 'raw'>('form');
   const [rawJson, setRawJson] = useState<string>();
   const [rawError, setRawError] = useState<string | null>(null);
@@ -304,30 +294,57 @@ function ToolServerEditor({
     text: string;
   } | null>(null);
   const saved = detail.data;
-  const launch =
-    saved &&
-    hideRefusedArguments(
-      saved.args ?? [],
-      secureFieldNames(saved),
-      saved.command,
-    );
-  const savedLaunch = saved &&
-    launch && {
-      ...saved,
-      env: undefined,
-      secretEnv: undefined,
-      ...(launch.hideCommand ? { command: undefined } : {}),
-      ...(saved.args && { args: launch.args }),
-      ...(launch.hiddenIndexes.length > 0 && {
-        hiddenArgumentIndexes: [
-          ...new Set([
-            ...(saved.hiddenArgumentIndexes ?? []),
-            ...launch.hiddenIndexes,
-          ]),
-        ],
-      }),
+  const savedLaunch = saved && editableVersion(saved);
+  const rebased =
+    draft &&
+    savedLaunch &&
+    rebaseDraft<IntegrationViewModel>({
+      base: draft.base,
+      draft: draft.values,
+      saved: savedLaunch,
+      fields: EDITED_FIELDS,
+    });
+  const form: IntegrationViewModel | undefined =
+    draft && rebased
+      ? {
+          ...rebased.values,
+          // A secret is typed for the launch that was on screen. If that
+          // changed, the server refuses it against this older review.
+          executionReview: draft.base.executionReview,
+          hiddenArgumentIndexes: (rebased.touched.includes('args')
+            ? draft.values
+            : rebased.values
+          ).hiddenArgumentIndexes,
+        }
+      : savedLaunch;
+  const conflicts = rebased?.conflicts ?? [];
+  const savedDisabled = saved?.disabledTools ?? [];
+  const pendingDisabled = [
+    ...savedDisabled.filter((name) => toolChoices[name] !== false),
+    ...Object.keys(toolChoices).filter(
+      (name) => toolChoices[name] && !savedDisabled.includes(name),
+    ),
+  ];
+  const toolsChanged =
+    pendingDisabled.length !== savedDisabled.length ||
+    pendingDisabled.some((name) => !savedDisabled.includes(name));
+  /** Records an edit made to what the form shows now. */
+  function setDraft(values: IntegrationViewModel | undefined) {
+    if (!values || !savedLaunch) {
+      setDraftVersions(undefined);
+      return;
+    }
+    const base: IntegrationViewModel = {
+      ...savedLaunch,
+      executionReview:
+        draft?.base.executionReview ?? savedLaunch.executionReview,
     };
-  const form = draft ?? savedLaunch;
+    // A field already touched keeps the version it was edited from, so a
+    // conflict in it is not forgotten by the next keystroke elsewhere.
+    for (const field of rebased?.touched ?? [])
+      Object.assign(base, { [field]: draft?.base[field] });
+    setDraftVersions({ base, values });
+  }
   const server = {
     ...(form ?? { kind: 'mcp' as const, id }),
     ...summary,
@@ -342,7 +359,7 @@ function ToolServerEditor({
         JSON.stringify(value) !==
         JSON.stringify(baseline[key as keyof typeof baseline]),
     ).length +
-    Number(disabledTools !== undefined) +
+    Number(toolsChanged) +
     Number(rawJson !== undefined);
   const dirty = dirtyCount > 0;
   const { DiscardModal } = useUnsavedGuard(!embedded && dirty);
@@ -355,11 +372,12 @@ function ToolServerEditor({
   const remove = useDeleteIntegrationMutation();
   const renderPermission = useSetIntegrationRenderPermissionMutation();
   const actions = useToolServerActions(server, onLifecycle);
-  const saving = save.isPending || secure.isPending || apply.isPending;
+  const saving =
+    writing || save.isPending || secure.isPending || apply.isPending;
 
   function discard() {
     setDraft(undefined);
-    setDisabledTools(undefined);
+    setToolChoices({});
     setRawJson(undefined);
     setRawError(null);
     setMessage(null);
@@ -387,10 +405,33 @@ function ToolServerEditor({
     };
   }
 
-  async function saveDraft() {
-    const next = fromRaw();
-    if (!next?.id || saving) return;
-    const pending = disabledTools;
+  /** `accepted` is the draft of someone who chose to replace what is saved. */
+  async function saveDraft(accepted?: IntegrationViewModel) {
+    const edited = accepted ?? fromRaw();
+    if (!edited?.id || saving || !savedLaunch) return;
+    // Raw JSON holds every field, touched or not, so it is compared with the
+    // version it was opened from as well.
+    const latest = rebaseDraft<IntegrationViewModel>({
+      base: (!accepted && draft?.base) || savedLaunch,
+      draft: edited,
+      saved: savedLaunch,
+      fields: EDITED_FIELDS,
+    });
+    if (latest.conflicts.length > 0) {
+      // Saving now would replace a version this person has not seen.
+      if (rawJson !== undefined) {
+        setDraftVersions({ base: draft?.base ?? savedLaunch, values: edited });
+        setRawJson(undefined);
+      }
+      setComparing(true);
+      return;
+    }
+    const next: IntegrationViewModel = {
+      ...latest.values,
+      id: edited.id,
+      executionReview: edited.executionReview,
+    };
+    const pending = toolsChanged ? pendingDisabled : undefined;
     const values = { ...next.env, ...next.secretEnv };
     const hasSecrets = Object.values(values).some(Boolean);
     const isLaunchField = (key: string) =>
@@ -421,7 +462,11 @@ function ToolServerEditor({
     }
     setMessage(null);
     setRawJson(undefined);
-    setDraft({ ...next, env: undefined, secretEnv: undefined });
+    setWriting(true);
+    setDraftVersions({
+      base: savedLaunch,
+      values: { ...next, env: undefined, secretEnv: undefined },
+    });
     try {
       let turnedOff = false;
       if (hasSecrets) {
@@ -446,18 +491,58 @@ function ToolServerEditor({
           )
         : changes;
       if (entries.length > 0) {
-        const result = await save.mutateAsync({
-          id: next.id,
-          kind: next.kind,
-          isNew: false,
-          ...Object.fromEntries(entries),
-        });
-        turnedOff ||= result?.enabled === false;
+        const write = (expectedRevision?: string) =>
+          save.mutateAsync({
+            id: next.id,
+            kind: next.kind,
+            isNew: false,
+            expectedRevision,
+            ...Object.fromEntries(entries),
+          });
+        // A confirmed refusal wrote nothing. Only reapply our edited fields
+        // if none of them changed in the meantime.
+        const writeOnLatest = async () => {
+          const fresh = await detail.refetch();
+          if (fresh.error || !fresh.data?.revision)
+            throw new Error('Missing tool server revision');
+          const current = editableVersion(fresh.data);
+          const both = rebaseDraft({
+            base: savedLaunch,
+            draft: next,
+            saved: current,
+            fields: EDITED_FIELDS,
+          }).conflicts;
+          if (entries.some(([key]) => both.some((field) => field === key))) {
+            setComparing(true);
+            return false;
+          }
+          const result = await write(current.revision);
+          turnedOff ||= result?.enabled === false;
+          return true;
+        };
+        if (hasSecrets) {
+          if (!(await writeOnLatest())) return;
+        } else {
+          try {
+            const result = await write(savedLaunch.revision);
+            turnedOff ||= result?.enabled === false;
+          } catch (error) {
+            if (
+              !(
+                error instanceof Error &&
+                'code' in error &&
+                error.code === TOOL_SERVER_CHANGED_CODE
+              )
+            )
+              throw error;
+            if (!(await writeOnLatest())) return;
+          }
+        }
       }
       setDraft(undefined);
       if (pending) {
         onLifecycle(await apply.mutateAsync({ id, disabledTools: pending }));
-        setDisabledTools(undefined);
+        setToolChoices({});
       }
       setMessage({
         type: 'success',
@@ -472,6 +557,7 @@ function ToolServerEditor({
         text: 'Could not confirm the save. Review the saved settings before trying again.',
       });
     } finally {
+      setWriting(false);
       save.reset();
       secure.reset();
     }
@@ -520,7 +606,7 @@ function ToolServerEditor({
       <IntegrationEditorPanel
         editForm={server}
         isNew={false}
-        locked={Boolean(form.plugin && !unlocked)}
+        locked={saving || Boolean(form.plugin && !unlocked)}
         message={message}
         viewMode={viewMode}
         rawJson={rawJson ?? formToMcpJson(form)}
@@ -531,18 +617,25 @@ function ToolServerEditor({
         secretBindingRequireSave={dirty}
         savePending={saving}
         reconnectPending={actions.pending}
-        pendingDisabledTools={disabledTools ?? form.disabledTools ?? []}
+        pendingDisabledTools={pendingDisabled}
+        changedElsewhere={
+          conflicts.length > 0 && (
+            <ChangedElsewhereLine
+              thing="This tool server"
+              onCompare={() => setComparing(true)}
+            />
+          )
+        }
         onToggleEnabled={actions.toggle}
-        onToggleTool={(name) => {
-          const current = disabledTools ?? form.disabledTools ?? [];
-          const toggled = current.includes(name)
-            ? current.filter((item) => item !== name)
-            : [...current, name];
-          const unchanged =
-            toggled.length === (form.disabledTools ?? []).length &&
-            toggled.every((item) => form.disabledTools?.includes(item));
-          setDisabledTools(unchanged ? undefined : toggled);
-        }}
+        onToggleTool={(name) =>
+          setToolChoices((current) => {
+            const choices = { ...current };
+            const disabled = !pendingDisabled.includes(name);
+            if (disabled === savedDisabled.includes(name)) delete choices[name];
+            else choices[name] = disabled;
+            return choices;
+          })
+        }
         renderAllowed={summary?.renderAllowed ?? true}
         renderPermPending={renderPermission.isPending}
         onToggleRender={(allowRender) =>
@@ -566,7 +659,11 @@ function ToolServerEditor({
         onSwitchToForm={() => {
           const next = fromRaw();
           if (!next) return;
-          if (rawJson !== undefined) setDraft(next);
+          if (rawJson !== undefined && savedLaunch)
+            setDraftVersions({
+              base: draft?.base ?? savedLaunch,
+              values: next,
+            });
           setRawJson(undefined);
           setViewMode('form');
         }}
@@ -585,9 +682,7 @@ function ToolServerEditor({
               parsed.error ?? 'Enter one MCP config for this tool server.',
             );
             setRawJson(undefined);
-            setDraft(
-              (current) => current && { ...current, secretEnv: undefined },
-            );
+            if (draft) setDraft({ ...form, secretEnv: undefined });
             return;
           }
           const { secureValues } = parsed.candidates[0];
@@ -596,7 +691,7 @@ function ToolServerEditor({
           setRawError(null);
         }}
         onRawJsonChange={(next) => {
-          setDraft(form);
+          if (rawJson === undefined) setDraft(form);
           setRawJson(next === formToMcpJson(form) ? undefined : next);
           setRawError(null);
         }}
@@ -623,6 +718,29 @@ function ToolServerEditor({
                 }),
             });
           }}
+        />
+      )}
+      {savedLaunch && (
+        <ReplaceNewerDialog
+          isOpen={comparing && conflicts.length > 0}
+          what="settings"
+          newer={conflicts.map((field) => ({
+            label: FIELD_LABEL[field as keyof typeof FIELD_LABEL],
+            yours: fieldText(form[field]),
+            text: fieldText(savedLaunch[field]),
+          }))}
+          onReplace={() => {
+            setComparing(false);
+            void saveDraft(form);
+          }}
+          onUseNewer={() => {
+            const values = { ...form };
+            for (const field of conflicts)
+              Object.assign(values, { [field]: savedLaunch[field] });
+            setDraftVersions({ base: savedLaunch, values });
+            setComparing(false);
+          }}
+          onGoBack={() => setComparing(false)}
         />
       )}
       <DiscardModal />

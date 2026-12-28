@@ -3,8 +3,13 @@ import {
   SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { SOMEBODY_ELSES_PART_CODE } from '@kontourai/station-contracts/orchestration';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  TOOL_SERVER_CHANGED_CODE,
+  TOOL_SERVER_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/tool';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import type { StationConnection } from '../connections/station-connection';
@@ -52,6 +57,18 @@ export interface StationFailure extends ChatErrorTranslation {
 type StationFailureAction =
   | { kind: 'read' }
   | { kind: 'write'; refusal?: string };
+
+/**
+ * Station's own sentence when a part of the chat is somebody else's: nothing
+ * was done, and the same request is refused again.
+ */
+export function somebodyElsesPart(error: unknown): string | undefined {
+  return error instanceof Error &&
+    'code' in error &&
+    error.code === SOMEBODY_ELSES_PART_CODE
+    ? error.message
+    : undefined;
+}
 
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
@@ -144,6 +161,15 @@ export function describeStationFailure(
     : code
       ? translateChatError({ code, message })
       : undefined;
+  if (code === TOOL_SERVER_CHANGED_CODE)
+    return {
+      title: 'Not saved',
+      body: TOOL_SERVER_CHANGED_MESSAGE,
+      retryable: false,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'check',
+    };
   if (code === SETTINGS_FILE_CHANGED_CODE)
     return {
       title: 'Not saved',
@@ -152,6 +178,16 @@ export function describeStationFailure(
       authority,
       delivery: refused ? 'refused' : 'uncertain',
       recovery: 'retry',
+    };
+  const elses = somebodyElsesPart(error);
+  if (elses)
+    return {
+      title: 'Not sent',
+      body: elses,
+      retryable: false,
+      authority,
+      delivery: refused ? 'refused' : 'uncertain',
+      recovery: 'check',
     };
   if (code === 'storage_full')
     return {

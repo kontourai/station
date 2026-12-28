@@ -6,7 +6,7 @@
 import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keptHomeDataRoot } from '@kontourai/station-shared/station-home-kept-data';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 
 export interface KeptHomeDataSummary {
   path: string;
@@ -47,7 +47,7 @@ export async function keptHomeDataSummary(
   request: Request,
   homeDir: string,
 ): Promise<KeptHomeDataSummary | undefined> {
-  if (!isOperatorInPersonNotAgent(request)) return undefined;
+  if (!isOperatorActingInPerson(request)) return undefined;
   let bytes = 0;
   for await (const path of keptCopies(homeDir))
     try {
@@ -70,6 +70,6 @@ export async function keptHomeDataFor(
   homeDir: string,
 ): Promise<'in-updates' | 'somewhere' | false> {
   for await (const _ of keptCopies(homeDir))
-    return isOperatorInPersonNotAgent(request) ? 'in-updates' : 'somewhere';
+    return isOperatorActingInPerson(request) ? 'in-updates' : 'somewhere';
   return false;
 }

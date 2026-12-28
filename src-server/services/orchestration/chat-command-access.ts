@@ -23,12 +23,19 @@ export function mayCommandChat(
     mayPostCommands: boolean;
     userId: string;
     tenant: TenantExecutionContext | undefined;
+    /** A device whose person nobody has answered for yet: it changes nothing. */
+    narrowed: boolean;
   },
   threadId: string,
 ): boolean {
   return (
     caller.mayPostCommands &&
-    chats.canUserMutateSession(threadId, caller.userId, caller.tenant) &&
+    chats.canUserMutateSession(
+      threadId,
+      caller.userId,
+      caller.tenant,
+      caller.narrowed,
+    ) &&
     !chats.isReadOnlyAttachedSession(threadId)
   );
 }

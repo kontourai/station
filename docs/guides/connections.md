@@ -441,9 +441,11 @@ When that request is handed to the application shell, the dialog's status line
 follows it: waiting for approval, then saved. Station checks compatibility and displays the destination's
 reported identity. That public response is not a signing-key trust decision.
 In a browser, the destination must permit the current page's exact origin
-through its existing `--allowed-origin` startup setting. (An address added on
-the destination's Station page lets a device there connect with a code; it does
-not let the page read the destination's identity before it holds a bearer.)
+through its existing `--allowed-origin` startup setting, or list it under
+**Allowed addresses** on the destination's Station page. A page on a listed
+address can read which Station answers, its version and what it supports, and
+connect with a code there; everything else it does needs the device's own
+access.
 HTTPS pages may also block an HTTP destination. If identification fails, no access request has been
 submitted. Use the native app or open the destination directly for Device
 pairing when the browser cannot read its response. The current receiver also
@@ -574,9 +576,9 @@ state word follows the name only while the Station is not connected:
 **Reconnecting…**, **Busy**, **Offline**, **Awaiting approval**, **Needs access**
 (this device's credential was refused) or **Station changed** (the address now
 answers as a different Station). The chip says a state, never a verb: it opens
-the menu. A small **!** beside the dot means the Station has notices. The
-chip's name for assistive technology is the Station's name, then the state
-word, then **Station menu**.
+the menu. When the Station has notices, a triangle replaces the dot and
+appears beside **Review** in the menu. Screen readers announce the Station's
+name, any state, then **needs a look** if there are notices, then **Station menu**.
 
 The menu's header names the Station in use, with its state, how it is reached
 and when it was last checked ("Connected · over Tailscale · checked just now").
@@ -1297,7 +1299,8 @@ command. Station offers that install only when its lookup finished and found the
 program missing. If the program is found but does not start when Station checks
 it, the page says so and offers **Check again** and the install guide, not a new
 install. Only the Station operator can start, watch or stop an installer, from
-the Station computer or from one of the operator’s own paired devices. Station
+the Station computer or one of the operator’s own paired devices with
+permission to operate chats and run and view terminals. Station
 checks the credential each request carries, not who is at the keyboard, so a
 program holding the operator’s credential can do the same. Agents, Station
 Control and automations can read setup and open this page, but never start an
@@ -1363,7 +1366,11 @@ opens on that entry's first step.
 An engine's page names the engine once, in the page header. The way back to Engines is in the top bar on a computer and above the name on a phone.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
-The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
+The aside shows **Details**, including **Used by**, and what happens when an account runs out.
+**Details** shows **Default for** when something starts on the engine: **New chats** when
+the Station's default for new chats runs on it, then each Project whose default Agent (set in
+the Project's settings) runs on it, for example "New chats · Acme Web". Archived Projects are
+not listed. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
@@ -1462,6 +1469,11 @@ installed on your machine and the Claude Code bundled with the Claude Agent SDK:
 
 The Engine's readiness detail names the executable Station will launch and whichever versions it
 was able to read.
+
+On a personal Station, Claude Code, Codex and ACP run a chat turn only when
+the Station owner both asks and owns the chat. When others can read a Claude
+session's answers, Station excludes the owner's personal instructions, skills,
+subagents and automatic memory. Settings and hooks still apply.
 
 A Claude session loads the repository's `AGENTS.md` files as well as its `CLAUDE.md` files.
 On its own, Claude Code loads `AGENTS.md` only in a project that has no `CLAUDE.md`. For each
@@ -1567,15 +1579,15 @@ An engine Station runs as a command keeps its own sign-in on the computer
 Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
-**Status.** The panel reads **Signed in**, **Not signed in** or **Not checked**
+**Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
 and says where that came from:
 
 - The engine's own status command, for the engines whose vendor documents what
-  it prints: Kiro CLI (`kiro-cli whoami`) and Cursor
+  it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
   (`cursor-agent status --format json`). Station runs it without a shell,
   stops it after 8 seconds or 64 KB of output, and reuses the answer for a
-  minute; **Check again** runs it now. An exit code alone never reads as signed
-  in. With a key for the engine present, a "signed out" answer reads as not
+  minute. Choose **Refresh** for a shared CLI login or **Check again** for
+  other engines to run it now. An exit code alone never reads as signed in. With a key for the engine present, a "signed out" answer reads as not
   checked, because no vendor documents the status command reading the key.
   Only this check feeds the engine's readiness: signed out is a required
   prerequisite, and an inconclusive check is optional.
@@ -1603,6 +1615,20 @@ API-key method, which the key field replaces):
   that computer; links it prints are shown with **Open link**, and Station never
   opens them itself. Station gives up after five minutes (a terminal sign-in
   after 15).
+
+**Changing the login for Kiro CLI or Grok Build.** Station checks the
+installed program’s help for the commands and flags it supports. For these
+actions it runs the program with the login or logout arguments alone.
+On the Station computer, the owner can choose **Sign out** in the engine’s
+**Sign-in** panel if the installed Kiro CLI or Grok Build supports it. Check
+the program named in the question before confirming. This signs out every
+program on that computer that uses the same login. Both Kiro CLI connections
+share one login. Kiro (KAS, no CLI) keeps its own.
+
+Station checks the login before and after the command. Once the panel says
+**Signed out**, choose a sign-in method. If Kiro CLI supports social sign-in
+with a device code, choose **Sign in with Google** or **Sign in with GitHub**
+and follow the instructions in the terminal.
 
 **Keys.** For engines that read a key from the environment (for example
 `FACTORY_API_KEY`, `CURSOR_API_KEY`, `WINDSURF_API_KEY`,
@@ -1633,7 +1659,7 @@ an engine's own credentials (see
 [ADR 0013](../adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md)).
 
 Live sign-in against real vendor accounts has not been verified; the flows are
-tested against a stand-in engine that speaks the same protocol.
+tested against stand-in engines and simulated terminal exits.
 
 ### Sign in to Kiro without kiro-cli
 
@@ -2378,7 +2404,11 @@ repository?**, pick **URL** and enter the explicit HTTPS or SSH repository URL, 
 **GitLab** to choose from the repositories your signed-in account lists. Under
 **More options**, optionally choose a branch or tag and a repository-relative
 subfolder such as `apps/web`. Station uses the repository name for an untouched
-name field. **Create project** clones the repository, then makes the Project in
+name field. The line under **Name** says where the clone goes, normally
+`~/Station/<name>`; **Change** picks another place, and the next Project starts
+out there. **Use ~/Station** goes back. When a folder with that name is already there, the clone gets a
+number, and **Use it instead** makes the Project in the folder that is there,
+without cloning. **Create project** clones the repository, then makes the Project in
 the clone; there is no separate acquire step. A URL that is plainly not an
 HTTPS or SSH address, an `scp`-style `user@host:path` address or an absolute
 local path is caught on the form with "That doesn't look like a Git URL" before
@@ -2426,8 +2456,9 @@ account could change, and not to the null device because Git for Windows cannot
 open that as a config file, which made every such step fail on Windows. This needs a Git new enough
 to know `GIT_CONFIG_GLOBAL` (2.32 or newer); it was qualified on Git for Windows
 2.53.
-Station verifies the clone's origin, resolves its commit and checks it out in
-detached state. For a monorepo, the selected subdirectory becomes the Project
+Station verifies the clone's origin, resolves its commit and checks out the
+branch you chose, or the default one, so you can commit, pull and push from it
+right away. A tag is checked out without a branch. For a monorepo, the selected subdirectory becomes the Project
 working directory while the receipt retains the repository root and exact commit.
 The directory must exist inside the checkout; traversal, Git metadata directories
 and symlink redirects are refused and rechecked at Project creation. It does not install dependencies or execute repository setup.
@@ -2480,7 +2511,8 @@ elapsed time, and **Create the project**. **Cancel clone** stops the running
 clone and clears its partial checkout. A verified checkout remains available.
 If the window closes before setup finishes, reopen **New project** to check the
 saved operation. If Station restarted during the clone, **Finish setup** starts
-another attempt of the same acquisition. While a clone from a previous window is
+another attempt of the same acquisition; a clone that had already got its place
+is used as it is. While a clone from a previous window is
 still running, Station checks its progress and offers **Cancel clone**.
 
 In Project settings, **See how it went** reads the recorded result and
@@ -2490,7 +2522,7 @@ clone and removes its partial copy after the operation has settled. If a Project
 uses the folder or cleanup needs to wait, Station keeps the folder and checks
 again on startup. The acquisition remains cancelled. Startup also clears
 unclaimed checkouts from older Station versions that kept cancelled clones.
-Failed clones keep their checkout for diagnosis until the operator cancels. **Choose another source**
+Station removes what a failed clone left. **Choose another source**
 clears the browser selection and keeps the working copy.
 
 For the Station operator, **Create project** saves the immutable Project draft
@@ -2888,17 +2920,28 @@ text, except upstream 401: Station refreshes once, then returns HTTP 403 with
 “Open Customize › Tools” needs-sign-in guidance if authorization is missing
 or rejected again. That response has no `WWW-Authenticate` and does not invite
 the engine to discover OAuth on Station. Transient refresh unavailability
-returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401.
-Remote 3xx (including 304) map to HTTP 502; redirects are refused. A GET refusal
+returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401
+when a request arrives. A credential revoked while its request is in flight
+returns HTTP 502 instead, and the remote result is not forwarded. Remote
+redirects (301, 302, 303, 307 and 308) are refused and never followed; like
+other remote 3xx responses (including 304), they return HTTP 502. A GET refusal
 with HTTP 405 (and `Allow`, when supplied) tells the engine there is no optional
 SSE stream. Remote 429 forwards `Retry-After`. Remote authentication headers,
 cookies and error prose are never forwarded to the engine.
 
-A start command that fails during post-creation attachment or binding revokes
-its proxy credentials and attempts to stop that Session. If the stop fails or
+A start command that fails after the engine created its Session revokes
+its proxy credentials and attempts to stop that Session. This covers recording
+the start, attachment, the check that the start is still current (an aborted
+start, or an adapter replaced while starting) and binding. If the stop fails or
 times out, Station logs the cleanup failure and preserves the original start
 error and ownership; it does not retire a current adapter or stop unrelated
-Sessions. Only a replaced adapter may be retired. An indeterminate
+Sessions. Only a replaced adapter may be retired, so an aborted start on a
+current adapter whose stop fails no longer retires that adapter. The Session
+whose stop failed is recorded as failed, not `ready`, and refuses every turn
+and command; it stays that way until its engine exits. Station has no control
+to kill a single Session's engine process, so that process can keep running
+until it exits or the adapter is restarted or retired. Its tool calls fail
+with HTTP 401 from the proxy in the meantime. An indeterminate
 accepted-receipt write retains the known Session for reconciliation and must
 not be retried automatically.
 
@@ -3220,14 +3263,24 @@ and **Skip approval prompts**. Whoever approves sees "asks for full device
 access" and enters the six digits from the device. **Limit access** lets them
 untick permissions before approving; only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
-can approve the two elevated ones. In
+can approve the two elevated ones, or approve a host shell as the operator's
+own device, which would give it owner standing; any other approver gives at
+most what it holds. In
 **Needs attention** the request is one line with **Review**, which opens the
-details. A paired browser can sign in with an enrolled operator passkey and
-enter the number and confirm an ordinary pairing request on the consent origin. See [operator passkeys](operator-passkeys.md) for
+details. In a paired browser, sign out of any Station account before signing
+in with an enrolled operator passkey. Signing in or out of an account ends
+that browser's operator sessions. On the consent origin you can enter the
+number and confirm an ordinary pairing request. See [operator passkeys](operator-passkeys.md) for
 setup and availability. (The share prompt's **Request pairing for this browser** still
 asks for the full default grant; it says so on screen.) The requesting
 screen says the same level, and a grant approved as asked is listed as
 **Full device access**.
+
+When Station asks **Whose device is this?**, choose **This is my device**
+only for your own sign-in. For Tailscale the answer applies to everything
+under that login. Review it under **Manage Station → Devices with access →
+Tailscale sign-ins**. A device with limited access cannot give another
+device more access than it has.
 
 A Device may already hold `access:manage` from the historical default grant.
 In **Change access**, **Read-only**, **Delegation** and **Standard** preserve
@@ -3257,13 +3310,18 @@ never changes a stored name.
 An operator can separately grant **Approve pairing requests** (`access:approve`).
 This allows that Device to list, approve, or deny pending requests, without
 Device-management access. A Device tied to a person keeps it only while that
-person's Station group is Admin (#3557). A pairing notification opens the exact request in
+person's Station group is Admin (#3557). Approving a device as the
+operator's (**This is my device**) is the operator's alone. A pairing notification opens the exact request in
 **Notifications**; opening it does not approve it. Devices without approval
 authority see the trusted-Station remedy instead of decision controls.
 
-The current terminal and voice listeners retain a separate direct-loopback
-path without credential verification. Browser-shaped upgrades on that path
-must use an allowed Station Origin; this check is not a Device-scope check.
+The terminal and voice listeners allow direct loopback connections without
+a credential. Voice then offers speech only. For authenticated voice, get a
+single-use ticket from `POST /api/voice/sessions` and send it in the socket's
+first authentication message. On a personal Station this requires the
+operator's identity and voice permission. Account-bound devices and personal
+access tokens cannot open a voice socket. Browser upgrades still need an
+allowed Station Origin.
 A read-only pairing is therefore not a sandbox against a local process. See
 the [current transport matrix](../security/remote-access-threat-model.md#surface-matrix)
 and the HTTP-scope rationale in
@@ -3380,8 +3438,11 @@ publishes `_station._tcp` on every eligible private IPv4 interface with TXT
 on your tailnet)"). The SRV port is that address's own port, and the address
 records are the LAN interfaces; neither is a listener, so clients connect only to
 `appOrigin`. Without such an address the state stays `loopback-only` and nothing
-is published. While advertised, the address is rechecked every five seconds;
-while there is none (no mapping, or no usable Tailscale), every 30 seconds. When
+is published. Tailscale is asked for the address every five seconds until it
+gave the same one twice, then once a minute, and at once after Station itself
+changed its Tailscale Serve mapping. So a mapping you change by hand can take up
+to a minute to show. While there is no address (no mapping, or no usable
+Tailscale), it is asked every 30 seconds. When
 Tailscale answers that the address changed, the advertisement is replaced, and
 when it answers that the address is gone (mapping removed, Funnel turned on,
 several addresses, or the preview turned off), the advertisement is withdrawn. A

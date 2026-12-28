@@ -4,6 +4,7 @@ import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-we
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_EXECUTION_LIMITS,
+  SCHEDULER_JOB_RUNNING,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerConcurrencyDisposition,
@@ -43,6 +44,13 @@ import {
   parseGitHubPullRequestTarget,
   probeGitHubPullRequest,
 } from './external-monitor.js';
+import {
+  becomesOwners,
+  JOB_IS_THE_OWNERS_TO_SET,
+  JOB_WONT_RUN_REASON,
+  type JobOwnership,
+  jobOwnerHolds,
+} from './job-owner-hold.js';
 import type { ScheduledConversationRunner } from './scheduled-conversation-runs.js';
 import {
   type AttachedMonitorTrigger,
@@ -138,6 +146,23 @@ function createRequestFingerprint(request: Record<string, unknown>): string {
   return createHash('sha256')
     .update(JSON.stringify(canonical(request)))
     .digest('hex');
+}
+
+/** A job only this Station's owner may set up. */
+export class SchedulerJobNotOwnersError extends Error {
+  constructor() {
+    super(JOB_IS_THE_OWNERS_TO_SET);
+    this.name = 'SchedulerJobNotOwnersError';
+  }
+}
+
+/** A job can't be taken over while a run of it is going. */
+export class SchedulerJobRunningError extends Error {
+  readonly code = SCHEDULER_JOB_RUNNING;
+  constructor(name: string) {
+    super(`Job '${name}' is running. Take it over when it is done.`);
+    this.name = 'SchedulerJobRunningError';
+  }
 }
 
 export class SchedulerJobNotFoundError extends Error {
@@ -404,6 +429,11 @@ export interface BuiltinSchedulerOptions {
    * run stays recorded as interrupted.
    */
   interruptedRuns?: InterruptedRunFollower;
+  /**
+   * Whose automations run (`job-owner-hold.ts`). Absent: everybody's, as on a
+   * hosted Station, which has no single owner.
+   */
+  jobOwnership?: JobOwnership;
   notificationService?: NotificationService | null;
   integrationSecretResolver?: IntegrationSecretResolver;
   onActionableMonitor?: (input: {
@@ -416,6 +446,8 @@ export interface BuiltinSchedulerOptions {
     projectId: string;
     agentId: string;
     prompt: string;
+    /** Who set the job up; one held for its owner never gets here. */
+    createdBy: SchedulerAutomationCreator | undefined;
     principal: { kind: 'scheduled-job'; jobId: string; runId: string };
     /** Private execution authority, always fully materialized by the scheduler. */
     monitor: Readonly<{
@@ -1162,6 +1194,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
   private dispatchDue(onlyOneShot: boolean) {
     const now = Date.now();
     let receipts: SchedulerDispatchReceipt[];
+    this.adoptOwnersJobs();
     try {
       const held = this.heldJobPredicate();
       receipts = this.requireRead(
@@ -1336,7 +1369,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     | ((job: StoredSchedulerJob) => boolean)
     | undefined {
     const hold = this.options.projectHold;
-    const refused = this.options.jobRefusal;
+    const refused = this.jobRefusal();
     if (!hold) return refused && ((job) => refused(job) !== undefined);
     const projects = projectScheduleHolds(hold);
     return (job) => {
@@ -1348,6 +1381,44 @@ export class BuiltinScheduler implements ISchedulerProvider {
         projects.holdsWorkspace(job.target.workspace.projectSlug)
       );
     };
+  }
+
+  /** Why a job starts no run now, whoever asks; one reading per claim. */
+  private jobRefusal():
+    | ((job: StoredSchedulerJob) => string | undefined)
+    | undefined {
+    const { jobRefusal, jobOwnership } = this.options;
+    if (!jobOwnership) return jobRefusal && ((job) => jobRefusal(job));
+    const wontRun = jobOwnerHolds(jobOwnership);
+    return (job) => {
+      const why = wontRun(job);
+      return why ? JOB_WONT_RUN_REASON[why] : jobRefusal?.(job);
+    };
+  }
+
+  /**
+   * While the owner is alone here, a job nobody is recorded for is theirs, and
+   * so is one from a phone Station has long forgotten. It is recorded so, and
+   * then stays theirs when somebody else joins: otherwise it would stop running
+   * that day.
+   */
+  private adoptOwnersJobs(): void {
+    const ownership = this.options.jobOwnership;
+    if (!ownership) return;
+    try {
+      const adopted = this.ledger.adoptJobs(
+        ownership.owner,
+        becomesOwners(ownership),
+        Date.now(),
+      );
+      if (adopted > 0)
+        this.options.logger?.info('Recorded the owner on older jobs', {
+          count: adopted,
+        });
+    } catch (error) {
+      // The ledger reports itself on its next read; the jobs still run.
+      this.options.logger?.warn('Could not record owners of jobs', { error });
+    }
   }
 
   /** The adapter a Project job's run invokes in place of a bare turn. */
@@ -1630,7 +1701,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             id,
           }),
         );
-        const refusal = this.options.jobRefusal?.(job);
+        const refusal = this.jobRefusal()?.(job);
         const monitorResult = refusal
           ? undefined
           : await this.executeExternalMonitor(receipt);
@@ -1876,6 +1947,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             projectId: config.projectId!,
             agentId: config.agentId,
             prompt: receipt.job.prompt,
+            createdBy: receipt.job.createdBy,
             principal: {
               kind: 'scheduled-job',
               jobId: receipt.jobId,
@@ -2258,7 +2330,17 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async listJobs(): Promise<SchedulerJob[]> {
     const hold = this.options.projectHold;
     let projectHolds: ReturnType<typeof projectScheduleHolds> | undefined;
-    return this.requireRead(this.ledger.listViews()).map((job) => {
+    const wontRunFor = jobOwnerHolds(this.options.jobOwnership);
+    return this.requireRead(this.ledger.listViews()).map((view) => {
+      const wontRun = wontRunFor(view);
+      // It waits for the owner to take it over, once, with the other held ones.
+      // That it failed before is no second thing to do about it.
+      const {
+        consecutiveFailures: _failures,
+        pausedItself: _paused,
+        ...waiting
+      } = view;
+      const job = wontRun ? { ...waiting, wontRun, nextRun: undefined } : view;
       if (job.projectId && hold) {
         projectHolds ??= projectScheduleHolds(hold);
         const projectHold = projectHolds.reason(job.projectId);
@@ -2329,6 +2411,13 @@ export class BuiltinScheduler implements ISchedulerProvider {
     readonly jobId?: string;
     readonly replayed?: true;
   } {
+    // Whatever stores a job, not only the route: none is made that won't run.
+    const ownership = this.options.jobOwnership;
+    if (
+      ownership &&
+      !(opts.createdBy && ownership.isOwner(opts.createdBy.userId))
+    )
+      throw new SchedulerJobNotOwnersError();
     const displayName = opts.displayName?.trim() || undefined;
     if (!opts.name?.trim() && !displayName)
       throw new Error('Job name is required');
@@ -2743,6 +2832,40 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return found.kind === 'available' ? found.value : undefined;
   }
 
+  /**
+   * The owner makes a job that won't run their own. It keeps its schedule,
+   * history and whether it is on; its next run is the next one due from now.
+   */
+  async takeOverJob(
+    target: string,
+    input: {
+      jobId: string;
+      owner: SchedulerAutomationCreator;
+      /** Where its runs land from now on, when that has to change. */
+      runTarget?: SchedulerAutomationTarget;
+    },
+  ): Promise<void> {
+    const job = (await this.listJobs()).find(
+      (candidate) =>
+        candidate.name === target &&
+        candidate.unattendedPrincipal?.jobId === input.jobId,
+    );
+    if (!job?.wontRun) throw new SchedulerJobNotFoundError(target);
+    const result = this.ledger.takeOver({
+      name: target,
+      jobId: input.jobId,
+      from: job.createdBy?.userId,
+      owner: input.owner,
+      ...(input.runTarget ? { target: input.runTarget } : {}),
+      now: Date.now(),
+    });
+    if (result.kind === 'unavailable') throw storageError(result);
+    if (result.kind === 'not-found')
+      throw new SchedulerJobNotFoundError(target);
+    if (result.kind === 'busy') throw new SchedulerJobRunningError(target);
+    this.armOneShot(Date.now() - 1);
+  }
+
   /** #5069: why a manual run of this job is refused now, if it is. */
   private heldRunRefusal(target: string): string | undefined {
     const predicate = this.heldJobPredicate();
@@ -2751,7 +2874,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (existing.kind === 'unavailable') return undefined;
     const job = existing.value.find((candidate) => candidate.name === target);
     if (!job || !predicate(job)) return undefined;
-    const refusal = this.options.jobRefusal?.(job);
+    const refusal = this.jobRefusal()?.(job);
     if (refusal) return refusal;
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
@@ -2931,12 +3054,16 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   startWebhookEvent(target: string, admission: SchedulerWebhookAdmission) {
     if (this.stopping) throw new Error('Scheduler is stopping');
+    const refused = this.jobRefusal();
     const claimed = this.ledger.claimManual(
       target,
       Date.now(),
       undefined,
       undefined,
-      admission,
+      {
+        ...admission,
+        allows: (job) => refused?.(job) === undefined && admission.allows(job),
+      },
     );
     if (claimed.kind === 'unavailable') throw storageError(claimed);
     if (claimed.kind === 'busy') return { outcome: 'busy' } as const;

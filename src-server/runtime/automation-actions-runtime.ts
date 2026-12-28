@@ -6,6 +6,7 @@ import {
   type AutomationConfiguration,
   type AutomationRevocationCause,
   type AutomationRule,
+  type AutomationRuleChatRefusal,
   type AutomationRuleList,
   type AutomationRunFacts,
   type AutomationStepEngine,
@@ -49,6 +50,7 @@ import {
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
 import { githubNewItemsPreviewEnabled } from '../services/automation/github-poll.js';
+import { ruleChatRefusal } from '../services/automation/owners-chat.js';
 import {
   type SteppedEngine,
   sameStepEngine,
@@ -138,6 +140,7 @@ interface AutomationActionsOptions {
     | 'recordPersonTakeover'
     | 'hasActiveTurn'
     | 'currentConversationSessionId'
+    | 'sessionRecordedOwnerId'
     | 'sessionSteppedAutomationGround'
     | 'sessionEngineProvider'
     | 'configureSteppedModelProviders'
@@ -147,6 +150,7 @@ interface AutomationActionsOptions {
     EventStore,
     | 'listEvents'
     | 'conversationForSession'
+    | 'conversationSessions'
     | 'readProjectTaskRoomExecutionBinding'
     | 'taskMemoryStore'
     | 'readTurnDigestFacts'
@@ -345,6 +349,17 @@ const STEP_END_MESSAGES: Readonly<Record<string, string | undefined>> = {
  * report a turn it did accept.
  */
 const INDETERMINATE_QUIET_MS = 60_000;
+
+/** The intent reason when the chat a rule names may not be written into. */
+const CHAT_REFUSAL_REASONS: Readonly<
+  Record<AutomationRuleChatRefusal, string>
+> = {
+  'chat-missing': 'target_thread_unavailable',
+  'chat-not-owners': 'target_thread_not_owners',
+  // Known: this run is over then, only the rule stays; what set it off does
+  // not come again.
+  'chat-unknown': 'target_thread_unknown',
+};
 
 /** The intent reason when the end of a chat run's turn was never found. */
 const TURN_LOST_REASON = 'turn_end_not_found';
@@ -915,6 +930,7 @@ class AutomationActionsRuntime implements AutomationActions {
   private submitAmendment(intent: AutomationActionIntent): void {
     const index = intent.amendments?.length ?? 0;
     if (!intent.conversationId || !intent.mandate || index === 0) return;
+    if (this.chatRefusal(intent)) return;
     this.options.inbox()?.submit({
       conversationId: intent.conversationId,
       clientTurnId: amendmentTurnKey(intent.intentId, index),
@@ -1146,6 +1162,7 @@ class AutomationActionsRuntime implements AutomationActions {
           UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION &&
         input.payload.clientOrigin?.actor.kind === 'internal' &&
         this.currentRule(intent) &&
+        !this.chatRefusal(intent) &&
         (waitsForItsTurn(intent) ||
           (intent.deadlineAt !== undefined && !this.deadlinePassed(intent))) &&
         this.options.ledger().episode(intent.episodeKey) !== undefined &&
@@ -1437,14 +1454,16 @@ class AutomationActionsRuntime implements AutomationActions {
         rule.action.kind === 'post-to-thread' &&
         rule.action.threadId === notice.threadId &&
         sourceGrantsRuleAction(source, rule);
-      if (authorized) {
-        const lineage = this.options.eventStore.conversationForSession(
-          notice.threadId,
-        );
-        if (!lineage) {
-          ledger.settleThreadCloseNotice(notice.deliveryKey, notice.ruleId);
-          continue;
-        }
+      const refusal = authorized
+        ? ruleChatRefusal(this.options, notice.threadId)
+        : undefined;
+      // Offered again at the next look; anything else settles it below.
+      if (refusal === 'chat-unknown') continue;
+      const lineage =
+        authorized && !refusal
+          ? this.options.eventStore.conversationForSession(notice.threadId)
+          : undefined;
+      if (lineage) {
         const result = inbox.submit({
           conversationId: lineage.conversationId,
           clientTurnId: `automation-close:${notice.ruleId}:${notice.episodeId}`,
@@ -1760,22 +1779,6 @@ class AutomationActionsRuntime implements AutomationActions {
       claim.release();
       return;
     }
-    const targetThreadId = intent.action.threadId;
-    const lineage =
-      this.options.eventStore.conversationForSession(targetThreadId);
-    if (!lineage) {
-      claim.release();
-      ledger.updateIntent(
-        intent.intentId,
-        { state: 'refused', reason: 'target_thread_unavailable' },
-        Date.now(),
-      );
-      return;
-    }
-    const conversationId = lineage.conversationId;
-    const targetSessionId =
-      this.options.orchestration.currentConversationSessionId(conversationId) ||
-      targetThreadId;
     const start = await this.startOptions(intent, project.slug);
     if (start.kind === 'deferred' || !this.newItemStartEnabled(intent)) {
       claim.release();
@@ -1790,6 +1793,29 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       return;
     }
+    // Whose chat it is, asked after everything that waits and before anything
+    // is written: a refused chat gets no mark, no hold and no Ask.
+    const targetThreadId = intent.action.threadId;
+    const chatRefusal = this.chatRefusal(intent);
+    const lineage = chatRefusal
+      ? undefined
+      : this.options.eventStore.conversationForSession(targetThreadId);
+    if (!lineage || chatRefusal) {
+      claim.release();
+      ledger.updateIntent(
+        intent.intentId,
+        {
+          state: 'refused',
+          reason: CHAT_REFUSAL_REASONS[chatRefusal ?? 'chat-missing'],
+        },
+        Date.now(),
+      );
+      return;
+    }
+    const conversationId = lineage.conversationId;
+    const targetSessionId =
+      this.options.orchestration.currentConversationSessionId(conversationId) ||
+      targetThreadId;
     const outsideAuthors = admitsOutsideGitHubAuthors(
       rule.match.type,
       rule.match.where,
@@ -2301,6 +2327,19 @@ class AutomationActionsRuntime implements AutomationActions {
         : automationStepMessage(intent, stepIndex);
     // A later step with no recorded `continue` before it has no prompt.
     if (message === undefined) return;
+    // Also asked for what waited over a restart: the chat may have changed hands.
+    const chatRefusal = this.chatRefusal(intent);
+    if (chatRefusal) {
+      this.options
+        .ledger()
+        .updateIntent(
+          intent.intentId,
+          { state: 'refused', reason: CHAT_REFUSAL_REASONS[chatRefusal] },
+          Date.now(),
+        );
+      this.releaseKnown(intent.intentId);
+      return;
+    }
     const result = this.options.inbox()?.submit({
       conversationId: intent.conversationId,
       clientTurnId: stepTurnKey(intent.intentId, stepIndex),
@@ -2329,6 +2368,15 @@ class AutomationActionsRuntime implements AutomationActions {
       );
       if (result.outcome !== 'conflict') this.releaseKnown(intent.intentId);
     }
+  }
+
+  /** Why a rule may not write into the chat it names; undefined otherwise. */
+  private chatRefusal(
+    intent: AutomationActionIntent,
+  ): AutomationRuleChatRefusal | undefined {
+    return intent.action.kind === 'post-to-thread'
+      ? ruleChatRefusal(this.options, intent.action.threadId)
+      : undefined;
   }
 
   private releaseKnown(intentId: string): void {

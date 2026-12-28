@@ -21,6 +21,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
@@ -46,6 +47,9 @@ import { TaskRoomAttachments } from '../task-room-attachments.js';
 import { createTaskRoomContext } from '../task-room-context.js';
 import { TaskRoomConversationModule } from '../task-room-conversation-module.js';
 import { TaskRoomWorkModule } from '../task-room-work-module.js';
+
+// The person asking is the Station's owner: their coding engines run.
+testUsesOwnerIds('human:test:alice');
 
 const makeTempDir = trackTempDirs();
 
@@ -170,6 +174,8 @@ async function fixture(observe = true) {
   const bus = new EventBus();
   const adapter = new RoomAdapter();
   const warnings = vi.fn();
+  /** Whether the Task is shared by now. */
+  const readers = { others: false };
   const sessions = new OrchestrationService({
     adapterRegistry: createGateTestRegistry(adapter),
     eventBus: bus,
@@ -179,6 +185,7 @@ async function fixture(observe = true) {
       ...input,
       agent: { slug: 'researcher' },
     }),
+    taskReadByOthers: () => readers.others,
   });
   const graph = new TaskGraphService(directory, {
     resolveProjectWorkspace: async () => directory,
@@ -286,6 +293,7 @@ async function fixture(observe = true) {
     authorityForOwner: (id) =>
       sessionReadAuthorityFromRequest(id, undefined, undefined),
     readBinding: (id) => store.readProjectTaskRoomExecutionBinding(id),
+    readByOthers: () => readers.others,
   });
   room = new ProjectTaskRoomRuntime({
     attachments: new TaskRoomAttachments(join(directory, 'assets')),
@@ -466,6 +474,7 @@ async function fixture(observe = true) {
     });
   return {
     task,
+    readers,
     graph,
     room,
     adapter,
@@ -947,7 +956,11 @@ test('a room that cannot be reached right after the start still leaves its Task 
   }
 });
 
-async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {
+async function requestAgent(
+  f: Awaited<ReturnType<typeof fixture>>,
+  operationId = 'request',
+) {
+  const before = f.adapter.turns.length;
   const response = await f.post('/delegations', {
     prompt: 'Investigate',
     target: {
@@ -958,14 +971,14 @@ async function requestAgent(f: Awaited<ReturnType<typeof fixture>>) {
     taskRoomRequest: {
       taskId: f.task.id,
       taskCreatedAt: f.task.createdAt,
-      operationId: 'request',
+      operationId,
     },
   });
   expect(response.status, await response.clone().text()).toBe(200);
   const body = await readJson<{ data: TaskRoomWorkOutcome }>(response);
   if (body.data.kind !== 'recorded') throw new Error('Missing request record');
   expect(body.data.record.state, inspect(f.failures)).toBe('dispatched');
-  expect(f.adapter.turns).toHaveLength(1);
+  expect(f.adapter.turns).toHaveLength(before + 1);
   await vi.waitFor(() =>
     expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress'),
   );
@@ -1086,6 +1099,45 @@ test('an exact raw Session with a successor refuses a room reply with 403 before
     );
     expect(f.adapter.turns).toHaveLength(2);
     expect(f.adapter.turns[1].threadId).toBe('successor');
+  } finally {
+    await f.close();
+  }
+});
+
+test('a thread that began while only its owner could read does not go on once the Task is shared', async () => {
+  const f = await fixture();
+  const reply = (sessionId: string, operationId: string) =>
+    f.post(`/delegations/${sessionId}/continue`, {
+      message: 'And now?',
+      taskRoomReply: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId,
+        attachBrief: false,
+      },
+    });
+  try {
+    const alone = await requestAgent(f);
+    await f.complete(alone, 'turn-1', 'Initial answer');
+    await f.conversation.reconcile(f.task.id);
+    expect(f.sessions.readByOthers(alone)).toBe(false);
+
+    f.readers.others = true;
+    const refused = await reply(alone, 'reply-after-sharing');
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error:
+        'This agent thread can’t go on. Ask the agent again as a new question.',
+    });
+    expect(f.adapter.turns).toHaveLength(1);
+
+    // A new question starts a session that never held what is private.
+    const shared = await requestAgent(f, 'after-sharing');
+    expect(f.sessions.readByOthers(shared)).toBe(true);
+    await f.complete(shared, 'turn-2', 'Second answer');
+    await f.conversation.reconcile(f.task.id);
+    const goesOn = await reply(shared, 'reply-in-the-new-one');
+    expect(goesOn.status, await goesOn.clone().text()).toBeLessThan(300);
   } finally {
     await f.close();
   }

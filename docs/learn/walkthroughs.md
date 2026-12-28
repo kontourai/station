@@ -83,7 +83,8 @@ The Inbox can show an exact pending approval. Read the full command or tool
 arguments before choosing **Allow once**, an **Allow for this session** grant
 or **Deny**. Expand a clipped command with **Show all**. **Details** shows who
 asked and when. When the row needs more information, **Open chat** takes you to
-the request's review path.
+the request's review path. If somebody else started all or part of the chat,
+Station refuses approval and leaves **Deny** available.
 
 The capture shows a pending file read in the Inbox with its arguments, who
 asked and when, and the decision controls; **⋯** holds **Allow for this

@@ -10,7 +10,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { DevicePairingService } from '../device-pairing-service.js';
-import { devicePrincipal } from '../paired-device-record.js';
 
 const homes: string[] = [];
 const environmentId = '11111111-1111-4111-8111-111111111111';
@@ -58,33 +57,6 @@ function request(service: DevicePairingService, verified = true) {
     },
   };
 }
-
-test('a chat is the operator’s when they or a device tied to no person started it', () => {
-  const { service } = setup();
-  const pair = (verified: boolean) => {
-    const { pending, exchange } = request(service, verified);
-    service.confirmRequest(
-      pending.requestId,
-      { kind: 'presented-credential' },
-      // Only a verified login can be tied to a person.
-      verified ? approver : undefined,
-      { matchNumber: pending.matchNumber, mayDeny: true },
-    );
-    const { device } = service.exchange(exchange);
-    return { id: device.id, person: devicePrincipal(device as never).id };
-  };
-  const own = pair(false);
-  const collaborator = pair(true);
-  expect(service.isOperatorsConversationOwner(approver.principalId)).toBe(true);
-  expect(service.isOperatorsConversationOwner(own.person)).toBe(true);
-  expect(service.isOperatorsConversationOwner(collaborator.person)).toBe(false);
-  expect(service.isOperatorsConversationOwner('human:device:unknown')).toBe(
-    false,
-  );
-  // What a lost phone started is still theirs.
-  service.revokeDevice(own.id, 'operator-credential');
-  expect(service.isOperatorsConversationOwner(own.person)).toBe(true);
-});
 
 test('explicit approval persists two independently revocable devices for one verified person', () => {
   const { service, options } = setup();

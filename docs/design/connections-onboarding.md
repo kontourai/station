@@ -61,10 +61,13 @@ disabled apps are excluded, and the catalog is refreshed before dispatch.
 Credentials, account permissions, and a necessary target remain real user
 decisions. The full picker and configuration editors are optional customization.
 
-Usage sharing is a separate decision, asked by a card under the Home composer
+Usage numbers are a separate decision, asked once by a card under the Home composer
 that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.
+
+On a personal Station, the following setup steps are for the Station owner.
+Project members don't load the owner's engine connections or skill experiences.
 
 New chat opens the start composer (Agent & model, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
@@ -157,6 +160,10 @@ the shipped slices.
 Current spawn code additionally layers Station's augmented process environment and
 connection environment. The ACP process also supplies an explicit augmented child
 environment; the old “no env key” row is not the current spawn contract. Since #2932
+For answers other people can read, Station asks Claude Code to leave out
+personal instructions, skills, subagents and automatic memory. It keeps
+settings and hooks in force.
+
 Station makes the Claude Code spawn call itself, through the SDK's
 `spawnClaudeCodeProcess` option (`claude-code-spawn.ts`), to read permission requests
 from the engine's stdout. The SDK still builds the command, arguments and environment

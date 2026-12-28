@@ -709,10 +709,18 @@ export function createPeerChatRoutes(deps: {
             409,
           );
         // Receiver identity survives S restarts and never derives public keys from a bearer.
+        // Pages keep it with each chat there. A receiver names this connection in
+        // two ways, by its version, so it is kept in the one that was there first:
+        // else every older chat would read as somebody else's once both are updated.
+        const connection =
+          authority.grant.kind === 'device' &&
+          authority.principal.id === `station:${authority.grant.deviceId}`
+            ? authority.grant.deviceId
+            : undefined;
         const principalNamespace = JSON.stringify([
           authority.environmentId,
-          authority.principal.kind,
-          authority.principal.id,
+          connection ? 'human' : authority.principal.kind,
+          connection ? `human:device:${connection}` : authority.principal.id,
           authority.grant.kind === 'device'
             ? authority.grant.deviceId
             : authority.grant.kind,

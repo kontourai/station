@@ -1,0 +1,13 @@
+{
+  "revision": "af5841b9fa921b3dbcb3b043c71c22795c33b6a9",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Searched this page for the gallery capture and for scrolling: what it says about motion and reduced motion is unchanged. The capture only expects the Station button's new spoken name on the screens with a notice, and brings one line into view before it measures it.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the passages on the gallery: how it is started, its baseline and its workflows are as described. The capture only expects the Station button's new spoken name on the screens with a notice, and brings one line into view before it measures it.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the passages on dialogs and on the Gallery's seed: both hold. The capture only expects the Station button's new spoken name on the screens with a notice, and brings one line into view before it measures it.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read the passage on the gallery's pictures. This change doesn't touch them: it concerns the Station button's spoken name and one line of a Project's repositories. The passage still names pictures for an additional endpoint, the outbox and feedback, which the gallery no longer takes since the Privacy page; the sentence is corrected in the next change.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   describeTaskPullRequest,
   type TaskPullRequestFact,
@@ -19,6 +20,8 @@ export function TaskPullRequestChip({
   const fact = facts[0];
   if (!fact) return null;
   const { word, tone } = describeTaskPullRequest(fact);
+  // A GitLab merge request reads "MR !42", a pull request "PR #42" (#4834).
+  const { abbreviation, reference } = pullRequestWording(fact);
   return (
     <button
       type="button"
@@ -28,7 +31,7 @@ export function TaskPullRequestChip({
       onClick={() => onOpen(fact)}
     >
       <TaskStateChip tone={tone}>
-        PR #{fact.ref}
+        {abbreviation} {reference}
         {facts.length > 1 ? ` +${facts.length - 1}` : ''} · {word}
       </TaskStateChip>
     </button>

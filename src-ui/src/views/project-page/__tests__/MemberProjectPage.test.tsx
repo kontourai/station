@@ -759,10 +759,12 @@ test('redacts Station detail errors that could disclose a private Project', asyn
   renderPage();
 
   expect(
-    await screen.findByText('This Project isn’t here any more'),
+    await screen.findByText('This Project can’t be opened here'),
   ).toBeTruthy();
   expect(
-    screen.getByText('It was deleted, or you no longer have access.'),
+    screen.getByText(
+      'It was deleted, or you don’t have access to it on this device.',
+    ),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Go home' }));

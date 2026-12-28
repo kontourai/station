@@ -2,10 +2,13 @@ import { type ReactNode, useState } from 'react';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { relativeTime } from '../../utils/relativeTime';
 import type { WorkFacts } from '../../views/home/work-facts';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { QuestionGlyph, ShieldGlyph, WarningGlyph } from '../icons/Glyph';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import { ListRow } from './ListRow';
 import type { Need, NeedKind } from './needs-model';
@@ -64,7 +67,7 @@ export function NeedRow({
   onOpen: (need: Need) => void;
   onSnooze?: (need: Need, wakeAt: number) => void;
   /** What else can be done with it from here, such as Mark done. */
-  menuItems?: readonly RowMenuItem[];
+  menuItems?: readonly AnchoredMenuAction[];
   /** Set when the button unfolds what the row stands for. */
   expanded?: boolean;
   /** Whether this row's entry is the one shown beside the list. */
@@ -170,7 +173,7 @@ export function NeedRow({
       {since && <span className="need-row__time">{since}</span>}
       {menuItems.length > 0 && (
         <span className="need-row__menu">
-          <RowMenu
+          <AnchoredMenuActions
             items={menuItems}
             label={`Actions for ${need.title}`}
             open={menuOpen}

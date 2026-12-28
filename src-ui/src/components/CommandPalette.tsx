@@ -48,6 +48,7 @@ import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
 import { copyToClipboard } from '../lib/clipboard';
@@ -62,6 +63,10 @@ import {
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
+import {
+  stationSectionLabel,
+  stationSectionPath,
+} from '../views/station/station-sections';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
@@ -107,6 +112,7 @@ import {
 } from './icons/Glyph';
 import { LayoutIcon } from './icons/LayoutIcon';
 import { ProjectIcon } from './icons/ProjectIcon';
+import { Keycap } from './Keycap';
 import { LazyBoundary } from './LazyBoundary';
 import { useInboxSearchCommands } from './notifications/inbox-search-commands';
 import {
@@ -461,9 +467,11 @@ export default function CommandPalette({
     }
     return resolved;
   }, [isDockOpen, activeChat, activeConversation, openChats]);
+  // Running an app's command is the Station owner's: a member isn't offered it.
+  const isMember = useIsStationMember();
   const pluginPaletteCommands = useMemo(
     () =>
-      projectPluginPaletteCommands(plugins, {
+      projectPluginPaletteCommands(isMember ? [] : plugins, {
         activeChatId,
         hasProject: Boolean(selectedProject),
         // No global "current session"/"current task" concept reaches the
@@ -479,7 +487,7 @@ export default function CommandPalette({
         ),
         occupiedCommandIds: new Set(),
       }),
-    [plugins, activeChatId, selectedProject, surfaceVisibilityFlags],
+    [isMember, plugins, activeChatId, selectedProject, surfaceVisibilityFlags],
   );
   const pluginGenerationByName = useMemo(
     () => new Map(plugins.map((plugin) => [plugin.name, plugin])),
@@ -786,6 +794,15 @@ export default function CommandPalette({
             : 'Command history could not be reset on this device.',
         );
       },
+    });
+
+    list.push({
+      id: 'nav:station-devices',
+      label: stationSectionLabel('devices'),
+      group: GO_TO_GROUP,
+      kind: 'Station',
+      keywords: ['devices', 'devices with access', 'phone', 'who has access'],
+      run: () => navigate(stationSectionPath('devices')),
     });
 
     // Navigation (static)
@@ -1369,9 +1386,7 @@ export default function CommandPalette({
                 setActiveIndex(0);
               }}
             />
-            {showKeyboardHints && (
-              <kbd className="command-palette__key">esc</kbd>
-            )}
+            {showKeyboardHints && <Keycap>esc</Keycap>}
           </div>
         </div>
 
@@ -1531,9 +1546,7 @@ export default function CommandPalette({
                           )}
                         </span>
                         {cmd.shortcut && showKeyboardHints ? (
-                          <kbd className="command-palette__key">
-                            {cmd.shortcut}
-                          </kbd>
+                          <Keycap>{cmd.shortcut}</Keycap>
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
                             {cmd.kind}

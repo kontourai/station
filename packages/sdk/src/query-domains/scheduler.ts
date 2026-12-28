@@ -26,6 +26,7 @@ import {
   resolveIndeterminateJobMonitor,
   restartJobMonitor,
   runJob,
+  takeOverJob,
   updateJob,
 } from '../client/scheduler';
 import { type QueryConfig, useApiQuery } from '../query-core';
@@ -298,6 +299,16 @@ export function useToggleJob() {
       );
     },
     onSuccess: () => settleScheduledJob(queryClient),
+  });
+}
+
+export function useTakeOverJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ target, jobId }: { target: string; jobId: string }) =>
+      takeOverJob(await _getApiBase(), target, jobId),
+    // Also when it failed: somebody may have changed it meanwhile.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['scheduler'] }),
   });
 }
 

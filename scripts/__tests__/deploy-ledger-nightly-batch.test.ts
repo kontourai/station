@@ -417,7 +417,7 @@ function makeFixture() {
   };
 
   /** Run nightly.yml's real record-cli-ledger step in a fresh job checkout. */
-  const runFallback = (refuseChannel = '') => {
+  const runFallback = (refuseChannel = '', appStatus = '') => {
     const script = fallbackScript();
     expect(script).not.toContain('${{');
     return bash(runner(), script, {
@@ -425,6 +425,7 @@ function makeFixture() {
       CLI_RECORDED_AT,
       SOURCE_SHA: sourceSha,
       FIXTURE_REFUSE_CHANNEL: refuseChannel,
+      APP_STATUS: appStatus,
     });
   };
 
@@ -680,8 +681,11 @@ describe.skipIf(process.platform === 'win32')(
     it('records the npm row alone when the cohort never reaches its record job', () => {
       const f = makeFixture();
       const before = f.mainHead();
-      const fallback = f.runFallback();
+      const fallback = f.runFallback('', 'no-mac');
       expect(fallback.status, fallback.stderr).toBe(0);
+      expect(f.ledgerAt('main')[0].notes).toContain(
+        'Command line only; no app this time: GitHub had no Mac',
+      );
       const commits = f.commitsSince(before);
       expect(commits).toHaveLength(1);
       expect(commits[0].subject).toBe(
@@ -1267,6 +1271,54 @@ esac
   },
 );
 
+describe.skipIf(process.platform === 'win32')(
+  'Nightly ledger timing step',
+  () => {
+    function runTimingStep(outcome: string) {
+      const script = stepRun(
+        workflow('nightly-native-cohort.yml').jobs['record-native-completion'],
+        'Check for a finishing merge group before the Nightly ledger push',
+      );
+      const result = spawnSync(
+        'bash',
+        [
+          '-eo',
+          'pipefail',
+          '-c',
+          [
+            'node() { echo "called $*"; bash -c "$OUTCOME"; }',
+            script,
+            'echo continued',
+          ].join('\n'),
+        ],
+        {
+          env: { PATH: process.env.PATH, OUTCOME: outcome },
+          encoding: 'utf8',
+          windowsHide: true,
+        },
+      );
+      expect(result.stdout).toContain(
+        'called scripts/nightly-ledger-window.mjs',
+      );
+      return result;
+    }
+
+    it('warns and continues recording on a script error', () => {
+      const result = runTimingStep('exit 1');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('::warning::Queue timing unavailable');
+      expect(result.stdout).toContain('continued');
+    });
+
+    it('propagates termination before recording', () => {
+      const result = runTimingStep('kill -TERM $$');
+      expect(result.status).toBe(143);
+      expect(result.stdout).not.toContain('::warning::');
+      expect(result.stdout).not.toContain('continued');
+    });
+  },
+);
+
 describe('the workflow wiring of the one-commit Nightly ledger', () => {
   const nightly = workflow('nightly.yml');
   const fallback = nightly.jobs['record-cli-ledger'];
@@ -1292,6 +1344,7 @@ describe('the workflow wiring of the one-commit Nightly ledger', () => {
       'test-gate',
       'nightly-cli',
       'native-cohort',
+      'native-reservation',
     ]);
     for (const cohort of ['success', 'failure', 'cancelled', 'skipped'])
       expect(evaluate(needsFor(cohort)), cohort).toBe(true);
@@ -1329,7 +1382,9 @@ describe('the workflow wiring of the one-commit Nightly ledger', () => {
       expect(start).toBeGreaterThanOrEqual(0);
       return (line ?? '').slice(start).replace(/\)\s*$/, '');
     };
-    expect(npmRecord(nativeRecordScript())).toBe(npmRecord(fallbackScript()));
+    expect(npmRecord(fallbackScript())).toBe(
+      `${npmRecord(nativeRecordScript())} --app-status "\${APP_STATUS:-}"`,
+    );
     expect(npmRecord(fallbackScript())).toContain('--if-absent');
     // A registry stall must not eat the job: npm's own bounded fetch, and a
     // failure only defers the row to record-cli-ledger.

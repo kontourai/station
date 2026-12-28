@@ -47,3 +47,16 @@
 .knowledge-store-section__connect .path-autocomplete__browse-btn {
   min-width: 44px;
 }
+
+/* Room for the notice in the place of the line under the button. */
+.knowledge-store-section__setup > .empty__action {
+  inline-size: 100%;
+}
+.knowledge-store-section__create {
+  max-inline-size: 22rem;
+  margin-inline: auto;
+  justify-items: center;
+}
+.knowledge-store-section__create > .attached-notice {
+  inline-size: 100%;
+}

@@ -2118,7 +2118,11 @@ describe('Muse registration', () => {
     });
     expect(deliversAuthoredToolServers(matrix)).toBe(false);
     expect(matrix.skills.state).toBe('unsupported');
-    expect(matrix.commands.state).toBe('unsupported');
+    // A command is filled in by Station and arrives as the turn's text.
+    expect(matrix.commands).toEqual({
+      state: 'session',
+      channel: 'message-text',
+    });
   });
 
   // The matrix cell above is a CLAIM. This is the gate that decides whether a

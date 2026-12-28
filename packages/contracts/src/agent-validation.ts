@@ -6,6 +6,7 @@ import {
   type EngineCapabilityMatrix,
   resolveEngineCapabilityMatrix,
 } from './engine-capability-matrix.js';
+import { skillsNotLookedUpSentence } from './engine-features.js';
 
 /**
  * archive#1003: matrix-driven replacement for the
@@ -102,12 +103,12 @@ const SURFACE_TO_MATRIX_KEY: Record<
 
 const MESSAGE_BUILDERS: Record<
   AgentCapabilitySurface,
-  (engineDisplayName: string) => string
+  (engineDisplayName: string, matrix: EngineCapabilityMatrix) => string
 > = {
   prompt: (name) => `${name} can't receive instructions from Station`,
-  skills: (name) => `${name} can't receive skills from Station`,
+  skills: (name, matrix) => skillsNotLookedUpSentence(matrix, name),
   tools: (name) => `${name} can't receive tool servers from Station`,
-  commands: (name) => `${name} can't run Station-defined slash commands`,
+  commands: (name) => `${name} can't run commands from Station`,
 };
 
 /** Authored instructions may use a system field or ordinary first-turn text. */
@@ -140,7 +141,7 @@ export function agentEngineValidationFindings(
       findings.push({
         capability: surface,
         engineId: matrix.engineId,
-        message: MESSAGE_BUILDERS[surface](engineDisplayName),
+        message: MESSAGE_BUILDERS[surface](engineDisplayName, matrix),
       });
     }
   }

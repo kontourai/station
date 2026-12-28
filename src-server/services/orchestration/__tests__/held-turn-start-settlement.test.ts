@@ -15,6 +15,7 @@ import {
   type ProviderTurnStartResult,
   SendTurnRefusedError,
 } from '../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -28,6 +29,8 @@ import { OrchestrationService } from '../orchestration-service.js';
  */
 const makeTempDir = trackTempDirs();
 const THREAD = 'held-start-chat';
+/** The person at their own Station: a coding engine starts for its owner. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 /**
  * Shaped like the Claude adapter around an engine exit: the session record
@@ -139,16 +142,22 @@ async function boot(
     adapter.events.close();
     store.close();
   });
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: THREAD, provider: 'claude' },
-  });
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: THREAD, provider: 'claude', metadata: { ...OWNER } },
+    },
+    OWNER,
+  );
   let keys = 0;
   const send = (input: string) =>
-    service.dispatch({
-      type: 'sendTurn',
-      input: { threadId: THREAD, input, clientTurnId: `key-${++keys}` },
-    }) as Promise<ProviderTurnStartResult>;
+    service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId: THREAD, input, clientTurnId: `key-${++keys}` },
+      },
+      OWNER,
+    ) as Promise<ProviderTurnStartResult>;
   const outcome = (input: string) =>
     send(input).then(
       (result) => ({ kind: 'started' as const, turnId: result.turnId }),
@@ -445,6 +454,19 @@ describe('a turn start held over an engine exit', () => {
 
   test('a turn naming an earlier Session with no engine says to continue the conversation by its id', async () => {
     const h = await boot();
+    // The engine's start report records the chat's owner, as a real engine's
+    // does; the earlier Session of the conversation is theirs by its lineage.
+    h.adapter.events.push({
+      eventId: 'held-start-chat-started',
+      provider: 'claude',
+      threadId: THREAD,
+      sessionId: THREAD,
+      createdAt: new Date().toISOString(),
+      method: 'session.started',
+      initialState: 'created',
+      metadata: { ...OWNER },
+    } as CanonicalRuntimeEvent);
+    await h.persisted('held-start-chat-started');
     const earlier = `${THREAD}:session:earlier`;
     h.store.reserveNextConversationSession({
       conversationId: THREAD,
@@ -453,10 +475,13 @@ describe('a turn start held over an engine exit', () => {
       createdAt: new Date().toISOString(),
     });
     const answer = await h.service
-      .dispatch({
-        type: 'sendTurn',
-        input: { threadId: earlier, input: 'hello?', clientTurnId: 'stale' },
-      })
+      .dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId: earlier, input: 'hello?', clientTurnId: 'stale' },
+        },
+        OWNER,
+      )
       .then(
         () => 'started',
         (error: unknown) =>

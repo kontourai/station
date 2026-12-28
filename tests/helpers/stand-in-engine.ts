@@ -26,7 +26,6 @@ import {
   prepareLiveStationBuild,
   startStation,
   stationRootForLiveHome,
-  stopStation,
 } from './live-station-task';
 
 type Mode = 'signed-out' | 'signed-in' | 'expired';

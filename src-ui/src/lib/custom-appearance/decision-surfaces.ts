@@ -45,7 +45,7 @@ export const DECISION_SURFACES = [
   // Sharing review
   'task-sharing', // ProjectTaskSharingControl
   'account-sharing', // AccountSharingSection: SharingControls
-  'usage-sharing-prompt', // UsageSharingPrompt
+  'usage-numbers-card', // UsageNumbersCard
   // Agent proposals
   'job-proposal', // AgentScheduleNotes: JobProposalCard
   'automation-proposal', // AgentScheduleNotes: AutomationProposalCard

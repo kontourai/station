@@ -29,6 +29,11 @@ both is a writer isolated from another writer, described under
 [Parallel Station writers](#parallel-station-writers). In a jj repository that
 writer works with Git in its own checkout, and jj sees its branch as a bookmark.
 
+The checkout goes beside the repository, in `<repository>-worktrees/`. For a
+repository in [Station's own folder for Projects](../reference/api.md#where-a-new-project-goes)
+it goes to `copies/<repository>/` there, so that every other folder in it is a
+Project. A repository that already has the folder beside it keeps using that one.
+
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
 [foreground executor](../../src-server/services/execution-target/execution-target-execution.ts)
@@ -299,9 +304,11 @@ conversation names it for settlement. After a discard the conversation cannot
 continue (`continuation_workspace_worktree_gone`). Details marks the
 workspace discarded and the composer displays that reason before a send.
 
-Project settings lists kept worktrees under **Chat workspace**. The list
-reads activity from the chat's current Session and worktree ownership from
-its first Session. Station applies the 1,024-chat limit to the Project recorded
+Project settings lists kept worktrees under **Chat workspace**. On a personal
+Station only the owner sees full paths and commands. Other readers see the
+folder name. Discard requires `orchestration:operate`, access to the discard
+route and permission to end that chat. The list reads activity from the
+chat's current Session and worktree ownership from its first Session. Station applies the 1,024-chat limit to the Project recorded
 when each worktree started. Requests for the same Project share a Git listing
 when they arrive before the read starts. The view refreshes after a
 discard and when the window regains focus. If the repository changes during

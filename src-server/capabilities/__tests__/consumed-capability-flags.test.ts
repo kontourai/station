@@ -119,7 +119,8 @@ function orchestrationRoutes(
   deps: Record<string, unknown> = {},
 ) {
   return createOrchestrationRoutes(
-    service as never,
+    // A chat here has no part that is somebody else's unless a probe says so.
+    { ownerWritesInSomebodyElses: () => false, ...service } as never,
     {
       eventBus: { subscribe: () => () => {} },
       logger: { debug: vi.fn() },

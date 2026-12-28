@@ -45,6 +45,41 @@ async function fixture() {
 }
 
 describe('account preference HTTP persistence', () => {
+  test('answer details follow the person and a later device cannot import over them', async () => {
+    const f = await fixture();
+    const replySignature = {
+      model: false,
+      cost: true,
+      estimates: false,
+      time: true,
+    };
+    expect((await f.call({ replySignature })).status).toBe(200);
+    const owner = {
+      principalId: humanPrincipal('fixture', 'person', 'Fixture person').id,
+    };
+    await new AccountPreferencesStore(f.home).patch(
+      owner,
+      { replySignature: { model: true } },
+      true,
+    );
+    const restarted = new Hono().route('/api/me', f.build());
+    expect(
+      await (
+        await f.call(undefined, { 'x-test-device': 'phone' }, restarted)
+      ).json(),
+    ).toMatchObject({ data: { values: { replySignature } } });
+    const other = await f.call(undefined, { 'x-test-person': 'other' });
+    expect(other.status).toBe(200);
+    const body = await other.json();
+    expect(body).toMatchObject({
+      success: true,
+      data: { values: expect.any(Object) },
+    });
+    expect(body).not.toHaveProperty('data.values.replySignature');
+    for (const bad of [{ estimates: 'yes' }, { other: true }])
+      expect((await f.call({ replySignature: bad })).status).toBe(400);
+  });
+
   test('answer width persists across devices and restart, validates choices, and resets independently', async () => {
     const f = await fixture();
     for (const chatAnswerWidth of ['comfortable', 'wide', 'full']) {

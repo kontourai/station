@@ -479,7 +479,10 @@ the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
 forge requests. A number can match an unobserved link. Title words require a
 current snapshot. The source reports partial results when history or the
-eight-chat result window is truncated. The palette keeps loaded matches,
+eight-chat result window is truncated. Each result carries the matched
+link's forge as `provider`, so Search heads these rows "Linked pull
+request(s)", "Linked merge request(s)" or, when they mix, "Linked pull and
+merge requests". The palette keeps loaded matches,
 combines duplicates by conversation ID and resolves the chat again on open.
 
 The current Task and message providers return bounded result windows and do
@@ -498,11 +501,14 @@ from the whole authorized file before that window and ranks above title and
 message matches. Description snippets center on the match when one exists.
 A larger scope still reports a partial window; only a bounded provider page
 crosses the port.
-One request may execute per reader; there is no queue. The runtime warms both
-workers at composition and awaits the readers needed by each operation before
-starting its read deadlines. Readiness is bounded by the worker's own deadline;
-a cold or replacement worker can therefore add wait time outside the read
-budget. Deadline/cancellation fences result acceptance and retains the
+Each reader executes one request at a time and has no queue. The runtime
+warms both readers during composition. When running from source on Windows,
+it schedules that work for the next event loop turn so route setup can finish
+protecting the per-boot secret file and its directory before the TypeScript
+loaders start their helper processes. Each operation waits for the readers it needs
+before starting its read deadlines. The worker's own deadline bounds this
+wait, so a cold or replacement worker can add time outside the read budget.
+Deadline/cancellation fences result acceptance and retains the
 exact worker until exit/termination is confirmed. An uncertain or rejected
 cleanup occupies the slot; `inspect()` reports retiring/incomplete and bounded
 `close()` reports winding-down/incomplete. Repeated close joins pending cleanup
@@ -538,9 +544,10 @@ supports exact Session metadata and indexed-message event point reads. Hosted
 Task authority is rejected before worker admission. The search route resolves
 a Project filter against the caller's readable Projects. An unreadable id or
 slug returns the same response as a missing Project. The personal Task worker
-receives the bounded id and slug references for the allowed Projects. A member
-with no readable Projects receives no Task hits. An exact Task open checks
-Project membership again and hides a denied Task behind the missing result.
+receives the allowed Project references and, for a member, the IDs of Tasks
+shared with them. A member with no shared Tasks gets no Task hits. An exact
+Task open rechecks both Project membership and the Task share. A denied Task
+looks like a missing one.
 Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
@@ -847,7 +854,10 @@ reach those retained rows. In-flight reads retain ordering and retry if a
 live row they needed fell out of the merge journal.
 
 [ProjectRoomAgentModule](../../../src-server/services/projects/project-room-agent-module.ts)
-journals explicit requests before canonical Session launch. It captures a bounded
+journals explicit requests before canonical Session launch. On a personal
+Station only the Station owner may ask an Agent in a Project channel. The
+[access adapter](../../../src-server/runtime/routes/project-room-access.ts)
+checks this separately from Project roles. The module captures a bounded
 shared context and selected execution directory; membership, compute and workspace
 admission remain the production caller's responsibility. Ambiguous launch is not
 automatically repeated. Completed answers publish through a stable intent;
@@ -1231,7 +1241,11 @@ cookie jars/processes for the operator and each Project admin.
 `BrowserService.removeProject` ends those processes, then deletes the profiles,
 session records, local addresses and settings; `projectExists` keeps a deleted
 Project's agents from opening a new one.
-`browser-access.ts` admits the operator or active Project admins/owners for drive, and the operator’s own current paired Device for scoped view;
+The [personal Station gate](../../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+reserves Browser routes for the Station owner. A Project role alone cannot
+reach them. Within the service, `browser-access.ts` checks drive rights for
+the operator and active Project admins or owners, and scoped view rights for
+the operator’s own current paired Device.
 `actorOwnsSessionProfile` lets the operator see all profiles and restricts other
 callers to their own. The personal-host gate is necessary, not authority by
 itself. Internal credentials do not become human Pane authority.
@@ -1541,9 +1555,10 @@ transport merely because the resolver is extensible.
 
 [Mobile-device routes](../../../src-server/routes/mobile-device.ts) check current
 request authority and device access before calling the helper, then recheck
-currentness before publishing. The operator can use all devices; active admins
-or owners use devices explicitly shared with their Project. Inventory is
-filtered. Capture, start and open require device `drive` access. Power-off and
+currentness before publishing. The operator can use all devices. The service
+can filter devices shared with a Project for admins and owners, but the
+personal Station gate reserves `/api/mobile-devices` for the Station owner.
+Capture, start and open require device `drive` access. Power-off and
 ending the session for everyone require operator authority. The outer pairing
 scope gate separately requires terminal authority for mutation routes.
 

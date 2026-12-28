@@ -86,6 +86,8 @@ export interface ProjectDeletionPreview {
     readonly agents?: ProjectDeletionCount;
     /** What the Project works in, `false` when it has no folder. */
     readonly checkout?: 'repository' | 'folder' | false | null;
+    /** Where that is, from the home folder (`~`) where it lies in it. */
+    readonly folder?: string;
     /**
      * Copies of all of Station's data that failed updates left, which can
      * still contain the Project: `in-updates` when Updates shows the reader
@@ -247,8 +249,11 @@ export function describeProjectDeletion(
             {
               label:
                 keeps.checkout === 'folder'
-                  ? 'The folder and its files'
+                  ? `${keeps.folder ?? 'The folder'} and its files`
                   : 'Repository, branches and pull requests',
+              ...(keeps.folder && keeps.checkout !== 'folder'
+                ? { note: `In ${keeps.folder}` }
+                : {}),
             },
           ]),
       ...(olderCopies

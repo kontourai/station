@@ -43,6 +43,7 @@ import {
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { listRead } from '../../lib/list-read';
 import { pagePresses } from '../../lib/page-presses';
 import {
@@ -163,10 +164,18 @@ function useHomeWorkData(): HomeWorkData {
     [projectsQuery.data],
   );
   const sessions = listRead(useOrchestrationSessionsQuery());
-  const inventory = listRead(useConversationInventoryQuery());
+  // RD-7: the host's conversations and remote work are the owner's; a member's
+  // Home lists their own Sessions and their Projects' work only.
+  const member = useIsStationMember();
+  const inventory = listRead(
+    useConversationInventoryQuery({ enabled: !member }),
+  );
   const tasks = listRead(useTasksQuery());
   const taskStatus = useHomeTaskStatus(tasks.data);
-  const remoteSessions = useRemoteSessionsQuery(stationViewReadQueryOptions);
+  const remoteSessions = useRemoteSessionsQuery({
+    ...stationViewReadQueryOptions,
+    enabled: !member,
+  });
   const remoteError = remoteSessions.error;
   const remoteAccessRefused = isStationReadAccessRefusal(remoteError);
   const remoteSessionsResult = remoteAccessRefused

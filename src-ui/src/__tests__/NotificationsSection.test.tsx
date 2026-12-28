@@ -50,10 +50,22 @@ function GuardedHarness({ dirty }: { dirty: boolean }) {
 }
 
 describe('NotificationsSection', () => {
-  test('renders the push-notifications toggle and the notifications-inbox cross-link', () => {
+  test('describes push and sound separately and links to the inbox', () => {
     render(<NotificationsSection />);
 
-    expect(screen.getByText('Push notifications')).toBeTruthy();
+    expect(
+      screen.getByRole('switch', {
+        name: 'Push notifications',
+        description: 'Receive alerts from this Station in this browser.',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('switch', {
+        name: 'Needs you sound',
+        description:
+          'Play a sound on this device when something needs your input or fails.',
+      }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'View the notifications inbox' }),
     ).toBeTruthy();

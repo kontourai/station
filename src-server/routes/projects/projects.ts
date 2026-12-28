@@ -101,6 +101,7 @@ import {
   managedApprovalCeilingRefusalBody,
   managedCeilingRefuses,
 } from '../../security/managed-approval-ceiling.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   grantedPairingScope,
   type PairingScopeContextStore,
@@ -153,6 +154,11 @@ import {
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import type { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
+import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
+import {
+  PLACE_PROBLEMS,
+  ProjectPlaceError,
+} from '../../services/projects/project-places.js';
 import {
   describeProjectResolution,
   type ProjectManifestRecordReader,
@@ -188,7 +194,7 @@ import {
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
 import { pathAccessFailure } from '../../utils/path-access-failure.js';
-import { expandTilde } from '../../utils/paths.js';
+import { expandTilde, shortenHome } from '../../utils/paths.js';
 import { projectLayoutCatalogItems } from '../plugins/plugin-identity-enumeration.js';
 import {
   errorMessage,
@@ -211,8 +217,12 @@ import {
   withoutPersistedWorkingDirectory,
 } from './layout-working-directory.js';
 import { createOperatorSetupRoutes } from './operator-setup-routes.js';
+import { createProjectAnswers, memberProjectView } from './project-answers.js';
 import { createProjectIdentityRoutes } from './project-identity-routes.js';
-import { admitProjectLayoutWrite } from './project-layout-admission.js';
+import {
+  admitProjectLayoutWrite,
+  projectFolderRefusal,
+} from './project-layout-admission.js';
 import { createRepositoryAcquisitionRoutes } from './repository-acquisition-routes.js';
 import {
   createWorkspacePanePreviewRoutes,
@@ -344,8 +354,9 @@ interface ProjectRouteDeps {
   sessionWorkspaceDirectory?: SessionWorkspaceDirectory;
   /** The frame origin, only when this request's client can reach it. */
   visualFileFrameOrigin?: (c: Context) => string | undefined;
-  /** Restricts the Project catalogue for an authenticated shared member. */
+  /** Restricts the catalogue to a member’s Projects or answers directly. */
   memberProjectAdmissions?: (c: Context) => Promise<
+    | Response
     | readonly {
         scope: ProjectMembershipScope;
         actions: readonly ProjectMemberAction[];
@@ -360,6 +371,17 @@ interface ProjectRouteDeps {
     | null
     | undefined
   >;
+  /**
+   * v2 (E-20): whether a member caller owns the Project, so it may delete
+   * it. Only consulted when {@link memberProjectAdmission} names a member.
+   */
+  memberIsProjectOwner?: (c: Context, slug: string) => Promise<boolean>;
+  /**
+   * Whether this caller is the Station's owner in person, with full standing
+   * (not a person, not the owner's narrowed device). Deleting a Project is
+   * final and the owner's alone; absent, the Project rules above decide.
+   */
+  mayDeleteProject?: (c: Context) => Promise<boolean>;
   projectCatalogueCurrent?: (
     c: Context,
     admittedScopes: readonly ProjectMembershipScope[],
@@ -605,22 +627,6 @@ const BIND_REFUSAL_STATUS: Record<BindProjectResourceRefusalCode, 400 | 409> = {
  */
 const PROJECT_WORKSPACE_ISOLATION_SCOPE = PAIRING_SCOPE_ORCHESTRATION_OPERATE;
 
-function memberProjectView(
-  project: Pick<ProjectConfig, 'id' | 'slug' | 'name' | 'icon' | 'description'>,
-  actions: readonly ProjectMemberAction[],
-) {
-  return {
-    version: 'station.member-project/v1' as const,
-    kind: 'member-project' as const,
-    id: project.id,
-    slug: project.slug,
-    name: project.name,
-    ...(project.icon ? { icon: project.icon } : {}),
-    ...(project.description ? { description: project.description } : {}),
-    actions: [...actions],
-  };
-}
-
 /**
  * `GET /api/projects`: the Project catalogue a request may receive — every
  * Project for the operator's own requests, and for an authenticated shared
@@ -640,6 +646,7 @@ export function createProjectCatalogueReader(
   return async (c) => {
     try {
       const admissions = await deps.memberProjectAdmissions?.(c);
+      if (admissions instanceof Response) return admissions;
       const readable = admissions?.map(({ scope }) => scope);
       const allowed = readable
         ? new Set(
@@ -655,6 +662,7 @@ export function createProjectCatalogueReader(
       const currentAdmissions = allowed
         ? ((await deps.memberProjectAdmissions?.(c)) ?? [])
         : undefined;
+      if (currentAdmissions instanceof Response) return currentAdmissions;
       const currentScopes = currentAdmissions?.map(({ scope }) => scope);
       const currentReadable = currentScopes
         ? new Set(
@@ -710,6 +718,13 @@ export function createProjectCatalogueReader(
           : false,
       );
     } catch (error: unknown) {
+      // Anonymous or unresolved callers have no Project rules. Paired
+      // Stations admitted by the Station gate keep their catalogue.
+      if (
+        error instanceof ProjectMembershipRefusal &&
+        error.code === 'forbidden'
+      )
+        return c.json({ success: false, error: 'Forbidden' }, 403);
       logger.error('Project storage list failed', {
         error: error instanceof Error ? error.message : 'non-Error thrown',
       });
@@ -760,6 +775,15 @@ export function createProjectRoutes(
     ),
   );
   const resolution = deps.resolution;
+  const answers = createProjectAnswers<Context>(deps.memberProjectAdmission);
+  /** What went wrong, without naming a folder to anybody but the owner. */
+  const mutationMessage = (c: Context, error: unknown) =>
+    answers.message(
+      c,
+      c.req.param('slug') ?? '',
+      projectMutationMessage(error),
+    );
+
   const listProjectCatalogue = createProjectCatalogueReader(
     projectService,
     deps,
@@ -990,7 +1014,7 @@ export function createProjectRoutes(
     if (!layoutUsesRepositoryWorkspace(layout)) return undefined;
     const supplied = body.config?.workingDirectory;
     if (supplied === undefined || supplied === derived) return undefined;
-    return `A ${layout.type === 'coding' ? 'coding' : 'repository-bound'} layout's config.workingDirectory is derived from its project and cannot be set independently. Project '${projectSlug}' resolves to ${derived ? `'${derived}'` : 'no working directory'}; change the project's working directory instead.`;
+    return projectFolderRefusal(projectSlug, layout.type);
   }
 
   /**
@@ -1260,12 +1284,32 @@ export function createProjectRoutes(
     }
   });
 
-  app.get('/creation-requests', (c) =>
-    c.json({
-      success: true,
-      data: { available: isOperatorInPersonNotAgent(c.req.raw) },
-    }),
-  );
+  /**
+   * Whether this caller can keep a creation request here. Asked with a name,
+   * also where that Project's folder would go. Nothing is made by asking.
+   */
+  const creationPlace = async (c: Context) => {
+    const available = isOperatorActingInPerson(c.req.raw);
+    const name = c.req.query('name');
+    if (!available || name === undefined || !projectService.places)
+      return c.json({ success: true, data: { available } });
+    try {
+      const folder = await projectService.places.propose({
+        name,
+        parent: c.req.query('parent'),
+      });
+      return guardProjectResponse(
+        c.json({ success: true, data: { available, folder } }),
+        async () => isOperatorActingInPerson(c.req.raw),
+      );
+    } catch (error) {
+      logger.warn('Where a new Project would go is unknown', {
+        error: errorMessage(error),
+      });
+      return c.json({ success: true, data: { available } });
+    }
+  };
+  app.get('/creation-requests', (c) => creationPlace(c));
 
   app.get('/creation-requests/:id', async (c) => {
     if (!isOperatorInPersonNotAgent(c.req.raw))
@@ -1387,6 +1431,15 @@ export function createProjectRoutes(
         undefined,
       );
       if (folderRefusal) return folderRefusal;
+      // Choosing where a folder is made is choosing a folder.
+      if (body.parentDirectory) {
+        const refused = await refuseUngrantedWorkingDirectoryWrite(
+          c,
+          { workingDirectory: body.parentDirectory },
+          undefined,
+        );
+        if (refused) return refused;
+      }
       if (
         body.defaultApprovalMode === 'never' &&
         !mayRaiseFullAccessDefault(c)
@@ -1440,8 +1493,16 @@ export function createProjectRoutes(
         project = await publish(undefined, request);
       }
       projectOps.add(1, { op: 'create' });
-      return c.json({ success: true, data: project }, 201);
+      return c.json(
+        { success: true, data: await answers.project(c, project) },
+        201,
+      );
     } catch (error: unknown) {
+      if (error instanceof ProjectPlaceError)
+        return c.json(
+          { success: false, error: PLACE_PROBLEMS[error.problem] },
+          400,
+        );
       if (error instanceof ProjectCreationRunning)
         return c.json(
           {
@@ -1542,7 +1603,10 @@ export function createProjectRoutes(
       const { order } = getBody(c) as { order: string[] };
       const projects = await projectService.reorderProjects(order);
       projectOps.add(1, { op: 'reorder' });
-      return c.json({ success: true, data: projects });
+      const data = await Promise.all(
+        projects.map((project) => answers.project(c, project)),
+      );
+      return c.json({ success: true, data });
     } catch (error: unknown) {
       return c.json(
         { success: false, error: projectMutationMessage(error) },
@@ -1671,6 +1735,7 @@ export function createProjectRoutes(
           rulesDismissed,
           // Says something about a new Project only.
           slugFromName: _slugFromName,
+          parentDirectory: _parentDirectory,
           ...body
         } = normalizeProjectBody(getBody(c));
         if (
@@ -1743,7 +1808,10 @@ export function createProjectRoutes(
           ...(rulesDismissed === true ? { rulesDismissed: true } : {}),
         });
         projectOps.add(1, { op: 'update' });
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error: unknown) {
         if (error instanceof ProjectFullAccessDefaultRefusal)
           return fullAccessDefaultRefusal(c);
@@ -1753,7 +1821,7 @@ export function createProjectRoutes(
             403,
           );
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -1803,7 +1871,7 @@ export function createProjectRoutes(
         return c.json({ success: true, data: result });
       } catch (error: unknown) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -1852,6 +1920,9 @@ export function createProjectRoutes(
           (() => deps.hasProjectTerminalHistory!(project)),
         workRecords: () => hasWorkRecords(projectHomeDir, project),
         checkout: () => projectCheckout(projectHomeDir, project, deps.folders),
+        folder:
+          project.workingDirectory &&
+          shortenHome(expandTilde(project.workingDirectory)),
         olderCopies: () => keptHomeDataFor(c.req.raw, projectHomeDir),
         guests: () => guests(project),
         tasks: bound(deps.countProjectTasks, project),
@@ -1897,7 +1968,22 @@ export function createProjectRoutes(
     let release: (() => void) | undefined;
     try {
       const slug = param(c, 'slug');
-      if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
+      if (deps.mayDeleteProject && !(await deps.mayDeleteProject(c)))
+        return c.json(
+          {
+            success: false,
+            code: 'project_delete_owner_only',
+            error:
+              "Only this Station's owner can delete a Project, on their computer or a device of theirs with full access.",
+          },
+          403,
+        );
+      // v2 (E-20): deleting a Project needs its owner, or the operator.
+      const memberAdmission = await deps.memberProjectAdmission?.(c, slug);
+      if (
+        memberAdmission !== undefined &&
+        !(memberAdmission && (await deps.memberIsProjectOwner?.(c, slug)))
+      )
         return c.json({ success: false, error: 'Project not found' }, 404);
       const project = storageAdapter.getProject(slug);
       // Two at once would each undo the other's hold and note.
@@ -2006,7 +2092,7 @@ export function createProjectRoutes(
       return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     } finally {
@@ -2265,9 +2351,11 @@ export function createProjectRoutes(
     slug: string,
     layout: LayoutConfig,
   ) {
-    if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
-      return undefined;
-    return derivedLayoutWorkingDirectory(slug, layout);
+    return answers.folder(
+      c,
+      slug,
+      await derivedLayoutWorkingDirectory(slug, layout),
+    );
   }
 
   async function mapLayoutRead(
@@ -2517,10 +2605,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2580,10 +2671,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2624,10 +2718,13 @@ export function createProjectRoutes(
           updatedAt: new Date().toISOString(),
         };
         await revision.replace(updated);
-        return c.json({ success: true, data: updated });
+        return c.json({
+          success: true,
+          data: await answers.project(c, updated),
+        });
       } catch (error) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -2687,7 +2784,10 @@ export function createProjectRoutes(
       await projectRevision.createLayout(persisted.slug, persisted);
       projectOps.add(1, { op: 'add_layout' });
       const created: LayoutReadView = {
-        ...withDerivedWorkingDirectory(persisted, derived),
+        ...withDerivedWorkingDirectory(
+          persisted,
+          await answers.folder(c, slug, derived),
+        ),
         ...layoutReadDeclaration(
           persisted,
           layoutPluginBindingWithheld(persisted, {
@@ -2699,12 +2799,12 @@ export function createProjectRoutes(
     } catch (error: unknown) {
       if (error instanceof FileStorageConflictError) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           409,
         );
       }
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     }
@@ -2810,14 +2910,25 @@ export function createProjectRoutes(
       // An author's retired key is a 400 they can act on, not the storage
       // failure the generic arm below would report it as.
       if (error instanceof RetiredLayoutKeyError) {
-        return c.json({ success: false, error: errorMessage(error) }, 400);
+        const text = await answers.message(
+          c,
+          param(c, 'slug'),
+          errorMessage(error),
+        );
+        return c.json({ success: false, error: text }, 400);
       }
       const message = errorMessage(error);
       if (!message.startsWith('Invalid ')) {
         const failure = projectReadFailure(error, 'Layout');
         return c.json({ success: false, error: failure.error }, failure.status);
       }
-      return c.json({ success: false, error: message }, 400);
+      return c.json(
+        {
+          success: false,
+          error: await answers.message(c, param(c, 'slug'), message),
+        },
+        400,
+      );
     }
   });
 
@@ -2963,9 +3074,7 @@ export function createProjectRoutes(
         const data: LayoutReadView = {
           ...withDerivedWorkingDirectory(
             answered,
-            (await deps.memberProjectAdmission?.(c, slug)) === undefined
-              ? derived
-              : undefined,
+            await answers.folder(c, slug, derived),
           ),
           ...layoutReadDeclaration(
             persisted,
@@ -2977,7 +3086,7 @@ export function createProjectRoutes(
       } catch (error: unknown) {
         const message = errorMessage(error);
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(
             error,
             message.includes('not found') ? 404 : 400,
@@ -3011,7 +3120,7 @@ export function createProjectRoutes(
       return c.json({ success: true }, 200);
     } catch (error: unknown) {
       return c.json(
-        { success: false, error: projectMutationMessage(error) },
+        { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),
       );
     }
@@ -3269,12 +3378,12 @@ export function createProjectRoutes(
           );
         if (error instanceof FileStorageConflictError) {
           return c.json(
-            { success: false, error: projectMutationMessage(error) },
+            { success: false, error: await mutationMessage(c, error) },
             409,
           );
         }
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }
@@ -3318,7 +3427,7 @@ export function createProjectRoutes(
         );
       } catch (error: unknown) {
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          { success: false, error: await mutationMessage(c, error) },
           projectMutationStatus(error),
         );
       }

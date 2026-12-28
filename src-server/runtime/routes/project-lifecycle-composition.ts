@@ -107,6 +107,8 @@ export function composeScheduledProjectRuns(context: {
   conversationRuns: ScheduledConversationRunner;
   /** #5126: whether a job's creator holds `execute` in the Project now. */
   creatorMayRunInProject(creatorId: string, projectId: string): boolean;
+  /** Whether a job's creator is the Station owner (see the runner). */
+  creatorIsStationOwner?(creatorId: string): boolean;
   logger: Logger;
 }): ScheduledProjectRuns {
   return new ScheduledProjectRuns({
@@ -167,6 +169,9 @@ export function composeScheduledProjectRuns(context: {
         });
       }),
     creatorMayRunInProject: context.creatorMayRunInProject,
+    ...(context.creatorIsStationOwner
+      ? { creatorIsStationOwner: context.creatorIsStationOwner }
+      : {}),
     conversationForSession: (sessionId) =>
       context.eventStore.conversationForSession(sessionId)?.conversationId,
     conversationRuns: context.conversationRuns,

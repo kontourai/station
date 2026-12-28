@@ -35,6 +35,8 @@ export interface AgentActivitySessionReaderDeps {
   deviceLocality(deviceId: string): 'home-possession' | undefined;
   /** Owner standing (`DevicePairingService.deviceHasOwnerStanding`). */
   deviceHasOwnerStanding?(deviceId: string): boolean;
+  /** RD-10: its calls named it another Station. */
+  isNamedAsStation?(deviceId: string): boolean;
   listSessionReadModel(
     authority: SessionReadAuthority,
     options: { purpose: 'agent-activity' },
@@ -82,6 +84,7 @@ export function createAgentActivitySessionReader(
       device,
       deps.deviceLocality(device.id),
       deps.deviceHasOwnerStanding?.(device.id) === true,
+      deps.isNamedAsStation?.(device.id) === true,
     );
     return {
       principalId: principal.id,

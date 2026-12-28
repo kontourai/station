@@ -2851,8 +2851,9 @@ export function resolveAttachedProjectRoot(
 // session belongs to the local operator: both events record that principal as
 // `metadata.userId`. A session with no recorded owner is readable by no
 // caller, so without this owner an attached session could never be opened or
-// continued. Members of the operator's personal conversation account read it
-// through `personalConversationAccess`, exactly like any operator-owned chat.
+// continued. The operator's own devices read it through
+// `personalConversationAccess`, exactly like any operator-owned chat; another
+// person, a member of the Project whose folder it is included, never does.
 //
 // archive#1120 cross-reference: this envelope is published via
 // `appendAndPublish()`, NOT via OrchestrationService.projectAndPublishEvent,

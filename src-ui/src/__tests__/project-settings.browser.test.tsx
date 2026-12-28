@@ -1003,7 +1003,7 @@ test('account conflict recovery is legible at phone and desktop widths in both t
           loader: 'js',
           contents: args.path.endsWith('/client')
             ? 'export class StationHttpError extends Error {}; export const envelopeReasons = () => [];'
-            : 'export async function runAccountOperation() {}',
+            : 'export async function runAccountOperation() {}; export async function getAccountSession() { return null; }',
         }),
       );
     },
@@ -1025,7 +1025,7 @@ test('account conflict recovery is legible at phone and desktop widths in both t
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         const button = page.getByRole('button', {
-          name: 'Sign out of account',
+          name: 'Sign out on this device',
         });
         await button.evaluate(async (element) => {
           await Promise.all(
@@ -1036,11 +1036,7 @@ test('account conflict recovery is legible at phone and desktop widths in both t
         });
         expect(await button.isVisible()).toBe(true);
         expect(
-          await page
-            .getByText(
-              'This browser is signed in to a Station account. Sign out of that account to use owner controls.',
-            )
-            .isVisible(),
+          await page.getByText('An account is signed in here').isVisible(),
         ).toBe(true);
         await page.screenshot({ path: `${out}/${theme}-${width}.png` });
       }
@@ -1260,6 +1256,100 @@ test('invitation setup and its created link remain usable at both widths and the
       .getByRole('button', { name: 'Browser requests', exact: true })
       .click();
     expect(new URL(page.url()).pathname).toBe('/inbox');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the question before a removal names the open links and keeps its answers in reach', async () => {
+  const revokeFixture = `
+    import React from 'react';
+    import {createRoot} from 'react-dom/client';
+    import {humanPrincipal} from '@kontourai/station-contracts/principal';
+    import {PROJECT_MEMBER_ROLES,PROJECT_MEMBERSHIP_VERSION} from '@kontourai/station-contracts/project-membership';
+    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+    import {AccessPanelView} from './src-ui/src/views/project-settings/AccessPanelView';
+    import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+    const owner=humanPrincipal('deployment','owner','Tom Berger');
+    const maya=humanPrincipal('deployment','maya','Maya Lindqvist');
+    const at='2026-12-24T09:00:00.000Z';
+    const person=(principal,role)=>({principal,role,actions:PROJECT_MEMBER_ROLES[role],status:'active',revision:1,grantedBy:owner,updatedAt:at});
+    const invitation=(id,role,recipientEmail,invitedBy,expiresAt)=>({id,recipientEmail,role,actions:PROJECT_MEMBER_ROLES[role],invitedBy,status:'pending',expiresAt,createdAt:at});
+    const view={version:PROJECT_MEMBERSHIP_VERSION,actingPrincipal:owner,invitationOrigin:'http://127.0.0.1:45678',scope:{stationId:'station-one',localProjectId:'one',localProjectSlug:'atlas',portableProjectId:'prj_one'},members:[person(owner,'owner'),person(maya,'admin')],invitations:[
+      invitation('open','contributor',null,owner,'2026-12-30T09:00:00.000Z'),
+      invitation('theirs','viewer','jonas.friedrich@example.test',maya,'2026-12-28T16:30:00.000Z'),
+      invitation('other','viewer','ada@example.test',owner,'2026-12-29T09:00:00.000Z'),
+    ]};
+    window.sentCommands=[];
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><main style={{width:'100%',maxWidth:'1000px',boxSizing:'border-box',margin:'auto',padding:'16px'}}><AccessPanelView view={view} busy={false} apply={async(command)=>{window.sentCommands.push(command);return {kind:'changed'};}}/></main></NavigationProvider></QueryClientProvider>);
+  `;
+  const { browser, page, errors } = await scrollBrowserFixture(revokeFixture);
+  try {
+    const baseStyles = await page.addStyleTag({
+      content:
+        resolveCssImports(
+          resolve(import.meta.dirname, '../components/editor-controls.css'),
+        ) + resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+    });
+    await baseStyles.evaluate((element) => document.head.prepend(element));
+    const out = resolve('.kontourai/revoke-question');
+    mkdirSync(out, { recursive: true });
+    page.setDefaultTimeout(5000);
+    for (const [width, height] of [
+      [390, 844],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate(
+          (value) => document.documentElement.setAttribute('data-theme', value),
+          theme,
+        );
+        await page.getByRole('button', { name: 'Revoke access' }).click();
+        const question = page.getByRole('dialog', {
+          name: 'Revoke Maya Lindqvist’s access?',
+        });
+        await question.waitFor();
+        expect(await question.getByRole('listitem').count()).toBe(2);
+        await page.screenshot({
+          path: `${out}/${width}-${theme}.png`,
+          animations: 'disabled',
+        });
+        const checkbox = question.getByRole('checkbox', {
+          name: 'Cancel these links too',
+        });
+        expect(await checkbox.isChecked()).toBe(true);
+        const bounds = async (control: Locator, name: string) => {
+          const box = (await control.boundingBox())!;
+          expect(box.x, name).toBeGreaterThanOrEqual(0);
+          expect(box.y, name).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width, name).toBeLessThanOrEqual(width);
+          expect(box.y + box.height, name).toBeLessThanOrEqual(height);
+          if (width === 390)
+            expect(box.height, name).toBeGreaterThanOrEqual(44);
+          return box;
+        };
+        const choice = await bounds(checkbox, 'Cancel open links');
+        const button = async (name: string) => {
+          const box = await bounds(
+            question.getByRole('button', { name, exact: true }),
+            name,
+          );
+          expect(box.height, name).toBeLessThanOrEqual(44);
+          expect(choice.y + choice.height).toBeLessThanOrEqual(box.y);
+          return box;
+        };
+        const keep = await button('Keep access');
+        const revoke = await button('Revoke access');
+        expect(keep.y).toBe(revoke.y);
+        expect(keep.x + keep.width).toBeLessThanOrEqual(revoke.x);
+        await checkbox.uncheck();
+        expect(await checkbox.isChecked()).toBe(false);
+        await question.getByRole('button', { name: 'Keep access' }).click();
+        await question.waitFor({ state: 'detached' });
+      }
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

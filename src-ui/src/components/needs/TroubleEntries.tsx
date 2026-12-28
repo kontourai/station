@@ -3,12 +3,12 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useState } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { explainSessionFailure } from '../../utils/attention';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { InboxUpdateRows } from '../notifications/InboxUpdateRows';
 import type {
   InboxUpdate,
   useInboxUpdateCompletion,
 } from '../notifications/inbox-updates';
-import type { RowMenuItem } from '../notifications/RowMenu';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
 import { NeedRow } from './NeedRow';
 import {
@@ -85,7 +85,7 @@ export function TroubleEntries({
     onOpen?.();
   };
   const [open, setOpen] = useState<string>();
-  const menuFor = (row: InboxUpdate): RowMenuItem[] => [
+  const menuFor = (row: InboxUpdate): AnchoredMenuAction[] => [
     ...(completion.eligible(row)
       ? [
           {

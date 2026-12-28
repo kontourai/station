@@ -580,9 +580,10 @@ never shrinks a touch target ([density and motion](theming.md#density-and-motion
 On Home, the metadata reads project first, then agent, and the status column
 shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
 an active turn uses compact elapsed time such as `1m` or `1h 34m`.
-A running row with no recorded start leaves the time slot blank. On phones,
-this also applies to sub-agent work without an open turn. When the watchdog
-detects silence, the status reads **Quiet** and the time slot shows
+A running row with no recorded start leaves the time slot blank. Sub-agent
+work without an open turn shows its last activity instead, on phones and
+desktop alike. When the watchdog detects silence, the status reads **Quiet**
+and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. Where the word stands right beside the
 time, as in the hover card, only the quiet time follows it: `Quiet · 5m`. Screen readers get the durations in words.
@@ -716,15 +717,18 @@ On a phone the Station chip shows its dot and a chevron, with a warning triangle
 in place of the dot while the Station has a notice. In words it says only
 **Offline** and a **Busy** that lasts three failed checks; its
 accessible name carries the Station's name and any state word. The app wordmark
-wraps away whole before the chip yields space, and the home logo stays. Up to
-480px wide, a state said in words takes the place of the logo and of the page's
-name; the words then shorten before any button leaves the screen.
+wraps away whole before the chip yields space, and the home logo stays. The chip
+keeps the word's room free while it has nothing to say, and shows the word whole
+and without the chevron, so no button moves when the connection drops. A page's
+name gets the room that is left: about eight letters or more, otherwise it isn't
+shown. The width decides that, not the connection.
 Holding the Station chip reveals the full name. The Inbox badge shows `9+`
 above nine, and the button's accessible name states the exact count.
 
 Reserve space for the toolbar actions before sizing the breadcrumb. On direct
 pane routes up to 480px wide, the Project link sits above the pane title. Long
-names can truncate within that space. The account button stays fully visible
+names can truncate within that space, and leave it where fewer than about eight
+letters would fit. The account button stays fully visible
 and its accessible name includes the displayed initials when the account
 preview is on.
 
@@ -856,27 +860,71 @@ success.
 
 ### Context menus and holds
 
-A right-click, the keyboard's context-menu key, or a touch hold on an item opens
-the menu that item already has. It adds no item actions that are not reachable
-another way. An item with a `⋯` opens that same menu through the
-`handleRef` on [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx)
-(pull request rows; chat messages through their own `⋯` menus in
-[`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
-An item with no `⋯`, such as a file in the tree, opens a
-[`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. In **Files**, focus a file or folder
-and press **Shift+F10** to open its actions. **Escape** returns focus to the
-row. In the phone Chats list, a hold selects the row. Elsewhere a phone inbox
-row's hold opens its Details sheet.
+A right-click opens the item's own menu at the pointer. The menu key or
+Shift+F10 opens it from the keyboard. Keep existing touch gestures, including
+text selection and scrolling. Only wire a hold where the item already uses one.
+There are four ways to connect a menu.
+
+- **The item has a `⋯`.** Give
+  [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
+  `handleRef` and call its `open(point)` from the gesture: automations, pull
+  request rows and the Task title. The keyboard has no
+  point, so the menu opens at the `⋯`; closing returns focus there. Chat
+  messages open their own `⋯` menus
+  ([`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
+- **A list draws the row in its own loop.** Mark the row or card
+  `data-row-menu` and the `⋯` inside it answers a right-click and the menu key.
+  It adds no touch hold. `PageRow` is marked already; Task outputs, Library
+  files, saved themes and notification toasts mark theirs.
+- **The item has no `⋯` to open.** Task cards, agents and Inbox messages pass
+  their actions to [`useItemContextMenu`](../../src-ui/src/components/ItemContextMenu.tsx).
+  The hook returns the gesture and the menu. The keyboard opens it under the
+  focused control and focus returns there. Pass no actions when the item only
+  opens so the platform keeps the gesture.
+- **The item places its own menu**, such as an inbox row or a file in the tree:
+  render `ContextMenu` at the point.
+
+On desktop, Inbox rows, Task cards and marked rows can preload
+[`RowMenuCommands`](../../src-ui/src/components/RowMenuCommands.tsx) on mouse
+movement. That module builds the link commands and grouped rows and reads the
+buttons beside a row’s `⋯`. If the user opens the menu first,
+[`MenuLoad`](../../src-ui/src/components/MenuLoad.tsx) keeps the original
+pointer or keyboard position while the commands load.
+Escape cancels that opening. If loading fails, Retry appears in the same place.
+The row's `⋯` button works immediately, even when the download fails.
+
+A right-click menu starts with what people most often do with the item, even
+when the item has a button for it, and ends with what removes it. It never holds
+only a dangerous action. `ActionRow` marks its buttons `data-row-buttons`, and
+the menu lists them above the `⋯` rows (`rowButtons`). A row with a `handleRef`
+passes its own first action as `open`'s second argument. Mark a plain button that
+deletes `data-danger`. Allow and Deny stay on their card, never in a menu.
+
+An item's menu may repeat an action from the item's own page. Your own agent
+offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
+header's moves and Copy link. Reuse the action's owner, so its limits and its
+confirmation come with it: Task moves are `taskStatusMoves` and
+`useTaskStatusMove`. A phone inbox row's hold opens its Details sheet; in the
+phone Chats list it selects the row.
+
+Escape closes the menu and returns focus without choosing an action. An outside
+press or a wheel gesture on the backdrop closes a menu opened at a point. A
+right-click elsewhere closes it and opens that item's menu instead.
+
+macOS raises no `contextmenu` for the menu key or Shift+F10.
+[`ContextMenuKey`](../../src-ui/src/components/ContextMenuKey.tsx) raises one on
+the focused element there, once for the app, so an item needs no key handler of
+its own. A field and the terminal keep the key, and **Files** handles it itself.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
 Only a finger or pen can hold (500ms, cancelled by 8px of movement or a scroll).
-Until that finger lifts it can do nothing else, wherever it lands: what the hold
-opened can move the page, and the platform hit-tests its own long press and the
-click of the lift afresh, so either could act on another item. The hook takes
-both at the document. The guard ends with that click, with the next press or
-key, or 700ms after the lift, so a deliberate tap on the menu acts. A press
+Opening the menu can move another item under the finger. The hook catches the
+platform's long press and the click from the lift at the document. It also
+blocks the first compatibility `mousedown` after that pointer lifts so the
+backdrop cannot take focus and dismiss the menu. The guard ends on the click,
+the next `pointerdown` or key press, or 700ms after the lift. A deliberate tap
+or mouse press on the menu therefore works immediately. A press
 inside what the item opened never starts a hold on the item, and a right-click
 there is that surface's own. The platform's long-press `contextmenu` for the
 same hold reopens the menu, which Chromium's long-press can close by moving
@@ -885,9 +933,16 @@ idempotent. While a finger is down on
 an item with a hold, the hook refuses the platform's drag and text selection there:
 Android starts a draggable row's drag just before the hold completes and cancels
 the touch. A mouse on the same device still drags. Set `touchHold: false` on mostly
-selectable text: chat messages open their menu only on a mouse right-click,
-because a held finger there selects text. `useLongPress` is a different
+selectable text: chat messages and Inbox messages open their menu only on a
+mouse right-click, because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
+
+Links in messages and descriptions keep the browser's menu. Mark only the
+link that opens the row itself with `data-item-link`. A right-click on that name
+opens the row's menu just as it does on the surrounding space. Chat, Task and
+Project rows use `useRowLinkActions` for Open in a new tab and Copy link when
+the item has a local browser route. Shift+right-click still opens the browser's
+menu.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
@@ -897,10 +952,10 @@ Android's WebView sends a buttonless one, just outside the selected text, when
 a selection-handle drag ends. Refusing it would hide the selection toolbar
 (Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
-answered alone. Files handles Shift+F10 directly because macOS browsers may
-omit the keyboard context menu event. Controls that rely on that event
-expect `button: 0`, which jsdom tests assume and no desktop WebView run has
-confirmed. In the Tauri apps,
+answered alone. Because the Shift case requires
+the right mouse button, Shift+F10 opens Station's menu. On macOS that was
+checked in Chromium; elsewhere it rests on keyboard-raised events reporting
+`button: 0`, which jsdom tests assume and no desktop WebView run has confirmed. In the Tauri apps,
 [`NativeContextMenuGuard`](../../src-ui/src/components/NativeContextMenuGuard.tsx)
 refuses every other right-click that no control claimed. Without it the
 WebView would offer Reload and, in nightly and dev builds, Inspect Element.
@@ -908,7 +963,9 @@ Shift+right-click is the deliberate route to the inspector. A link to another
 origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
-`*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
+`*.contextMenu.test.tsx` suites, `itemContextMenu.test.tsx`,
+`rowContextMenus.test.tsx`, `ContextMenuKey.test.tsx`,
+`NativeContextMenuGuard.test.tsx`, and the hold
 cases in `useContextMenuGesture.test.tsx`, `FileTreePanel.test.tsx`,
 `InboxRow.test.tsx` and `InboxRow.touchHold.test.tsx`, and was rendered in
 Chromium. `phone-chats-list.browser.test.tsx` holds rows with Chromium's touch

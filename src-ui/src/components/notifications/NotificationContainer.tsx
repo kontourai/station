@@ -38,6 +38,7 @@ import {
   InfoGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import notificationStyles from './NotificationContainer.css?inline';
 import { useStackClearance, useToastActivity } from './ToastActivity';
@@ -353,6 +354,7 @@ function ToastCard({
         .filter(Boolean)
         .join(' ')}
       data-testid="toast-card"
+      data-row-menu=""
       ref={cardRef}
       style={swipeToDismiss ? swipe.style : undefined}
       onPointerDown={swipe.onPointerDown}
@@ -474,7 +476,7 @@ function ToastCard({
                 {isTurn && details && <span>{` · ${details}`}</span>}
               </span>
               {shortcut && (
-                <kbd className="toast-card__shortcut">{shortcut}</kbd>
+                <Keycap className="toast-card__shortcut">{shortcut}</Keycap>
               )}
             </div>
           )}
@@ -501,7 +503,11 @@ function ToastCard({
       </div>
 
       {items.length > 0 && (
-        <div className="toast-card__actions">
+        // Allow and Deny are pressed on the card, never from a menu.
+        <div
+          className="toast-card__actions"
+          data-row-buttons={isApproval ? undefined : ''}
+        >
           {firstVisible >= 0 && (
             <Button
               variant="ghost"

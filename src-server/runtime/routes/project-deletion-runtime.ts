@@ -46,6 +46,7 @@ function ready<T>(part: T | undefined, name: string): T {
 }
 
 export function composeProjectDeletion(deps: {
+  noteWhoIsHere: () => void;
   home: string;
   stationId: () => string;
   /** `STATION_PROJECT_ROOM_MIRROR`, when an operator set the file by hand. */
@@ -250,7 +251,10 @@ export function composeProjectDeletion(deps: {
         // Which still ask who the members were.
         after: ['channels', 'sign-ins for it alone'],
         run: ({ id }) =>
-          withMembership((membership) => membership.deleteProject(id)),
+          withMembership((membership) => {
+            deps.noteWhoIsHere();
+            return membership.deleteProject(id);
+          }),
       },
     ],
     report: deps.report,

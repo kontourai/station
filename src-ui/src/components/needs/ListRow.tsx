@@ -4,9 +4,9 @@ import { useInboxSwipes } from '../../hooks/useInboxSwipes';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { keepFocusAfterRemoval } from '../../lib/focusAfterRemoval';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
 import { NoticeAction } from '../notifications/NoticeAction';
-import type { RowMenuItem } from '../notifications/RowMenu';
 import './ListRow.css';
 
 /** Room for one button, and for two beside each other. */
@@ -31,7 +31,7 @@ export function ListRow({
   selected?: boolean;
   /** Unfolded from the row above it. */
   member?: boolean;
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   /** Opens the row's menu, where the times to snooze until are. */
   onSnoozeMenu: () => void;
   /** Right-click, hold and menu key, from `useContextMenuGesture`. */

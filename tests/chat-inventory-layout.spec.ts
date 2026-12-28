@@ -342,7 +342,7 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
         reader.getByText('Chat inventory layout.', { exact: true }),
       ).toBeVisible();
       await expect(
-        reader.getByRole('button', { name: 'Open session', exact: true }),
+        reader.getByRole('button', { name: 'Open chat', exact: true }),
       ).toBeVisible();
       await reader.screenshot({
         path: testInfo.outputPath(`inventory-details-${width}.png`),
@@ -378,7 +378,7 @@ test.describe('Chat inventory beside the transcript (#3882)', () => {
       openedConversation.getByTestId('session-transcript');
     await expect(openedConversation).toHaveCount(0);
     await reopenedReader
-      .getByRole('button', { name: 'Open session', exact: true })
+      .getByRole('button', { name: 'Open chat', exact: true })
       .click();
     await expect(reopenedReader).toBeHidden();
     await expect(openedConversation).toBeVisible();

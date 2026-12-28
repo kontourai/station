@@ -472,7 +472,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment show',
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
-      'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
+      'station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
       ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
@@ -546,7 +546,7 @@ const VERBS: Record<string, VerbSpec> = {
     usage: [
       'station telemetry status',
       'station telemetry confirm [--tier lite|off]',
-      'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
+      'station telemetry set <kontour|operator> <off|daily|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
@@ -556,7 +556,7 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     group: 'Configuration',
     detail: [
-      'anonymous is an alias for lite only for kontour and operator; saved tiers and --json stay lite.',
+      'daily is the daily report to kontour or operator; the saved value and --json say lite.',
       'Plugin Lite contains plugin-chosen counts and can encode identifiers.',
       'DO_NOT_TRACK forces Off. Full requires the current disclosure acknowledgement.',
       'A producer token is accepted only on POST /v1/agent-events, /v1/traces and /v1/logs.',

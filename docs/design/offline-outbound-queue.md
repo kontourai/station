@@ -65,6 +65,9 @@ Station can refuse a replay whose engine or account has moved on; such a row is
 never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
+Station's `chat-part-somebody-elses` response is a refusal. A live steer
+returns to the composer ahead of newer text. A queued send stops retrying.
+The Station owner must start a new chat to send the message.
 If a send had no live row (attachments or a failed pre-request storage write),
 an unanswered request creates an `invoking` row released for that same lookup,
 with its original delivery key, conversation and Station identity. It never
@@ -320,10 +323,8 @@ through later Session changes.
 
 Raw `orchestration-sessions` remain excluded from query persistence: they inherit
 `resumeCursor`, model routing, runtime diagnostics and prompt-derived titles.
-[OfflineSessionIndex](../../src-ui/src/components/OfflineSessionIndex.tsx) projects
-only identifiers, capped at 1,000 rows, into `offline-session-index`. The existing
-success-only whitelist, 24-hour maxAge, build buster and authority quarantine
-apply. This index is not an offline authority credential.
+Until 2026-12-26 a list of their identifiers was stored apart; only Settings
+showed it, as raw numbers, and both are gone.
 
 The web build emits `offline-shell.json` before any listener injection. Its HTML
 contains external scripts only. The [worker](../../src-ui/public/sw.js) fetches

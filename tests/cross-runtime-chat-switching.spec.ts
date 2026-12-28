@@ -1611,7 +1611,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     });
     const chatList = page.getByRole('complementary', { name: 'Chats' });
     await expandEarlierShelf(chatList);
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const observations: UiObservation[] = [];
     for (const path of PRODUCT_PATHS)
@@ -1648,7 +1648,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await selectProductPath(page, path);
     const assistantRowsBefore = await assistantRows(page).count();
     const commandBinding = await submitExactTurn({
-      textarea: page.locator('textarea[placeholder*="Type a message"]'),
+      textarea: page.locator('textarea[placeholder*="Write a message"]'),
       send: page.getByRole('button', { name: 'Send', exact: true }),
       path,
       executionRequests,

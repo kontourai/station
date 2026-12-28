@@ -12,6 +12,7 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 
@@ -48,6 +49,8 @@ function restoreFailureMessage(cause: unknown): string {
                 : 'The checkpoint identity changed. Review a new preview.';
     return `${action} No files were changed.`;
   }
+  if (somebodyElsesPart(cause))
+    return 'Somebody else started all or part of this chat, so you can’t restore files from it. No files were changed.';
   const detail = userFacingErrorMessage(cause).replace(/\.$/u, '');
   return `Restore outcome not confirmed: ${detail}. Inspect the workspace before trying again.`;
 }

@@ -201,6 +201,8 @@ export interface ChatMessage {
    * step it stopped otherwise reads as cancelled for no reason.
    */
   steerInterruptedRun?: boolean;
+  /** Why this turn ran without the chat's full access; the bubble says so. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /**
    * A check-back Station sent into the chat (the agent scheduled it): sent
@@ -507,6 +509,8 @@ export interface ChatSession {
   approvalPostureSequence?: number;
   /** See ChatUIState.stopPending (active-chats-state.ts) — not persisted. */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   model?: string;
   modelSource?: EffectiveModelSource;
   executionAgentId?: string;

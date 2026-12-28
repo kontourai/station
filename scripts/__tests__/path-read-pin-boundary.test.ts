@@ -277,6 +277,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/sessionStatusWordCallers.test.ts',
   'src-ui/src/__tests__/shell-chrome-notice-primitive.test.ts',
+  // #4834: a whole-tree scan of src-ui and contracts sources for pull request
+  // references formatted outside pullRequestWording; it reads every file it
+  // walks, so no single pin could stand for it. test-impact-manifest.mjs
+  // routes it as a repo scan.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   // A whole-tree copy scan of src-ui sources: it reads every file it walks,
   // so no single pin could stand for it. test-impact-manifest.mjs routes it
   // for any src-ui source change.
@@ -693,6 +698,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the kept Task requests under its temporary Station home, to prove they stay after their Project is deleted',
   'src-server/routes/projects/project-room-routes.test.ts':
     'lists the attachment bindings directory under its temporary Station home to prove a deleted message and an expired unsent upload free their files (#4852)',
+  'src-server/services/projects/__tests__/project-places.test.ts':
+    'lists the projects folder and the Station home it makes under trackTempDirs, to prove a refused place leaves nothing behind and a taken name gets its own folder',
   'src-server/services/infra/__tests__/workload-budget.test.ts':
     'lists the config directory under its temporary Station home to prove a refused settings save leaves no temporary file beside workload-budgets.json',
   'src-server/security/confinement/__tests__/confinement-preflight-factory.test.ts':
@@ -702,6 +709,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/owner-after-update-startup.test.ts':
+    'lists only permissions and upload files in a temporary Station home',
   'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
     'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':

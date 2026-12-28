@@ -1497,6 +1497,17 @@ describe('the attention read agrees with the approve and deny routes', () => {
       scope: `${DEVICE_WITHOUT_HOST_SHELL} coding:exec`,
     },
     delegation: { kind: 'delegation', scope: DEVICE_WITHOUT_HOST_SHELL },
+    // A host shell gives the new device owner standing (RD-1).
+    withHostShell: {
+      kind: 'device',
+      scope: `${DEVICE_WITHOUT_HOST_SHELL} terminal:operate`,
+    },
+    // More than the approver below holds, with no host shell or extras: a
+    // device can't hand out what it doesn't hold.
+    beyondApprover: {
+      kind: 'device',
+      scope: 'orchestration:read inference:invoke',
+    },
   } as const;
 
   async function callers(h: Harness) {
@@ -1621,21 +1632,29 @@ describe('the attention read agrees with the approve and deny routes', () => {
       ordinary: [true, true],
       withCommands: [true, true],
       delegation: [true, true],
+      withHostShell: [true, true],
+      beyondApprover: [true, true],
     },
     hostBrowser: {
       ordinary: [true, true],
       withCommands: [true, true],
       delegation: [false, false],
+      withHostShell: [true, true],
+      beyondApprover: [true, true],
     },
     ownerDevice: {
       ordinary: [true, true],
       withCommands: [true, true],
       delegation: [false, false],
+      withHostShell: [true, true],
+      beyondApprover: [true, true],
     },
     approver: {
       ordinary: [true, true],
       withCommands: [false, true],
       delegation: [true, true],
+      withHostShell: [false, true],
+      beyondApprover: [false, true],
     },
   } as const;
 

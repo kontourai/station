@@ -180,6 +180,9 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   needs_input: attentionWord('answer'),
   'task-question': attentionWord('answer'),
   'follow-up-due': 'Follow-up due',
+  'automations-held': "Automations won't run",
+  'access-tokens-waiting': 'Access tokens stopped working',
+  'login-owner': 'A sign-in that may be yours',
 };
 
 const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
@@ -188,6 +191,9 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   'automation-stopped': 'failed',
   'session-failed': 'failed',
   'follow-up-due': 'waiting',
+  'automations-held': 'waiting',
+  'access-tokens-waiting': 'waiting',
+  'login-owner': 'answer',
   notice: 'waiting',
 };
 

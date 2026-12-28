@@ -1,0 +1,11 @@
+{
+  "revision": "1866066a9b307601713488e156ee180704257381",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the citing pages: they link the API reference for routes whose descriptions did not change; the edits concern plugin operator standing, host-shell approval and every-Project Session visibility.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the citing pages: they link the API reference for routes whose descriptions did not change; the edits concern plugin operator standing, host-shell approval and every-Project Session visibility.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the citing pages: they link the API reference for routes whose descriptions did not change; the edits concern plugin operator standing, host-shell approval and every-Project Session visibility.","inputs":["docs/reference/api.md"]}
+  ]
+}

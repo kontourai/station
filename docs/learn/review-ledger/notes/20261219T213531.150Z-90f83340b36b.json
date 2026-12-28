@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Settings gained one sentence naming the Linked pull requests preview's Search labels; the Feature Preview lifecycle, flags and rules in this guide are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

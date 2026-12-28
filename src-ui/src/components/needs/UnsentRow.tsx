@@ -1,8 +1,11 @@
 import { notificationSessionHref } from '@kontourai/station-contracts/notification';
 import { useState } from 'react';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import { WarningGlyph } from '../icons/Glyph';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { unsentChat } from '../notifications/unsent-here';
 import type { UnsentMessage } from '../notifications/unsent-messages';
 import './needs.css';
@@ -52,7 +55,7 @@ export function UnsentRow({
       setBusy(false);
     }
   };
-  const menu: RowMenuItem[] = [
+  const menu: AnchoredMenuAction[] = [
     ...(send
       ? [
           {
@@ -86,7 +89,10 @@ export function UnsentRow({
       {/* Visible on touch as well: Discard is half of this decision. */}
       {station && (
         <span className="need-row__own-menu">
-          <RowMenu items={menu} label={`Actions for ${message.text}`} />
+          <AnchoredMenuActions
+            items={menu}
+            label={`Actions for ${message.text}`}
+          />
         </span>
       )}
       <Button

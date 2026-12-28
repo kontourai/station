@@ -17,6 +17,7 @@ import {
   notificationDetail,
   notificationSessionTitle,
 } from '../../utils/notifications';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { DecisionError } from './DecisionError';
 import { InboxContextLine, type InboxContextPart } from './inboxContext';
@@ -24,7 +25,6 @@ import { notificationMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { useNotificationMuteActions } from './NotificationEnvelopeControls';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
-import type { RowMenuItem } from './RowMenu';
 import { useNotificationOpen } from './useNotificationOpen';
 
 type Scope = NonNullable<AttentionInboxController['authority']>;
@@ -68,7 +68,7 @@ export function NotificationHistoryItem({
 }: {
   notification: Notification;
   authority: Scope;
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   onManagementStart?: () => void;
   onOpen?: () => void;
   context: readonly InboxContextPart[];

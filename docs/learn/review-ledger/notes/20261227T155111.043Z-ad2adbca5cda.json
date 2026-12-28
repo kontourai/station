@@ -1,0 +1,7 @@
+{
+  "revision": "9319a86ee18611bf994bf9e9d3a4b3cddcaf44e8",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread the parts about Sent last and the list: both still open from their row's button and show the same content; the content now stands under the row and the newest report is open at once. An unused label function was removed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/hooks/useTelemetryStatus.ts","src-ui/src/views/settings/privacy/SentReports.tsx","src-ui/src/views/settings/privacy/UsageNumbersSection.tsx","src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"]}
+  ]
+}

@@ -170,7 +170,6 @@
     "src-ui/src/components/CommandPalette.tsx": 1671,
     "src-ui/src/components/SplitPaneLayout.css": 1116,
     "src-ui/src/components/SplitPaneLayout.tsx": 1771,
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx": 1500,
     "src-ui/src/components/attention/AttentionCard.tsx": 1353,
     "src-ui/src/components/chat-dock/ChatDock.tsx": 7477,
     "src-ui/src/components/chat-dock/ChatDockInboxRows.tsx": 2435,

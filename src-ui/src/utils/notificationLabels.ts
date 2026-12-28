@@ -24,6 +24,9 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'pairing-request': SESSION_STATUS_WORDS.approval,
   // #1536 D8: Station's own Agent cannot run yet.
   'setup-incomplete': 'Blocked',
+  'automations-held': "Won't run",
+  'access-tokens-waiting': 'Access tokens',
+  'login-owner': 'Your sign-ins',
   // #2064 D4: the two kinds Review used to own alone. Verdict vocabulary
   // applies here too — a proposed change is DECIDED (approve/reject), a gate
   // review is READ, and neither is an "approval request".

@@ -187,7 +187,7 @@ function ExactRequestDecisionRow({
   useReadOnceGone(gone, query.refetch);
   useAttentionDraft(false, response.isPending);
   const reconcile = useBackgroundStatusReconciliation({
-    active: response.isError && decision.current,
+    active: response.isError && !decision.elses && decision.current,
     resetKey: JSON.stringify([
       authority.authorityKey,
       reference.threadId,
@@ -219,7 +219,15 @@ function ExactRequestDecisionRow({
     if (shown) height.current = rowRef.current?.offsetHeight;
   });
   let state: ReactNode;
-  if (response.isError) {
+  if (decision.elses) {
+    state = (
+      <ErrorState
+        variant="compact"
+        title="Not approved"
+        description={decision.elses}
+      />
+    );
+  } else if (response.isError) {
     state = (
       <ErrorState
         variant="compact"
@@ -558,7 +566,7 @@ function ExactDecisionControls({
             </button>
           )}
         </div>
-        {canShowDecision && !state && (
+        {canShowDecision && (!state || decision.elses) && (
           <WhileAway away={decision.away} className="exact-request__actions">
             <DecisionActionRow
               body={body}
@@ -571,6 +579,7 @@ function ExactDecisionControls({
               }
               allowOnceDisabled={lockedReason !== undefined}
               allowLockedReason={lockedReason}
+              allowDisabled={!!decision.elses}
               onChoose={(action) => {
                 const choice = choiceFor(action);
                 if (!choice) return;

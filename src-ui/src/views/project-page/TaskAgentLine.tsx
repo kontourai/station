@@ -13,7 +13,11 @@ export function TaskAgentLine({
   const line = [presentation.word, presentation.detail]
     .filter(Boolean)
     .join(' · ');
-  if (!line) return null;
+  if (!line)
+    // An automation rule's explanation stands even before the first run.
+    return derivation.rung === 'backlog' && derivation.detail ? (
+      <span>{derivation.detail}</span>
+    ) : null;
   return (
     <span title={presentation.reason}>
       <TaskStateChip

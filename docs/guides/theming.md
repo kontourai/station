@@ -512,6 +512,10 @@ computed result in a real engine, in both themes, so a new skin that repaints
 the page canvas fails there rather than in review. A menu item is 30px, and 44px
 on a touch screen, with a destructive item in `--st-danger-ink`.
 
+Button height: a button that stands alone is 32px (`--st-control-h`), a button
+inside a row or a card may be the small 26px one (`--st-control-h-sm`,
+`size="sm"`), and on a touch screen both have a 44px touch area.
+
 Controls: the segmented control is a sunken track with a surface thumb (the
 schedule mode tabs use it too), the switch takes `--st-accent` only when on, and
 a navigation row (the sidebar, Customize and the Settings rail) is `NavRow`: 32px,

@@ -726,12 +726,9 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     await previews.setEnabled('kept-worktree-sizes', true);
     const route = '/api/projects/one/worktrees/sizes';
     try {
-      expect(
-        await Promise.race([
-          call(READ_ONLY, 'GET', route),
-          wait(1_500, 'waiting for disk'),
-        ]),
-      ).toMatchObject({
+      // The walk cannot finish until resume is released below. The route
+      // must answer while that gate is still closed, even on a busy host.
+      expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
         status: 200,
         json: {
           data: {
@@ -2320,7 +2317,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       json: { code: 'feature_preview_disabled' },
     });
     await previews.setEnabled('parallel-worktree', true);
-    const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
+    const mutation = vi.spyOn(orchestration, 'canUserEndSession');
     mutation.mockReturnValueOnce(false);
     expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
       status: 200,

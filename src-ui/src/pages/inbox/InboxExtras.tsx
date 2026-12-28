@@ -18,7 +18,11 @@ import {
   formatSnoozeUntil,
   type useInboxSnooze,
 } from '../../components/notifications/snooze';
-import { ErrorState, readFailureRetryable } from '../../components/state';
+import {
+  ErrorState,
+  readFailureRetryable,
+  SkeletonList,
+} from '../../components/state';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
   afterInitialStartup,
@@ -177,11 +181,20 @@ export function EarlierFailures({
   );
 }
 
-/** What others wrote to the reader; nothing at all until there is something. */
-export function ForYou() {
+/**
+ * What others wrote to the reader. Without `empty`, nothing at all until there
+ * is something.
+ */
+export function ForYou({ empty = null }: { empty?: ReactNode }) {
   const { available, feed, mentions, open } = usePersonMentions();
   const list = useForYouSeen(mentions);
-  if (!available || (!feed.isError && mentions.length === 0)) return null;
+  if (!available) return null;
+  if (!feed.isError && mentions.length === 0)
+    return empty && feed.isLoading ? (
+      <SkeletonList count={1} label="Loading mentions" />
+    ) : (
+      empty
+    );
   return (
     <section className="inbox-page__section" aria-labelledby="inbox-for-you">
       <div className="inbox-page__heading">
