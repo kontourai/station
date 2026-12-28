@@ -496,6 +496,7 @@ import {
   pairingScopeIncludes,
   parsePairingScope,
   STATION_PROOF_PROTOCOL_VERSION,
+  unchosenApprovalScope,
 } from '@kontourai/station-contracts/environment-security';
 import type { ConfinementPreflight } from '@kontourai/station-contracts/execution-confinement';
 import {
@@ -22806,7 +22807,8 @@ export function configureDevicePairingHostRoutes(
         pairing.isRelayEnrollmentRequest(requestId)
       )
         return c.json({ error: 'request_not_found' }, 404);
-      const scope = (body.scope as string | undefined) ?? pending.scope;
+      const scope =
+        (body.scope as string | undefined) ?? unchosenApprovalScope(pending);
       const requested = parsePairingScope(pending.scope);
       const kept = parsePairingScope(scope);
       if (
@@ -22891,7 +22893,7 @@ export function configureDevicePairingHostRoutes(
         | undefined;
       let relayConfirmation: DevicePairingRequest | undefined;
       // What the approver keeps of the requested scope (the approval
-      // surfaces' Limit access list); omitted keeps all of it.
+      // surfaces' Change list); omitted leaves the elevated extras out.
       let grantedScope: string | undefined;
       let loginAnswer: 'owners' | 'anothers' | undefined;
       let matchNumber: unknown;
@@ -23078,6 +23080,8 @@ export function configureDevicePairingHostRoutes(
         if (requested?.kind === 'delegation' && isHostBrowser(c.req.raw)) {
           throw new DevicePairingError('approval_requires_operator');
         }
+        // Judged by what was asked for: leaving the extras out by default
+        // must not admit an approver this refused before.
         const kept = grantedScope ?? requested?.scope ?? '';
         if (
           isHostBrowser(c.req.raw) &&

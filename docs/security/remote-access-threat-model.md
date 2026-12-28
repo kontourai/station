@@ -1272,15 +1272,18 @@ default to the historical four-token grant rather than Standard:
   `station environment access request`, older clients) still gets the
   four-token default including `access:manage`. The operator still sees the
   true requested scope and approves, trims or denies the named request on the
-  host before any credential is issued. The approval surfaces name the grant
-  ("full device access") and keep the request as asked unless narrowed; only
-  the operator credential, a local grant, the host browser or an owner device
-  may keep the two elevated scopes, or a host shell that would give the new
-  device owner standing, and every other approver is capped at its own scope,
-  so a reflexive approval by an `access:approve` device or
-  the unauthenticated floor cannot grant them. The operator accepting a
-  reflexive approval of full device access is the accepted residual: the
-  surfaces show where the request came from and what it grants.
+  host before any credential is issued. The approval surfaces leave the two
+  elevated scopes out unless the approver ticks them, so a reflexive approval
+  grants neither. The confirm route applies the same default to an approval
+  that names no scope, except for scopes the operator put in a pairing code.
+  Such an approval is still judged by what was asked for. Only the operator
+  credential, a local grant, the host browser or an owner device may keep one,
+  or a host shell that would give the new device owner standing, and every
+  other approver is capped at its own scope. A device approved as the
+  operator's own that may work and open a terminal has owner-device standing.
+  The two scopes change nothing there, so the approval says what the device can
+  do instead of offering them. That is the accepted residual of a reflexive
+  approval by the operator.
 
 Beyond the presets, the operator adds elevated scopes to an already-paired
 device, never silently at pairing (a device may ask for `coding:exec` or

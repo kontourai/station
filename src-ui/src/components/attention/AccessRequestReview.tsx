@@ -1,10 +1,12 @@
 import {
   approvalRefusalRemedy,
+  awaitsAccessChoice,
   defaultKeptScope,
   elevatedLabels,
   keptScopeForApproval,
   MatchNumberField,
   RequestedScopeChecklist,
+  requestedScopeTokens,
   ShareMachineLoadChoice,
 } from '@kontourai/station-connect';
 import {
@@ -61,7 +63,11 @@ export function AccessRequestReview({
   const requestId = request.source.requestId;
   const recordDecision = useRecordInboxDecision();
   const requested = request.requestedScope ?? request.delegationScope ?? '';
-  const [kept, setKept] = useState(() => defaultKeptScope(requested));
+  const [kept, setKept] = useState(() =>
+    request.unchosenScope
+      ? new Set(requestedScopeTokens(request.unchosenScope))
+      : defaultKeptScope(requested),
+  );
   const [answer, setAnswer] = useState<boolean>();
   const [shareLoad, setShareLoad] = useState(true);
   const [mode, setMode] = useState(request.numberEntry ?? 'here');
@@ -197,6 +203,7 @@ export function AccessRequestReview({
 
   function approve() {
     if (!canApprove || busy || viewResult || needsAnswer) return;
+    if (awaitsAccessChoice(requested, kept)) return;
     if (mode === 'here' && !MATCH_NUMBER_PATTERN.test(number)) {
       setFieldError(fieldError ?? pairingApprovalCopy.incomplete);
       input.current?.focus();
@@ -287,7 +294,10 @@ export function AccessRequestReview({
                 variant="primary"
                 type="submit"
                 form={formId}
-                disabled={busy || needsAnswer}
+                // Asked only for elevated access: one has to be chosen first.
+                disabled={
+                  busy || needsAnswer || awaitsAccessChoice(requested, kept)
+                }
               >
                 {mode === 'here' ? 'Approve' : 'Continue'}
               </Button>
@@ -396,6 +406,9 @@ export function AccessRequestReview({
               onChange={setKept}
               disabled={busy}
               allowLimit={request.requestKind !== 'delegation'}
+              ownDevice={
+                request.deviceOwner === 'operator' || (ask && answer === false)
+              }
             />
           ) : (
             <p>{request.body}</p>
