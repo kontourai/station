@@ -7183,6 +7183,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   .app-toolbar .app-toolbar__actions {
     gap: 2px;
   }
+  /* The name keeps 6px to the logo; without a name there is no room to keep. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
+    margin-inline-start: clamp(0px, calc((100% - 3em) * 999), 4px);
+  }
 
   .chat-dock__mobile-header {
     padding: var(--space-1) 8px;
