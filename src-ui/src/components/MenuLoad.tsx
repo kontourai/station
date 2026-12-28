@@ -3,6 +3,7 @@ import { Button } from './Button';
 import { ContextMenu } from './ContextMenu';
 import { loadedMenus, loadMenus } from './menu-loader';
 import type { RowMenuCommands } from './RowMenuCommands';
+import { SkeletonList } from './Skeleton';
 
 /** The gesture is already claimed. Preserve its point and dismiss even while
  * the first request is in flight. Unmounting abandons just this opening. */
@@ -46,7 +47,12 @@ export function MenuLoad(props: ComponentProps<typeof RowMenuCommands>) {
           Couldn't load actions. Retry
         </Button>
       ) : (
-        <span role="status">Loading actions…</span>
+        <SkeletonList
+          count={1}
+          compact
+          withIcon={false}
+          label="Loading actions"
+        />
       )}
     </ContextMenu>
   );

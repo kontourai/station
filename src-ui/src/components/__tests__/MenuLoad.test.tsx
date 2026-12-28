@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ActionRow } from '../ActionRow';
@@ -43,6 +44,13 @@ function rightClick() {
   expect(press.defaultPrevented).toBe(true);
 }
 
+function expectPendingMenu() {
+  const menu = screen.getByRole('menu', { name: 'Actions' });
+  const status = within(menu).getByRole('status', { name: 'Loading actions' });
+  expect(status.getAttribute('aria-busy')).toBe('true');
+  expect(screen.queryByRole('menuitem')).toBeNull();
+}
+
 function Row({ select, hold }: { select: () => void; hold?: () => void }) {
   return (
     <InboxRow
@@ -74,8 +82,7 @@ test('the first right-click claims the gesture immediately and keeps its point o
   const select = vi.fn();
   render(<Row select={select} />);
   rightClick();
-  expect(screen.getByRole('menu').textContent).toContain('Loading actions…');
-  expect(screen.queryByRole('menuitem')).toBeNull();
+  expectPendingMenu();
   await act(async () => request.resolve(realPanels));
   const menu = screen.getByRole('menu', { name: 'Actions for Harbor notes' });
   expect(menu.style.left).toBe('104px');
@@ -210,8 +217,7 @@ test('a cold row scan opens at the original point with the visible action first'
   const select = vi.fn();
   render(<MarkedRow select={select} />);
   rightClick();
-  expect(screen.getByRole('status').textContent).toBe('Loading actions…');
-  expect(screen.queryByRole('menuitem')).toBeNull();
+  expectPendingMenu();
   await act(async () => request.resolve(realPanels));
   const menu = screen.getByRole('menu', { name: 'More notes actions' });
   expect([menu.style.left, menu.style.top]).toEqual(['104px', '92px']);
@@ -227,7 +233,7 @@ test('Escape abandons a pending row scan and More opens without it', async () =>
   const select = vi.fn();
   render(<MarkedRow select={select} />);
   rightClick();
-  expect(screen.getByRole('status').textContent).toBe('Loading actions…');
+  expectPendingMenu();
   fireEvent.keyDown(document, { key: 'Escape' });
   const more = screen.getByRole('button', { name: 'More notes actions' });
   expect(document.activeElement).toBe(more);
