@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Locator, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -12,7 +12,8 @@ declare global {
   interface Window {
     startupFixture: {
       ready(): void;
-      wait(): void;
+      wait(message?: string): void;
+      showActions(): void;
       fail(): void;
       admit(): void;
       motion(value: 'reduce' | 'system'): void;
@@ -37,6 +38,7 @@ describe('cold-launch presentation in the browser', () => {
           import {createRoot} from 'react-dom/client';
           import {createPortal} from 'react-dom';
           import {flushSync} from 'react-dom';
+          import AccessDoubtCheck from './src-ui/src/components/AccessDoubtCheck';
           import {StartupHandoff} from './src-ui/src/components/StartupHandoff';
           import {StartupScreen} from './src-ui/src/components/StartupScreen';
           import {SplitPaneLayout} from './src-ui/src/components/SplitPaneLayout';
@@ -58,10 +60,17 @@ describe('cold-launch presentation in the browser', () => {
           };
           function App(){
             const [phase,setPhase] = useState(new URL(location.href).searchParams.has('fast') ? 'ready' : 'waiting');
+            const [message,setMessage] = useState(new URL(location.href).searchParams.get('message') ?? 'Preparing this device');
             fixture.ready = () => flushSync(() => setPhase('ready'));
-            fixture.wait = () => flushSync(() => setPhase('waiting'));
+            fixture.wait = text => flushSync(() => {
+              if (typeof text === 'string') setMessage(text);
+              setPhase('waiting');
+            });
+            fixture.showActions = () => flushSync(() => setPhase('actions'));
             fixture.fail = () => flushSync(() => setPhase('failed'));
-            return <><StartupHandoff/>{phase === 'waiting' ? <StartupScreen message="Preparing this device"/> : phase === 'failed' ? <div role="alert"><button>Reload Station</button></div> : new URL(location.href).searchParams.has('sheet') ? <SplitPaneLayout label="agents" title="Agents" items={[]} selectedId="new" onSelect={()=>{}} onSearch={()=>{}} onDeselect={fixture.wait} unselectedDetailOpen><h3>New agent</h3></SplitPaneLayout> : <><button onClick={fixture.wait}>Ready workspace</button>{createPortal(<button id="portal-action" style={{position:'fixed',inset:0,zIndex:10000}} onClick={fixture.wait}>Portal action</button>,document.body)}</>}</>;
+            if (phase === 'actions') return <div className="access-doubt" data-access-checking><AccessDoubtCheck connectionId="fixture" signedOut /></div>;
+            if (phase === 'waiting') return <><StartupHandoff/><StartupScreen message={message}/></>;
+            return <><StartupHandoff/>{phase === 'failed' ? <div role="alert"><button>Reload Station</button></div> : new URL(location.href).searchParams.has('sheet') ? <SplitPaneLayout label="agents" title="Agents" items={[]} selectedId="new" onSelect={()=>{}} onSearch={()=>{}} onDeselect={fixture.wait} unselectedDetailOpen><h3>New agent</h3></SplitPaneLayout> : <><button onClick={fixture.wait}>Ready workspace</button>{createPortal(<button id="portal-action" style={{position:'fixed',inset:0,zIndex:10000}} onClick={fixture.wait}>Portal action</button>,document.body)}</>}</>;
           }
           flushSync(() => createRoot(document.getElementById('root')).render(<StrictMode><App/></StrictMode>));
         `,
@@ -76,6 +85,17 @@ describe('cold-launch presentation in the browser', () => {
         {
           name: 'native-host-fixture',
           setup(builder) {
+            builder.onResolve(
+              { filter: /\/contexts\/ApiBaseContext$/ },
+              () => ({
+                path: 'scope',
+                namespace: 'fixture',
+              }),
+            );
+            builder.onLoad({ filter: /^scope$/, namespace: 'fixture' }, () => ({
+              contents:
+                'const scope = {apiBase: location.origin}; export const useHostRequestAuthorityScope = () => scope;',
+            }));
             builder.onResolve(
               { filter: /\/contexts\/NavigationContext$/ },
               () => ({
@@ -126,7 +146,8 @@ describe('cold-launch presentation in the browser', () => {
   async function open({
     query = '',
     reduced = false,
-    mobile = false,
+    viewport = { width: 1280, height: 720 },
+    largeText = false,
     dark = false,
     stationReduced = false,
     missingDisplayFont = false,
@@ -134,18 +155,30 @@ describe('cold-launch presentation in the browser', () => {
     const page = await browser.newPage({
       colorScheme: dark ? 'dark' : 'light',
       reducedMotion: reduced ? 'reduce' : 'no-preference',
-      viewport: mobile ? { width: 390, height: 844 } : undefined,
+      viewport,
     });
     const epoch = new Date('2026-10-15T00:00:00Z');
     await page.clock.install({ time: epoch });
     await page.clock.pauseAt(epoch);
-    if (stationReduced)
-      await page.addInitScript(() => {
-        localStorage.setItem(
-          'station-device-settings-v1',
-          JSON.stringify({ values: { motion: 'reduce' } }),
-        );
-      });
+    if (stationReduced || largeText)
+      await page.addInitScript(
+        (values) => {
+          localStorage.setItem(
+            'station-device-settings-v1',
+            JSON.stringify({ version: 1, values }),
+          );
+        },
+        {
+          motion: stationReduced ? 'reduce' : undefined,
+          textSize: largeText ? 130 : undefined,
+        },
+      );
+    const appStyles = largeText
+      ? resolveCssImports(resolve(ROOT, 'src-ui/src/index.css')) +
+        resolveCssImports(
+          resolve(ROOT, 'src-ui/src/components/AccessDoubtGate.css'),
+        )
+      : '';
     const html = readFileSync(
       resolve(ROOT, 'src-ui/index.html'),
       'utf8',
@@ -165,7 +198,7 @@ describe('cold-launch presentation in the browser', () => {
           contentType: 'text/css',
           body: missingDisplayFont
             ? `${css}.station-startup { --k-font-display: initial; }`
-            : css,
+            : css + appStyles,
         });
       if (path.endsWith('.woff2')) {
         const fontPath = path.startsWith('/fonts/')
@@ -286,8 +319,110 @@ describe('cold-launch presentation in the browser', () => {
     },
   );
 
+  test.each([
+    [320, 568],
+    [390, 844],
+    [1440, 900],
+  ] as const)(
+    'long waits and actions stay in reach with large text at %i × %i',
+    async (width, height) => {
+      const message =
+        'Starting took longer than expected. Station is still trying.';
+      const page = await open({
+        query: `?message=${encodeURIComponent(message)}`,
+        viewport: { width, height },
+        largeText: true,
+      });
+      try {
+        const canvas = page.locator('.station-startup__canvas');
+        const steady = async (duration: number, ...items: Locator[]) => {
+          await page.evaluate(() => document.fonts.ready);
+          const boxes = () =>
+            Promise.all(
+              items.map((item) =>
+                item.evaluate((node) => {
+                  const { top, right, bottom, left } =
+                    node.getBoundingClientRect();
+                  return { top, right, bottom, left };
+                }),
+              ),
+            );
+          expect(await canvas.getAttribute('data-ready')).toBeNull();
+          const before = await boxes();
+          await page.clock.runFor(duration);
+          expect(await canvas.getAttribute('data-ready')).toBe('true');
+          expect(await boxes()).toEqual(before);
+          for (const box of before) {
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(width);
+            expect(box.top).toBeGreaterThan(height / 2);
+            expect(box.bottom).toBeLessThanOrEqual(height);
+          }
+          return before;
+        };
+        const wait = page.locator('.station-startup__message');
+        expect(await wait.textContent()).toBe(message);
+        expect(
+          await wait.evaluate((node) =>
+            Number.parseFloat(getComputedStyle(node).fontSize),
+          ),
+        ).toBeCloseTo(14 * 1.3);
+        const [first] = await steady(1300, wait);
+        await page.evaluate(() => window.startupFixture.ready());
+        await page.clock.runFor(170);
+        const connection =
+          'Waiting for the connection. Station opens by itself.';
+        await page.evaluate(
+          (text) => window.startupFixture.wait(text),
+          connection,
+        );
+        const status = page.locator('.station-preparing__message');
+        expect(await status.textContent()).toBe(connection);
+        const [later] = await steady(500, status);
+        expect(later.top).toBe(first.top);
+
+        await page.evaluate(() => window.startupFixture.showActions());
+        const title = page.getByRole('heading', { name: 'Sign in again' });
+        const link = page.getByRole('link', { name: /^Sign in/ });
+        const retry = page.getByRole('button', { name: 'Try again' });
+        // Paint the mark before the first automatic recheck (at least 750 ms).
+        const [heading, description, primary, secondary] = await steady(
+          500,
+          title,
+          status,
+          link,
+          retry,
+        );
+        expect(heading.top).toBe(first.top);
+        expect(heading.bottom).toBeLessThanOrEqual(description.top);
+        expect(description.bottom).toBeLessThanOrEqual(
+          Math.min(primary.top, secondary.top),
+        );
+        expect(
+          primary.right <= secondary.left || primary.bottom <= secondary.top,
+        ).toBe(true);
+        for (const control of [link, retry]) {
+          expect(
+            await control.evaluate((node) => {
+              const { x, y, width, height } = node.getBoundingClientRect();
+              return node.contains(
+                document.elementFromPoint(x + width / 2, y + height / 2),
+              );
+            }),
+          ).toBe(true);
+        }
+        expect(await page.pageErrors()).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
   test('a mobile detail opened behind the intro receives its initial keyboard focus after handoff', async () => {
-    const page = await open({ query: '?sheet', mobile: true });
+    const page = await open({
+      query: '?sheet',
+      viewport: { width: 390, height: 844 },
+    });
     try {
       await page.clock.runFor(100);
       await page.evaluate(() => window.startupFixture.ready());
