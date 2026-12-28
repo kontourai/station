@@ -624,7 +624,13 @@ export type SubagentActionCell =
  */
 export type SubagentControlCell =
   | { state: 'none'; reason: string }
-  | { state: 'wired'; stop: SubagentActionCell; resume: SubagentActionCell };
+  | {
+      state: 'wired';
+      stop: SubagentActionCell;
+      resume: SubagentActionCell;
+      /** Offer an addressed request to a writable parent when the child has no direct input. */
+      askThroughParent?: true;
+    };
 
 /**
  * What the MODEL catalog says about the selected model's image input, as a
@@ -1198,6 +1204,9 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     // so it stays unsupported.
     subagentControl: {
       state: 'wired',
+      // The parent can use send_message for a v2 child. Station delivers
+      // only to the parent, who decides whether to pass the request on.
+      askThroughParent: true,
       stop: {
         state: 'available',
         invocation: 'client-request',
