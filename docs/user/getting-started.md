@@ -2673,9 +2673,12 @@ wrote that Git ignores does, such as `.env`, and Station names it. A folder call
 `build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
 file such as `package.json` shows that a tool made it. Even then, a document, picture or
 video in the first five counts, unless it's a copy of a committed file. So does any
-file that the agent named in its answer, wherever it is. A file the agent handed over is
-kept with the chat and doesn't need the folder. A file that a
-Git filter converts, such as an encrypted one, always keeps the folder. So does a
+file that the agent named in its answer, wherever it is. For a file the agent
+handed over, Station counts the chat’s copy as saved only if it matches the
+file exactly and has no expiry date. If attachments never expire and the chat
+has no copy, Station tries to save the unchanged file before removing the folder.
+A file that a Git filter converts, such as an encrypted one, always keeps the
+folder. So does a
 Git repository that somebody made inside it, also among installed packages. A program
 that still writes into the copy at the very moment its folder goes can lose what
 it wrote. Open the agent's chat to continue with the work, or choose **Discard** when

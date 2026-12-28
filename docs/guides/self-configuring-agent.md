@@ -219,10 +219,12 @@ owed.
   **Open and Settled inbox** when the person asks
 - `declare_file` for an agent on any engine to hand over a finished file that is a
   result for the person, such as a report, by `path` (in the Session's folder,
-  relative or full), with an optional `label` and `mediaType`. Station keeps the
-  file with the chat. It must be a regular file of at most 5 MB inside that
-  folder, with no link on the way: the same rules as Station's own
-  `declare_output`. The turn, the scope and the answers are those of
+  relative or full), with an optional `label` and `mediaType`. The file must be
+  a regular file of at most 5 MB inside that folder, with no links along the
+  path, as for Station’s own `declare_output`. Station keeps a copy with the
+  chat subject to [attachment limits](../reference/config.md#chat-attachments).
+  If there’s no room, the declaration still succeeds and the file stays
+  only in the folder. The turn, the scope and the answers are those of
   `declare_pull_request` below; `already-declared` means this version in this turn
 - `declare_pull_request` for an agent on any engine (Claude Code, Codex, ACP) to
   declare a pull request it opened, by `provider`, `host`, `repository`
