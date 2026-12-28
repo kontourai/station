@@ -20,7 +20,7 @@ export type KnownRow<Row> =
 export interface LastKnownAnswersDeps<Row extends { id: string }> {
   /** Every row from the saved settings, asking nobody. */
   saved(): Promise<readonly Row[]>;
-  /** Differs once a saved change makes an earlier answer worthless. */
+  /** Differs once a saved change makes an earlier answer worthless. An answer has the version of the settings it was given for. */
   version(row: Row): string;
   /** Asks one provider or engine. It rejects when no answer came. */
   check(row: Row, signal: AbortSignal): Promise<Row>;
@@ -183,16 +183,17 @@ export class LastKnownAnswers<Row extends { id: string }> {
   private keepAnswer(id: string, check: Check, row: Row): void {
     const before = this.answers.get(id);
     const text = JSON.stringify(row);
+    // The settings may have changed while it was asked: it answered for these.
+    const version = this.deps.version(row);
     this.answers.set(id, {
-      version: check.version,
+      version,
       order: check.order,
       at: Date.now(),
       row,
       text,
       silentRounds: 0,
     });
-    if (before?.version !== check.version || before.text !== text)
-      this.announce();
+    if (before?.version !== version || before.text !== text) this.announce();
   }
 
   private keepSilence(id: string, check: Check): void {

@@ -53,6 +53,8 @@ export interface RuntimeConnectionSummary {
   name: string;
   description?: string;
   status: string;
+  /** Set: `status` says nothing, the engine has not answered yet. */
+  readiness?: EnrichedAgentProjection['readiness'];
   enabled: boolean;
   defaultModel?: string;
   engineId?: EngineId;
@@ -134,6 +136,7 @@ export function runtimeConnectionSummary(connection: {
   enabled: boolean;
   status: string;
   config: Record<string, unknown>;
+  readiness?: EnrichedAgentProjection['readiness'];
   readinessEvidence?: {
     summary?: string;
     level?: ConnectionEvidenceLevel;
@@ -152,6 +155,7 @@ export function runtimeConnectionSummary(connection: {
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     // Connection config is an untyped bag, so narrow the engine id before
     // projecting it onto registry-backed Agent rows.
     engineId: connection.parseEngineId(connection.config.engineId),
@@ -192,6 +196,8 @@ export interface EnrichedAgentDeps {
   defaultModel: string;
   defaultTools: { mcpServers: string[]; autoApprove: string[] };
   getRuntimeConnections: () => Promise<RuntimeConnectionSummary[]>;
+  /** No engine is chosen for the Assistant yet, and one still may be. */
+  assistantEngineUndecided?: () => boolean;
   /**
    * #3355: each configured connection's engine, from its record and Adapter
    * alone (`ConnectionService.listEngineConnectionIdentities`). Engine
@@ -765,6 +771,15 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         unavailableReason: held,
         unavailableFix: { kind: 'agent-configuration' },
       };
+    // Neither usable nor unavailable: nobody has answered for it yet. A row
+    // that is loaded and running needs no answer.
+    const unconfirmed =
+      isStationAgentIdentity(metadata.slug) && deps.assistantEngineUndecided?.()
+        ? 'checking'
+        : connection?.enabled && !isActive(metadata.slug)
+          ? connection.readiness
+          : undefined;
+    if (unconfirmed) return { ...payload, readiness: unconfirmed };
     if (sessionAgentUnavailableReason) {
       // The missing-authored-Agent refusal is independent of connection
       // health, but its repair is not: a ready engine can be materialized,

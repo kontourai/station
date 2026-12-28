@@ -935,6 +935,7 @@ import {
 import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
+import { EngineReadiness } from '../../services/connections/engine-readiness.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
@@ -10926,6 +10927,12 @@ export function configureRuntimeRoutes(
 
   const runtimeContext = context.buildRuntimeContext();
 
+  // Opening Station reads the Agent list, so the list waits for no engine.
+  const engineReadiness = new EngineReadiness(context.connectionService, () =>
+    context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED),
+  );
+  context.connectionService.endWith(() => engineReadiness.dispose());
+
   const enrichedAgentRoutes = createEnrichedAgentRoutes({
     agentMetadataMap: context.agentMetadataMap,
     activeAgents: context.activeAgents,
@@ -10976,15 +10983,8 @@ export function configureRuntimeRoutes(
       mcpServers: ['station-control', 'station-docs'],
       autoApprove: context.defaultAutoApprovedTools,
     },
-    // An Agent's row says whether its engine can run it. Its models and
-    // commands are not in it, and asking for them can start the engine.
     getRuntimeConnections: async () =>
-      (
-        await context.connectionService.listRuntimeConnections({
-          includeModelCatalog: false,
-          includeCommands: false,
-        })
-      ).map((connection) =>
+      (await engineReadiness.read()).map((connection) =>
         runtimeConnectionSummary({ ...connection, parseEngineId }),
       ),
     getEngineConnectionIdentities: () =>

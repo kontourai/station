@@ -95,7 +95,11 @@ describe('ConnectionInspector Interface', () => {
     try {
       const never = vi.fn(() => new Promise<never>(() => undefined));
       const pending = inspector(
-        adapter('codex', { listModelCatalog: never, getCommands: never }),
+        adapter('codex', {
+          metadata: { capabilities: ['agent-runtime'] },
+          listModelCatalog: never,
+          getCommands: never,
+        }),
       ).inspect({ kind: 'runtime-capability-inventory' });
       const settled = vi.fn();
       void pending.then(settled);
@@ -114,6 +118,31 @@ describe('ConnectionInspector Interface', () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+
+  test('asked for one connection, it asks no other engine', async () => {
+    const asked: string[] = [];
+    const engine = (provider: string) =>
+      adapter(provider, {
+        getPrerequisites: async () => {
+          asked.push(provider);
+          return [];
+        },
+      });
+    const { connections } = await createConnectionInspector({
+      adapters: () => [engine('codex'), engine('claude')],
+      appConfig: () => ({}) as never,
+      acpConnections: () =>
+        [{ id: 'kiro', name: 'Kiro', enabled: true }] as never,
+      acpStatus: () => ({}),
+      publicConnection: (identity) => ({
+        id: engineConnectionId(`my-${identity}`),
+        engineId: identity,
+      }),
+      now: () => 0,
+    }).inspect({ kind: 'runtime-capability-inventory', only: 'my-claude' });
+    expect(connections.map(({ id }) => id)).toEqual(['my-claude']);
+    expect(asked).toEqual(['claude']);
   });
 
   // #1208 review: the engine's catalog is decorated with reviewed identity

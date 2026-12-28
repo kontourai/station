@@ -303,6 +303,8 @@ interface RuntimeConnectionInspectionOptions {
   checkTimeoutMs?: number;
   /** Engines checked at once; one that never answers holds its place. */
   concurrency?: number;
+  /** Only this engine connection, so that it waits for no other one. */
+  only?: string;
   /**
    * `false` reads engines without asking the model connections anything.
    * Station's own engine then reads as having no ready provider.
@@ -884,6 +886,7 @@ export class ConnectionService {
   /** Serializes stage/delete in this Module; SQLite remains the cross-process truth. */
   private readonly credentialApplicationWork = new Map<string, Promise<void>>();
   private disposed = false;
+  private readonly endsWithThis: Array<() => void> = [];
 
   createCredentialProfileRecoveryAdapter(
     resolveConnectionId: (provider: string) => string | undefined,
@@ -1066,9 +1069,16 @@ export class ConnectionService {
     }
   }
 
+  /** For what is kept about these connections elsewhere, to end with them. */
+  endWith(end: () => void): void {
+    if (this.disposed) end();
+    else this.endsWithThis.push(end);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const end of this.endsWithThis.splice(0)) end();
     for (const unsubscribe of this.launchabilityUnsubscribes.splice(0)) {
       unsubscribe();
     }
@@ -1912,6 +1922,7 @@ export class ConnectionService {
       signal?: AbortSignal;
       checkSignal?: AbortSignal;
       concurrency?: number;
+      only?: string;
       includeCommands?: boolean;
       includeModelCatalog?: boolean;
       includePrerequisites?: boolean;
@@ -1982,6 +1993,7 @@ export class ConnectionService {
       signal: options.signal,
       checkSignal: options.checkSignal ?? connectionCheckSignal(),
       concurrency: options.concurrency,
+      ...(options.only === undefined ? {} : { only: options.only }),
       includeCommands: options.includeCommands,
       includeModelCatalog: options.includeModelCatalog,
       includePrerequisites: options.includePrerequisites,

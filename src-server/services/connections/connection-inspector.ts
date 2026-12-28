@@ -86,6 +86,8 @@ type ConnectionInspectionRequest = {
    */
   checkSignal?: AbortSignal;
   concurrency?: number;
+  /** Only this connection, so that it waits for no other one. */
+  only?: string;
   includeCommands?: boolean;
   /**
    * `false` skips each Adapter's live model discovery, which can start the
@@ -247,7 +249,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       // connections are the ACP records projected below.
       adapters.filter(
         (adapter) =>
-          adapter.provider !== 'acp' && !isAcpConnectionBacked(adapter),
+          adapter.provider !== 'acp' &&
+          !isAcpConnectionBacked(adapter) &&
+          this.isAskedFor(engineIdForAdapter(adapter), request),
       ),
       request.concurrency ?? 4,
       async (adapter) => this.inspectAdapter(adapter, appConfig, request),
@@ -263,7 +267,9 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
     );
     const acpSettings = runtimeSettingsFor(appConfig, 'acp');
     const acpAdapter = adapters.find((adapter) => adapter.provider === 'acp');
-    const acpConnections = this.dependencies.acpConnections();
+    const acpConnections = this.dependencies
+      .acpConnections()
+      .filter(({ id }) => this.isAskedFor(engineId(id), request));
     // An engine Station signs in answers its handshake signed out, so the
     // handshake cannot say it is ready: its required rows (installed
     // runtime, Station's sign-in) come from the same readiness a chat is
@@ -424,6 +430,16 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       });
     }
     return connections;
+  }
+
+  private isAskedFor(
+    engineIdentity: EngineId,
+    { only }: ConnectionInspectionRequest,
+  ): boolean {
+    return (
+      only === undefined ||
+      this.dependencies.publicConnection(engineIdentity)?.id === only
+    );
   }
 
   private async inspectAdapter(

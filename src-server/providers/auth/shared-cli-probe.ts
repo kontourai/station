@@ -40,6 +40,15 @@ const probes = new Map<string, Probe>();
 export function forgetCliProbes(): void {
   probes.clear();
   keychainReads.clear();
+  for (const forgotten of forgottenListeners) forgotten();
+}
+
+const forgottenListeners = new Set<() => void>();
+
+/** For whoever keeps more than these answers about the same engines. */
+export function onCliProbesForgotten(forgotten: () => void): () => void {
+  forgottenListeners.add(forgotten);
+  return () => forgottenListeners.delete(forgotten);
 }
 
 type KeychainAnswer = CliAuthState | undefined;
