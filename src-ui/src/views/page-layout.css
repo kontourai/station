@@ -132,6 +132,13 @@
 .page-section__header:has(.page-section__eyebrow) {
   padding-block-start: var(--st-card-pad);
 }
+/* A heading that is only a text; weak, so that a section without a card of its
+   own keeps none. */
+.page-section__header:where(
+  :has(.page-section__description):not(:has(.page-section__title))
+) {
+  padding-block-start: var(--st-card-pad);
+}
 
 .page-section__heading {
   flex: 1 1 14rem;

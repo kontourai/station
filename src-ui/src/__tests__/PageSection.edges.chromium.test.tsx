@@ -294,6 +294,40 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
     },
   );
 
+  test.each([390, 1440])(
+    'a heading that is only a text stands as far from the card’s top as from its line at %ipx',
+    async (width) => {
+      const { container, unmount } = render(
+        <PageSection description="What a new chat starts with.">
+          Text
+        </PageSection>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 400 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const { above, below } = await page.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const header = box('.page-section__header');
+          const text = box('.page-section__description');
+          return {
+            above: text.top - header.top,
+            below: header.bottom - text.bottom,
+          };
+        });
+        expect(above).toBeGreaterThanOrEqual(15);
+        // The line itself is 1 px of the header.
+        expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
   test('an error’s mark stands on the danger tint, whichever stylesheet comes last', async () => {
     const { container, unmount } = render(
       <>
