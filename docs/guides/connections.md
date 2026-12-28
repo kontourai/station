@@ -1168,7 +1168,8 @@ check. An engine that is installed but has no sign-in check is under **Installed
 checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
 observed reason with **See why** and the step that helps: **Sign in** when the engine refuses
 or lacks its sign-in, **Connect again** when Station can't reach it, and **Check again** when its last check
-failed or its answer was unclear. **Connect again** sends nothing; **Check again** sends one short message.
+failed or its answer was unclear. **Connect again** sends nothing; **Check again** sends one short message, which can cost a little,
+and every place with that button says so beside it.
 **Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.

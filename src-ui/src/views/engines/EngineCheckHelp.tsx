@@ -34,7 +34,7 @@ export function EngineCheckHelp({
   const part = /\bunder (Models|Advanced)\b/.exec(reason)?.[1];
   return (
     <>
-      <small>Check again: {CHECK_SENDS.toLowerCase()}</small>
+      <small>{CHECK_SENDS}</small>
       <ActionRow
         primaryFirst
         overflowLabel="More about this check"

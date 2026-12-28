@@ -9,8 +9,12 @@ export const REPAIR_LABEL: Record<EngineRepair, string> = {
   connect: 'Connect again',
 };
 
-/** Said beside "Check again"; whoever repeats a check has agreed to it once. */
-export const CHECK_SENDS = 'Sends one short message.';
+/**
+ * Stands in plain sight beside every "Check again", which asks nothing first:
+ * the message can use up a little of what the person pays for.
+ */
+export const CHECK_SENDS =
+  'Check again sends one short message, which can cost a little.';
 
 /** The repair a health's action names, if it is one of the two. */
 export function engineRepair(

@@ -1101,7 +1101,12 @@ describe('fixes that need no input run on the card', () => {
     const again = screen.getByRole('button', {
       name: 'Check again, Claude Code failed its last check',
     });
-    expect(again.title).toBe('Sends one short message.');
+    // In plain sight before it is pressed, not only on hover.
+    expect(
+      screen.getByText(
+        'Check again sends one short message, which can cost a little.',
+      ).id,
+    ).toBe(again.getAttribute('aria-describedby'));
     fireEvent.click(again);
     fireEvent.click(again);
     expect(state.checkEngine).toHaveBeenCalledExactlyOnceWith(

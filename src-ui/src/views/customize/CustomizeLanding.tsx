@@ -11,7 +11,7 @@ import {
   useReconnectIntegrationMutation,
   useTestModelConnectionMutation,
 } from '@kontourai/station-sdk';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { selectFirstChatTarget } from '../../components/agent-selection-policy';
@@ -76,30 +76,37 @@ type Check = NonNullable<ConnectionProblem['fix']['check']>;
 function CheckButton({
   label,
   words,
-  title,
+  note,
   pending,
   failed,
   run,
 }: {
   label: string;
   words: string;
-  title?: string;
+  /** What pressing it does that the label doesn't say. */
+  note?: string;
   pending: boolean;
   failed: boolean;
   run: () => void;
 }) {
+  const noteId = useId();
   return (
     <>
       <button
         type="button"
         className="customize-card__fix"
-        title={title}
+        aria-describedby={note ? noteId : undefined}
         disabled={pending}
         aria-label={pending ? 'Checking…' : `${label}, ${words}`}
         onClick={run}
       >
         {pending ? 'Checking…' : label}
       </button>
+      {note && (
+        <span id={noteId} className="customize-card__fix-note">
+          {note}
+        </span>
+      )}
       {failed ? (
         <span className="customize-card__fix-error" role="status">
           Couldn't run the check.
@@ -125,7 +132,7 @@ function EngineCheck({
       <CheckButton
         label={label}
         words={words}
-        title={CHECK_SENDS}
+        note={CHECK_SENDS}
         pending={repairing.pending}
         failed={repairing.failed}
         run={() => repairing.run('check', { id, acp: false })}

@@ -132,11 +132,7 @@ import {
   proxyFormatRefusalWords,
   routeConfig,
 } from './engines/engine-proxy-format';
-import {
-  CHECK_SENDS,
-  engineRepair,
-  REPAIR_LABEL,
-} from './engines/engine-repair';
+import { engineRepair, REPAIR_LABEL } from './engines/engine-repair';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -866,7 +862,6 @@ function EngineConnectionPage({
                     onClick={() => sendCheck(form.id)}
                     pending={testMutation.isPending}
                     pendingLabel="Checking…"
-                    title={CHECK_SENDS}
                   >
                     <RefreshGlyph /> {REPAIR_LABEL.check}
                   </Button>

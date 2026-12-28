@@ -237,6 +237,11 @@
   text-decoration: none;
 }
 
+.customize-card__fix-note {
+  flex-basis: 100%;
+  color: var(--k-text-muted);
+}
+
 .customize-card__fix-error {
   color: var(--k-caution);
 }

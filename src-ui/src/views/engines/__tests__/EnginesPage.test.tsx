@@ -516,6 +516,12 @@ describe('EnginesPage', () => {
       const again = within(group(label)).getByRole('button', {
         name: 'Check again, Codex',
       });
+      // In plain sight before it is pressed, not only on hover.
+      expect(
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ).id,
+      ).toBe(again.getAttribute('aria-describedby'));
       fireEvent.click(again);
       fireEvent.click(again);
       expect(check).toHaveBeenCalledExactlyOnceWith(

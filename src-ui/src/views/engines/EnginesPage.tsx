@@ -238,6 +238,7 @@ function EngineRow({
   const repairing = useEngineRepair(scope);
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
+  const sendsId = useId();
   const policyReason = row.policy
     ? row.reason
     : policyLocked
@@ -331,7 +332,7 @@ function EngineRow({
                 size="sm"
                 disabled={pending || !scope}
                 aria-label={`${REPAIR_LABEL[repair]}, ${row.name}`}
-                title={repair === 'check' ? CHECK_SENDS : undefined}
+                aria-describedby={repair === 'check' ? sendsId : undefined}
                 onClick={() =>
                   repairing.run(repair, { id: row.id, acp: retry === 'acp' })
                 }
@@ -369,6 +370,11 @@ function EngineRow({
       {row.runsThrough && row.group !== 'attention' && (
         <p className="page-row__facts">
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
+        </p>
+      )}
+      {!signIn && retry === 'check' && (
+        <p id={sendsId} className="page-row__facts">
+          {CHECK_SENDS}
         </p>
       )}
       {policyLocked && !row.policy && policyReason && (

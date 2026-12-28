@@ -2316,7 +2316,7 @@ describe('AgentConnectionView', () => {
         .map((button) => (button.textContent ?? '').trim())
         .filter((label) => /check|connect again/i.test(label));
       expect(checks).toEqual(['Connect again']);
-      expect(screen.queryByText(/Sends one short message/)).toBeNull();
+      expect(screen.queryByText(/sends one short message/)).toBeNull();
     });
 
     test('points to Connect again, which is on the page, and offers no Check sign-in beside it', async () => {
@@ -3347,7 +3347,9 @@ describe('AgentConnectionView', () => {
       });
       expect(screen.getAllByText(reason)).toHaveLength(1);
       expect(
-        screen.getByText('Check again: sends one short message.'),
+        screen.getByText(
+          'Check again sends one short message, which can cost a little.',
+        ),
       ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /Check connection/ }),
