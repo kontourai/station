@@ -715,6 +715,7 @@ an unrelated edit to the file does not postpone detection. GitHub fires
 this repository's schedules late and sparsely (largest gaps measured
 2026-10-17..11-16: 10.8 h for hourly crons, 15.8 h for six-hourly, 28.6 h for
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
+Browser journeys use 30 hours so a missed night is visible before the next run.
 Only a successful scheduled run can close a tracker opened for a missed
 schedule. For the [dependency audit](dependency-security.md), the overdue
 notice preserves the last failure. Recovery requires the npm scan, Cargo scan
@@ -807,6 +808,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`android-test.yml`](../../.github/workflows/android-test.yml) | Android Tests | **Main: Android tests** | after `Main: Android build`; manual dispatch. |
 | [`backlog-priority-policy.yml`](../../.github/workflows/backlog-priority-policy.yml) | Backlog disposition policy | **Repo: Backlog policy** | UTC schedule: `23 13 * * *`; manual dispatch. |
 | [`bubblewrap-kernel.yml`](../../.github/workflows/bubblewrap-kernel.yml) | — | **Tool: bubblewrap kernel legs** | manual dispatch. |
+| [`browser-journeys.yml`](../../.github/workflows/browser-journeys.yml) | Browser journeys result | **Main: Browser journeys** | daily at 07:37 UTC (`37 7 * * *`) and manual dispatch on main. |
 | [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
 | [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
@@ -822,6 +824,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`docs-freshness-sweep.yml`](../../.github/workflows/docs-freshness-sweep.yml) | Documentation freshness sweep | **Repo: Docs freshness sweep** | UTC schedule: `37 5 * * *`; manual dispatch. |
 | [`docs-kit.yml`](../../.github/workflows/docs-kit.yml) | Main: Docs kit | **PR: Docs kit** | PR events; merge queue; manual dispatch. |
 | [`ecosystem-packaging.yml`](../../.github/workflows/ecosystem-packaging.yml) | Ecosystem packaging dry-run | **PR: Ecosystem packaging** | reused by `Delivery validation`; manual dispatch. |
+| [`focused-tests.yml`](../../.github/workflows/focused-tests.yml) | — | **Tool: Focused tests** | manual dispatch on main for a public branch of this repository. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
 | [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
@@ -833,7 +836,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -973,8 +976,8 @@ and the cancelled-run share. Snapshots recorded before those fields show
 
 | Measure | Definition |
 | --- | --- |
-| Merge groups built, failed, failure rate | Distinct queue branches across workflows; a group fails if any workflow run attempt concludes `failure`. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
-| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
+| Merge groups built, failed, failure rate | A queue branch fails if any workflow attempt concludes `failure`. For an iOS build with separate attempts, the same run attempt’s `build-ios-verification` job decides success or failure, including a verdict timeout. Without a decisive verdict, use the workflow conclusion. Groups with cancelled or timed-out runs have separate counts (which may overlap failed groups). Rate divides failed groups by all built groups, including unfinished groups. |
+| First observed failed jobs | The five most frequent first failures across failed groups. Each queue branch contributes its earliest completed failed or timed-out job across its observed attempts, breaking ties by job ID. When the separate iOS verdict decides the outcome, only that job represents the iOS attempt. Missing job evidence counts as unavailable. This is a triage hint. Check the composed diff and log before attributing a failure. |
 | Bot removal to next entry | Minutes from each counted bot removal to the next observed queue entry before the window ends, median and p90. Pending removals contribute no duration. This omits time before removal and excludes PRs without a failed group in the sample. |
 | Integration failures and duration | Failed groups containing the required `Merge-queue regression` job; median/p90 elapsed time of concluded, non-cancelled owning workflow attempts (`run_started_at` to `updated_at`, including runner waits). `ci.yml` owns new candidates only when that exact attempt contains the integration aggregate; its custom run display name does not determine ownership. Legacy integration workflows remain measurable; mixed candidates prefer the new owner without counting both. |
 | PRs with a failed group, bot removals | PR membership from the queue branch, REST run metadata and synthetic commit subjects; `removed_from_merge_queue` events by actor login `github-merge-queue[bot]` for those PRs inside the window. Other bot actors are excluded. Removals within one minute of a merge are excluded. |
@@ -1576,6 +1579,51 @@ ran when the check was added and may only become shorter. The runner refuses an
 argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
 
+**Tool: Focused tests** runs exact unit test files or one named type check
+on a public branch of this repository. Start the workflow from main.
+
+```sh
+gh workflow run focused-tests.yml --ref main -f branch=feature/example -f files="scripts/__tests__/focused-tests-by-hand.test.ts"
+gh workflow run focused-tests.yml --ref main -f branch=feature/example -f typecheck=typecheck:ui
+```
+
+Separate files with spaces or commas. The planner pins the branch commit
+and accepts only regular test files in that tree. Never name a branch whose
+contents must stay private. Each group lists the commit and a result per
+file in the run summary. A failure leaves the group red, prints up to 200
+lines of diagnostic output in the job log and lets the other files run.
+No artifacts are uploaded. The two manual tools share one queue and
+at most three hosted Ubuntu runners. Both give priority to required checks.
+A passing manual run does not replace the required merge checks.
+
+**Main: Browser journeys** checks public browser specs nightly on one main
+commit. It uses the same selection as **Tool: Browser specs**. Files that
+require accounts, cover private areas or pair Stations stay off public
+runners. Gallery and Android have separate workflows. The public summary
+counts exclusions without listing them.
+
+The product suite runs in three groups. Extended runs separately, and the
+other public suites share a fifth group. At most three free Ubuntu runners
+work at once, after giving waiting pull requests and merge groups priority.
+Each group has 45 minutes for tests. Missing results, blocked cases and
+failed groups turn the run red. The public report omits test titles,
+errors, traces and machine names.
+
+Set `BROWSER_HEALTH_ISSUE` to the number of the issue named
+`Browser journeys: nightly runs`. Each run has one comment, updated on a
+repeat. Main: Health tracks a red run separately and checks for a missed
+schedule. The [known failures](../../scripts/browser-journeys.mjs) record
+the case and observation date. Remove entries as fixes land. Known
+failures stay red. New failures are marked separately.
+
+Before Stable, require an empty known list and one green run covering every
+public spec on the exact release commit. Check the separate private and
+platform results as well. Start it from main with
+`gh workflow run browser-journeys.yml --ref main -f commit=<full-main-sha>`.
+Use a first-parent commit. Re-run all jobs together for a new result.
+A partial retry cannot borrow another attempt's evidence. This workflow
+neither checks pull requests nor authorizes publication.
+
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
 started by hand. Use it before one of our own machines when the branch is on
 GitHub and its specs may run there:
@@ -1638,6 +1686,11 @@ methods, and callbacks, including nested functions. The default ceilings are
 1,000 lines per file and 700 per function. Larger sources have individual
 ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
 
+Only sources a branch changes since its common ancestor with `origin/main`
+count. A file or function already over its ceiling that a pull request leaves
+alone never fails that pull request; it counts again once a change touches
+it. Without a common ancestor every source counts.
+
 - **Advisory (`"enforced": false`).** Overages appear in the logs and the
   build continues, including for PRs already armed when the ratchet lands.
   `npm run source-size:ratchet -- --update` records current sizes, including
@@ -1664,11 +1717,10 @@ including imports and other code, must fit within that ceiling. The source
 file gives up the transferred lines, down to the 1,000-line default. Run
 the update command to record the new paths and measured sizes.
 
-The owner enables enforcement in a follow-up PR when the queue is ready.
-Merge current `origin/main`, run the update command while still in advisory
-mode, set `"enforced": true`, and commit both changes together. Run the
-ratchet again to verify the refreshed snapshot. The advisory base allows
-that refresh, and subsequent branches inherit shrink-only ceilings.
+The owner switches enforcement on once the large pending merges are on main
+(#6136): merge current `origin/main`, run the update command while still in
+advisory mode, and set `"enforced": true` in the same change. Branches that
+start after it lands inherit shrink-only ceilings for the files they change.
 
 ### Pre-push orchestration transfer gate
 
@@ -2509,8 +2561,11 @@ the selection. A PR that also changes other Gallery inputs, such as contracts
 or server code, captures only the screens its UI files load, and the job says
 so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
 file, no changed UI file, or a selection over 500 screens captures nothing on
-the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
-uses all screens.
+the PR; Nightly covers it. The job is green then, and its summary begins with
+**Gallery: no pictures taken**: it proves nothing about the screens. When the
+capture job runs, the `full-checks` label, a train (a combined PR on a `train/…`
+branch of this repository), or a selector that fails uses all screens. A train
+that changes no Gallery input, such as docs only, skips the job like any PR.
 When none of the selected screens has a reference picture, the comparison passes
 and names them for inspection; an empty baseline still fails.
 Attribution requires the exact requested set of screens and their capture
@@ -4508,6 +4563,13 @@ six overruns had more than 40 process-heavy files a shard, and none of the 895
 at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
+
+On the Ubuntu shards, each process-heavy file logs a start when a worker
+begins collection and an end with elapsed milliseconds when its tests finish.
+After five minutes the runner names the file in a warning and lets it continue.
+A start without an end locates unfinished work. Only the shard receipt records
+the verdict. The existing twenty-minute budget still applies to the shard.
+
 On GitHub's runners every shard of an ordinary PR still takes one of the five
 shared PR slots, a train's one of its own, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every

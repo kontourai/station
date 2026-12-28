@@ -528,6 +528,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
       '.github/workflows/daily-driver.yml',
+      '.github/workflows/browser-journeys.yml',
       '.github/workflows/engine-compatibility.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
@@ -2232,6 +2233,12 @@ describe('CI verification workflow contracts', () => {
       ATTRIBUTION: `\${{ steps.attribution.outputs.verdict }}`,
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
     });
+    // When the capture job runs, a train of this repository shows every screen.
+    expect(
+      job.steps.find((step) => step.id === 'capture')?.env?.FULL_GALLERY,
+    ).toBe(
+      `\${{ contains(github.event.pull_request.labels.*.name, 'full-checks') || startsWith(github.event.pull_request.head.ref, 'train/') && github.event.pull_request.head.repo.full_name == github.repository }}`,
+    );
     const attribution = job.steps.find((step) => step.id === 'attribution');
     expect(job.steps.indexOf(attribution as Step)).toBe(assertionsIndex + 1);
     expect(attribution?.if).toBe(
@@ -4073,6 +4080,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'browser-journeys.yml',
       'browser-specs.yml',
       'daily-driver.yml',
       'gallery-pr-check.yml',

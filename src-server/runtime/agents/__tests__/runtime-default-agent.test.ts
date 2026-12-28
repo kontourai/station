@@ -248,6 +248,7 @@ describe('bootstrapRuntimeDefaultAgent', () => {
 
     const agents = await bootstrapRuntimeDefaultAgent({
       appConfig: {
+        systemPrompt: 'Use metric units.',
         region: 'us-west-2',
         defaultModel: 'claude-sonnet',
         invokeModel: 'claude-sonnet',
@@ -314,6 +315,10 @@ describe('bootstrapRuntimeDefaultAgent', () => {
     );
     const instructions =
       framework.createTempAgent.mock.calls[0]?.[0]?.instructions;
+    expect(instructions().split('\n\n').slice(0, 2)).toEqual([
+      'Use metric units.',
+      'default prompt',
+    ]);
     expect(instructions()).toContain(
       'discover relevant installed skills and available tools',
     );

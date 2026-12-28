@@ -63,6 +63,28 @@ function runPage(args: string[], directory: string) {
 }
 
 describe("What's new projection", () => {
+  test('shows only public CLI fallback reasons until the apps ship', () => {
+    const reason = 'Command line only; no app this time: GitHub had no Mac';
+    const cli = entry({
+      channel: 'nightly-npm',
+      notes: ['private diagnostics', reason],
+    });
+    const page = (entries: ReturnType<typeof entry>[]) =>
+      renderWhatsNewMarkdown({ entries, githubRepo: 'kontourai/station' });
+    expect(page([cli])).toContain(reason);
+    expect(page([cli])).not.toContain('private diagnostics');
+    expect(page([entry(), cli])).not.toContain(reason);
+    expect(page([entry({ notes: [reason] })])).not.toContain(reason);
+    expect(
+      page([
+        entry({
+          channel: 'nightly-npm',
+          notes: ['Command line only. The macOS build failed.'],
+        }),
+      ]),
+    ).not.toContain('GitHub had no Mac');
+  });
+
   test('collapses channels that shipped the same commit and the same lines', () => {
     const desktop = entry();
     const android = entry({

@@ -853,7 +853,10 @@ describe('SkillsView', () => {
       URL.revokeObjectURL = realRevoke;
     });
 
-    test('turns a skill into a command and writes both switches', async () => {
+    test.each([
+      ['one press makes it a command for every agent', false],
+      ['the second switch keeps it to the agents that have the skill', true],
+    ])('%s', async (_what, limited) => {
       selectSkill(
         { name: 'release-check', source: 'local' },
         { name: 'release-check', source: 'local', body: 'Ship {{ticket}}' },
@@ -863,15 +866,16 @@ describe('SkillsView', () => {
       fireEvent.click(
         screen.getByRole('switch', { name: 'Runnable as a slash command' }),
       );
-      fireEvent.click(
-        screen.getByRole('switch', { name: 'Offer to every agent' }),
-      );
+      if (limited)
+        fireEvent.click(
+          screen.getByRole('switch', { name: 'Offer to every agent' }),
+        );
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalled());
       expect(updateLocalSkillMock.mock.calls[0][0].command).toEqual({
         enabled: true,
-        global: true,
+        global: !limited,
       });
     });
 

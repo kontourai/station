@@ -145,23 +145,38 @@ that is only safe within a day of staging.
 
 ### Retry after GitHub never started a job
 
-GitHub sometimes gives up on a hosted Mac before the job starts. When that
-happens to a native build and nothing else went wrong, the Nightly is retried
-once by itself. The last job of the run, **Decide on a retry**, writes one line
-in the run's summary saying why it retries or not
+The desktop macOS build asks GitHub for a hosted Mac up to three times in
+the same Nightly. GitHub usually gives up after about 15 minutes per request,
+so three misses take about 45 minutes plus the time to check the job records.
+Before asking again, staging requires a cancelled job in this run attempt with
+no runner and no steps. Signing and notarization run at most once. iOS waits
+for the last request. A recovered build can publish only with the verified
+plan for this run and successful platform builds and desktop assembly.
+
+If those three requests go unanswered and the other builds succeeded, the
+CLI ship in the ledger and What's new says “Command line only; no app this
+time: GitHub had no Mac”. A build failure gets its own explanation. A later
+app ship at the same commit clears the message in What's new. After a failed
+Nightly with a passing source gate, the next schedule can try the same source
+under the existing recovery limit (at most two failed producers), even when
+the only new commit records the CLI. The old version stays reserved.
+
+For other native jobs that GitHub never started, a Nightly with no other
+failure can get one run-wide retry. A lost desktop Mac request rules this out
+even when another request later succeeded. The last job of the run, **Decide
+on a retry**, writes one line in the run's summary saying why it retries or not
 ([the rule](../../scripts/nightly-retry.mjs)); Main: Health then asks GitHub to
 rerun the lost jobs of that same run. GitHub also repeats every job that depends
 on them:
 
 - The security scan runs again, so publishers get a decision for the new
   attempt. The check itself is unchanged.
-- iOS is rebuilt when only the macOS build was lost. That build uploads nothing.
 - The server is not built again when the first attempt published it. The run
   first confirms that the published version has this source, a valid signature
   and the archives its manifest names, and stops with an error otherwise.
 
-There is no retry after a job really failed, after a person cancelled the run,
-or for a second attempt. A run whose source gate did not pass started no build,
+There is no run-wide retry after a job really failed, after a person cancelled
+the run, or for a second attempt. A run whose source gate did not pass started no build,
 so it makes no decision either. A lost server or publishing job alone is not retried
 either; dispatch Nightly or wait for the next one.
 

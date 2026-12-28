@@ -22,7 +22,15 @@ import {
   within,
 } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   FOLD_FIXTURES,
   FOLD_SESSION_CREATED_AT,
@@ -44,6 +52,7 @@ import {
 import { OwningAutomations } from '../../chat-dock/AutomationOwnerTag';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
 import { InboxGroupList } from '../../chat-dock/InboxGroupList';
+import { loadMenus } from '../../menu-loader';
 import {
   resetPendingUndoForTest,
   undoLatestAction,
@@ -191,6 +200,10 @@ const FAILED = {
       'The engine reported an error: Claude model "claude-opus-5" failed: stream ended early.',
   },
 } satisfies Partial<OrchestrationSessionSummary>;
+
+beforeAll(async () => {
+  await loadMenus();
+});
 
 // The ticking duration reads the wall clock, so the wall clock is the
 // fixtures' NOW. Only `Date` is faked here: timers stay real for the lazy
@@ -594,12 +607,17 @@ describe('a reason is readable in full on every surface', () => {
     ).toBeTruthy();
   });
 
-  it('a hover-chrome row leaves the right-click alone: its actions are beside the pointer', () => {
+  it('a desktop row offers the same snooze choices on right-click', () => {
     renderRow(rowFor(), { hoverCard: true, onSnoozeWake: vi.fn() });
     const open = screen.getByRole('button', {
       name: /^Migrate sessions table/,
     });
-    expect(fireEvent.contextMenu(open)).toBe(true);
+    expect(fireEvent.contextMenu(open)).toBe(false);
+    expect(screen.getByText('Snooze until')).toBeTruthy();
+    expect(
+      screen.getByRole('menuitem', { name: /Tomorrow morning/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Mark done' })).toBeNull();
   });
 
   it('hover chrome offers no Details action: its card opens on hover and focus', () => {

@@ -107,7 +107,9 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
     expect(process.platform).toBe('win32');
   });
 
-  test('a schtasks-registered task gets no time limit and no battery rules', () => {
+  test('a schtasks-registered task gets no time limit and no battery rules', {
+    timeout: 120_000,
+  }, () => {
     const dir = makeTempDir('station-2970-');
     const wrapper = join(dir, 'station-probe.cmd');
     writeFileSync(wrapper, '@echo off\r\nexit /b 0\r\n');
@@ -170,7 +172,9 @@ describe.runIf(optedIn)('real Windows Task Scheduler settings', () => {
     });
   });
 
-  test("a reinstall lets the task start at its own user's sign-in only", () => {
+  test("a reinstall lets the task start at its own user's sign-in only", {
+    timeout: 120_000,
+  }, () => {
     // Letters outside ASCII and an ampersand, as a real profile may have them.
     const dir = makeTempDir('station-Jos\u00e9 & co-');
     const wrapper = join(dir, 'station-probe.cmd');

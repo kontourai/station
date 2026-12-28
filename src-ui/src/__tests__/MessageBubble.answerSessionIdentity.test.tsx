@@ -9,6 +9,7 @@ import {
   AutomationChatHeldContext,
   ConversationConnectionProvider,
 } from '../components/conversation/ConversationConnectionContext';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatMessage } from '../types';
 
@@ -57,7 +58,10 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 
 const readRatings = vi.hoisted(() => vi.fn(() => ({ data: [] })));
 const createProposalTask = vi.hoisted(() => vi.fn());
-const proposalControls = vi.hoisted(() => ({ unavailable: false }));
+const proposalControls = vi.hoisted(() => ({
+  unavailable: false,
+  pending: false,
+}));
 const proposalCardProps = vi.hoisted(
   () => [] as Array<{ conversationId?: string; sessionId: string }>,
 );
@@ -69,6 +73,7 @@ vi.mock('../components/chat/TaskProposalCard', async (original) => {
     TaskProposalCard: (
       props: Parameters<typeof actual.TaskProposalCard>[0],
     ) => {
+      if (proposalControls.pending) throw new Promise(() => {});
       if (proposalControls.unavailable) throw new Error('Controls unavailable');
       proposalCardProps.push(props);
       return actual.TaskProposalCard(props);
@@ -280,6 +285,43 @@ const proposalText =
     firstStep: 'Find the installer.',
   }) +
   '\n```';
+
+test('the chat keeps the compact answer while proposal controls load', () => {
+  const key = 'station-task-proposals-accepted';
+  const source = JSON.stringify([
+    'station-one',
+    'original-session',
+    'shape-turn',
+  ]);
+  localStorage.setItem(key, JSON.stringify([[source, 'accepted-task']]));
+  proposalControls.pending = true;
+  onTestFinished(() => {
+    proposalControls.pending = false;
+    localStorage.removeItem(key);
+  });
+  render(
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'station-one',
+        observation: null,
+      }}
+    >
+      {row({
+        role: 'assistant',
+        content: proposalText,
+        sessionId: 'original-session',
+        turnId: 'shape-turn',
+        answerEligible: true,
+      })}
+    </AuthorityPersistenceContext.Provider>,
+  );
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Open Task' })
+      .disabled,
+  ).toBe(true);
+  expect(screen.queryByText('Steps have counts.')).toBeNull();
+});
 
 test('a hold on the current chat makes its existing proposal read only until release', async () => {
   const proposal = (held: boolean) => (

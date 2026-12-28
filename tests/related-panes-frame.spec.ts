@@ -51,6 +51,7 @@ import {
 
 const REMOTE_HOST = 'station-remote.test';
 const pluginDir = resolve('examples/related-reports');
+const otherPluginDir = resolve('examples/minimal-layout');
 const projectSlug = 'related-panes-frame';
 const reportsDescriptor = 'pane:plugin%3Arelated-reports:reports';
 
@@ -466,6 +467,137 @@ test.describe('related panes from a plugin in the sandboxed frame', () => {
           contentType: 'text/plain',
         });
       }
+      await context.close();
+    }
+  });
+
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires fixture destructuring before testInfo
+  test('what a person typed into an app stays while another app is installed, and turning the app off closes it', async ({}, testInfo) => {
+    if (!browser || !live) throw new Error('the spec Station did not start');
+    const { api } = live;
+    passed = false;
+    buildExamplePlugin(otherPluginDir);
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      storageState,
+    });
+    const page = await context.newPage();
+    const listRead = () =>
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/plugins' && response.ok(),
+        { timeout: 60_000 },
+      );
+    try {
+      await page.goto(`${remoteUi}${reportsRoute}`);
+      const reports = pluginFrame(page, 'reports').getByRole('region', {
+        name: 'Related reports',
+      });
+      await expect(
+        reports.getByRole('heading', { name: 'Reports' }),
+      ).toBeVisible({ timeout: 60_000 });
+      // The example has no form of its own: a field in its document is lost
+      // exactly when the document is.
+      await reports.evaluate((region) => {
+        const field = document.createElement('textarea');
+        field.setAttribute('aria-label', 'Draft');
+        region.append(field);
+      });
+      const draft = reports.getByRole('textbox', { name: 'Draft' });
+      await draft.fill('half a form');
+
+      const reread = listRead();
+      const installed = await installPluginWithConsent(api, otherPluginDir, {
+        env: stationEnv,
+      });
+      expect(installed.success, JSON.stringify(installed)).toBe(true);
+      await reread;
+
+      // The control: the same reload does stop an app that is turned off.
+      // It also shows the one before has been worked through.
+      const off = listRead();
+      const answer = await authenticatedE2EFetch(
+        `${api}/api/plugins/safe-mode`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'minimal-layout', enabled: false }),
+        },
+        stationEnv,
+      );
+      expect(answer.status, await answer.text()).toBe(200);
+      await off;
+      await expect(draft).toHaveValue('half a form');
+
+      // Station answers slowly: the list is held back until the panel is gone.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let asked = false;
+      const appList = (url: URL) => url.pathname === '/api/plugins';
+      await page.route(appList, async (route) => {
+        asked = true;
+        await held;
+        await route.continue();
+      });
+      // Noted in the page itself, so that no polling adds to the time.
+      const gone = page
+        .evaluate(
+          () =>
+            new Promise<number>((resolve) => {
+              const shown = () =>
+                document.querySelector('iframe[title="Plugin: reports"]');
+              const watch = new MutationObserver(() => {
+                if (shown()) return;
+                watch.disconnect();
+                resolve(Date.now());
+              });
+              watch.observe(document.body, { childList: true, subtree: true });
+            }),
+        )
+        .catch(() => Number.NaN);
+      const switched = Date.now();
+      const turnedOff = await authenticatedE2EFetch(
+        `${api}/api/plugins/safe-mode`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'related-reports', enabled: false }),
+        },
+        stationEnv,
+      );
+      expect(turnedOff.status, await turnedOff.text()).toBe(200);
+      const panel = page.locator('iframe[title="Plugin: reports"]');
+      const reason = page.getByText('You can turn it on in Apps › Library.');
+      await expect(panel).toHaveCount(0, { timeout: 10_000 });
+      await expect(reason).toBeVisible();
+      console.log(
+        `PROBE panel gone ${(await gone) - switched} ms after the switch, list held back`,
+      );
+      await page.screenshot({
+        path: testInfo.outputPath('turned-off-computer.png'),
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(reason).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath('turned-off-phone.png'),
+      });
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await expect.poll(() => asked).toBe(true);
+      // The same once the list is there.
+      const answered = listRead();
+      release();
+      await answered;
+      await page.unroute(appList);
+      await expect(reason).toBeVisible();
+      await expect(panel).toHaveCount(0);
+      passed = true;
+    } finally {
+      if (!passed)
+        await page
+          .screenshot({ path: testInfo.outputPath('kept-draft-failed.png') })
+          .catch(() => {});
       await context.close();
     }
   });

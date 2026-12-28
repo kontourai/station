@@ -43,10 +43,11 @@ HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
 records of this computer. This reveals the node's tailnet MagicDNS name to the
 local network, on any Wi-Fi the computer joins (the setting's description says
 so); nothing listens at the advertised LAN address, and clients connect only to
-`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
-fails, times out or finds Tailscale offline keeps the current advertisement, so
-the hint can outlive a removed mapping or Funnel turning on until Tailscale
-answers again. It stays a hint: Origin admission reads ownership on its own (an
+`appOrigin`. Station asks Tailscale about an unchanged address once a minute, and
+withdrawal follows only an answered lookup: one that fails, times out or finds
+Tailscale offline keeps the current advertisement. So the hint can outlive a
+removed mapping or Funnel turning on for up to a minute, or longer until
+Tailscale answers again. It stays a hint: Origin admission reads ownership on its own (an
 answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 

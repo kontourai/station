@@ -106,6 +106,7 @@ import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js'
 import {
   type NewTaskChat,
   type TaskGraphService,
+  TaskProposalProjectConflictError,
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
@@ -1333,6 +1334,7 @@ export function createTaskRoutes(
           return c.json(
             {
               success: false,
+              code: 'task_proposal_brief_unsaved',
               error:
                 'Task created, but its brief could not be saved. Retry Create Task to finish saving the same Task.',
             },
@@ -1349,6 +1351,16 @@ export function createTaskRoutes(
       }
       return c.json({ success: true, data }, 201);
     } catch (error) {
+      if (error instanceof TaskProposalProjectConflictError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_proposal_other_project',
+            error:
+              'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
+          },
+          400,
+        );
       if (error instanceof TaskWorkItemTakenError)
         return c.json(
           {

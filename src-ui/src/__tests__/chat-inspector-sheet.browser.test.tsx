@@ -83,6 +83,10 @@ test('the phone inspector keeps its picker and close target clear of system bars
         .getByRole('menuitemradio', { name: label, exact: true })
         .tap({ timeout: 4000 });
     }
+    // The sheet travels 16 px as it opens; measure where it comes to rest.
+    await expect
+      .poll(() => dialog.evaluate((sheet) => sheet.getAnimations().length))
+      .toBe(0);
     const initial = (await close.boundingBox())!;
     const field = (await picker.boundingBox())!;
     expect(field.height).toBeGreaterThanOrEqual(44);

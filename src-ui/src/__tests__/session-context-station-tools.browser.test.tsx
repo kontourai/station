@@ -2,17 +2,19 @@
  * #6067: the chat's Station tools row in **This chat**, the real component
  * and stylesheets in Chromium: the anchored popover of a 1440px window and
  * the bottom sheet of a 390px phone, each with the tools and without them,
- * in both themes. It checks what layout alone decides (the row is inside the
+ * in both themes. It checks navigation and layout (the row is inside the
  * panel, nothing in it overflows, its controls are touch-sized on a phone)
  * and writes each render to `.kontourai/chat-station-tools/` for review.
  */
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { expect as browserExpect } from '@playwright/test';
 import { expect, test } from 'vitest';
 import {
   assertNoImportsSurvive,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { holdDialogBack } from '../../../tests/helpers/hold-dialog-back';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -53,6 +55,8 @@ async function render(
   state: keyof typeof FACTS,
   theme: 'dark' | 'light',
   width: 390 | 1440,
+  layers = 0,
+  legacy = false,
 ) {
   const phone = width === 390;
   const fixture = await scrollBrowserFixture(
@@ -62,12 +66,23 @@ async function render(
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
     import {SessionContextSheet} from './src-ui/src/components/chat-dock/SessionContextSheet';
     import {ApiBaseProvider} from './src-ui/src/contexts/ApiBaseContext';
-    import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+    import {registerDialogHistory} from './src-ui/src/components/dialog-history';
+    import {NavigationProvider, useNavigation} from './src-ui/src/contexts/NavigationContext';
     const client = new QueryClient({defaultOptions: {queries: {retry: false, enabled: false}}});
     function App() {
+      const {navigate, pathname} = useNavigation();
       const chip = useRef(null);
       const [open, setOpen] = useState(false);
       return <>
+        {${layers} > 0 && <>
+          <button onClick={() => {
+            const close = ['sheet', 'menu', 'dialog'].slice(0, ${layers})
+              .map(id => registerDialogHistory(id, () => {}));
+            for (const dismiss of close) dismiss();
+          }}>Close layers</button>
+          <button onClick={() => navigate('/projects')}>Projects</button>
+          <output>{pathname}</output>
+        </>}
         <button ref={chip} type="button" className="session-context-chip" aria-haspopup="dialog" aria-expanded={open}
           style={{position: 'fixed', top: 60, right: 240}} onClick={() => setOpen(true)}>Working</button>
         {open && <SessionContextSheet
@@ -80,7 +95,7 @@ async function render(
           backgroundTasksRunning={0}
           pendingMessages={0}
           conversationId={null}
-          stationTools={{key: ${JSON.stringify(JSON.stringify({ fact: FACTS[state], engine: 'Kiro', agent: 'kiro' }))}, onOpen() { window.__openedAgent = true; }}}
+          stationTools={{key: ${JSON.stringify(JSON.stringify({ fact: FACTS[state], engine: 'Kiro', agent: 'kiro' }))}, onOpen: navigate}}
         />}
       </>;
     }
@@ -101,6 +116,12 @@ async function render(
           isMobile: true,
         }
       : { viewport: { width: 1440, height: 900 } },
+    async (page) => {
+      if (legacy)
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'navigation', { value: undefined });
+        });
+    },
   );
   await fixture.page.addStyleTag({ content: appCss() });
   return fixture;
@@ -187,13 +208,85 @@ test.each([
       path: resolve(CAPTURES, `station-tools-${state}-${theme}-${width}.png`),
     });
     await row.getByRole('button', { name: 'Agent’s tools' }).click();
-    expect(
-      await page.evaluate(
-        () => (window as unknown as { __openedAgent?: true }).__openedAgent,
-      ),
-    ).toBe(true);
+    await browserExpect(page).toHaveURL(/\/agents\/kiro\/tools$/);
+    await browserExpect(dialog).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
   }
 });
+
+// Stop the last cleanup Back. Each earlier one still lands on a closed
+// layer through the browser, so the last step must own its own entry.
+test.each([390, 1440] as const)(
+  'Agent’s tools survives the last Back across closed layers at %ipx',
+  async (width) => {
+    for (const { layers, userBack, legacy } of [
+      { layers: 1, userBack: false },
+      { layers: 2, userBack: false },
+      { layers: 2, userBack: false, legacy: true },
+      { layers: 3, userBack: false },
+      { layers: 2, userBack: true },
+    ]) {
+      const { browser, page, errors } = await render(
+        'on',
+        'light',
+        width,
+        layers,
+        legacy,
+      );
+      try {
+        if (legacy)
+          expect(await page.evaluate(() => window.navigation)).toBeUndefined();
+        const button = (name: string) =>
+          page.getByRole('button', { name, exact: true });
+        const press = (name: string) =>
+          width === 390 ? button(name).tap() : button(name).click();
+        let held = await page.evaluateHandle(holdDialogBack);
+        await press('Close layers');
+        for (let i = 1; i < layers; i++) {
+          const next = await page.evaluateHandle(holdDialogBack);
+          await held.evaluate((step) => {
+            void step.release();
+          });
+          await expect
+            .poll(() => next.evaluate((step) => step.pending()))
+            .toBe(true);
+          held = next;
+        }
+        expect(await held.evaluate((step) => step.pending())).toBe(true);
+        const route = page.locator('output');
+        await press('Working');
+        await browserExpect(button('Agent’s tools')).toBeVisible();
+        if (layers === 1) {
+          await page.keyboard.press('Escape');
+          await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+          await browserExpect(route).toHaveText('/');
+          await press('Working');
+        }
+        await press('Agent’s tools');
+        await browserExpect(route).toHaveText('/agents/kiro/tools');
+        await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+        if (layers === 3) await press('Projects');
+        const chosen = layers === 3 ? '/projects' : '/agents/kiro/tools';
+        await browserExpect(route).toHaveText(chosen);
+        // The person's own Back can supersede a cleanup that never arrives.
+        if (!userBack) {
+          await held.evaluate((step) => step.release());
+          expect(new URL(page.url()).pathname, `${layers} layer(s)`).toBe(
+            chosen,
+          );
+          await browserExpect(route).toHaveText(chosen);
+        }
+        await page.goBack();
+        await browserExpect(route).toHaveText('/');
+        expect(new URL(page.url()).pathname).toBe('/');
+        await browserExpect(page.getByRole('dialog')).toHaveCount(0);
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    }
+  },
+  60000,
+);

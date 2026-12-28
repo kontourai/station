@@ -12,6 +12,7 @@ export const ACCOUNT_PREFERENCE_KEYS = [
   'motion',
   'diffStyle',
   'diffWrap',
+  'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
   'chatDockAutoHide',

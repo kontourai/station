@@ -36,9 +36,13 @@
   list-style: none;
 }
 
+.automations-week__day,
+.automations-week__none {
+  min-height: 8rem;
+}
+
 .automations-week__day {
   min-width: 0;
-  min-height: 8rem;
   padding: var(--k-space-3);
   border-left: 1px solid var(--k-line);
 }
@@ -65,6 +69,8 @@
 }
 
 .automations-week__none {
+  display: flex;
+  align-items: center;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -173,8 +179,7 @@
   overflow-wrap: anywhere;
 }
 
-.automations-next-up__more,
-.automations-next-up__none {
+.automations-next-up__more {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
@@ -562,6 +567,10 @@
 @container automations (max-width: 58rem) {
   .automations-week {
     display: none;
+  }
+
+  .automations-week__none {
+    min-height: 44px;
   }
 
   .automations-next-up {

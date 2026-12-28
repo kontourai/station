@@ -2351,8 +2351,10 @@ Returns all registered slash commands.
 #### `useSlashCommandHandler()`
 
 Returns the core handler `(dockId, command, context) => Promise<boolean | string>`.
-It resolves `false` for a missing Dock entry, delegates known commands to the
-core dispatcher, and leaves ACP command execution to the engine. The context
+It resolves `false` for a missing Dock entry and delegates known commands to the
+core dispatcher. That includes a person's own commands on an ACP connection:
+the dispatcher fills them in and their text is sent. Any other ACP command goes
+to the engine as typed, and `/engine:<name>` always does. The context
 is the core composer's command context, not just command text; see
 [the dispatcher](../../src-ui/src/slashCommands/dispatch.ts).
 
@@ -3652,7 +3654,9 @@ front shows after the next of these.
 Reads `/api/orchestration/providers/:provider/commands`; disabled for a missing
 provider. Station's slash-command caller selects `'acp'` after checking the
 Agent catalog's `engineConnectionType`. This is provider-level command data,
-not an Agent-specific durable catalog. The previously documented
+not an Agent-specific durable catalog. A command's optional `connectionIds`
+names the engine connections that list it; without it, every connection of the
+provider does. The previously documented
 `useAcpCommandsQuery` is not a current SDK export.
 
 ### `useAgentInvokeMutation(agentSlug: string)`

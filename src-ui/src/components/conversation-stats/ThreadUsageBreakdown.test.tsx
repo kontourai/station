@@ -116,7 +116,8 @@ describe('conversation usage breakdown in the stats dialog', () => {
   });
 
   test('distinguishes hidden estimates from an unreported amount', () => {
-    const previous = deviceSettingsStore.get('showEstimatedCosts');
+    const previous =
+      deviceSettingsStore.get('replySignature').estimates ?? true;
     try {
       setShowEstimatedCosts(false);
       renderModal(

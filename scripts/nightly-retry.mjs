@@ -20,6 +20,7 @@ import {
   jobsFromPages,
   neverStarted,
 } from './nightly-finalize-runner-loss.mjs';
+import { macAllocationJob } from './nightly-macos.mjs';
 
 /** The job that runs this script; its own row is still in progress. */
 export const RETRY_JOB_NAME = '5 · Decide on a retry';
@@ -76,6 +77,10 @@ export function decideNightlyRetry({ jobs, attempt, paused }) {
     return no(
       `Not retried: retries are paused. GitHub never started ${names(lost)}.`,
     );
+  // Repeating failed jobs would also replay the signing chain after a
+  // later attempt got a machine. Only staging itself retries Mac allocation.
+  if (lost.some((job) => macAllocationJob(job.name)))
+    return no('Not retried: macOS allocation is handled during staging.');
   return {
     retry: true,
     reason: `Retrying once: GitHub never started ${names(lost)}.`,

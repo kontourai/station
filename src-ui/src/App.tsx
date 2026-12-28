@@ -109,6 +109,11 @@ const loadChatWorkspaceGeometry = () =>
 
 const loadStationLaunchChecks = () =>
   import('./components/StationLaunchChecks');
+// After first view and not on demand: once Station is away it cannot serve this.
+const loadStationEvidence = () =>
+  import('./components/StationEvidenceSource').then((module) => ({
+    default: module.StationEvidenceSource,
+  }));
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -863,6 +868,14 @@ function App({
                       showNavigationHistory={showNavigationHistory}
                     />
                   )}
+                  <AfterFirstView>
+                    <LazyBoundary
+                      load={loadStationEvidence}
+                      componentProps={{}}
+                      pending={null}
+                      unavailable={() => null}
+                    />
+                  </AfterFirstView>
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
                   <StationDetailsHost />

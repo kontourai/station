@@ -278,11 +278,11 @@ describe('parseShellWords', () => {
   test('an unterminated quote is an error naming the quote', () => {
     expect(parseShellWords('release "unclosed')).toEqual({
       ok: false,
-      error: 'unterminated double quote (") — it never closes',
+      error: 'A quote (") is opened and never closed',
     });
     expect(parseShellWords("release 'unclosed")).toEqual({
       ok: false,
-      error: "unterminated single quote (') — it never closes",
+      error: "A quote (') is opened and never closed",
     });
   });
 
@@ -338,7 +338,7 @@ describe('assignSkillVariableArgs', () => {
   test('more positionals than variables left is an error naming the surplus', () => {
     expect(assignSkillVariableArgs(vars, ['a', 'b', 'c'])).toEqual({
       ok: false,
-      error: "no variable left for 'c' — this command takes 2 values",
+      error: 'takes 2 values, so there is no place for “c”',
     });
   });
 });

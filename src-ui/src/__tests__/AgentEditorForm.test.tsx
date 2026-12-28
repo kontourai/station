@@ -344,7 +344,7 @@ describe('AgentEditorForm', () => {
     expect(field.readOnly).toBe(true);
   });
 
-  test('codex-bound agent with authored skills shows the Skills tab in a read-only validation state naming the engine', () => {
+  test('codex-bound agent with authored skills says they are not looked up, and keeps the Skills tab open', () => {
     agentConnections = [
       {
         id: 'codex',
@@ -375,10 +375,13 @@ describe('AgentEditorForm', () => {
     );
 
     expect(screen.getByText('writing')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull();
+    // Codex can still call a skill with "/", so skills are added and removed
+    // here as on any engine; the sentence says what does not happen.
+    expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove writing' })).toBeTruthy();
     const banner = screen.getByRole('status');
-    expect(banner.textContent).toContain(
-      "Codex can't receive skills from Station",
+    expect(banner.textContent).toBe(
+      "Codex can't look up your skills by itself. You can still call one with /.",
     );
   });
 

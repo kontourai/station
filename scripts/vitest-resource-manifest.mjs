@@ -733,6 +733,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // and waits for its exit before reclaiming the exact on-disk record. This is
   // a real child ownership boundary, so it belongs in the two-worker pool.
   'packages/cli/src/__tests__/profile.test.ts',
+  // Ends a real first use of the saved Stations after each of its file changes.
+  'packages/cli/src/__tests__/profile-store-cut-off.test.ts',
   'packages/cli/src/__tests__/service.integration.test.ts',
   // #2917: proves the reinstall remedy's shell escaping by handing the
   // rendered command to a REAL `sh -c` for word-splitting — simulating the
@@ -1967,6 +1969,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #3043: owns Chromium to measure the shared inbox row's height before
   // and during hover, and its action targets at desktop and phone viewports.
   'src-ui/src/components/inbox-row/__tests__/InboxRow.geometry.test.tsx',
+  // Owns Chromium to measure that the @ list of a room moves no message.
+  'src-ui/src/components/room/__tests__/RoomMentionPicker.geometry.test.tsx',
   // Owns Chromium to measure an agent's and a project's glyph icon font size
   // against the real BrandIcon cascade at two icon sizes.
   'src-ui/src/components/icons/__tests__/BrandIcon.glyph.geometry.test.tsx',

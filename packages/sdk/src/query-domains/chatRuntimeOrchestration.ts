@@ -1554,6 +1554,8 @@ export interface ProviderCommandDescriptor {
   description: string;
   argumentHint?: string;
   passthrough: boolean;
+  /** The engine connections that list it; absent: every one of the provider. */
+  connectionIds?: string[];
 }
 
 export async function fetchProviderCommands(

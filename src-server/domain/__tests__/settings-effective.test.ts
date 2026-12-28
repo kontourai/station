@@ -109,18 +109,9 @@ describe('resolveEffectiveAppSetting', () => {
     ).toEqual({ value: 'ap-south-1', source: 'station' });
   });
 
-  /**
-   * The loader writes `systemPrompt` into `config/app.json` itself and the
-   * file keeps no record that it did. Reporting it as a Station decision is
-   * what made "Reset Station settings" offer to clear values nobody set.
-   */
-  test('a value byte-equal to its loader-written seed is a default, not a decision', () => {
-    // The literal the loader writes, read from the seed itself: a test that
-    // derived this value from the resolver's own answer would pass under a
-    // resolver that never consulted the seed at all.
+  test('empty shared instructions are the default, while a written prompt is a Station choice', () => {
     const seeded = APP_CONFIG_SEED.systemPrompt;
-    expect(typeof seeded).toBe('string');
-    expect(seeded.length).toBeGreaterThan(0);
+    expect(seeded).toBe('');
     expect(
       resolveEffectiveAppSetting('systemPrompt', {
         config: config({ systemPrompt: seeded }),

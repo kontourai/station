@@ -20,7 +20,7 @@ import { trackMcpAppDisplayModeDecision } from './mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from './PluginWorkspacePaneSDKBoundary';
 import { relatedPaneCaller } from './relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from './resolvedWorkspacePaneCatalog';
-import { TurnOnLayout } from './TurnOnLayout';
+import { TurnedOffReason, TurnOnLayout } from './TurnOnLayout';
 import { WorkspacePaneAvailabilityList } from './WorkspacePaneAvailabilityList';
 import { WorkspacePaneCatalogRefreshNotice } from './WorkspacePaneCatalogRefreshNotice';
 import { WorkspacePaneFrame } from './WorkspacePaneFrame';
@@ -552,7 +552,9 @@ export function WorkspacePaneRouteView({
             <h2 id="workspace-pane-route-title">
               {entry.descriptor.name} is turned off
             </h2>
-            <p>{presentation.reasonLabel}</p>
+            <p>
+              <TurnedOffReason {...presentation} />
+            </p>
             {presentation.turnedOff.layout && (
               <TurnOnLayout layout={presentation.turnedOff.layout} />
             )}

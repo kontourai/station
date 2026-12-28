@@ -664,7 +664,9 @@ test.describe('Settings', () => {
         name: 'Reset Station settings',
       });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('Default agent instructions');
+      await expect(dialog).toContainText(
+        "Instructions for Station's own agents",
+      );
       await expect(
         dialog.getByRole('button', { name: 'Reset', exact: true }),
       ).toBeEnabled();
@@ -827,14 +829,13 @@ test.describe('Settings', () => {
     );
     await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
-    await page
-      .locator('summary')
-      .filter({ hasText: /^Notification sounds$/ })
-      .click();
-    for (const name of ['Agent notifications', 'Approval requests sound']) {
-      expect(
-        (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    for (const control of [
+      page.getByRole('combobox', { name: 'Agent notifications' }),
+      page.getByRole('switch', { name: 'Needs you sound' }),
+    ]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -950,7 +951,7 @@ test.describe('Settings', () => {
     ).not.toBeVisible();
   });
 
-  test('notifications switch announces its description', async ({
+  test('notification switches announce their own descriptions', async ({
     page,
     isMobile,
   }) => {
@@ -963,9 +964,16 @@ test.describe('Settings', () => {
         .getByRole('link', { name: 'Notifications', exact: true })
         .click();
     }
-    const toggle = page.locator('#section-notifications [role="switch"]');
-    await expect(toggle).toHaveAccessibleDescription(
+    const section = page.locator('#section-notifications');
+    await expect(
+      section.getByRole('switch', { name: 'Push notifications', exact: true }),
+    ).toHaveAccessibleDescription(
       'Receive alerts from this Station in this browser.',
+    );
+    await expect(
+      section.getByRole('switch', { name: 'Needs you sound', exact: true }),
+    ).toHaveAccessibleDescription(
+      'Play a sound on this device when something needs your input or fails.',
     );
   });
 });
@@ -1145,6 +1153,22 @@ test.describe('Settings discovery and preferences', () => {
       id: 'model-picker-preferences',
     },
   ];
+
+  test('the search box stands on the same edges as the list under it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await goToSettings(page);
+    const edges = async (box: import('@playwright/test').Locator) => {
+      const { x, width } = (await box.boundingBox())!;
+      return [Math.round(x), Math.round(x + width)];
+    };
+    expect(
+      await edges(page.getByRole('searchbox', { name: 'Filter settings' })),
+    ).toEqual(
+      await edges(page.getByRole('link', { name: 'General', exact: true })),
+    );
+  });
 
   test('discovers the four rows through Settings search and the palette', async ({
     page,
@@ -1528,7 +1552,7 @@ test.describe('Desktop Settings shortcuts', () => {
     expect(ring.inset).toBeGreaterThan(0);
     expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
     await expect(
-      page.getByRole('switch', { name: 'Show estimated costs' }),
+      page.getByText('Under each answer', { exact: true }),
     ).toBeInViewport();
     await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
       0,

@@ -1055,10 +1055,12 @@ A hold opens Details on touch Home rows. In the mobile Inbox it selects a conver
 swipe tray, including availability, labels and pending state.
 With the Chat workspace Feature Preview enabled, phone Chats rows follow the finger on a left
 swipe and snap to reveal labelled actions. Only one row's tray stays open.
-Swiping only reveals; Snooze still opens its duration picker. With Inbox row
-actions preview enabled, desktop right-click (`ContextMenu` / `Shift+F10`)
-opens a point-anchored row menu (Pin to top / Unpin, View details, Copy
-chat/session/task ID, and triage actions), mobile selection adds Pin/Unpin and
+Swiping only reveals the actions. Snooze still opens its duration picker.
+Desktop right-click, the menu key and Shift+F10 open the row's own actions.
+Local chats and Tasks with a browser route also offer Open in a new tab and
+Copy link. A right-click on the chat title opens the header's More menu.
+With Inbox row actions preview enabled, the desktop menu adds Pin to top or
+Unpin, View details and ID copy. Mobile selection adds Pin/Unpin and
 single-row ID copy, and pinned items stay in a Pinned shelf at the top of the
 inbox (waking a snoozed row on pin and preserving folded families and attention
 counts). Settling a pinned conversation moves it to Settled, and reopening
@@ -1624,7 +1626,7 @@ In the summary, a failure is counted as **retried** rather than
 identical, recorded arguments and succeeded. A steer inside a turn does not
 start a new exchange. With the Chat workspace preview enabled, a settled
 reply shows model, cost and duration by default beside Copy and More. The
-device's reply signature settings can show or hide fields, including tokens
+person’s **Under each answer** choices can show or hide fields, including tokens
 and settle time. Cost comes from the engine report, including the turn's share
 of a cumulative report, or from the recorded price snapshot, marked **est.**.
 The cost tooltip explains that API estimates and flat-rate subscription bills
@@ -1777,7 +1779,9 @@ names nothing:
 The chat store removes `turn-idle` and `turn-started` notices on the update
 that ends their condition. A send the person makes removes `next-send`
 notices; an outbox replay is not their send and removes none. Every slash
-command's output is `next-send`. A send failure stays readable after a later
+command's output is `next-send`. A refusal about the typed line itself (its
+values, an open quote, an MCP prompt) is no line in the transcript: it stands
+on the composer while the box still holds that line. A send failure stays readable after a later
 send, without its Retry (#4400).
 
 Kiro's v2 engine reports a compaction twice on `_kiro.dev/compaction/status`:

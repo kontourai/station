@@ -2498,8 +2498,8 @@ export class StationRuntime {
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
         const routePublications = this.routePublications;
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
-          routePublications.nearbyAppOrigin(),
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver((look) =>
+          routePublications.nearbyAppOrigin(look),
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.

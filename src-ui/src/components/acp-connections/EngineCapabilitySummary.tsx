@@ -48,7 +48,11 @@ const FEATURES: ReadonlyArray<{
   { key: 'systemPrompt', chip: 'System prompt', phrase: 'Your system prompt' },
   { key: 'toolServers', chip: 'Tool servers', phrase: 'Station tool servers' },
   { key: 'skills', chip: 'Skills', phrase: 'Skills' },
-  { key: 'commands', chip: 'Commands', phrase: 'Slash commands' },
+  {
+    key: 'commands',
+    chip: 'Commands',
+    phrase: 'Commands: skills you call with “/”',
+  },
   {
     key: 'modelSelection',
     chip: 'Model selection',

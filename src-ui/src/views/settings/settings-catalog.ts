@@ -323,6 +323,13 @@ export const SETTINGS_SECTIONS = [
 
 const SETTINGS_CATALOG_SOURCE = [
   {
+    id: 'your-profile',
+    title: 'You',
+    section: 'account-preferences',
+    keywords: ['display name', 'picture', 'avatar', 'profile', 'initials'],
+    configKeys: ['accountDisplay'],
+  },
+  {
     id: 'account-status',
     title: 'Account status',
     section: 'account-preferences',
@@ -501,7 +508,7 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Account and usage preview',
     section: 'developer-tools',
     conditional: 'developer',
-    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
+    configKeys: ['experimentalAccountEnabled'],
   },
   {
     id: 'experimental-flow',
@@ -701,41 +708,12 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     configKeys: ['terminalShell'],
   },
-  // #3994: terminal history retention, one row per setting.
   {
     id: 'terminal-history',
     title: 'Keep terminal history',
     section: 'host-runtime',
     keywords: ['retention journal scrollback disk usage clear'],
     configKeys: ['terminalHistoryEnabled'],
-  },
-  {
-    id: 'terminal-history-location',
-    title: 'Terminal history location',
-    section: 'host-runtime',
-    keywords: ['retention journal directory folder move'],
-    configKeys: ['terminalHistoryDirectory'],
-  },
-  {
-    id: 'terminal-history-max-age',
-    title: 'Terminal history maximum age',
-    section: 'host-runtime',
-    keywords: ['retention journal days expire'],
-    configKeys: ['terminalHistoryMaxAgeDays'],
-  },
-  {
-    id: 'terminal-history-per-terminal',
-    title: 'Maximum history per terminal',
-    section: 'host-runtime',
-    keywords: ['retention journal size limit mib'],
-    configKeys: ['terminalHistoryMaxTerminalMiB'],
-  },
-  {
-    id: 'terminal-history-total',
-    title: 'Maximum total history',
-    section: 'host-runtime',
-    keywords: ['retention journal size limit mib budget'],
-    configKeys: ['terminalHistoryMaxTotalMiB'],
   },
   {
     id: 'mcp-ui-host',
@@ -875,7 +853,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'default-agent-instructions',
-    title: 'Default Agent Instructions',
+    title: "Instructions for Station's own agents",
     section: 'agent-runs',
     configKeys: ['systemPrompt'],
   },
@@ -899,18 +877,6 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['builtinAgentEngineConnectionId'],
   },
   {
-    id: 'default-max-turns',
-    title: 'Default max turns',
-    section: 'agent-runs',
-    configKeys: ['defaultMaxTurns'],
-  },
-  {
-    id: 'default-max-output-tokens',
-    title: 'Default max output tokens',
-    section: 'agent-runs',
-    configKeys: ['defaultMaxOutputTokens'],
-  },
-  {
     id: 'default-workspace-isolation',
     title: 'New chat workspace',
     section: 'agent-runs',
@@ -928,20 +894,6 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Workspace checkpoints',
     section: 'agent-runs',
     configKeys: ['workspaceCheckpoints'],
-  },
-  {
-    id: 'checkout-stale-after-commits',
-    title: 'Stale checkout after commits',
-    section: 'agent-runs',
-    keywords: ['git', 'behind', 'upstream', 'pull'],
-    configKeys: ['checkoutStaleAfterCommits'],
-  },
-  {
-    id: 'checkout-stale-after-days',
-    title: 'Stale checkout after days',
-    section: 'agent-runs',
-    keywords: ['git', 'behind', 'upstream', 'pull'],
-    configKeys: ['checkoutStaleAfterDays'],
   },
   {
     id: 'usage-limit-auto-resume',
@@ -1018,11 +970,18 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatReturnBehavior'],
   },
   {
-    id: 'reply-signature',
-    title: 'Reply signature',
+    id: 'under-each-answer',
+    title: 'Under each answer',
     section: 'chat',
-    conditional: 'chat-workspace',
-    keywords: ['reply fields'],
+    keywords: [
+      'reply fields',
+      'usage',
+      'show estimated costs',
+      'cost estimates',
+      'pricing',
+      'est.',
+      'reply signature',
+    ],
     configKeys: ['replySignature'],
   },
   {
@@ -1056,22 +1015,6 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat streaming steady cadence', 'smooth reveal'],
     configKeys: ['featureSettings'],
   },
-  // The rows below had a device-settings contract row and no catalog row, so
-  // Settings' own search could not find them at all. Where they COULD be
-  // changed splits: the in-chat gear panel was the only surface for
-  // `chat-dock-auto-hide` (`components/chat/ChatSettingsPanel.tsx` renders it
-  // alongside font size and answer delivery; its other controls act on the
-  // session rather than setting a device key). `diff-style` and `diff-wrap`
-  // were never on that panel at all — they were reachable only from
-  // `DiffPanel`'s own toolbar, whose style toggle and Wrap button write these
-  // same two device keys, and had no Settings home.
-  {
-    id: 'show-estimated-costs',
-    title: 'Show estimated costs',
-    section: 'chat',
-    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
-    configKeys: ['showEstimatedCosts'],
-  },
   {
     id: 'chat-dock-position',
     title: 'Dock position',
@@ -1094,20 +1037,6 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['float over chat', 'mini player', 'browser', 'agent browser'],
     configKeys: ['featureSettings'],
-  },
-  {
-    id: 'diff-style',
-    title: 'Diff view style',
-    section: 'chat',
-    keywords: ['unified', 'split', 'side by side', 'changed files'],
-    configKeys: ['diffStyle'],
-  },
-  {
-    id: 'diff-wrap',
-    title: 'Diff line wrap',
-    section: 'chat',
-    keywords: ['wrap long lines', 'changed files'],
-    configKeys: ['diffWrap'],
   },
   {
     id: 'confirm-conversation-delete',
@@ -1416,6 +1345,7 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   talk: 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
+  'your-profile': 'device',
   'about-you': 'station',
   // A way to the Station page; it writes nothing.
   'station-page': 'informational',
@@ -1673,7 +1603,7 @@ export function matchingSettingsRows(
     }
     // `help` is the sentence the row renders beside its control, so it is the
     // phrasing somebody who remembers the CONSEQUENCE rather than the name
-    // will type ("agent run steps", not "defaultMaxTurns"). Searching the
+    // will type ("after a restart" for workspace checkpoints). Searching the
     // label and description but not the help text made the one sentence the
     // UI actually shows the one sentence search could not find.
     const registryText = registryDefinitionsFor(entry).flatMap((definition) => [

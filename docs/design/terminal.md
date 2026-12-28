@@ -826,7 +826,7 @@ replacement or full rebuild from retained history discards the cached size
 and reconstructs it in history order. An unsized prefix uses the viewer's
 size until a recorded size arrives.
 
-Retention is configurable in Settings › Host options (implemented, #3994):
+Settings › Host options has one switch, **Keep terminal history**. The [configuration reference](../reference/config.md) lists the directory, age and size limits. Station continues to apply saved limits.
 
 | Setting (`AppConfig` key) | Default | Range | Notes |
 | --- | --- | --- | --- |

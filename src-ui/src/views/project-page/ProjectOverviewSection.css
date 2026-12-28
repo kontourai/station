@@ -65,7 +65,8 @@
 
 .project-overview__next {
   list-style: none;
-  margin: 0;
+  /* The hover wash extends past the text; the text stays on the card's edge. */
+  margin: 0 calc(-1 * var(--k-space-2));
   padding: 0;
 }
 

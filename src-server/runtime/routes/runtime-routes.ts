@@ -30,7 +30,6 @@ import {
 } from '@kontourai/station-contracts/pairing-copy';
 import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
-import { resolveProjectCheckoutStaleThresholds } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import {
@@ -1543,7 +1542,10 @@ function hostReachabilityRouteOptions(
     },
     environmentId,
     runner: createTailscaleRunner(),
-    invalidate: () => ingress.invalidate(),
+    invalidate: () => {
+      ingress.invalidate();
+      lanDiscoveryFor(context.configLoader).appOriginChanged();
+    },
   };
 }
 
@@ -13978,14 +13980,11 @@ export function configureRuntimeRoutes(
         libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
-          read: async (project) =>
+          read: (project) =>
             checkoutFreshnessReader.read(
               project.workingDirectory?.trim()
                 ? resolve(expandTilde(project.workingDirectory.trim()))
                 : undefined,
-              resolveProjectCheckoutStaleThresholds(
-                await context.configLoader.loadAppConfig(),
-              ),
             ),
         },
         // The caller's id is the one a chat start records under

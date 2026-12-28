@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import { publishGrantedPluginProviderGeneration } from '../services/plugins/plugin-installation-generation-fence.js';
+import { importPluginModule } from '../services/plugins/plugin-module-import.js';
 import {
   type CapturedPluginPermissionArtifact,
   type PluginProviderGrantSnapshot,
@@ -10,7 +11,7 @@ import {
   withPluginProviderGrantsPublication,
 } from '../services/plugins/plugin-permissions.js';
 import { errorMessage } from '../utils/error-message.js';
-import type { Logger } from '../utils/logger.js';
+import { createLogger, type Logger } from '../utils/logger.js';
 import { assertExistingPathInside } from '../utils/path-containment.js';
 import { isProviderAdapterShape } from './adapter-shape.js';
 import {
@@ -23,7 +24,24 @@ import {
   replacePluginProvidersForSourceGeneration,
 } from './registries/registry.js';
 
+const loaderLogger = createLogger({ name: 'plugin-provider-loader' });
+
 let pluginProviderImportRevision = 0;
+
+/** What a module that is not used after all may have started. */
+async function disposeUnusedModule(
+  mod: { default?: unknown },
+  registration: Omit<PreparedPluginProviderRegistration, 'provider'>,
+): Promise<void> {
+  // An object export was already constructed by module evaluation. A factory
+  // has not run and must not run merely to obtain a disposer.
+  const provider = mod.default || mod;
+  if (
+    typeof provider !== 'function' &&
+    typeof (provider as { stopAll?: unknown }).stopAll === 'function'
+  )
+    await disposePreparedPluginProviders([{ ...registration, provider }]);
+}
 
 export async function loadPluginProviders(
   pluginsDir: string,
@@ -93,11 +111,15 @@ export async function capturePluginProviderGeneration<T>(
   };
 }
 
-/** Publishes a prepared reload through the same durable grant authority. */
+/**
+ * Publishes a prepared reload through the same durable grant authority. The
+ * apps named in `failed` stay as they were, as long as they still may.
+ */
 export async function publishPluginProviderGeneration(
   basis: PluginProviderGenerationBasis,
   prepared: PreparedPluginProviderRegistration[],
   artifacts?: ReadonlyMap<string, CapturedPluginPermissionArtifact>,
+  failed: readonly string[] = [],
 ): Promise<PreparedPluginProviderRegistration[]> {
   let registryOwnsPrepared = false;
   let unowned = prepared;
@@ -109,31 +131,25 @@ export async function publishPluginProviderGeneration(
       );
     return await withPluginProviderGrantsPublication(
       projectHomeDir,
-      prepared.map((entry) => entry.source),
+      [...prepared.map((entry) => entry.source), ...failed],
       async (granted) => {
         // Dispose refused staging before publication. Do not transfer those
         // objects to the registry, which owns only the remaining accepted set.
         const accepted = prepared.filter((entry) => granted.has(entry.source));
-        const acceptedHandles = new Set(
-          accepted.map((entry) => entry.provider),
-        );
-        const refused = prepared.filter(
-          (entry) =>
-            !granted.has(entry.source) && !acceptedHandles.has(entry.provider),
-        );
         unowned = accepted;
-        await disposePreparedPluginProviders(refused);
-        registryOwnsPrepared = true;
-        await replacePluginProviders(
+        await disposeLeftOut(
+          prepared.filter((entry) => !granted.has(entry.source)),
           accepted,
-          () =>
-            pluginProviderRegistryGeneration() === expectedGeneration &&
-            (!artifacts ||
-              accepted.every(
-                (entry) => artifacts.get(entry.source)?.isCurrent() === true,
-              )),
         );
-        return accepted;
+        registryOwnsPrepared = true;
+        const changed = await replacePluginProviders(accepted, {
+          isCurrent: () =>
+            pluginProviderRegistryGeneration() === expectedGeneration,
+          isAppCurrent: (source) =>
+            !artifacts || artifacts.get(source)?.isCurrent() === true,
+          unchanged: new Set(failed.filter((source) => granted.has(source))),
+        });
+        return accepted.filter((entry) => !changed.has(entry.source));
       },
       grantSnapshot,
       artifacts,
@@ -152,59 +168,84 @@ export interface PluginProviderPreparationRequest {
   manifest: PluginManifest;
 }
 
-class PluginProviderStagingError extends Error {
-  readonly pluginName: string;
-  readonly providerType?: string;
-
-  constructor(cause: unknown, request: PluginProviderPreparationRequest) {
-    super(errorMessage(cause), { cause });
-    this.name = 'PluginProviderStagingError';
-    this.pluginName = request.pluginName;
-    this.providerType =
-      request.manifest.providers?.length === 1
-        ? request.manifest.providers[0].type
-        : undefined;
-  }
-}
-
+/**
+ * Prepares every app for itself: one whose code is broken, or does not finish
+ * loading, is left out with all it prepared, and the others go on.
+ */
 export async function preparePluginProviderGeneration(
   pluginsDir: string,
   requests: PluginProviderPreparationRequest[],
   logger: Pick<Logger, 'error'>,
-): Promise<PreparedPluginProviderRegistration[]> {
-  const prepared: PreparedPluginProviderRegistration[] = [];
-  try {
-    for (const request of requests) {
-      try {
-        prepared.push(
-          ...(await preparePluginProviders(
-            pluginsDir,
-            request.pluginName,
-            request.manifest,
-            logger,
-            {
-              strict: true,
-              packageRoot: request.packageRoot,
-              artifact: request.artifact,
-              visibility: request.visibility,
-            },
-          )),
-        );
-      } catch (error) {
-        throw new PluginProviderStagingError(error, request);
+): Promise<{
+  prepared: PreparedPluginProviderRegistration[];
+  failed: string[];
+}> {
+  const apps = new Map<string, PluginProviderPreparationRequest[]>();
+  for (const request of requests)
+    apps.set(request.pluginName, [
+      ...(apps.get(request.pluginName) ?? []),
+      request,
+    ]);
+  // At the same time, so that several slow apps wait no longer than one.
+  const outcomes = await Promise.all(
+    [...apps].map(async ([pluginName, own]) => {
+      const prepared: PreparedPluginProviderRegistration[] = [];
+      for (const request of own) {
+        try {
+          prepared.push(
+            ...(await preparePluginProviders(
+              pluginsDir,
+              pluginName,
+              request.manifest,
+              logger,
+              {
+                strict: true,
+                packageRoot: request.packageRoot,
+                artifact: request.artifact,
+                visibility: request.visibility,
+              },
+            )),
+          );
+        } catch (error) {
+          const providers = request.manifest.providers;
+          logger.error(errorMessage(error), {
+            plugin: pluginName,
+            ...(providers?.length === 1 ? { type: providers[0].type } : {}),
+          });
+          return { pluginName, prepared, failed: true };
+        }
       }
-    }
-    return prepared;
+      return { pluginName, prepared, failed: false };
+    }),
+  );
+  const prepared = outcomes.flatMap((app) => (app.failed ? [] : app.prepared));
+  await disposeLeftOut(
+    outcomes.flatMap((app) => (app.failed ? app.prepared : [])),
+    prepared,
+  );
+  return {
+    prepared,
+    failed: outcomes.flatMap((app) => (app.failed ? [app.pluginName] : [])),
+  };
+}
+
+/**
+ * Stops what is not published, unless an app that is uses the same object. A
+ * failure stays with the app it belongs to: the registry keeps it to try again.
+ */
+async function disposeLeftOut(
+  leftOut: PreparedPluginProviderRegistration[],
+  kept: PreparedPluginProviderRegistration[],
+): Promise<void> {
+  const used = new Set(kept.map((entry) => entry.provider));
+  const unused = leftOut.filter((entry) => !used.has(entry.provider));
+  try {
+    await disposePreparedPluginProviders(unused);
   } catch (error) {
-    try {
-      await disposePreparedPluginProviders(prepared);
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        'Plugin provider staging and rollback both failed.',
-      );
-    }
-    throw error;
+    loaderLogger.error('An app that was left out did not stop cleanly', {
+      plugins: [...new Set(unused.map((entry) => entry.source))],
+      error: errorMessage(error),
+    });
   }
 }
 
@@ -308,7 +349,19 @@ export async function preparePluginProviders(
           String(++pluginProviderImportRevision),
         );
         await checkAdmission();
-        const mod = await import(fileUrl.href);
+        const unused = {
+          type: provider.type,
+          source: pluginName,
+          layout: provider.layout,
+        };
+        const mod = await importPluginModule(fileUrl.href, (late) => {
+          disposeUnusedModule(late, unused).catch((error) =>
+            logger.error('A provider that loaded too late did not stop', {
+              plugin: pluginName,
+              error: errorMessage(error),
+            }),
+          );
+        });
         const factory = mod.default || mod;
         try {
           await checkAdmission();
@@ -317,19 +370,7 @@ export async function preparePluginProviders(
               'Plugin installation changed before provider construction',
             );
         } catch (admissionError) {
-          // An object export was already constructed by module evaluation. Its
-          // existing owner must dispose it even though publication is refused.
-          // A factory has not run and must not run merely to obtain a disposer.
-          if (typeof factory !== 'function') {
-            await disposePreparedPluginProviders([
-              {
-                type: provider.type,
-                provider: factory,
-                source: pluginName,
-                layout: provider.layout,
-              },
-            ]);
-          }
+          await disposeUnusedModule(mod, unused);
           throw admissionError;
         }
         let instance: unknown;

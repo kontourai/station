@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useState } from 'react';
 import { Button } from '../Button';
-import { Empty, FilteredEmpty, SkeletonList } from '../state';
+import { Empty, FilteredEmpty } from '../state';
 import { RoomAvatar } from './RoomAvatar';
 
 export interface RoomMentionCandidate {
@@ -126,6 +126,8 @@ export function useRoomMention({
   };
 }
 
+const FINDING = 'Finding agents…';
+
 const reasonOf = (candidate: RoomMentionCandidate) =>
   candidate.unavailableReason ?? 'Unavailable';
 
@@ -158,12 +160,11 @@ export function RoomMentionPicker({
         {refused
           ? `${refused.name}: ${reasonOf(refused)}`
           : loading
-            ? 'Finding people and agents'
+            ? FINDING
             : none
               ? nothing
               : ''}
       </span>
-      {loading && <SkeletonList count={3} announce={false} />}
       {failed && (
         <p className="room-mention-picker__note" role="alert">
           Agent choices are unavailable.
@@ -229,6 +230,11 @@ export function RoomMentionPicker({
             </Button>
           ))}
         </div>
+      )}
+      {loading && (
+        <p className="room-mention-picker__finding" aria-hidden="true">
+          {FINDING}
+        </p>
       )}
     </div>
   );

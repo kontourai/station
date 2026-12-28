@@ -2926,6 +2926,7 @@ function ChatInputAreaContent({
               <SlashCommandSelector
                 query={commandQuery}
                 commands={slashCommands}
+                engineName={executionEngineLabel}
                 anchorRef={textareaRef}
                 listboxId={menuListboxId}
                 keyboardController={menuKeyboardController}

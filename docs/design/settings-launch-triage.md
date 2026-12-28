@@ -136,8 +136,8 @@ changed. No inventory item below is silently marked launch-hardened.
 | Show tool details (`chat-show-tool-details`) | Retired | Every tool row expands; collapsed tools still show failures and approval requests. The server accepts and ignores the key from older clients. | [source](../../src-server/services/identity/account-preferences.ts) |
 | Auto-hide chat dock (`chat-dock-auto-hide`) | Keep | Clear layout preference; verify focus and unread/attention behavior. | [source](../../src-ui/src/hooks/useChatDockState.ts) |
 | Automatically show agent browser sessions (`chat-auto-float-browser`) | Gate candidate | Automatic focus/layout changes need real narrow-screen and reader-intent evidence. | [source](../../src-ui/src/hooks/useFeatureSettings.ts) |
-| Diff view style (`diff-style`) | Keep | Unified/split is concrete user value; responsive fallback must stay readable. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
-| Diff line wrap (`diff-wrap`) | Keep | Concrete long-line readability choice. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
+| Diff view style | Diff only | Unified/split is concrete user value; responsive fallback must stay readable. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
+| Diff line wrap | Diff only | Concrete long-line readability choice. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
 | Ask before deleting a conversation (`confirm-conversation-delete`) | Keep | User-controlled safeguard for one conversation; does not disable all destructive confirmations. | [source](../../src-ui/src/components/chat/ConversationHistory.tsx) |
 | Theme (`theme`) | Keep | Basic appearance preference; both themes need actual visual checks. | [source](../../src-ui/src/main.tsx) |
 | Text size (`text-size`) | Keep | Added 2026-12-15. People can adjust reading size on this device directly from Settings search. | [source](../../src-ui/src/components/TextSizeControl.tsx) |
@@ -165,7 +165,7 @@ changed. No inventory item below is silently marked launch-hardened.
 | Agent notification level | Keep; “Off” means inbox-only, not lost events. | [NotificationDeliverySettings](../../src-ui/src/views/settings/NotificationDeliverySettings.tsx) |
 | Quiet hours, start/end, urgent bypass, time zone | Keep; verify cross-midnight windows, zone changes and urgent exceptions at server dispatch. | [NotificationDeliverySettings](../../src-ui/src/views/settings/NotificationDeliverySettings.tsx) |
 | Per-device urgency threshold | Keep with device identity/revocation; saving a threshold is not delivery proof. | [NotificationDeliverySettings](../../src-ui/src/views/settings/NotificationDeliverySettings.tsx) |
-| Notification sound categories and sound preview | Keep compact; verify mute, autoplay refusal and native/browser differences. | [NotificationSoundSettings](../../src-ui/src/views/settings/NotificationSoundSettings.tsx) |
+| Needs you sound and preview | Keep compact; verify mute, autoplay refusal and native/browser differences. | [NotificationSoundSettings](../../src-ui/src/views/settings/NotificationSoundSettings.tsx) |
 | Server preview: fleet consumer probes | Already explicit preview; consumes a completion on another Station. Move alongside developer experiments; prove routing benefit, cancellation and cost before promotion. | [FeaturePreviewsSection](../../src-ui/src/views/settings/FeaturePreviewsSection.tsx) |
 | Model picker pinned/hidden choices | Keep contextual in the model picker; account-scoped choice does not grant model access. | [device store](../../src-ui/src/lib/device-settings-store.ts) |
 | Per-project model/approval overrides | Keep contextual to Project setup; distinguish effective inheritance and actual session posture. | [inheritance dialog](../../src-ui/src/views/settings/SettingInheritanceLayers.tsx) |

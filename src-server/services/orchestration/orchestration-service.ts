@@ -6039,6 +6039,7 @@ export class OrchestrationService {
       description: string;
       argumentHint?: string;
       passthrough: boolean;
+      connectionIds?: string[];
     }>
   > {
     const adapter = this.options.adapterRegistry.get(provider);
@@ -6391,6 +6392,55 @@ export class OrchestrationService {
     });
   }
 
+  /** Peer Activity records whose reads get no answer: when the first one
+   * failed, and whether a later one did too. Not stored: the next reads after a
+   * start say it again. */
+  private readonly peerDelegationMisses = new Map<
+    string,
+    { firstAt: number; again: boolean }
+  >();
+
+  /**
+   * Whether the paired Station answered a read of one of its tasks. One miss
+   * says nothing yet, or a slow line would turn the state back and forth. Two
+   * people whose reads fail together have seen one miss, so the second counts
+   * only when it was asked after the first had failed.
+   */
+  recordPeerDelegationRead(input: {
+    taskId: string;
+    environmentId: string;
+    askedAt: number;
+    answered: boolean;
+  }): void {
+    const threadId = peerDelegationActivityThreadId(
+      input.environmentId,
+      input.taskId,
+    );
+    const missed = this.peerDelegationMisses.get(threadId);
+    if (input.answered) this.peerDelegationMisses.delete(threadId);
+    else if (!missed)
+      this.peerDelegationMisses.set(threadId, {
+        firstAt: performance.now(),
+        again: false,
+      });
+    else if (input.askedAt >= missed.firstAt) missed.again = true;
+  }
+
+  private withPeerDelegationReads(
+    sessions: OrchestrationSessionSummary[],
+  ): OrchestrationSessionSummary[] {
+    if (this.peerDelegationMisses.size === 0) return sessions;
+    return sessions.map((session) =>
+      session.delegation &&
+      this.peerDelegationMisses.get(session.threadId)?.again
+        ? {
+            ...session,
+            delegation: { ...session.delegation, statusUnavailable: true },
+          }
+        : session,
+    );
+  }
+
   /** Advance a peer Activity record only from an observed peer lifecycle. */
   recordPeerDelegationActivityOutcome(input: {
     taskId: string;
@@ -6402,6 +6452,8 @@ export class OrchestrationService {
       input.environmentId,
       input.taskId,
     );
+    // Whoever asked, this is the paired Station's answer.
+    this.peerDelegationMisses.delete(threadId);
     const persisted = this.options.eventStore?.readSessionByThread(threadId);
     const loaded = this.sessionReadModel.get(threadId);
     const session = loaded ?? persisted;
@@ -6498,7 +6550,7 @@ export class OrchestrationService {
           options.signal,
         ));
       if ('error' in build) throw build.error;
-      return build.sessions;
+      return this.withPeerDelegationReads(build.sessions);
     } finally {
       // The caller that received the build itself records its cost; a
       // caller holding a copy records only its own wait.
