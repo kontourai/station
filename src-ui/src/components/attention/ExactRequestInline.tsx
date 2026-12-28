@@ -501,7 +501,7 @@ function ExactDecisionControls({
         </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">
-            {/* Always there, so its words never move the buttons. */}
+            {/* Beside or below the buttons, so its words never move them. */}
             <p className="exact-request__reason">{lockedReason}</p>
             <DecisionActionRow
               body={body}

@@ -98,9 +98,8 @@
   background: var(--k-bg);
 }
 
-/* On a card the request has its room before it is read: four lines and the
-   bar, the most it takes until the person unfolds it. What stands below never
-   moves, not when it arrives and not when it is answered. */
+/* On a card the request has its room before it is read: one line, as most are,
+   and the bar. Up to four lines are shown until the person unfolds it. */
 .exact-request--card {
   --exact-request-line: calc(var(--k-text-sm) * 1.5);
   --exact-request-button: max(
@@ -110,17 +109,12 @@
   );
   --exact-request-bar: var(--exact-request-button);
   min-block-size: calc(
-    4 *
     var(--exact-request-line) +
     3 *
     var(--k-space-2) +
     2px +
     var(--exact-request-bar)
   );
-}
-
-.exact-request--card > .exact-request__box {
-  flex: 1 0 auto;
 }
 
 /* One waiting line, where the request's first line will stand. */
@@ -143,6 +137,10 @@
 }
 
 /* Why "Allow" is locked. */
+.exact-request__reason:empty {
+  display: none;
+}
+
 .exact-request__reason {
   margin: 0;
   color: var(--k-text-muted);
@@ -150,14 +148,11 @@
   line-height: calc(var(--k-text-sm) * 1.5);
 }
 
-/* A narrow card: the ways to look above the ways to answer, the reason between. */
+/* A narrow card: the ways to look above the ways to answer, and the reason
+   last, so that the buttons stay where they are when it goes. */
 @container (inline-size < 34rem) {
   .exact-request--card {
-    --exact-request-bar: calc(
-      2 *
-      var(--exact-request-button) +
-      var(--exact-request-line)
-    );
+    --exact-request-bar: calc(2 * var(--exact-request-button));
   }
   .exact-request--card > .exact-request__bar {
     row-gap: 0;
@@ -172,7 +167,7 @@
   }
   .exact-request--card .exact-request__reason {
     flex: 1 0 100%;
-    min-block-size: var(--exact-request-line);
+    order: 1;
     text-align: end;
   }
 }

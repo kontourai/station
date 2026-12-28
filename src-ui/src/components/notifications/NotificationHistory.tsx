@@ -314,9 +314,9 @@ function NotificationHistoryPanel({
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
             {chatCards.map(({ key: chat, rows }) => {
               const several = rows.length > 1;
-              const { title: name, context } = chatOf(
+              const { name = several ? 'Chat' : undefined, context } = chatOf(
                 rows,
-                contextFor.forAttention,
+                contextFor,
               );
               return (
                 <ChatNeeds
@@ -356,7 +356,7 @@ function NotificationHistoryPanel({
                       <AttentionCard
                         key={key}
                         item={item}
-                        within={several ? name : undefined}
+                        within={name}
                         pendingPairingCount={pendingPairingCount}
                         proposalActions={PluginProposalAttentionActions}
                         context={contextFor.forAttention(item)}

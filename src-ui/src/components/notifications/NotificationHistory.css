@@ -32,7 +32,8 @@
   background: var(--st-overlay);
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
-  font-family: var(--k-font-ui);
+  /* The page's, not the buttons': the same entries stand in both. */
+  font-family: var(--font-sans);
 }
 
 .notification-history-overlay {

@@ -297,6 +297,18 @@ export function useInboxContext() {
     },
     [identities, localStationName, sessions],
   );
+  /** The chat an entry belongs to, by the name the chat list has for it. */
+  const chatName = useCallback(
+    (item: AttentionItem): string | undefined => {
+      const session = sessions.get(attentionThreadId(item) ?? '');
+      if (session) return sessionTitle(session);
+      // These are titled with their chat or Task, the others with what they ask.
+      return item.kind === 'session-failed' || item.kind === 'task-question'
+        ? item.title
+        : undefined;
+    },
+    [sessions],
+  );
   const forNotification = useCallback(
     (notification: Notification): InboxContextPart[] => {
       const envelope = readNotificationEnvelope(notification);
@@ -334,7 +346,7 @@ export function useInboxContext() {
     },
     [identities, localStationName, sessions],
   );
-  return { forAttention, forNotification };
+  return { forAttention, forNotification, chatName };
 }
 
 /** The context line: one glyph-led chip per known part. */

@@ -323,10 +323,12 @@ function Inbox({
   /** A chat's card: in the list, or whole in the middle. */
   const chatCard = ({ key: chat, rows }: (typeof cards)[number]) => {
     const several = rows.length > 1;
-    const { title, context } = chatOf(rows, contextFor.forAttention);
-    const within = several ? title : undefined;
+    const { name = several ? 'Chat' : undefined, context } = chatOf(
+      rows,
+      contextFor,
+    );
     return (
-      <ChatNeeds key={chat} title={title} context={context} several={several}>
+      <ChatNeeds key={chat} title={name} context={context} several={several}>
         {rows.map(({ key, item: entry, gone }) => {
           if (entry.kind === 'automation') return null;
           if (entry.kind === 'unsent')
@@ -358,7 +360,7 @@ function Inbox({
               key={key}
               item={item}
               context={contextFor.forAttention(item)}
-              within={within}
+              within={name}
               pendingPairingCount={pendingPairingCount}
               proposalActions={PluginProposalAttentionActions}
               focused={key === linked}
@@ -400,7 +402,9 @@ function Inbox({
         <NeedRow
           need={{
             ...need,
-            title: chatOf(rows, contextFor.forAttention).title,
+            title:
+              chatOf(rows, contextFor).name ??
+              (rows.length > 1 ? 'Chat' : need.title),
             ...(rows.length > 1 ? { what: `${rows.length} things wait` } : {}),
           }}
           now={now}

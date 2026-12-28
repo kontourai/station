@@ -17,6 +17,10 @@
 }
 
 /* One thing alone stands in the frame of the list, without a second one. */
+.chat-needs:not([data-several]) > .chat-needs__head + .attention-item {
+  padding-block-start: var(--k-space-3);
+}
+
 .chat-needs:not([data-several]) > .attention-item {
   border: 0;
   border-radius: 0;
@@ -41,6 +45,6 @@
 }
 
 .chat-needs[data-several] .need-row > .need-row__text {
-  /* In a row under 19rem all that the mark leaves, else a share of it. */
-  flex: 1 1 clamp(10rem, (19rem - 100%) * 999, 100% - 2rem - var(--k-space-3));
+  /* In a row under 21rem all that the mark leaves, else a share of it. */
+  flex: 1 1 clamp(10rem, (21rem - 100%) * 999, 100% - 2rem - var(--k-space-3));
 }

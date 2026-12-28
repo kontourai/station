@@ -1,34 +1,33 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { KeyedRow, NeedsYouEntry } from './inbox-lists';
-import { type InboxContextPart, requestHeading } from './inboxContext';
+import type { InboxContextPart } from './inboxContext';
 
-/** The name and the place of the chat these entries belong to. */
+/**
+ * The name and the place of the chat these entries belong to. No name where it
+ * isn't known: an entry's own title says what it asks, not where.
+ */
 export function chatOf(
   rows: readonly KeyedRow<NeedsYouEntry>[],
-  contextOf: (item: AttentionItem) => readonly InboxContextPart[],
-): { title: string; context: readonly InboxContextPart[] } {
-  const known = rows.flatMap(({ item }) => {
-    const entry =
-      item.kind === 'request'
-        ? item.item
-        : item.kind === 'update'
-          ? item.update.item
-          : undefined;
-    return entry ? [{ entry, parts: contextOf(entry) }] : [];
-  });
-  const chat = known
-    .flatMap(({ parts }) => parts)
-    .find(({ kind }) => kind === 'chat');
-  // A request for a tool is titled with what it asks, never with its chat.
-  const named = known.find(
-    ({ entry }) =>
-      rows.length === 1 ||
-      (entry.kind !== 'approval' && entry.kind !== 'review_pending'),
+  {
+    forAttention,
+    chatName,
+  }: {
+    forAttention: (item: AttentionItem) => readonly InboxContextPart[];
+    chatName: (item: AttentionItem) => string | undefined;
+  },
+): { name?: string; context: readonly InboxContextPart[] } {
+  const entries = rows.flatMap(({ item }) =>
+    item.kind === 'request'
+      ? [item.item]
+      : item.kind === 'update'
+        ? [item.update.item]
+        : [],
   );
+  const [first] = entries;
   return {
-    title:
-      chat?.value ??
-      (named ? requestHeading(named.entry, named.parts).title : 'Chat'),
-    context: (known[0]?.parts ?? []).filter(({ kind }) => kind !== 'chat'),
+    name: entries.map(chatName).find(Boolean),
+    context: first
+      ? forAttention(first).filter(({ kind }) => kind !== 'chat')
+      : [],
   };
 }
