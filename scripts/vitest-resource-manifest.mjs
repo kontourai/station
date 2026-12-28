@@ -511,6 +511,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/self-hosted-connector-startup.test.ts',
   // Restarts the source server with an isolated home and a gated ACP child.
   'src-server/__tests__/acp-waiting-restart.process.test.ts',
+  // Boots the source server with an isolated home and ACP children.
+  'src-server/__tests__/reserved-session-actions.process.test.ts',
   // #4516: boots the source Station with injected managed policies (refused
   // and accepted) and runs `station policy show` against it; private homes.
   'src-server/__tests__/managed-policy-startup.process.test.ts',
