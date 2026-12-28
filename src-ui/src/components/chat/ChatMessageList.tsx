@@ -661,6 +661,10 @@ function ChatMessageListComponent({
   // A reconnect replays what this view missed one event at a time; the sheet
   // holds its list until the replay ends (`ApprovalSheetProvider`).
   const sheetCatchingUp = useStreamCatchingUp(apiBase);
+  const questionId = pendingApprovalRequests.find(
+    (request) => request.inputRequest,
+  )?.approvalEventId;
+  const questionPosition = useRef<'opening' | 'shown' | 'reading'>('opening');
   // The store is already live at the shell; reading its scalar snapshot here
   // avoids adding a second subscription/allocation to every streaming row.
   // A mid-stream toggle is observed on the next stream flush.
@@ -879,12 +883,17 @@ function ChatMessageListComponent({
   useLayoutEffect(() => {
     const el = messagesContainerRef.current;
     if (!el || layoutHeight === undefined) return;
+    // A form is below the message rows, so it has no message anchor.
+    if (questionId && el.querySelector('.pending-approvals :focus')) return;
     // A reader holding a row they opened is reading too: their rows stay.
     if (
       (isUserScrolledUpRef.current || readerHoldRef.current) &&
-      visibleAnchorRef.current
+      (visibleAnchorRef.current || questionId)
     ) {
-      if (restoreChatScrollAnchor(el, visibleAnchorRef.current)) {
+      if (
+        visibleAnchorRef.current &&
+        restoreChatScrollAnchor(el, visibleAnchorRef.current)
+      ) {
         noteProgrammaticScroll(el);
       }
     } else {
@@ -894,6 +903,7 @@ function ChatMessageListComponent({
     lastClientHeightRef.current = el.clientHeight;
   }, [
     layoutHeight,
+    questionId,
     noteProgrammaticScroll,
     writeProgrammaticScroll,
     messagesContainerRef,
@@ -1865,6 +1875,88 @@ function ChatMessageListComponent({
     pinToLatest,
   ]);
 
+  // The form loads after the transcript. On opening or uncovering the chat,
+  // give its start the reader's place. After that only track visibility.
+  useLayoutEffect(() => {
+    const log = messagesContainerRef.current;
+    if (!log || externalScrollContainerRef) return;
+    if (!readerLayoutVisible) {
+      questionPosition.current = 'opening';
+      return;
+    }
+    const strip = questionId && log.querySelector('.pending-approvals');
+    if (!strip) {
+      if (questionPosition.current === 'shown') {
+        questionPosition.current = 'opening';
+        isUserScrolledUpRef.current = false;
+        setIsUserScrolledUp(false);
+        pinToLatest();
+      }
+      return;
+    }
+    if (
+      questionPosition.current === 'reading' &&
+      !isUserScrolledUpRef.current &&
+      !readerHoldRef.current
+    )
+      questionPosition.current = 'opening';
+    const visibility =
+      typeof IntersectionObserver === 'function'
+        ? new IntersectionObserver(
+            ([entry]) => {
+              log.toggleAttribute(
+                'data-question-visible',
+                !!entry?.isIntersecting,
+              );
+              composerLayoutReservationRef?.current?.();
+            },
+            { root: log },
+          )
+        : undefined;
+    const show = () => {
+      const card = strip.querySelector(
+        'form.input-request-card, .request-card',
+      );
+      if (!card || !log.clientHeight) return;
+      visibility?.observe(card);
+      if (
+        questionPosition.current !== 'opening' ||
+        messageRevealOwnsPosition.current ||
+        approvalRevealPending.current ||
+        scrollAnimationRef.current
+      )
+        return;
+      questionPosition.current = 'shown';
+      cancelReopen(false);
+      releaseReaderHold();
+      const delta =
+        card.getBoundingClientRect().top -
+        log.getBoundingClientRect().top -
+        log.clientTop;
+      writeProgrammaticScroll(log, log.scrollTop + delta);
+      syncApprovalPosition(log);
+    };
+    show();
+    const observer = new MutationObserver(show);
+    observer.observe(strip, { childList: true });
+    return () => {
+      observer.disconnect();
+      visibility?.disconnect();
+      log.removeAttribute('data-question-visible');
+    };
+  }, [
+    questionId,
+    readerLayoutVisible,
+    externalScrollContainerRef,
+    messagesContainerRef,
+    composerLayoutReservationRef,
+    cancelReopen,
+    releaseReaderHold,
+    writeProgrammaticScroll,
+    syncApprovalPosition,
+    pinToLatest,
+  ]);
+
   // A reader who requested earlier history keeps the same visible row when
   // the projection prepends it. Height correction follows the same anchor
   // contract through the ResizeObserver below; native anchoring is disabled
@@ -2620,6 +2712,7 @@ function ChatMessageListComponent({
       preventDefault?: () => void;
     }) => {
       const input = readerInputRef.current;
+      questionPosition.current = 'reading';
       approvalFocusTarget.current = null;
       cancelReopen(true, { keepBookmark: true });
       const element = messagesContainerRef.current;
