@@ -165,3 +165,78 @@ test('a visual skill chip beside Agent & model keeps its target and stays inside
     await browser.close();
   }
 });
+
+// The dock's new chat, with room: the line about a missing sign-in comes and
+// goes while somebody writes.
+const draftFixture = `
+  import {createRoot} from 'react-dom/client';
+  import {useState} from 'react';
+  import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
+  import './src-ui/src/components/chat-start/ChatStart.css';
+  const entryStyles = document.createElement('style');
+  entryStyles.textContent = ${JSON.stringify(entryCss)};
+  document.head.append(entryStyles);
+  const noop = () => {};
+  function Draft() {
+    const [note, setNote] = useState();
+    window.setNote = setNote;
+    return <div className="new-chat-modal" style={{height: '100vh'}}>
+      <StartComposer
+        layout="draft"
+        prompt="Tell me about this project"
+        onPromptChange={noop}
+        agent={{status: 'ready', needsSetup: false, label: 'OpenCode'}}
+        project={{status: 'ready', label: 'No project', isGlobal: true}}
+        onOpenAgents={noop}
+        onOpenProject={noop}
+        canStart
+        pending={false}
+        onStart={noop}
+        note={note && <>{note} <button type="button" className="button button--ghost">Sign in</button></>}
+      />
+    </div>;
+  }
+  createRoot(document.getElementById('root')).render(<Draft />);
+`;
+
+test('a line under the new-chat box comes and goes without moving the box', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(draftFixture);
+  try {
+    const box = page.locator('.start-composer__box');
+    const button = page.getByRole('button', { name: 'Sign in' });
+    const say = (note?: string) =>
+      page.evaluate((value) => {
+        (window as unknown as { setNote: (note?: string) => void }).setNote(
+          value,
+        );
+      }, note);
+    for (const { width, height, moves } of [
+      { width: 390, height: 780, moves: false },
+      { width: 390, height: 600, moves: false },
+      { width: 320, height: 700, moves: false },
+      { width: 1440, height: 800, moves: false },
+      // A short dock has no room to hang it in: it takes its place there.
+      { width: 1440, height: 370, moves: true },
+    ]) {
+      await page.setViewportSize({ width, height });
+      await say();
+      await expect.poll(() => button.count()).toBe(0);
+      const before = (await box.boundingBox())!;
+      await say(
+        'Claude Code for Harbour Operations and Maintenance needs you to sign in.',
+      );
+      await button.waitFor();
+      const after = (await box.boundingBox())!;
+      const at = `${width}x${height}`;
+      if (!moves) expect(after, at).toEqual(before);
+      // Below the box, whole on the page, and it can be pressed.
+      const line = (await button.boundingBox())!;
+      expect(line.y, at).toBeGreaterThanOrEqual(after.y + after.height);
+      if (!moves) expect(line.y + line.height, at).toBeLessThanOrEqual(height);
+      await button.click({ trial: true });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

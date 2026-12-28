@@ -9,6 +9,11 @@
   width: 100%;
   min-width: 0;
 }
+/* It only has the focus after what had it is gone. Nobody can tab to it or
+   press it, so it shows no ring. */
+.start-composer[tabindex="-1"]:focus {
+  outline: none;
+}
 .start-composer__destination {
   display: flex;
   flex-wrap: wrap;

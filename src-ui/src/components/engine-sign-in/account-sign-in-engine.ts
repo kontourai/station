@@ -6,6 +6,14 @@ export type AccountSignInEngine = 'claude' | 'codex';
 export const isAccountSignInEngine = (id: string): id is AccountSignInEngine =>
   id === 'claude' || id === 'codex';
 
+/** What says that an engine waits for a sign-in, and what may start on it. */
+export const SIGN_IN_QUERIES = [
+  ['connections'],
+  ['model-picker-catalog'],
+  ['agents'],
+  ['attention'],
+];
+
 /** Muse's accounts are on its page, and a remote engine takes a key there. */
 const SIGNS_IN_ON_ITS_PAGE = new Set(['muse', 'station', 'remote-task']);
 

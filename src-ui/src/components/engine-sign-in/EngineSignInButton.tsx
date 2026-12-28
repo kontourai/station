@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
-import { signsInHere } from './account-sign-in-engine';
+import { SIGN_IN_QUERIES, signsInHere } from './account-sign-in-engine';
 import { useMayNotSignIn } from './useMayNotSignIn';
 
 const loadChatSignIn = () =>
@@ -61,12 +61,7 @@ export function EngineSignInButton({
             onClose: () => setOpen(false),
             onSignedIn: () => {
               setOpen(false);
-              for (const queryKey of [
-                ['connections'],
-                ['model-picker-catalog'],
-                ['agents'],
-                ['attention'],
-              ])
+              for (const queryKey of SIGN_IN_QUERIES)
                 void queryClient.invalidateQueries({ queryKey });
             },
           }}
