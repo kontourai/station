@@ -1614,8 +1614,8 @@ and 3 tools running"), even before Station's own count catches up; only a single
 task is named. Each running task appears once in the transcript: work the
 transcript already shows (a subagent card, a call in a tool batch) is counted
 "above" ("9 agents above · 3 tools running"), and the strip's card lists only
-the rest, each with a kind glyph and the activity line the Agents pane
-shows (latest tool, progress, elapsed time), ticking live.
+the rest, each with a kind glyph, latest tool, progress and elapsed time.
+The Agents panel shows only the chat’s agents.
 With everything shown above, no list renders.
 A chat that recorded a local failure (a send refused during a restart, an
 earlier session's error) still reads Running in the inbox and header while the
@@ -1687,8 +1687,8 @@ While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
 engine, beside the count. In the dock the pill opens the chat's Agents list
-(the Agents pane, or its phone sheet; see placement.md's One Agents list
-amendment), where each subagent shows its own model and elapsed time and opens
+(the Agents pane or its phone sheet, described in the chat-scoped
+Agents amendment in placement.md), where each subagent shows its own model and elapsed time and opens
 in the same dock. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current

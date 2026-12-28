@@ -1490,7 +1490,7 @@ The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
-the chat's engine and folder, its running background tasks, inventory,
+the chat's engine and folder, its agents, inventory,
 setup, usage and work, in one scroll. The chat's state and pending messages
 stay in the chat list and the message box, and its copy actions in the
 three-dot menu. With the **Station tools in chats** preview on, Setup
