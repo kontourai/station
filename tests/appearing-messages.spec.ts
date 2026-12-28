@@ -141,7 +141,10 @@ const SETTINGS: Record<string, Case> = {
     return {
       control: row(start),
       action: () => start.click(),
-      message: page.getByText(/^The microphone could not start/),
+      // A computer without a microphone says so; both stand at the same place.
+      message: page.getByText(
+        /^(The microphone could not start|No microphone was found)/,
+      ),
     };
   },
   'the save bar': async (page) => {
