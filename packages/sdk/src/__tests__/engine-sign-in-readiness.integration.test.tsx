@@ -308,13 +308,13 @@ test.each([
       { wrapper: Wrapper },
     );
     try {
-      await waitFor(() => expect(seen.at(-1)).toBe('ready'));
+      await waitFor(() => expect(seen[seen.length - 1]).toBe('ready'));
       state.signedIn = false;
       act(() => hook.result.current.change());
       await waitFor(() => expect(seen).toContain('checking'), {
         timeout: 5_000,
       });
-      await waitFor(() => expect(seen.at(-1)).toBe('refused'));
+      await waitFor(() => expect(seen[seen.length - 1]).toBe('refused'));
       const after = seen.slice(seen.indexOf('checking'));
       expect(after).not.toContain('ready');
       // Another engine's Agent keeps what it was.

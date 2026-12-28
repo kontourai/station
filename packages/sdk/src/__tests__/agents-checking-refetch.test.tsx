@@ -18,8 +18,10 @@ it('looks again while an engine is being asked, and stops with the answer', asyn
     { slug: 'claude', name: 'Claude Code', readiness: 'checking' },
     { slug: 'claude', name: 'Claude Code', readiness: 'no-answer' },
   ];
-  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
-    const row = rows[Math.min(fetch.mock.calls.length, rows.length) - 1];
+  let answered = 0;
+  const fetch = vi.fn(async (): Promise<Response> => {
+    const row = rows[Math.min(answered, rows.length - 1)];
+    answered += 1;
     return new Response(JSON.stringify({ success: true, data: [row] }), {
       headers: { 'content-type': 'application/json' },
     });
