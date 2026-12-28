@@ -23,9 +23,11 @@ export function CustomizeDetailTitle({
       <span className="customize-detail-title__tile" aria-hidden="true">
         {icon}
       </span>
-      {name}
-      {status}
-      {tag}
+      <span className="customize-detail-title__text">
+        {name}
+        {status}
+        {tag}
+      </span>
     </span>
   );
 }
