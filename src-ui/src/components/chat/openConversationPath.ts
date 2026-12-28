@@ -8,7 +8,10 @@ import type { PaneRelationsValue } from '../../contexts/PaneRelationsContext';
 import type { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { openFilePreviewInRegion } from '../../contexts/useOpenInRegion';
-import { conversationOpener } from '../../regions/pane-opener';
+import {
+  conversationOpener,
+  conversationSelectionKey,
+} from '../../regions/pane-opener';
 import type { PaneOpener } from '../../regions/pane-relations';
 import type { MarkdownLinkContextValue } from './MarkdownLinkContext';
 
@@ -57,13 +60,14 @@ function isRegionRefusal(reason: string): boolean {
 /** Capture the reader and the exact file before the unsaved-work guard can yield. */
 export function chatFileReturn(
   remember: ReturnType<typeof useRememberChatFileOrigin>,
-  { projectId, projectSlug }: MarkdownLinkContextValue,
+  link: MarkdownLinkContextValue,
   { stationId }: PaneRelationsValue,
   trigger: HTMLElement,
   path: string,
   thread?: string,
   refuse?: (reason: string) => void,
 ) {
+  const { projectId, projectSlug } = link;
   if (!remember || !projectId || !projectSlug || !stationId) return undefined;
   return (surfaceId: string) =>
     remember({
@@ -74,6 +78,11 @@ export function chatFileReturn(
       path,
       thread,
       trigger,
+      selection: conversationSelectionKey({
+        conversationId: link.conversationId,
+        threadId: link.threadId,
+        projectSlug,
+      }),
       refuse,
     });
 }

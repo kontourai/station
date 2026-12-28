@@ -15,6 +15,7 @@ interface FileOrigin {
   path: string;
   thread?: string;
   trigger: HTMLElement;
+  selection?: string | null;
   /** A link reports an unreadable file at the chip. Changed files keep the deletion diff. */
   refuse?: (reason: string) => void;
 }
@@ -45,7 +46,13 @@ export function ChatFileOriginProvider({
   useLayoutEffect(() => {
     if (!origin || showing) return;
     remember(null);
-    if (origin.stationId === stationId && origin.trigger.isConnected)
+    // A deliberate tab switch already has a focus target. Only recover
+    // focus when removing the preview left the reader without one.
+    if (
+      origin.stationId === stationId &&
+      origin.trigger.isConnected &&
+      document.activeElement === document.body
+    )
       origin.trigger.focus({ preventScroll: true });
   }, [origin, showing, stationId]);
   return (

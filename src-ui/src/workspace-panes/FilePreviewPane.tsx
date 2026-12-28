@@ -1167,6 +1167,7 @@ function FilePreviewBreadcrumb({
 
 /** A data-only, project-bound source/text renderer. Host chrome owns close and tabs. */
 export function FilePreviewPane({
+  onKeepOpen,
   projectSlug,
   stateKey,
   state,
@@ -1174,6 +1175,7 @@ export function FilePreviewPane({
   projectSlug: string;
   stateKey: string;
   state: WorkspaceFilePreviewPaneState;
+  onKeepOpen?: () => void;
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
   const [completedRefresh, setCompletedRefresh] =
@@ -1443,6 +1445,16 @@ export function FilePreviewPane({
         presentation={compactHead ? 'sheet' : 'menu'}
         sheetTitle={state.path.split('/').at(-1)}
         actions={[
+          ...(onKeepOpen
+            ? [
+                {
+                  key: 'keep-open',
+                  heading: 'Preview',
+                  label: 'Keep open',
+                  onSelect: onKeepOpen,
+                },
+              ]
+            : []),
           ...(compactHead
             ? [{ key: 'copy-path', label: 'Copy path', onSelect: copyPath }]
             : []),

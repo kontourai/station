@@ -17,12 +17,14 @@ import {MarkdownLinkContext} from './src-ui/src/components/chat/MarkdownLinkCont
 import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
 import {KeyboardShortcutsProvider} from './src-ui/src/contexts/KeyboardShortcutsContext';
 import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
-import {PaneRelationsProvider} from './src-ui/src/contexts/PaneRelationsContext';
+import {PaneRelationsProvider,usePublishOpenerSelection} from './src-ui/src/contexts/PaneRelationsContext';
 import {RegionModelProvider} from './src-ui/src/contexts/RegionModelContext';
 const authority = {status:'verified', namespace:'test', observation:{environmentId:'station-a',principal:{kind:'human',id:'owner'},grant:{kind:'operator'}}};
 const client = new QueryClient();
 window.dock = 'camp';
 function Chat() {
+  usePublishOpenerSelection('chat-workspace','thread:trail');
+  const [ambient,setAmbient]=React.useState(false);
   const [dock,setDock]=React.useState('camp');
   const link = {projectSlug:'camp',projectId:'camp-id',projectRoots:['/work/camp'],dockProjectSlug:dock,
     conversationId:'repair',threadId:'trail',openerLabel:'Repair plan',openPathInMain:null};
@@ -33,15 +35,17 @@ function Chat() {
         <div style={{padding:'1rem'}}><h2>Repair plan for the junctions</h2>
           <button onClick={()=>{window.dock='orchard';setDock('orchard')}}>Orchard dock</button>
           <button onClick={()=>{window.dock=null;setDock(null)}}>Clear dock</button>
+          <button onClick={()=>setAmbient(true)}>Show dock</button>
           <p>Map handout for the north path</p>
           <MarkdownLinkContext.Provider value={link}>
             <p className="message">The <ChatMarkdownAnchor href="/work/camp/trail-notes.md">trail notes</ChatMarkdownAnchor> are ready.</p>
             <p className="message">See the <ChatMarkdownAnchor href="trail-notes.md">relative link</ChatMarkdownAnchor>.</p>
+            <p className="message"><ChatMarkdownAnchor href="junction.md">junction</ChatMarkdownAnchor></p>
             <p className="message"><ChatMarkdownAnchor href="gone.md">old map</ChatMarkdownAnchor></p>
           </MarkdownLinkContext.Provider>
         </div>
       </div></main>
-      <RegionShells chatFilesOnly />
+      <RegionShells chatFilesOnly={!ambient} />
     </div>
   </div>;
 }
@@ -66,7 +70,7 @@ const data: Plugin = {
       'workspace-file-preview': `
        export function useProjectWorkspaceFilePreviewQuery(slug,{path}) {
          return {data:path==='gone.md'?{status:'missing',path}:
-          {status:'ready',path,renderKind:'markdown',content:slug==='camp' && path==='trail-notes.md'?'Follow the blue signs to North Pier.':'Wrong Project',lineCount:1}};
+          {status:'ready',path,renderKind:'markdown',content:slug==='camp' && path==='junction.md'?'West gate':slug==='camp' && path==='trail-notes.md'?'Follow the blue signs to North Pier.':'Wrong Project',lineCount:1}};
        }
        export const useProjectWorkspaceFileChangesQuery=()=>({data:{state:'unchanged'}});
      `,
@@ -165,11 +169,24 @@ test.each([
             ),
           )
           .toBe(true);
-        if (phone)
+        const up = page.getByRole('button', { name: 'Up to Repair plan' });
+        if (phone) {
+          expect(await up.count()).toBe(0);
+          expect(await page.locator('.related-pane-strip').count()).toBe(0);
+          const more = page.getByRole('button', { name: 'More file actions' });
+          await more.click();
+          await page.getByText('Preview', { exact: true }).waitFor();
+          const keep = page.getByText('Keep open', { exact: true });
+          await keep.waitFor();
+          if (first === 'camp') {
+            await keep.click();
+            await keep.waitFor({ state: 'hidden' });
+          } else await page.keyboard.press('Escape');
           await page
             .getByRole('button', { name: 'Back to Repair plan' })
             .click();
-        else {
+        } else {
+          expect(await up.isVisible()).toBe(true);
           const linkBox = await chip.boundingBox();
           const fileBox = await text.boundingBox();
           expect(fileBox!.x).toBeGreaterThan(linkBox!.x + linkBox!.width);
@@ -186,6 +203,26 @@ test.each([
       await expect
         .poll(() => oldMap.evaluate((el) => document.activeElement === el))
         .toBe(true);
+      if (!phone && first === 'camp') {
+        await page
+          .getByRole('button', { name: 'Dismiss', exact: true })
+          .click();
+        await page.getByRole('button', { name: 'Show dock' }).click();
+        await page.getByRole('link', { name: 'trail notes' }).click();
+        const keep = page.getByRole('button', { name: 'Keep open' });
+        await keep.click();
+        await keep.waitFor({ state: 'hidden' });
+        await page.getByRole('link', { name: 'junction' }).click();
+        await page.getByText('West gate', { exact: true }).waitFor();
+        const tab = page.getByRole('tab', { name: 'trail-notes.md' });
+        await tab.click();
+        await page
+          .getByText('Follow the blue signs to North Pier.', { exact: true })
+          .waitFor();
+        expect(await tab.evaluate((el) => document.activeElement === el)).toBe(
+          true,
+        );
+      }
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
