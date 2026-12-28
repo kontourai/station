@@ -912,11 +912,12 @@ its own. A field and the terminal keep the key, and **Files** handles it itself.
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
 Only a finger or pen can hold (500ms, cancelled by 8px of movement or a scroll).
-Until that finger lifts it can do nothing else, wherever it lands: what the hold
-opened can move the page, and the platform hit-tests its own long press and the
-click of the lift afresh, so either could act on another item. The hook takes
-both at the document. The guard ends with that click, with the next press or
-key, or 700ms after the lift, so a deliberate tap on the menu acts. A press
+Opening the menu can move another item under the finger. The hook catches the
+platform's long press and the click from the lift at the document. It also
+blocks the first compatibility `mousedown` after that pointer lifts so the
+backdrop cannot take focus and dismiss the menu. The guard ends on the click,
+the next `pointerdown` or key press, or 700ms after the lift. A deliberate tap
+or mouse press on the menu therefore works immediately. A press
 inside what the item opened never starts a hold on the item, and a right-click
 there is that surface's own. The platform's long-press `contextmenu` for the
 same hold reopens the menu, which Chromium's long-press can close by moving
