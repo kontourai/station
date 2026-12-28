@@ -328,7 +328,13 @@ export type HapticFeedbackKind =
 export type NativeCommandResult<T> =
   | { status: 'ok'; value: T }
   | { status: 'unsupported'; command: NativeCommandName; reason: string }
-  | { status: 'error'; command: NativeCommandName; message: string };
+  | {
+      status: 'error';
+      command: NativeCommandName;
+      message: string;
+      /** The host's machine-readable refusal, when it supplied one. */
+      code?: string;
+    };
 
 /** Lifecycle phase reported for the desktop-selected Station sidecar or service. */
 export type BundledServerPhase =

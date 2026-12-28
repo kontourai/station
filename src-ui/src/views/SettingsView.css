@@ -967,6 +967,16 @@
     display: flex;
     align-self: center;
   }
+  .settings__section .account-sharing .page-row:has([role="switch"]) {
+    .page-row__description,
+    .page-row__aside {
+      grid-column: 1 / -1;
+    }
+    .page-row__aside {
+      grid-row: 3;
+      justify-content: space-between;
+    }
+  }
   /* A write's outcome chip goes on its own line under the description: the
      switch stays where it was and the description keeps its width. */
   .settings__section
@@ -1413,6 +1423,20 @@
 }
 
 /* #4305: Project sharing with local accounts. */
+/* Keep the live region mounted. A long notice can grow below the actions. */
+.account-sharing__notice:not(:has([data-tone])) {
+  position: absolute;
+}
+.account-sharing__notice.attached-notice--line > .attached-notice__strip {
+  position: relative;
+  flex-wrap: wrap;
+}
+.account-sharing__notice .attached-notice__text {
+  flex: 1 1 12.5em;
+}
+.account-sharing__notice .button {
+  margin-inline-start: auto;
+}
 .account-sharing__origins {
   display: grid;
   gap: var(--k-space-1);
@@ -1452,6 +1476,7 @@
 }
 .account-sharing__origin-value {
   display: block;
+  text-wrap: balance;
   overflow-wrap: anywhere;
   font-family: var(--k-font-mono);
 }

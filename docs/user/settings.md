@@ -202,13 +202,19 @@ search Settings for **password** and open **Accounts and sign-in**.
 2. Turn on **Project sharing with local accounts** and choose an HTTPS address
    your guests can reach. Skip addresses marked **Only people on this computer**
    when inviting someone on another device.
-3. Select **Review change**, then **Open review**. Confirm the restart on
-   the separate page. Wait for **On**. If saving stays unconfirmed, select
-   **Check again** to check whether Station saved the change.
+3. Select **Review change**. In the app, confirm the restart in the system
+   dialog that opens. In a browser, select **Open review** and confirm on the
+   separate page. Wait for **On**. If you see **Still checking**, leave Settings
+   open. It checks automatically without sending the change again.
 4. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
    published work, including future publications.
+
+If Station stops responding, Settings keeps your choice and checks for a
+connection. When the notice clears, select **Review change** to try again.
+If you closed the app during review, check the setting when you return. A
+restored choice marked **Unsaved** needs a new review.
 
 If the deployment controls sign-in, open **Configuration** to see which settings
 the operator manages on the server.

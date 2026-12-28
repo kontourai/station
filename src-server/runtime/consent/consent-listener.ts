@@ -298,7 +298,7 @@ function reviewPage(
 <h1>${escapeHtml(description.title)}</h1>
 ${comparison}${warnings}
 ${description.title !== description.summary ? `<p>${escapeHtml(description.summary)}</p>` : ''}
-<ul>${items}</ul>
+${items ? `<ul>${items}</ul>` : ''}
 <form method="post" action="./${encodeURIComponent(transaction.id)}/decide${partition ? `?scope=${encodeURIComponent(partition)}` : ''}" ${passkey ? `novalidate data-success="${escapeHtml(transaction.target.kind === 'outside-agent-approval' ? 'Approval recorded. Access activates only when the requesting client completes sign-in.' : 'Applied. Return to Station.')}" data-options="${escapeHtml(JSON.stringify(passkey.options))}"` : ''}>
 <input type="hidden" name="nonce" value="${escapeHtml(nonce)}">
 ${numberField}${details}${warning}

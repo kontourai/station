@@ -106,19 +106,26 @@ on in **Settings → Advanced → System → Project sharing with local accounts
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
 (`project-sharing-setting`), also available in **Settings → Advanced →
-Feature previews**. Select a sign-in address and choose **Review change**,
-then **Open review** to confirm the restart separately. While the preview is off
+Feature previews**. Select a sign-in address and choose **Review change**.
+The native app opens the system dialog. In a browser, choose **Open review**
+to confirm the restart on the separate page. While the preview is off
 the route refuses with `feature_preview_disabled`, but a saved choice stays in
 force, so turning the preview off never signs invited people out.
 
 - **Who and confirmation.** The operator can request a change with an operator
   credential or a home-possession Device. A paired Device with `access:manage`
   alone or a Project administrator cannot request one. App-origin scripts
-  with the host browser session can request a review but cannot decide it. Open the
+  with the host browser session can request a review but cannot decide it. In a browser, open the
   separate confirmation page and approve the displayed choice. On the same
   machine, the browser's transaction-bound consent session permits that review;
   the page's one-use nonce and origin keep app-origin scripts from deciding it.
   The listener and browser must be able to use the consent session on its host.
+  In the native app, the confirmation action instead opens the existing OS
+  consent dialog over the authenticated Station connection. It does not require
+  exposing the separate consent port to the phone. Browser review over Tailscale
+  still requires a separate HTTPS consent mapping, selected through the
+  dynamic publication preview or legacy `STATION_TRUSTED_CONSENT_ORIGIN`; see
+  [reaching the consent origin](deployment.md#reaching-the-consent-origin-over-https).
   This is not a passkey or proof that a person is present: a local script with
   the operator credential can automate the review and decision. A device-bound
   operator passkey session is not accepted by this setting yet.
@@ -132,14 +139,45 @@ force, so turning the preview off never signs invited people out.
   `ALLOWED_ORIGINS` entry. For any other proxy address, add it to
   `ALLOWED_ORIGINS` and open Settings through that UI ingress. This is
   configuration and ingress evidence, not proof another device can reach it.
-  The localhost choice works only on this computer.
+  The localhost choice works only on this computer. When it is the only
+  address offered, Settings selects none and says so: a reachable address
+  comes only from Tailscale Serve (**Reachable from Connect a device**) or an
+  HTTPS entry of `ALLOWED_ORIGINS`.
 - **Applying.** Confirmation stages the change in
   `<STATION_HOME>/config/account-sharing.json` and asks the
   [process supervisor](../design/process-supervisor.md) to hand off to a new
   generation. A staged choice is not eligible for boot until the handoff
-  starts draining. Open requests drain and clients reconnect. A Station started
+  starts draining. Open requests drain and clients reconnect. Running agent
+  turns stop, as in any restart, and the review says so. A Station started
   without the supervisor (`STATION_DIRECT_LAUNCH=1`, `--watch`, the desktop
-  sidecar) refuses the change instead of applying half of it.
+  sidecar) refuses the change instead of applying half of it. On such a
+  Station Settings keeps the switch off and locked and says why on the row.
+  In a browser it names the two starts that go through the supervisor,
+  `station start` and `station service run`. The desktop app's built-in
+  server is such a sidecar, and the app ships no `station` command and does
+  not install the service itself yet, so inside the app the row says that it
+  is not possible in the app yet and that a Station installed as a service
+  can do it.
+  When the active choice matches an armed pending change, Settings shows
+  **Saving**. If the new process has yet to commit it after 30 seconds, the
+  row says **Still checking** and refreshes every 15 seconds while visible.
+  If a review fails before anything can be decided, Settings says why and keeps
+  the draft. If Station stops responding, Settings checks automatically and
+  clears the connection notice when it can read the setting again. An app
+  connected at a different hostname from the configured approval origin is
+  told which address to use.
+  If a reply is lost or a restart takes time, Settings checks the active
+  choice and the last recorded outcome. After a minute it restores the draft
+  and continues checking every 15 seconds while the page is visible. These
+  checks never submit a change. Starting another review first checks whether
+  the change already took effect or a restart is still pending.
+  An unused confirmation expires at its deadline. If the review was opened,
+  Settings keeps checking because a decision may already be on its way.
+  If the app closes during review, the device can restore the proposed
+  setting for the same operator and Station until the request expires.
+  Settings checks the current choice and offered addresses before showing
+  the draft. **Review change** requests a new dialog. The app never saves a
+  decision or the review secret with the draft.
 - **Rollback.** The new generation marks the change as attempted before it uses
   it, and commits it only after it starts. If the change fails to load (for
   example, an account store whose authority secret is missing), Station starts
@@ -147,8 +185,10 @@ force, so turning the preview off never signs invited people out.
   the next start discards the change and uses the previous one. A refused or
   unanswered restart attempts to withdraw the unarmed change. If withdrawal
   cannot be confirmed, the pending state remains visible; an unarmed choice is
-  never adopted. A published arm whose directory sync fails has an uncertain
-  durability outcome, so check the setting after restart.
+  never adopted. Settings checks every 15 seconds while a change is waiting
+  to start. If it never starts, select the change and choose **Review change**
+  again. If Station cannot confirm that it saved the change, Settings
+  checks the outcome after restart.
 - **File custody.** On POSIX, the `config` directory and the setting file must
   be owned by the current user and private; symlinks, hard-linked files and
   special files are refused. Existing nonprivate directories need operator
