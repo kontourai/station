@@ -173,3 +173,54 @@ for (const width of [320, 390, 1440])
       await browser.close();
     }
   });
+
+for (const width of [390, 1440])
+  test(`at ${width}px the last row of a dialog has room for its answer`, async () => {
+    const { page, browser, errors } = await scrollBrowserFixture(
+      `
+      import {useState} from 'react';
+      import {createRoot} from 'react-dom/client';
+      import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+      import {AppViewPickerSurface} from './src-ui/src/components/app-views/AppViewPickerSurface';
+      import {AppViewRow} from './src-ui/src/components/app-views/AppViewRow';
+      function Picker() {
+        const [notice, setNotice] = useState(null);
+        return <AppViewPickerSurface title="Add Notes to a project" closeLabel="Close" onClose={() => {}}>
+          <AppViewRow name="Dispatch" state="Add" notice={notice}
+            onClick={() => setNotice({tone: 'warning', text: 'Not added: This setting is managed by your organization.'})} />
+        </AppViewPickerSurface>;
+      }
+      window.show = () => createRoot(document.getElementById('root')).render(
+        <QueryClientProvider client={new QueryClient()}><Picker /></QueryClientProvider>);`,
+      [],
+      {
+        viewport: { width, height: 700 },
+        hasTouch: width < 1000,
+        reducedMotion: 'reduce',
+      },
+    );
+    try {
+      for (const sheet of ['index.css', 'components/control-surfaces.css'])
+        await page.addStyleTag({
+          content: resolveCssImports(resolve('src-ui/src', sheet)),
+        });
+      await page.evaluate(() => (window as unknown as { show(): void }).show());
+      const add = page.getByRole('button', { name: 'Add' });
+      await add.waitFor();
+      // The dialog finds its place a moment after it opens.
+      await page.waitForTimeout(400);
+      const before = await add.boundingBox();
+      await add.click();
+      await page.getByText('Not added:').waitFor();
+      expect(await add.boundingBox()).toEqual(before);
+      // Nothing of it is cut off, and the dialog doesn't start to scroll.
+      expect(
+        await page
+          .locator('.station-dialog__body')
+          .evaluate((body) => body.scrollHeight - body.clientHeight),
+      ).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  });

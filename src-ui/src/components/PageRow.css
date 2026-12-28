@@ -63,6 +63,11 @@
   );
   inset-block-start: calc(100% - var(--page-row-end, var(--k-space-4)));
 }
+/* A dialog ends right after its last row and would cut the notice off. The
+   dialog's own padding and this hold two lines. */
+.station-dialog__body > :is(.page-row--notice, .page-row--outcome):last-child {
+  margin-block-end: var(--k-space-3);
+}
 /* It fills the gap; a shadow would only dim the next row's title. Two lines of
    text, which wider letters or a longer message need on a phone, fit it too. */
 :is(.page-row--notice, .page-row--outcome)
