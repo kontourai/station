@@ -38,7 +38,9 @@ import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
+import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { useNavigation } from '../contexts/NavigationContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { langFromFilePath } from '../highlight/langFromFilePath';
 import {
   isPreviewSyntaxRole,
@@ -1225,6 +1227,42 @@ export function FilePreviewPane({
   // Changes view reads the same cached query. A file that is gone may have
   // been deleted since the last commit, which still has what it held.
   const missing = query.data?.status === 'missing';
+  const region = useRegionModelOptional();
+  const origin = useChatFileOrigin();
+  const chip = origin?.surfaceId === stateKey ? origin : null;
+  const closePreview = region?.toggleSurface;
+  useLayoutEffect(() => {
+    if (chip) performanceSurfaceRef.current?.focus({ preventScroll: true });
+  }, [chip]);
+  // An initial read failure belongs beside the link. Keep the pane and its
+  // recovery actions if a later refresh fails after a successful read.
+  const settledChip = useRef<typeof chip>(null);
+  const failure = missing
+    ? 'This file is no longer in the Project.'
+    : query.isError || query.data?.status === 'unreadable'
+      ? 'Station could not read this file.'
+      : null;
+  useEffect(() => {
+    if (
+      !chip?.refuse ||
+      settledChip.current === chip ||
+      !closePreview ||
+      query.isFetching ||
+      query.isLoading
+    )
+      return;
+    settledChip.current = chip;
+    if (!failure) return;
+    chip.refuse(failure);
+    closePreview(stateKey);
+  }, [
+    chip,
+    closePreview,
+    failure,
+    query.isFetching,
+    query.isLoading,
+    stateKey,
+  ]);
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
@@ -1469,6 +1507,17 @@ export function FilePreviewPane({
       className="workspace-file-preview"
       onKeyDown={(event: ReactKeyboardEvent) => {
         if (
+          event.key === 'Escape' &&
+          !event.defaultPrevented &&
+          chip &&
+          closePreview
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          closePreview(stateKey);
+          return;
+        }
+        if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&
           // Shift+⌘G is the browser's "find previous"; leave it alone.
@@ -1525,6 +1574,7 @@ export function FilePreviewPane({
       )}
       <div
         ref={performanceSurfaceRef}
+        tabIndex={chip ? -1 : undefined}
         data-station-performance-surface="workspace-file-preview"
         data-station-project-slug={state.projectSlug}
         data-station-file-path={state.path}

@@ -1,4 +1,5 @@
 import type { WorkspaceFilePreviewLineRange } from '@kontourai/station-contracts/workspace-file-preview';
+import type { useRememberChatFileOrigin } from '../../contexts/ChatFileOrigin';
 import {
   describeRelatedOpenRefusal,
   openRelatedFilePreview,
@@ -13,14 +14,7 @@ import type { MarkdownLinkContextValue } from './MarkdownLinkContext';
 
 type RegionModel = ReturnType<typeof useRegionModelOptional>;
 
-/**
- * A dock pane binds the DOCK's project, so a conversation about another
- * project cannot have its files placed there: the region would refuse the
- * occurrence, and rebinding it to the dock's project would name a file in a
- * checkout the conversation never mentioned. A bottom-only fold (a phone) is
- * NOT a reason: the model opens the pane over Chat there (the phone layer),
- * and Back returns to the conversation.
- */
+/** Unrelated panes inherit the dock's binding. A related file can carry its own. */
 export function dockHoldsConversation(
   model: RegionModel,
   link: MarkdownLinkContextValue,
@@ -60,6 +54,30 @@ function isRegionRefusal(reason: string): boolean {
   );
 }
 
+/** Capture the reader and the exact file before the unsaved-work guard can yield. */
+export function chatFileReturn(
+  remember: ReturnType<typeof useRememberChatFileOrigin>,
+  { projectId, projectSlug }: MarkdownLinkContextValue,
+  { stationId }: PaneRelationsValue,
+  trigger: HTMLElement,
+  path: string,
+  thread?: string,
+  refuse?: (reason: string) => void,
+) {
+  if (!remember || !projectId || !projectSlug || !stationId) return undefined;
+  return (surfaceId: string) =>
+    remember({
+      stationId,
+      surfaceId,
+      projectId,
+      projectSlug,
+      path,
+      thread,
+      trigger,
+      refuse,
+    });
+}
+
 /**
  * Open one file of a conversation: beside it in the dock where the dock may
  * hold it, else in the project layout that owns Chat. That layout reads the
@@ -75,6 +93,9 @@ export function openConversationPath({
   path,
   lineRange,
   thread,
+  onOpened,
+  refuse = (text) =>
+    toastStore.show(text, undefined, 5000, undefined, undefined, 'warning'),
 }: {
   link: MarkdownLinkContextValue;
   model: RegionModel;
@@ -85,11 +106,19 @@ export function openConversationPath({
   path: string;
   lineRange?: WorkspaceFilePreviewLineRange;
   thread?: string;
+  onOpened?: (surfaceId: string) => void;
+  refuse?: (text: string) => void;
 }) {
   const openInLayout = () => {
-    if (!thread) link.openPathInMain?.(path, lineRange);
+    if (!thread && link.openPathInMain) link.openPathInMain(path, lineRange);
+    else refuse('This chat has no file preview here.');
   };
-  if (!dockHoldsConversation(model, link)) {
+  if (link.remote) {
+    refuse('This file is on another computer.');
+    return;
+  }
+  const canBindFile = opener && onOpened && link.projectId && link.projectSlug;
+  if (!model || (!canBindFile && !dockHoldsConversation(model, link))) {
     openInLayout();
     return;
   }
@@ -101,7 +130,9 @@ export function openConversationPath({
     ...(thread ? { thread } : {}),
   };
   if (!opener) {
-    if (!openFilePreviewInRegion(model, request).ok) openInLayout();
+    const result = openFilePreviewInRegion(model, request);
+    if (!result.ok) openInLayout();
+    else if (onOpened) onOpened(result.surfaceId);
     return;
   }
   // Related to the conversation: one reusable preview per session, which
@@ -113,19 +144,19 @@ export function openConversationPath({
     relations,
     opener,
     request,
-  ).then((outcome) => {
-    if (outcome.ok || outcome.reason === 'guard-cancelled') return;
-    if (isRegionRefusal(outcome.reason)) {
-      openInLayout();
-      return;
-    }
-    toastStore.show(
-      describeRelatedOpenRefusal(outcome.reason),
-      undefined,
-      5000,
-      undefined,
-      undefined,
-      'warning',
-    );
-  });
+  ).then(
+    (outcome) => {
+      if (outcome.ok) {
+        if (onOpened) onOpened(outcome.surfaceId);
+        return;
+      }
+      if (outcome.reason === 'guard-cancelled') return;
+      if (isRegionRefusal(outcome.reason)) {
+        openInLayout();
+        return;
+      }
+      refuse(describeRelatedOpenRefusal(outcome.reason));
+    },
+    () => refuse('Station could not open this file. Try again.'),
+  );
 }

@@ -1,11 +1,13 @@
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { useContext, useRef } from 'react';
+import { useRememberChatFileOrigin } from '../../contexts/ChatFileOrigin';
 import { usePaneRelations } from '../../contexts/PaneRelationsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { UnsavedGuardOwnerContext } from '../../contexts/UnsavedGuardOwnerContext';
 import type { ChatSession, FileAttachment } from '../../types';
 import type { MarkdownLinkContextValue } from '../chat/MarkdownLinkContext';
 import {
+  chatFileReturn,
   dockHoldsConversation,
   linkOpener,
   openConversationPath,
@@ -87,7 +89,8 @@ function collectAttachedContext(session: ChatSession): FileAttachment[] {
  */
 function useChangedFileOpener(
   link: MarkdownLinkContextValue,
-): ((path: string) => void) | null {
+): ((path: string, trigger: HTMLElement) => void) | null {
+  const remember = useRememberChatFileOrigin();
   const model = useRegionModelOptional();
   const relations = usePaneRelations();
   const owner = useContext(UnsavedGuardOwnerContext);
@@ -98,19 +101,31 @@ function useChangedFileOpener(
     link.projectRoots?.[0],
   );
   const thread = outsideCheckout ? (link.threadId ?? undefined) : undefined;
-  if (outsideCheckout && !thread) return null;
+  if (link.remote || (outsideCheckout && !thread)) return null;
+  const opener = linkOpener(link, owner);
+  const { projectId, projectSlug } = link;
+  const { stationId } = relations;
   if (
+    !(remember && stationId && opener && projectId && projectSlug && model) &&
     !dockHoldsConversation(model, link) &&
     (outsideCheckout || !link.openPathInMain)
   )
     return null;
-  return (path) =>
+  return (path, trigger) =>
     openConversationPath({
       link,
       model,
       latestModel: () => modelRef.current,
       relations,
-      opener: linkOpener(link, owner),
+      opener,
+      onOpened: chatFileReturn(
+        remember,
+        link,
+        relations,
+        trigger,
+        path,
+        thread,
+      ),
       path,
       thread,
     });
@@ -146,9 +161,12 @@ export function ActiveWorkContextFrame({
           gitStatus={gitStatus}
           onOpenFile={
             openFile &&
-            ((path) => {
+            ((path, trigger) => {
               if (isMobile) onClose();
-              openFile(path);
+              openFile(
+                path,
+                isMobile ? (returnFocusTarget ?? trigger) : trigger,
+              );
             })
           }
         />
@@ -192,7 +210,7 @@ function FilesPanel({
   onOpenFile,
 }: {
   gitStatus: GitStatusResult | null | undefined;
-  onOpenFile: ((path: string) => void) | null;
+  onOpenFile: ((path: string, trigger: HTMLElement) => void) | null;
 }) {
   // A folder with no Git repository is a fact about the project, not a failure
   // to read: one line, and nothing to retry.
@@ -233,7 +251,8 @@ function FilesPanel({
     <ul className="active-work-frame__files">
       {gitStatus.changes.map((change) => {
         const entry = changedFileEntry(change);
-        const canNavigate = onOpenFile !== null && entry.editorPath !== null;
+        const { editorPath } = entry;
+        const canNavigate = onOpenFile !== null && editorPath !== null;
         return (
           <li key={change}>
             <button
@@ -245,8 +264,8 @@ function FilesPanel({
                   ? `Open ${entry.displayPath}`
                   : `Changed file ${entry.displayPath}`
               }
-              onClick={() => {
-                if (entry.editorPath) onOpenFile?.(entry.editorPath);
+              onClick={(event) => {
+                if (canNavigate) onOpenFile(editorPath, event.currentTarget);
               }}
               title={
                 !onOpenFile
