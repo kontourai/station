@@ -959,6 +959,43 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     },
   );
 
+  it('changes nothing while a service with another data folder runs from the installation', () => {
+    const f = serviceInstalled();
+    rmSync(join(f.home, 'service'), { recursive: true });
+    const lock = join(f.installRoot, 'runtime', 'service-state.lock');
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+    const upgraded = install(f, next);
+    expect(upgraded.status).toBe(1);
+    expect(upgraded.stderr).toContain(
+      `with another data folder than ${real(f.home)}`,
+    );
+    expect(upgraded.stderr).toContain(
+      'choose Check for server updates in Settings > Advanced > System',
+    );
+    const removed = core(f, {}, ['uninstall']);
+    expect(removed.status).toBe(1);
+    expect(removed.stderr).toContain('--base=<its data folder>');
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Damaged, as after a crash: not the same as nobody running.
+    for (const text of ['', '{"pid":', '{"pid":0}']) {
+      writeFileSync(lock, text);
+      for (const stopped of [install(f, next), core(f, {}, ['uninstall'])]) {
+        expect(stopped.status).toBe(1);
+        expect(stopped.stderr).toContain(`${real(lock)} can't be read`);
+        expect(stopped.stderr).toContain('delete that file and try again');
+      }
+    }
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Left by a computer that was switched off: that id is somebody else's now.
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(install(f, next).status).toBe(0);
+    expect(versionDirs(f)).toContain('0.7.0-nightly.13');
+  });
+
   it('leaves an update alone that a launcher is still finishing, but not one whose process id was reused', () => {
     const f = serviceInstalled();
     const runtime = join(f.installRoot, 'runtime');
