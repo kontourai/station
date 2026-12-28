@@ -681,8 +681,8 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   `{ registered, registrationId }` for the caller's own device, with no token
   or key, and 503 when a registration file is unreadable; it is not gated on
   the gateway URL. The phone's refresh uses it to notice a registration the
-  Station dropped (a gateway "unregistered" answer clears it, and a device
-  paired again is a new device with none).
+  Station dropped. An "unregistered" answer clears the last matching
+  token's registration. Pairing again creates a new device with none.
   Revoking or replacing a device drops its registration, and a registration
   whose device is no longer active is never listed. Hosted-tenant mode
   disables these routes, as it does Web Push; an invalid gateway URL, or a
@@ -898,9 +898,9 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   publisher's single unref'd timer with backoff (5 s, ×3, at most 5 min,
   8 timed attempts; after that only a new event retries). A live card is
   re-sent 30 minutes before its two-hour expiry, and the publisher flushes
-  once shortly after boot. A 410 clears that registration (unless the phone
-  re-registered with a new token meanwhile); a registration pinned to a push
-  key this Station no longer holds is dropped. Requests never follow
+  once shortly after boot. An FCM 410 clears that registration unless the
+  phone has since changed its token. The publisher drops a registration
+  pinned to a push key this Station no longer holds. Requests never follow
   redirects. The listener never throws, and the runtime stops the publisher
   (and its timer) on shutdown. Implementation:
   `src-server/services/notifications/` (`agent-activity-card.ts`,
@@ -937,11 +937,11 @@ status).
   are free to mint. The phone never reports a per-activity token, so nothing
   on the phone uses a credential in the background. Registration makes no
   network call.
-- **Registration.** The same route, with
-  `{ token, packageName, platform: 'ios', apnsEnvironment }`: the token is
-  the ActivityKit push-to-start token (hex, 32 to 100 bytes, stored
-  lowercase), `packageName` one of `NATIVE_PUSH_IOS_BUNDLES`, and
-  `apnsEnvironment` `production` or `sandbox`. The answer is unchanged. iOS
+- **Registration.** The same route takes `platform: 'ios'`, a `packageName`
+  from `NATIVE_PUSH_IOS_BUNDLES`, and `apnsEnvironment` set to `production`
+  or `sandbox`. Send the ActivityKit push-to-start `token`, the ordinary
+  `alertToken`, or both. Each is 32 to 100 bytes of hex, stored in
+  lowercase. The answer is unchanged. iOS
   records live in their own sidecar, `security/native-push-ios-registrations.json`
   (0600, schemaVersion 1), with the started `activity` (`startedAt`, a random
   `runId`, `channelId`, `channelAuth`) and `channelDeletes` (ended
@@ -994,8 +994,9 @@ status).
   interval, backoff, alert bookkeeping and per-principal read are the
   Android publisher's. Answers: 200 sent (a fresh `channelAuth` in it, after
   the gateway rotated its secret, is stored); 410 `{ result: 'unregistered' }`
-  clears the registration (at a start the gateway has already deleted the
-  channel it made); 410 `{ result: 'channel-gone' }` and 403
+  on a start clears the matching push-to-start token. The gateway has
+  already deleted the channel it made. A phone with an alert token keeps
+  receiving ordinary alerts. A 410 `{ result: 'channel-gone' }` and 403
   `{ result: 'channel-unauthorized' }` forget the activity, and the retry
   starts a new one; a 410 naming neither is retried with backoff; 422 is
   refused for good (a refused end still forgets the activity, which goes
@@ -1037,9 +1038,9 @@ status).
 
 Issue #2589. A notification the delivery router decides to send to an
 iPhone goes out as a regular APNs alert push through the gateway, beside the
-Live Activity card. Switching "Agent activity on this phone" on asks for the
-permission and registers the phone's alert token; it is inside the same
-off-by-default plugin build as the Live Activity. The gateway route is not
+Live Activity card. Turning on "Agent activity on this phone" requests
+notification permission and registers the alert token if available.
+Both features use the same off-by-default plugin build. The gateway route is not
 dormant: a gateway deployed with its APNs secrets set and the route's own
 `ALERT_PER_TOKEN_LIMITER` binding (declared in `wrangler.jsonc`) serves
 `/v1/apns/alert` live to any correctly signed request; without that binding
@@ -1064,9 +1065,10 @@ the route answers 503. The gateway is deployed by hand
   (`StationAgentActivityAlerts`). The `alert_token` command asks for alert
   and sound permission, registers, and answers `unconfigured` (build not
   signed for push), `denied`, or the token as lowercase hex, within 10 s. It
-  shows the system permission prompt the first time, so the web layer must
-  call it only from an explicit user action (turning alerts on), never on
-  launch or refresh.
+  can show the system prompt on first use. The app asks for the first
+  token only when the person turns on agent activity or chooses "Allow
+  notifications". A refresh requests a token only if the phone already
+  registered one for this Station.
 - **Registration.** The iOS registration takes an optional `alertToken`
   (lowercase hex, 32 to 100 bytes). It is stored only when sent, so a record
   without one is byte-identical to before. A record that has one makes the
@@ -1075,23 +1077,16 @@ the route answers 503. The gateway is deployed by hand
   `cardShown` in the Android file: such a Station answers 503 for native push
   until it is upgraded again, or `security/native-push-ios-registrations.json`
   is deleted and agent activity is turned on again on the phone.
-- **Alert-token web-layer contract** (separate from the implemented iOS
-  push-to-start registration described in Delivery status):
-  - every registration and re-registration of an iPhone that should get
-    alerts must restate `alertToken`; one that omits it turns alerts off for
-    that phone (the stored token is dropped);
-  - the card and alerts are independent. A phone with Live Activities off, or
-    below iOS 18, registers with `alertToken` and without `token`: it gets
-    alerts and no card, and the publisher sends it no Live Activity. One whose
-    owner refused notifications registers with `token` alone, and its card
-    alerts itself. A registration with neither is refused. A file with a record
-    without `token` is unreadable to an older Station, the same trade as
-    `alertToken`; an older Station refuses such a registration with 400;
-  - call `alert_token` only from an explicit user action (see Token). A
-    refresh calls it only for a phone that already has alerts, where the
-    question was answered before, and follows what the phone allows by then.
-    A timeout reading one token leaves the other usable. When refreshing,
-    the app keeps the previous token for the same APNs environment only.
+- **What the app sends.** Each registration replaces the previous set of
+  tokens. Omitting `alertToken` stops ordinary alerts. An iPhone with Live
+  Activities off or below iOS 18 can register just `alertToken`. A phone
+  with notifications denied can still register the card if available.
+  Station refuses a request with neither token. Older hosts require
+  `token` and return 400 for an alerts-only request. They cannot read a
+  registration file containing an alerts-only record after a downgrade.
+  A timeout reading one token leaves the other usable. During refresh,
+  the app can reuse the previous token only in the same APNs environment.
+  If both features are off, refresh leaves the registration in place.
 - **Request.** `POST /v1/apns/alert`, `{ bundleId, environment, deviceToken,
   registrationId, kind, collapseId, sealed }`, signed like every gateway
   request. The gateway builds the whole APNs body: topic the bundle id, push
@@ -1139,8 +1134,8 @@ the route answers 503. The gateway is deployed by hand
   alert route answers 503 without that binding). The ceiling is shared by
   every signer of a token, the phone's own Station included: a stranger who
   knows the token can spend it, and the owner's alerts over it are refused
-  with 429, which the channel reports as retry, and the router does not
-  retry a push, so they are dropped to the inbox. Accepted: a per-signer
+  with 429. The channel retries urgent alerts as described below.
+  The record stays in the Inbox even if every attempt fails. Accepted: a per-signer
   ceiling would let a stranger buy fresh budgets by minting keys (keys are
   free), which is the flood this limiter exists to stop, while the
   starvation costs only lock-screen alerts (the inbox, the in-app toast and
@@ -1167,9 +1162,13 @@ the route answers 503. The gateway is deployed by hand
   say nothing).
 - **Channel.** `ApnsAlertChannel` (`delivery/apns-alert-channel.ts`) is the
   router's `apns-alert` channel: it lists iOS registrations that carry an
-  alert token, skips one pinned to another push key, and on 410
-  `unregistered` drops only the alert token (the registration and its Live
-  Activity stay), and only while it is still the token sent to.
+  alert token and skips registrations pinned to another push key. On 410
+  `unregistered`, Station drops the matching alert token. A phone with a
+  push-to-start token keeps its card. For both kinds of push the response
+  must still match the registration ID, Station key, bundle, environment
+  and attempted token. Losing the last token retires the registration
+  and preserves pending channel cleanup. If the phone disables the card
+  during a start, Station ends the new activity and deletes its channel.
 - **Retract.** Not supported (`retract: false`). APNs cannot remove a
   delivered notification; only code on the phone can
   (`removeDeliveredNotifications`), which needs the app running: a background
@@ -1197,10 +1196,11 @@ the route answers 503. The gateway is deployed by hand
   route has no freshness bound; it only navigates and reads. The hook and the take command are unit-tested on macOS
   and compile for the iOS simulator; cold- and warm-start taps on a device
   are not verified.
-- **Tried again.** An attention or failed alert the gateway could not take is
-  sent again up to five times over some minutes, each time only while the
-  record is still unread and unanswered. All tries carry one
-  `apns-collapse-id`, so the phone shows one notification.
+- **Retries.** After a temporary failure the channel retries an attention
+  or failed alert up to five times. It waits 5, 15, 45, 135 and 405 seconds
+  between attempts. Each retry requires a delivered record that remains
+  unread and undismissed. All attempts share one `apns-collapse-id` so
+  APNs can combine them. Gateway acceptance does not prove delivery.
 - **Remaining alert-specific work.** Foreground alert presentation. On a real
   iPhone nothing of this section has been verified: neither the token, nor the
   opened text, nor a tap, nor that Apple accepts the gateway's key.
