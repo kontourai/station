@@ -61,16 +61,19 @@ vi.mock('../contexts/VoiceProviderContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
 const contextProvider = {
-  id: 'provider-1',
-  name: 'Open files',
+  id: 'coding-files',
+  name: 'Attached files',
   enabled: false,
-  description: 'Currently open files in the editor',
+  description: 'Includes files attached to the next message.',
 };
 const toggleProvider = vi.fn();
 
 vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({
-    providers: [contextProvider],
+    providers: [
+      contextProvider,
+      { id: 'timezone', name: 'Time zone', enabled: true },
+    ],
     toggleProvider,
   }),
 }));
@@ -84,6 +87,8 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 import { MessageContextSettings } from '../views/settings/MessageContextSettings';
+import { SettingsSection } from '../views/settings/SettingsSection';
+import { SETTINGS_CATALOG } from '../views/settings/settings-catalog';
 import {
   NotificationsSection,
   VoiceFeaturesSection,
@@ -127,11 +132,6 @@ const ROWS: Array<{
     label: 'feature-list row (voice pill)',
     name: /voice pill/i,
     spy: () => toggleFeature,
-  },
-  {
-    label: 'message-context provider row',
-    name: /open files/i,
-    spy: () => toggleProvider,
   },
   {
     label: 'push-notifications row',
@@ -220,6 +220,51 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
       expect(screen.queryByLabelText('Playback speed')).toBeNull();
     },
   );
+
+  test('Message context has one trailing switch per provider and keeps its Chat search target', () => {
+    const chat = (id: string) => (
+      <SettingsSection
+        title="Chat"
+        icon={null}
+        matches={SETTINGS_CATALOG.filter((entry) => entry.id === id)}
+      >
+        <MessageContextSettings />
+      </SettingsSection>
+    );
+    const view = render(chat('message-context'));
+    const heading = screen.getByRole('heading', { name: 'Message context' });
+    expect(heading.id).toBe('message-context');
+    expect(heading.tabIndex).toBe(-1);
+    const toggle = screen.getByRole('switch', {
+      name: contextProvider.name,
+      description: contextProvider.description,
+      checked: false,
+    });
+    expect(toggle.matches('button[type="button"]')).toBe(true);
+    expect(toggle.tabIndex).toBe(0);
+    expect(toggle.closest('.page-row__control')).toBeTruthy();
+    expect(toggle.closest('.page-row')).toBe(heading.nextElementSibling);
+    expect(toggle.parentElement?.closest('button, [role="switch"]')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    const timezone = screen.getByRole('switch', {
+      name: 'Time zone',
+      checked: true,
+    });
+    expect(timezone.hasAttribute('aria-describedby')).toBe(false);
+    fireEvent.click(screen.getByText(contextProvider.name));
+    fireEvent.click(screen.getByText(contextProvider.description));
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByText('Time zone'));
+    expect(toggleProvider.mock.calls).toEqual([
+      [contextProvider.id],
+      [contextProvider.id],
+      [contextProvider.id],
+      ['timezone'],
+    ]);
+    view.rerender(chat('confirm-conversation-delete'));
+    expect(screen.queryByText('Message context')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
 
   for (const { label, name, spy } of ROWS) {
     test(`${label}: the row itself is the one native switch, and a click toggles it once`, () => {
