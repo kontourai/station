@@ -1,0 +1,7 @@
+{
+  "revision": "3f10341860d3531386a848ffdbd3179259a89cc2",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"responsive-action-surfaces.txt lost one entry: the clone form no longer has a row of buttons of its own; the notice it shows uses the shared error state. The rules on this page are unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
