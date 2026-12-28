@@ -372,11 +372,9 @@ for (const width of [390, 1440]) {
       await expect(title).toHaveCount(1);
       await expect(title).toContainText('Google Antigravity');
       await expect(title.locator('.status-pill')).toBeVisible();
-      // The way back is the page's own eyebrow, at both widths, and the engine
-      // is listed. At 1440 the toolbar's breadcrumb carries an Engines link
-      // too, so the link is the one inside the page.
+      // The desktop breadcrumb is in the header. On a phone it is in the page.
       await page
-        .getByRole('main')
+        .getByRole(width === 390 ? 'main' : 'banner')
         .getByRole('link', { name: 'Engines', exact: true })
         .click();
       await expect(page).toHaveURL(/\/customize\/engines$/);
@@ -736,7 +734,7 @@ const TOOL_STATES = [
 ] as const;
 for (const width of [390, 1440]) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`the tools stand below the engines, each with its state and one button: ${width} ${theme}`, async ({
+    test(`the tools stand below the engines with an action only when needed: ${width} ${theme}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -815,18 +813,22 @@ for (const width of [390, 1440]) {
             'value',
             String(state.tool.received),
           );
-        // One button each, beside the name and not under it.
+        // The title includes the status chip. Match the whole title so GitHub cannot pass for Git.
         const rows = tools.locator('.page-row');
         await expect(rows).toHaveCount(2);
         for (const [index, row] of (await rows.all()).entries()) {
-          await expect(
-            row.getByText(index === 0 ? 'Git' : 'GitHub', { exact: true }),
-          ).toBeVisible();
+          const title = row.locator('.page-row__title');
+          await expect(title).toBeVisible();
+          await expect(title).toHaveText(
+            index === 0
+              ? /^Git\s*(?:Not installed|Installing Git…|Installed)$/
+              : /^GitHub\s*(?:Not set up|Getting it…|Signed out|Signed in)$/,
+          );
           const button = row.locator('.page-row__control button');
           const installedGit = index === 0 && !('git' in state);
           await expect(button).toHaveCount(installedGit ? 0 : 1);
           if (installedGit) continue;
-          const name = await row.locator('.page-row__title').boundingBox();
+          const name = await title.boundingBox();
           const place = await button.boundingBox();
           expect(place?.x).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
           const whole = await row.boundingBox();

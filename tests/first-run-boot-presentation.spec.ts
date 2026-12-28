@@ -257,59 +257,6 @@ test.describe('First launch of an unconfigured Station', () => {
   }
 
   for (const { width, height, scheme } of CASES) {
-    test(`keeps every engine card in place while what knows the installer loads: ${width} ${scheme}`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({ width, height });
-      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
-      let release = () => {};
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      let asked = false;
-      await page.route('**/assets/InstallerCard-*.js', async (route) => {
-        asked = true;
-        await held;
-        await route.continue();
-      });
-      await mockFirstRunStation(page, 0);
-      await page.goto('/');
-      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
-      const choice = page.getByTestId('home-engine-choice');
-      const places = async () =>
-        Promise.all(
-          (await choice.locator('.engine-choice__card').all()).map((card) =>
-            card.boundingBox(),
-          ),
-        );
-      const capture = (moment: string) =>
-        picture(page, testInfo, `${moment}-${width}-${scheme}`);
-      await expect.poll(() => asked).toBe(true);
-      const before = await places();
-      expect(before).toHaveLength(3);
-      await expect(
-        choice.getByRole('button', { name: 'Install Claude Code' }),
-      ).toBeDisabled();
-      await expect(
-        choice.getByRole('button', { name: 'Install Codex' }),
-      ).toBeDisabled();
-      await capture('at-once');
-      // Longer than a moment: Install says what it waits for.
-      await expect(choice.getByText('Checking…')).toHaveCount(2);
-      expect(await places()).toEqual(before);
-      await capture('checking');
-      release();
-      await expect(
-        choice.getByRole('button', { name: 'Install Claude Code' }),
-      ).toBeEnabled();
-      await expect(
-        choice.getByRole('button', { name: 'Install Codex' }),
-      ).toBeEnabled();
-      await expect(choice.getByText('Checking…')).toHaveCount(0);
-      expect(await places()).toEqual(before);
-      await capture('ready');
-    });
-
     test(`a device that may not install is told what to run instead: ${width} ${scheme}`, async ({
       page,
     }, testInfo) => {
@@ -333,6 +280,76 @@ test.describe('First launch of an unconfigured Station', () => {
         ).toHaveCount(0);
       }
       await picture(page, testInfo, `may-not-install-${width}-${scheme}`);
+    });
+  }
+});
+
+test.describe('First launch with the installer still loading', () => {
+  // A service worker can serve the script without reaching the held page route.
+  test.use({ serviceWorkers: 'block' });
+
+  for (const { width, height, scheme } of CASES) {
+    test(`keeps every engine card in place while what knows the installer loads: ${width} ${scheme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let requestedPath: string | undefined;
+      await page.route('**/assets/InstallerCard-*.js', async (route) => {
+        requestedPath = new URL(route.request().url()).pathname;
+        await held;
+        await route.continue();
+      });
+      await mockFirstRunStation(page, 0);
+      await page.goto('/');
+      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
+      const choice = page.getByTestId('home-engine-choice');
+      const places = async () =>
+        Promise.all(
+          (await choice.locator('.engine-choice__card').all()).map((card) =>
+            card.boundingBox(),
+          ),
+        );
+      const capture = (moment: string) =>
+        picture(page, testInfo, `${moment}-${width}-${scheme}`);
+      const before = await places();
+      expect(before).toHaveLength(3);
+      await expect(
+        choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeDisabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
+      ).toBeDisabled();
+      await capture('at-once');
+      await expect
+        .poll(() => requestedPath)
+        .toMatch(/^\/assets\/InstallerCard-[^/]+\.js$/);
+      testInfo.annotations.push({
+        type: 'held asset',
+        description: requestedPath,
+      });
+      const checking = choice
+        .getByRole('button')
+        .filter({ hasText: 'Checking…' });
+      await expect(checking).toHaveCount(2);
+      for (const button of await checking.all())
+        await expect(button).toBeDisabled();
+      expect(await places()).toEqual(before);
+      await capture('checking');
+      release();
+      await expect(
+        choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeEnabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
+      ).toBeEnabled();
+      await expect(choice.getByText('Checking…')).toHaveCount(0);
+      expect(await places()).toEqual(before);
+      await capture('ready');
     });
   }
 });

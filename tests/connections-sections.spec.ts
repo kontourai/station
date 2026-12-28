@@ -13,6 +13,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   agentConnectionFixture,
   modelConnectionFixture,
+  stationToolReads,
 } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -151,6 +152,7 @@ const THIS_DEVICE = {
 
 /** Reads whose answer never changes in these journeys, each in its route's envelope. */
 const STATIC_READS: Readonly<Record<string, unknown>> = {
+  ...stationToolReads,
   '/api/knowledge/status': {
     success: true,
     data: {
