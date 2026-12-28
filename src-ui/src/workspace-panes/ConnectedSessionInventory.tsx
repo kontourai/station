@@ -45,6 +45,7 @@ import {
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { KeepAnswerInTask } from './KeepAnswerInTask';
+import { outputName } from './outputName';
 import { SessionInventoryItemDetails } from './SessionInventoryItemDetails';
 import {
   clearSessionInventorySelectionsForAuthority,
@@ -459,6 +460,7 @@ function OutputAction({
       : null;
   const openFile = useConversationFileOpener(ownLink);
   if (!row) return null;
+  const isFile = descriptor?.kind === 'workspace-file';
   if (action === 'inspect-output')
     return (
       <>
@@ -467,12 +469,16 @@ function OutputAction({
           type="button"
           onClick={() => {
             setInspectOpen(true);
-            setLooking(openFile !== null);
+            setLooking(openFile !== null && isFile);
           }}
           aria-busy={looking || undefined}
-          aria-label="Inspect output"
+          aria-label={
+            isFile
+              ? `${looking ? 'Opening' : 'Open'} ${outputName(row.output)}`
+              : 'Inspect output'
+          }
         >
-          {looking ? 'Opening…' : 'Inspect'}
+          {looking ? 'Opening…' : isFile ? 'Open' : 'Inspect'}
         </button>
         {inspectOpen ? (
           <Suspense
@@ -487,7 +493,7 @@ function OutputAction({
               requestScope={requestScope}
               returnFocusTarget={trigger.current}
               openInFolder={
-                openFile && descriptor?.kind === 'workspace-file'
+                openFile && isFile
                   ? () => {
                       const from = trigger.current;
                       if (!from) return;

@@ -40,11 +40,17 @@ const reportOf = (threadId: string) =>
 /** An agent writes a file and hands it over; then its turn ends. */
 async function deliver(
   threadId: string,
-  { text = REPORT, keeps = true, userId = 'robin' } = {},
+  {
+    text = REPORT,
+    keeps = true,
+    userId = 'robin',
+    name = 'report.txt',
+    mediaType = 'text/plain' as string | undefined,
+  } = {},
 ) {
   const cwd = folderOf(threadId);
   mkdirSync(join(cwd, 'out'), { recursive: true });
-  writeFileSync(reportOf(threadId), text);
+  writeFileSync(join(cwd, 'out', name), text);
   store.upsertSession({
     provider: 'station-agent',
     threadId,
@@ -60,7 +66,7 @@ async function deliver(
     createdAt: AT,
     method: 'session.started',
     metadata: { userId },
-  } as CanonicalRuntimeEvent);
+  } as unknown as CanonicalRuntimeEvent);
   const authority = createNativeOutputGrantAuthority();
   const grant = authority.issue(
     {
@@ -79,7 +85,7 @@ async function deliver(
     ...(keeps ? { keepFile: (bytes) => store.storeDeliveredFile(bytes) } : {}),
   });
   await operation.declare(authority.bindNativeCall(grant, 'call-1')!, {
-    file: { path: 'out/report.txt', mediaType: 'text/plain' },
+    file: { path: `out/${name}`, ...(mediaType ? { mediaType } : {}) },
   });
   const eventId = `delivered-${threadId}`;
   const admissions = operation.takeTerminalAdmissions(
@@ -144,6 +150,16 @@ test.each([
     act();
     await expect(inspect('a')).resolves.toMatchObject({
       inspection: { text: REPORT, folderFile },
+    });
+  },
+);
+
+test.each(['page.html', 'page.htm', 'drawing.svg'])(
+  'the source of %s is not shown as text, also when no type was named',
+  async (name) => {
+    await deliver('a', { name, mediaType: undefined, text: '<p>Hello</p>' });
+    await expect(inspect('a')).resolves.toMatchObject({
+      inspection: { kind: 'metadata', folderFile: 'same' },
     });
   },
 );

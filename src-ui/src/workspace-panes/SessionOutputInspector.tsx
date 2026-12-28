@@ -8,8 +8,10 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { Dialog } from '../components/Dialog';
+import { FileText } from '../components/FileText';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { OutcomeChip } from '../components/WriteOutcome';
+import { basename, outputName } from './outputName';
 
 export function SessionOutputInspector({
   row,
@@ -86,15 +88,13 @@ export function SessionOutputInspector({
   useEffect(() => {
     if (!waits) shown.current?.();
   }, [waits]);
-  if (opensInFolder) return null;
-  if (waits)
-    return (
-      <span role="status" className="sr-only">
-        Opening…
-      </span>
-    );
+  if (waits) return null;
   const { descriptor } = row.output;
-  const name = outputName(row);
+  const name = outputName(row.output);
+  const fileName =
+    descriptor.kind === 'workspace-file'
+      ? basename(descriptor.relativePath)
+      : undefined;
   return (
     <Dialog
       title={name}
@@ -111,11 +111,7 @@ export function SessionOutputInspector({
         data?.keptRef ? (
           <KeptFileDownload
             fileRef={data.keptRef}
-            name={
-              descriptor.kind === 'workspace-file'
-                ? basename(descriptor.relativePath)
-                : name
-            }
+            name={fileName ?? name}
             requestScope={requestScope}
           />
         ) : undefined
@@ -166,7 +162,7 @@ export function SessionOutputInspector({
         </p>
       ) : null}
       {data?.kind === 'text' ? (
-        <pre className="session-output-inspector__text">{data.text}</pre>
+        <FileText path={fileName ?? ''} text={data.text} />
       ) : null}
       {data?.kind === 'image' && imageUrl ? (
         <img
@@ -179,17 +175,6 @@ export function SessionOutputInspector({
   );
 }
 
-const basename = (path: string) => path.split(/[\\/]/).at(-1) || path;
-
-/** What the agent called it, else the file's own name or the pull request. */
-function outputName({ output }: StationSessionOutputRow): string {
-  const { descriptor, label } = output;
-  if (label) return label;
-  return descriptor.kind === 'workspace-file'
-    ? basename(descriptor.relativePath)
-    : `${descriptor.repository.owner}/${descriptor.repository.name} #${descriptor.ref}`;
-}
-
 /** The chat's copy as a file. Station serves the bytes, never a page of them. */
 function KeptFileDownload({
   fileRef,
@@ -200,43 +185,52 @@ function KeptFileDownload({
   name: string;
   requestScope: StationBasisPaneRequestScope;
 }) {
-  const [state, setState] = useState<'ready' | 'loading' | 'failed'>('ready');
+  const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<string>();
   const download = async () => {
-    setState('loading');
+    setLoading(true);
+    setFailure(undefined);
     try {
       const response = await authenticatedFetch(
         `${requestScope.apiBase}/api/attachments/${encodeURIComponent(fileRef)}`,
         { requestScope },
       );
-      if (!response.ok) throw new Error('The file could not be read');
+      if (!response.ok) {
+        setFailure(
+          response.status === 404
+            ? 'the copy is gone'
+            : 'Station reported an error',
+        );
+        return;
+      }
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = name;
       link.click();
       URL.revokeObjectURL(url);
-      setState('ready');
     } catch {
-      setState('failed');
+      setFailure('no connection');
+    } finally {
+      setLoading(false);
     }
   };
   return (
     <>
-      {state === 'failed' ? (
+      {failure ? (
         <OutcomeChip
           tone="negative"
-          chip="Not downloaded"
-          hover="Station couldn't read the kept copy. Try again."
+          chip={`Couldn't download: ${failure}`}
           lead
         />
       ) : null}
       <Button
         variant="primary"
-        pending={state === 'loading'}
+        pending={loading}
         pendingLabel="Downloading…"
         onClick={() => void download()}
       >
-        Download
+        {failure ? 'Try again' : 'Download'}
       </Button>
     </>
   );

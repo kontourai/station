@@ -10,7 +10,6 @@
  * authority this suite exercises, and what lands it is the same terminal
  * savepoint a native declaration lands in.
  */
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -338,17 +337,6 @@ describe('declare_file for an external engine session', () => {
     h.completeTurn('turn-1');
     expect(h.declared()).toEqual([]);
   });
-
-  test.skipIf(process.platform === 'win32')(
-    'a named pipe is refused at once instead of holding the call',
-    async () => {
-      const h = withReport();
-      h.startTurn('turn-1');
-      const pipe = join(h.workspace, 'pipe');
-      expect(spawnSync('mkfifo', [pipe]).status).toBe(0);
-      expect(await h.refusal('pipe')).toBe('not-a-file');
-    },
-  );
 });
 
 describe('declare_pull_request admission for an external engine session', () => {

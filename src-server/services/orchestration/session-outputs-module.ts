@@ -375,9 +375,13 @@ function presentFile(
       data: bytes.toString('base64'),
       ...jpeg,
     };
-  const declared = descriptor.mediaType?.toLowerCase() ?? '';
+  // By its name too: not every agent says what a file is, and the source of a
+  // page is nothing to read in its place.
+  const declared = `${descriptor.mediaType ?? ''} ${
+    /[^.]*$/.exec(descriptor.relativePath)?.[0] ?? ''
+  }`.toLowerCase();
   if (
-    !declared.includes('html') &&
+    !/html?\b/.test(declared) &&
     !declared.includes('svg') &&
     !declared.includes('pdf') &&
     bytes.length <= MAX_PREVIEW_TEXT_BYTES &&

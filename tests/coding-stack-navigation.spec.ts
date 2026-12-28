@@ -1363,7 +1363,7 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
           await inventoryRow.click();
         } else await openDesktopChatInventory(page);
         await inventory.getByRole('button', { name: /^Outputs/ }).click();
-        await inventory.getByRole('button', { name: 'Inspect output' }).click();
+        await inventory.getByRole('button', { name: 'Open app.ts' }).click();
       };
 
       await inspect();

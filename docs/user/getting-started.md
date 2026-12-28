@@ -227,12 +227,13 @@ With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
 Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
-turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. It opens a delivered file beside the chat. If the
-file was changed, moved or deleted since, a window shows the version the agent
-delivered, with **Download**: Station keeps it as long as the chat. Items that
-cannot be read show an unavailable state rather than an empty result. For a single answer, choose **Basis** from
-its footer on desktop or its **⋯** menu on a phone.
+turn and event; **Open session** opens the surrounding work. **Open** on
+a delivered file shows it beside the chat. If the file was changed, moved or
+deleted since, a window shows the version the agent delivered, with **Download**:
+Station keeps it as long as the chat. That window doesn't show a web page; download
+it. A delivered pull request has **Inspect** instead. Items that cannot be read
+show an unavailable state rather than an empty result. For a single answer, choose
+**Basis** from its footer on desktop or its **⋯** menu on a phone.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Usage** in the

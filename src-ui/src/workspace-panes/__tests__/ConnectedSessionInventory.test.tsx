@@ -932,7 +932,7 @@ describe('ConnectedSessionInventory', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
     await waitFor(() =>
       expect(hooks.inspection).toHaveBeenLastCalledWith(
         'session',
@@ -992,7 +992,7 @@ describe('ConnectedSessionInventory', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
       const window = await screen.findByRole('dialog', {
         name: 'report.txt',
       });
@@ -1027,7 +1027,7 @@ describe('ConnectedSessionInventory', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
     );
-    const trigger = screen.getByRole('button', { name: 'Inspect output' });
+    const trigger = screen.getByRole('button', { name: 'Open report.txt' });
     fireEvent.click(trigger);
     return { trigger, again: () => view.rerender(list()) };
   }
@@ -1040,10 +1040,9 @@ describe('ConnectedSessionInventory', () => {
       { isLoading: true },
       { threadId: 'session' },
     );
-    expect(await screen.findByRole('status')).toHaveProperty(
-      'textContent',
-      'Opening…',
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Opening report.txt' }),
+    ).toBe(trigger);
     expect(trigger.textContent).toBe('Opening…');
     expect(screen.queryByRole('dialog')).toBeNull();
     hooks.inspection.mockReturnValue({
@@ -1060,7 +1059,7 @@ describe('ConnectedSessionInventory', () => {
     expect(hooks.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
       hooks.openFile.mock.invocationCallOrder[0]!,
     );
-    expect(trigger.textContent).toBe('Inspect');
+    expect(trigger.textContent).toBe('Open');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -1093,6 +1092,37 @@ describe('ConnectedSessionInventory', () => {
     },
   );
 
+  test('shows a Markdown file as a reader wants it', async () => {
+    const markdown = structuredClone(projection);
+    const [item] = markdown.groups[0]!.items as unknown as (typeof output)[];
+    item!.output.label = 'Quarterly report';
+    item!.output.descriptor.relativePath = 'out/report.md';
+    configure();
+    hooks.inventory.mockReturnValue({
+      data: markdown,
+      isLoading: false,
+      error: null,
+    });
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: { kind: 'text', text: '# Revenue', folderFile: 'gone' },
+    });
+    render(<ConnectedSessionInventory sessionId="session" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open Quarterly report' }),
+    );
+    const window = await screen.findByRole('dialog', {
+      name: 'Quarterly report',
+    });
+    expect(
+      await within(window).findByRole('heading', { name: 'Revenue' }),
+    ).toBeTruthy();
+  });
+
   test('downloads the copy kept with the chat, and says when that failed', async () => {
     const keptRef = `sha256-${'a'.repeat(64)}`;
     const names: string[] = [];
@@ -1109,7 +1139,10 @@ describe('ConnectedSessionInventory', () => {
         names.push(this.download);
       });
     try {
-      hooks.fetch.mockReset().mockResolvedValueOnce({ ok: false });
+      hooks.fetch
+        .mockReset()
+        .mockResolvedValueOnce({ ok: false, status: 404 })
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'));
       hooks.fetch.mockResolvedValue({ ok: true, blob: async () => new Blob() });
       inspect({ data: { kind: 'metadata', folderFile: 'gone', keptRef } });
       const window = await screen.findByRole('dialog', { name: 'report.txt' });
@@ -1119,11 +1152,21 @@ describe('ConnectedSessionInventory', () => {
           within(window).getByRole('button', { name: 'Download' }),
         );
       download();
-      expect(await within(window).findByText('Not downloaded')).toBeTruthy();
+      expect(
+        await within(window).findByText("Couldn't download: the copy is gone"),
+      ).toBeTruthy();
+      fireEvent.click(
+        within(window).getByRole('button', { name: 'Try again' }),
+      );
+      expect(
+        await within(window).findByText("Couldn't download: no connection"),
+      ).toBeTruthy();
       expect(names).toEqual([]);
-      download();
+      fireEvent.click(
+        within(window).getByRole('button', { name: 'Try again' }),
+      );
       await waitFor(() => expect(names).toEqual(['report.txt']));
-      expect(within(window).queryByText('Not downloaded')).toBeNull();
+      expect(within(window).queryByText(/Couldn't download/)).toBeNull();
       expect(hooks.fetch).toHaveBeenLastCalledWith(
         `http://station.test/api/attachments/${keptRef}`,
         { requestScope },
@@ -1149,7 +1192,7 @@ describe('ConnectedSessionInventory', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open report.txt' }));
     await waitFor(() => expect(hooks.inspection).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
