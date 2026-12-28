@@ -143,6 +143,7 @@ export function useAgentModelCatalog({
         const stationEngine = !binding.execution?.agentConnectionId;
         const ready =
           stationEngine ||
+          Boolean(binding.readiness) ||
           (connection?.enabled && connection.status === 'ready');
         const incompatibility = override
           ? profileCompatibilityReason(

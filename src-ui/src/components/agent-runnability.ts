@@ -105,5 +105,17 @@ export function agentRunnability(agent: RunnabilityAgent): AgentRunnability {
   return { runnable: true };
 }
 
+/**
+ * What a screen says while the engine of an Agent has not answered yet. It is
+ * no refusal: such an Agent can be started, and the server finishes the check
+ * then. `undefined` once Station knows.
+ */
+export function agentWaitLabel(
+  agent: Pick<AgentData, 'readiness'>,
+): string | undefined {
+  if (agent.readiness === 'checking') return 'Checking…';
+  return agent.readiness === 'no-answer' ? 'No answer yet' : undefined;
+}
+
 /** The Agents list's short state chip. Same two words the picker's row uses. */
 export const AGENT_NOT_SET_UP_LABEL = 'Not set up';

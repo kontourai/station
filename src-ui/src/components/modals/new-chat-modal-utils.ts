@@ -697,6 +697,12 @@ export function resolveNewChatDefaultSelection({
         (keepPreferred || agentRunnability(preferredAgent).runnable)
       ? preferredAgent
       : onlyOne;
+  // Several could be it, and Station still asks some of them: it neither takes
+  // one nor asks the person before it knows which are really there.
+  const stillChecking =
+    !agent &&
+    !defaultUpdating &&
+    runnable.some(({ readiness }) => readiness === 'checking');
   const runtimeConnection = agentConnections.find(
     (connection) => connection.id === agent?.execution?.agentConnectionId,
   );
@@ -728,8 +734,10 @@ export function resolveNewChatDefaultSelection({
     preferredAgent,
     /** The saved default is back in a moment; nothing starts before it. */
     defaultUpdating,
+    stillChecking,
     /** Several could start and nothing says which: the person chooses. */
-    needsChoice: !agent && !defaultUpdating && runnable.length > 1,
+    needsChoice:
+      !agent && !defaultUpdating && !stillChecking && runnable.length > 1,
     /** Several could start, whether or not something says which. */
     severalReady: !onlyOne && runnable.length > 1,
     missingPreferredAgentSlug:

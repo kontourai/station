@@ -4,7 +4,7 @@ import { useProjectAccess } from '@kontourai/station-sdk/project-access';
 import { useState } from 'react';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { ActionRow } from '../ActionRow';
-import { agentRunnability } from '../agent-runnability';
+import { agentRunnability, agentWaitLabel } from '../agent-runnability';
 import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import { RefreshGlyph } from '../icons/Glyph';
@@ -140,6 +140,7 @@ export default function ProfileDetails({
     return <Empty variant="compact" label="Agent profile unavailable" />;
 
   const readiness = agentRunnability(agent);
+  const wait = agentWaitLabel(agent);
   const hold = agentHoldMessage(view);
   const help =
     !hold &&
@@ -229,7 +230,7 @@ export default function ProfileDetails({
               ? { label: 'Unavailable', tone: 'caution' }
               : agent.available === true
                 ? { label: 'Available', tone: 'positive' }
-                : { label: 'Availability unknown', tone: 'neutral' }
+                : { label: wait ?? 'Availability unknown', tone: 'neutral' }
         }
       />
       {notice && <p role="status">{notice}</p>}

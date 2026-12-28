@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useAgentsQuery } from '../query-domains/agentAdmin';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it('looks again while an engine is being asked, and stops with the answer', async () => {
+  const rows = [
+    { slug: 'claude', name: 'Claude Code', readiness: 'checking' },
+    { slug: 'claude', name: 'Claude Code', readiness: 'checking' },
+    { slug: 'claude', name: 'Claude Code', readiness: 'no-answer' },
+  ];
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+    const row = rows[Math.min(fetch.mock.calls.length, rows.length) - 1];
+    return new Response(JSON.stringify({ success: true, data: [row] }), {
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  const client = new QueryClient();
+  const { result } = renderHook(
+    () =>
+      useAgentsQuery({
+        readTarget: {
+          targetApiBase: 'https://station.test',
+          requestScope: {
+            apiBase: 'https://station.test',
+            authorityKey: 'owner',
+          },
+          runtimeKey: 'one',
+        },
+      }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  const wait = (ms: number) =>
+    act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  await wait(100);
+  expect(result.current.data?.[0]?.readiness).toBe('checking');
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await wait(5_100);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await wait(5_100);
+  expect(result.current.data?.[0]?.readiness).toBe('no-answer');
+  // Station asks a silent engine again itself, and `agents:changed` says so.
+  await wait(60_000);
+  expect(fetch).toHaveBeenCalledTimes(3);
+});

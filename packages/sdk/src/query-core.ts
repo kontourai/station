@@ -218,7 +218,10 @@ export function refetchOnMountWhenInvalidated(query: {
 export function useApiQueryRefetchingInvalidatedOnMount<T = any, TSelected = T>(
   queryKey: (string | number | object | null)[],
   queryFn: (signal?: AbortSignal) => Promise<T>,
-  config?: QueryConfig<T> & { select?: (data: T) => TSelected },
+  config?: QueryConfig<T> & {
+    select?: (data: T) => TSelected;
+    refetchIntervalForData?: (data: T | undefined) => number | false;
+  },
 ) {
   return useApiQueryWithMountPolicy(
     queryKey,
@@ -241,6 +244,8 @@ function useApiQueryWithMountPolicy<T, TSelected = T>(
     | (QueryConfig<T> &
         Pick<UseQueryOptions<T>, 'structuralSharing'> & {
           select?: (data: T) => TSelected;
+          /** Polls while an answer is not final yet, unless a caller polls. */
+          refetchIntervalForData?: (data: T | undefined) => number | false;
         })
     | undefined,
   defaultRefetchOnMount: typeof refetchOnMountWhenInvalidated | undefined,
@@ -248,6 +253,7 @@ function useApiQueryWithMountPolicy<T, TSelected = T>(
   const queryClient = useQueryClient();
   const enabled = config?.enabled ?? true;
   const intervalForError = config?.refetchIntervalForError;
+  const intervalForData = config?.refetchIntervalForData;
   const query = useQuery<T, Error, TSelected>({
     queryKey,
     queryFn: ({ signal }) => queryFn(signal),
@@ -262,10 +268,13 @@ function useApiQueryWithMountPolicy<T, TSelected = T>(
       : defaultRefetchOnMount
         ? { refetchOnMount: defaultRefetchOnMount }
         : {}),
-    refetchInterval: intervalForError
-      ? (query) =>
-          intervalForError(query.state.error) ?? config?.refetchInterval
-      : config?.refetchInterval,
+    refetchInterval:
+      intervalForError || intervalForData
+        ? (query) =>
+            intervalForError?.(query.state.error) ??
+            config?.refetchInterval ??
+            intervalForData?.(query.state.data)
+        : config?.refetchInterval,
     ...(config?.refetchOnWindowFocus === undefined
       ? {}
       : { refetchOnWindowFocus: config.refetchOnWindowFocus }),

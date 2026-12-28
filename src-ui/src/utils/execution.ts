@@ -165,6 +165,8 @@ type AgentWithExecution = {
   name?: string;
   description?: string;
   execution?: AgentExecutionConfig;
+  /** Set while its engine has not answered yet; see `EnrichedAgentProjection`. */
+  readiness?: 'checking' | 'no-answer';
   model?: string;
   toolsConfig?: {
     mcpServers?: string[];
@@ -930,6 +932,9 @@ export function canAgentStartChat(
 ): boolean {
   const agentConnectionId = agent.execution?.agentConnectionId;
   if (!agentConnectionId) return true;
+  // Its engine has not answered yet: the server finishes that check when the
+  // chat starts, so its connection says nothing here either.
+  if (agent.readiness) return true;
   const connection = agentConnections.find(
     (candidate) => candidate.id === agentConnectionId,
   );

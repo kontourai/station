@@ -1,7 +1,7 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentData } from '../contexts/AgentsContext';
-import { agentRunnability } from './agent-runnability';
+import { agentRunnability, agentWaitLabel } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
 import { ProviderAmbiguityRecovery } from './ProviderAmbiguityRecovery';
 import { StatusChip } from './StatusChip';
@@ -29,6 +29,7 @@ export type AgentFixRoute = 'models' | 'enable' | 'engines' | 'edit';
 export type ReadinessAgent = Pick<
   AgentData,
   | 'signInExpired'
+  | 'readiness'
   | 'available'
   | 'unavailableReason'
   | 'unavailableFix'
@@ -82,12 +83,23 @@ export function agentReadinessState(
   label: string;
   tone: 'positive' | 'caution' | 'neutral';
   reason?: string;
+  /** The word is only seen when the answer takes longer than a moment. */
+  className?: string;
 } {
   const runnability = agentRunnability(agent);
-  if (runnability.runnable)
-    return agent.signInExpired
-      ? { label: SIGN_IN_EXPIRED_LABEL, tone: 'caution' }
-      : { label: 'Ready', tone: 'positive' };
+  if (runnability.runnable) {
+    if (agent.signInExpired)
+      return { label: SIGN_IN_EXPIRED_LABEL, tone: 'caution' };
+    const wait = agentWaitLabel(agent);
+    if (!wait) return { label: 'Ready', tone: 'positive' };
+    return {
+      label: wait,
+      tone: 'neutral',
+      ...(agent.readiness === 'checking'
+        ? { className: 'agent-readiness__status--checking' }
+        : {}),
+    };
+  }
   // `enable` is a server-produced authorization that this engine alias has
   // no authored Agent yet and can be materialized. It is not inferred from
   // `engineDefault`, so a disconnected alias keeps the server's concrete need.
@@ -127,6 +139,7 @@ export function agentReadinessState(
 function agentReadinessCompactState(agent: ReadinessAgent): {
   label: string;
   tone: 'positive' | 'caution' | 'neutral';
+  className?: string;
 } {
   const state = agentReadinessState(agent);
   return state.tone === 'caution' && state.label !== SIGN_IN_EXPIRED_LABEL
@@ -220,7 +233,10 @@ export function AgentReadinessCell({
   // to the name's full width (caught by eye in this lane's 1440 capture), so
   // the cell renders the compact variant — one rule, both hosts.
   const status = (
-    <StatusChip tone={state.tone} className="agent-readiness__status">
+    <StatusChip
+      tone={state.tone}
+      className={`agent-readiness__status ${state.className ?? ''}`.trim()}
+    >
       {state.label}
     </StatusChip>
   );

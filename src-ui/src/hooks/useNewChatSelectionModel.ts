@@ -536,8 +536,11 @@ export function useNewChatSelectionModel({
   return {
     viewModel,
     defaultSelection,
-    /** Station is updating its Agents; what nobody picked waits for them. */
-    agentsUpdating,
+    /**
+     * Station is updating its Agents, or still asks the engines it could take
+     * one of; what nobody picked waits for them.
+     */
+    agentsUpdating: agentsUpdating || defaultSelection.stillChecking,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
     /**

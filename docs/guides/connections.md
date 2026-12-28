@@ -1171,6 +1171,12 @@ or lacks its sign-in, else **Retry check**. **Sign in** opens the sign-in right 
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.
 
+Station shows its agents before their engines have answered. Until then an agent reads
+**Checking…**, or **No answer yet** once its engine stayed silent for twelve seconds. Neither
+means unavailable: you can start it, and Station finishes the check first. It asks a silent
+engine again by itself. With no default saved and several engines, a new chat waits for
+their answers before it takes one or asks you.
+
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.
 
