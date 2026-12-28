@@ -1791,8 +1791,16 @@ export function createProjectRoutes(
             { ...managedSettingRefusalBody(error), persisted: false },
             403,
           );
+        // A missing revision or failed compare-and-swap precedes publication.
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          {
+            success: false,
+            error: projectMutationMessage(error),
+            ...(error instanceof FileStorageConflictError ||
+            error instanceof FileStorageNotFoundError
+              ? { persisted: false }
+              : {}),
+          },
           projectMutationStatus(error),
         );
       }
@@ -3090,8 +3098,15 @@ export function createProjectRoutes(
     slug: string,
     layoutId: string,
     canSeePlugin?: (pluginId: string) => boolean,
-    reservedId?: string,
-    expectedProjectId?: string,
+    {
+      reservedId,
+      expectedProjectId,
+      beforeWrite,
+    }: {
+      reservedId?: string;
+      expectedProjectId?: string;
+      beforeWrite?: () => void;
+    } = {},
   ) {
     assertSafeLayoutPathSegment('project slug', slug);
     if (
@@ -3166,6 +3181,7 @@ export function createProjectRoutes(
     // completes before any Layout effect, so a Project CAS conflict cannot
     // leave a created Layout behind or make retry choose another slug.
     if (pluginManifest) {
+      beforeWrite?.();
       await registerPluginNamespaces(
         storageAdapter,
         slug,
@@ -3225,6 +3241,7 @@ export function createProjectRoutes(
       if (diagnostics.length > 0)
         throw Object.assign(new Error(diagnostics[0].message), { diagnostics });
     }
+    beforeWrite?.();
     await projectRevision.createLayout(layout.slug, layout);
     projectOps.add(1, {
       op: 'apply_catalog_layout',
@@ -3237,9 +3254,10 @@ export function createProjectRoutes(
     slug: string,
     layoutId: string,
     c: Context,
+    beforeWrite?: () => void,
   ) {
     const apply = () =>
-      applyCatalogLayout(slug, layoutId, viewerPluginSight(c));
+      applyCatalogLayout(slug, layoutId, viewerPluginSight(c), { beforeWrite });
     return layoutId.startsWith('plugin:')
       ? catalogApplies.run(JSON.stringify([projectHomeDir, slug]), apply)
       : apply();
@@ -3248,19 +3266,23 @@ export function createProjectRoutes(
   // One apply path for enabled installed built-ins and plugin layouts.
   app.post(
     '/:slug/layouts/apply',
-    validate(projectLayoutApplySchema),
+    validate(projectLayoutApplySchema, { writeRefusal: true }),
     async (c) => {
+      // Namespace preparation can already change the Project before the view exists.
+      let started = false;
       try {
         const { layoutId, creationRequestId, retryUncertain } = getBody(c);
         if (creationRequestId && !isOperatorInPersonNotAgent(c.req.raw))
           return c.json(
             {
               success: false,
+              persisted: false,
               error: 'Starter recovery requires the Station operator.',
             },
             403,
           );
         const slug = param(c, 'slug');
+        started = !!creationRequestId;
         const applied =
           layoutId === 'builtin:tasks' && !creationRequestId
             ? {
@@ -3282,15 +3304,16 @@ export function createProjectRoutes(
                           slug,
                           layoutId,
                           viewerPluginSight(c),
-                          reservedId,
-                          expectedProjectId,
+                          { reservedId, expectedProjectId },
                         )
                       ).layout,
                     retryUncertain === true,
                   ),
                   existing: false,
                 }
-              : await applyProjectCatalogLayout(slug, layoutId, c);
+              : await applyProjectCatalogLayout(slug, layoutId, c, () => {
+                  started = true;
+                });
         return c.json(
           {
             success: true,
@@ -3309,14 +3332,12 @@ export function createProjectRoutes(
             },
             409,
           );
-        if (error instanceof FileStorageConflictError) {
-          return c.json(
-            { success: false, error: projectMutationMessage(error) },
-            409,
-          );
-        }
         return c.json(
-          { success: false, error: projectMutationMessage(error) },
+          {
+            success: false,
+            error: projectMutationMessage(error),
+            ...(!started ? { persisted: false } : {}),
+          },
           projectMutationStatus(error),
         );
       }

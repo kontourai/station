@@ -51,6 +51,7 @@ import {
   MCPToolDisabledError,
   type ToolServerAccountActor,
   ToolServerChangedError,
+  ToolServerWriteRefused,
 } from '../../services/plugins/mcp-service.js';
 import { parseRequestedOAuthScopes } from '../../services/plugins/tool-server-oauth.js';
 import {
@@ -332,6 +333,9 @@ export function createToolRoutes(
         return c.json(
           {
             success: false,
+            ...(/^\/[^/]+\/(?:enabled|reconnect)$/.test(path)
+              ? { persisted: false }
+              : {}),
             error: 'Only the Station operator can configure sources.',
           },
           403,
@@ -1535,6 +1539,7 @@ export function createToolRoutes(
 
   // Reconnect integration (POST /integrations/:id/reconnect)
   app.post('/:id/reconnect', async (c) => {
+    let phase: 'checking' | 'probing' | 'activating' = 'checking';
     try {
       toolDefinitionOps.add(1, { op: 'reconnect' });
       const id = param(c, 'id');
@@ -1544,27 +1549,45 @@ export function createToolRoutes(
         .safeParse(body);
       if (!reviewed.success)
         return c.json(
-          { success: false, error: 'Review the saved tool server again.' },
+          {
+            success: false,
+            persisted: false,
+            error: 'Review the saved tool server again.',
+          },
           400,
         );
       const current = await mcpService.getIntegration(id);
       if (launchesCommand(current) && !isRuntimeManagedIntegrationId(id)) {
-        const refused = refuseUngrantedCommandChoice(c);
+        const refused = refuseUngrantedCommandChoice(c, { persisted: false });
         if (refused) return refused;
       }
+      phase = 'probing';
       const def = await mcpService.probeIntegration(
         id,
         accountActor(c),
         reviewed.data.executionReview,
       );
+      phase = 'activating';
       if (def.enabled !== false) await reinitialize();
       return c.json({ success: true, data: integrationReadProjection(def) });
     } catch (error: unknown) {
+      if (
+        phase === 'checking' ||
+        (phase === 'probing' && error instanceof ToolServerWriteRefused)
+      )
+        return c.json(
+          { success: false, persisted: false, error: errorMessage(error) },
+          400,
+        );
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
   });
 
-  app.post('/:id/enabled', validate(integrationEnabledSchema), async (c) => {
+  const validateToggle = validate(integrationEnabledSchema, {
+    writeRefusal: true,
+  });
+  app.post('/:id/enabled', validateToggle, async (c) => {
+    let saving = false;
     try {
       const id = param(c, 'id');
       const body = getBody(c) as {
@@ -1578,16 +1601,17 @@ export function createToolRoutes(
         !isRuntimeManagedIntegrationId(id) &&
         launchesCommand(await mcpService.getIntegration(id))
       ) {
-        const refused = refuseUngrantedCommandChoice(c);
+        const refused = refuseUngrantedCommandChoice(c, { persisted: false });
         if (refused) return refused;
       }
-      const result = await persistAndActivate(id, () =>
-        mcpService.setEnabled(
+      const result = await persistAndActivate(id, () => {
+        saving = true;
+        return mcpService.setEnabled(
           id,
           body.enabled as boolean,
           body.executionReview,
-        ),
-      );
+        );
+      });
       if (!result.applied) {
         return c.json(
           { success: false, error: result.error, persisted: false },
@@ -1602,7 +1626,16 @@ export function createToolRoutes(
         data: integrationReadProjection(result.def),
       });
     } catch (error: unknown) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      return c.json(
+        {
+          success: false,
+          error: errorMessage(error),
+          ...(!saving || error instanceof ToolServerWriteRefused
+            ? { persisted: false }
+            : {}),
+        },
+        400,
+      );
     }
   });
 
