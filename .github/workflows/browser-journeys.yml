@@ -1,0 +1,164 @@
+name: "Main: Browser journeys"
+
+on:
+  schedule:
+    - cron: '37 7 * * *'
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit on main's first-parent history (defaults to this run's main commit)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-browser-journeys
+  cancel-in-progress: false
+
+jobs:
+  choose:
+    if: github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - &main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env: &http
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ inputs.commit && '0' || '1' }}
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - id: source
+        env:
+          TARGET: ${{ inputs.commit || github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" =~ ^[a-f0-9]{40}$ ]]
+          git rev-list --first-parent HEAD | grep -Fx "$TARGET" >/dev/null
+          echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
+      - name: Give landing work first use of the runners
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/browser-specs-by-hand.mjs wait --minutes=20
+
+  run:
+    needs: choose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        buckets:
+          - product-1
+          - product-2
+          - product-3
+          - extended
+          - smoke-live,first-run,starter-clean-install
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
+      options: --ipc=host --init
+    defaults:
+      run:
+        shell: bash
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      STATION_CI_ACCOUNTS: absent
+      STATION_E2E_STARTUP_DEADLINE_MS: '600000'
+      SOURCE: ${{ needs.choose.outputs.sha }}
+      BUCKETS: ${{ matrix.buckets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env: *http
+        with:
+          persist-credentials: false
+          ref: ${{ needs.choose.outputs.sha }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env: *http
+        with:
+          persist-credentials: false
+          path: .main
+      - *node
+      - name: Check for queued pull requests again before setup
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=5
+      - uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
+      - run: npm run dependencies:ci
+      - run: npm run build:connect && npm run build:sdk
+      - id: suites
+        name: Run all assigned suites even after a failure
+        timeout-minutes: 45
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          export GITHUB_SHA="$SOURCE"
+          export PW_REPORTER="line,$PWD/.main/scripts/browser-journeys.mjs"
+          export BROWSER_SPECS_RESULTS="$RUNNER_TEMP/events.ndjson"
+          export GITHUB_STEP_SUMMARY="$RUNNER_TEMP/private-summary"
+          node .main/scripts/browser-journeys.mjs run >"$RUNNER_TEMP/private-log" 2>&1
+      - name: Keep only counts and spec identifiers
+        if: always()
+        env:
+          OUTCOME: ${{ steps.suites.outcome }}
+        run: node .main/scripts/browser-journeys.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: journeys-${{ github.run_attempt }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/counts.json
+          if-no-files-found: error
+          retention-days: 2
+
+  report:
+    name: Browser journeys result
+    if: always() && github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
+    needs: [choose, run]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - *main
+      - *node
+      - name: Read the tested commit as data
+        env:
+          SOURCE: ${{ needs.choose.outputs.sha || github.sha }}
+        run: |
+          git show "$SOURCE:tests/e2e-manifest.mjs" > "$RUNNER_TEMP/manifest"
+          git ls-tree -r --name-only "$SOURCE" -- tests > "$RUNNER_TEMP/paths"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: journeys-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/parts
+      - name: Record one verdict, including missing results
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SOURCE: ${{ needs.choose.outputs.sha }}
+          OUTCOME: ${{ needs.run.result }}
+          ISSUE: ${{ vars.BROWSER_HEALTH_ISSUE }}
+        with:
+          script: |
+            const { record } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/browser-journeys.mjs`);
+            await record(github, context, core);

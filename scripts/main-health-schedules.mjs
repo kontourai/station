@@ -178,18 +178,24 @@ export function scheduleEffectiveSince(crons, history = []) {
  *
  * @param {{
  *   intervalMs: number,
+ *   file?: string,
  *   lastRunAt: string | null,
  *   scheduleChangedAt?: string | null,
  *   now: number,
  * }} input
  */
 export function decideOverdue({
+  file,
   intervalMs,
   lastRunAt,
   scheduleChangedAt = null,
   now,
 }) {
-  const limitMs = overdueLimitMs(intervalMs);
+  // Catch one missed night before the next daily run can hide it.
+  const limitMs =
+    file === 'browser-journeys.yml'
+      ? 30 * 60 * MINUTE
+      : overdueLimitMs(intervalMs);
   const candidates = [lastRunAt, scheduleChangedAt]
     .map((value) => (value ? Date.parse(value) : Number.NaN))
     .filter(Number.isFinite);

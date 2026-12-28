@@ -528,6 +528,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
       '.github/workflows/daily-driver.yml',
+      '.github/workflows/browser-journeys.yml',
       '.github/workflows/engine-compatibility.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
@@ -4079,6 +4080,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'browser-journeys.yml',
       'browser-specs.yml',
       'daily-driver.yml',
       'gallery-pr-check.yml',
