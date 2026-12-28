@@ -105,6 +105,9 @@ const derived = pathReadPinEdges({ root: ROOT });
  * construction. Shrinking this list is the goal; growing it is a decision.
  */
 const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
+  // Reads only the index files it made itself in a trackTempDirs folder, to
+  // see that no word of a deleted chat is left; its imports select it.
+  'src-server/knowledge-index/__tests__/forget-chats.test.ts',
   // Reads each workflow under .github/workflows by a name taken from a
   // directory listing, to check which pull-request workflows no source event
   // triggers. Its ci-health.mjs import selects it for changes to that script.

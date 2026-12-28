@@ -10,12 +10,12 @@ import { join } from 'node:path';
 import * as sdk from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { startStubAnthropic } from '../../../scripts/bench/station-weight-stub.mjs';
-import { claudeForTest } from '../../__test-utils__/bundled-claude.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   claudeNativeSessionStays,
   deleteClaudeNativeSession,
 } from '../adapters/claude-native-session-delete.js';
+import { claudeForTest } from './bundled-claude.js';
 
 const makeTempDir = trackTempDirs();
 const engine = claudeForTest();

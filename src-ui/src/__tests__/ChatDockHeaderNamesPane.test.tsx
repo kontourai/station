@@ -78,7 +78,8 @@ describe('ChatDockHeader in a bar that names the pane', () => {
       expect(container.querySelector('.chat-dock__header')).toBeNull();
       // No session count anywhere in the bar: the inbox enumerates them.
       expect(trailing.textContent).not.toMatch(/sessions?/i);
-      expect(leading.textContent).toBe('');
+      // The bar names the list, and no chat of it.
+      expect(leading.textContent).toBe('Chats');
 
       // The verbs arrive with a lazily loaded chunk; a cold transform of it
       // can take seconds in this runner.

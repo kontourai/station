@@ -11,12 +11,12 @@ import { dirname, join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { startStubAnthropic } from '../../../scripts/bench/station-weight-stub.mjs';
-import { claudeForTest } from '../../__test-utils__/bundled-claude.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   CLAUDE_MANAGED_DROP_IN_MAX_FILES,
   CLAUDE_USER_SETTINGS_MAX_BYTES,
 } from '../adapters/claude-instruction-files.js';
+import { claudeForTest } from './bundled-claude.js';
 
 const { mockQuery, mockFindCliBinaryAsync, mockRunCliCommand } = vi.hoisted(
   () => ({

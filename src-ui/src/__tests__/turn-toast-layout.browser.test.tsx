@@ -89,7 +89,9 @@ test('a finished chat is one short notice at every width, over the top bar on a 
       const desktop = await measure(1280);
       expect(desktop.message && desktop.title, theme).toBe(true);
       expect(desktop.eyebrow, theme).toBe(false);
-      expect(desktop.height, theme).toBeLessThanOrEqual(56);
+      // Two lines for the outcome at most, one for the chat, as on a phone:
+      // how wide the words are depends on the system's font.
+      expect(desktop.height, theme).toBeLessThanOrEqual(72);
       // Under the desktop's top bar, on the phone's.
       expect(desktop.top, theme).toBeGreaterThanOrEqual(46);
       expect(phone.top, theme).toBeLessThan(10);

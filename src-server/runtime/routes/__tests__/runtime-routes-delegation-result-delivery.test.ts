@@ -325,7 +325,11 @@ async function composeOver(
         throw new Error('no project');
       },
     }),
-    projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
+    projectMembership: deepStub({
+      admissionsForResolvedPrincipal: () => [],
+      // The shutdown calls what this returns.
+      subscribeJoined: () => () => undefined,
+    }),
     taskGraphService: {
       ...routeTaskGraphStub(),
       readTaskView: (id: string) =>

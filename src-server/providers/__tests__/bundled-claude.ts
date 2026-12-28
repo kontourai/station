@@ -1,4 +1,4 @@
-import { bundledClaudeExecutable } from '../../scripts/bench/station-weight.mjs';
+import { bundledClaudeExecutable } from '../../../scripts/bench/station-weight.mjs';
 
 /**
  * The Claude Code program bundled with its SDK, for a test that runs it

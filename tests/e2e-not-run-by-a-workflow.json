@@ -169,5 +169,14 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "tests/chat-deleted-for-good.spec.ts": {
+      "reason": "New: deletes a chat in a running Station and searches its folder for what is left. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "The chat list (feat/chats-on-inbox)"
+    },
+    "tests/restart-while-asked.spec.ts": {
+      "reason": "New: restarts Station while an agent waits for an answer. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "The chat list (feat/chats-on-inbox)"
+    }
+  }
 }
