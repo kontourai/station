@@ -5,6 +5,7 @@ import { Dialog } from '../../components/Dialog';
 import { useAccountIdentity } from '../../components/header/AccountIdentity';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { getInitials } from '../../utils/layout';
 
 // Store only a small square crop without the original photo metadata.
@@ -90,7 +91,6 @@ function EditProfile({
   return (
     <Dialog
       title="Change name and picture"
-      subtitle="Only on this device."
       size="sm"
       onClose={close}
       footer={
@@ -177,7 +177,15 @@ function EditProfile({
             />
           }
         />
-        {error && <p role="alert">{error}</p>}
+        <AttachedNotice
+          notice={
+            error
+              ? { tone: 'danger', text: error, onDismiss: () => setError('') }
+              : null
+          }
+        >
+          <span className="settings__field-hint">Only on this device.</span>
+        </AttachedNotice>
       </form>
     </Dialog>
   );

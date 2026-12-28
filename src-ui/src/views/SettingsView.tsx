@@ -72,6 +72,7 @@ import type { SectionNavItem } from '../components/SectionNav';
 import {
   ErrorState,
   FilteredEmpty,
+  LastingState,
   Skeleton,
   SkeletonBlock,
 } from '../components/state';
@@ -1386,9 +1387,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         />
       )}
       {findDiffControls && (
-        <p role="status" className="settings__section-note">
-          Open a diff and choose Split view or Wrap lines in its toolbar or menu.
-        </p>
+        <LastingState>
+          <p role="status" className="settings__section-note">
+            Open a diff and choose Split view or Wrap lines in its toolbar or
+            menu.
+          </p>
+        </LastingState>
       )}
       {!findDiffControls &&
         searchQuery.trim() &&

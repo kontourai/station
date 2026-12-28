@@ -2628,6 +2628,19 @@ describe('settings catalog completeness', () => {
     );
     expect(choose).toHaveBeenCalledOnce();
     expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const status = within(dialog).getByRole('status');
+    expect(status.textContent).toBe('');
+    fireEvent.change(picker, {
+      target: {
+        files: [new File(['example'], 'notes.txt', { type: 'text/plain' })],
+      },
+    });
+    await waitFor(() =>
+      expect(status.textContent).toBe('Choose a JPEG, PNG or WebP picture.'),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }));
+    expect(status.textContent).toBe('');
+    expect(within(dialog).getByText('Only on this device.')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Display name'), {
       target: { value: 'River Lake' },
     });
