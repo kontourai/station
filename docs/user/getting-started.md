@@ -2762,6 +2762,8 @@ name and reads it again until it answers; you don't need to press anything.
 If you were invited to a Project, Home shows what you can do there. **For you**
 lists messages that mention you. **Shared with you** lists each Project, whether
 its channels have something new, and the first three of its open Tasks.
+**Your chats** comes last, with your three newest chats and a way to all of them.
+Without a chat of your own it isn't there.
 
 ## Run A Scheduled Readiness Check
 

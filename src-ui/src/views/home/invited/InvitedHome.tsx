@@ -9,9 +9,11 @@ import { useNavigationActions } from '../../../contexts/NavigationContext';
 import { useKeepTrying } from '../../../hooks/useKeepTrying';
 import { useOwnFailure } from '../../../hooks/useOwnFailure';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
+import type { NavigationView } from '../../../types';
 import { HOME_LIST_ROWS, rowsShown } from '../home-card-sizes';
 import { ForYouRows } from './ForYouRows';
 import { useSharedWithMe } from './useSharedWithMe';
+import { YourChats } from './YourChats';
 import '../../../components/needs/row-words.css';
 import './InvitedHome.css';
 
@@ -20,10 +22,14 @@ const tasksPath = (slug: string) => `${projectPath(slug)}/layouts/tasks`;
 
 /**
  * Home for a person who isn't this Station's owner: what others sent them and
- * what is shared with them. It asks Station for nothing they can't
+ * what is shared with them, then their own chats. It asks Station for nothing they can't
  * use, and offers nothing they can't do.
  */
-export function InvitedHome() {
+export function InvitedHome({
+  onNavigate,
+}: {
+  onNavigate: (view: NavigationView) => void;
+}) {
   const { navigate } = useNavigationActions();
   // Their sign-in ran out: the app put away what it had read for them.
   const locked =
@@ -106,16 +112,19 @@ export function InvitedHome() {
         ) : (
           <SkeletonBlock count={3} label="Loading what is shared with you" />
         )
-      ) : total === 0 && waiting.length === 0 ? (
-        <section aria-labelledby="home-nothing-shared">
-          <h2 id="home-nothing-shared">Nothing is shared with you here yet</h2>
-          <p className="invited-home__note">
-            Ask the person who invited you. What they share appears here by
-            itself.
-          </p>
-        </section>
       ) : (
         <>
+          {total === 0 && waiting.length === 0 && (
+            <section aria-labelledby="home-nothing-shared">
+              <h2 id="home-nothing-shared">
+                Nothing is shared with you here yet
+              </h2>
+              <p className="invited-home__note">
+                Ask the person who invited you. What they share appears here by
+                itself.
+              </p>
+            </section>
+          )}
           {above && forYou}
           {shared.length > 0 && (
             <section aria-labelledby="home-shared-with-you">
@@ -144,6 +153,7 @@ export function InvitedHome() {
             </section>
           )}
           {!above && forYou}
+          <YourChats look={stands} onNavigate={onNavigate} />
         </>
       )}
     </div>

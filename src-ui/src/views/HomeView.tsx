@@ -134,7 +134,7 @@ export function HomeView(props: HomeViewProps) {
           <SkeletonList count={3} label="Loading what is shared with you" />
         }
       >
-        <InvitedHome />
+        <InvitedHome onNavigate={props.onNavigate} />
       </Suspense>
     </section>
   );

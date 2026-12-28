@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from 'vitest';
  */
 const seam = vi.hoisted(() => ({
   shared: [] as { id: string; slug: string; name: string }[],
-  ownersModel: vi.fn(),
+  chats: vi.fn(() => null as React.ReactNode),
 }));
 vi.mock('../contexts/AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({
@@ -34,8 +34,11 @@ vi.mock('@kontourai/station-connect', async (original) => ({
   ...(await original<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({ activeConnection: null }),
 }));
-vi.mock('../views/home/useHomeViewModel', () => ({
-  useHomeViewModel: seam.ownersModel,
+// Their chats come from the list every page reads; their own test is beside it.
+vi.mock('../views/home/invited/YourChats', () => ({ YourChats: seam.chats }));
+vi.mock('../views/home/HomeWorkspacePane', () => ({
+  HomeWorkspacePaneBindingProvider: () => null,
+  HomeWorkspacePane: () => <div data-testid="owners-home" />,
 }));
 vi.mock('../components/notifications/person-mentions', () => ({
   usePersonMentions: () => ({
@@ -90,6 +93,8 @@ test.each([
     expect(container.textContent).not.toMatch(
       /new project|start|engine|needs you|last 14 days/i,
     );
-    expect(seam.ownersModel).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('owners-home')).toBeNull();
+    // Last on the page, with a Project and without one.
+    expect(seam.chats).toHaveBeenCalled();
   },
 );

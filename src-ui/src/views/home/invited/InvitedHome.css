@@ -83,6 +83,30 @@
   justify-content: center;
   min-inline-size: 5rem;
 }
+/* A chat's row is as high as the others, and its sign says how it stands. */
+.invited-home__card .finished-row__open {
+  min-block-size: max(4.125rem, 4.71em);
+}
+.invited-home__card .finished-row__mark[data-tone="attention"] {
+  color: var(--st-warning);
+}
+.invited-home__card .finished-row__mark[data-tone="active"] {
+  color: var(--k-active);
+}
+.invited-home__card .finished-row__mark[data-tone="broken"] {
+  color: var(--status-error);
+}
+.invited-home__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  text-decoration: none;
+}
+.invited-home__link:hover {
+  text-decoration: underline;
+}
 /* Beside the button, or on a narrow page after the Project. */
 .invited-home__since {
   display: none;
