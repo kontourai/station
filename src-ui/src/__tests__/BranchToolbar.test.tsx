@@ -618,7 +618,9 @@ describe('BranchToolbar', () => {
       />
     );
     const { rerender } = render(bar());
-    const row = screen.getByText('1 commit not pushed').parentElement!;
+    const row = screen
+      .getByText('1 commit not pushed')
+      .closest<HTMLElement>('.branch-toolbar__unpushed')!;
     fireEvent.click(within(row).getByRole('button', { name: 'Push' }));
     expect(pushMutate).toHaveBeenCalledTimes(1);
     act(() => pushMutate.mock.calls[0]![1].onSuccess());
