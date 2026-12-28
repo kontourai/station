@@ -1147,6 +1147,22 @@ test.describe('Settings discovery and preferences', () => {
     },
   ];
 
+  test('the search box stands on the same edges as the list under it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await goToSettings(page);
+    const edges = async (box: import('@playwright/test').Locator) => {
+      const { x, width } = (await box.boundingBox())!;
+      return [Math.round(x), Math.round(x + width)];
+    };
+    expect(
+      await edges(page.getByRole('searchbox', { name: 'Filter settings' })),
+    ).toEqual(
+      await edges(page.getByRole('link', { name: 'General', exact: true })),
+    );
+  });
+
   test('discovers the four rows through Settings search and the palette', async ({
     page,
   }, testInfo) => {
