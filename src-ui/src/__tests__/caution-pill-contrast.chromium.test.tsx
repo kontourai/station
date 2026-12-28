@@ -1,16 +1,15 @@
 /**
  * @vitest-environment jsdom
  *
- * #5781: why the caution state chip (and the SDK pill's warning, which paints
- * the same pair through `--warning-bg` / `--warning-text`) keeps its darker
- * caution ink instead of the kit caution the Home and dock rows use. Measured
- * in Chromium from the real stylesheets and composited over the page, the
- * panel and the raised panel, because jsdom resolves no colour mixing: the kit
- * caution as text on the soft caution fill falls under 4.5:1 on the light
- * page, so moving the chip onto it would fail WCAG 1.4.3 there. The chip's
- * own ink holds 4.5:1 everywhere. If a kit or token change lifts the light
- * page ratio to 4.5:1, this test fails and the chip can move to the kit
- * caution.
+ * #5781: the caution state chip draws its word in the kit caution the Home and
+ * dock rows use, so "Cut off" has one warning colour. Measured in Chromium from
+ * the real stylesheets and composited over the page, the panel and the raised
+ * panel, because jsdom resolves no colour mixing: the kit caution as text on
+ * the soft caution fill clears WCAG 1.4.3's 4.5:1 on every light and dark
+ * surface. The SDK pill's warning keeps its own pair (`--warning-bg` /
+ * `--warning-text`, which colours other surfaces too) and holds 4.5:1 as well.
+ * If a kit or token change takes the kit caution under 4.5:1 anywhere, this
+ * test fails before the chip does.
  */
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -108,32 +107,32 @@ async function measure(
 }
 
 describe.skipIf(!chromiumAvailable)('the caution chip’s word colour', () => {
-  test('the kit caution on the soft caution fill measures under 4.5:1 on the light page, so the chip keeps its own ink', async () => {
+  test('on the light page the chip draws the kit caution, which clears 4.5:1 on the soft caution fill', async () => {
     const { chip, kitCaution, pill } = await measure('light');
-    // Measured in Chromium 160 (kit light): 4.45 page, 4.85 panel, 4.68 raised.
-    expect(kitCaution['--k-bg']).toBeCloseTo(4.45, 1);
-    expect(kitCaution['--k-bg']).toBeLessThan(4.5);
-    expect(kitCaution['--k-panel']).toBeCloseTo(4.85, 1);
-    expect(kitCaution['--k-panel-raised']).toBeCloseTo(4.68, 1);
+    // Measured in Chromium (kit light): 5.05 page, 5.55 panel, 5.30 raised.
+    expect(kitCaution['--k-bg']).toBeCloseTo(5.05, 1);
+    expect(kitCaution['--k-panel']).toBeCloseTo(5.55, 1);
+    expect(kitCaution['--k-panel-raised']).toBeCloseTo(5.3, 1);
     for (const surface of SURFACES) {
-      expect({ surface, chip: chip[surface] >= 4.5 }).toEqual({
+      expect(kitCaution[surface]).toBeGreaterThanOrEqual(4.5);
+      // The chip is the kit caution word, not a darker ink of its own.
+      expect({ surface, chip: chip[surface] }).toEqual({
         surface,
-        chip: true,
+        chip: kitCaution[surface],
       });
-      // The SDK pill's warning paints the chip's own pair.
-      expect(pill[surface]).toBe(chip[surface]);
+      expect(pill[surface]).toBeGreaterThanOrEqual(4.5);
     }
   }, 60_000);
 
-  test('in the dark theme the kit caution clears 4.5:1 everywhere, and the chip’s ink still does too', async () => {
+  test('in the dark theme the chip draws the kit caution too, and both it and the SDK pill clear 4.5:1', async () => {
     const { chip, kitCaution, pill } = await measure('dark');
-    // Measured in Chromium 160 (kit dark): 8.12 page, 7.31 panel, 6.66 raised.
+    // Measured in Chromium (kit dark): 8.12 page, 7.31 panel, 6.66 raised.
     expect(kitCaution['--k-bg']).toBeCloseTo(8.12, 1);
     expect(kitCaution['--k-panel']).toBeCloseTo(7.31, 1);
     expect(kitCaution['--k-panel-raised']).toBeCloseTo(6.66, 1);
     for (const surface of SURFACES) {
-      expect(chip[surface]).toBeGreaterThanOrEqual(4.5);
-      expect(pill[surface]).toBe(chip[surface]);
+      expect(chip[surface]).toBe(kitCaution[surface]);
+      expect(pill[surface]).toBeGreaterThanOrEqual(4.5);
     }
   }, 60_000);
 });
