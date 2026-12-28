@@ -784,7 +784,7 @@ describe('ProjectTasksSection', () => {
     expect(updateTaskStatus).not.toHaveBeenCalled();
     fireEvent.click(markDone);
     fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
-    expect(await within(card).findByText('Not saved')).toBeTruthy();
+    expect(await within(card).findByText('Not moved')).toBeTruthy();
     expect(
       within(card).getByText(/This Task can't move from Blocked to Done/),
     ).toBeTruthy();
