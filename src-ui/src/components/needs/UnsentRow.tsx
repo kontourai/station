@@ -9,7 +9,10 @@ import type { OutboundStationIdentity } from '../../lib/outboundQueue';
 import { showUnsent } from '../../lib/showUnsent';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  STATION_FAILURE_UNREACHABLE,
+} from '../../utils/stationFailure';
 
 /**
  * A message that never left this device: what it says, and the way to its chat,
@@ -46,7 +49,17 @@ export function UnsentRow({
         await outboundDispatch.sendHeld(id, station, conversationId);
       else await outboundDispatch.retry(id, station, conversationId);
     } catch (error) {
-      setFailure(describeStationFailure(error).body);
+      // It is still not sent, so the line goes on beginning with that.
+      const { body } = describeStationFailure(error);
+      setFailure(
+        `Not sent · ${
+          action === 'discard'
+            ? 'it couldn’t be discarded'
+            : body === STATION_FAILURE_UNREACHABLE
+              ? 'Station couldn’t be reached'
+              : body
+        }`,
+      );
     } finally {
       setBusy(undefined);
     }

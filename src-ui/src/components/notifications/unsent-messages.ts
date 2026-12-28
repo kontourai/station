@@ -34,9 +34,9 @@ export function unsentMessages(
         id: turn.clientTurnId,
         text: turn.content.replace(/\s+/g, ' ').trim() || 'A file',
         why: left
-          ? 'Not sent: its window was closed first'
+          ? 'Not sent · its window was closed first'
           : blocked
-            ? 'Not sent: choose a provider in the chat first'
+            ? 'Not sent · choose a provider in the chat first'
             : 'Not sent · only on this device',
         at: turn.lastAttemptAt ?? turn.createdAt,
         sessionId: turn.sessionId,

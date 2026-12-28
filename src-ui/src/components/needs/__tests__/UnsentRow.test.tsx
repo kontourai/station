@@ -101,16 +101,26 @@ test('Discard throws it away, and a second press meanwhile does nothing', async 
   expect(dispatch.retry).not.toHaveBeenCalled();
 });
 
-test('a failed try says why in the same line', async () => {
+test('a failed try still begins with what matters, and says why', async () => {
   dispatch.retry.mockRejectedValue(new TypeError('Failed to fetch'));
+  dispatch.discard.mockRejectedValue(new Error('locked'));
   render(<UnsentRow message={message()} station={station} />);
   fireEvent.click(
     screen.getByRole('button', { name: 'Send now: Forty rolls please' }),
   );
   await waitFor(() =>
-    expect(screen.getByRole('status').textContent).not.toContain('Not sent'),
+    expect(screen.getByRole('status').textContent).toBe(
+      'Not sent · Station couldn’t be reached',
+    ),
   );
-  expect(screen.getByRole('status').textContent).not.toBe('');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Discard: Forty rolls please' }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('status').textContent).toBe(
+      'Not sent · it couldn’t be discarded',
+    ),
+  );
 });
 
 test('where sending can’t help, or its Station isn’t the one shown, it isn’t offered', () => {
@@ -118,7 +128,7 @@ test('where sending can’t help, or its Station isn’t the one shown, it isn�
     <UnsentRow
       message={message({
         send: undefined,
-        why: 'Not sent: choose a provider in the chat first',
+        why: 'Not sent · choose a provider in the chat first',
       })}
       station={station}
     />,
