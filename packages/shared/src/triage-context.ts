@@ -151,6 +151,9 @@ export function createTriageRunDirectory(
   if (existsSync(runDir))
     throw new Error('Refusing to reuse an existing triage run.');
   mkdirSync(runDir, { mode: 0o700 });
+  // On Windows it has only its parent's rights so far, and the check below
+  // asks for its own.
+  ensureWindowsDirectoriesTrusted(runWindowsTrustCommand, [runDir]);
   assertOwnerDirectory(runDir, true);
   return runDir;
 }
