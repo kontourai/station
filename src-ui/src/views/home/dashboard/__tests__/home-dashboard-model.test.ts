@@ -1,10 +1,8 @@
 import { needsYou } from '@kontourai/station-contracts/attention';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
-import type {
-  OrchestrationSessionSummary,
-  TaskListRecord,
-} from '@kontourai/station-sdk';
+import type { TaskListRecord } from '@kontourai/station-sdk';
 import { describe, expect, test } from 'vitest';
+import { sessionSummary } from '../../../../__tests__/helpers/session-summary';
 import { automationsWithRuns, projectTaskRows } from '../home-dashboard-model';
 
 describe('Tasks by Project', () => {
@@ -32,25 +30,19 @@ describe('Tasks by Project', () => {
         task('e', 'gone', { sessionId: 'run' }),
       ],
       [
-        {
+        sessionSummary({
           threadId: 'run',
           provider: 'codex',
           status: 'running',
           lifecycleState: 'running',
           hasActiveTurn: true,
-          createdAt: '2026-12-20T00:00:00Z',
-          updatedAt: '2026-12-20T00:00:00Z',
-          answerability: { answerable: true },
-        } as OrchestrationSessionSummary,
-        {
+        }),
+        sessionSummary({
           threadId: 'asks',
           provider: 'codex',
           status: 'running',
           lifecycleState: 'needs_input',
-          createdAt: '2026-12-20T00:00:00Z',
-          updatedAt: '2026-12-20T00:00:00Z',
-          answerability: { answerable: true },
-        } as OrchestrationSessionSummary,
+        }),
       ],
       needsYou({
         items: [

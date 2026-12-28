@@ -1,3 +1,4 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
@@ -45,14 +46,14 @@ const project = (slug: string, name: string) => ({
   createdAt: ago(9_000),
   updatedAt: ago(4),
 });
-const ASKING = {
+const ASKING: OrchestrationSessionSummary = {
   threadId: 'asks',
   conversationId: 'asks',
   displayTitle: 'Move the invoices',
   provider: 'codex',
   model: 'gpt-5.3-codex',
   projectSlug: 'station',
-  assignedAgentSlug: 'codex-agent',
+  assignedAgentSlug: agentId('codex-agent'),
   status: 'ready',
   lifecycleState: 'needs_input',
   hasActiveTurn: false,
@@ -63,7 +64,7 @@ const ASKING = {
   eventCount: 0,
   controlMode: 'station-owned',
   answerability: { answerable: true },
-} as unknown as OrchestrationSessionSummary;
+};
 const FINISHED = 'Ship the pricing page';
 const OPENED = 'Fix the Android sign-in crash';
 /** What each Project must say, on Home and on the page. */
