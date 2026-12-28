@@ -496,6 +496,9 @@ function AttentionAction({
       ) {
         return <InboxOpenChat href={item.openHref} onOpen={onOpen} />;
       }
+      // No chat shows it whole, and nothing is allowed unseen.
+      if (!item.requestReference && !item.openHref)
+        return <ApprovalActions item={item} dismissInMenu denyOnly />;
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
@@ -893,9 +896,12 @@ function ProposedChangeActions({
 function ApprovalActions({
   item,
   dismissInMenu = false,
+  denyOnly = false,
 }: {
   item: ApprovalAttentionItem;
   dismissInMenu?: boolean;
+  /** Station can't show the whole request, so nobody can allow it from here. */
+  denyOnly?: boolean;
 }) {
   const recordDecision = useRecordInboxDecision();
   const away = useAway();
@@ -932,13 +938,21 @@ function ApprovalActions({
       record,
     );
   };
+  const actions = (
+    item.source.notificationSource === 'approval-inbox'
+      ? actionsFromApprovalDecisions(item.allowedDecisions)
+      : item.actions
+  ).filter(({ id }) => !denyOnly || id === 'decline');
   return (
     <>
+      {denyOnly && (
+        <p className="attention-item__detail">
+          Station can't show everything it asks for, so it can only be denied
+          here.
+        </p>
+      )}
       <WhileAway away={away} className="notice-actions">
-        {(item.source.notificationSource === 'approval-inbox'
-          ? actionsFromApprovalDecisions(item.allowedDecisions)
-          : item.actions
-        ).map((action) => (
+        {actions.map((action) => (
           <NoticeAction
             key={action.id}
             type="button"
