@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  isRelayPreEffectRefusalCode,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
@@ -837,7 +840,7 @@ export function acceptsTurnTerminalEvent(
   if (
     event.method === 'runtime.error' &&
     event.provider === 'station-agent' &&
-    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    isRelayPreEffectRefusalCode(event.code) &&
     event.failurePhase === 'refused'
   ) {
     return Boolean(event.turnId);

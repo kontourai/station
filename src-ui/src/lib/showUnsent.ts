@@ -5,14 +5,16 @@ const JUST_PRESSED_MS = 1_000;
 
 /** The chat whose unsent message was asked for, until it is there to show it. */
 let asked: { chat: string; at: number } | undefined;
+const listeners = new Set<() => void>();
 
 /**
  * Shows the reader their own unsent message in its chat: call it when a "Not
  * sent" row is pressed, beside opening the chat. `chat` is its conversation, or
- * its session while it has none.
+ * its session while it has none. It also opens a list that was closed by hand.
  */
 export function showUnsent(chat: string): void {
   asked = { chat, at: Date.now() };
+  for (const listener of listeners) listener();
 }
 
 /**
@@ -31,4 +33,9 @@ export function takeShowUnsent(
   }
   asked = undefined;
   return age < WAITS_MS;
+}
+
+export function onShowUnsent(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }

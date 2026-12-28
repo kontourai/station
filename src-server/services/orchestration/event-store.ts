@@ -16847,6 +16847,13 @@ export class EventStore extends SessionListingReader {
     return this.voiceTurnRuns;
   }
 
+  /** An earlier start is fenced, even after its process is gone. No claim is released here. */
+  hasUnconfirmedSessionStart(threadId: string): boolean {
+    return !!this.cachedStatement(
+      "SELECT 1 FROM orchestration_turn_boundaries WHERE thread_id = ? AND state = 'indeterminate' AND boundary_id GLOB 'session-start-boundary:*' LIMIT 1",
+    ).get(threadId);
+  }
+
   /** Private runtime composition for session turn provider boundaries. */
   sessionTurnBoundaryAuthority(): SessionTurnBoundaryAuthority {
     return this.sessionTurnBoundaries;

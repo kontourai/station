@@ -81,14 +81,38 @@ export function createStderrTail(): {
    * failure waits for this before quoting.
    */
   settled: (maxMs: number) => Promise<void>;
+  /** Consume only newline-terminated lines, keeping split diagnostics together. */
+  drainComplete: () => string[];
+  lines: () => string[];
   lastLine: () => string | undefined;
 } {
   let tail = '';
+  let truncated = false;
+  // A slow launch can report its output before the engine exits. Keep
+  // the last line for classifying the exit, without printing it again.
+  let lastReportedLine: string | undefined;
+  const lines = () => {
+    // The first retained fragment may have lost a credential prefix.
+    const newline = tail.indexOf('\n');
+    const complete = !truncated
+      ? tail
+      : newline < 0
+        ? ''
+        : tail.slice(newline + 1);
+    return complete
+      .replace(ANSI_ESCAPE_SEQUENCE, '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  };
   let ended = false;
   const waiters = new Set<() => void>();
   return {
     push(chunk) {
-      tail = (tail + chunk).slice(-STDERR_TAIL_MAX);
+      const next = tail + chunk;
+      if (next.length > STDERR_TAIL_MAX)
+        truncated = next.at(-STDERR_TAIL_MAX - 1) !== '\n';
+      tail = next.slice(-STDERR_TAIL_MAX);
     },
     end() {
       ended = true;
@@ -107,14 +131,20 @@ export function createStderrTail(): {
         waiters.add(done);
       });
     },
+    drainComplete() {
+      const end = tail.lastIndexOf('\n');
+      if (end < 0) return [];
+      const partial = tail.slice(end + 1);
+      tail = tail.slice(0, end + 1);
+      const complete = lines();
+      lastReportedLine = complete.at(-1) ?? lastReportedLine;
+      tail = partial;
+      truncated = false;
+      return complete;
+    },
+    lines,
     lastLine() {
-      const lines = tail
-        // A CLI's error is often styled; quote the text, not the escapes.
-        .replace(ANSI_ESCAPE_SEQUENCE, '')
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-      const last = lines.at(-1);
+      const last = lines().at(-1) ?? lastReportedLine;
       if (!last) return undefined;
       return last.length > STDERR_LINE_MAX
         ? `${last.slice(0, STDERR_LINE_MAX - 1)}…`

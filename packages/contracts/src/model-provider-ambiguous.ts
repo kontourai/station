@@ -12,6 +12,18 @@ export const MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE =
   'Ask the Station owner to turn one off.';
 export const MODEL_PROVIDER_AMBIGUOUS_SUMMARY = `Couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`;
 
+/** The provider connection does not offer the model that was asked for. */
+export const PROVIDER_MODEL_UNAVAILABLE_CODE = 'provider_model_unavailable';
+
+/** Why Station's own agent refused a turn before it called any model. */
 export const RELAY_PRE_EFFECT_REFUSAL_CODES = [
   MODEL_PROVIDER_AMBIGUOUS_CODE,
+  PROVIDER_MODEL_UNAVAILABLE_CODE,
 ] as const;
+export type RelayPreEffectRefusalCode =
+  (typeof RELAY_PRE_EFFECT_REFUSAL_CODES)[number];
+
+export const isRelayPreEffectRefusalCode = (
+  code: unknown,
+): code is RelayPreEffectRefusalCode =>
+  RELAY_PRE_EFFECT_REFUSAL_CODES.some((known) => known === code);

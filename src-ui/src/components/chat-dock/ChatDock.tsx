@@ -22,6 +22,7 @@ import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
+import { continuationRecovery } from '../../utils/continuationRecovery';
 import {
   describeFailedAction,
   describeStationFailure,
@@ -3585,14 +3586,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         { ...input, now: Date.now() },
                       ),
                     ),
-                  onDefiniteFailure: (clientTurnId) =>
+                  onDefiniteFailure: (
+                    clientTurnId,
+                    error,
+                    targetAgent,
+                    withMessage,
+                  ) => {
+                    const state = activeChatsStore.getSnapshot()[sessionId];
                     updateChat(
                       sessionId,
-                      refuseConversationHandoffUiState(
-                        activeChatsStore.getSnapshot()[sessionId],
-                        clientTurnId,
-                      ),
-                    ),
+                      refuseConversationHandoffUiState(state, clientTurnId),
+                    );
+                    const notice = continuationRecovery(
+                      error,
+                      targetAgent,
+                      withMessage,
+                    );
+                    if (notice && state?.pendingClientTurnId === clientTurnId) {
+                      activeChatsStore.addEphemeralMessage(sessionId, notice);
+                      close();
+                    }
+                  },
                   onAccepted: ({
                     receipt,
                     target,
@@ -6123,7 +6137,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (!sessionId) return;
     updateChat(sessionId, {
       input: followUp.text,
-      ...(followUp.mode === 'edit' && followUp.attachments.length
+      ...(followUp.mode !== 'regenerate' && followUp.attachments.length
         ? { attachments: followUp.attachments }
         : {}),
     });
@@ -6413,7 +6427,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     // if it fails (with the reason and a retry) or the Agent cannot run.
     const agent = agents.find(
       (entry) =>
-        entry.slug === request.fork?.agentSlug &&
+        entry.slug === (request.targetAgent ?? request.fork?.agentSlug) &&
         agentRunnability(entry).runnable,
     );
     const source = await openForkDraft(
@@ -6426,7 +6440,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     if (agent) {
       // No dialog while it runs: say so, as a fork takes a moment to open.
       showToast(
-        request.mode === 'regenerate' ? 'Regenerating…' : 'Opening the edit…',
+        request.mode === 'continue'
+          ? 'Opening a new chat…'
+          : request.mode === 'regenerate'
+            ? 'Regenerating…'
+            : 'Opening the edit…',
         { tone: 'info' },
       );
       await runFork(source, agent, source.projectSlug, source.projectName);

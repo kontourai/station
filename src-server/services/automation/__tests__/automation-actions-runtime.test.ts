@@ -8148,6 +8148,48 @@ function slowClock() {
   });
 }
 
+test.each(['live', 'off'] as const)(
+  'after an unknown pre-send failure a queued rule runs once only if it is still live (%s)',
+  async (mode) => {
+    const { w, chat, rule, sent, run, end } = await chatWithRule({
+      working: true,
+    });
+    const key = `automation:${run()!.intentId}`;
+    const resolve = vi
+      .spyOn(w.service, 'resolveConversationContinuation')
+      .mockImplementationOnce(async () => {
+        if (mode === 'off') await setRuleMode(w, rule.id, 'off');
+        throw new Error('temporary failure before dispatch');
+      });
+    try {
+      await end(1);
+      await vi.waitFor(() =>
+        expect(w.inbox.entry(chat, key)?.state).toBe(
+          mode === 'live' ? 'sent' : 'refused',
+        ),
+      );
+      await w.runtime.tick();
+      await w.inbox.reconcile();
+      await w.inbox.idle();
+      expect(resolve).toHaveBeenCalledTimes(mode === 'live' ? 2 : 1);
+      if (mode === 'live') {
+        expect(sent()).toEqual([
+          'a long piece of my own work',
+          'Look at the failure.',
+        ]);
+        expect(run()).toMatchObject({ state: 'running', turnId: 'turn-2' });
+      } else {
+        expect(sent()).toEqual(['a long piece of my own work']);
+        expect(w.inbox.entry(chat, key)?.reasonCode).toBe(
+          'automation_policy_unavailable',
+        );
+      }
+    } finally {
+      resolve.mockRestore();
+    }
+  },
+);
+
 test('a rule that writes in a chat never stops what somebody does there: its time starts with its own turn', async () => {
   slowClock();
   const { w, chat, interrupts, run, sent, end } = await chatWithRule({

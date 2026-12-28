@@ -1472,8 +1472,10 @@ folded open in place (grid rows `0fr` to `1fr`, so neighbours do not jump):
 "Sends when connected", "No answer yet. Resends only if it never arrived.",
 "Waits for the unsent message above", "Waits for its own Station", "Queued.
 Sends after this reply.", "Not sent" with Retry and Edit (Discard is in the
-bubble's ⋯ menu), "May have reached the agent" with Check and Discard…, and
-"Not confirmed" for this window's send with no answer. The outline stays solid
+bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
+"Not confirmed" for this window's send with no answer. While Station still
+tries or looks by itself, the line has no button: copy, edit and Discard… are in
+its ⋯ menu, and nothing else in the chat repeats the line. The outline stays solid
 for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming
 row appears with its first text, reasoning or tool row (the pill carries the
@@ -1788,7 +1790,6 @@ names nothing:
 | The next send (`next-send`) | The result of something the person just did | Command output and refusals, Stop outcomes, "Model selected", "Approval mode set", a message not sent again because it was already delivered |
 | No turn is running (`turn-idle`) | Advice about the running turn | "Send it after the turn finishes", MCP prompts and attachments that cannot be queued during a turn, steering confirmations and held steers |
 | The turn starts (`turn-started`) | Waiting for the turn to start | "Wait for the turn to start before using Send now" |
-| Nothing waits to send (`retry-settled`) | The queued-retry notice | "Send wasn't confirmed — queued to retry automatically" |
 | Dismissal (`dismissed`) | A failure to read and act on, or text kept nowhere else | Send failures, a full-access refusal, a dropped queued message with its text, background task results, Station's session-posture warnings, an MCP sign-in link |
 
 The chat store removes `turn-idle` and `turn-started` notices on the update
@@ -2123,13 +2124,22 @@ from a keyboard-focused trigger moves focus into the picker and Escape returns
 it to that trigger. Model and Agent pickers can take focus for search. Closing
 a picker opened by touch from an active draft returns focus to that draft.
 
-The Queue count opens the list from the composer toolbar. Move changes the
+The count of waiting messages opens the list, **Waiting**, from the composer
+toolbar. When they wait for a model, the chat's status leads to the same list,
+and the choice stands above the messages. Move changes the
 order of waiting messages. Tap a message to edit its full text in the
 composer. Save preserves its position, and Cancel restores the previous draft.
 Each preview shows up to four lines. Swipe left or open More to reveal
 cancellation behind the row. For an eligible text message, Steer is the
 rightmost action and sends its text into the current turn. Older connected
 Stations may support only cancelling a Station-held message.
+
+When the engine stops offering the model a waiting message asked for, the queue
+waits. A line above the message box names the model and offers another one with
+**Use for all**, or **Only the first**; with one message waiting there is a single
+**Use for this message**. New messages wait behind it, and the chat shows as
+needing you. If Station cannot tell, it sends the message
+([rules](../reference/session-api.md#let-station-hold-a-follow-up)).
 
 Claude Code, Codex, Muse on `muse serve` and the GitHub Copilot (SDK)
 preview engine have additive steering. A Muse Session on `muse exec` reports no
@@ -2401,19 +2411,11 @@ simple per-device preference rather than claiming to detect an attached keyboard
   smaller dock the failure banner steps aside and the composer repeats the
   latest send-failure notice as one line. This covers refused, failed or
   blocked sends, failed steering and dropped queued messages. A later accepted
-  send clears the notice. A queued retry keeps its notice in the
-  transcript. If the plain layout cannot leave 44px of transcript content
-  height for its action, the controls row offers the same labelled **Discard**
-  as a 44px target without adding another row or hiding transcript scrolling.
-  The toolbar's **Queue** dialog also lists the waiting message
-  and its delivery actions. If the message may already have reached Station,
-  **Discard…** asks first. The composer opens confirmation in a popover (a
-  sheet on a phone) so the short dock cannot clip it: focus moves to **Keep
-  it**, and Keep it, Escape or a tap outside returns focus to **Discard…**.
-  Confirming from any of these places removes the queued turn and its notice.
-  The notice also goes as soon as Station accepts the message, even while the
-  turn it started is still running, so it never offers Discard for a message
-  that was delivered.
+  send clears the notice. A message that waits to be sent again is no failure:
+  its own bubble says so, and the toolbar's **Waiting** dialog lists it with the
+  same menu, so it can be withdrawn also where a short dock hides the
+  transcript. If the message may already have reached Station, **Discard…** asks
+  first: focus moves to **Keep it**, which returns it to the menu.
   With composer priority, the chip strip drops to one scrolling row before
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the

@@ -323,7 +323,9 @@ test('an instruction being sent is the last message, and its Check asks Station 
     ),
   ).toBeTruthy();
   state.refetch.mockClear();
-  fireEvent.click(within(last).getByRole('button', { name: 'Check' }));
+  fireEvent.click(
+    within(last).getByRole('button', { name: 'Check if it arrived' }),
+  );
   await within(last).findByText('Station still can’t confirm it.');
   expect(state.refetch).toHaveBeenCalled();
   expect(state.send).toHaveBeenCalledTimes(1);

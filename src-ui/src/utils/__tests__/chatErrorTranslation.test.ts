@@ -500,6 +500,22 @@ describe('translateChatError', () => {
     expect(result.hint).toBeTruthy();
   });
 
+  test('a provider that went away is named, and Send again is said to ask once more', () => {
+    for (const code of ['station_agent_turn_failed', undefined]) {
+      const input = { message: 'The model provider stopped answering.', code };
+      expect(
+        translateChatError({ ...input, providerName: 'Ollama' }),
+      ).toMatchObject({
+        title: 'This answer was cut off',
+        body: 'Ollama stopped answering.',
+        hint: 'Send again asks the same question once more.',
+      });
+      expect(translateChatError(input).body).toBe(
+        'The model provider stopped answering.',
+      );
+    }
+  });
+
   it("classifies the station-agent adapter's retriable turn failure by code, with a retry hint and no invented cause", () => {
     const result = translateChatError({
       message: 'The response stream failed.',

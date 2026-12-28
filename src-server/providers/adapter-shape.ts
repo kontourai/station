@@ -4,6 +4,7 @@ import {
   parseEngineConnectionId,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
+import type { ChatAttachmentKind } from '@kontourai/station-contracts/chat-attachment';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import type { ConnectionRecoveryCapability } from '@kontourai/station-contracts/connection-recovery';
@@ -16,7 +17,7 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { type RelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { EngineCopyStays } from '@kontourai/station-contracts/orchestration';
 import type {
   EngineApprovalDecisions,
@@ -109,10 +110,9 @@ export class SendTurnRefusedError extends Error {
 }
 
 export class RelayedTurnRefusedError extends SendTurnRefusedError {
-  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
-
   constructor(
     message: string,
+    readonly code: RelayPreEffectRefusalCode,
     readonly finishAfterSettlement: (settled: boolean) => void,
   ) {
     super(message, 'model_unavailable');
@@ -144,7 +144,10 @@ export class ApprovalGovernanceRefusedError extends SendTurnRefusedError {
 export class AttachmentInputUnsupportedError extends SendTurnRefusedError {
   readonly code = ATTACHMENT_INPUT_UNSUPPORTED_CODE;
 
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly unsupportedAttachmentKinds?: ChatAttachmentKind[],
+  ) {
     super(message, 'input_unsupported');
     this.name = 'AttachmentInputUnsupportedError';
   }
@@ -275,11 +278,10 @@ export class ProviderSessionStartFailedError extends SendTurnRefusedError {
 
 export class ClientTurnInputConflictError extends SendTurnRefusedError {
   readonly code = CLIENT_TURN_INPUT_CONFLICT_CODE;
-  constructor() {
-    super(
-      'This client turn key already names a different submitted input.',
-      'conflict',
-    );
+  constructor(
+    message = 'This client turn key already names a different submitted input.',
+  ) {
+    super(message, 'conflict');
     this.name = 'ClientTurnInputConflictError';
   }
 }

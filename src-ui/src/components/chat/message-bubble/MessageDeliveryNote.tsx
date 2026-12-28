@@ -3,7 +3,10 @@ import { useBackgroundStatusReconciliation } from '../../../hooks/useBackgroundS
 import { useStationOutlivesApp } from '../../../hooks/useStationOutlivesApp';
 import type { MessageDeliveryState } from '../../../utils/messageDeliveryState';
 import { describeStationFailure } from '../../../utils/stationFailure';
-import { ActionOverflowMenu } from '../../ActionOverflowMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+} from '../../ActionOverflowMenu';
 import { Button } from '../../Button';
 import type { DeliveryPort } from '../../conversation/DeliveryPort';
 import {
@@ -14,7 +17,7 @@ import {
 } from '../deliveryLabels';
 import {
   UnconfirmedDiscardConfirm,
-  useUnconfirmedDiscardDisclosure,
+  useUnconfirmedDiscard,
 } from '../UnconfirmedDiscardConfirm';
 import '../chat.css';
 import '../../control-surfaces.css';
@@ -74,7 +77,7 @@ const LABELS: Record<ExceptionState, { text: string; title: string }> = {
   unconfirmed: {
     text: MAY_HAVE_REACHED_LABEL,
     title:
-      "Station can't confirm delivery, so it won't resend. Check asks again.",
+      "Station can't confirm delivery, so it won't send it again by itself.",
   },
   unanswered: {
     text: 'Not confirmed',
@@ -116,7 +119,7 @@ export function MessageDeliveryNote({
   const checking = useRef(false);
   const [ownNotice, setNotice] = useState<DeliveryNotice | null>(null);
   const notice = ownNotice ?? outsideNotice ?? null;
-  const discardDisclosure = useUnconfirmedDiscardDisclosure();
+  const discarding = useUnconfirmedDiscard();
   const titleId = useId();
   const { savedOnDevice, canDiscardUnconfirmed } = port;
   // The line keeps its last exception's words while it folds away, so the
@@ -193,6 +196,40 @@ export function MessageDeliveryNote({
     ) : isException(state) ? (
       LABELS[state].text
     ) : null;
+
+  const more: OverflowAction[] = [
+    ...(port.edit
+      ? [
+          {
+            key: 'edit-copy',
+            label: 'Edit a copy',
+            disabled: busy,
+            onSelect: () => void run(() => port.edit!()),
+          },
+        ]
+      : []),
+    ...(port.copy
+      ? [
+          {
+            key: 'copy-message',
+            label: 'Copy message',
+            disabled: busy,
+            onSelect: () => void run(() => port.copy!()),
+          },
+        ]
+      : []),
+    ...(canDiscardUnconfirmed && port.discard
+      ? [
+          {
+            key: 'discard',
+            label: 'Discard…',
+            tone: 'danger' as const,
+            disabled: busy,
+            onSelect: discarding.ask,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div
@@ -304,7 +341,9 @@ export function MessageDeliveryNote({
               </Button>
             ) : state === 'unconfirmed' || state === 'awaiting-confirmation' ? (
               <span className="message-delivery__actions">
-                {port.check && (
+                {/* While Station still looks by itself there is nothing to
+                    press; the line above says what it does. */}
+                {state === 'unconfirmed' && port.check && (
                   // Never `disabled` while it runs: that drops keyboard focus
                   // to the page. The press is ignored instead.
                   <button
@@ -321,58 +360,27 @@ export function MessageDeliveryNote({
                       });
                     }}
                   >
-                    Check
+                    Check if it arrived
                   </button>
                 )}
-                {(port.edit || port.copy) && (
+                {more.length > 0 && (
                   <ActionOverflowMenu
                     label="More delivery actions"
-                    actions={[
-                      ...(port.edit
-                        ? [
-                            {
-                              key: 'edit-copy',
-                              label: 'Edit a copy',
-                              disabled: busy,
-                              onSelect: () => void run(() => port.edit!()),
-                            },
-                          ]
-                        : []),
-                      ...(port.copy
-                        ? [
-                            {
-                              key: 'copy-message',
-                              label: 'Copy message',
-                              disabled: busy,
-                              onSelect: () => void run(() => port.copy!()),
-                            },
-                          ]
-                        : []),
-                    ]}
+                    actions={more}
                   />
                 )}
-                {canDiscardUnconfirmed && port.discard ? (
-                  <button
-                    type="button"
-                    className="message-delivery__action"
-                    disabled={busy}
-                    {...discardDisclosure.triggerProps}
-                  >
-                    Discard…
-                  </button>
-                ) : null}
               </span>
             ) : null}
           </div>
         </div>
       </div>
-      {discardDisclosure.open &&
+      {discarding.open &&
       (state === 'unconfirmed' || state === 'awaiting-confirmation') &&
       canDiscardUnconfirmed &&
       port.discard ? (
         <UnconfirmedDiscardConfirm
           busy={busy}
-          {...discardDisclosure.confirmProps}
+          onKeep={discarding.keep}
           onConfirm={() =>
             void run(async () => {
               return port.discard?.();

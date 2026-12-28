@@ -20,6 +20,14 @@ import {
   outboundDispatch,
 } from '../lib/outboundQueue';
 
+/** Opens one message's own menu and picks a row of it. */
+const choose = (action: string, row = 0) => {
+  fireEvent.click(
+    screen.getAllByRole('button', { name: 'More message actions' })[row]!,
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: action }));
+};
+
 const host = outboundStationIdentity(conversationConnection('host'));
 const peer = conversationConnection('relay');
 const owner = outboundStationIdentity(peer);
@@ -114,7 +122,7 @@ async function expectDecoys() {
 
 test('peer Edit changes its persisted row without touching colliding host or conversation keys', async () => {
   await mountRows();
-  fireEvent.click(screen.getAllByRole('button', { name: 'Edit message' })[0]!);
+  choose('Edit');
   fireEvent.change(
     screen.getByRole('textbox', { name: 'Edit queued message' }),
     { target: { value: 'edited peer text' } },
@@ -131,9 +139,7 @@ test('peer Edit changes its persisted row without touching colliding host or con
 
 test('peer reorder, merge and undo persist within the owning conversation', async () => {
   const view = await mountRows();
-  fireEvent.click(
-    screen.getAllByRole('button', { name: 'Move message up' })[1]!,
-  );
+  choose('Move up', 1);
   await waitFor(async () =>
     expect((await read()).map((row) => row.clientTurnId)).toEqual([
       'two',
@@ -141,14 +147,14 @@ test('peer reorder, merge and undo persist within the owning conversation', asyn
     ]),
   );
   await view.refresh();
-  fireEvent.click(screen.getByRole('button', { name: 'Preview merge' }));
+  choose('Merge with the next one…');
   fireEvent.click(screen.getByRole('button', { name: 'Merge messages' }));
   await waitFor(async () => expect(await read()).toHaveLength(1));
   expect((await read())[0]?.content).toBe(
     'peer-conversation-two\n\npeer-conversation-one',
   );
   await view.refresh();
-  fireEvent.click(screen.getByRole('button', { name: 'Undo merge' }));
+  choose('Undo merge');
   await waitFor(async () =>
     expect((await read()).map((row) => row.clientTurnId)).toEqual([
       'two',
@@ -158,8 +164,7 @@ test('peer reorder, merge and undo persist within the owning conversation', asyn
   await expectDecoys();
 });
 
-test('peer Discard retires its exact saved row and then reports the remaining count', async () => {
-  const discarded = vi.fn();
+test('peer Discard retires its exact saved row', async () => {
   render(
     bound(
       <OutboundQueuedMessages
@@ -167,15 +172,13 @@ test('peer Discard retires its exact saved row and then reports the remaining co
         turns={await read()}
         onError={errors}
         onRetry={vi.fn()}
-        onDiscarded={discarded}
       />,
     ),
   );
-  fireEvent.click(
-    screen.getAllByRole('button', { name: 'Discard message' })[0]!,
+  choose('Discard');
+  await waitFor(async () =>
+    expect((await read()).map((row) => row.clientTurnId)).toEqual(['two']),
   );
-  await waitFor(() => expect(discarded).toHaveBeenCalledWith(1));
-  expect((await read()).map((row) => row.clientTurnId)).toEqual(['two']);
   expect((await outboundDispatch.retiredKeys(owner)).discarded).toContain(
     'one',
   );
@@ -207,7 +210,6 @@ test('a retired peer lease cannot discard a saved turn or dismiss its unsent rec
   ];
   activeChatsStore.updateChat(sessionId, { unsentMessages: messages });
   vi.spyOn(peer, 'isCurrent').mockReturnValue(false);
-  const discarded = vi.fn();
   render(
     bound(
       <>
@@ -216,20 +218,16 @@ test('a retired peer lease cannot discard a saved turn or dismiss its unsent rec
           turns={await read()}
           onError={errors}
           onRetry={vi.fn()}
-          onDiscarded={discarded}
         />
         <UnsentMessages sessionId={sessionId} messages={messages} />
       </>,
     ),
   );
-  fireEvent.click(
-    screen.getAllByRole('button', { name: 'Discard message' })[0]!,
-  );
+  choose('Discard');
   fireEvent.click(
     screen.getByRole('button', { name: 'Dismiss unsent message' }),
   );
   await waitFor(() => expect(errors).toHaveBeenCalledTimes(1));
-  expect(discarded).not.toHaveBeenCalled();
   expect(await read()).toHaveLength(2);
   expect(activeChatsStore.getSnapshot()[sessionId]?.unsentMessages).toEqual(
     messages,

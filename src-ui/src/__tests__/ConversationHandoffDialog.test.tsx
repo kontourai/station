@@ -852,6 +852,37 @@ describe('ConversationHandoffDialog', () => {
     expect(onAccepted.mock.calls[0][0].message).toBe(HANDOFF_CATCH_UP_MESSAGE);
   });
 
+  test.each(['follow up', ''])(
+    'returns a refused change with the requested fork target and draft %j',
+    async (initialMessage) => {
+      const refused = Object.assign(new Error('Start not confirmed'), {
+        status: 409,
+        stationEnvelope: true,
+        code: 'conversation_start_unconfirmed',
+      });
+      handoffExecutionMessage.mockRejectedValueOnce(refused);
+      const { onDefiniteFailure } = renderDialog(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { initialMessage },
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /Codex reviewer/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Continue with Codex reviewer' }),
+      );
+      await waitFor(() =>
+        expect(onDefiniteFailure).toHaveBeenCalledWith(
+          expect.any(String),
+          refused,
+          codex.slug,
+          Boolean(initialMessage),
+        ),
+      );
+    },
+  );
+
   test('cancel is read-only and unavailable Agents are absent', () => {
     const { onClose } = renderDialog();
     expect(screen.queryByText('Offline Agent')).toBeNull();

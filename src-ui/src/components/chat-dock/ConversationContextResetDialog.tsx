@@ -17,6 +17,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../types';
+import { continuationRecovery } from '../../utils/continuationRecovery';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
@@ -55,6 +56,7 @@ export function ConversationContextResetDialog({
   hasLocalDeferredMessages = false,
   onStoppedSessionRefreshed,
   onReserved,
+  onContinuationRefused,
   onClose,
 }: {
   apiBase: string;
@@ -72,6 +74,9 @@ export function ConversationContextResetDialog({
   onReserved: (
     boundary: ConversationContextBoundaryProjection,
     idempotencyKey: string,
+  ) => void;
+  onContinuationRefused?: (
+    notice: NonNullable<ReturnType<typeof continuationRecovery>>,
   ) => void;
   onClose: () => void;
 }) {
@@ -186,6 +191,15 @@ export function ConversationContextResetDialog({
         cause.stationEnvelope &&
         cause.status >= 400 &&
         cause.status < 500;
+      // Only this fresh request can carry the pre-reservation refusal.
+      // An earlier intent still needs its own status reconciliation.
+      const notice =
+        !stored && onContinuationRefused && continuationRecovery(cause);
+      if (notice && onContinuationRefused && scope.isCurrent()) {
+        forgetContextBoundaryIntent(scope, intent.idempotencyKey);
+        onContinuationRefused(notice);
+        return;
+      }
       const notSent = isProvablyNotSent(cause);
       const validationRefused =
         refused &&

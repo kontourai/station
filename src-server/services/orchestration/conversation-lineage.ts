@@ -81,7 +81,11 @@ function meaningfulTitle(title: string | undefined): string | undefined {
   return title && !isLowContentPrompt(title) ? title : undefined;
 }
 
-import type { TurnDeduplicator } from '@kontourai/monument';
+import {
+  type TurnClaimInspection,
+  type TurnDeduplicator,
+  TurnIdempotencySettledError,
+} from '@kontourai/monument';
 import {
   buildTranscriptSeed,
   transcriptSeedSource,
@@ -294,6 +298,11 @@ export function canResolveConversationContinuation(
 }
 
 interface ConversationLineageDeps {
+  checkEmptyContinuation?: (
+    conversationId: string,
+    authority: SessionReadScope,
+    action: 'send' | 'change',
+  ) => void;
   // Value-typed deps, captured once at service construction (slice-3
   // precedent). Safe only while nothing mutates the service options
   // post-construction — nothing does today.
@@ -591,6 +600,7 @@ export class ConversationLineage {
             : {}),
         };
       }
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'send');
       // A reservation can outlive a crash between reservation and provider
       // start. Its immutable parent binding is checked by the foreground
       // seam before retrying this exact child start.
@@ -1098,6 +1108,11 @@ export class ConversationLineage {
     );
     const lineage = store.conversationSessions(conversationId);
     const current = lineage.at(-1);
+    if (
+      !existing &&
+      current?.predecessorSessionId === input.expectedCurrentSessionId
+    )
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'change');
     if (!current || current.sessionId !== input.expectedCurrentSessionId)
       throw new Error(
         'The conversation changed before its context boundary could be reserved.',
@@ -1351,6 +1366,12 @@ export class ConversationLineage {
     const current = lineage.at(-1);
     if (!current)
       throw new Error('Conversation handoff predecessor was not found');
+    if (
+      !target.stagedHandoff ||
+      current.predecessorSessionId ===
+        target.stagedHandoff.expectedCurrentSessionId
+    )
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'change');
     if (
       target.stagedHandoff &&
       current.sessionId !== target.stagedHandoff.expectedCurrentSessionId
@@ -1864,6 +1885,7 @@ export class ConversationLineage {
     clientTurnId: string,
     authority: SessionReadScope,
     inputDigest?: string,
+    purpose?: 'replace-refused',
   ):
     | { outcome: 'not-received' | 'expired'; sessionId?: string }
     | {
@@ -1888,9 +1910,24 @@ export class ConversationLineage {
       )
     )
       return null;
+    const inspect = (threadId: string): TurnClaimInspection => {
+      try {
+        return ledger.inspect({ threadId, clientTurnId, inputDigest });
+      } catch (error) {
+        if (purpose !== 'replace-refused') throw error;
+        // Only the original key of an explicit resend can discount a
+        // refusal. A possible delivery in any other Session still wins.
+        if (
+          error instanceof TurnIdempotencySettledError &&
+          error.disposition === 'definitively-refused'
+        )
+          return { state: 'absent' };
+        return { state: 'indeterminate' };
+      }
+    };
     const found = sessionIds.map((sessionId) => ({
       sessionId,
-      claim: ledger.inspect({ threadId: sessionId, clientTurnId, inputDigest }),
+      claim: inspect(sessionId),
     }));
     const started = found.find(({ claim }) => claim.state === 'resolved');
     if (started?.claim.state === 'resolved')

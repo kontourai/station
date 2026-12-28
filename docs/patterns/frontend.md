@@ -287,6 +287,8 @@ with its feature. A new rule should have real consumers and one style owner.
   chosen inside one permanent element.
   [`expectNothingMoves`](../../tests/helpers/no-movement.ts) proves in a browser
   test that a screen holds still, whatever the message is made of.
+- **What stops a chat stands in its status row,** with one button that opens the
+  place where it is answered; the count of the same thing opens that place too.
 - **Show what changes.** Use previews for spacing, proportions and appearance.
   For a short list, show the value and an icon on a choice trigger. Use a
   labelled switch for an immediate setting. Reserve the shared `Checkbox`

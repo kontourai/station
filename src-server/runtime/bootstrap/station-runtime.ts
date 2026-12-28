@@ -7152,6 +7152,7 @@ export class StationRuntime {
       buildRuntimeContext: () => this.buildRuntimeContext(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      getAgentConfigurationQueue: () => this.agentConfigurationMutationQueue,
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailure(slug),
       reloadAgents: async () => this.reloadAgents(),

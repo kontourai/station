@@ -965,7 +965,7 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
-    await page.getByRole('button', { name: 'Queue · 2 pending' }).tap();
+    await page.getByRole('button', { name: 'Waiting · 2' }).tap();
     const cardName = 'Edit message: First follow-up';
     const message = page.getByRole('button', { name: cardName });
     const position = await message.boundingBox();
@@ -988,11 +988,11 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
       page.getByRole('status').filter({ hasText: 'First follow-up' }),
     ).toHaveCount(0);
     await expectBrowser(
-      page.getByRole('button', { name: 'Queue · 2 pending' }),
+      page.getByRole('button', { name: 'Waiting · 2' }),
     ).toBeVisible();
     await cancel.tap();
     await expectBrowser(
-      page.getByRole('button', { name: 'Queue · 1 pending' }),
+      page.getByRole('button', { name: 'Waiting · 1' }),
     ).toBeVisible();
     await expectBrowser(
       page.getByRole('button', { name: 'Edit message: Second follow-up' }),

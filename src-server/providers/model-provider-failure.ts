@@ -1,6 +1,7 @@
 import type { ProviderFailureKind } from '@kontourai/station-contracts/provider-failure';
 import { APICallError, RetryError } from 'ai';
 import { outwardTransportError } from '../utils/outward-error.js';
+import { isNoConnection } from './llm/connection-errors.js';
 
 /**
  * Outward-safe wording for a model provider's refusal, composed from its HTTP
@@ -19,6 +20,22 @@ import { outwardTransportError } from '../utils/outward-error.js';
  */
 export const MODEL_PROVIDER_CREDENTIALS_REJECTED =
   'The model provider rejected the credentials.';
+
+/**
+ * No HTTP answer at all: the provider's server went away, before or while it
+ * answered. Said by the connection's own error code, never by its wording.
+ */
+export const MODEL_PROVIDER_STOPPED_ANSWERING =
+  'The model provider stopped answering.';
+
+export function modelProviderStoppedAnswering(error: unknown): boolean {
+  const providerError = findModelProviderError(error);
+  return (
+    providerError !== undefined &&
+    modelProviderErrorStatus(providerError) === undefined &&
+    isNoConnection(providerError)
+  );
+}
 
 /** A 4xx/5xx integer, else undefined. */
 export function modelProviderHttpStatus(value: unknown): number | undefined {

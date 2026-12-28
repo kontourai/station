@@ -80,7 +80,7 @@ export function ProjectPage({
     projectQuery.isPending ||
     !projectQuery.data
   ) {
-    return <ProjectLoadState query={projectQuery} />;
+    return <ProjectLoadState slug={slug} query={projectQuery} />;
   }
 
   if (projectQuery.isMemberProject) {

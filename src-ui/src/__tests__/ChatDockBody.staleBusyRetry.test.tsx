@@ -212,6 +212,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: 'a drafted follow-up',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
