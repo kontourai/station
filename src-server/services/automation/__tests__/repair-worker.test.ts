@@ -76,86 +76,95 @@ afterEach(() => {
   state.worker = undefined;
 });
 
-test('real published broker accepts the durable run binding and enforces request quota behind a revocable, bounded front capability', async () => {
-  const directory = temporary('repair-broker-boundary-');
-  const home = join(directory, 'home');
-  mkdirSync(home);
-  const workspace = join(directory, 'workspace');
-  mkdirSync(workspace);
-  const sourceRoot = join(directory, 'source');
-  mkdirSync(sourceRoot);
-  vi.stubEnv('STATION_SYNTHETIC_PROVIDER', 'host-provider-synthetic-secret');
-  let allowed = true;
-  state.worker = async ({ providerProxy, model }) => {
-    const url = `${providerProxy.baseUrl.replace('host.docker.internal', '127.0.0.1')}/responses`;
-    const call = (input: unknown) =>
-      fetch(url, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${providerProxy.capability}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ model, reasoning: { effort: 'medium' }, input }),
-      });
-    expect((await call('first')).status).toBe(200);
-    expect(
-      (
-        await call(
-          Array.from({ length: 1025 }, () => ({
-            type: 'input_text',
-            text: 'amplified',
-          })),
-        )
-      ).status,
-    ).toBe(403);
-    expect((await call('second')).status).toBe(200);
-    expect((await call('over budget')).status).toBe(429);
-    expect(state.forwarded).toBe(2);
-    allowed = false;
-    expect((await call('revoked')).status).toBe(403);
-    expect(state.forwarded).toBe(2);
-  };
-  const profile: RepairExecutionProfile = {
-    id: crypto.randomUUID(),
-    revision: 1,
-    enabled: true,
-    kind: 'execution',
-    configuredBy: 'fixture',
-    projectId: 'project',
-    agentId: 'repairer',
-    repository: 'owner/repo',
-    repositoryId: 1,
-    image: `sha256:${'a'.repeat(64)}`,
-    model: 'fixture-model',
-    reasoningEffort: 'medium',
-    providerAuth: { env: 'STATION_SYNTHETIC_PROVIDER' },
-  };
-  const runId = crypto.randomUUID();
-  const result = await executeDockerRepair({
-    runId,
-    ownerId: crypto.randomUUID(),
-    containerName: `kontour-worker-${runId}`,
-    home,
-    profile,
-    directory,
-    workspace,
-    sourceRoot,
-    bindingDigest: 'b'.repeat(64),
-    instructions: 'Controlled transport fixture.',
-    observation: {},
-    budget: { maxProviderRequests: 2, maxWallRuntimeMs: 60_000 },
-    signal: new AbortController().signal,
-    assertCurrent: async () => {
-      if (!allowed) throw new Error('revoked');
-    },
-  });
-  expect(result.provider.transportMode).toBe('mocked-test-only');
-  expect(result.provider.counters.total_forwarded).toBe(2);
-  expect(state.requestHeaders).toEqual([
-    'Bearer host-provider-synthetic-secret',
-    'Bearer host-provider-synthetic-secret',
-  ]);
-});
+// The broker's budget needs a folder only its owner can open, which it can't
+// tell on Windows. Station refuses these repairs there before it asks for one.
+test.runIf(process.platform !== 'win32')(
+  'real published broker accepts the durable run binding and enforces request quota behind a revocable, bounded front capability',
+  async () => {
+    const directory = temporary('repair-broker-boundary-');
+    const home = join(directory, 'home');
+    mkdirSync(home);
+    const workspace = join(directory, 'workspace');
+    mkdirSync(workspace);
+    const sourceRoot = join(directory, 'source');
+    mkdirSync(sourceRoot);
+    vi.stubEnv('STATION_SYNTHETIC_PROVIDER', 'host-provider-synthetic-secret');
+    let allowed = true;
+    state.worker = async ({ providerProxy, model }) => {
+      const url = `${providerProxy.baseUrl.replace('host.docker.internal', '127.0.0.1')}/responses`;
+      const call = (input: unknown) =>
+        fetch(url, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${providerProxy.capability}`,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            reasoning: { effort: 'medium' },
+            input,
+          }),
+        });
+      expect((await call('first')).status).toBe(200);
+      expect(
+        (
+          await call(
+            Array.from({ length: 1025 }, () => ({
+              type: 'input_text',
+              text: 'amplified',
+            })),
+          )
+        ).status,
+      ).toBe(403);
+      expect((await call('second')).status).toBe(200);
+      expect((await call('over budget')).status).toBe(429);
+      expect(state.forwarded).toBe(2);
+      allowed = false;
+      expect((await call('revoked')).status).toBe(403);
+      expect(state.forwarded).toBe(2);
+    };
+    const profile: RepairExecutionProfile = {
+      id: crypto.randomUUID(),
+      revision: 1,
+      enabled: true,
+      kind: 'execution',
+      configuredBy: 'fixture',
+      projectId: 'project',
+      agentId: 'repairer',
+      repository: 'owner/repo',
+      repositoryId: 1,
+      image: `sha256:${'a'.repeat(64)}`,
+      model: 'fixture-model',
+      reasoningEffort: 'medium',
+      providerAuth: { env: 'STATION_SYNTHETIC_PROVIDER' },
+    };
+    const runId = crypto.randomUUID();
+    const result = await executeDockerRepair({
+      runId,
+      ownerId: crypto.randomUUID(),
+      containerName: `kontour-worker-${runId}`,
+      home,
+      profile,
+      directory,
+      workspace,
+      sourceRoot,
+      bindingDigest: 'b'.repeat(64),
+      instructions: 'Controlled transport fixture.',
+      observation: {},
+      budget: { maxProviderRequests: 2, maxWallRuntimeMs: 60_000 },
+      signal: new AbortController().signal,
+      assertCurrent: async () => {
+        if (!allowed) throw new Error('revoked');
+      },
+    });
+    expect(result.provider.transportMode).toBe('mocked-test-only');
+    expect(result.provider.counters.total_forwarded).toBe(2);
+    expect(state.requestHeaders).toEqual([
+      'Bearer host-provider-synthetic-secret',
+      'Bearer host-provider-synthetic-secret',
+    ]);
+  },
+);
 
 // The broker refuses every folder on Windows, where it cannot tell its owner.
 test.runIf(process.platform !== 'win32').each([
