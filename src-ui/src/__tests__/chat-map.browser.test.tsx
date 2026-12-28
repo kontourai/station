@@ -48,14 +48,25 @@ const sessions = rows.map(({id},i)=>({
       transcript:{kind:'codex-thread',threadId:'retry'},status:'running'}]} : undefined
   },
 }));
-const mapSource = {sessions, openAgent:(...args)=>{window.opened=args;},
- inventory:{authority:'viewer',readAt:now,error:null,data:{environments:[],authenticationRequired:[],
-   unavailable:[{environmentId:'lab',environmentName:'Lab Mac',offline:true}]}}};
+const lab = {environmentId:'lab',environmentName:'Lab Mac'};
+const remote = {id:'remote:lab:chat-1',environmentId:'lab',environmentLabel:'Lab Mac',
+  kind:'remote-session',kindLabel:'Remote session',title:'Lab calibration',projectSlug:'lab',projectLabel:'Optics',
+  agentLabel:'Claude Code',modelLabel:'Sonnet',updatedAt:now,lifecycleLabel:'Running'};
+const hidden = {threadId:'not-in-list',childWork:{children:{observability:'reported',
+  running:[{producer:'engine-subagent',reporterThreadId:'not-in-list',childId:'other',title:'Not shared',status:'running'}]}}};
 function App(){
  const [tools,setTools] = useState(null);
  const [changed,setChanged] = useState(false);
  window.settle=()=>setChanged(true);
- const items = changed ? rows.map((row,i)=>i===2 ? {...row,lifecycleLabel:'Completed'}:row).reverse() : rows;
+ const [state,setState]=useState('cold');
+ window.setPeer=setState;
+ const connected=state==='live';
+ const mapSource = {sessions:[...sessions,hidden],openAgent:(...args)=>{window.opened=args;},
+   inventory:{authority:'viewer',readAt:now-240000,error:state==='failed'?new Error('403'):null,data:{
+     environments:connected ? [{...lab,sessions:[{threadId:'chat-1'}]}]:[],authenticationRequired:[],
+     unavailable:connected?[]:[{...lab,offline:true}]}}};
+ const local = changed ? rows.map((row,i)=>i===2 ? {...row,lifecycleLabel:'Completed'}:row).reverse() : rows;
+ const items=connected ? [...local,remote]:local;
  const shared={workFacts:changed?new Map():new Map([['chat-2',{attention:'approval'}]]), mapSource, now,
    activeChatSessionId:null,openChatSessionIds:rows.map(r=>r.id),onFocusChat:noop,onCloseChat:noop,onOpenSession:noop,
    agents:[],onOpenConversation:()=>true, onNewChat:noop,status:{statusFilter:'All statuses',setStatusFilter:noop}};
@@ -169,6 +180,32 @@ test.each([320, 390, 1440])(
       await page.evaluate(() => Reflect.get(window, 'settle')());
       await approval.waitFor({ state: 'detached', timeout: 3000 });
       expect(await positions()).toEqual(before);
+      expect(await page.getByText('Not shared').count()).toBe(0);
+      if (!phone) {
+        const peer = (state: string) =>
+          page.evaluate(
+            (value) => Reflect.get(window, 'setPeer')(value),
+            state,
+          );
+        await peer('live');
+        const project = page.getByRole('button', { name: /Optics/ });
+        await project.waitFor({ timeout: 3000 });
+        if ((await project.getAttribute('aria-expanded')) === 'false')
+          await project.click();
+        const live = page
+          .getByRole('button', { name: /Lab calibration/ })
+          .first();
+        await live.waitFor({ timeout: 3000 });
+        expect(await child.count()).toBe(1);
+        await peer('offline');
+        const stale = page.locator('.chat-map__offline');
+        await stale.getByText('Lab calibration').waitFor({ timeout: 3000 });
+        expect(await stale.textContent()).toContain('Offline · last seen');
+        expect(await stale.getByRole('button').count()).toBe(0);
+        await peer('failed');
+        await stale.waitFor({ state: 'detached', timeout: 3000 });
+        expect(await page.getByText('Lab calibration').count()).toBe(0);
+      }
       if (phone) await child.tap();
       else {
         await child.press('Enter');
