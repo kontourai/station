@@ -1623,7 +1623,8 @@ condition holds or `--timeout` (1–86400 seconds, default 3600) runs out.
 | 130 | `cancelled` (Ctrl-C) |
 
 A turn that a Station restart cut off is reported as `restart-interrupted`,
-with its `interruptedTurn`. It is never reported as settled, and never as a
+with its `interruptedTurn`, and says so in the words the chat uses ("Station
+restarted before you answered."). It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.

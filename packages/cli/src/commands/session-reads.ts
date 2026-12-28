@@ -29,6 +29,7 @@
  * on stderr (never under `--json`) what is waiting for them.
  */
 
+import { INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import {
   getSessionDigest,
@@ -468,7 +469,7 @@ function waitLine(result: SessionWaitResult): string {
     case 'failed':
       return `Session ${id}: the turn ended without completing (${result.settledTurn?.outcome ?? 'unknown'}).`;
     case 'restart-interrupted':
-      return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted when Station restarted, before it finished. Nothing proves its work completed.`;
+      return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted.${result.interruptedTurn?.work ? ` ${INTERRUPTION_SENTENCES[result.interruptedTurn.work]}` : ''} Nothing proves its work completed.`;
     case 'wait-timeout':
       return waitTimeoutLine(result);
     case 'superseded':

@@ -10039,9 +10039,11 @@ but a deployment account). Anything out of reach is `404` `session_not_found`.
   type?, title?}]}`, newest three, titles bounded) is present only while
   `state` is `running` and the Session has unresolved approval or input
   requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
-  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
-  restart-recovery abort closed, when that is the newest way a turn ended after
-  the cursor. With no cursor (`idle`), it counts only while nothing is running.
+  turn will not move until someone answers them. `interruptedTurn`
+  (`{turnId, sequence, work?}`) names a turn a restart-recovery abort closed; `work` (`waiting`,
+  `working`, `agentStoppedWaiting` or `agentStopped`) says what cut it off. It is
+  present when that is the newest way a turn ended after the cursor. With no cursor
+  (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,
   because it acknowledges no work. `wait_session` does not carry
   it. A person holds at most 4 waits at once (`429` `wait_capacity`), counted
