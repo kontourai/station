@@ -79,7 +79,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
-import { useStationOutage } from '../../hooks/useOwnFailure';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
 import type { NavigationView } from '../../types';
@@ -165,7 +165,7 @@ function Inbox({
   const middle = useRef<HTMLDivElement>(null);
   useStillBeforeAllow(ref);
   const away = useAwayFor(inbox.attentionQuery);
-  const { offline } = useStationOutage();
+  const ownFailure = useOwnFailure(Boolean(inbox.error));
   const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
   useEffect(() => toastStore.settleTurns(() => true), []);
@@ -485,10 +485,9 @@ function Inbox({
         </>
       }
     >
-      {/* The one line says it for the list too. */}
-      {offline && cards.length > 0 ? (
-        <StationAway />
-      ) : (
+      <StationAway />
+      {/* Beside cards it waits until it is sure: nothing comes and goes above them. */}
+      {(cards.length === 0 || !inbox.error || ownFailure) && (
         <ReadProblem inbox={inbox} />
       )}
       {link.missing && (

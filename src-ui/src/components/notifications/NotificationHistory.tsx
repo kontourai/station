@@ -16,7 +16,7 @@ import {
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { useStationOutage } from '../../hooks/useOwnFailure';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
@@ -125,7 +125,7 @@ function NotificationHistoryPanel({
   const contentRef = useRef<HTMLDivElement>(null);
   useStillBeforeAllow(contentRef);
   const away = useAwayFor(inbox.attentionQuery);
-  const { offline } = useStationOutage();
+  const ownFailure = useOwnFailure(Boolean(inbox.error));
   const slots = useRef(
     new Map<string, { item: AttentionItem; receipt?: string }>(),
   );
@@ -292,13 +292,15 @@ function NotificationHistoryPanel({
         </div>
       </header>
       <div className="notification-history__content" ref={contentRef}>
+        <StationAway />
         {asking ? (
           <div className="notification-history__content--state">
             <SkeletonList count={3} label="Loading inbox" />
           </div>
         ) : (
           <>
-            {(!current || (error && !(offline && chatCards.length > 0))) && (
+            {(!current ||
+              (error && (chatCards.length === 0 || ownFailure))) && (
               <div className="notification-history__content--state">
                 <ErrorState
                   variant="compact"
@@ -317,7 +319,6 @@ function NotificationHistoryPanel({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            {chatCards.length > 0 && <StationAway />}
             <AwayContext.Provider value={away}>
               <RequestsTogether>
                 {chatCards.map(({ key: chat, rows }) => {

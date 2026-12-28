@@ -35,7 +35,7 @@ import {
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useWaitsForOthers } from './requests-together';
-import { StationAway } from './station-away';
+import { WhileAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 
@@ -352,7 +352,6 @@ function ExactRequestDecisionRow({
           </div>
           {reviewing ? (
             <div id={reviewId} className="exact-request__review-panel">
-              <StationAway />
               {controls}
             </div>
           ) : null}
@@ -525,7 +524,7 @@ function ExactDecisionControls({
           )}
         </div>
         {canShowDecision && !state && (
-          <div className="exact-request__actions">
+          <WhileAway away={decision.away} className="exact-request__actions">
             <DecisionActionRow
               body={body}
               busy={!decision.canDecide}
@@ -551,7 +550,7 @@ function ExactDecisionControls({
                   onDecision(choice);
               }}
             />
-          </div>
+          </WhileAway>
         )}
         {/* Below the buttons, so its words never move them. */}
         {canShowDecision && !state && (

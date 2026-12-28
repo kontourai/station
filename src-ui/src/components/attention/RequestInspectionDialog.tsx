@@ -424,6 +424,7 @@ export function useExactRequestDecision(
     !query.data.requiresAnswers;
   return {
     attempted,
+    away,
     canDecide,
     canApprove,
     contentLoading,

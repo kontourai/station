@@ -1,6 +1,14 @@
-import { createContext, useContext, useEffect } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useStationOutage } from '../../hooks/useOwnFailure';
-import { OfflineGlyph } from '../icons/Glyph';
+import { STILL_MS } from './still-before-allow';
 import './station-away.css';
 
 /** One read of what is asked, as React Query reports it. */
@@ -39,18 +47,83 @@ export function useAway(): boolean {
   return useStationOutage().offline || list;
 }
 
-/** Said once, above what can't be answered now. */
-export function StationAway() {
-  return useStationOutage().offline ? (
-    <p
-      className="held-read-note station-away"
-      data-offline="true"
-      role="status"
+/**
+ * The buttons that answer. While the Station is away, words stand in their
+ * room, to the pixel, so that nothing moves when it goes or comes back. Back
+ * again, they take a press only once they have been in sight for a moment.
+ */
+export function WhileAway({
+  away,
+  className = '',
+  children,
+}: {
+  away: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const room = useRef<HTMLDivElement>(null);
+  const seen = useRef({ away, since: Number.NEGATIVE_INFINITY, early: false });
+  const had = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (seen.current.away === away) return;
+    seen.current.away = away;
+    const active = document.activeElement;
+    if (away) {
+      // The keyboard keeps its place while its button is out of sight.
+      if (active instanceof HTMLElement && room.current?.contains(active)) {
+        had.current = active;
+        room.current.focus({ preventScroll: true });
+      }
+      return;
+    }
+    seen.current.since = performance.now();
+    if (active === room.current) had.current?.focus({ preventScroll: true });
+    had.current = null;
+  }, [away]);
+  const tooEarly = () => performance.now() - seen.current.since < STILL_MS;
+  return (
+    <div
+      ref={room}
+      className={`while-away ${className}`}
+      data-away={away || undefined}
+      tabIndex={-1}
+      onPointerDownCapture={() => {
+        seen.current.early = tooEarly();
+      }}
+      onClickCapture={(event) => {
+        const early = seen.current.early || tooEarly();
+        seen.current.early = false;
+        if (!early) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
     >
-      <span className="held-read-note__glyph" aria-hidden="true">
-        <OfflineGlyph />
-      </span>
-      <span>Station can’t be reached. You can answer when it’s back.</span>
-    </p>
-  ) : null;
+      {children}
+      {away && (
+        <span className="while-away__note">Answer when Station is back</span>
+      )}
+    </div>
+  );
+}
+
+let speaking = false;
+
+/** Says an outage once to a screen reader, whichever lists are open. */
+export function StationAway() {
+  const { offline } = useStationOutage();
+  const [speaks, setSpeaks] = useState(false);
+  useEffect(() => {
+    if (!offline || speaking) return;
+    speaking = true;
+    setSpeaks(true);
+    return () => {
+      speaking = false;
+      setSpeaks(false);
+    };
+  }, [offline]);
+  return (
+    <span className="sr-only" role="status">
+      {speaks && 'Station can’t be reached. You can answer when it’s back.'}
+    </span>
+  );
 }

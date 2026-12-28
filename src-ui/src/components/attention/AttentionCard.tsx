@@ -104,7 +104,7 @@ import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
 import { InboxOpenChat } from './InboxOpenChat';
 import type { ExactRequestDecision } from './RequestInspectionDialog';
-import { useAway } from './station-away';
+import { useAway, WhileAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
@@ -836,7 +836,7 @@ function ProposedChangeActions({
   useAttentionDraft(false, decision.pending);
   return (
     <>
-      <div className="notice-actions">
+      <WhileAway away={away} className="notice-actions">
         <NoticeAction
           type="button"
           className="notice-action--primary"
@@ -858,7 +858,7 @@ function ProposedChangeActions({
         >
           Reject
         </NoticeAction>
-      </div>
+      </WhileAway>
       {/* The diff itself is not in the inbox; deciding blind is not the only
           option offered. */}
       <a
@@ -936,7 +936,7 @@ function ApprovalActions({
   };
   return (
     <>
-      <div className="notice-actions">
+      <WhileAway away={away} className="notice-actions">
         {(item.source.notificationSource === 'approval-inbox'
           ? actionsFromApprovalDecisions(item.allowedDecisions)
           : item.actions
@@ -968,7 +968,7 @@ function ApprovalActions({
             {DISMISS_NOTIFICATION_ACTION.label}
           </NoticeAction>
         )}
-      </div>
+      </WhileAway>
       {item.openHref && <OpenSessionLink href={item.openHref} />}
       {/*
        * Genuinely-pending (live actions AND a resolvable session): dismiss
@@ -1070,7 +1070,7 @@ function PeerRequestDecisionActions({
   useAttentionDraft(false, mutation.isPending);
   return (
     <>
-      <div className="notice-actions">
+      <WhileAway away={away} className="notice-actions">
         {(reference.allowedDecisions ?? []).map((choice) => {
           const decision = choice.decision;
           if (decision !== 'accept' && decision !== 'decline') return null;
@@ -1096,7 +1096,7 @@ function PeerRequestDecisionActions({
             </NoticeAction>
           );
         })}
-      </div>
+      </WhileAway>
       <MutationError error={mutation.error} />
     </>
   );
@@ -1163,7 +1163,7 @@ function PeerInputAnswer({
           value={answer}
           onChange={(event) => setAnswer(event.target.value)}
         />
-        <div className="notice-actions">
+        <WhileAway away={away} className="notice-actions">
           <NoticeAction
             type="submit"
             className="notice-action--primary"
@@ -1173,7 +1173,7 @@ function PeerInputAnswer({
           >
             Send answer
           </NoticeAction>
-        </div>
+        </WhileAway>
       </form>
       <MutationError error={mutation.error} />
     </>

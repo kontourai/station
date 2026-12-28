@@ -79,6 +79,7 @@ import type {
 import { AgentModelChip } from '../agent-model/AgentModelChip';
 import type { AgentModelChoice } from '../agent-model/AgentModelPicker';
 import { PickerApprovals } from '../agent-model/PickerApprovals';
+import { WhileAway } from '../attention/station-away';
 import { Button } from '../Button';
 import {
   ComposerAutopilotStatus,
@@ -548,6 +549,8 @@ interface ChatInputAreaProps {
     placeholder: string;
     /** It can be written, not sent. The host says why. */
     locked?: boolean;
+    /** The Station is away: words stand in the button's room. */
+    away?: boolean;
   };
   /**
    * The conversation's open read is still in flight: Send is disabled and
@@ -1635,6 +1638,13 @@ function ChatInputAreaContent({
         ? composerMentionWireLength(input, composerTokens)
         : composerMentionWireLength(draftText)) - CHAT_INPUT_MAX_CHARS;
   const isOverLimit = overLimitBy > 0;
+  /** An answer's button leaves its room to words while the Station is away. */
+  const withRoom = (button: React.ReactElement) =>
+    submitAction ? (
+      <WhileAway away={submitAction.away === true}>{button}</WhileAway>
+    ) : (
+      button
+    );
   // A blocked Send is disabled; it must not keep the active accent that reads
   // as "ready". The send-mode segment takes the same accent when Send is ready
   // so the pair reads as one split button.
@@ -3564,106 +3574,108 @@ function ChatInputAreaContent({
               data-concealed={hideMobileSubmit || undefined}
             >
               {!phoneWhisperMode && sendModeButton}
-              <button
-                type="button"
-                onPointerDown={(event) => {
-                  const textarea = textareaRef.current;
-                  sendPointerDraft.current =
-                    event.button === 0 && textarea === document.activeElement
-                      ? textarea
-                      : null;
-                }}
-                onClick={async (event) => {
-                  const draft = sendPointerDraft.current;
-                  sendPointerDraft.current = null;
-                  if (
-                    event.detail > 0 &&
-                    draft &&
-                    draft === textareaRef.current &&
-                    draft !== document.activeElement
-                  ) {
-                    draft.focus({ preventScroll: true });
-                  }
-                  if (suggestion) {
-                    acceptSuggestion('send');
-                  } else if (workspaceRefused && !isOverLimit) {
-                    await onStartNewChat?.(input, attachments);
-                  } else if (
-                    (input.trim() ||
-                      hasQuotedContext ||
-                      attachments.length > 0) &&
-                    !isOverLimit
-                  ) {
-                    await submit();
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    !disabled &&
-                    e.key === 'Enter' &&
-                    !isOverLimit &&
-                    (workspaceRefused ||
-                      input.trim() ||
-                      hasQuotedContext ||
-                      attachments.length > 0)
-                  ) {
-                    e.preventDefault();
-                    if (workspaceRefused) {
-                      void onStartNewChat?.(input, attachments);
-                    } else {
-                      void submit();
+              {withRoom(
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    const textarea = textareaRef.current;
+                    sendPointerDraft.current =
+                      event.button === 0 && textarea === document.activeElement
+                        ? textarea
+                        : null;
+                  }}
+                  onClick={async (event) => {
+                    const draft = sendPointerDraft.current;
+                    sendPointerDraft.current = null;
+                    if (
+                      event.detail > 0 &&
+                      draft &&
+                      draft === textareaRef.current &&
+                      draft !== document.activeElement
+                    ) {
+                      draft.focus({ preventScroll: true });
                     }
+                    if (suggestion) {
+                      acceptSuggestion('send');
+                    } else if (workspaceRefused && !isOverLimit) {
+                      await onStartNewChat?.(input, attachments);
+                    } else if (
+                      (input.trim() ||
+                        hasQuotedContext ||
+                        attachments.length > 0) &&
+                      !isOverLimit
+                    ) {
+                      await submit();
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      !disabled &&
+                      e.key === 'Enter' &&
+                      !isOverLimit &&
+                      (workspaceRefused ||
+                        input.trim() ||
+                        hasQuotedContext ||
+                        attachments.length > 0)
+                    ) {
+                      e.preventDefault();
+                      if (workspaceRefused) {
+                        void onStartNewChat?.(input, attachments);
+                      } else {
+                        void submit();
+                      }
+                    }
+                  }}
+                  disabled={
+                    editingQueue ||
+                    disabled ||
+                    (!!submission && !input.trim()) ||
+                    waitingForUploads ||
+                    isOverLimit ||
+                    !!submitAction?.locked ||
+                    !!sendBlockedReason ||
+                    (workspaceRefused
+                      ? !onStartNewChat
+                      : !suggestion &&
+                        !input.trim() &&
+                        !hasQuotedContext &&
+                        attachments.length === 0)
                   }
-                }}
-                disabled={
-                  editingQueue ||
-                  disabled ||
-                  (!!submission && !input.trim()) ||
-                  waitingForUploads ||
-                  isOverLimit ||
-                  !!submitAction?.locked ||
-                  !!sendBlockedReason ||
-                  (workspaceRefused
-                    ? !onStartNewChat
-                    : !suggestion &&
-                      !input.trim() &&
-                      !hasQuotedContext &&
-                      attachments.length === 0)
-                }
-                tabIndex={hideMobileSubmit ? -1 : 0}
-                data-suggestion={suggestion ? true : undefined}
-                aria-label={
-                  suggestion
-                    ? 'Send suggestion'
-                    : workspaceRefused
-                      ? 'Start new chat'
-                      : sendLabel
-                }
-                data-submit-action={submitAction ? 'continuation' : undefined}
-                aria-describedby={
-                  pendingDescription ??
-                  (sendBlockedReason
-                    ? `composer-attachment-send-gate-${sessionId}`
-                    : undefined)
-                }
-                title={
-                  workspaceRefused
-                    ? 'Start new chat'
-                    : suggestion
+                  tabIndex={hideMobileSubmit ? -1 : 0}
+                  data-suggestion={suggestion ? true : undefined}
+                  aria-label={
+                    suggestion
                       ? 'Send suggestion'
-                      : (sendBlockedReason ?? sendLabel)
-                }
-                className={`send-button chat-input__send-btn ${
-                  sendReady || suggestion
-                    ? 'chat-input__send-btn--active'
-                    : 'chat-input__send-btn--inactive'
-                }`}
-              >
-                <SendGlyph className="chat-input__send-glyph" />
-                {!compactSendMode && !suggestion && (
-                  <span className="chat-input__send-label">{sendLabel}</span>
-                )}
-              </button>
+                      : workspaceRefused
+                        ? 'Start new chat'
+                        : sendLabel
+                  }
+                  data-submit-action={submitAction ? 'continuation' : undefined}
+                  aria-describedby={
+                    pendingDescription ??
+                    (sendBlockedReason
+                      ? `composer-attachment-send-gate-${sessionId}`
+                      : undefined)
+                  }
+                  title={
+                    workspaceRefused
+                      ? 'Start new chat'
+                      : suggestion
+                        ? 'Send suggestion'
+                        : (sendBlockedReason ?? sendLabel)
+                  }
+                  className={`send-button chat-input__send-btn ${
+                    sendReady || suggestion
+                      ? 'chat-input__send-btn--active'
+                      : 'chat-input__send-btn--inactive'
+                  }`}
+                >
+                  <SendGlyph className="chat-input__send-glyph" />
+                  {!compactSendMode && !suggestion && (
+                    <span className="chat-input__send-label">{sendLabel}</span>
+                  )}
+                </button>,
+              )}
             </div>
             {turnInFlight &&
               onCancel &&

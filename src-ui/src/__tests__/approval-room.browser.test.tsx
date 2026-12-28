@@ -305,14 +305,15 @@ for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
           await page.getByText(RECEIPT[kind]).waitFor();
           seen.receipt = await nextEntry(page);
           await picture(page, `${name}3-answered`);
-          // One line of a command has its room from the start. More of it, up to
-          // four lines, moves what stands below once; then it stays.
-          const three = size === 'forty lines' ? 3 * LINE_PX : 0;
+          // One line of a command has its room from the start. More of it moves
+          // what stands below once, by three lines and the one that says why it
+          // can't be allowed yet; then it stays.
+          const more = size === 'forty lines' ? 4 * LINE_PX : 0;
           expect(seen).toEqual({
             first: seen.first,
             code: seen.first,
-            answer: seen.first + three,
-            receipt: seen.first + three,
+            answer: seen.first + more,
+            receipt: seen.first + more,
           });
           expect(errors).toEqual([]);
         } finally {

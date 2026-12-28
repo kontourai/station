@@ -326,6 +326,7 @@ export function NeedsInputReply({
             label: mutation.isPending ? 'Sending…' : 'Send answer',
             placeholder: 'Answer this request',
             locked: !fresh,
+            away,
           }}
         />
       </ConversationConnectionProvider>

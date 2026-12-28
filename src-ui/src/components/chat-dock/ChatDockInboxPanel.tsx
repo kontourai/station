@@ -16,6 +16,7 @@ import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import { useSheetGesturesPreview } from '../../hooks/useSheetGesturesPreview';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { StationAway } from '../attention/station-away';
 import { useStillBeforeAllow } from '../attention/still-before-allow';
 import { Button } from '../Button';
 import { MessageGlyph } from '../icons/Glyph';
@@ -292,6 +293,7 @@ function ChatDockInboxPanelImpl({
           />
         )}
       </div>
+      <StationAway />
       <div className="chat-dock-inbox__scroll">
         {sync &&
           (online ? (

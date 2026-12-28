@@ -590,7 +590,7 @@ test('the bell names a message that was not sent in the card of its chat, and co
   }
 });
 
-test('an outage is said once above the cards, on the page and in the bell', async () => {
+test('an outage is said in the room of the buttons, and once to a screen reader', async () => {
   matrixServer();
   attention = {
     items: ['one', 'two'].map((id) => ({
@@ -607,6 +607,7 @@ test('an outage is said once above the cards, on the page and in the bell', asyn
   };
   mount(true);
   const said = 'Station can’t be reached. You can answer when it’s back.';
+  const inTheirRoom = 'Answer when Station is back';
   try {
     await waitFor(() =>
       expect(
@@ -615,8 +616,10 @@ test('an outage is said once above the cards, on the page and in the bell', asyn
     );
     expect(screen.queryByText(said)).toBeNull();
     act(() => publishStationReachability(false, undefined, true));
-    expect(page().getAllByText(said)).toHaveLength(1);
-    expect(bellPanel().getAllByText(said)).toHaveLength(1);
+    // Page and bell are both open: one of them speaks.
+    expect(screen.getAllByText(said)).toHaveLength(1);
+    expect(page().getAllByText(inTheirRoom)).toHaveLength(2);
+    expect(bellPanel().getAllByText(inTheirRoom)).toHaveLength(2);
     for (const name of ['Approve once', 'Deny'])
       for (const button of screen.getAllByRole('button', { name }))
         expect((button as HTMLButtonElement).disabled).toBe(true);

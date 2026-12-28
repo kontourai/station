@@ -7,6 +7,8 @@ const ALLOWS = 'button[data-allows]';
 
 /** Where it stands on the screen; scrolling past it is not a move. */
 function placeOf(button: HTMLElement): number | undefined {
+  // Out of sight while the Station is away (`WhileAway`).
+  if (button.closest('[data-away]')) return undefined;
   const { top, height } = button.getBoundingClientRect();
   if (height === 0) return undefined;
   let place = top;
@@ -65,7 +67,10 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
       watch();
       for (const button of list.querySelectorAll<HTMLElement>(ALLOWS)) {
         const place = placeOf(button);
-        if (place === undefined) continue;
+        if (place === undefined) {
+          places.delete(button);
+          continue;
+        }
         const before = places.get(button);
         places.set(button, place);
         if (before !== undefined && Math.abs(place - before) < 1) continue;
@@ -111,7 +116,7 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
       characterData: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'hidden', 'open'],
+      attributeFilter: ['class', 'style', 'hidden', 'open', 'data-away'],
     });
     list.addEventListener('pointerdown', onDown, true);
     list.addEventListener('click', onClick, true);

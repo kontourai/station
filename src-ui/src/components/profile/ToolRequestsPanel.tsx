@@ -18,7 +18,7 @@ import {
 } from '../../utils/attentionOpen';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
-import { useAway } from '../attention/station-away';
+import { useAway, WhileAway } from '../attention/station-away';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -188,51 +188,53 @@ function ToolRequest({
             Details
           </DisclosureToggle>
         )}
-        {state?.ready ? (
-          // Declining would leave the tool open, so the other answer is to
-          // turn it off, where that is done.
-          <a
-            className="button button--link"
-            href={state.review}
-            aria-label="Turn it off… in Tools"
-            onClick={follow}
-          >
-            Turn it off…
-          </a>
-        ) : (
-          <Button
-            disabled={away || change.isPending}
-            onClick={() => void act('decline').catch(() => {})}
-          >
-            Decline
-          </Button>
-        )}
-        {state?.ready ? (
-          <Button
-            variant="primary"
-            data-allows=""
-            disabled={away}
-            pending={change.isPending}
-            onClick={() => void act('complete').catch(() => {})}
-          >
-            {/* Named above; a long name here would need a second row. */}
-            Let them add it
-          </Button>
-        ) : state?.review === 'dialog' ? (
-          <Button variant="primary" onClick={() => setReviewing(true)}>
-            Review and add…
-          </Button>
-        ) : (
-          state?.review && (
+        <WhileAway away={away} className="tool-requests-panel__answer">
+          {state?.ready ? (
+            // Declining would leave the tool open, so the other answer is to
+            // turn it off, where that is done.
             <a
-              className="button button--primary"
+              className="button button--link"
               href={state.review}
+              aria-label="Turn it off… in Tools"
               onClick={follow}
             >
-              {source?.installed ? 'Open its settings' : 'Review and add…'}
+              Turn it off…
             </a>
-          )
-        )}
+          ) : (
+            <Button
+              disabled={away || change.isPending}
+              onClick={() => void act('decline').catch(() => {})}
+            >
+              Decline
+            </Button>
+          )}
+          {state?.ready ? (
+            <Button
+              variant="primary"
+              data-allows=""
+              disabled={away}
+              pending={change.isPending}
+              onClick={() => void act('complete').catch(() => {})}
+            >
+              {/* Named above; a long name here would need a second row. */}
+              Let them add it
+            </Button>
+          ) : state?.review === 'dialog' ? (
+            <Button variant="primary" onClick={() => setReviewing(true)}>
+              Review and add…
+            </Button>
+          ) : (
+            state?.review && (
+              <a
+                className="button button--primary"
+                href={state.review}
+                onClick={follow}
+              >
+                {source?.installed ? 'Open its settings' : 'Review and add…'}
+              </a>
+            )
+          )}
+        </WhileAway>
       </div>
       {change.isError && (
         <p role="alert">{describeStationFailure(change.error).body}</p>

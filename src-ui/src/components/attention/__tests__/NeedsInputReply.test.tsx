@@ -18,6 +18,7 @@ import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { publishStationReachability } from '../../../hooks/useOwnFailure';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { NeedsInputReply } from '../NeedsInputReply';
+import { STILL_MS } from '../still-before-allow';
 
 const api = vi.hoisted(() => ({ context: vi.fn(), send: vi.fn() }));
 vi.mock('@kontourai/station-sdk/input-reply', () => ({
@@ -148,6 +149,10 @@ test('an answer can go on being written while the Station is away, and is sent o
     await waitFor(() => expect(send().disabled).toBe(false));
     expect(first.value).toBe('The archive bucket');
     expect(api.send).not.toHaveBeenCalled();
+    // Its button has only just come back.
+    fireEvent.click(send());
+    expect(api.send).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, STILL_MS + 20));
     api.send.mockResolvedValueOnce({});
     fireEvent.click(send());
     await waitFor(() => expect(api.send).toHaveBeenCalledOnce());
