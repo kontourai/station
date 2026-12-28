@@ -1,7 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { windowsPathAccess } from '@kontourai/station-shared/windows-file-security';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  createShellProfiles,
   DirectWebDriver,
   SCRIPT_TIMEOUT_MS,
 } from '../../tests/tauri-shell/direct-webdriver';
@@ -15,6 +18,32 @@ const root = new URL('../../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
 
 describe('Tauri embedded WebDriver boundary', () => {
+  const makeTempDir = trackTempDirs();
+
+  test('creates a private shell profile without account environment variables', () => {
+    const directory = makeTempDir('shell-profile-');
+    const path = join(directory, 'profiles.json');
+    const contents = '{"profiles":[]}\n';
+    try {
+      vi.stubEnv('USERNAME', undefined);
+      vi.stubEnv('USERDOMAIN', undefined);
+      createShellProfiles(directory, contents);
+      if (process.platform === 'win32') {
+        expect(windowsPathAccess(path)).toMatchObject({
+          owner: { kind: 'mine' },
+          ownList: true,
+          others: false,
+        });
+      } else {
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+      }
+      expect(() => createShellProfiles(directory, '{}')).toThrow();
+      expect(readFileSync(path, 'utf8')).toBe(contents);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   test('only the manual Nearby lane receives its remote fixture settings', () => {
     const nearby = SHELL_E2E_LANES.find(
       (lane) => lane.name === 'native-nearby-discovery',
