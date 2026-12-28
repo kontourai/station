@@ -53,6 +53,19 @@ export function UnsentRow({
   };
   // Only these words are the sign; the rest of the line says why.
   const [, sign, why] = /^(Not sent)?(.*)$/.exec(failure ?? message.why)!;
+  // Where it can't be sent from here, this is the way on, and stands first:
+  // the first button is never the one that throws the message away.
+  const first = !(station && send);
+  const open = (
+    <Button
+      size="sm"
+      variant={first ? 'secondary' : 'ghost'}
+      aria-label={`Open chat: ${message.text}`}
+      onClick={openChat}
+    >
+      Open chat
+    </Button>
+  );
   return (
     <li className="need-row need-row--unsent">
       {/* The chat list's sign for "Not sent". */}
@@ -68,6 +81,7 @@ export function UnsentRow({
         {formatNotificationTime(new Date(message.at).toISOString())}
       </span>
       <span className="need-row__answers">
+        {first && open}
         {station && send && (
           <Button
             size="sm"
@@ -91,15 +105,7 @@ export function UnsentRow({
             Discard
           </Button>
         )}
-        <Button
-          size="sm"
-          // Where it can't be sent from here, this is the way on.
-          variant={station && send ? 'ghost' : 'secondary'}
-          aria-label={`Open chat: ${message.text}`}
-          onClick={openChat}
-        >
-          Open chat
-        </Button>
+        {!first && open}
       </span>
     </li>
   );

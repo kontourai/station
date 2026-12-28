@@ -123,7 +123,7 @@ test('where sending can’t help, or its Station isn’t the one shown, it isn�
       station={station}
     />,
   );
-  expect(names().slice(1)).toEqual(['Discard', 'Open chat']);
+  expect(names().slice(1)).toEqual(['Open chat', 'Discard']);
   rerender(<UnsentRow message={message()} />);
   expect(names().slice(1)).toEqual(['Open chat']);
 });

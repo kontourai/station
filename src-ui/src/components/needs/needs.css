@@ -203,9 +203,9 @@
     flex-basis: calc(100% - 2rem - var(--k-space-3));
     block-size: auto;
   }
-  .need-row > .need-row__text .need-row__detail:has(> .need-row__unsent) {
+  /* Never cut: it says what to do, and a finger can't point at it. */
+  .need-row--unsent > .need-row__text .need-row__detail {
     display: block;
-    white-space: nowrap;
   }
   .need-row__answers {
     flex-basis: 100%;
