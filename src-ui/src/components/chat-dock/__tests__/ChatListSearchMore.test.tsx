@@ -6,6 +6,13 @@ import { openChatsStore } from '../../../contexts/open-chats-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
 
 const search = vi.hoisted(() => vi.fn());
+const member = vi.hoisted(() => ({ is: false }));
+vi.mock('../../../hooks/useStationPolicyReadOnly', async (original) => ({
+  ...(await original<
+    typeof import('../../../hooks/useStationPolicyReadOnly')
+  >()),
+  useIsStationMember: () => member.is,
+}));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useMessageSearchQuery: search,
@@ -59,7 +66,10 @@ beforeEach(() => {
 /** Past the pause after typing. */
 const typed = () => act(() => vi.advanceTimersByTime(300));
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  member.is = false;
+  vi.useRealTimers();
+});
 
 test('says it is still searching until the server has answered', () => {
   search.mockReturnValue({ data: undefined, isFetching: true, isError: false });
@@ -220,4 +230,20 @@ test('says that older chats are searched by name only, while there are any', () 
   expect(
     screen.getByText('Older chats are searched by name only.'),
   ).toBeTruthy();
+});
+
+test("a member's search asks for no messages and says that it goes by name", () => {
+  member.is = true;
+  search.mockReturnValue({
+    data: undefined,
+    isFetching: false,
+    isError: false,
+  });
+  mount('coupon');
+  // Not even while they type: nothing inside messages is searched for them.
+  expect(screen.queryByText('Searching inside messages…')).toBeNull();
+  typed();
+  for (const [, options] of search.mock.calls)
+    expect(options).toMatchObject({ enabled: false });
+  expect(screen.getByText('Chats are searched by name only.')).toBeTruthy();
 });

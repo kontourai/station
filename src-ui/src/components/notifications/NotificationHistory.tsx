@@ -146,7 +146,12 @@ function NotificationHistoryPanel({
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox, useMarkChatOpened());
   const sheet = useIsMobile();
-  const jobs = useSchedulerJobs();
+  // RD-7: automations are the owner's. No scope means the app doesn't ask.
+  const jobs = useSchedulerJobs(
+    undefined,
+    undefined,
+    inbox.member ? { apiBase: '' } : undefined,
+  );
   const now = useCoarseNow();
   const unreadChats = useUnreadChats();
   const { projects } = useProjects();
@@ -180,7 +185,7 @@ function NotificationHistoryPanel({
   const inPanel = () => sheet || onPanel();
   const needs = useHeldRows(
     lists.needsYou,
-    inbox.attentionComplete && !jobs.isPending,
+    inbox.member || (inbox.attentionComplete && !jobs.isPending),
     inPanel,
     undefined,
     leavesWithNumber,

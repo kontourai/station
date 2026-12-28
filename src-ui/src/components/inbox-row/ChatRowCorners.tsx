@@ -130,7 +130,9 @@ export function ChatRowCorners({
       ? (status.detail ?? status.reason)
       : undefined;
   // Also for sub-agents at work with no turn open here (#6137).
-  const showRecency = item.updatedAt > 0 && status.rung !== 'running';
+  const showRecency =
+    item.updatedAt > 0 &&
+    (status.lane !== 'running' || (status.childWorkCount ?? 0) > 0);
   const contextualChips = chips.filter((chip) => chip.kind !== 'remote');
   return (
     <>

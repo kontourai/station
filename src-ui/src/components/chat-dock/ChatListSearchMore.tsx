@@ -1,6 +1,7 @@
 import { useMessageSearchQuery } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -43,8 +44,10 @@ export function useChatListSearchMore(
     return () => clearTimeout(timer);
   }, [query]);
   const term = query.trim().toLocaleLowerCase();
+  // RD-7: the search inside messages is the owner's.
+  const member = useIsStationMember();
   const search = useMessageSearchQuery(settled, {
-    enabled: Boolean(term),
+    enabled: Boolean(term) && !member,
     retry: false,
   });
   // What was found for the text before is right only where it has the new one.
@@ -126,6 +129,7 @@ export function useChatListSearchMore(
   }, [agents, found, items, scope, term, workFacts]);
   // Not answered yet: nobody can say that nothing matches.
   const searching =
+    !member &&
     term.length >= SHORTEST_SEARCH &&
     (!answered || (search.isFetching && !found));
   return {
@@ -134,8 +138,13 @@ export function useChatListSearchMore(
     searching,
     /** The search reads Session messages; a chat kept as a file has none there. */
     namesOnly:
-      term.length >= SHORTEST_SEARCH &&
-      items.some((item) => savedFileChatOf(item)?.isFork === false),
+      term.length < SHORTEST_SEARCH
+        ? undefined
+        : member
+          ? 'Chats are searched by name only.'
+          : items.some((item) => savedFileChatOf(item)?.isFork === false)
+            ? 'Older chats are searched by name only.'
+            : undefined,
     failed,
     retry: () => void refetch(),
   };
@@ -182,9 +191,7 @@ export function ChatListSearchMore({
           </Button>
         </p>
       )}
-      {namesOnly && !searching && (
-        <p className="chat-list-note">Older chats are searched by name only.</p>
-      )}
+      {namesOnly && !searching && <p className="chat-list-note">{namesOnly}</p>}
       {outside > 0 && (
         <p className="chat-list-note">
           <button

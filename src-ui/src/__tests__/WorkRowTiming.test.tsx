@@ -160,7 +160,6 @@ describe('work row timing', () => {
 
   it.each<[string, WorkFacts]>([
     ['Working', {}],
-    ['2 sub-agents', { activity: { childWorkCount: 2 } }],
     ['Stopping', { ownedWorkState: 'stopping' }],
   ])(
     'shows no recency for %s in mobile Chats: work has not ended',

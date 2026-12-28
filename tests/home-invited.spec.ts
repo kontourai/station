@@ -390,6 +390,28 @@ test('Home asks Station for nothing an invited person is refused', async ({
   expect(homes.filter((path) => !THEIRS.test(path))).toEqual([]);
 });
 
+test('the bell and the search in Chats ask for nothing an invited person is refused', async ({
+  page,
+}) => {
+  const asked = await openHome(page, { width: 1440, chats: CHATS });
+  await expect(
+    home(page).getByRole('button', { name: 'All 5 Tasks in Acme Web' }),
+  ).toBeVisible();
+  asked.length = 0;
+  await page.getByRole('button', { name: /^Inbox/ }).click();
+  await expect(page.locator('.notification-history')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await home(page).getByRole('link', { name: 'Show all chats' }).click();
+  await page.getByRole('searchbox', { name: 'Search chats' }).fill('opening');
+  await expect(
+    page.getByText('Chats are searched by name only.'),
+  ).toBeVisible();
+  await page.waitForLoadState('networkidle').catch(() => {});
+  expect(asked).not.toContain('/scheduler/jobs');
+  expect(asked).not.toContain('/api/conversations');
+  expect(asked).not.toContain('/api/conversations/search');
+});
+
 test('Tasks that come late move no Project that could be read', async ({
   page,
 }) => {

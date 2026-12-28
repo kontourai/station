@@ -1465,7 +1465,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(text).not.toMatch(/owner@github|human:/);
   });
 
-  test("a guest who signs in on the owner's browser is recorded as themselves, and the browser stays the owner's", async () => {
+  test("a guest who signs in on the owner's browser changes nothing there, and the browser stays the owner's", async () => {
     const issuer = 'urn:station:record-test';
     const account = (subject: string) => ({
       subject,
@@ -1602,20 +1602,20 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
     expect(ownersNumber).toBeDefined();
     expect(people()).toEqual([ownersNumber]);
+    // Beside a guest's account the browser is nobody's proof for the owner:
+    // it changes nothing, and the entry from before stays the owner's.
     const second = await rename(h.paired.credential, 'guest', 'By the guest');
-    expect(second.status, await second.text()).toBe(200);
-    const guestsNumber = record.person(guest.principal.id)!;
-    expect(guestsNumber).toBeDefined();
-    // The change is the guest's. The browser, and with it the entry from
-    // before, stays the owner's.
-    expect(people()).toEqual([ownersNumber, guestsNumber]);
+    expect(second.status).toBe(403);
+    expect(await second.json()).toMatchObject({ code: 'station_owner_only' });
+    expect(people()).toEqual([ownersNumber]);
+    expect(record.person(guest.principal.id)).toBeUndefined();
     expect(record.person(browser)).toBeUndefined();
 
     // Somebody else on the guest's own phone is refused, and leaves no trace.
     // A device that is somebody's: `request-change-author.test.ts`.
     const stranger = await rename(guestPhone.credential, 'other', 'By nobody');
     expect(stranger.status).toBe(401);
-    expect(people()).toHaveLength(2);
+    expect(people()).toHaveLength(1);
     expect(record.person(other.principal.id)).toBeUndefined();
   });
 

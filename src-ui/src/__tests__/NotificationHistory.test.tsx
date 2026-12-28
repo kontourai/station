@@ -108,6 +108,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk/client')>()),
   sendExecutionMessage: (...args: unknown[]) => inputWrite(...args),
 }));
+const askedForJobs = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useAttentionQuery: () => ({
@@ -124,12 +125,15 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useFeaturePreviewsQuery: () => ({ data: [] }),
   usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
   // Read at once: the bell holds its rows still from then on.
-  useSchedulerJobs: () => ({
-    data: jobsLoading ? undefined : jobs,
-    isPending: jobsLoading,
-    isLoading: jobsLoading,
-    failureCount: jobsFailures,
-  }),
+  useSchedulerJobs: (...asked: unknown[]) => {
+    askedForJobs(...asked);
+    return {
+      data: jobsLoading ? undefined : jobs,
+      isPending: jobsLoading,
+      isLoading: jobsLoading,
+      failureCount: jobsFailures,
+    };
+  },
   useNotificationActionMutation: () => ({ mutate: genericAction }),
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
 }));
@@ -221,6 +225,9 @@ test("a member's bell is never blank: it says where mentions will appear", () =>
   mount(true, true);
   expect(screen.getByText('No mentions yet')).toBeTruthy();
   expect(screen.queryByText('Nothing needs you')).toBeNull();
+  // Without a request scope the SDK does not ask for the owner's automations.
+  for (const [, , scope] of askedForJobs.mock.calls)
+    expect(scope).toEqual({ apiBase: '' });
 });
 
 test('the bell folds earlier failed sessions and keeps other chats visible', () => {
