@@ -89,6 +89,9 @@ const STAYS: Record<string, string> = {
     'lies in the checkout, which stays',
   'services/evidence/review-receipt-store.ts':
     'lies in the checkout, which stays',
+  // Git's own record of a copy, for the moment the copy is removed on Windows.
+  'services/projects/worktree-provisioning-service.ts':
+    'lies in the checkout, which stays',
   'services/projects/project-room-mirror-journal.ts':
     'the ID and a fingerprint, no text: proves where the channels went',
   'services/chat-apps/chat-app-core.ts':
