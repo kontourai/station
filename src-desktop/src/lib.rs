@@ -2011,7 +2011,6 @@ fn local_device_name() -> String {
 /// Station takes (`MAX_DEVICE_NAME_LENGTH`, `device-pairing-service.ts`, which
 /// counts UTF-16 units). Company networks give computers long names, and one
 /// character too many kept the app out of its own Station.
-#[cfg(not(mobile))]
 fn device_name_for(computer: &str) -> String {
     use unicode_segmentation::UnicodeSegmentation;
     const LONGEST: usize = 64;
