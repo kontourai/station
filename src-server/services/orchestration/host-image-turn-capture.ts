@@ -15,6 +15,9 @@ import {
   type WorkingFolderRefusal,
 } from './host-image-capture.js';
 
+const WINDOWS_FOLDER_NOTICE =
+  'Windows could not verify the working folder for chat pictures.';
+
 /** A turn's text deltas read for host-image paths, at most. */
 const TURN_TEXT_EVENT_LIMIT = 5_000;
 
@@ -111,11 +114,16 @@ export class HostImageTurnCapture {
     if (this.loggedRefusals.has(key)) return;
     this.loggedRefusals.add(key);
     if (this.loggedRefusals.size > 1024) this.loggedRefusals.clear();
-    this.deps.logger.warn('Host images: working folder is not read', {
-      threadId,
-      directory,
-      reason,
-    });
+    this.deps.logger.warn(
+      reason === 'windows-permissions'
+        ? WINDOWS_FOLDER_NOTICE
+        : 'Host images: working folder is not read',
+      {
+        threadId,
+        directory,
+        reason,
+      },
+    );
   }
 
   /** Called with every committed event. */
@@ -196,15 +204,22 @@ export class HostImageTurnCapture {
   ): Promise<void> {
     const paths = hostImagePaths(this.turnTexts(event));
     if (paths.length === 0) return;
+    const sessionTmpDir = sessionTempRoot(event.threadId);
+    const refusedWindowsFolders: string[] = [];
     const roots = await hostImageCaptureRoots({
       cwd: this.deps.sessionCwd(event.threadId),
-      sessionTmpDir: sessionTempRoot(event.threadId),
-      onRefused: (directory, reason) =>
-        this.logRefusal(event.threadId, directory, reason),
+      sessionTmpDir,
+      onRefused: (directory, reason) => {
+        if (reason === 'windows-permissions')
+          refusedWindowsFolders.push(directory);
+        this.logRefusal(event.threadId, directory, reason);
+      },
     });
     const capture = await captureHostImages({
       paths,
       roots,
+      refusedWindowsFolders,
+      sessionTmpDir,
       hooks: this.deps.hooks,
     });
     if (this.closed || !this.enabled()) return;

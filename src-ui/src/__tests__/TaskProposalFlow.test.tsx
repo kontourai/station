@@ -188,7 +188,7 @@ test('the card promises a link only where the chat belongs to the Project', () =
 });
 
 test('failed acceptance retains the proposal and does not navigate', async () => {
-  host.create.mockRejectedValue(new Error('offline'));
+  host.create.mockRejectedValueOnce(new Error('offline'));
   render(
     <TaskProposalCard
       proposal={proposal}
@@ -198,8 +198,17 @@ test('failed acceptance retains the proposal and does not navigate', async () =>
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
-  expect(await screen.findByRole('alert')).toBeTruthy();
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    "The Task wasn't saved completely. Press Create Task again and it won't be created twice.",
+  );
+  expect(screen.queryByText(/This chat goes on/)).toBeNull();
   expect(screen.getByText(proposal.title)).toBeTruthy();
+  expect(host.create).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+  expect(await screen.findByRole('button', { name: 'Open Task' })).toBeTruthy();
+  expect(host.create).toHaveBeenCalledTimes(2);
+  expect(host.create.mock.calls[1]).toEqual(host.create.mock.calls[0]);
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(host.navigate).not.toHaveBeenCalled();
 });
 

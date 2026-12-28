@@ -24,8 +24,6 @@
 
     "src-ui/src/components/OfflineReadingBoundary.tsx",
 
-    "src-ui/src/components/OfflineSessionIndex.tsx",
-
     "src-ui/src/components/WebOfflineShell.tsx",
 
     "src-ui/src/lib/queryPersistence.ts",

@@ -32,6 +32,11 @@ function useProjectDraftValues(partition?: string, livePartition?: string) {
   // made in, which is empty for Start empty and the finished clone for Clone
   // from Git, so the typed path lives here and survives a change of source.
   const [folderPath, setFolderPath] = useProjectDraftState('', partition);
+  // Where Station makes the folder, once the person has changed it.
+  const [parentFolder, setParentFolder] = useProjectDraftState<string | null>(
+    null,
+    partition,
+  );
   const [startIntent, setStartIntent] =
     useProjectDraftState<ProjectStartIntent>('blank', partition);
   const [source, setSource] = useProjectDraftState<NewProjectSource>(
@@ -71,6 +76,8 @@ function useProjectDraftValues(partition?: string, livePartition?: string) {
     directory,
     folderPath,
     setFolderPath,
+    parentFolder,
+    setParentFolder,
     setCloneRef,
     setCloneSubdirectory,
     setCloneUrl,
@@ -100,17 +107,6 @@ function useDraftReset(isOpen: boolean, reset: () => void) {
   useEffect(() => {
     if (!isOpen) reset();
   }, [isOpen, reset]);
-}
-
-function useDerivedProjectName(
-  isOpen: boolean,
-  nameTouched: boolean,
-  setName: (name: string) => void,
-  derivedName: string,
-) {
-  useEffect(() => {
-    if (isOpen && !nameTouched) setName(derivedName);
-  }, [derivedName, isOpen, nameTouched, setName]);
 }
 
 /** Form-only state. Starter selection and submission live in dedicated hooks. */
@@ -161,6 +157,7 @@ export function useNewProjectDraft(
     draft.setDefaultEnvironment({ kind: 'current' });
     draft.setDirectory('');
     draft.setFolderPath('');
+    draft.setParentFolder(null);
     draft.setStartIntent('blank');
     draft.setSource('empty');
     draft.setCloneUrl('');
@@ -172,7 +169,6 @@ export function useNewProjectDraft(
   };
 
   useDraftReset(isOpen, reset);
-  useDerivedProjectName(isOpen, draft.nameTouched, draft.setName, derivedName);
   // #3552: "Add a project for this folder" opens New project at
   // `/projects/new?directory=<folder>`, with that folder already chosen.
   // biome-ignore lint/correctness/useExhaustiveDependencies: prefill once per opening and draft partition so typing cannot reload it.
@@ -207,10 +203,14 @@ export function useNewProjectDraft(
 
   // The name and slug the submission will carry, derived once here so the
   // pre-POST duplicate check and the request itself cannot disagree.
-  const resolvedName = draft.name.trim() || derivedName;
+  // Until the person names it, the name follows the source. Read here, never
+  // written: a write could land on a name that is being restored.
+  const name = draft.nameTouched ? draft.name : derivedName;
+  const resolvedName = name.trim() || derivedName;
 
   return {
     ...draft,
+    name,
     continuationId,
     derivedName,
     folder,

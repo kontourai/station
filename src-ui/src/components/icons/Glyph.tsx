@@ -56,6 +56,10 @@ export const ArrowRightGlyph = /* @__PURE__ */ glyph('M5.5 3l5 5-5 5');
 export const SendGlyph = /* @__PURE__ */ glyph(
   'M8 12.67V3.33M3.33 8 8 3.33 12.67 8',
 );
+/** Something leaves here for somewhere else; not "opens in a new window". */
+export const ArrowUpRightGlyph = /* @__PURE__ */ glyph(
+  'M4.5 11.5l7-7M6 4.5h5.5V10',
+);
 export const ArrowUpGlyph = /* @__PURE__ */ glyph('M3 10l5-5 5 5');
 export const AttachmentGlyph = /* @__PURE__ */ glyph(
   'm6 8.5 3.8-3.8a2 2 0 1 1 2.8 2.8L7.4 12.7a3 3 0 0 1-4.2-4.2l5-5',

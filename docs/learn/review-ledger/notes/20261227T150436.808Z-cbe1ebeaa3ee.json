@@ -1,0 +1,19 @@
+{
+  "revision": "82b4ae9c1b27bad7414d8f1f0663141e980b8eca",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"The page only gains room at its end while the unsaved-changes bar is shown. No section, link, row or setting the citing pages describe changed.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

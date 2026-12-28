@@ -43,7 +43,7 @@ says the answer is no longer available.
 
 ## Revoke a link
 
-Open **Settings → Privacy & sharing → Shared answers**. Match the **Live**
+Open **Settings → Privacy & sharing → Links to your answers**. Match the **Live**
 link ID to the one shown when you copied it. Expand **Turn** to check the
 full turn identifier.
 

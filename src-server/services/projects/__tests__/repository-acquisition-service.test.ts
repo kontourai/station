@@ -4,7 +4,9 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -22,6 +24,7 @@ import { createRepositoryAcquisitionRoutes } from '../../../routes/projects/repo
 import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import { checkRepositoryConfig } from '../git-repository-config.js';
+import { ProjectPlaceError, ProjectPlaces } from '../project-places.js';
 import {
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
@@ -118,6 +121,200 @@ test('a real clone pins content and duplicate requests retain it after the sourc
   ).rejects.toThrow('different repository or ref');
 });
 
+const git = (cwd: string, ...args: string[]) =>
+  execGitSync(args, { cwd, encoding: 'utf8' }).toString().trim();
+
+test('a clone lies in a folder people find, on its branch, and follows the remote one', async () => {
+  const f = fixture();
+  execGitSync(['branch', 'draft'], { cwd: f.source });
+  const parentDirectory = makeTempDir('station-clone-place-');
+  const clone = (request: object = {}) =>
+    f.service.acquire({
+      requestId: randomUUID(),
+      sourceUrl: f.source,
+      projectName: 'Harbor map',
+      parentDirectory,
+      ...request,
+    });
+  const first = await clone();
+  expect(first.checkoutPath).toBe(join(parentDirectory, 'harbor-map'));
+  expect(first.workingDirectory).toBe(first.checkoutPath);
+  expect(git(first.checkoutPath, 'status', '--porcelain', '--branch')).toBe(
+    '## main...origin/main',
+  );
+  const second = await clone({ sourceRef: 'draft' });
+  expect(second.checkoutPath).toBe(join(parentDirectory, 'harbor-map-2'));
+  expect(git(second.checkoutPath, 'status', '--porcelain', '--branch')).toBe(
+    '## draft...origin/draft',
+  );
+  execGitSync(['tag', 'v1'], { cwd: f.source });
+  const tagged = await clone({ sourceRef: 'v1' });
+  expect(git(tagged.checkoutPath, 'rev-parse', 'HEAD')).toBe(f.commit);
+  // Nothing of the attempts stays, and the next one starts out here.
+  expect(readdirSync(parentDirectory).sort()).toEqual([
+    'harbor-map',
+    'harbor-map-2',
+    'harbor-map-3',
+  ]);
+  const next = await clone({
+    parentDirectory: undefined,
+    projectName: undefined,
+  });
+  expect(next.checkoutPath).toBe(join(parentDirectory, 'mirror'));
+});
+
+test.each(['-f', '--orphan=x', 'topic/one'])(
+  'a clone stays on its branch and follows the remote one when it is called %s',
+  async (name) => {
+    const f = fixture();
+    // Git's own commands refuse such a name; a repository can still have it.
+    execGitSync(['update-ref', `refs/heads/${name}`, f.commit], {
+      cwd: f.source,
+    });
+    execGitSync(['symbolic-ref', 'HEAD', `refs/heads/${name}`], {
+      cwd: f.source,
+    });
+    const { phase, checkoutPath } = await f.service.acquire({
+      requestId: randomUUID(),
+      sourceUrl: f.source,
+    });
+    expect(phase).toBe('ready');
+    expect(git(checkoutPath, 'symbolic-ref', 'HEAD')).toBe(
+      `refs/heads/${name}`,
+    );
+    expect(
+      git(
+        checkoutPath,
+        'for-each-ref',
+        '--format=%(upstream)',
+        `refs/heads/${name}`,
+      ),
+    ).toBe(`refs/remotes/origin/${name}`);
+    expect(git(checkoutPath, 'status', '--porcelain')).toBe('');
+    expect(readdirSync(checkoutPath)).toContain('README.md');
+  },
+);
+
+test('a clone that fails leaves nothing where people look, and one refused place starts none', async () => {
+  const f = fixture();
+  const parentDirectory = makeTempDir('station-clone-place-');
+  const requestId = randomUUID();
+  const failed = await f.service.acquire({
+    requestId,
+    sourceUrl: f.source,
+    // The clone is there, and only then turns out to be of no use.
+    subdirectory: 'apps/missing',
+    parentDirectory,
+  });
+  expect(failed).toMatchObject({ phase: 'failed' });
+  expect(failed).not.toHaveProperty('cleanup');
+  expect(readdirSync(parentDirectory)).toEqual([]);
+  const inside = randomUUID();
+  await expect(
+    f.service.acquire({
+      requestId: inside,
+      sourceUrl: f.source,
+      parentDirectory: f.home,
+    }),
+  ).rejects.toThrow('where Station keeps its own data');
+  expect(f.service.get(inside)).toBeNull();
+});
+
+test('a clone whose access ends while it gets its place is not left under a Project’s name', async () => {
+  const f = fixture();
+  const parentDirectory = makeTempDir('station-clone-place-');
+  const requestId = randomUUID();
+  const service = new RepositoryAcquisitionService(f.home);
+  await expect(
+    service.acquire(
+      { requestId, sourceUrl: f.source, parentDirectory },
+      false,
+      () => {
+        if (existsSync(join(parentDirectory, 'mirror')))
+          throw new Error('access ended');
+      },
+    ),
+  ).rejects.toThrow('access ended');
+  const attempt = `.station-clone-${requestId}-1`;
+  expect(readdirSync(parentDirectory)).toEqual([attempt]);
+  expect(service.get(requestId)?.checkoutPath).toBe(
+    join(parentDirectory, attempt),
+  );
+  await service.reconcileInterrupted();
+  expect(readdirSync(parentDirectory)).toEqual([]);
+});
+
+test('a folder that cannot be made ends the clone with the reason, and with nothing noted or left', async () => {
+  const f = fixture();
+  const parent = makeTempDir('station-clone-place-');
+  // Gone between the look at the place and the clone: a full disk, a closed
+  // folder and an unplugged drive end here in the same way.
+  const places = new ProjectPlaces(f.home, () => []);
+  vi.spyOn(places, 'prepareParent').mockResolvedValue(join(parent, 'gone'));
+  const service = new RepositoryAcquisitionService(f.home, () => [], places);
+  const requestId = randomUUID();
+  await expect(
+    service.acquire({ requestId, sourceUrl: f.source }),
+  ).rejects.toThrow(new ProjectPlaceError('not-writable').message);
+  expect(service.get(requestId)).toBeNull();
+  expect(readdirSync(parent)).toEqual([]);
+});
+
+test.each(['moved', 'claimed'])(
+  'a clone whose Station stops while it gets its place is finished or tried again: %s',
+  async (stage) => {
+    const f = fixture();
+    const parentDirectory = makeTempDir('station-clone-place-');
+    const request = {
+      requestId: randomUUID(),
+      sourceUrl: f.source,
+      projectName: 'Harbor map',
+      parentDirectory,
+    };
+    const receipt = join(
+      f.home,
+      'repository-acquisitions',
+      request.requestId,
+      'operation.json',
+    );
+    // What the receipt says from the start of the clone until it is ready.
+    let before = '';
+    const ready = await f.service.acquire(request, false, () => {
+      if (!before && existsSync(receipt))
+        before = readFileSync(receipt, 'utf8');
+    });
+    const attempt = JSON.parse(before).checkoutPath as string;
+    writeFileSync(receipt, before);
+    if (stage === 'claimed') {
+      renameSync(ready.checkoutPath, attempt);
+      // Only where an empty folder claims the name first.
+      if (process.platform !== 'win32') mkdirSync(ready.checkoutPath);
+    } else writeFileSync(join(ready.checkoutPath, 'mine.txt'), 'kept');
+
+    const restarted = new RepositoryAcquisitionService(f.home);
+    expect(restarted.get(request.requestId)?.phase).toBe('acquiring');
+    await restarted.reconcileInterrupted();
+    const after = restarted.get(request.requestId);
+    if (stage === 'moved') {
+      expect(after).toMatchObject({
+        phase: 'ready',
+        checkoutPath: join(parentDirectory, 'harbor-map'),
+        workingDirectory: join(parentDirectory, 'harbor-map'),
+        resolvedCommit: f.commit,
+      });
+      expect(readdirSync(parentDirectory)).toEqual(['harbor-map']);
+      expect(
+        readFileSync(join(parentDirectory, 'harbor-map', 'mine.txt'), 'utf8'),
+      ).toBe('kept');
+    } else {
+      expect(after).toMatchObject({ phase: 'failed', interrupted: true });
+      expect((await restarted.acquire(request, true)).checkoutPath).toBe(
+        join(parentDirectory, 'harbor-map'),
+      );
+    }
+  },
+);
+
 test('failed acquisition is durable and an explicit retry uses a new directory without overwriting prior files', async () => {
   const f = fixture();
   const request = {
@@ -153,6 +350,11 @@ test('an interrupted receipt is held until explicit retry and the earlier checko
   const interrupted = {
     ...ready,
     phase: 'acquiring',
+    // Station stopped after the clone got its place and before it was noted.
+    checkoutPath: join(
+      `${f.home}-projects`,
+      `.station-clone-${request.requestId}-1`,
+    ),
     resolvedCommit: undefined,
     canonicalRemote: undefined,
   };

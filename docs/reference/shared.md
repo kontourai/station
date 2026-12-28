@@ -82,7 +82,7 @@ See [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 `@kontourai/station-shared/product-telemetry` is a Node-only leaf. It renders and
 exports `PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION` for the canonical data
 inventory and `FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION` for that inventory plus
-the Full disclosure wording revision. `USAGE_TELEMETRY_INVENTORY_REVISION`
+the Full disclosure wording revision and the sentence shown for each event. `USAGE_TELEMETRY_INVENTORY_REVISION`
 is the deprecated acknowledgement compatibility export; use the explicit
 acknowledgement name. Wording changes leave batch
 and probe compatibility unchanged. It provides
@@ -953,12 +953,12 @@ interface SchedulerLogEntry {
   output?: string;
   error?: string;
   state?: 'running' | 'completed' | 'failed' | 'indeterminate';
-  skipped?: 'late'; // a targeted occurrence recorded missed, not a failure
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy'; // recorded missed, or taken out of its chat's queue; not a failure
 }
 
 interface SchedulerEvent {
   event: 'job.started' | 'job.completed' | 'job.failed' | 'job.retrying'
-    | 'job.deferred' | 'job.missed' | 'monitor.observed' | 'monitor.actionable'
+    | 'job.deferred' | 'job.missed' | 'job.skipped' | 'monitor.observed' | 'monitor.actionable'
     | 'monitor.blocked' | 'monitor.terminal' | 'monitor.restarted' | 'monitor.resolved';
   job: string;
   provider?: string;

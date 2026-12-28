@@ -555,6 +555,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // see that seam; under the ordinary four-worker corpus two of its cases
   // timed out at canonical phase load.
   'packages/shared/src/__tests__/plugin-build.test.ts',
+  // The plugin builders launch npm and its children through the build API.
+  'packages/shared/src/__tests__/plugin-dependency-install.test.ts',
+  'src-server/routes/plugins/__tests__/plugin-bundles-npm.test.ts',
   // Builds the docs bundle with esbuild and invokes the verified stdio child
   // through the Claude SDK server's MCP interface.
   'src-server/tools/__tests__/station-docs-bundle.test.ts',
@@ -585,6 +588,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/interactive-workspace-driver-artifact.test.ts',
   // Real runtime identity probes and SQLite workers for source-absent recovery.
   'src-server/services/orchestration/__tests__/home-reference-recovery.test.ts',
+  // Sets a real Windows access rule on a temporary picture folder.
+  'src-server/services/orchestration/__tests__/host-image-capture.windows.test.ts',
   // Owns a real loopback listener and fsync-backed source records; no child process.
   'src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts',
   // Runs real `git init` and `git config` children to give the scanned folder a

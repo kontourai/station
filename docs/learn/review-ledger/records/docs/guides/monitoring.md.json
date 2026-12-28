@@ -136,8 +136,6 @@
 
     "src-server/telemetry-delivery-state.ts",
 
-    "src-ui/src/views/settings/TelemetryDelivery.tsx",
-
     "packages/telemetry-broker/artifact-manifest.mjs",
 
     "packages/contracts/src/usage-export.ts",
@@ -210,7 +208,9 @@
 
     "src-ui/src/components/monitoring/PersonalInsights.tsx",
 
-    "src-ui/src/components/monitoring/InsightsDashboard.tsx"
+    "src-ui/src/components/monitoring/InsightsDashboard.tsx",
+
+    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"
   ],
 
   "checks": [

@@ -1,0 +1,13 @@
+{
+  "revision": "168ec4d479d3a1c435fe0454840b019057b64bbf",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"One press on Create now makes the Project after the clone, and what keeps a Project from being made is said at the button. Read the onboarding passage: it describes the choice and the service's verification, which is unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"One press on Create now makes the Project after the clone, and what keeps a Project from being made is said at the button. Read 'Start a Project from a repository': Create clones and then makes the Project with no separate step, a failed clone stays on the form, and Station rechecks the checkout at creation. The page now does what this says.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"One press on Create now makes the Project after the clone, and what keeps a Project from being made is said at the button. Read the passages on New Project and saved requests; they name no error place and still hold.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"One press on Create now makes the Project after the clone, and what keeps a Project from being made is said at the button. Read step 4, Clone from Git: choose Create project and watch the progress, Cancel clone and Finish setup. It matches.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectSubmit.ts"]}
+  ]
+}

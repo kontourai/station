@@ -278,6 +278,8 @@ export function useRepositoryAcquisition({
       sourceUrl: string;
       sourceRef?: string;
       subdirectory?: string;
+      projectName?: string;
+      parentDirectory?: string;
     },
     draft?: NewProjectCloneDraft,
   ): string {
@@ -302,6 +304,10 @@ export function useRepositoryAcquisition({
         : {}),
       ...(source.subdirectory?.trim()
         ? { subdirectory: source.subdirectory.trim() }
+        : {}),
+      ...(source.projectName ? { projectName: source.projectName } : {}),
+      ...(source.parentDirectory
+        ? { parentDirectory: source.parentDirectory }
         : {}),
     };
     lastRequest.current = request;

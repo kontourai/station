@@ -195,6 +195,7 @@ async function loadCliWithLifecycleMocks() {
         homeSchemaVersion: 1,
         totalBytes: 0,
       },
+      projectsOutside: [],
     })),
     homeReset: vi.fn(() => ({ archived: false, projectHome: '/home' })),
     homeVerify: vi.fn(() => ({

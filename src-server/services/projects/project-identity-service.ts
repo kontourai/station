@@ -33,10 +33,7 @@ import type { CheckoutRemoteReader } from './checkout-remote-reader.js';
 import type { ProjectBindingsStore } from './project-binding-store.js';
 import { compareProjectGitRemotes } from './project-git-remote-comparison.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
-import {
-  defaultedProjectWorkingDirectory,
-  type ProjectService,
-} from './project-service.js';
+import { type ProjectService } from './project-service.js';
 import type { RepositoryAcquisitionService } from './repository-acquisition-service.js';
 
 type ProjectIdentityManifestPort = Pick<ProjectManifestStore, 'readRecord'> &
@@ -120,11 +117,10 @@ export class ProjectIdentityService {
           const view = this.view(project);
           // Identity attachment does not rewrite an existing local config,
           // including its chosen path spelling; this is not a filesystem read.
-          const expectedWorkingDirectory =
-            config.workingDirectory ??
-            resolve(expandTilde(defaultedProjectWorkingDirectory(config.slug)));
+          // Without one the Station made the folder, wherever it was free.
           const pathMatches =
-            project.workingDirectory === expectedWorkingDirectory;
+            config.workingDirectory === undefined ||
+            project.workingDirectory === config.workingDirectory;
           if (
             !isDeepStrictEqual(view.identity, identity) ||
             project.name !== config.name ||

@@ -64,6 +64,7 @@ import { scanPluginCommandSkills } from '../../services/plugins/plugin-command-s
 import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
+import { ProjectPlaces } from '../../services/projects/project-places.js';
 import { ProjectService } from '../../services/projects/project-service.js';
 import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
@@ -341,6 +342,9 @@ export function createRuntimeServiceBundle(
         tasks: context.tasks,
         report: (message, meta) => context.logger.warn(message, meta),
       }),
+      new ProjectPlaces(context.projectHomeDir, () =>
+        storageAdapter.listProjects(),
+      ),
     );
 
   const providerService =

@@ -1,0 +1,13 @@
+{
+  "revision": "86c89218d6939c350995662431387e1d3c2f93e2",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"Create in New Project now says after five seconds that Station didn't answer, instead of waiting without an end. Read what this page says about New Project: its steps, sources and recovery are unchanged, and it doesn't describe that wait.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Create in New Project now says after five seconds that Station didn't answer, instead of waiting without an end. Read what this page says about New Project: its steps, sources and recovery are unchanged, and it doesn't describe that wait.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Create in New Project now says after five seconds that Station didn't answer, instead of waiting without an end. Read what this page says about New Project: its steps, sources and recovery are unchanged, and it doesn't describe that wait.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Create in New Project now says after five seconds that Station didn't answer, instead of waiting without an end. Read what this page says about New Project: its steps, sources and recovery are unchanged, and it doesn't describe that wait.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]}
+  ]
+}

@@ -1577,33 +1577,38 @@ argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
 
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
-started by hand:
+started by hand. Use it before one of our own machines when the branch is on
+GitHub and its specs may run there:
 
 ```sh
 gh workflow run browser-specs.yml -f branch=<branch> -f specs="task-first-home settings"
 ```
 
-Without `specs` it runs every spec that may run there, in parts of about ten
-minutes, three at a time. The branch must be in this repository. The result is one
-line for each file: passed, failed with the first failure, skipped or not finished;
-pictures and traces of the failures are its artifacts. It waits while pull requests
-or the merge queue wait for a Linux machine, or for any once all 20 places are
-taken. If they still do after 20 minutes, the
-result begins with **Not run, others needed the machines**, and is red so that it
-never looks like a pass: use **Re-run failed jobs** later. One run goes at a time,
-and a part ends after 35 minutes at most. Whoever started a run watches it; anybody
-with write access may cancel one that hangs, and the next one starts:
+- **How many files:** name the ones your change touches, up to about ten. That
+  takes about ten minutes. One run goes at a time, so a longer list keeps the next
+  person waiting. Without `specs` it runs every spec that may run there, which
+  takes hours: leave that to the nights.
+- **Machines:** at most three Linux ones, and never a Mac or Windows. It waits while
+  pull requests or the merge queue wait for a Linux machine, or for any once all 20
+  places are taken. If they still do after 20 minutes, the result begins with
+  **Not run, others needed the machines**, and is red so that it never looks like a
+  pass: use **Re-run failed jobs** later.
+- **Result:** one line for each file: passed, failed with the first failure, skipped,
+  or did not finish. Pictures and traces of the failures are its artifacts for seven
+  days. It informs; nothing waits for it.
+- **Left out and only counted**, because the log is public: specs about access,
+  sign-in or devices, those that pair two Stations, and those that need an account.
+
+Whoever started a run watches it. A part ends after 35 minutes at most; anybody
+with write access may cancel a run that hangs, and the next one starts:
 
 ```sh
 gh run list --workflow browser-specs.yml --limit 5
 gh run cancel <run id>
 ```
 
-Specs about access, sign-in or
-devices, those that pair two Stations, and those that need an account are left
-out and only counted, because the log is public.
 [`browser-specs-by-hand.mjs`](../../scripts/browser-specs-by-hand.mjs) splits the
-specs and writes the result. It informs; nothing waits for it.
+specs and writes the result.
 
 The bounded [CI browser installer](../../scripts/install-playwright-browsers.mjs)
 uses the installed Playwright package. Windows runs its advertised CLI binary
@@ -2562,6 +2567,7 @@ one still fails its job. The screenshots and traces of failed specs are kept for
 are public, so [`e2e-public-failures.mjs`](../../scripts/e2e-public-failures.mjs)
 leaves out specs about connections, sign-in, devices, approvals and similar areas
 and says only that they are red.
+A suite that stops before its first test is named there as red too.
 [`e2e-public-log.mjs`](../../scripts/e2e-public-log.mjs) does the same for the job
 log: a check that may include such a spec prints counts and names, not its output.
 Reproduce such a failure locally and take it to

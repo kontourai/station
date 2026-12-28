@@ -2343,43 +2343,52 @@ describe('ProjectTaskRoomHistory v2', () => {
     await room.close();
   });
 
-  it('revalidates after SQLite contention and commits nothing after midflight revocation', async () => {
-    let revoked = false;
-    const authority: ProjectTaskRoomCapabilityAuthority = {
-      async resolve({ required }) {
-        if (revoked) return { kind: 'revoked' };
-        return {
-          kind: 'granted',
-          receipt: {
-            receiptId: `stable-${required}`,
-            capability: required,
-            scope,
-            principal: {
-              kind: 'operator',
-              operatorId: 'operator',
-              deviceId: 'device',
-            },
-            policyRevision: 'policy-1',
-          },
-        };
-      },
+  // The worker asks again only after it has tried the locked database.
+  function onWriteRetry(retried: () => void) {
+    let attempts = 0;
+    return async () => {
+      if (++attempts === 2) retried();
+      return true;
     };
+  }
+
+  it('revalidates after SQLite contention and commits nothing after midflight revocation', async () => {
     const path = databasePath();
-    const room = history(path, { capabilities: authority });
-    await room.open({ grant: grant('discover') });
+    let revoked = false;
+    const checks: string[] = [];
+    const room = history(path, {
+      capabilities: {
+        async resolve(input) {
+          const answer = revoked
+            ? { kind: 'revoked' as const }
+            : await capabilities.resolve(input);
+          if (input.required === 'message-write') checks.push(answer.kind);
+          return answer;
+        },
+      },
+    });
     const blocker = new DatabaseSync(path, { timeout: 100 });
-    blocker.exec('BEGIN IMMEDIATE');
-    const operation = room.append(message('revoked-during-lock'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    revoked = true;
-    blocker.exec('ROLLBACK');
-    blocker.close();
-    await expect(operation).resolves.toEqual({ kind: 'denied' });
-    revoked = false;
-    await expect(
-      room.read({ grant: grant('history-read') }),
-    ).resolves.toMatchObject({ kind: 'available', records: [] });
-    await room.close();
+    try {
+      await room.open({ grant: grant('discover') });
+      blocker.exec('BEGIN IMMEDIATE');
+      const result = await room.append({
+        ...message('revoked-during-lock'),
+        admitNewWrite: onWriteRetry(() => {
+          revoked = true;
+        }),
+      });
+      blocker.exec('ROLLBACK');
+      expect(checks[0]).toBe('granted');
+      expect(checks.at(-1)).toBe('revoked');
+      expect(result).toEqual({ kind: 'denied' });
+      revoked = false;
+      await expect(
+        room.read({ grant: grant('history-read') }),
+      ).resolves.toMatchObject({ kind: 'available', records: [] });
+    } finally {
+      blocker.close();
+      await room.close();
+    }
   });
 
   it('keeps EventStore synchronous shutdown nonblocking and exposes async worker settlement', async () => {
@@ -2389,23 +2398,33 @@ describe('ProjectTaskRoomHistory v2', () => {
     await room.open({ grant: grant('discover') });
     const blocker = new DatabaseSync(path, { timeout: 100 });
     blocker.exec('BEGIN IMMEDIATE');
-    const append = room.append(message('shutdown-race'));
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    const started = performance.now();
-    store.close();
-    expect(performance.now() - started).toBeLessThan(100);
-    let timerFired = false;
-    await new Promise<void>((resolve) =>
-      setTimeout(() => {
-        timerFired = true;
-        resolve();
-      }, 0),
-    );
-    expect(timerFired).toBe(true);
-    blocker.exec('ROLLBACK');
-    blocker.close();
-    await expect(append).resolves.toEqual({ kind: 'unavailable' });
-    await expect(room.close()).resolves.toEqual({ kind: 'closed' });
+    let retried!: () => void;
+    const contention = new Promise<void>((resolve) => {
+      retried = resolve;
+    });
+    const append = room.append({
+      ...message('shutdown-race'),
+      admitNewWrite: onWriteRetry(retried),
+    });
+    try {
+      await Promise.race([
+        contention,
+        append.then(() => {
+          throw new Error('Append finished before retrying the locked write');
+        }),
+      ]);
+      const started = performance.now();
+      store.close();
+      expect(performance.now() - started).toBeLessThan(100);
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      blocker.exec('ROLLBACK');
+      await expect(append).resolves.toEqual({ kind: 'unavailable' });
+      await expect(room.close()).resolves.toEqual({ kind: 'closed' });
+    } finally {
+      blocker.close();
+      store.close();
+      await room.close();
+    }
   });
 
   it('fences an in-flight read before disclosure once close starts', async () => {

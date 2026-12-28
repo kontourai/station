@@ -18,6 +18,11 @@ interface PageRowProps {
    * before the control, and on its own line on a phone.
    */
   outcome?: ReactNode;
+  /**
+   * What the row's own button opens: under the row at its full width, so the
+   * button that was pressed stays where it is.
+   */
+  opened?: ReactNode;
   children?: ReactNode;
   className?: string;
   /** A mark before the title (an icon tile), kept on the title's line. */
@@ -52,6 +57,7 @@ export function PageRow({
   statusPlacement = 'aside',
   control,
   outcome,
+  opened,
   children,
   className,
   icon,
@@ -143,6 +149,7 @@ export function PageRow({
           )}
         </div>
       )}
+      {opened && <div className="page-row__opened">{opened}</div>}
     </Row>
   );
 }

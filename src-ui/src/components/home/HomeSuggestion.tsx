@@ -34,7 +34,6 @@ export default function HomeSuggestion({
       testId="apps-tip"
       title="Add an app to your sidebar"
       icon={<DashboardGlyph />}
-      iconTone="accent"
       dismissLabel="Dismiss the apps tip"
       onDismiss={onSettled}
       action={

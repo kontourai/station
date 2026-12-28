@@ -1,0 +1,33 @@
+{
+  "revision": "5471c3f553bbea1c59ae654b03f3cb0b8292dce8",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; the sender only imports it from there. This page describes the receiver and names neither.","inputs":["deploy/telemetry-worker/README.md","packages/telemetry-broker/src/lite-core.ts","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"One new contracts subpath, telemetry-sending, follows the rule this page states for helper subpaths; it lists examples, not all of them.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports","packages/contracts/src/tool.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; the contract package still owns both. The page names no telemetry helper.","inputs":["docs/architecture/module-map.md","packages/contracts/src/product-telemetry.ts","packages/contracts/src/scheduler.ts","packages/sdk/src/client/http.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/cli-session-group.ts","src-server/services/plugins/mcp-service.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/components/chat/TaskProposalCard.tsx","scripts/run-test-mutations.mjs","src-ui/src/views/SettingsView.tsx","scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; the page links STATION_DAILY_FIELDS, which stays where it is, and its rule for Do Not Track and managed policy is the same.","inputs":["docs/decisions/telemetry-tiers.md","packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The worker test now presses Tab on the row's switch, because the disclosure it used is gone. What it proves about the update and the saved copies is the same.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/__tests__/offline-reading.browser.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"One new contracts subpath for a telemetry rule; this record is about Task room requests and does not mention it.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/glossary.md","note":"The contracts reference gained one table row for telemetry-sending; no term defined here changes.","inputs":["docs/glossary.md","docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The contracts reference gained one table row for telemetry-sending; the guide's own subpaths and steps are the same.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added the row for telemetry-sending and compared it with the module: Do Not Track or a managed policy, reasons included. The passages on product-telemetry never named the moved helper.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","packages/contracts/src/delegation-group.ts","packages/contracts/src/product-telemetry.ts","packages/contracts/src/scheduler.ts","packages/contracts/src/tool.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; the SDK re-exports neither.","inputs":["docs/reference/sdk.md","packages/contracts/src/delegation-group.ts","packages/contracts/src/product-telemetry.ts","packages/contracts/src/tool.ts","packages/sdk/src/client/cli-session-groups.ts","packages/sdk/src/client/http.ts","packages/sdk/src/query-domains/catalog.ts","packages/sdk/src/query-domains/personalLayouts.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; when a report, a reason or Home's question is held back is unchanged.","inputs":["docs/reference/usage-telemetry.md","packages/contracts/src/product-telemetry.ts","src-server/services/telemetry-publisher-service.ts","src-ui/src/hooks/useUsageSharing.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new module is one pure helper over its own shape with one implementation, as this page asks; server and UI import that subpath directly.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"The new subpath has its row in the contracts reference, so it does not belong in this page's list of subpaths without one.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The one rule for when nothing may be sent (telemetrySendingForbidden) moved unchanged from product-telemetry to its own subpath telemetry-sending; the inventory this page cites in product-telemetry.ts is the same.","inputs":["packages/telemetry-broker/README.md","packages/contracts/src/product-telemetry.ts","packages/telemetry-broker/src/lite-core.ts"]}
+  ]
+}

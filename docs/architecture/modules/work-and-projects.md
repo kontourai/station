@@ -62,6 +62,14 @@ unasked, so a Project that was made while Git took too long repairs itself
 ([service](../../../src-server/services/projects/project-creation-service.ts),
 [answers](../../reference/api.md#durable-project-creation)).
 
+[`ProjectPlaces`](../../../src-server/services/projects/project-places.ts) is the
+one owner of where Station makes folders: for an empty Project, for a clone and
+for separate copies. It names the folder, finds the next free name and refuses
+Station's own data, where a confined agent may not work. A clone runs under a
+hidden name beside its future place and gets the visible one by a rename that
+replaces nothing; every failure before its receipt is written gives the hidden
+name back, so the clean-up finds it ([where folders go](../../reference/api.md#where-a-new-project-goes)).
+
 Adding a retained repository to an existing Project is a separate operation.
 `attachRepository` verifies the pinned acquisition, compares the expected
 portable identity and local Project ID, conditionally publishes its binding,

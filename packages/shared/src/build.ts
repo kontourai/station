@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { exec } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -23,6 +23,7 @@ import {
   sep,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import type { PluginManifest } from '@kontourai/station-contracts/plugin';
 import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import type { build as EsbuildBuild, context as EsbuildContext } from 'esbuild';
@@ -192,6 +193,10 @@ export function readPluginBuildManifest(pluginDir: string): PluginManifest {
   };
 }
 
+// A build parks host packages and writes dist. Only builds of the same
+// directory must wait for one another, including when a previous build failed.
+const layoutBuilds = new Map<string, Promise<BuildResult>>();
+
 /**
  * Build a plugin. Workspace plugins (with entrypoint) use esbuild JS API directly.
  * Manifest-controlled shell build commands are rejected by the host.
@@ -200,6 +205,7 @@ export async function buildPlugin(
   pluginDir: string,
   mode: 'production' | 'dev' = 'production',
   validatedManifest?: PluginManifest,
+  runNpm: NpmRunner = npmInShell,
 ): Promise<BuildResult> {
   const manifest = validatedManifest ?? readPluginBuildManifest(pluginDir);
   if (manifest.build) {
@@ -210,17 +216,23 @@ export async function buildPlugin(
   if (!manifest.entrypoint) {
     return buildCustomPlugin(pluginDir);
   }
-  return buildLayoutPlugin(
-    pluginDir,
-    { ...manifest, entrypoint: manifest.entrypoint },
-    mode,
-  );
+  const root = realpathSync(pluginDir);
+  const layout = { ...manifest, entrypoint: manifest.entrypoint };
+  const build = () => buildLayoutPlugin(pluginDir, layout, mode, runNpm);
+  const current = layoutBuilds.get(root)?.then(build, build) ?? build();
+  layoutBuilds.set(root, current);
+  try {
+    return await current;
+  } finally {
+    if (layoutBuilds.get(root) === current) layoutBuilds.delete(root);
+  }
 }
 
 async function buildLayoutPlugin(
   pluginDir: string,
   manifest: PluginManifest & { entrypoint: string },
   mode: 'production' | 'dev',
+  runNpm: NpmRunner,
 ): Promise<BuildResult> {
   // Resolved before anything mutates the plugin directory, so a missing
   // esbuild reports itself instead of leaving a half-prepared build.
@@ -236,7 +248,7 @@ async function buildLayoutPlugin(
     throw new Error(`Plugin entrypoint is not a regular file: ${entrypoint}`);
   }
 
-  ensurePluginDeps(pluginDir);
+  await ensurePluginDeps(pluginDir, runNpm, isDev);
   if (existsSync(outdir) && lstatSync(outdir).isSymbolicLink()) {
     throw new Error(
       `Plugin build output directory escapes plugin root: ${outdir}`,
@@ -827,10 +839,10 @@ const HOST_PROVIDED_PACKAGES = [
  * whatever it already did with it, and the link loop below recreates it — so
  * in-monorepo behavior is unchanged.
  */
-function withHostProvidedPackagesPreserved(
+async function withHostProvidedPackagesPreserved(
   pluginDir: string,
-  install: () => void,
-): void {
+  install: () => Promise<void>,
+): Promise<void> {
   const modulesDir = join(pluginDir, 'node_modules');
   const parkingDir = join(modulesDir, '.station-preserved');
   const parked: Array<{ from: string; to: string }> = [];
@@ -852,7 +864,7 @@ function withHostProvidedPackagesPreserved(
   }
 
   try {
-    install();
+    await install();
   } finally {
     for (const { from, to } of parked) {
       if (existsSync(to)) {
@@ -933,10 +945,77 @@ function linkHostProvidedPackages(pluginDir: string): void {
   }
 }
 
+/** Whether npm already installed what `package.json` asks for now. */
+function packagesAreCurrent(pluginDir: string): boolean {
+  try {
+    return (
+      statSync(join(pluginDir, 'node_modules/.package-lock.json')).mtimeMs >=
+      statSync(join(pluginDir, 'package.json')).mtimeMs
+    );
+  } catch {
+    return false;
+  }
+}
+
+const PLUGIN_PACKAGES_TIMEOUT_MS = 5 * MS_PER_MINUTE;
+
+/**
+ * Runs `npm` with `args`, all of them fixed words, in `cwd`. Rejects with
+ * npm's `stderr`, and with `killed` when it was stopped before it finished.
+ * Never waits for it synchronously: Station's server builds plugins too, and
+ * would answer nobody until npm was done.
+ */
+export type NpmRunner = (
+  args: readonly string[],
+  options: { cwd: string; timeoutMs: number },
+) => Promise<unknown>;
+
+const npmInShell: NpmRunner = (args, { cwd, timeoutMs }) =>
+  promisify(exec)(['npm', ...args].join(' '), {
+    cwd,
+    timeout: timeoutMs,
+    maxBuffer: 16 * 1024 * 1024,
+    windowsHide: true,
+  });
+
+const UNREACHABLE =
+  /\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|ERR_SOCKET_TIMEOUT)\b/;
+
+/** npm's reason, without the command line or the log path around it. */
+function npmFailure(error: unknown): string {
+  const { stderr, killed, code } = (error ?? {}) as {
+    stderr?: unknown;
+    killed?: unknown;
+    code?: unknown;
+  };
+  if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
+    return 'npm produced too much output to finish installing this plugin.';
+  if (killed)
+    return `npm didn't finish getting this plugin's packages in ${PLUGIN_PACKAGES_TIMEOUT_MS / MS_PER_MINUTE} minutes. Check your connection, then try again.`;
+  const text = String(stderr ?? '');
+  // The shell answers 127, or 9009 on Windows, for a command it can't find.
+  if (
+    code === 'ENOENT' ||
+    code === 127 ||
+    code === 9009 ||
+    (code === 1 && /'npm' is not recognized/i.test(text))
+  )
+    return "Station needs npm to build this plugin and can't find it on this computer. Install Node.js from nodejs.org, which includes npm, then try again.";
+  if (UNREACHABLE.test(text))
+    return "npm couldn't reach the package registry. Check your connection, then try again.";
+  if (/\bE404\b/.test(text))
+    return "npm couldn't find a package this plugin needs.";
+  return "npm couldn't get this plugin's packages.";
+}
+
 /**
  * Install plugin npm deps and symlink the workspace shared/sdk packages.
  */
-function ensurePluginDeps(pluginDir: string): void {
+async function ensurePluginDeps(
+  pluginDir: string,
+  runNpm: NpmRunner,
+  isDev: boolean,
+): Promise<void> {
   if (!existsSync(join(pluginDir, 'package.json'))) return;
 
   const hostRoot = hostWorkspaceRootFor(realpathSync(pluginDir));
@@ -992,15 +1071,19 @@ function ensurePluginDeps(pluginDir: string): void {
       return;
     }
   }
+  if (isDev && packagesAreCurrent(pluginDir)) return;
   // Standalone plugin installation stays npm-based. Both the explicit local
   // prefix and disabled workspaces are required to keep a nested plugin from
   // walking upward and mutating the Station installation.
   const installArgs = [
-    'npm install --prefix . --workspaces=false --ignore-scripts --legacy-peer-deps',
-    hostRoot ? '--no-save' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+    'install',
+    '--prefix',
+    '.',
+    '--workspaces=false',
+    '--ignore-scripts',
+    '--legacy-peer-deps',
+    ...(hostRoot ? ['--no-save'] : []),
+  ];
 
   // Link host-provided packages before npm inspects the dependency tree, so
   // compatible SDK/shared ranges can reuse the host installation. This also
@@ -1008,13 +1091,15 @@ function ensurePluginDeps(pluginDir: string): void {
   // of peers. It does not change the author's manifest or override an
   // incompatible semver range; dependency-install failures still propagate.
   linkHostProvidedPackages(pluginDir);
-  withHostProvidedPackagesPreserved(pluginDir, () => {
-    execSync(installArgs, {
-      cwd: pluginDir,
-      timeout: MS_PER_MINUTE,
-      stdio: 'pipe',
-      windowsHide: true,
-    });
+  await withHostProvidedPackagesPreserved(pluginDir, async () => {
+    try {
+      await runNpm(installArgs, {
+        cwd: pluginDir,
+        timeoutMs: PLUGIN_PACKAGES_TIMEOUT_MS,
+      });
+    } catch (error) {
+      throw new Error(npmFailure(error), { cause: error });
+    }
   });
 
   // Idempotent: recreates the link if `--legacy-peer-deps` pruned it as

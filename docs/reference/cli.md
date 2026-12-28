@@ -896,7 +896,7 @@ publisher's choice through its authenticated configuration API:
 station telemetry status
 station telemetry confirm --station=<name>
 station telemetry confirm --tier off --station=<name>
-station telemetry set kontour anonymous
+station telemetry set kontour daily
 station telemetry set kontour off
 station telemetry set operator full
 station telemetry outbox --publisher operator
@@ -925,11 +925,11 @@ for permitted characters, reserved keys, and the retained legacy form.
 
 Plugin publishers default Off. Choose Lite or Full explicitly after reviewing the opt-in prompt; a notice receipt does not enable sending. Plugin Lite contains plugin-chosen counts which can encode identifiers.
 
-For `kontour` and `operator`, `anonymous` is an alias for `lite`; both inputs
-save `lite`. Plugin publishers accept `off|lite|full`, never `anonymous`.
+For `kontour` and `operator`, `daily` is the word for `lite`; both inputs
+save `lite`. Plugin publishers accept `off|lite|full`.
 
 Status prints each destination's plain sharing label, with built-in Lite shown
-as `Anonymous usage counts (anonymous)`. Plugin Lite remains
+as `Daily report (daily)`. Plugin Lite remains
 `Plugin usage counts (lite)`. Off and Full retain `off` and `full` in parentheses.
 Do Not Track and pending review use readable explanations. Kontour Detailed saving requires its own current acknowledgement when its build
 destination is configured. The CLI does not create that acknowledgement. The normal target and credential flags apply; `--json`
@@ -942,9 +942,9 @@ Operator environment-limited status also explains that restoring Full delivery r
 explicit config choice (`station telemetry set operator full`) and acknowledgement
 in Settings; a legacy environment true plus a receipt no longer enables Full.
 The outbox command prints the local 30-day/5-MiB payload ledger, optionally
-filtered by publisher. Non-desktop `station start` and `service run` print one combined anonymous-usage
-notice in the terminal after readiness when the pre-launch state lacks a current
-receipt; unattended starts retain the first-start notice in
+filtered by publisher. Non-desktop `station start` and `service run` print one
+notice about the daily report in the terminal after readiness while nobody has
+chosen, or while an earlier yes is asked about once more; unattended starts retain the first-start notice in
 their logs. These commands do not configure a receiver. See [Usage telemetry](usage-telemetry.md).
 
 `station telemetry producers` manages the tokens external telemetry producers
@@ -3092,6 +3092,10 @@ station group session-sync <group> --file=sync.json
 Create reads a bounded local JSON file and records the plan under its operation
 ID. Run dispatches ready Tasks through Station and can spend provider credits.
 Ctrl-C requests interruption. Inspect retained state with `session-get`.
+If a completion could not be recorded, the command explains which session
+is waiting. With `--json`, read `completionIssue.message`. Inspection retries
+the record without starting work. Use `session-run` on the same group to
+continue after a successful repair.
 Cancellation closes admission and requests a stop for confirmed initial turns.
 Sync reads a bounded JSON file containing the operation ID, run ID, folded
 context, and deadline. It can spend provider credits on completed retained
@@ -3209,8 +3213,8 @@ manifests (including native-engine effect custody under `service/engine-effects/
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
-the default project directories under
-`workspaces/`, real acquired working-copy
+the project directories an earlier Station made under
+`workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
@@ -4508,6 +4512,10 @@ excluded from backups. Re-acquirable `media-tools/` downloads and
 pinned `engines/` installs are also excluded; a restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
+Files of Projects whose folder lies outside the home are not in the backup, as in
+`~/Station` or a folder you chose. The command ends by saying how many Projects
+that concerns and names one; `--json` lists them all in `projectsOutside` with
+`name` and `folder`. Back up those folders as well.
 Defaults are 100,000 entries (files and directories), 20 GiB total,
 and 2 GiB per file. This is a private local copy, not an encrypted export or a
 transfer of execution authority.

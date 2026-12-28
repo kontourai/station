@@ -2432,9 +2432,27 @@ export function useSendMessage(
         // archive#191). Translated via the same shared table the mid-stream
         // SSE path uses, so the copy is consistent regardless of which of
         // the two raw-error surfaces produced it.
-        const failure =
+        const refusal =
           foreground?.translation ??
           describeStationFailure(err, connection, resolvedTurnId);
+        // Channel answers carry the same agent in both fields. The refusal
+        // has no code, so keep the match specific to this response.
+        const sent = options?.executionSnapshot ?? currentState;
+        const channelReply =
+          'delivery' in refusal &&
+          refusal.delivery === 'refused' &&
+          err.status === 400 &&
+          !err.code &&
+          !!sent?.projectSlug &&
+          sent.executionAgentId === agentSlug &&
+          err.message ===
+            'Execution override requires an available receiver-owned default engine Agent';
+        const failure = channelReply
+          ? {
+              ...refusal,
+              body: 'This answer was given in a channel. Reply there.',
+            }
+          : refusal;
         // Which computer is full depends on where this person sits. A chat of
         // another Station keeps the server's neutral words.
         const translated =
@@ -2501,9 +2519,10 @@ export function useSendMessage(
             providerAmbiguityRefused
               ? 'idle'
               : 'error',
-          error: providerAmbiguityRefused
-            ? translated.body
-            : userFacingErrorMessage(err),
+          error:
+            channelReply || providerAmbiguityRefused
+              ? translated.body
+              : userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
             ? {
@@ -2602,6 +2621,7 @@ export function useSendMessage(
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
+                  ...(channelReply ? { canRetry: false } : {}),
                   ...(providerAmbiguityRefused
                     ? {
                         code: MODEL_PROVIDER_AMBIGUOUS_CODE,
@@ -2655,6 +2675,7 @@ export function useSendMessage(
               : terminalSession ||
                   foregroundIndeterminate ||
                   turnStartBlocked ||
+                  channelReply ||
                   dispatchClaim ||
                   err.code === SESSION_START_INDETERMINATE_CODE ||
                   // #3290: refused again until the configuration or mode

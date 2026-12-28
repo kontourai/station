@@ -12,6 +12,33 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { startWebSocketListener } from '../../../runtime/bootstrap/websocket-listener.js';
 import { markAddedAddressRequest } from '../../../security/station-browser-origins.js';
 
+// Status discovery also checks the host's developer tools. Keep those probes
+// independent of the machine's login shell and signed-in CLI accounts.
+vi.mock('../../../utils/cli-detection.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/cli-detection.js')>()),
+  observeCliOnPath: async () => false,
+}));
+vi.mock('node:child_process', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:child_process')>()),
+  execFile: (
+    command: string,
+    args: string[],
+    _options: unknown,
+    callback: (error: NodeJS.ErrnoException | null) => void,
+  ) => {
+    if (args.join(' ') === '--version' && /(^|[/\\])git$/.test(command))
+      return callback(null);
+    if (
+      (command === 'gh' || command === 'glab') &&
+      args.join(' ') === 'auth status'
+    )
+      return callback(
+        Object.assign(new Error('Not installed'), { code: 'ENOENT' }),
+      );
+    throw new Error(`Unexpected status probe: ${command}`);
+  },
+}));
+
 vi.mock('../../../telemetry/metrics.js', () => ({
   onboardingRecommendations: { add: vi.fn() },
   systemOps: { add: vi.fn() },
@@ -1986,14 +2013,10 @@ describe('System Routes', () => {
           () => realNow() + STATUS_PREREQUISITES_CACHE_TTL_MS + 1_000,
         );
       try {
-        await app.request('/status');
-        await vi.waitFor(async () => {
-          const body = await json(await app.request('/status'));
-          expect(body.prerequisitesState).toBe('ready');
-          expect(body.externalEngines[0]).toMatchObject({
-            ready: false,
-            reason: 'missing_prerequisites',
-          });
+        const body = await waitForStatusDiscovery(app);
+        expect(body.externalEngines[0]).toMatchObject({
+          ready: false,
+          reason: 'missing_prerequisites',
         });
       } finally {
         nowSpy.mockRestore();
@@ -2030,12 +2053,8 @@ describe('System Routes', () => {
           () => realNow() + STATUS_PREREQUISITES_CACHE_TTL_MS + 1_000,
         );
       try {
-        await app.request('/status');
-        await vi.waitFor(async () => {
-          const body = await json(await app.request('/status'));
-          expect(body.prerequisitesState).toBe('ready');
-          expect(body.externalEngines[0]).toMatchObject({ ready: true });
-        });
+        const body = await waitForStatusDiscovery(app);
+        expect(body.externalEngines[0]).toMatchObject({ ready: true });
       } finally {
         nowSpy.mockRestore();
         vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
