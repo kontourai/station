@@ -52,7 +52,7 @@ describe('inboxContextParts', () => {
   });
 
   test('a connected engine goes by its own name, once', () => {
-    const asked = (agent?: string, engineName?: string) => {
+    const asked = (agent?: string, engineName?: string, name?: string) => {
       const { agent: by, engine } = parts({
         title: 'Which meeting point should I include?',
         session: session({
@@ -60,11 +60,17 @@ describe('inboxContextParts', () => {
           ...(agent ? { assignedAgentSlug: agentId(agent) } : {}),
         }),
         ...(engineName ? { engineName } : {}),
+        ...(agent && name ? { agentIdentity: { slug: agent, name } } : {}),
       });
       return [by, engine];
     };
     // Its agent often has the same name.
-    expect(asked('OpenCode', 'OpenCode')).toEqual(['OpenCode', undefined]);
+    expect(asked('opencode', 'OpenCode', 'OpenCode')).toEqual([
+      'OpenCode',
+      undefined,
+    ]);
+    // An agent this page does not know goes by its id; that says it, too.
+    expect(asked('opencode', 'OpenCode')).toEqual(['opencode', undefined]);
     expect(asked('briefings', 'OpenCode')).toEqual(['briefings', 'OpenCode']);
     // Without a name, "Custom engine" beside an agent tells nobody anything.
     expect(asked('briefings')).toEqual(['briefings', undefined]);
