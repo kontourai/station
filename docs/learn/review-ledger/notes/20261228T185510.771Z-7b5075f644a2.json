@@ -1,0 +1,7 @@
+{
+  "revision": "f6ff5c60932c675b347a30d4011fbd5a7e8e058c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"tests/agents-readiness-board.spec.ts now scrolls to the Agent row in small steps. What it covers did not change, so its line in the matrix still holds.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-readiness-board.spec.ts"]}
+  ]
+}
