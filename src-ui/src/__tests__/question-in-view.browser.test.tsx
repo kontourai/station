@@ -1,5 +1,11 @@
+import {
+  inputRequestFormRecord,
+  inputRequestFromRequestEvent,
+} from '@kontourai/station-shared/input-request';
 import { expect, test } from 'vitest';
+import { readKiroUserInput } from '../../../src-server/providers/adapters/acp-input-requests';
 import { emulateKeyboard } from '../../../tests/helpers/keyboard-emulation';
+import { customAppearanceVisualCss } from '../lib/custom-appearance/visual-css';
 import { captureSettledScreenshot } from './scroll-browser-fixture';
 import {
   DESKTOP,
@@ -10,8 +16,157 @@ import {
   transcript,
 } from './transcript-tail-fixture';
 
+function meetingRequest() {
+  const question = 'Where should we meet?';
+  const input = readKiroUserInput(
+    { question, options: [{ title: 'South gate' }, { title: 'Old bridge' }] },
+    { engineName: 'OpenCode' },
+  );
+  if (input.kind !== 'form') throw Error('Expected a form');
+  const event = {
+    eventId: 'ask-meeting',
+    threadId: 'tail-session',
+    provider: 'opencode',
+    method: 'request.opened',
+    requestType: 'approval',
+    requestId: 'meeting',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    title: question,
+    payload: { toolName: '_kiro/userInput', inputRequest: input.form },
+  };
+  const form = inputRequestFromRequestEvent(event)!;
+  const record = {
+    eventId: event.eventId,
+    threadId: event.threadId,
+    requestId: event.requestId,
+    kind: 'form',
+    ...inputRequestFormRecord(form, event.payload),
+  };
+  return { question, event, record };
+}
+
+test('a disconnected reader keeps the question when the card cannot open', async () => {
+  const { page, browser, errors } = await tailFixture(PHONE, {
+    question: 'later',
+    touch: true,
+    turns: 1,
+    toolCalls: 0,
+  });
+  try {
+    const { event, record, question } = meetingRequest();
+    const log = transcript(page);
+    await page.evaluate(
+      `window.__showQuestion(${JSON.stringify(event)},${JSON.stringify({ ...record, outcome: 'pending' })})`,
+    );
+    await log
+      .getByText('Connect to this Station to answer this request.')
+      .waitFor({ timeout: 4000 });
+    expect(
+      await log.getByRole('button', { name: 'Answer', exact: true }).count(),
+    ).toBe(0);
+    expect(
+      await log.locator('.input-request-record').allTextContents(),
+    ).toEqual([`${question} · Waiting for you`]);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 15000);
+
 for (const viewport of [DESKTOP, PHONE]) {
   const phone = viewport === PHONE;
+  test(`a question appears once on its card, then in history at ${viewport.width}px`, async () => {
+    const { question, event, record } = meetingRequest();
+    const { page, browser, errors } = await tailFixture(viewport, {
+      question: 'later',
+      readerPositions: true,
+      touch: phone,
+      turns: 1,
+      toolCalls: 0,
+    });
+    try {
+      page.setDefaultTimeout(4000);
+      const log = transcript(page);
+      const show = async (open: boolean, outcome: 'pending' | 'accepted') => {
+        await page.evaluate(
+          `window.__showQuestion(${JSON.stringify(open ? event : null)},${JSON.stringify({ ...record, outcome })})`,
+        );
+        await frames(page);
+      };
+      await page.addStyleTag({
+        content: customAppearanceVisualCss({
+          version: 1,
+          name: 'Valley',
+          palette: {},
+          css: '',
+          visual: { landscape: 0.65 },
+        }).kept,
+      });
+      await show(false, 'pending');
+      const history = log.locator('.input-request-record');
+      await history.waitFor();
+      expect
+        .soft(await history.textContent())
+        .toBe(`${question} · Waiting for you`);
+      await show(true, 'pending');
+      const card = log.locator(
+        phone
+          ? '.request-card__question'
+          : '.input-request-card__group > legend',
+      );
+      await card.waitFor();
+      expect.soft(await card.textContent()).toBe(question);
+      expect.soft(await history.count()).toBe(0);
+      if (phone)
+        await log.getByRole('button', { name: 'Answer', exact: true }).click();
+      const answer = page.getByRole('form', { name: 'Answer OpenCode' });
+      await answer.waitFor();
+      expect
+        .soft(
+          await answer
+            .locator('.input-request-card__group > legend')
+            .textContent(),
+        )
+        .toBe(question);
+      expect
+        .soft(await answer.locator('.input-request-card__message').count())
+        .toBe(0);
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        await frames(page);
+        const colors = await answer.evaluate((el) => {
+          const scope = el.closest('[role=dialog]');
+          const actual = getComputedStyle(el).backgroundColor;
+          const panel = document.createElement('div');
+          panel.style.backgroundColor = 'var(--k-panel)';
+          el.append(panel);
+          const expected = getComputedStyle(scope ?? panel).backgroundColor;
+          panel.remove();
+          return { actual, expected };
+        });
+        expect.soft(colors.actual).toBe(colors.expected);
+        expect.soft(colors.actual).toMatch(/^rgb\(/);
+        await captureSettledScreenshot(
+          page,
+          `.kontourai/question-in-view/asked-${viewport.width}-${theme}.png`,
+        );
+      }
+      if (phone)
+        await page
+          .getByRole('button', { name: 'Close and answer later' })
+          .click();
+      await show(false, 'accepted');
+      await history.waitFor();
+      expect
+        .soft(await history.textContent())
+        .toBe(`${question} · You answered`);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 20000);
   test(`opening and uncovering a short dock shows the question first at ${viewport.width}px`, async () => {
     const { page, browser, errors } = await tailFixture(viewport, {
       question: 'waiting',

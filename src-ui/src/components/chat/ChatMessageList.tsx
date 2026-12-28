@@ -73,7 +73,7 @@ import {
   animateScrollToBottom,
   type ScrollToBottomAnimation,
 } from './animateScrollToBottom';
-import { ApprovalsHeldContext } from './approvalsHeld';
+import { ApprovalsHeldContext, QuestionCardsContext } from './approvalsHeld';
 import { ChatBackgroundStrip } from './BackgroundTaskActivity';
 import {
   BrowserTurnActivityProvider,
@@ -3805,7 +3805,9 @@ function ChatMessageListComponent({
                     />
                   )
                 ) : (
-                  <>
+                  <QuestionCardsContext.Provider
+                    value={pendingApprovalRequests}
+                  >
                     {transcriptRows.length > 0 &&
                       (transcriptRows.length >
                       VIRTUALIZE_AFTER_MESSAGE_COUNT ? (
@@ -3922,7 +3924,7 @@ function ChatMessageListComponent({
                         onOpen={onOpenBackgroundTasks}
                       />
                     )}
-                  </>
+                  </QuestionCardsContext.Provider>
                 )}
                 {transcriptRows.length > 0 && !isStreaming
                   ? transcriptFooter
