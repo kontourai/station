@@ -350,6 +350,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   asked you something, or "Station restarted while this was running."
   Station never starts it again by itself. Open its chat and choose
   **Continue** to go on; the run is under way again, and then shows how it ended.
+  Its chat stands under **Needs you** until you continue it, write something
+  else there or mark it done; pausing or deleting the automation puts it away,
+  too.
   An interrupted run is not a failure and doesn't count toward the 5 runs. A
   **Continue** that fails does. A run that has no chat sends you one notice.
 - Station never repeats a run that may already have reached the engine. If a

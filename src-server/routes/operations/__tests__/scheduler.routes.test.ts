@@ -873,6 +873,50 @@ describe('Scheduler Routes', () => {
     expect(svc.disableJob).toHaveBeenCalledWith('daily-report', mockJob);
   });
 
+  test.each([
+    ['PUT', '/jobs/daily-report/disable', 'disableJob'],
+    ['DELETE', '/jobs/daily-report', 'removeJob'],
+  ] as const)(
+    '%s %s puts away what a restart cut off in its chats, once it is done',
+    async (method, path, done) => {
+      const svc = createMockService();
+      const job = {
+        ...mockJob,
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+      };
+      svc.listJobs.mockResolvedValue([job] as never);
+      const chatsCutOffBy = vi.fn(() => ['chat-1']);
+      const order: string[] = [];
+      svc[done].mockImplementation(async () => void order.push(done));
+      const putAwayCutOffChats = vi.fn(
+        async (_c: unknown, chats: readonly string[]) => {
+          order.push(...chats);
+        },
+      );
+      const app = createSchedulerRoutes(
+        { ...svc, chatsCutOffBy } as never,
+        logger as never,
+        { putAwayCutOffChats },
+      );
+      expect((await app.request(path, { method })).status).toBe(200);
+      expect(chatsCutOffBy).toHaveBeenCalledWith('job-1');
+      expect(order).toEqual([done, 'chat-1']);
+
+      // Nothing cut off: nobody's list is read. A list that can't be written
+      // doesn't make a done pause or deletion fail.
+      chatsCutOffBy.mockReturnValueOnce([]);
+      expect((await app.request(path, { method })).status).toBe(200);
+      expect(putAwayCutOffChats).toHaveBeenCalledOnce();
+      putAwayCutOffChats.mockRejectedValueOnce(new Error('list is damaged'));
+      expect((await app.request(path, { method })).status).toBe(200);
+      // One that was not paused or deleted puts nothing away.
+      svc[done].mockRejectedValueOnce(new Error('no'));
+      putAwayCutOffChats.mockClear();
+      expect((await app.request(path, { method })).status).not.toBe(200);
+      expect(putAwayCutOffChats).not.toHaveBeenCalled();
+    },
+  );
+
   test('DELETE /jobs/:target returns { success: true }', async () => {
     const { app, svc } = setup();
     const body = await json(

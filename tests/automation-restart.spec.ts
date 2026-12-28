@@ -340,10 +340,29 @@ test.describe
       await expect(page.getByRole('main')).not.toContainText('Failed');
       await pictures(page, 'inbox-notice');
 
+      // Whoever pauses or deletes one is done with it: its entry goes, and only
+      // its own.
+      const act = (method: string, path: string) =>
+        apiJson<{ success: boolean }>(page, `/scheduler/jobs/${path}`, {
+          method,
+        });
+      expect(await act('PUT', 'stock-check/disable')).toEqual({
+        success: true,
+      });
+      expect(await listed(page)).toEqual(['cut off']);
+      await page.goto(`${station.live.ui}/inbox`);
+      await expect(
+        page.getByRole('region', { name: 'Needs you 1' }).first(),
+      ).not.toContainText('Weekly stock check', { timeout: 30_000 });
+      await pictures(page, 'inbox-after-pause');
+      await says(page, 'stock-check', 'Interrupted', WORKED_ON);
+
       // Long enough for the scheduler to look once more by itself.
       await page.waitForTimeout(65_000);
       expect(started()).toBe(2);
       for (const name of ['stock-check', 'move-the-files'])
         await says(page, name, 'Interrupted');
+      expect(await act('DELETE', 'move-the-files')).toEqual({ success: true });
+      expect(await listed(page)).toEqual([]);
     });
   });

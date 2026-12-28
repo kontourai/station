@@ -1106,6 +1106,30 @@ export class AttentionProjectionService {
   }
 
   /**
+   * Marks these chats' cut-off work done for this reader, as "Mark done" on
+   * its entry does. A question or an approval that is open there stays, and so
+   * does whatever is cut off later.
+   */
+  async acknowledgeCutOffChats(
+    conversationIds: readonly string[],
+    authority?: SessionReadAuthority,
+    viewer?: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<void> {
+    if (conversationIds.length === 0) return;
+    const { items } = await this.list(
+      authority ?? this.defaultReadAuthority(),
+      viewer,
+    );
+    for (const item of items)
+      if (
+        item.kind === 'needs_input' &&
+        item.interrupted &&
+        conversationIds.includes(item.interrupted.conversationId)
+      )
+        await this.acknowledge(item.id, authority, item.updatedAt, viewer);
+  }
+
+  /**
    * Flow gate outcomes, scanned only for Flow-bound sessions that have not
    * stopped (readSessionFlowRun reads session events, so the scan is
    * bounded and its bindings are cached for FLOW_RUN_CACHE_TTL_MS across

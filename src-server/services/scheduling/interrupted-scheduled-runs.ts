@@ -35,6 +35,7 @@ export interface InterruptedScheduledRunsPorts {
     Pick<
       EventStore,
       | 'conversationSessions'
+      | 'latestEventByMethod'
       | 'turnStartedByClientTurn'
       | 'readProjectTaskRoomExecutionBinding'
     >;
@@ -99,12 +100,37 @@ export function readInterruptedScheduledRun(
     const output = turnOutput(store, run, turn);
     const cut = interruptionOf(store, turn);
     if (!cut) return stateOf(store, turn, output);
-    interrupted = { kind: 'interrupted', at: cut.at, by: cut.by, output };
+    interrupted = {
+      kind: 'interrupted',
+      at: cut.at,
+      by: cut.by,
+      output,
+      ...(isLatestTurn(store, sessionIds, turn)
+        ? { isChatsLatest: true as const }
+        : {}),
+    };
     const next = turnUnder(turnInterruptedContinueClientTurnId(cut.boundaryId));
     if (!next) return interrupted;
     turn = next;
   }
   return interrupted;
+}
+
+/** Whether no turn of the chat, in any of its Sessions, started after this. */
+function isLatestTurn(
+  store: InterruptedScheduledRunsPorts['store'],
+  sessionIds: readonly string[],
+  turn: Turn,
+): boolean {
+  const starts = sessionIds.flatMap((sessionId) => {
+    const start = store.latestEventByMethod(sessionId, 'turn.started');
+    return start ? [start] : [];
+  });
+  const latest = starts.reduce<(typeof starts)[number] | undefined>(
+    (best, start) => (!best || start.createdAt > best.createdAt ? start : best),
+    undefined,
+  );
+  return latest?.threadId === turn.sessionId && latest.turnId === turn.turnId;
 }
 
 type Turn = Readonly<{ sessionId: string; turnId: string }>;

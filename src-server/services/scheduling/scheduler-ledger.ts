@@ -365,6 +365,7 @@ export type InterruptedSchedulerRun = Readonly<{
   id: string;
   /** The id its turn was sent under: `automationRunClientTurnId(runId)`. */
   runId: string;
+  jobId?: string;
   jobName: string;
   conversationId: string;
 }>;
@@ -377,6 +378,8 @@ export type InterruptedRunFinding = Readonly<
       at: string;
       by: NonNullable<SchedulerLogEntry['interrupted']>;
       output?: string;
+      /** Nothing came after it in its chat: the chat stands cut off by it. */
+      isChatsLatest?: true;
     }
   /** Its turn, or the Continue of it, is under way or in the chat's queue. */
   | { kind: 'running' }
@@ -2522,6 +2525,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               {
                 id: run.id,
                 runId: runOccurrenceId(run),
+                ...(run.jobId ? { jobId: run.jobId } : {}),
                 jobName: run.job,
                 conversationId,
               },

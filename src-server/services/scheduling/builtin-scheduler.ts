@@ -729,6 +729,27 @@ export class BuiltinScheduler implements ISchedulerProvider {
   }
 
   /**
+   * The chats that stand cut off by a run of this job, and by nothing newer: a
+   * turn somebody started there since is not the job's.
+   */
+  chatsCutOffBy(jobId: string): string[] {
+    const follower = this.options.interruptedRuns;
+    const runs = follower && this.ledger.interruptedRuns();
+    if (runs?.kind !== 'available') return [];
+    return [
+      ...new Set(
+        runs.value.flatMap((run) => {
+          if (run.jobId !== jobId) return [];
+          const finding = follower!.read(run);
+          return finding?.kind === 'interrupted' && finding.isChatsLatest
+            ? [run.conversationId]
+            : [];
+        }),
+      ),
+    ];
+  }
+
+  /**
    * Gives each run a restart cut off the result its chat has for it by now.
    * Costs nothing while no run is recorded as interrupted.
    */

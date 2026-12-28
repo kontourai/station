@@ -1648,6 +1648,53 @@ describe('AttentionProjectionService', () => {
         expect(items[0]).not.toHaveProperty('acknowledgedAt');
       });
 
+      test('an automation that is paused or deleted takes its own cut-off chats along, and nothing else', async () => {
+        const acknowledgementStore = store();
+        const sessions = (later?: string) => [
+          cutOff({
+            conversationId: 'chat-automation',
+            ...(later ? { lifecycleChangedAt: later, updatedAt: later } : {}),
+          }),
+          cutOff({ threadId: 'thread-mine', conversationId: 'chat-mine' }),
+          baseSession({
+            threadId: 'thread-asks',
+            conversationId: 'chat-asks',
+            status: 'ready',
+            lifecycleState: 'review_pending',
+          }),
+        ];
+        const asks = {
+          'thread-asks': [
+            requestOpened({
+              requestId: 'open-question',
+              requestType: 'input',
+              title: 'Which gate?',
+            }),
+          ],
+        };
+        const now = (later?: string) =>
+          makeService({
+            sessions: sessions(later),
+            sessionEvents: asks,
+            acknowledgementStore,
+          });
+        const waiting = async (service = now()) =>
+          (await service.list()).items
+            .filter((item) => !item.acknowledgedAt)
+            .map((item) => item.sessionId)
+            .sort();
+        const everything = ['thread-asks', 'thread-cut-off', 'thread-mine'];
+        expect(await waiting()).toEqual(everything);
+        await now().acknowledgeCutOffChats([]);
+        expect(await waiting()).toEqual(everything);
+        // The open question is still one, also in a chat that is named.
+        await now().acknowledgeCutOffChats(['chat-automation', 'chat-asks']);
+        expect(await waiting()).toEqual(['thread-asks', 'thread-mine']);
+        expect(await waiting(now('2026-12-24T08:00:00.000Z'))).toEqual(
+          everything,
+        );
+      });
+
       test('leaves once it is marked done, until another restart cuts it off', async () => {
         const acknowledgementStore = store();
         const sessions = (overrides: Record<string, unknown> = {}) => [

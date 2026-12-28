@@ -18230,6 +18230,11 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
+      putAwayCutOffChats: (c, conversationIds) =>
+        attentionProjection.acknowledgeCutOffChats(
+          conversationIds,
+          conversationReadAuthorityForRequest(c.req.raw),
+        ),
       // #5869: a held automation chat's Agent schedules no work outside it.
       heldCallerStartsOutside: (c, target) =>
         automationChatCallerStartsOutside(

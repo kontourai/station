@@ -546,6 +546,49 @@ describe('an automation run that a Station restart cut off', () => {
     expect(await outcomes(second)).toEqual(['interrupted']);
   });
 
+  test('a chat stands cut off by the automation only until something newer happens there', async () => {
+    const home = newHome();
+    const first = await withRunUnderWay(home);
+    const jobId = (await first.job()).unattendedPrincipal!.jobId;
+    expect(first.scheduler.chatsCutOffBy(jobId)).toEqual([]);
+    await first.stop();
+
+    const second = await startStation(home);
+    await vi.waitFor(() =>
+      expect(second.scheduler.chatsCutOffBy(jobId)).toEqual([CHAT]),
+    );
+    expect(second.scheduler.chatsCutOffBy('another-job')).toEqual([]);
+    // Cut off again while Continue works, it is still the automation's.
+    await second.continues();
+    expect(second.scheduler.chatsCutOffBy(jobId)).toEqual([]);
+    await second.stop();
+    const third = await startStation(home);
+    await vi.waitFor(() =>
+      expect(third.scheduler.chatsCutOffBy(jobId)).toEqual([CHAT]),
+    );
+
+    // The person's own message there, cut off by the next restart, is theirs.
+    await third.service.dispatchWithReceipt(
+      {
+        type: 'sendTurn',
+        input: {
+          threadId: CHAT,
+          input: 'Something of my own',
+          clientTurnId: 'my-own-message',
+        },
+      },
+      { userId: OWNER, clientOrigin: person },
+    );
+    await vi.waitFor(() => expect(third.turns()).toHaveLength(3));
+    expect(third.scheduler.chatsCutOffBy(jobId)).toEqual([]);
+    await third.stop();
+    const fourth = await startStation(home);
+    await vi.waitFor(async () =>
+      expect((await fourth.newestRun())?.interrupted).toBe('working'),
+    );
+    expect(fourth.scheduler.chatsCutOffBy(jobId)).toEqual([]);
+  });
+
   test('interruptions never pause the automation; failed Continues do', async () => {
     const limit = AUTOMATION_RUN_POLICY.fatigueFailureThreshold;
     const home = newHome();

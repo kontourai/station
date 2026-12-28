@@ -112,6 +112,11 @@ export class SchedulerService {
     return this.builtin.standsStillSince();
   }
 
+  /** See `BuiltinScheduler.chatsCutOffBy`. */
+  chatsCutOffBy(jobId: string): string[] {
+    return this.builtin.chatsCutOffBy(jobId);
+  }
+
   /** Scheduled runs working in this process now. */
   countRunning(): number {
     return this.builtin.countRunning();
