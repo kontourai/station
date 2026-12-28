@@ -467,6 +467,8 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
   /** Verified Tailscale login and choice for a caller allowed to review it. */
   requesterLogin?: string;
   deviceOwner?: DevicePairingOwnerChoice;
+  /** As on the pairing request: its own device would act as the owner. */
+  ownDeviceActsAsOwner?: true;
   ownerHostLogin?: true;
   kind: 'device-pairing';
   source: {

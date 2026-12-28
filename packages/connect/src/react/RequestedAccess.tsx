@@ -156,7 +156,7 @@ export function RequestedScopeChecklist({
   onChange: (next: Set<PairingScope>) => void;
   disabled?: boolean;
   allowLimit?: boolean;
-  /** Approving makes it the Station owner's own device. */
+  /** Approving makes it a device that acts as the owner, as the Station says. */
   ownDevice?: boolean;
 }) {
   const asked = requestedScopeTokens(requestedScope);

@@ -634,13 +634,22 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
   });
 
   test('the owner’s own device says what it can do instead of offering the elevated grants', () => {
-    renderCard(
-      basePairing({
-        deviceOwner: 'operator',
-        requestedScope:
-          'orchestration:read orchestration:operate terminal:operate approval:full-access',
-      }),
-    );
+    const own = basePairing({
+      deviceOwner: 'operator',
+      requestedScope:
+        'orchestration:read orchestration:operate terminal:operate approval:full-access',
+    });
+    // A Station without that standing (hosted, or older) doesn't confirm it.
+    const unconfirmed = renderCard(own);
+    review();
+    expect(screen.queryByText('everything you can do here')).toBeNull();
+    fireEvent.click(screen.getByText('Change'));
+    expect(
+      screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+    ).toHaveProperty('checked', false);
+    unconfirmed.unmount();
+
+    renderCard({ ...own, ownDeviceActsAsOwner: true });
     review();
     expect(screen.getByText('everything you can do here')).toBeTruthy();
     fireEvent.click(screen.getByText('Change'));

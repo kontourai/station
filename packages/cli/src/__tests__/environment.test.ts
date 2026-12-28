@@ -847,6 +847,7 @@ describe('environment CLI commands', () => {
         deviceName: 'Tablet',
         source: 'same-origin',
         deviceOwner: 'operator',
+        ownDeviceActsAsOwner: true,
         scope:
           'orchestration:read orchestration:operate terminal:operate coding:exec',
         createdAt: 10,

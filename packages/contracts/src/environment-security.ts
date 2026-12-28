@@ -979,6 +979,13 @@ interface DevicePairingRequestBase {
   numberEntry?: 'here' | 'passkey-page';
   /** Whose device approving makes it ({@link DevicePairingOwnerChoice}). */
   deviceOwner?: DevicePairingOwnerChoice;
+  /**
+   * The Station's own answer: approved as the owner's own device with the work
+   * and terminal access it asks for, it acts as the owner, so the elevated
+   * extras change nothing there. Absent on a hosted Station, which has no such
+   * standing, and on an older one; a client then offers the extras as usual.
+   */
+  ownDeviceActsAsOwner?: true;
   /** The verified requester is signed in as this computer's own login. */
   ownerHostLogin?: true;
   /** The approver may send `shareMachineLoad` with this delegation's approval. */

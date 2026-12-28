@@ -407,7 +407,9 @@ export function AccessRequestReview({
               disabled={busy}
               allowLimit={request.requestKind !== 'delegation'}
               ownDevice={
-                request.deviceOwner === 'operator' || (ask && answer === false)
+                request.ownDeviceActsAsOwner === true &&
+                (request.deviceOwner === 'operator' ||
+                  (ask && answer === false))
               }
             />
           ) : (

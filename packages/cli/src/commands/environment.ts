@@ -1006,6 +1006,7 @@ async function runPeerCredentialCommand(
 
 interface PairingRequestView {
   deviceOwner?: 'ask' | 'person' | 'operator' | 'operator-required';
+  ownDeviceActsAsOwner?: true;
   requestId: string;
   // Optional: older Station builds and existing test fixtures may omit it.
   // When present it lets `access approve`/`access deny` accept either id
@@ -2664,6 +2665,7 @@ async function runLocalAccessCommand(
   // owner, so leaving the extras out takes nothing from it.
   const granted = parsePairingScope(asksFor ?? '') ?? [];
   const actsAsOwner =
+    selected.ownDeviceActsAsOwner === true &&
     (myDevice || personalDevice || selected.deviceOwner === 'operator') &&
     !bindPerson &&
     granted.includes('orchestration:operate') &&

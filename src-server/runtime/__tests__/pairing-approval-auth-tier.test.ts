@@ -809,6 +809,7 @@ describe('a request that asks for an elevated grant', () => {
         requestedScope: WITH_FULL_ACCESS,
         unchosenScope:
           'orchestration:read orchestration:operate terminal:operate',
+        ownDeviceActsAsOwner: true,
       }),
     ]);
 

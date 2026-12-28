@@ -22663,6 +22663,10 @@ export function configureDevicePairingHostRoutes(
             ? { offersLoadSharing: true as const }
             : {}),
           ...(deviceOwner ? { deviceOwner } : {}),
+          ...(request.kind !== 'delegation' &&
+          pairing.scopeGivesOwnerStanding(request.scope)
+            ? { ownDeviceActsAsOwner: true as const }
+            : {}),
           ...(decision?.ownerHostLogin
             ? { ownerHostLogin: true as const }
             : {}),

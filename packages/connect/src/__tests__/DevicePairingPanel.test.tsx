@@ -2010,6 +2010,7 @@ describe('device pairing panels', () => {
       source: 'same-origin',
       status: 'pending',
       deviceOwner: 'operator',
+      ownDeviceActsAsOwner: true,
     };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;

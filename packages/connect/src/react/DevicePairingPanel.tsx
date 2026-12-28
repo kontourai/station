@@ -3562,6 +3562,7 @@ export function HostDevicePairingPanel({
                     !accountBindingRequests.has(request.requestId)
                   }
                   ownDevice={
+                    request.ownDeviceActsAsOwner === true &&
                     !request.requireAccountBinding &&
                     !accountBindingRequests.has(request.requestId) &&
                     !choseVerifiedLogin(request) &&

@@ -11862,7 +11862,10 @@ Station that predates the field omits it.
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
 (not a delegation, relay or account binding). Omitted, it keeps everything
-requested. Every approver but the operator in person and a Device with
+requested except `coding:exec` and `approval:full-access`. Those two then stay
+only if the operator put them in the pairing code. Such an approval is still
+judged by everything requested, and a request for only those two needs a
+`scope`, otherwise it gets 400 `invalid_request`. Every approver but the operator in person and a Device with
 owner-device standing is capped at its own effective scope (its group
 ceiling applied): a Device can't hand out what it doesn't hold, so a request
 that keeps more is refused with 403 `approval_requires_operator` and may be
@@ -11879,7 +11882,12 @@ pairing **Needs attention** item carries `requestKind` (`device` or
 `delegation`) for a non-account-bound request, to a reader who can decide it,
 and the scope in one of two fields: `requestedScope` for an ordinary device
 request, which a client may let the approver trim, and `delegationScope` for a
-delegation, which is approved as asked and only described. A delegation never
+delegation, which is approved as asked and only described. Beside
+`requestedScope`, `unchosenScope` names what `confirm` keeps when it carries no
+`scope`. `ownDeviceActsAsOwner: true` says that this Device, approved as the
+operator's own with the work and terminal access it asks for, has owner-device
+standing, so the two change nothing on it. A hosted Station never sends it. An older Station omits `unchosenScope` and keeps everything requested, so send the
+kept `scope` whenever a request names one of the two. A delegation never
 carries `requestedScope`, so a client built before `delegationScope` offers no
 list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind

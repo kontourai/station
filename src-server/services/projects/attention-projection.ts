@@ -256,6 +256,7 @@ type PairingDecisionFor = (request: {
   numberEntry?: 'here' | 'passkey-page';
   mayShareLoad?: true;
   deviceOwner?: DevicePairingRequest['deviceOwner'];
+  ownDeviceActsAsOwner?: true;
   ownerHostLogin?: true;
 };
 
@@ -2019,7 +2020,12 @@ export class AttentionProjectionService {
             // flag is true; a viewer who can do neither gets the remedy
             // instead of dead buttons.
             ...(decidable && decision.deviceOwner
-              ? { deviceOwner: decision.deviceOwner }
+              ? {
+                  deviceOwner: decision.deviceOwner,
+                  ...(decision.ownDeviceActsAsOwner
+                    ? { ownDeviceActsAsOwner: true as const }
+                    : {}),
+                }
               : {}),
             ...(decidable && decision.deviceOwner && request.requester
               ? {
