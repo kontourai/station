@@ -3,11 +3,12 @@
  * fetch GitHub's tool, sign it in to GitHub or out, and keep a folder's changes
  * with Git: real credentials, made by real pairing, through the real auth
  * boundary, its table of scopes and the gate for agents' tools. What the routes
- * would start is stood in for; nothing is installed.
+ * would start and the account session are stood in for. Nothing is installed.
  */
 import { realpathSync } from 'node:fs';
 import type { HttpBindings } from '@hono/node-server';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import { Hono } from 'hono';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
@@ -15,6 +16,7 @@ import { DEVICE_WITHOUT_HOST_SHELL } from '../../../__test-utils__/owner-standin
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { registerACPConnectionRegistryProvider } from '../../../providers/registries/registry.js';
+import { installAccountBoundDeviceGate } from '../../../runtime/bootstrap/account-bound-device-gate.js';
 import { createOrchestrationRequestPrincipalResolver } from '../../../runtime/bootstrap/orchestration-request-principal.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { resolveStationControlCallerForRequest } from '../../../runtime/mcp/station-control-caller.js';
@@ -23,6 +25,7 @@ import { isRuntimeRequestPrincipalCurrent } from '../../../security/runtime-requ
 import { createStationControlAuthorityGuard } from '../../../security/station-control-authority-guard.js';
 import { EngineSignInService } from '../../../services/acp/engine-sign-in.js';
 import type { Installations } from '../../../services/engines/installations.js';
+import { deploymentAccountPrincipal } from '../../../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import type { FileTreeService } from '../../../services/projects/file-tree-service.js';
@@ -100,6 +103,7 @@ type Who =
   | 'limited phone'
   | 'phone that only reads'
   | 'device of another person'
+  | 'same device without an account session'
   | 'connected Station'
   | 'agent with the credential of the owner'
   | 'agent with the internal key'
@@ -176,15 +180,18 @@ beforeAll(async () => {
     });
     return { headers: { Authorization: `Bearer ${credential}` } };
   };
+  const person = { subject: 'someone-else', name: 'Someone Else' };
+  const paired = pair(pairingScopePresetString('standard'), { person });
   const owner = { Authorization: `Bearer ${operator.credential}` };
   callers = {
     owner: { headers: owner },
     'phone of the owner': pair(pairingScopePresetString('standard')),
     'limited phone': pair(DEVICE_WITHOUT_HOST_SHELL),
     'phone that only reads': pair(pairingScopePresetString('read-only')),
-    'device of another person': pair(pairingScopePresetString('standard'), {
-      person: { subject: 'someone-else', name: 'Someone Else' },
-    }),
+    'device of another person': {
+      headers: { ...paired.headers, Cookie: 'session=current' },
+    },
+    'same device without an account session': paired,
     'connected Station': pair(DEVICE_WITHOUT_HOST_SHELL, {
       kind: 'delegation',
     }),
@@ -251,6 +258,29 @@ beforeAll(async () => {
         security.credentialHasOwnerStanding(credential),
     },
   } as Parameters<typeof configureRuntimeHttp>[0]);
+  // As in runtime-routes, check the account session before the handler
+  // resolves the caller. Both cases use the very same paired device.
+  const principal = deploymentAccountPrincipal(
+    'https://accounts.example.test',
+    person.subject,
+    person.name,
+  );
+  const hasCredential = (request: Request) =>
+    request.headers.get('cookie') === 'session=current';
+  const service = {
+    hasCredential,
+    current: (request: Request) =>
+      hasCredential(request)
+        ? { kind: 'authenticated' as const, principal }
+        : { kind: 'absent' as const },
+    resolvePrincipal: (request: Request) =>
+      hasCredential(request) ? principal : undefined,
+  };
+  installAccountBoundDeviceGate(app, {
+    identifyDevice: (credential) => security.identifyDevice(credential),
+    identifyIngress: () => null,
+    deploymentAuthentication: { service },
+  });
   app.use(
     '*',
     createStationControlAuthorityGuard({
@@ -316,6 +346,7 @@ beforeAll(async () => {
   );
   const resolvePrincipal = createOrchestrationRequestPrincipalResolver({
     environmentSecurityService: security,
+    deploymentAuthentication: service,
   });
   app.route(
     '/api/coding',
@@ -357,6 +388,7 @@ test.each([
   ['limited phone', 403, everything],
   ['phone that only reads', 403, everything],
   ['device of another person', 403, everything],
+  ['same device without an account session', 401, everything],
   ['connected Station', 403, everything],
   ['agent with the internal key', 403, everything],
   ['agent with the credential of the owner', 403, () => INSTALLING],
@@ -373,10 +405,15 @@ test.each([
       expect(text).not.toContain('maya');
       expect(text).not.toContain('fixture');
       expect(text).not.toContain('"success":true');
+      if (who === 'same device without an account session') {
+        expect(
+          response.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER),
+        ).toBe('account');
+        expect(JSON.parse(text)).toEqual({
+          error: { code: 'account_authentication_required' },
+        });
+      }
     }
-    expect(answers).toEqual(
-      routes().map(([method, path]) => `${method} ${path} ${status}`),
-    );
     expect(await installations.read()).toEqual(before);
     for (const started of [
       fetchTool,
@@ -385,6 +422,9 @@ test.each([
       ...Object.values(changes),
     ])
       expect(started).not.toHaveBeenCalled();
+    expect(answers).toEqual(
+      routes().map(([method, path]) => `${method} ${path} ${status}`),
+    );
   },
 );
 
