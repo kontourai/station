@@ -56,6 +56,7 @@ async function render(
   theme: 'dark' | 'light',
   width: 390 | 1440,
   layers = 0,
+  legacy = false,
 ) {
   const phone = width === 390;
   const fixture = await scrollBrowserFixture(
@@ -115,6 +116,12 @@ async function render(
           isMobile: true,
         }
       : { viewport: { width: 1440, height: 900 } },
+    async (page) => {
+      if (legacy)
+        await page.addInitScript(() => {
+          Object.defineProperty(window, 'navigation', { value: undefined });
+        });
+    },
   );
   await fixture.page.addStyleTag({ content: appCss() });
   return fixture;
@@ -214,9 +221,10 @@ test.each([
 test.each([390, 1440] as const)(
   'Agent’s tools survives the last Back across closed layers at %ipx',
   async (width) => {
-    for (const { layers, userBack } of [
+    for (const { layers, userBack, legacy } of [
       { layers: 1, userBack: false },
       { layers: 2, userBack: false },
+      { layers: 2, userBack: false, legacy: true },
       { layers: 3, userBack: false },
       { layers: 2, userBack: true },
     ]) {
@@ -225,8 +233,11 @@ test.each([390, 1440] as const)(
         'light',
         width,
         layers,
+        legacy,
       );
       try {
+        if (legacy)
+          expect(await page.evaluate(() => window.navigation)).toBeUndefined();
         const button = (name: string) =>
           page.getByRole('button', { name, exact: true });
         const press = (name: string) =>
