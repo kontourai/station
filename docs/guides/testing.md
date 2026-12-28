@@ -715,6 +715,7 @@ an unrelated edit to the file does not postpone detection. GitHub fires
 this repository's schedules late and sparsely (largest gaps measured
 2026-10-17..11-16: 10.8 h for hourly crons, 15.8 h for six-hourly, 28.6 h for
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
+Browser journeys use 30 hours so a missed night is visible before the next run.
 Only a successful scheduled run can close a tracker opened for a missed
 schedule. For the [dependency audit](dependency-security.md), the overdue
 notice preserves the last failure. Recovery requires the npm scan, Cargo scan
@@ -807,6 +808,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`android-test.yml`](../../.github/workflows/android-test.yml) | Android Tests | **Main: Android tests** | after `Main: Android build`; manual dispatch. |
 | [`backlog-priority-policy.yml`](../../.github/workflows/backlog-priority-policy.yml) | Backlog disposition policy | **Repo: Backlog policy** | UTC schedule: `23 13 * * *`; manual dispatch. |
 | [`bubblewrap-kernel.yml`](../../.github/workflows/bubblewrap-kernel.yml) | — | **Tool: bubblewrap kernel legs** | manual dispatch. |
+| [`browser-journeys.yml`](../../.github/workflows/browser-journeys.yml) | Browser journeys result | **Main: Browser journeys** | daily at 07:37 UTC (`37 7 * * *`) and manual dispatch on main. |
 | [`browser-specs.yml`](../../.github/workflows/browser-specs.yml) | Browser specs result | **Tool: Browser specs** | manual dispatch from `main`. |
 | [`build-android.yml`](../../.github/workflows/build-android.yml) | Build Android verification artifact | **Main: Android build** | main pushes (path filtered); manual dispatch. |
 | [`build-ios.yml`](../../.github/workflows/build-ios.yml) | Build iOS verification artifact | **PR: iOS build** | PR events (build skipped for drafts and the release PR); merge queue; main pushes (classifier-filtered: UI-only landings); manual dispatch. |
@@ -833,7 +835,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -1575,6 +1577,34 @@ lists it with a reason and an owner. Its `before` list holds the specs nothing
 ran when the check was added and may only become shorter. The runner refuses an
 argument it does not know, so `tests/new-chat-provider-managed.spec.ts` without
 `--spec=` runs nothing.
+
+**Main: Browser journeys** checks public browser specs nightly on one main
+commit. It uses the same selection as **Tool: Browser specs**. Files that
+require accounts, cover private areas or pair Stations stay off public
+runners. Gallery and Android have separate workflows. The public summary
+counts exclusions without listing them.
+
+The product suite runs in three groups. Extended runs separately, and the
+other public suites share a fifth group. At most three free Ubuntu runners
+work at once, after giving waiting pull requests and merge groups priority.
+Each group has 45 minutes for tests. Missing results, blocked cases and
+failed groups turn the run red. The public report omits test titles,
+errors, traces and machine names.
+
+Set `BROWSER_HEALTH_ISSUE` to the number of the issue named
+`Browser journeys: nightly runs`. Each run has one comment, updated on a
+repeat. Main: Health tracks a red run separately and checks for a missed
+schedule. The [known failures](../../scripts/browser-journeys.mjs) record
+the case and observation date. Remove entries as fixes land. Known
+failures stay red. New failures are marked separately.
+
+Before Stable, require an empty known list and one green run covering every
+public spec on the exact release commit. Check the separate private and
+platform results as well. Start it from main with
+`gh workflow run browser-journeys.yml --ref main -f commit=<full-main-sha>`.
+Use a first-parent commit. Re-run all jobs together for a new result.
+A partial retry cannot borrow another attempt's evidence. This workflow
+neither checks pull requests nor authorizes publication.
 
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
 started by hand. Use it before one of our own machines when the branch is on

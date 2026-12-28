@@ -9,6 +9,7 @@ on:
       - "Main: Qualification health"
       - "Main: Container smoke"
       - "Main: Daily-driver baseline"
+      - "Main: Browser journeys"
       - "Main: Engine compatibility"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
@@ -470,7 +471,7 @@ jobs:
                 per_page: 1,
               });
               const last = data.workflow_runs?.[0] ?? null;
-              let verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, now });
+              let verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, now });
               if (verdict.overdue) {
                 // Only then: when did this schedule take effect? The commit
                 // that last changed the file's cron lines on the default
@@ -487,7 +488,7 @@ jobs:
                   history.push(at);
                   if (at.crons.join('\n') !== crons.join('\n')) break;
                 }
-                verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
+                verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
               }
               const title = trackerTitle(name);
               const tracker = await consolidateTracker(github, context.repo, trackers, title);
