@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import type { UpdateProvenanceIssue } from '@kontourai/station-contracts/system-status';
-import { resolveGitInfo } from '@kontourai/station-shared/git';
+import {
+  GitDidNotAnswerError,
+  resolveGitInfo,
+} from '@kontourai/station-shared/git';
 import {
   type PackagedReleaseManifest,
   packagedReleaseVersion,
@@ -248,7 +251,13 @@ export function resolveInstallProvenance(
       detail: `the server at ${moduleDir} is inside git checkout ${git.gitRoot} but not at that checkout's server layout, and no ${NIGHTLY_SOURCE_STAMP_FILENAME} build stamp is present`,
       reason: 'missing',
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof GitDidNotAnswerError)
+      return {
+        installKind: 'unknown',
+        detail: `git did not say in time which checkout ${moduleDir} belongs to`,
+        reason: 'missing',
+      };
     // Not a checkout either.
   }
 
