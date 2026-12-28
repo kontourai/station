@@ -2,14 +2,12 @@ import {
   type AttentionItem,
   needsYou,
 } from '@kontourai/station-contracts/attention';
-import type {
-  OrchestrationSessionSummary,
-  TaskListRecord,
-} from '@kontourai/station-sdk';
+import type { TaskListRecord } from '@kontourai/station-sdk';
 import { expect, test } from 'vitest';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildWorkFacts } from '../views/home/work-facts';
 import { workRequests } from '../views/home/work-needs-you';
+import { sessionSummary } from './helpers/session-summary';
 
 const at = '2026-12-26T00:00:00Z';
 const question = (sessionId: string): AttentionItem => ({
@@ -65,8 +63,8 @@ test('a Task needs you when the Session it runs in now asks, not only its first 
     items: [item],
     tasks: [{ id: 'task', sessionId: 'run-1' } as TaskListRecord],
     sessions: [
-      { threadId: 'run-1', currentSessionId: 'run-2' },
-    ] as OrchestrationSessionSummary[],
+      sessionSummary({ threadId: 'run-1', currentSessionId: 'run-2' }),
+    ],
   });
 
   expect(workRequests(needs, item)).toBe(0);
