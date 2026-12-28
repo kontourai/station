@@ -12,7 +12,7 @@ for (const viewport of [DESKTOP, PHONE]) {
   const phone = viewport === PHONE;
   test(`opening and uncovering a short dock shows the question first at ${viewport.width}px`, async () => {
     const { page, browser, errors } = await tailFixture(viewport, {
-      question: true,
+      question: 'waiting',
       readerPositions: true,
       dockHeight: phone ? 280 : 282,
       touch: phone,
@@ -94,3 +94,122 @@ for (const viewport of [DESKTOP, PHONE]) {
     }
   }, 20000);
 }
+
+test('a question arriving while reading earlier messages leaves the visible row in place', async () => {
+  const { browser, page, errors } = await tailFixture(DESKTOP, {
+    question: 'later',
+    readerPositions: true,
+    dockHeight: 282,
+  });
+  try {
+    const log = transcript(page);
+    await frames(page);
+    await log.hover();
+    await page.mouse.wheel(0, -560);
+    await frames(page);
+    const firstVisible = () =>
+      log.evaluate((element) => {
+        const top = element.getBoundingClientRect().top;
+        const row = [
+          ...element.querySelectorAll('[data-chat-message-key]'),
+        ].find((node) => node.getBoundingClientRect().bottom > top);
+        return (
+          row && {
+            key: row.getAttribute('data-chat-message-key'),
+            y: row.getBoundingClientRect().top - top,
+          }
+        );
+      });
+    const before = await firstVisible();
+    expect(before).toBeDefined();
+    await page.evaluate('window.__openQuestion()');
+    await log.getByRole('form').waitFor();
+    await frames(page);
+    expect(await firstVisible()).toEqual(before);
+    await page.getByRole('button', { name: /Needs you/ }).waitFor();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 20000);
+
+test('the composer keeps focus and its draft when a question arrives', async () => {
+  const { browser, page, errors } = await tailFixture(DESKTOP, {
+    question: 'later',
+    readerPositions: true,
+    dockHeight: 282,
+  });
+  try {
+    const draft = page.locator('.chat-input textarea').first();
+    await draft.fill('Bring a map');
+    await page.evaluate('window.__openQuestion()');
+    await transcript(page).getByRole('form').waitFor();
+    await frames(page);
+    await page.keyboard.type(' and water');
+    expect(await draft.inputValue()).toBe('Bring a map and water');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 20000);
+
+test('two questions keep a counted shortcut and answering the first reveals the next', async () => {
+  const { browser, page, errors } = await tailFixture(DESKTOP, {
+    question: 'pair',
+    readerPositions: true,
+    dockHeight: 282,
+  });
+  try {
+    const log = transcript(page);
+    const first = log
+      .getByRole('form')
+      .filter({ hasText: 'Where should we meet?' });
+    await first.waitFor();
+    await frames(page);
+    await page
+      .getByRole('button', { name: /Needs you \(2\)/ })
+      .click({ trial: true });
+    const commands: unknown[] = [];
+    await page.route('**/api/orchestration/commands', async (route) => {
+      commands.push(route.request().postDataJSON());
+      await route.fulfill({
+        json: {
+          success: true,
+          receipt: {
+            threadId: 'tail-session',
+            status: 'accepted',
+            commandType: 'respondToRequest',
+          },
+        },
+      });
+    });
+    await first.getByRole('radio', { name: 'South gate' }).click();
+    await first.getByRole('button', { name: 'Send', exact: true }).click();
+    await log.getByText('Sent to OpenCode').waitFor();
+    expect(commands).toEqual([
+      expect.objectContaining({
+        requestId: 'meeting',
+        expectedRequestEventId: 'ask-meeting',
+        decision: 'accept',
+      }),
+    ]);
+    // The next event window drops the request the engine has now resolved.
+    await page.evaluate('window.__resolveMeeting()');
+    await frames(page);
+    const next = log
+      .getByText('Which day works best?', { exact: true })
+      .first();
+    const bounds = (await log.boundingBox())!;
+    const question = (await next.boundingBox())!;
+    expect(question.y).toBeGreaterThanOrEqual(bounds.y - 1);
+    expect(question.y + question.height).toBeLessThanOrEqual(
+      bounds.y + bounds.height + 1,
+    );
+    expect(
+      await page.locator('[data-chat-status-pill="answer"]').isVisible(),
+    ).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 20000);

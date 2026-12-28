@@ -1900,25 +1900,30 @@ function ChatMessageListComponent({
       !readerHoldRef.current
     )
       questionPosition.current = 'opening';
+    const visibleCards = new Set<Element>();
     const visibility =
       typeof IntersectionObserver === 'function'
         ? new IntersectionObserver(
-            ([entry]) => {
-              log.toggleAttribute(
-                'data-question-visible',
-                !!entry?.isIntersecting,
-              );
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) visibleCards.add(entry.target);
+                else visibleCards.delete(entry.target);
+              }
+              const visible = visibleCards.size > 0;
+              if (visible === log.hasAttribute('data-question-visible')) return;
+              log.toggleAttribute('data-question-visible', visible);
               composerLayoutReservationRef?.current?.();
             },
             { root: log },
           )
         : undefined;
     const show = () => {
-      const card = strip.querySelector(
-        'form.input-request-card, .request-card',
+      const cards = strip.querySelectorAll(
+        'form.input-request-card, .request-card[data-state="pending"]',
       );
+      for (const entry of cards) visibility?.observe(entry);
+      const card = cards[0];
       if (!card || !log.clientHeight) return;
-      visibility?.observe(card);
       if (
         questionPosition.current !== 'opening' ||
         messageRevealOwnsPosition.current ||
@@ -1942,6 +1947,10 @@ function ChatMessageListComponent({
     return () => {
       observer.disconnect();
       visibility?.disconnect();
+      // When the question being read leaves, start at the next one. A
+      // reader who left the whole strip stays at their earlier messages.
+      if (visibleCards.size && strip.isConnected)
+        questionPosition.current = 'opening';
       log.removeAttribute('data-question-visible');
     };
   }, [
