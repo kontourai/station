@@ -236,6 +236,10 @@ function ProjectAccentSwatch({
  * keyboard focus opens it immediately. Touch/pen pointers
  * never open it — the sheet's touch chrome has no hover to be honest about.
  *
+ * Hover is the pointer's own movement. A list that opens or scrolls under a
+ * resting pointer enters it into a row too, and the card would then cover the
+ * chat somebody just opened: the browser sends no move for that.
+ *
  * State is per-row on purpose: only the hovered row mounts a card, so two
  * cards can never be open at once without a coordinator.
  */
@@ -245,6 +249,8 @@ const INBOX_HOVER_CLOSE_DELAY_MS = 180;
 function useInboxRowHoverCard() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The pointer has moved in this row since it came in. */
+  const moved = useRef(false);
   const cancelHoverTimer = useCallback(() => clearTimeout(timeout.current), []);
   useEffect(() => cancelHoverTimer, [cancelHoverTimer]);
   const close = useCallback(() => {
@@ -255,8 +261,10 @@ function useInboxRowHoverCard() {
     anchor,
     close,
     cancelHoverTimer,
-    onPointerEnter(event: React.PointerEvent<HTMLElement>) {
+    onPointerMove(event: React.PointerEvent<HTMLElement>) {
       if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+      if (moved.current) return;
+      moved.current = true;
       cancelHoverTimer();
       if (anchor) return;
       const target = event.currentTarget;
@@ -267,6 +275,7 @@ function useInboxRowHoverCard() {
     },
     // Keep the card open while the pointer crosses the gap beside the row.
     onPointerLeave() {
+      moved.current = false;
       cancelHoverTimer();
       if (anchor)
         timeout.current = setTimeout(close, INBOX_HOVER_CLOSE_DELAY_MS);
@@ -1279,6 +1288,7 @@ export function InboxRow({
       onPointerMove={(event) => {
         gesture.onPointerMove(event);
         swipe.onPointerMove(event);
+        if (canPreview()) hover.onPointerMove(event);
       }}
       onPointerUp={(event) => {
         gesture.onPointerUp(event);
@@ -1327,7 +1337,6 @@ export function InboxRow({
       }}
       onPointerEnter={(event) => {
         prefetch.onPointerEnter(event);
-        if (canPreview()) hover.onPointerEnter(event);
       }}
       onPointerLeave={() => {
         prefetch.onPointerLeave();

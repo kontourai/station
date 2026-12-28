@@ -623,6 +623,37 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
   }
 }, 90_000);
 
+// Somebody presses "Open chat" in the Inbox and the list opens where the pointer
+// rests: the row's card must not cover the chat they came for.
+test('a list that opens under a resting mouse shows no card until the mouse moves', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [
+    scopeStub,
+  ]);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mount(page, true, false);
+    const card = page.getByTestId('inbox-row-hover-card');
+    await chatRow(page).hover();
+    await card.waitFor();
+
+    // The same list again, under the mouse where it is.
+    await mount(page, true, false);
+    await chatRow(page).waitFor();
+    await expect
+      .poll(() => chatRow(page).evaluate((row) => row.matches(':hover')))
+      .toBe(true);
+    await page.waitForTimeout(800);
+    expect(await card.count()).toBe(0);
+
+    const box = (await chatRow(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
+    await card.waitFor();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
 test('draft discard offers a reachable Undo without overflow in touch rows and details sheets', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(discardFixture, [
     scopeStub,
