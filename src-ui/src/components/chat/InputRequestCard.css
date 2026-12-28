@@ -119,6 +119,9 @@
   padding: 0;
   border: 0;
 }
+.input-request-card[data-question="multiple"] .input-request-card__fields {
+  row-gap: var(--k-space-5);
+}
 .input-request-card__group > legend {
   margin-bottom: var(--k-space-1);
   font-size: var(--k-text-sm);
