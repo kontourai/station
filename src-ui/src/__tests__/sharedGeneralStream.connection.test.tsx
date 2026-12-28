@@ -144,7 +144,7 @@ test('registers general delivery before a child starts the shared transport on b
   scope.base = `http://127.0.0.1:${address.port}`;
   const client = new QueryClient();
   const handler = vi.fn();
-  const reobserve = vi.fn();
+  const askAgain = vi.fn();
   function Parent() {
     useServerEventsListener({ 'example:changed': handler });
     return <ServerEventsMount />;
@@ -157,7 +157,7 @@ test('registers general delivery before a child starts the shared transport on b
             status: 'verified',
             namespace: 'waiting',
             observation: phoneObservation(),
-            reobserve,
+            askAgain,
           }}
         >
           <Parent />
@@ -170,11 +170,11 @@ test('registers general delivery before a child starts the shared transport on b
     expect(requests).toEqual([]);
     mounted.rerender(tree('settled'));
     await waitFor(() => expect(handler).toHaveBeenCalledWith({ value: 7 }));
-    expect(reobserve).not.toHaveBeenCalled();
+    expect(askAgain).not.toHaveBeenCalled();
     streams[0].write(
       'event: station:general\ndata: {"event":"station:general-resumed","data":"{}"}\n\n',
     );
-    await waitFor(() => expect(reobserve).toHaveBeenCalledOnce());
+    await waitFor(() => expect(askAgain).toHaveBeenCalledOnce());
     expect(requests).toEqual(['/api/orchestration/events?includeGeneral=1']);
   } finally {
     mounted.unmount();

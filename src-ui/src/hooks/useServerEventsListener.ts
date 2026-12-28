@@ -436,7 +436,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
-  const { reobserve } = useAuthorityPersistence();
+  const { askAgain } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -465,7 +465,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
-          reobserve?.();
+          askAgain?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -565,7 +565,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
-    reobserve,
+    askAgain,
     bootstrap.status,
   ]);
 }
