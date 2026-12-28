@@ -197,10 +197,10 @@ names. One press saves exactly that and shows what your agents change from then
 on. If the folder looks different by then, the card shows it again first. A
 password in an ordinary file isn't recognized and is saved too.
 
-The history is kept in the folder, where only you can open it. If the folder is
-synced or shared, so is the history, and an upload sends the first snapshot too.
-Until something else is saved, **Stop tracking** moves the history to a folder
-called `.station-history` and the date. Your files stay as they are.
+Station keeps the history in this folder. If you sync or share the folder,
+you also sync or share its history. An upload includes the first snapshot.
+Until you save another commit, **Stop tracking** moves the history to a dated
+folder named `.station-history-…` and leaves your files in place.
 
 If the computer has no Git, **Changes** offers **Install Git** and goes on by
 itself once it is there. It says beforehand what else is downloaded or accepted.
@@ -827,6 +827,8 @@ and choose **Start**. You needn't wait for the page: pressed early, **Start**
 runs as soon as Station is ready, also after it was away for some minutes. The
 box says **Starts when Station is ready** and offers **Cancel**; you can go to
 another page meanwhile. After ten minutes or a reload, choose **Start now**.
+If files are missing after a reload, attach them again or choose
+**Start without it** or **Start without them**.
 What you type while the chat opens goes into its message box.
 What you have typed but not started is still there after a reload, for up to a
 week; attached files are not, and the box names them. You do not need to choose anything first; the controls
@@ -1204,9 +1206,13 @@ With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
-In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
-file or pull request to inspect it or keep it in a Task. Open a file under
-**Changed files** to see its turns. Select a tool outcome or a message count to find the related
+In **Work**, choose **Whole chat** or **Latest answer**. Under **Produced**,
+choose **Inspect output** to read a file or **View details** to see its metadata.
+In a Project chat, **Keep in Task** saves the answer that produced the item
+when that answer is available. It leaves the file in its original location.
+Under **Before handoff**, you can inspect earlier files. **Keep in Task**
+is unavailable there. Open a file under **Changed files**
+to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
@@ -1995,9 +2001,9 @@ If Station can't send a message at all, the status says **1 message wasn't sent*
 instead, and the list shows it first, with the reason and what you can do.
 Pressing **Not sent** in a list of chats, on Home or in the Inbox leads straight
 to that message.
-**Send again** puts it at the end of the messages that wait. A message whose
-engine needs a new chat goes there without its files: the list names the ones
-that stay, so you can attach them again.
+When available, **Send now** puts the refused message at the end of the queue.
+If the engine needs a new chat, the message goes there without its files.
+The list names the files so you can attach them again.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the
@@ -2418,7 +2424,7 @@ it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
 Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Waiting for review**. Open
-**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. For the plan, one line covers half an hour of one person's changes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. History can group consecutive Plan edits by the same person on the same device for up to 30 minutes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station
@@ -2464,8 +2470,9 @@ commands and monitors.
 A **Delegated chat** opens as its own conversation. You can reply there
 when you have access. A **Sub-agent** runs inside the parent chat. Its
 **Stop** button appears only if the engine can stop it independently.
-Choose **Open parent** to return. When Codex cannot take a direct message,
-**Ask through parent** sends your words with the sub-agent’s name to the
+Choose **Open parent** to return. If a Codex sub-agent cannot take a direct
+message and you have its parent open for writing, **Ask through parent**
+sends your words with the sub-agent’s name to the
 parent as a visible message. The parent decides whether to pass it on.
 A busy parent may queue the message. Its existing draft and files stay put.
 

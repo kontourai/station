@@ -6276,6 +6276,15 @@ are also exported from `@kontourai/station-sdk/client`.
   `{ sessionId, turnId, revision, active }` payload, tombstones matching
   scoped Basis data before refetching active observers, and never refreshes
   another authority's cache.
+
+Use `useSessionOutputInspection(sessionId, eventId, { enabled, requestScope })`
+from `@kontourai/station-sdk/session-outputs` to open one output. Pass the
+producing Session and event, and set `enabled` to true while the inspector
+is open. The hook keeps the body separate from inventory data and hides it
+during a refresh. If Station refuses access, the hook clears the cached body
+and reports the error. A 503 means the file could not be read. Closing the
+inspector unmounts the hook and removes its query.
+
 `@kontourai/station-sdk/session-inventory` also exports
 `useSessionInventoryInput(sessionId, eventId, turnId, requestScope)` and
 `getSessionInventoryInput(apiBase, sessionId, eventId, turnId, options)`.

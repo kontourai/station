@@ -1752,8 +1752,8 @@ Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
 engine, beside the count. In the dock the pill opens the chat's Agents list
 (the Agents pane or its phone sheet, described in the chat-scoped
-Agents amendment in placement.md), where each subagent shows its own model and elapsed time and opens
-in the same dock. A host with no Agents list keeps the pill's own activity
+Agents amendment in placement.md). Each subagent opens in the same dock.
+The list shows its model and elapsed time when reported. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
@@ -2284,19 +2284,20 @@ If the answer is lost, it retains the original key for delivery inspection.
 This browser's durable outbox for
 the chat (a send that failed or got no answer, and copies queued in another
 window or one that closed) leads the same list, not a second list, and its rows
-keep their own Send, Retry, Check and Discard actions. Order numbers follow the
+keep their own Send now, Retry, Check and Discard actions. Order numbers follow the
 order Station sends its eligible held entries, 1 at the bottom. Legacy
 review records do not authorize a send. Outbox rows carry no
 number: reconnect may hand one to Station while the turn is busy, and the
 relative delivery order is not known ahead. Needs review marks a row only the person can settle: a send that failed
 or may have reached the agent, unconfirmed delivery, or a copy from a window
 proven closed (its Web Lock is gone; liveness that cannot be read is not
-closed). A failed send marks it **Not sent** instead. A copy another open
-window holds reads **Queued in another window.** (that window sends it), one
-from a closed window **From a closed window. Not sent.**; both offer **Send**.
+closed). A failed send marks it **Not sent**. A copy held by another open
+window reads **Queued in another window.** That window sends it when the
+turn ends. A closed window's copy reads **From a closed window.** and
+**Queued. Send when ready.** Both offer **Send now** and **Discard**.
 When a held outbox message restores an unopened chat, Home and Inbox use the
 conversation title and Agent from Station’s inventory and catalog when available.
-Send on a closed window's copy releases its original durable outbox key for
+**Send now** on a closed window's copy releases its original durable outbox key for
 server handoff. It never moves into a new per-tab automatic queue. Restored
 sessionStorage input has no originating Station/authority and is held for
 **Review destination**; it cannot drain, interrupt or steer automatically.
