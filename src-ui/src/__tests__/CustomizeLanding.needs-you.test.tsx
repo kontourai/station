@@ -1271,7 +1271,7 @@ describe('what the cards and the default line say about engines and models', () 
     ];
     render(<CustomizeLanding />);
     expect(screen.getByText(/New chats start on/).textContent).toContain(
-      'New chats start on Claude Code · Opus 5 because it was signed in first.',
+      'New chats start on Claude Code · Claude Opus 5 because it was signed in first.',
     );
   });
 });
@@ -1593,7 +1593,7 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     ];
     render(<CustomizeLanding />);
     expect(screen.getByText(/New chats start on/).textContent).toContain(
-      'New chats start on Claude Code · Opus 5 because it was signed in first.',
+      'New chats start on Claude Code · Claude Opus 5 because it was signed in first.',
     );
   });
 
