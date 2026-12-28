@@ -695,7 +695,20 @@ const GIT_MISSING = {
 };
 const TOOL_STATES = [
   { name: 'nothing-there', git: GIT_MISSING, tool: {}, login: null },
+  {
+    name: 'installing-git',
+    git: GIT_MISSING,
+    installation: {
+      state: 'running',
+      number: 'fixture.1',
+      tool: { id: 'git', name: 'Git' },
+    },
+    tool: {},
+    login: null,
+  },
   { name: 'fetching', tool: { received: 9_400_000 }, login: null },
+  { name: 'refused', tool: { failure: 'not-as-published' }, login: null },
+  { name: 'unreachable', tool: { failure: 'unreachable' }, login: null },
   { name: 'signed-out', tool: { found: 'station' }, login: null },
   { name: 'signed-in', tool: { found: 'station' }, login: 'maya' },
 ] as const;
@@ -723,7 +736,13 @@ for (const width of [390, 1440]) {
         ),
       );
       await page.route('**/acp/installation', (route) =>
-        route.fulfill(json({ state: 'none', number: 'fixture.1' })),
+        route.fulfill(
+          json(
+            'installation' in state
+              ? state.installation
+              : { state: 'none', number: 'fixture.1' },
+          ),
+        ),
       );
       await page.route('**/api/coding/git/ready**', (route) =>
         route.fulfill(json('git' in state ? state.git : { ready: true })),
