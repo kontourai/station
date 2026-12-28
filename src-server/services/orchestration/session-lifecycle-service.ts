@@ -15,6 +15,7 @@ import {
   type SessionState,
   type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
+import { ENGINE_ERROR_LEAD } from '@kontourai/station-contracts/session-attention';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -540,7 +541,7 @@ function projectTerminalAttribution(options: {
     }
     const detail = compactTerminalDetail(
       options.terminalEvent.message,
-      'The engine reported an error: ',
+      ENGINE_ERROR_LEAD,
     );
     const { code, turnId } = options.terminalEvent;
     if (detail || code === MODEL_PROVIDER_AMBIGUOUS_CODE)

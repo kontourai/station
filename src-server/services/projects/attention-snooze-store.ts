@@ -48,6 +48,7 @@ export class FileAttentionSnoozeStore {
       ]),
     );
     if (found) this.store.write({ version: 1, snoozes });
+    this.store.forgetPrevious();
   }
 
   /** Removes and returns the snoozes of `itemIds` that belong to this person. */

@@ -33,7 +33,7 @@ export const LIFECYCLE_METHODS = [
 // a thread's un-listed methods (`content.text-delta`, tool events, ...) are
 // never read, so a 50,000-delta transcript costs the same as a two-event
 // thread.
-const PROJECTION_FOLD_METHODS = [
+export const PROJECTION_FOLD_METHODS = [
   'flow.run-attached',
   'policy.hooks-attached',
   'session.started',

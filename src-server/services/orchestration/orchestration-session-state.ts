@@ -191,6 +191,11 @@ export interface ConversationDraftFacts {
   sendFailed: boolean;
   /** The conversation is a fork target: it carries copied messages. */
   hasCopiedHistory: boolean;
+  /**
+   * What the person first asked, where no turn recorded it: the engine failed
+   * before it started one. Absent for a conversation that has run a turn.
+   */
+  firstWords?: string;
 }
 
 /** How the only sends in a conversation ended, when none took (review F2). */
@@ -704,6 +709,7 @@ export function buildOrchestrationSessionSummary(options: {
         ? [options.conversationFirstPromptedTurn, ...events]
         : events,
     ) ??
+    displayPromptTitle(options.conversationDraftFacts?.firstWords ?? '') ??
     delegation?.title;
   const turnOrigin = extractTurnOrigin(events);
   const latestTurnTrigger = extractLatestTurnTrigger(events);

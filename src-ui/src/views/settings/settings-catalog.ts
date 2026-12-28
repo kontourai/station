@@ -1098,18 +1098,6 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['wrap long lines', 'changed files'],
     configKeys: ['diffWrap'],
   },
-  {
-    id: 'confirm-conversation-delete',
-    title: 'Ask before deleting a conversation',
-    // #2182: moved from `appearance`. Whether deleting a conversation asks
-    // first is a fact about conversations, not about how the app looks; it
-    // sat under Appearance only because Appearance was where the device
-    // toggles happened to live before Chat existed. Its id is unchanged, so
-    // every `highlight=` link still resolves and heals to the new view.
-    section: 'chat',
-    keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
-    configKeys: ['confirmConversationDelete'],
-  },
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.
   {

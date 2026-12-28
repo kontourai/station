@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import {
@@ -410,6 +411,47 @@ describe('Draft lifecycle derivation (#2310)', () => {
       expect(sessionAttentionDisposition(summary)).toEqual({ state: 'failed' });
       // F1: the bell item carries the reason as its body.
       expect(buildSessionFailedItem(summary).body).toBe(FAILED);
+    });
+
+    test('a chat whose first answer failed before a turn keeps what the person asked as its name', () => {
+      const session = upsert(ROOT);
+      seedNeverPrompted(ROOT);
+      receipt(ROOT, 'failed', 1);
+      expect(summaryFor(ROOT, session).displayTitle).toBeUndefined();
+
+      const db = new DatabaseSync(join(dir, 'orchestration.sqlite'));
+      const prepare = (n: number, input: Record<string, string>) =>
+        db
+          .prepare(
+            `INSERT INTO orchestration_prepared_turns
+             (invocation_id,boundary_id,thread_id,input_digest,intent_digest,envelope_json,byte_length,prepared_at)
+             VALUES (?,?,?,?,?,?,?,?)`,
+          )
+          .run(
+            `invocation-${n}`,
+            `boundary-${n}`,
+            ROOT,
+            'digest',
+            'digest',
+            JSON.stringify({ input }),
+            1,
+            at(3_000 + n),
+          );
+      // What Station adds for the model is not what the person said.
+      prepare(1, {
+        text: 'Added context.\n\nWhere does the tide table come from?',
+        displayInput: 'Where does the tide table come from?',
+      });
+      prepare(2, { text: 'Try again' });
+      db.close();
+      expect(summaryFor(ROOT, session).displayTitle).toBe(
+        'Where does the tide table come from?',
+      );
+
+      // Once a turn runs, its own words name the chat, as everywhere.
+      turn(ROOT, 'turn-1');
+      expect(store.conversationDraftFacts(ROOT).firstWords).toBeUndefined();
+      expect(summaryFor(ROOT, session).displayTitle).toBe('prompt for turn-1');
     });
 
     test('an execution-phase rejection reads "refused", and outranks a failure for the wording', () => {

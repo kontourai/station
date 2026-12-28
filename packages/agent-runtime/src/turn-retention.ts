@@ -54,11 +54,15 @@ export function compactAgentBodies(database: DatabaseSync, deadline: number) {
   return removed;
 }
 
-/** Retire one terminal identity, then reclaim bounded batches across later commands. */
+/**
+ * Retire one terminal identity, then reclaim bounded batches across later
+ * commands. Turns of `forgotten` conversations are retired whatever their age.
+ */
 export function retainAgentTurns(
   database: DatabaseSync,
   now: number,
   deadline: number,
+  forgotten: readonly string[] = [],
 ) {
   if (performance.now() >= deadline) return false;
   let pending = agentStatement(
@@ -68,8 +72,8 @@ export function retainAgentTurns(
   if (!pending) {
     const expired = agentStatement(
       database,
-      'SELECT t.id,t.record FROM agent_steps_reclaimable r JOIN agent_steps_turns t ON t.id=r.turn_id WHERE r.settled_at<=? ORDER BY r.settled_at LIMIT 1',
-    ).get(now - 7 * 24 * 60 * 60 * 1000);
+      'SELECT t.id,t.record FROM agent_steps_reclaimable r JOIN agent_steps_turns t ON t.id=r.turn_id WHERE r.settled_at<=? OR t.conversation IN (SELECT value FROM json_each(?)) ORDER BY r.settled_at LIMIT 1',
+    ).get(now - 7 * 24 * 60 * 60 * 1000, JSON.stringify(forgotten));
     if (expired) {
       const id = String(expired.id);
       const turn = JSON.parse(String(expired.record));

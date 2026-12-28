@@ -276,7 +276,7 @@ describe('buildAgentActivityCard', () => {
   test('an untitled session still renders a row the phone accepts', () => {
     expect(
       rows(plaintextFor([snapshot('s', 'running', 0, { title: '  ' })])),
-    ).toEqual(['Working\tUntitled session\tStation']);
+    ).toEqual(['Working\tNew chat\tStation']);
   });
 
   test('the content key ignores the clock but tracks what the phone renders', () => {

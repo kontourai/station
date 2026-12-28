@@ -40,6 +40,7 @@ import {
   relative,
   resolve,
 } from 'node:path';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import {
   MANAGED_POLICY_INVALID_MARKER,
   type ManagedPolicyUpdatesLimit,
@@ -6115,7 +6116,7 @@ export function describeRunningTurns(
   ];
   for (const turn of report.turns.slice(0, RUNNING_TURN_TITLES_SHOWN)) {
     lines.push(
-      `  · ${terminalSafeText(turn.title ?? 'Untitled session')} (${terminalSafeText(turn.engine)})`,
+      `  · ${terminalSafeText(turn.title ?? UNTITLED_CHAT_TITLE)} (${terminalSafeText(turn.engine)})`,
     );
   }
   const unlisted = report.turns.length - RUNNING_TURN_TITLES_SHOWN;

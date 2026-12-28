@@ -256,6 +256,7 @@ export interface InitializeRuntimeDeps {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'isOperatorsConversationOwner'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
     // #3429: this Station's Environment, which a continued attached
@@ -910,6 +911,8 @@ export async function initializeRuntime(
         deps.environmentSecurityService.personalConversationOwnerIds(
           requesterId,
         ),
+      ownedByOperator: (ownerId) =>
+        deps.environmentSecurityService.isOperatorsConversationOwner(ownerId),
     },
     flowRunService,
     resourcePosture,

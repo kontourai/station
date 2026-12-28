@@ -341,7 +341,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'text-size': 'device',
   'haptic-feedback': 'device',
   'terminal-screen-reader': 'device',
-  'confirm-conversation-delete': 'account',
   'accent-color': 'account',
   'keyboard-shortcuts': 'device',
   'skill-shortcuts': 'device',

@@ -1984,6 +1984,30 @@ describe('Conversation Routes', () => {
     expect(target.addMessages).toHaveBeenCalledOnce();
   });
 
+  test.each(['goes', 'is in use'])(
+    'DELETE /:slug/conversations/:id clears the Knowledge index, which %s',
+    async (index) => {
+      const adapter = createMockAdapter();
+      const forgetInKnowledge = vi.fn(async (_ids: readonly string[]) => {
+        // The chat is gone by then, so a rebuild can't read it again.
+        expect(adapter.deleteConversation).toHaveBeenCalledWith('c1');
+        if (index === 'is in use') throw new Error('in use');
+      });
+      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      args[9] = () => 'delete-user';
+      args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
+      args[30] = forgetInKnowledge;
+      const app = createConversationRoutes(
+        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
+      );
+      const response = await app.request('/station/conversations/c1', {
+        method: 'DELETE',
+      });
+      expect(await json(response)).toEqual({ success: true });
+      expect(forgetInKnowledge).toHaveBeenCalledExactlyOnceWith(['c1']);
+    },
+  );
+
   test('DELETE /:slug/conversations/:id deletes its owner-scoped derived summary', async () => {
     const adapter = createMockAdapter();
     const adapters = new Map([['default', adapter]]);
@@ -3470,6 +3494,76 @@ describe('Global Conversation Routes', () => {
         signal: expect.objectContaining({ aborted: true }),
       }),
     );
+  });
+
+  test('GET /?source=store pages every file chat of this person, also for an agent not used yet', async () => {
+    const adapter = new FileMemoryAdapter({
+      projectHomeDir: makeForkDir('station-file-chats-'),
+    });
+    const chats = [
+      ['newest', 'claude-rt', 'owner-alpha'],
+      ['middle', 'writer', 'owner-alpha'],
+      ['oldest', 'writer', 'owner-alpha'],
+      ['theirs', 'writer', 'owner-beta'],
+    ] as const;
+    for (const [id, resourceId, userId] of [...chats].reverse()) {
+      await adapter.createConversation({
+        id,
+        resourceId,
+        userId,
+        title: `${id} chat`,
+        metadata: {},
+      });
+      // A stored date has millisecond steps, and the order is by date.
+      await new Promise((done) => setTimeout(done, 3));
+    }
+    const createMemoryAdapter = vi.fn(() => adapter);
+    const reader = { listConversationHistoryPage: vi.fn() };
+    const routes = (authority?: typeof alphaAuthority) =>
+      createGlobalConversationRoutes(
+        // No agent has been used in this process.
+        new Map(),
+        { getConversation: vi.fn() } as any,
+        mockLogger,
+        createMemoryAdapter,
+        reader as any,
+        () => 'owner-alpha',
+        undefined,
+        authority,
+      );
+    const app = routes();
+
+    const first = await json(await app.request('/?source=store&limit=2'));
+    expect(first.data.items.map(({ id }: { id: string }) => id)).toEqual([
+      'newest',
+      'middle',
+    ]);
+    expect(first.data.items[1]).toMatchObject({
+      source: 'store',
+      agentSlug: 'writer',
+      title: 'middle chat',
+      mutable: true,
+    });
+    expect(first.data.hasMore).toBe(true);
+    const second = await json(
+      await app.request(
+        `/?source=store&limit=2&cursor=${first.data.nextCursor}`,
+      ),
+    );
+    expect(second.data).toMatchObject({
+      items: [{ id: 'oldest' }],
+      hasMore: false,
+    });
+    expect(second.data.nextCursor).toBeUndefined();
+    expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
+
+    expect((await app.request('/?source=store&cursor=nonsense')).status).toBe(
+      400,
+    );
+    // A hosted Station has no file chats to give anyone.
+    expect(
+      (await routes(alphaAuthority).request('/?source=store')).status,
+    ).toBe(404);
   });
 
   test('hosted inventory and lookup skip unbound file records without adapter scans', async () => {

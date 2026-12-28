@@ -1311,9 +1311,18 @@ host operator's direct, single-line request qualifies. Supported
 corrections to one current personal fact. A replay omits the field.
 Review is still required.
 
-`GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
-returns the target's `{ kind, id, title }` without changing it. It does not
-calculate a cascade or expose erasure.
+To [delete a memory](../guides/knowledge.md#delete-a-memory), use the ID of the
+proposal it began as. Both routes answer only the owner in person: an agent's
+request gets 403.
+
+- `GET /api/knowledge/memory/proposals/:id/deletion` changes nothing and returns
+  `{ title, revision, alsoDeleted, kept }`. The lists hold the titles of memories
+  that rest only on this one, and of those that also rest on something else.
+- `DELETE /api/knowledge/memory/proposals/:id?revision=<revision>` deletes it for
+  good and returns `{ cleaned }`. With `false` the memory is gone, and Station is
+  still removing its last copy from its own files. If anything changed since the
+  preview, nothing is deleted and the answer is 409 with `memory_changed`: read
+  the preview again. Repeating a request that succeeded succeeds again.
 
 Review, recall and briefing use the same authority, root-access check and
 delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
@@ -4864,8 +4873,10 @@ which also covers deletion.
 
 `DELETE /agents/:slug/conversations/:conversationId` returns `{success: true}`
 after deleting file-memory history and its derived summary. Orchestration
-history is read-only through this path (409), including a conversation whose
-later turns run in successor Sessions and each successor itself, and hosted
+history is refused on this path (409, `code: "delete_in_app"`), including a
+conversation whose later turns run in successor Sessions and each successor
+itself: such a chat is deleted by a person in the app
+([Deleting a chat](session-api.md#deleting-a-chat)). Hosted
 requests return 404.
 A caller-scoped Station Control deletion additionally checks the stored owner.
 

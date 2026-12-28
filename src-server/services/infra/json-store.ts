@@ -245,10 +245,22 @@ export class JsonFileStore<T> {
     );
   }
 
-  /** For a removal: replaces the version kept before this one as well. */
+  /** For a removal: the version kept before this one goes as well. */
   writeForGood(data: T): void {
     this.write(data);
-    if (existsSync(`${this.filePath}.previous`)) this.write(data);
+    this.forgetPrevious();
+  }
+
+  /**
+   * Removes the earlier version `write` keeps. Needed by itself after a stop
+   * between the two halves of `writeForGood`: then nothing is left to write.
+   */
+  forgetPrevious(): void {
+    const previousPath = `${this.filePath}.previous`;
+    if (!existsSync(previousPath)) return;
+    unlinkSync(previousPath);
+    if (this.options.atomicWriteDurability !== 'tear-safe')
+      fsyncDirectory(dirname(this.filePath));
   }
 
   private recordWriteBytes(

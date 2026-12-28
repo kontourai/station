@@ -21,6 +21,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { MemoryDelete } from './MemoryDelete';
 import { MemoryDraft } from './MemoryDraft';
 import { MemorySkillDraft } from './MemorySkillDraft';
 import './MemoryReview.css';
@@ -119,11 +120,13 @@ function QueueCard({
   busy,
   onOpen,
   onDecide,
+  onDelete,
 }: {
   item: MemoryQueueItem;
   busy: boolean;
   onOpen: () => void;
   onDecide: (outcome: MemoryDecisionOutcome, correctedValue?: string) => void;
+  onDelete: () => void;
 }) {
   useDecisionSurface('memory-review');
   const [open, setOpen] = useState(false);
@@ -168,6 +171,7 @@ function QueueCard({
           ) : (
             <StatusChip tone="caution">Needs a decision</StatusChip>
           ))}
+        {decided && <Button onClick={onDelete}>Delete</Button>}
       </div>
       {(open || decided) && (
         <details open={warn}>
@@ -218,6 +222,12 @@ function QueueCard({
               label: 'Not sure',
               disabled: busy,
               onSelect: () => onDecide('hold'),
+            },
+            {
+              key: 'delete',
+              label: 'Delete',
+              disabled: busy,
+              onSelect: onDelete,
             },
           ]}
         />
@@ -311,6 +321,7 @@ function MemoryReviewPanel({
 }) {
   const cache = useQueryClient();
   const [skill, setSkill] = useState<MemoryQueueItem | null>(null);
+  const [deleting, setDeleting] = useState<MemoryClaimView | null>(null);
   const [draft, setDraft] = useState<MemoryRecallEntry | null | undefined>(
     undefined,
   );
@@ -452,6 +463,14 @@ function MemoryReviewPanel({
           }}
         />
       )}
+      {deleting && (
+        <MemoryDelete
+          client={client}
+          claim={deleting}
+          scopeKey={scopeKey}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {support.data === 'unsupported' && (
         <Empty
           label="This Station can’t review memory yet"
@@ -496,6 +515,7 @@ function MemoryReviewPanel({
                       ...(correctedValue ? { correctedValue } : {}),
                     })
                   }
+                  onDelete={() => setDeleting(item.proposed)}
                 />
               ))}
             </ul>
@@ -536,6 +556,7 @@ function MemoryReviewPanel({
                     busy
                     onOpen={() => undefined}
                     onDecide={() => undefined}
+                    onDelete={() => setDeleting(item.proposed)}
                   />
                 ))}
               </ul>
@@ -591,6 +612,7 @@ function MemoryReviewPanel({
                       {entry.canCorrect && (
                         <Button onClick={() => setDraft(entry)}>Correct</Button>
                       )}
+                      <Button onClick={() => setDeleting(entry)}>Delete</Button>
                     </div>
                   </div>
                   {entry.source.excerpt !== entry.value && (

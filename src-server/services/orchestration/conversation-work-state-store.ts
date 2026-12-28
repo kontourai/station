@@ -174,6 +174,8 @@ export class ConversationWorkStateStore {
     const hiddenData = this.hiddenStore.read();
     const hidden = prune(hiddenData.hidden);
     if (hidden) this.hiddenStore.write({ ...hiddenData, hidden });
+    this.store.forgetPrevious();
+    this.hiddenStore.forgetPrevious();
     this.formerInboxSnoozes.forget(ids);
   }
   // An offline first snooze has no persisted record to invalidate. Remember

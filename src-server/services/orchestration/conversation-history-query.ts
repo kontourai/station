@@ -1,5 +1,8 @@
 import type { SQLOutputValue } from 'node:sqlite';
-import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
+import {
+  isLowContentPrompt,
+  UNTITLED_CHAT_TITLE,
+} from '@kontourai/station-contracts/conversation-title';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import { withoutCompletedTurnRecovery } from '@kontourai/station-shared/runtime-event-projection';
 import type { ConversationRetention } from './conversation-retention.js';
@@ -258,7 +261,7 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
       ...(row.owner_user_id ? { ownerUserId: row.owner_user_id } : {}),
       ...(row.tenant_id ? { tenantId: row.tenant_id } : {}),
       ...(row.agent_slug ? { agentSlug: row.agent_slug } : {}),
-      title: row.title ?? 'New chat',
+      title: row.title ?? UNTITLED_CHAT_TITLE,
       ...(row.title !== null && conversationHistoryTitleSource(row.title_source)
         ? { titleSource: conversationHistoryTitleSource(row.title_source) }
         : {}),

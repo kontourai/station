@@ -17,6 +17,7 @@ import type {
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import type { EngineCopyStays } from '@kontourai/station-contracts/orchestration';
 import type {
   EngineApprovalDecisions,
   EngineId,
@@ -555,6 +556,20 @@ export type SessionEngineModeResult =
     }
   | { state: 'indeterminate' };
 
+/** What proves that an engine's conversation is Station's to delete. */
+export interface OwnNativeSession {
+  /** When Station's chat began. An older conversation is never Station's. */
+  startedAt: string;
+  /**
+   * The ids Station gave the messages it sent there. The engine writes each
+   * message down under its id, so one with any other was typed in the engine's
+   * own app, and that makes the copy a person's.
+   */
+  sentMessageIds: readonly string[];
+  /** Where the engine ran, which is how it finds its own copy. */
+  cwd?: string;
+}
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -599,6 +614,22 @@ export interface ProviderAdapterShape {
     threadId: string,
     recovery?: ProviderDiscardSessionRecovery,
   ): Promise<void>;
+  /**
+   * Delete the engine's own copy of a conversation, by the engine's id for it.
+   * Only for one Station started and a person deleted. Absent: the engine
+   * offers no way. `not-found`: none where the engine's own tools look, which
+   * is not a promise that there is none. `not-ours`: it may have been there
+   * before Station's chat, or a person went on with it elsewhere, so it stays.
+   */
+  deleteNativeSession?(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<'deleted' | 'not-found' | 'not-ours'>;
+  /** Why `deleteNativeSession` would leave that copy, or nothing. Reads only. */
+  nativeSessionStays?(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<EngineCopyStays | undefined>;
   /**
    * Wait until the thread's session can take a turn, for an adapter whose
    * session becomes visible before its engine start finishes. Orchestration

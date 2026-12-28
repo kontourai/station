@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -563,5 +564,49 @@ describe('AnswerAssessmentModule', () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+
+  test('forgets a deleted chat’s assessments with every bundle no other answer uses', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(SURFACE_POLICY_OBSERVATION_TIME);
+    const home = makeTempDir('station-assessment-forget-');
+    const module = new AnswerAssessmentModule(home, {
+      read: async () => answer,
+    });
+    // Nothing was ever assessed here, so nothing is created either.
+    await module.forget(['session-a']);
+    expect(existsSync(join(home, 'answer-assessments'))).toBe(false);
+    const publish = (publicationId: string, expectedRevision: number) => {
+      const value = bundle();
+      // Another revision has another bundle; the first stays as a file.
+      value.source = `${value.source} ${publicationId}`;
+      return module.publish(
+        'session-a',
+        'turn-a',
+        {
+          expectedAnswer: binding,
+          publicationId,
+          bundle: value,
+          claimId: 'answer.supported',
+          expectedRevision,
+        },
+        authority,
+        () => true,
+      );
+    };
+    await publish('publication-a', 0);
+    await publish('publication-b', 1);
+    const files = () =>
+      readdirSync(join(home, 'answer-assessments', 'artifacts'));
+    expect(files()).toHaveLength(2);
+    await module.forget(['session-b']);
+    // Its answer still has one; the bundle that was replaced is nobody's.
+    expect(files()).toHaveLength(1);
+    await module.forget(['session-a']);
+    expect(files()).toEqual([]);
+    expect(
+      readFileSync(join(home, 'answer-assessments', 'index.json'), 'utf8'),
+    ).not.toContain('session-a');
+    await module.forget(['session-a']);
   });
 });

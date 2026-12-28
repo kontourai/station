@@ -1159,6 +1159,31 @@ describe('pairing-route-scopes: leaf-level coverage (station#1131)', () => {
     expect(undeclared.map(describeUndeclaredLeaf)).toEqual([]);
   });
 
+  test('deleting a chat needs the right that writing in one does, so a device that may only look never can', () => {
+    const writing = requiredPairingScope('POST', '/api/orchestration/chat');
+    expect(writing).toBe('orchestration:operate');
+    for (const [method, path] of [
+      // One chat, and all copied ones.
+      ['POST', '/api/orchestration/commands'],
+      ['DELETE', '/api/orchestration/copied-chats'],
+    ] as const) {
+      const needed = requiredPairingScope(method, path);
+      expect(needed, `${method} ${path}`).toBe(writing);
+      expect(
+        pairingScopeSatisfiesHttpRoute('orchestration:read', needed!, {
+          method,
+          path,
+        }),
+      ).toBe(false);
+    }
+    // What a delete would do, which writes nothing.
+    for (const path of [
+      '/api/orchestration/copied-chats',
+      '/api/orchestration/conversations/chat-1/deletion',
+    ])
+      expect(requiredPairingScope('GET', path)).toBe('orchestration:read');
+  });
+
   test('AC2: the seeded allowlist has no stale entry the live scan no longer discovers', () => {
     // The inverse direction: every declared leaf should still be a real,
     // currently-registered route — otherwise the allowlist silently grows

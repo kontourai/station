@@ -13,6 +13,7 @@
  */
 
 import type {
+  ConversationDeletionPreview,
   ConversationForkRelation,
   ConversationReadPage,
 } from '@kontourai/station-contracts/orchestration';
@@ -136,6 +137,11 @@ export interface ConversationInventoryPage<T = unknown> {
 export interface ConversationInventoryOptions extends ClientRequestOptions {
   cursor?: string;
   limit?: number;
+  /**
+   * `store`: only the chats saved as files, all of them, page by page. An
+   * older Station ignores it and answers with its mixed page.
+   */
+  source?: 'store';
 }
 
 export interface ForkConversationResult {
@@ -207,7 +213,9 @@ export async function listAgentConversations(
 export async function listAgentConversationPage(
   apiBase: string,
   agentSlug: string,
-  opts?: ConversationInventoryOptions & { source?: 'runtime' | 'store' },
+  opts?: Omit<ConversationInventoryOptions, 'source'> & {
+    source?: 'runtime' | 'store';
+  },
 ): Promise<ConversationInventoryPage> {
   const params = new URLSearchParams();
   if (opts?.source) params.set('source', opts.source);
@@ -258,6 +266,23 @@ export async function getConversationMessages(
   return result.data ?? [];
 }
 
+/** What the question before a chat is deleted names. It changes nothing. */
+export async function getConversationDeletionPreview(
+  apiBase: string,
+  conversationId: string,
+  opts?: ClientRequestOptions,
+): Promise<ConversationDeletionPreview> {
+  const response = await getJson(
+    `${apiBase}/api/orchestration/conversations/${encodeURIComponent(conversationId)}/deletion`,
+    opts,
+  );
+  const result =
+    await readConversationEnvelope<ConversationDeletionPreview>(response);
+  if (!result.success || !result.data)
+    throw envelopeError(response, result, 'Failed to check the chat');
+  return result.data;
+}
+
 /**
  * `DELETE /agents/:slug/conversations/:id`. The CLI has no verb for this
  * today (per the audit, `#165`-adjacent needed-P3) — only the SDK and
@@ -296,6 +321,7 @@ export async function listConversationInventory(
   const params = new URLSearchParams();
   if (options?.cursor) params.set('cursor', options.cursor);
   if (options?.limit !== undefined) params.set('limit', String(options.limit));
+  if (options?.source) params.set('source', options.source);
   const query = params.size ? `?${params.toString()}` : '';
   const response = await getJson(
     `${apiBase}/api/conversations${query}`,

@@ -4106,6 +4106,16 @@ export interface PairingScopeFamilyInheritedLeaf {
 
 export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyInheritedLeaf[] =
   [
+    // Deleting a chat, and what the question before it says. The generic split
+    // lets a device in; each route then answers only a person in one of
+    // Station's apps for a chat of their own, and the copied chats only the
+    // operator.
+    {
+      method: 'GET',
+      path: '/api/orchestration/conversations/:conversationId/deletion',
+    },
+    { method: 'GET', path: '/api/orchestration/copied-chats' },
+    { method: 'DELETE', path: '/api/orchestration/copied-chats' },
     // The staging control leaves require the authenticated current owner and
     // expose only that owner's opaque stage metadata. The PUT leaf is NOT in
     // this family list: it has the explicit stage-grant capability above.
@@ -5218,7 +5228,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'PUT', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'POST', path: '/api/knowledge/memory/root' },
-    { method: 'GET', path: '/api/knowledge/memory/erasure-preview' },
+    { method: 'GET', path: '/api/knowledge/memory/proposals/:id/deletion' },
+    { method: 'DELETE', path: '/api/knowledge/memory/proposals/:id' },
     { method: 'POST', path: '/api/knowledge/memory/proposals' },
     { method: 'GET', path: '/api/knowledge/memory/proposals' },
     { method: 'GET', path: '/api/knowledge/memory/queue' },

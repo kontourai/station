@@ -199,6 +199,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the bundled Claude engine for one stub-answered turn per case,
   // against a loopback stand-in for the Messages API; no wall-clock assertion.
   'src-server/providers/__tests__/claude-adapter-instruction-files.process.test.ts',
+  // The bundled Claude Code writes two short conversations in a throwaway
+  // folder, against the same loopback stand-in; no wall-clock assertion.
+  'src-server/providers/__tests__/claude-native-session-delete.process.test.ts',
   // #4820: boots the real server entrypoint once against an isolated home whose
   // orchestration store the test holds locked, and waits for its ordinary
   // startup-failure exit. The 120 s bound only stops a hung boot; it is not a
@@ -1914,7 +1917,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/coding-mobile-tools.browser.test.tsx',
   // Owns Chromium for real Station history traversal, including the guard bounce.
   'src-ui/src/__tests__/station-history.browser.test.tsx',
-  'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
   'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
   'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
   'src-ui/src/__tests__/linked-history.browser.test.tsx',

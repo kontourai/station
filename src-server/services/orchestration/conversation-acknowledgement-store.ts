@@ -7,6 +7,7 @@ import {
 import { DEVICE_IDENTITY_PROVIDER } from '../identity/identity-source.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import { withoutNamed } from '../infra/named-records.js';
 import { isPersonalFamilyDevice } from '../notifications/delivery/audience-resolver.js';
 
 const STORE_VERSION = 2 as const;
@@ -281,5 +282,16 @@ export class FileConversationAcknowledgementStore
       version: STORE_VERSION,
       acknowledgements: { ...acknowledgements, [userId]: forUser },
     });
+  }
+
+  /**
+   * Drops everybody's records of a deleted chat, by its id and by each of its
+   * Sessions', and the file's earlier version. Safe to repeat.
+   */
+  forget(ids: readonly string[]): void {
+    const kept = withoutNamed(this.readAcknowledgements(), ids);
+    if (kept)
+      this.store.write({ version: STORE_VERSION, acknowledgements: kept });
+    this.store.forgetPrevious();
   }
 }

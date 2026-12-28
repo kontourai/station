@@ -513,6 +513,12 @@ export class EnvironmentSecurityService {
     );
   }
 
+  isOperatorsConversationOwner(ownerId: string): boolean {
+    return (
+      this.#devicePairingService?.isOperatorsConversationOwner(ownerId) ?? false
+    );
+  }
+
   personalConversationOwnerIds(
     requesterId: string,
   ): readonly string[] | undefined {

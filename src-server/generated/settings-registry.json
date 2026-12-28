@@ -881,15 +881,6 @@
       "configKey": "diffWrap"
     },
     {
-      "id": "confirm-conversation-delete",
-      "label": "Ask before deleting a conversation",
-      "help": "When on, deleting a conversation in your interface asks for confirmation first; deleting is not undoable either way.",
-      "scope": "account",
-      "section": "chat",
-      "route": "/settings?view=chat&highlight=confirm-conversation-delete",
-      "configKey": "confirmConversationDelete"
-    },
-    {
       "id": "theme",
       "label": "Theme",
       "help": "The interface renders light, dark, or follows this device’s appearance.",

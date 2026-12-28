@@ -1140,7 +1140,7 @@ Home explain that it can receive updates but cannot act through those tools.
 
 `POST /api/orchestration/commands` is a control surface, not an execution selector.
 It accepts `adoptSession`, `interruptTurn`, `steerTurn`, `steerTurnOnce`, `steerChildWork`, `inspectSteerInput`, `respondToRequest`,
-`setApprovalMode`, `discardDraft`, `stopSession`, and `releaseUnknownOwnedWork`. Commands use the execution
+`setApprovalMode`, `discardDraft`, `deleteConversation`, `stopSession`, and `releaseUnknownOwnedWork`. Commands use the execution
 Session ID as `threadId`, not an assumed copy of the Conversation ID.
 Public `startSession` and `sendTurn` commands do not exist; adapter dispatch remains
 an internal service primitive.
@@ -1644,6 +1644,10 @@ The remaining controls are defined by
   post-commit notification covers attached-alias and other
   thread cleanup paths. It is a live invalidation, not a durable replay event;
   reconnect/list reads and the client's safety poll recover a missed notice.
+- `deleteConversation`: `{ type: 'deleteConversation', threadId }` deletes a
+  whole chat for good, with its own subagents' chats. `threadId` may be the
+  Conversation's id or any of its Sessions'. See
+  [Deleting a chat](#deleting-a-chat).
 
 The other lifecycle controls are `adoptSession`
 (`{ type: 'adoptSession', sourceThreadId, idempotencyKey?, target?, continueWhileSourceActive? }`, create an independent continuation of a
@@ -1652,6 +1656,91 @@ Continue intent and returns the existing continuation with
 `alreadyAdopted: true`; `target` is described below),
 `interruptTurn` (`{ type: 'interruptTurn', threadId, turnId? }`, cancel an in-flight turn),
 and `stopSession` (`{ type: 'stopSession', threadId }`).
+
+### Deleting a chat
+
+It is meant for a person in one of Station's apps. The CLI, an agent's Station
+tool, another Station and a request without a person's credential get `403` with
+`code: "person_only"`. The chat must be the caller's own. The Station's operator
+may also delete what the operator's own devices started, unless a device's
+pairing names a person.
+
+`GET /api/orchestration/conversations/:conversationId/deletion` answers what the
+question before it says. It writes nothing, and an archived chat stays in the
+archive. The answer holds `refusal` (why the chat would stay),
+`engineCopy` (`deleted`, `stays` or `none`), `engineCopyStays` (why it stays:
+`other-messages`, `began-outside`, `no-way`, `not-found` or `unreadable`; absent
+when there are several reasons), `copiedFrom` (the engine, when the
+chat was copied from another tool), `continuedChats` (the names of the chats
+somebody went on with from that copy; they stay), `subagentChats`, `waitingMessages`,
+the `automations` that would be paused, the `closedTasks` it led, and
+`otherStations` it handed work to. `sharedAnswers` counts the links to its answers
+that still work; they end with it. `separateCopies` names the folders of its own
+copies of the repository, each with `uncommittedChanges`; they stay, with
+everything in them. `memories` and `projectNotes` count what it
+left in the person's memory and in its Project's, which stays. Each of these is
+absent when it can't be read, which is not "none".
+
+The command answers `200` with `data: { threadId, outcome, left? }`. `deleted` means it
+is gone everywhere Station can reach, or was gone before. `finishing` means its
+messages are gone and Station clears what is left beside them by itself, also
+after a restart. Asking again is safe and says how far it is. `left` is there
+only when waiting does not help: it says what may be left and what a person can
+do, as when the archive is damaged.
+
+A chat that something still depends on stays. The answer is `409`, the message
+names what to do, and `code` is one of:
+
+| `code` | Why the chat stays |
+| --- | --- |
+| `chat_working` | A turn, a subagent or a check-back is running in it |
+| `chat_busy` | It is being started, changed or deleted elsewhere |
+| `chat_leads_task` | It leads an open Task |
+| `chat_in_orbit` | An agent in Orbit lives in it |
+| `chat_automation_running` | An automation is running in it |
+| `chat_remote_work` | Another Station is still working for it |
+| `chat_needed_by_split` | A chat split from it still needs it |
+| `chat_kept_as_file` | It is an older chat kept as a file, with its own delete |
+| `chat_not_yours` | It belongs to somebody else |
+| `chat_unreadable` | Station can't check what depends on it right now, or the archive that holds the chat is damaged or missing |
+
+Its messages, search entries, archived copy, saved summaries, attached files that
+no other chat uses, notifications and marks go, and so does what an agent on
+Station's own engine remembers of it. Links to its answers stop working. A chat split from it and whatever quotes it
+elsewhere stay, as do files an agent wrote into a Project, usage numbers, a
+separate copy of the repository and the snapshots Station keeps in a repository
+for each turn. Tasks,
+their outputs and reviews stay, and a review comment keeps what it quotes.
+Automations that ran in it are paused (`pausedBecause: "chat-deleted"`), can't be
+turned on until they have another place to run, and keep their history with the
+results of their runs. Claude Code's own copy goes when Station
+started the chat, finds the copy in its own Claude folder, the copy is not
+older than the chat and Station sent every message in it. One message a person
+wrote in Claude Code itself keeps it, and so does one Station can't read or
+compare. Every other engine's copy stays, and is not listed again as
+a chat from outside. Of a chat that was copied from another tool, only Station's
+copy goes: the original is never touched, also not when the chat was continued in
+Station, and it is not copied again. Backups,
+other Stations and alerts that were already sent can't be reached.
+
+`GET /api/orchestration/copied-chats?project=<slug>` counts the chats Station
+copied from other tools into a Project; without `project`, those from folders in
+no Project. It answers `deletable`, `continued` (somebody went on with them in
+Station), `needed` (other work needs them), `shared` (their folder belongs to
+several Projects, this one included) and the last `deletion` with `state`
+(`running`, `done` or `stopped`), `total`, `deleted` and `waiting`. `DELETE` on the
+same path deletes the `deletable` ones, one after the other, and answers at once;
+Station goes on by itself, also after a restart. Both are for the operator in one
+of Station's apps. While copying is on there, `DELETE` gets `409` with
+`code: "copying_is_on"`, and turning it on ends a deletion that runs: what has not
+begun stays. Chats deleted this way are copied again once copying is on; one that
+was deleted alone is not. A `shared` chat stays and can be deleted alone.
+
+Station keeps the ids of a deleted chat and whose it was, without any of its
+words. A message, start or answer that arrives for one later gets `410` with
+`code: "chat_deleted"` and `retryable: false`, so a device that was offline drops
+it. That is the answer for the chat's own person and, for the operator's own
+chats, the operator; everybody else gets the one for an unknown id.
 
 External transcript observation does not grant control of the original terminal
 process.
@@ -2063,7 +2152,7 @@ failures can occur before a receipt exists. Acceptance is not turn completion:
   "receipt": {
     "commandId": "uuid, generated server-side",
     "threadId": "string",
-    "commandType": "adoptSession | interruptTurn | steerTurn | steerChildWork | inspectSteerInput | respondToRequest | setApprovalMode | discardDraft | stopSession | releaseUnknownOwnedWork",
+    "commandType": "adoptSession | interruptTurn | steerTurn | steerChildWork | inspectSteerInput | respondToRequest | setApprovalMode | discardDraft | deleteConversation | stopSession | releaseUnknownOwnedWork",
     "status": "accepted | rejected | failed",
     "createdAt": "ISO 8601 timestamp"
   }

@@ -114,8 +114,10 @@ test('publication before a lost response is recovered without recreating, and de
   }, f.complete);
   expect(publications).toBe(1);
   const receipt = join(f.home, 'project-creation-requests', id);
-  for (const name of ['operation.json', 'operation.json.previous'])
-    expect(readFileSync(join(receipt, name), 'utf8')).not.toContain('research');
+  expect(readFileSync(join(receipt, 'operation.json'), 'utf8')).not.toContain(
+    'research',
+  );
+  expect(existsSync(join(receipt, 'operation.json.previous'))).toBe(false);
   expect(restarted.get(id)?.phase).toBe('unavailable');
   expect(
     (

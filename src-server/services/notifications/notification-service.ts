@@ -47,6 +47,7 @@ import type { EventBus } from '../orchestration/event-bus.js';
 import type { ProjectMembershipService } from '../projects/project-membership-service.js';
 import { PULL_REQUEST_FEEDBACK_NOTIFICATION_SOURCE } from '../pull-requests/pull-request-feedback-attention.js';
 import { ON_ACTIVITY_CARD_METADATA_KEY } from './delivery/card-alerted-categories.js';
+import { notificationNamesAny } from './notification-session.js';
 
 const logger = createLogger({ name: 'notification-service' });
 
@@ -67,7 +68,8 @@ type StoredNotification = Notification & {
 type NotificationStore = Pick<
   JsonFileStore<StoredNotification[]>,
   'read' | 'write'
->;
+> &
+  Partial<Pick<JsonFileStore<StoredNotification[]>, 'forgetPrevious'>>;
 type NotificationStoreFactory = (storePath: string) => NotificationStore;
 const ACTION_LEASE_MS = 30_000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -1573,6 +1575,60 @@ export class NotificationService {
       clearedCount: result.cleared.length,
       retainedCount: result.retainedCount,
     };
+  }
+
+  /**
+   * Removes every record about these deleted Sessions or chats, from the
+   * shared feed and every person's own, and the earlier version each file
+   * keeps. Throws while an answer to one is on its way: ask again. Safe to
+   * repeat, and it must be: a stop after the write leaves the earlier version.
+   */
+  async clearForSessions(sessionIds: readonly string[]): Promise<void> {
+    const ids = new Set(sessionIds);
+    const about = (notification: Notification) =>
+      notificationNamesAny(
+        notification,
+        parseNotificationEnvelope(notification.metadata?.envelope) ?? undefined,
+        ids,
+      );
+    const result = await this.mutate<NotificationClearResult>((all) =>
+      this.partitionClear(all, about, false),
+    );
+    if (result.outcome === 'action-dispatching')
+      throw new Error(
+        'An answer to a notification of this chat is being sent.',
+      );
+    if (result.cleared.length > 0) {
+      this.notifyCleared(result.cleared);
+      this.eventBus.emit(SERVER_EVENTS.NOTIFICATION_CLEARED, {
+        clearedCount: result.cleared.length,
+        retainedCount: result.retainedCount,
+      });
+    }
+    await this.underLock(`${this.storePath}.mutation`, () =>
+      this.store.forgetPrevious?.(),
+    );
+    await this.underLock(`${this.principalStorePath}.mutation`, () => {
+      const document = this.readPrincipalDocument();
+      let changed = false;
+      for (const [principalId, records] of Object.entries(document)) {
+        const kept = records.filter((record) => !about(record));
+        if (kept.length === records.length) continue;
+        document[principalId] = kept;
+        changed = true;
+      }
+      if (changed) this.principalStore.write(document);
+      this.principalStore.forgetPrevious();
+    });
+  }
+
+  private async underLock(path: string, work: () => void): Promise<void> {
+    const release = await this.acquireMutationLock(path);
+    try {
+      work();
+    } finally {
+      await release();
+    }
   }
 
   private armNotificationWakeup(

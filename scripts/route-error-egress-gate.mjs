@@ -162,6 +162,21 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 2',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 3',
   'src-server/routes/orchestration/orchestration.ts :: function dispatchAuthorizedDelegation :: error.message :: 4',
+  // Why a chat can't be deleted now. Both routes answer only a person in one
+  // of Station's apps, for a chat of their own (copied chats: the operator),
+  // and only `instanceof` the two classes below:
+  //
+  // - `CopyingIsOnError` (copied-chats-deletion.ts): one fixed sentence.
+  // - `ConversationDeletionRefusedError` (conversation-deletion.ts): fixed
+  //   sentences. Some name what holds this chat, so the person can act on it:
+  //   its Task, its automation, its subagent, the agent that lives in it, or
+  //   the Station working for it. Names Station stores, never caught engine,
+  //   CLI or filesystem text, and never the request's own content.
+  //
+  // What would make this unsafe: wrapping a caught error's message in either
+  // class, or answering a caller whom the chat does not belong to.
+  'src-server/routes/orchestration/orchestration.ts :: function copiedChats :: error.message :: 1',
+  'src-server/routes/orchestration/orchestration.ts :: route GET /conversations/:conversationId/deletion :: error.message :: 1',
 ]);
 
 const TRANSPORT_AND_DIAGNOSTIC_BOUNDARIES = [

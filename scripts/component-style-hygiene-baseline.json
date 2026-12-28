@@ -2749,9 +2749,6 @@
     "src-ui/src/views/settings/LocalAccountsSection.tsx": {
       "literal-alert:p": 1
     },
-    "src-ui/src/views/settings/MemoryErasurePreview.tsx": {
-      "raw-select:select": 1
-    },
     "src-ui/src/views/settings/NotificationDeliverySettings.tsx": {
       "literal-alert:div": 1,
       "kit-select:Select": 2

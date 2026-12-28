@@ -3,6 +3,7 @@ import {
   linkedPullRequestDescription,
   matchLinkedPullRequests,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import {
   UNIFIED_SEARCH_V1,
@@ -109,7 +110,7 @@ export function createLinkedPullRequestSearchProvider(
           scope,
           title:
             truncateUtf8(chat.title, UNIFIED_SEARCH_LIMITS.titleBytes) ||
-            'New chat',
+            UNTITLED_CHAT_TITLE,
           snippet: truncateUtf8(
             linkedPullRequestDescription(link),
             UNIFIED_SEARCH_LIMITS.snippetBytes,

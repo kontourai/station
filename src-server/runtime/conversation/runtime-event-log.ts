@@ -1,6 +1,8 @@
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, open, readdir, stat, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { K, OP } from '../../../src-shared/monitoring-keys.js';
 
 interface RuntimeLogger {
   debug: (message: string, meta?: Record<string, unknown>) => void;
@@ -423,8 +425,27 @@ export class RuntimeEventLog {
       const logPath = this.getTodayEventLogPath();
       await appendEventLine(logPath, `${JSON.stringify(event)}\n`);
     } catch (error) {
-      this.logger.error('Failed to persist event', { error, event });
+      // Never the event: it can hold what a tool returned.
+      this.logger.error('Failed to persist event', {
+        error,
+        operation: event?.[K.OP_NAME],
+      });
     }
+  }
+
+  /**
+   * Takes the words of deleted chats out of every day's file: what their tools
+   * were given and returned, and what an agent thought. The times and numbers
+   * stay for the usage figures. In line with the writes, and safe to repeat.
+   */
+  forget(conversationIds: readonly string[]): Promise<void> {
+    const forgotten = this.writeQueue.then(async () => {
+      if (!existsSync(this.eventLogPath)) return;
+      for (const { path } of await this.listEventLogFiles())
+        await forgetInFile(path, new Set(conversationIds));
+    });
+    this.writeQueue = forgotten.catch(() => {});
+    return forgotten;
   }
 
   private getTodayEventLogPath(): string {
@@ -581,6 +602,102 @@ async function appendEventLine(path: string, line: string): Promise<void> {
     }
   } finally {
     await handle.close();
+  }
+}
+
+/** Text that says nothing of what was talked about. */
+const KEPT_OF_A_DELETED_CHAT: ReadonlySet<string> = new Set([
+  K.TIMESTAMP,
+  K.TRACE_ID,
+  K.SPAN_KIND,
+  K.OP_NAME,
+  K.PROVIDER,
+  K.MODEL,
+  K.CONVERSATION_ID,
+  K.FINISH_REASONS,
+  K.AGENT_SLUG,
+  K.USER_ID,
+]);
+
+/** The line without a deleted chat's words; nothing when nothing is left. */
+function withoutWords(line: string, ids: ReadonlySet<string>) {
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(line);
+  } catch {
+    // Cut off by a stop. Nobody can read it, and it names the chat.
+    return undefined;
+  }
+  if (
+    ![event[K.CONVERSATION_ID], event[K.TRACE_ID]].some(
+      (id) => typeof id === 'string' && ids.has(id),
+    )
+  )
+    return line;
+  if (event[K.OP_NAME] === OP.EXECUTE_TOOL) return undefined;
+  return JSON.stringify(
+    Object.fromEntries(
+      Object.entries(event).filter(
+        ([key, value]) =>
+          typeof value === 'number' ||
+          typeof value === 'boolean' ||
+          KEPT_OF_A_DELETED_CHAT.has(key),
+      ),
+    ),
+  );
+}
+
+/** The chat and the trace of a line, without reading the rest of it. */
+const CHAT_OF_A_LINE = new RegExp(
+  `"(?:${[K.CONVERSATION_ID, K.TRACE_ID]
+    .map((key) => key.replaceAll('.', '\\.'))
+    .join('|')})":("(?:[^"\\\\]|\\\\.)*")`,
+  'g',
+);
+
+/** Whether the line may be of one of these chats. One look for each line. */
+function names(line: string, ids: ReadonlySet<string>): boolean {
+  // Cut off by a stop: what it names may be cut off too.
+  if (!line.endsWith('}')) return [...ids].some((id) => line.includes(id));
+  for (const [, value] of line.matchAll(CHAT_OF_A_LINE))
+    if (ids.has(JSON.parse(value!) as string)) return true;
+  return false;
+}
+
+async function forgetInFile(
+  path: string,
+  ids: ReadonlySet<string>,
+): Promise<void> {
+  const next = `${path}.next`;
+  const output = await open(next, 'w', 0o600);
+  let changed = false;
+  try {
+    let pending: string[] = [];
+    let size = 0;
+    const flush = async () => {
+      if (pending.length) await output.writeFile(`${pending.join('\n')}\n`);
+      pending = [];
+      size = 0;
+    };
+    for await (const line of createInterface({
+      input: createReadStream(path, 'utf8'),
+      crlfDelay: Number.POSITIVE_INFINITY,
+    })) {
+      const kept = names(line, ids) ? withoutWords(line, ids) : line;
+      changed ||= kept !== line;
+      if (kept === undefined) continue;
+      pending.push(kept);
+      size += kept.length;
+      if (size > MIB) await flush();
+    }
+    await flush();
+    await output.close();
+    if (changed) await rename(next, path);
+    else await unlink(next);
+  } catch (error) {
+    await output.close().catch(() => {});
+    await unlink(next).catch(() => {});
+    throw error;
   }
 }
 

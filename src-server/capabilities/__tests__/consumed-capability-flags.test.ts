@@ -456,6 +456,7 @@ const CONSUMED_FLAGS: Record<
         authority: () => ({ scope: owner, assertCurrent: () => {} }),
         mayReadRoot: async () => true,
         review: new MemoryReviewService({ manager, home }),
+        cleanDeleted: async () => true,
         reviewerKind: () => 'human',
         guardReadResponse: async (_request, _roots, response) => response,
       });

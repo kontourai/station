@@ -10,8 +10,8 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { bundledClaudeExecutable } from '../../../scripts/bench/station-weight.mjs';
 import { startStubAnthropic } from '../../../scripts/bench/station-weight-stub.mjs';
+import { claudeForTest } from '../../__test-utils__/bundled-claude.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   CLAUDE_MANAGED_DROP_IN_MAX_FILES,
@@ -367,7 +367,7 @@ describe.skipIf(process.platform === 'win32')(
   },
 );
 
-const engine = bundledClaudeExecutable();
+const engine = claudeForTest();
 
 describe.skipIf(!engine)(
   'the bundled engine with the options Station builds',

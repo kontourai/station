@@ -1050,6 +1050,10 @@ export function configureRuntimeSupportServices(
       });
   const schedulerService = new SchedulerService({
     logger: context.logger,
+    chatDeleted: (conversationId) =>
+      context.orchestrationEventStore?.conversationDeletions.isDeleted(
+        conversationId,
+      ) === true,
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,

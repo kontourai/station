@@ -268,6 +268,18 @@ export class StandingAgentsService {
     };
   }
 
+  /**
+   * The name of the agent that lives in this chat, whoever owns it. Throws
+   * when the record cannot be read: a chat somebody may live in must stay.
+   */
+  livesIn(conversationId: string): string | undefined {
+    return Object.values(this.store.read()).find(
+      (agent) =>
+        agent.host.kind === 'local' &&
+        agent.home.conversationId === conversationId,
+    )?.name;
+  }
+
   private owned(state: State, userId: string, id: string): StoredAgent {
     const agent = state[id];
     if (agent?.ownerId !== userId)

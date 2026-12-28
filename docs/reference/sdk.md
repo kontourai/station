@@ -2242,6 +2242,9 @@ request carries no reviewer: the host decides who is reviewing from the request.
 Use `propose({requestKey, draft: {topic, value}})` for an owner-written
 memory or `draft: {replaces, value}` to correct a current reviewed claim.
 Both return the proposal ID in `id` and require a separate review decision.
+To delete a memory, show `deletion(proposalId)` to the person, then pass its
+`revision` to `remove(proposalId, revision)`. An error with `status` 409 means
+that something changed and nothing was deleted. Ask `deletion` again.
 Call `chatModes()` when opening a new chat’s memory picker. An incomplete
 response refuses the choice. Pass `initialChatMemoryMode` on the first
 `sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts

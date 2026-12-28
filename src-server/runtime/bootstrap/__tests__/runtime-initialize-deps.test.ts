@@ -40,6 +40,7 @@ describe('createRuntimeInitializationDeps', () => {
         identifyDevice: vi.fn(() => null),
         canSharePersonalConversation: vi.fn(() => false),
         personalConversationOwnerIds: vi.fn(() => undefined),
+        isOperatorsConversationOwner: vi.fn(() => false),
         deviceHoldsFullAccess: vi.fn(() => false),
         readExistingRecord: vi.fn(),
         resolveGrantedScope: vi.fn(

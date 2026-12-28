@@ -52,6 +52,7 @@ import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge
 import { HANDOFF_DEFAULTS } from '@kontourai/station-supervisor/protocol';
 import { zodSchema } from 'ai';
 import packageJson from '../../../package.json' with { type: 'json' };
+import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { captureAnalyticsHomeActivation } from '../../analytics/analytics-activation.js';
 import { LocalTaskOutcomeSource } from '../../analytics/local-task-outcome-source.js';
 import { RecipientStore } from '../../analytics/recipient-store.js';
@@ -340,6 +341,7 @@ import {
 } from '../../services/pull-requests/pull-request-review-guide-normalize.js';
 import { PullRequestReviewGuideStore } from '../../services/pull-requests/pull-request-review-guide-store.js';
 import { matchPullRequestOpen } from '../../services/pull-requests/pull-request-watch-guard.js';
+import { FileSessionSummaryStore } from '../../services/session-summary/session-summary-store.js';
 import { readTelemetryCompanionPrerequisites } from '../../services/telemetry-companion.js';
 import {
   prepareTelemetryCompanionArchive,
@@ -365,6 +367,7 @@ import { WalkthroughService } from '../../services/walkthroughs/walkthrough-serv
 import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
+import { stationAgentRuntimeOwner } from '../agents/durable-agent-owner.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
@@ -519,7 +522,6 @@ import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
-import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { landingOverhead } from '../../analytics/landing-tax.js';
 import {
   servesCliSessionGroups,
@@ -540,6 +542,7 @@ import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FileStorageNotFoundError } from '../../domain/project-file-transactions.js';
 import type { IPtyAdapter } from '../../domain/pty-adapter.js';
 import { resolveEffectiveAppSetting } from '../../domain/settings-effective.js';
+import { forgetChatsInIndex } from '../../knowledge-index/forget-chats.js';
 import { KnowledgeIndexAdapterRegistry } from '../../knowledge-index/index-adapter-registry.js';
 import { CONVERSATION_STORE_ADAPTER_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import { createMarkdownFolderDescriptor } from '../../knowledge-store/adapters/markdown-folder.js';
@@ -553,6 +556,7 @@ import {
   privateMemoryAccess,
   withMemoryBriefRequest,
 } from '../../knowledge-store/memory-brief-provider.js';
+import { MemoryDeletionCleanup } from '../../knowledge-store/memory-deletion-cleanup.js';
 import { MemoryReviewService } from '../../knowledge-store/memory-review.js';
 import {
   MEMORY_ADAPTER_ID,
@@ -1054,7 +1058,9 @@ import type { WebPushService } from '../../services/notifications/web-push-servi
 import type { OperationalEventPublisher } from '../../services/operational-events/operational-event-outbox.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import type { ActionOperationService } from '../../services/operations/action-operation-service.js';
+import { attachedSessionsOutsideProjectsEnabled } from '../../services/orchestration/attached-session-follow-service.js';
 import { AttachmentStagingService } from '../../services/orchestration/attachment-staging-service.js';
+import { ChatsLeftInIndex } from '../../services/orchestration/chats-left-in-index.js';
 import { recoverCompletedTaskDispatches } from '../../services/orchestration/completed-task-dispatch-recovery.js';
 import {
   conversationAcknowledgementKey,
@@ -1062,6 +1068,7 @@ import {
   ownerDevicePredicate,
   PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
+import { eachDespiteFailures } from '../../services/orchestration/conversation-deletion-ports.js';
 import {
   createSenderReopen,
   wireConversationResolutionReopen,
@@ -1201,7 +1208,10 @@ import {
 import { createTaskGateEvaluationReferenceReadAdapter } from '../../services/projects/task-tool-result-reference-read-adapter.js';
 import { createTrackerWork } from '../../services/projects/tracker-work.js';
 import { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
-import type { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
+import {
+  separateCopiesOf,
+  type WorktreeOutputSettlementService,
+} from '../../services/projects/worktree-output-settlement-service.js';
 import type { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { declaredPullRequestsForConversation } from '../../services/pull-requests/conversation-declared-pull-requests.js';
 import { ConversationPullRequestLinkStore } from '../../services/pull-requests/conversation-pull-request-link-store.js';
@@ -1336,6 +1346,7 @@ import {
   continueDelegatedTask,
   continueExecutionTargetMessage,
   delegatedTaskReason,
+  delegatedWorkGoesOn,
   delegateTask,
   discoverDelegationOptions,
   executeExecutionTargetMessage,
@@ -1820,6 +1831,8 @@ export interface ConfigureRuntimeRoutesContext {
   monitoringEmitter: MonitoringEmitter;
   eventLogPath: string;
   queryEventsFromDisk: MonitoringDeps['queryEventsFromDisk'];
+  /** Takes the words of deleted chats out of the monitoring log. */
+  forgetMonitoredChats: (conversationIds: readonly string[]) => Promise<void>;
   checkOllamaAvailability: () => Promise<boolean>;
   buildRuntimeContext: () => RuntimeContext;
   getAgentConfigurationRevision: () => number | null;
@@ -3987,10 +4000,11 @@ export function configureRuntimeRoutes(
   // share holder reads through the public route registered here. Two
   // instances would mean two stores and a revocation that never reached the
   // reader.
+  const answerShareStore = new AnswerShareStore({
+    homeDir: context.configLoader.getProjectHomeDir(),
+  });
   const answerShareService = new AnswerShareService({
-    store: new AnswerShareStore({
-      homeDir: context.configLoader.getProjectHomeDir(),
-    }),
+    store: answerShareStore,
     sessions: context.orchestrationService,
     // station#1598. The claim this line makes is "this Station has no channel
     // log, so no answer it mints has a channel coordinate" — stated here,
@@ -9227,6 +9241,8 @@ export function configureRuntimeRoutes(
         return automationActions;
       },
       store: eventStore.threadInboxStore(),
+      isDeleted: (conversationId) =>
+        eventStore.conversationDeletions.isDeleted(conversationId),
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
         standingAgents.placementRefusal(
@@ -10271,6 +10287,76 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/orchestration',
     createOrchestrationRoutes(context.orchestrationService, {
+      actsAsOperator: createOperatorStanding(
+        context.environmentSecurityService,
+      ),
+      isConversationDeleted: (conversationId, userId) =>
+        context.orchestrationService.isDeletedFor(conversationId, userId),
+      memoriesFromConversation: async (c, conversationId) => {
+        const store = context.orchestrationEventStore;
+        if (!store) return {};
+        const sessionIds = store.conversationSessionIds(conversationId);
+        // Each on its own: what cannot be read is not known, never "none".
+        const known = async (count: () => Promise<number | undefined>) => {
+          try {
+            return await count();
+          } catch {
+            return undefined;
+          }
+        };
+        const request = c.req.raw;
+        const [memories, projectNotes] = await Promise.all([
+          known(async () => {
+            const authority = conversationReadAuthorityForContext(c);
+            if (
+              !memoryEnabled() ||
+              authority.mode !== 'personal' ||
+              memoryReviewerKindForRequest(request) !== 'human'
+            )
+              return undefined;
+            const assertCurrent = () => {
+              if (
+                !isRuntimeRequestPrincipalCurrent(
+                  request,
+                  context.environmentSecurityService,
+                )
+              )
+                throw new Error('Private memory access ended.');
+            };
+            const root = await memoryRootManager.findRoot(
+              authority,
+              assertCurrent,
+            );
+            return root
+              ? (
+                  await memoryReview.fromSessions(
+                    authority,
+                    root,
+                    assertCurrent,
+                    sessionIds,
+                  )
+                ).length
+              : 0;
+          }),
+          known(async () => {
+            const slug =
+              store.readConversationProjectScope(conversationId)?.projectSlug;
+            if (!slug || !context.projectCoordination?.enabled())
+              return undefined;
+            const notes =
+              await context.projectCoordination.memory.listNotes(slug);
+            return notes.filter(
+              ({ createdBy }) =>
+                createdBy.sessionId !== undefined &&
+                sessionIds.includes(createdBy.sessionId),
+            ).length;
+          }),
+        ]);
+        return {
+          ...(memories === undefined ? {} : { memories }),
+          ...(projectNotes === undefined ? {} : { projectNotes }),
+        };
+      },
       ...(servesCliSessionGroups({ hosted: !isPersonalHost })
         ? {
             cliSessionGroups: {
@@ -13218,6 +13304,7 @@ export function configureRuntimeRoutes(
     browser: () => browserService,
     notifications: () => roomMentionNotifications,
     scheduler: () => projectScheduler,
+    chats: context.orchestrationService,
     membership: context.projectMembership,
     storage: context.storageAdapter,
     knowledge: context.knowledgeService,
@@ -15982,7 +16069,7 @@ export function configureRuntimeRoutes(
         id: 'private-memory',
         label: 'Private memory',
         description:
-          'Private memory you can check and search. New chats start with what you confirmed. No erasure yet.',
+          'Private memory you can check, search and delete. New chats start with what you confirmed.',
       })
     : undefined;
   const memoryEnabled = () =>
@@ -16367,6 +16454,7 @@ export function configureRuntimeRoutes(
       mayReadRoot: (request, root) =>
         mayUseKnowledgeRoot(request, root, 'view'),
       review: memoryReview,
+      cleanDeleted: (deleted) => memoryDeletionCleanup.clean(deleted),
       reviewerKind: memoryReviewerKindForRequest,
       guardReadResponse: guardKnowledgeReadResponse,
     }),
@@ -16401,6 +16489,31 @@ export function configureRuntimeRoutes(
       "KnowledgeIndexAdapterRegistry did not pre-register the built-in 'sqlite-vec' provider",
     );
   }
+  // Every deleted chat leaves the index too, whatever deleted it.
+  const leftInIndex = context.orchestrationEventStore?.chatsLeftInIndex;
+  const chatsLeftInIndex =
+    leftInIndex &&
+    new ChatsLeftInIndex({
+      store: leftInIndex,
+      forget: (ids) => forgetChatsInIndex(knowledgeIndexProvider, ids),
+      logger: context.logger,
+    });
+  if (chatsLeftInIndex) {
+    context.orchestrationEventStore?.observeCommits({
+      threadDeleted: () => chatsLeftInIndex.soon(),
+    });
+    chatsLeftInIndex.soon();
+  }
+  const forgetInKnowledge = (ids: readonly string[]) =>
+    chatsLeftInIndex?.forget(ids) ??
+    forgetChatsInIndex(knowledgeIndexProvider, ids);
+  const memoryDeletionCleanup = new MemoryDeletionCleanup({
+    manager: memoryRootManager,
+    review: memoryReview,
+    index: knowledgeIndexProvider,
+    report: (message, meta) => context.logger.warn(message, meta),
+  });
+  void memoryDeletionCleanup.finish();
   context.app.route(
     '/api/knowledge',
     createKnowledgeIndexRoutes({
@@ -17068,6 +17181,7 @@ export function configureRuntimeRoutes(
       peerChatPreview,
       automationChatHold,
       delegationTargets,
+      forgetInKnowledge,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -17505,6 +17619,124 @@ export function configureRuntimeRoutes(
         context.projectService.listProjects().map((project) => project.slug),
       ),
     flowRunProjects: () => context.projectService.listProjects(),
+  });
+  context.orchestrationService.bindConversationDeletion({
+    tasks: () => context.taskGraphService,
+    orbit: () => standingAgents,
+    scheduler: () => schedulerService,
+    notifications: () => notificationService,
+    workElsewhere: () => {
+      // A hosted Station hands nothing to another one.
+      if (hostedTenantRegistry !== undefined) return () => [];
+      const store = context.orchestrationEventStore;
+      return (
+        store &&
+        ((conversationIds) => {
+          const handedOff = store
+            .delegationResultStore()
+            .listOwners()
+            .filter(
+              ({ parentConversationId, remoteEnvironmentId }) =>
+                remoteEnvironmentId &&
+                conversationIds.includes(parentConversationId),
+            );
+          if (handedOff.length === 0) return [];
+          const names = new Map(
+            peerCredentialStore
+              .list()
+              .map(({ environmentId, label }) => [environmentId, label]),
+          );
+          return handedOff.map(
+            ({ remoteEnvironmentId = '', taskId, remoteAttempt }) => ({
+              station: names.get(remoteEnvironmentId) ?? 'Another Station',
+              isWorking: stationServerEntry(async () =>
+                delegatedWorkGoesOn(
+                  await observeRemoteDelegatedChild(
+                    remoteEnvironmentId,
+                    taskId,
+                    remoteStations,
+                    remoteAttempt,
+                  ),
+                ),
+              ),
+            }),
+          );
+        })
+      );
+    },
+    marks: () => [
+      conversationWorkStateStore,
+      conversationAcknowledgements,
+      readMarkerStore,
+      conversationPullRequestLinks,
+      context.feedbackService,
+      context.proposedChangeService,
+      answerShareStore,
+      answerAssessmentModule,
+      { forget: forgetInKnowledge },
+      new FileSessionSummaryStore(context.configLoader.getProjectHomeDir()),
+      stationAgentRuntimeOwner(context.configLoader.getProjectHomeDir()),
+      {
+        // What an agent on Station's own engine remembers of the chat. Each
+        // loaded agent has a cache of its own; one that is not loaded is
+        // found by the last.
+        forget: async (ids) => {
+          const adapters = [
+            ...new Set<Pick<FileMemoryAdapter, 'deleteConversation'>>(
+              context.memoryAdapters.values(),
+            ),
+            new FileMemoryAdapter({
+              projectHomeDir: context.configLoader.getProjectHomeDir(),
+            }),
+          ];
+          await eachDespiteFailures(
+            adapters.flatMap((adapter) =>
+              ids.map((id) => () => adapter.deleteConversation(id)),
+            ),
+          );
+        },
+      },
+    ],
+    sharedAnswers: (sessionIds) =>
+      answerShareStore
+        .list()
+        .filter(
+          ({ state, sessionId }) =>
+            state === 'active' && sessionIds.includes(sessionId),
+        ).length,
+    separateCopies: (sessionIds) =>
+      separateCopiesOf(sessionIds, {
+        // Reads an archived chat where it lies.
+        startEvents: async (sessionId) =>
+          (await context.orchestrationService.readSessionEventPayloads(
+            sessionId,
+            INTERNAL_SESSION_READ_SCOPE,
+            ['session.started'],
+          )) ?? [],
+        settlements: context.worktreeOutputSettlements?.(),
+      }),
+    monitoringLog: () => ({
+      forget: (ids) => context.forgetMonitoredChats(ids),
+    }),
+    conversationOf: (sessionId) =>
+      context.orchestrationEventStore?.conversationForSession(sessionId)
+        ?.conversationId ?? sessionId,
+    copyingChats: (projectSlug) => {
+      if (projectSlug === undefined)
+        return attachedSessionsOutsideProjectsEnabled(() =>
+          context.configLoader.loadAppConfig(),
+        );
+      const projects = context.projectService.listProjects();
+      // No Projects at all may mean that their folder can't be read.
+      if (projects.length === 0)
+        throw new Error('The Projects could not be read.');
+      const project = projects.find(({ slug }) => slug === projectSlug);
+      return (
+        project !== undefined &&
+        !('copyEngineChats' in project && project.copyEngineChats === false)
+      );
+    },
+    homeDir: context.configLoader.getProjectHomeDir(),
   });
   roomMentionNotifications = notificationService;
   if (context.projectMembership) {

@@ -257,6 +257,35 @@ export class FeedbackService {
     return false;
   }
 
+  /**
+   * Drops every rating given in these chats, with the words it quotes. What
+   * was learned from ratings is learned again from the ones that are left.
+   * Safe to repeat.
+   */
+  forget(ids: readonly string[]): void {
+    const data = this.store.read();
+    const going = ({ conversationId }: { conversationId: string }) =>
+      ids.includes(conversationId);
+    const history = data.ratingEvidence ?? [];
+    if (
+      !data.ratings.some(going) &&
+      !history.some(({ record }) => going(record))
+    )
+      return;
+    this.analysisGeneration += 1;
+    this.store.write({
+      ...data,
+      ratings: data.ratings.filter((rating) => !going(rating)),
+      ...(data.ratingEvidence
+        ? { ratingEvidence: history.filter(({ record }) => !going(record)) }
+        : {}),
+      summary: null,
+      summaryBasis: undefined,
+      // An analysis that another process has begun still holds the words.
+      analysisEpoch: analysisEpochOf(data) + 1,
+    });
+  }
+
   captureRatingEvidence(): {
     get(id: string, revision?: string): MessageRating | undefined;
     assertCurrent(): void;

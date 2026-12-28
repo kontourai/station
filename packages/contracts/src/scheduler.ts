@@ -434,6 +434,11 @@ export interface SchedulerJob {
     reasonCode?: SchedulerLogEntry['failureCode'];
     reasonsDiffered?: boolean;
   }>;
+  /**
+   * Present on a job that is turned off and whose chat was deleted. It cannot
+   * be turned on until it has another place to run. Read-only.
+   */
+  pausedBecause?: 'chat-deleted';
   enabled: boolean;
   retryCount?: number;
   retryDelaySecs?: number;

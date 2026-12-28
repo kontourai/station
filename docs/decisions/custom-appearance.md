@@ -153,7 +153,7 @@ landscape whenever an approval was anywhere on screen made the scene vanish
 for most of a working session, since "Needs you" almost always holds one.
 Instead, while the landscape is drawn, every decision surface sits on the
 theme's opaque panel colour, so its text keeps the contrast the theme is rated
-for. The rule names the decision surfaces that render over the scene (the
+for. On a phone in dark that is the raised panel, the colour of the row's card. The rule names the decision surfaces that render over the scene (the
 approval card, approval rows, the exact-request and input request cards,
 needs-input replies, check-back and proposal cards, the share-answer pairing
 prompt and the approval toast) and any element marked `data-decision-surface`.
@@ -401,8 +401,11 @@ A scene is pinned to the window, so text in a column can scroll over any
 part of it. The chrome it shows through (the folded sidebar, a dock's bar
 and the composer's frame) keeps 72% of the panel, the share at which a bar's
 title, subtitle and icons keep their contrast over every scene at full
-strength in both themes. The dock's chat list and phone inbox take the same
-share; its details card and inline inspector, which hold muted labels and
+strength in both themes. The phone's chat list takes the same share. The
+desktop's lets more of the scene through: its cover is 45% up to River
+valley's stock 65%, rising to 60% at full strength. In exchange its small
+grey text is one step stronger and its open and pointed-at rows are solid.
+The details card and inline inspector, which hold muted labels and
 links, stand on the whole panel. Replies stay on the transcript's own dimmed
 strip. On a phone, where the scene is drawn taller, a page's content stands
 on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at

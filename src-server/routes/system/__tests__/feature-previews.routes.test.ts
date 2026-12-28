@@ -273,7 +273,7 @@ describe('feature preview routes', () => {
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
       enabled: false,
     });
     // Everything the registry lists, then only the graduated previews kept

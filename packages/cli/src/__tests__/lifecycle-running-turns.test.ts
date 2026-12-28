@@ -171,7 +171,7 @@ describe('readRunningTurns: what a restart is about to interrupt', () => {
     expect(describeRunningTurns(running)).toEqual([
       '3 agent turns are running and will be interrupted:',
       '  · Fix the build (claude)',
-      '  · Untitled session (codex)',
+      '  · New chat (codex)',
       '  · 1 more in a session this device may not read',
     ]);
   });

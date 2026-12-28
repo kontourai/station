@@ -7001,6 +7001,7 @@ export class StationRuntime {
       eventLogPath: this.eventLogPath,
       queryEventsFromDisk: (start, end, userId, options) =>
         this.eventLog.queryEvents(start, end, userId, options ?? {}),
+      forgetMonitoredChats: (ids) => this.eventLog.forget(ids),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
       getAgentConfigurationRevision: () =>

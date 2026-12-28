@@ -301,6 +301,10 @@ export const PROVIDER_FAILURE_KINDS = {
   [PAIRED_STATION_REQUIRED_CODE]: 'permission_denied',
   // The import this key saved was deleted before it started.
   [CONVERSATION_IMPORT_DELETED_CODE]: 'session_gone',
+  // A message, start or answer for a chat a person deleted: never sent again.
+  chat_deleted: 'session_gone',
+  // Copied chats would come back at once: the person turns copying off first.
+  copying_is_on: 'conflict',
   // A receipt lookup found no import. Sending a changed patch needs new consent.
   [CONVERSATION_CHECKPOINT_MISSING_CODE]: 'conflict',
   [ADOPTION_ENGINE_NOT_READY_CODE]: 'unavailable',

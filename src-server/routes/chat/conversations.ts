@@ -49,6 +49,7 @@ import {
 } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import type { Conversation } from '../../domain/conversation-memory-storage.js';
 import type { ConversationRecord } from '../../domain/storage-adapter.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import {
@@ -562,6 +563,98 @@ function parseFileHistoryCursor(value: string) {
   }
 }
 
+async function _fileConversationItem(
+  adapter: FileMemoryAdapter,
+  conversation: Conversation,
+  slug: string,
+): Promise<ConversationListItem> {
+  const metadata =
+    conversation.metadata &&
+    typeof conversation.metadata === 'object' &&
+    !Array.isArray(conversation.metadata)
+      ? (conversation.metadata as Record<string, unknown>)
+      : undefined;
+  const projectSlug =
+    typeof metadata?.projectSlug === 'string'
+      ? metadata.projectSlug
+      : undefined;
+  const titleSource: ConversationListItem['titleSource'] =
+    metadata?.titleSource === 'user' ||
+    metadata?.titleSource === 'generated' ||
+    metadata?.titleSource === 'provider' ||
+    metadata?.titleSource === 'prompt' ||
+    metadata?.titleSource === 'agent'
+      ? metadata.titleSource
+      : undefined;
+  const messages = await adapter.getMessages(
+    conversation.userId,
+    conversation.id,
+  );
+  return {
+    id: conversation.id,
+    source: 'store',
+    agentSlug: publicAgentIdFromRuntimeKey(conversation.resourceId || slug),
+    ...(projectSlug ? { projectSlug } : {}),
+    title: conversation.title,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+    // #6883: messages, not step records of one message.
+    messageCount: storedMessageCount(messages),
+    mutable: true,
+    ...(titleSource ? { titleSource } : {}),
+    answerability: { answerable: true as const },
+  };
+}
+
+/**
+ * One page of every file chat this person has, whichever agent it belongs to.
+ * The per-adapter list only knows the agents this process has built, so after
+ * a restart it left out the chats of every agent not used yet. Read from disk
+ * through one adapter: each of them covers the whole home.
+ */
+async function _listAllPersonalFileConversations(
+  adapter: FileMemoryAdapter,
+  userId: string,
+  limit: number,
+  after: Pick<ConversationListItem, 'id' | 'updatedAt'> | undefined,
+  lineage: Pick<SessionMessageReader, 'successorConversationId'> | undefined,
+): Promise<{ items: ConversationListItem[]; hasMore: boolean }> {
+  const rows = (await adapter.getConversationsByUserId(userId))
+    .filter(
+      (row) =>
+        lineage?.successorConversationId?.(row.id) === undefined &&
+        (!after || compareConversationRecency(row, after) > 0),
+    )
+    .sort(compareConversationRecency);
+  return {
+    items: await Promise.all(
+      rows
+        .slice(0, limit)
+        .map((row) => _fileConversationItem(adapter, row, row.resourceId)),
+    ),
+    hasMore: rows.length > limit,
+  };
+}
+
+/** The cursor that continues a file-history page, when there is more of it. */
+function nextFileHistoryCursor(page: {
+  items: readonly ConversationListItem[];
+  hasMore: boolean;
+}): { nextCursor?: string } {
+  const last = page.items.at(-1);
+  return page.hasMore && last
+    ? {
+        nextCursor: Buffer.from(
+          JSON.stringify({
+            source: 'store',
+            id: last.id,
+            updatedAt: last.updatedAt,
+          }),
+        ).toString('base64url'),
+      }
+    : {};
+}
+
 async function _listPersonalFileConversationItems(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   userId: string,
@@ -610,46 +703,11 @@ async function _listPersonalFileConversationItems(
       return {
         hasMore: conversations.length > limit,
         items: await Promise.all(
-          conversations.slice(0, limit).map(async (conversation) => {
-            const metadata =
-              conversation.metadata &&
-              typeof conversation.metadata === 'object' &&
-              !Array.isArray(conversation.metadata)
-                ? (conversation.metadata as Record<string, unknown>)
-                : undefined;
-            const projectSlug =
-              typeof metadata?.projectSlug === 'string'
-                ? metadata.projectSlug
-                : undefined;
-            const titleSource: ConversationListItem['titleSource'] =
-              metadata?.titleSource === 'user' ||
-              metadata?.titleSource === 'generated' ||
-              metadata?.titleSource === 'provider' ||
-              metadata?.titleSource === 'prompt' ||
-              metadata?.titleSource === 'agent'
-                ? metadata.titleSource
-                : undefined;
-            const messages = await adapter.getMessages(
-              conversation.userId,
-              conversation.id,
-            );
-            return {
-              id: conversation.id,
-              source: 'store' as const,
-              agentSlug: publicAgentIdFromRuntimeKey(
-                conversation.resourceId || slug,
-              ),
-              ...(projectSlug ? { projectSlug } : {}),
-              title: conversation.title,
-              createdAt: conversation.createdAt,
-              updatedAt: conversation.updatedAt,
-              // #6883: messages, not step records of one message.
-              messageCount: storedMessageCount(messages),
-              mutable: true,
-              ...(titleSource ? { titleSource } : {}),
-              answerability: { answerable: true as const },
-            };
-          }),
+          conversations
+            .slice(0, limit)
+            .map((conversation) =>
+              _fileConversationItem(adapter, conversation, slug),
+            ),
         ),
       };
     }),
@@ -801,6 +859,11 @@ export function createConversationRoutes(
    * outside its own Project. Absent, such a fork is refused.
    */
   delegationTargets?: DelegationTargetDirectory,
+  /**
+   * Removes a deleted chat's words from the Knowledge index. When it can't
+   * now, it throws and goes on by itself.
+   */
+  forgetInKnowledge?: (conversationIds: readonly string[]) => Promise<void>,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -2088,22 +2151,11 @@ export function createConversationRoutes(
               { after },
             )
           : { items: [], hasMore: false };
-        const last = page.items.at(-1);
-        const nextCursor =
-          page.hasMore && last
-            ? Buffer.from(
-                JSON.stringify({
-                  source: 'store',
-                  id: last.id,
-                  updatedAt: last.updatedAt,
-                }),
-              ).toString('base64url')
-            : undefined;
         return c.json({
           success: true,
           data: {
             ...page,
-            ...(nextCursor ? { nextCursor } : {}),
+            ...nextFileHistoryCursor(page),
           },
         });
       }
@@ -2511,7 +2563,8 @@ export function createConversationRoutes(
         return c.json(
           {
             success: false,
-            error: 'Runtime conversation history is read-only.',
+            error: 'Delete this chat in the Station app.',
+            code: 'delete_in_app',
           },
           409,
         );
@@ -2583,6 +2636,14 @@ export function createConversationRoutes(
         conversationWorkState?.forget([conversationId]);
       } catch (error) {
         logger.warn('Could not prune inbox records of a deleted conversation', {
+          error,
+        });
+      }
+
+      try {
+        await forgetInKnowledge?.([conversationId]);
+      } catch (error) {
+        logger.warn('A deleted conversation is still in the Knowledge index', {
           error,
         });
       }
@@ -3540,7 +3601,7 @@ export function createGlobalConversationRoutes(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   storageAdapter: { getConversation(id: string): ConversationRecord | null },
   logger: Logger,
-  _createMemoryAdapter: ((slug: string) => FileMemoryAdapter) | undefined,
+  createMemoryAdapter: ((slug: string) => FileMemoryAdapter) | undefined,
   sessionConversationReader: Pick<
     SessionMessageReader,
     | 'readSessionConversation'
@@ -3798,6 +3859,50 @@ export function createGlobalConversationRoutes(
           { success: false, error: 'Invalid conversation history page' },
           400,
         );
+      }
+      if (c.req.query('source') === 'store') {
+        if (hosted) {
+          return c.json(
+            { success: false, error: 'File history is personal only' },
+            404,
+          );
+        }
+        const { cursor, limit } = pageQuery.data;
+        const after = cursor ? parseFileHistoryCursor(cursor) : undefined;
+        if (cursor && !after) {
+          return c.json(
+            { success: false, error: 'Invalid file history cursor' },
+            400,
+          );
+        }
+        const adapter =
+          memoryAdapters.values().next().value ??
+          createMemoryAdapter?.(runtimeAgentKey('station'));
+        // An adapter reads an absent person as everyone.
+        const page =
+          adapter && authority.userId
+            ? await _listAllPersonalFileConversations(
+                adapter,
+                authority.userId,
+                limit,
+                after,
+                sessionConversationReader,
+              )
+            : { items: [], hasMore: false };
+        // A fork nobody has written in yet is a file too, and can go on.
+        const provenance = eventStore?.readConversationForkProvenanceBatch?.(
+          page.items.map((item) => item.id),
+        );
+        const items = page.items.map((item) => {
+          const forkProvenance =
+            provenance?.get(item.id) ??
+            eventStore?.readConversationForkProvenance(item.id);
+          return forkProvenance ? { ...item, forkProvenance } : item;
+        });
+        return c.json({
+          success: true,
+          data: { ...page, items, ...nextFileHistoryCursor(page) },
+        });
       }
       if (!hosted && pageQuery.data.cursor) {
         return c.json(

@@ -133,9 +133,12 @@ private choice and restricts registered sources to the recorded Project.
 The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity
 rechecked at response delivery. Corpus receives Station's coordination lock and
-home-identity check; ordinary access does not enable purge. Pending proposals
-are not records and do not enter the index. This does not provide distillation
-or erasure. [Memory tests](../../../src-server/knowledge-store/__tests__/memory-root.test.ts)
+home-identity check. Pending proposals are not records and do not enter the
+index. Only the owner's `deleteMemory` purges. Corpus's lasting mark on what was
+deleted is the journal: [`MemoryDeletionCleanup`](../../../src-server/knowledge-store/memory-deletion-cleanup.ts)
+reads it after a deletion, at every start and on retries, and removes the index
+rows and the words in the review records. This does not provide distillation.
+[Memory tests](../../../src-server/knowledge-store/__tests__/memory-root.test.ts)
 and [route tests](../../../src-server/routes/knowledge/__tests__/memory.routes.test.ts)
 exercise local fixtures; they do not qualify a live model provider.
 
@@ -218,6 +221,10 @@ is reported as unknown and replaced on its next write. The search route checks r
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
 reports readable stale roots and withheld records beside the results.
+`removeByRecord` overwrites what it removes and answers `false` while the text can still
+be in the file; a record removed during a rebuild does not return with it.
+[`forgetChatsInIndex`](../../../src-server/knowledge-index/forget-chats.ts) does this for
+deleted chats: every place that deletes one for good calls it.
 Scoped recall excludes retired and expired records. With the preview off, an
 unchanged retired record can still appear in indexed results.
 

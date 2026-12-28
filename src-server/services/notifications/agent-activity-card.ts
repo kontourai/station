@@ -12,6 +12,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import {
   isNativePushSessionReference,
@@ -354,7 +355,7 @@ export function buildAgentActivityCard(input: {
     .map((session) =>
       [
         clean(statusLabel(session), STATUS_MAX),
-        clean(session.title, TITLE_MAX) || 'Untitled session',
+        clean(session.title, TITLE_MAX) || UNTITLED_CHAT_TITLE,
         clean(session.project, PROJECT_MAX),
       ].join('\t'),
     );
@@ -394,7 +395,7 @@ export function buildAgentActivityCard(input: {
         ...(session ? { session } : {}),
         ...(s.allowedDecisions ? { allowedDecisions: s.allowedDecisions } : {}),
         phase: s.phase,
-        title: clean(s.title, TITLE_MAX) || 'Untitled session',
+        title: clean(s.title, TITLE_MAX) || UNTITLED_CHAT_TITLE,
         project: clean(s.project, PROJECT_MAX),
         enteredAt: s.enteredAt,
         ...(isCutOff(s) ? { cutOff: true as const } : {}),

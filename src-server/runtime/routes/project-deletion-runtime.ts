@@ -13,6 +13,7 @@ import type { DeviceShareStore } from '../../services/devices/device-shares.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
+import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
 import {
   livingProjects,
@@ -68,6 +69,7 @@ export function composeProjectDeletion(deps: {
   browser: () => BrowserService | undefined;
   notifications: () => NotificationService | undefined;
   scheduler: () => Pick<SchedulerService, 'forgetJobs'> | undefined;
+  chats: Pick<OrchestrationService, 'forgetCopiedChatsOf'>;
   /** `undefined` while sharing Projects is switched off. */
   membership: ProjectMembershipService | undefined;
   storage: IStorageAdapter;
@@ -153,6 +155,11 @@ export function composeProjectDeletion(deps: {
 
   const cleanup = new ProjectDeletionCleanup(deps.home, {
     steps: [
+      {
+        // First: until then more of the chats go that the question said stay.
+        name: 'deletion of copied chats',
+        run: ({ slug, at }) => deps.chats.forgetCopiedChatsOf(slug, at),
+      },
       {
         name: 'folder',
         run: ({ id }) => emptyProjectTrash(deps.home, (gone) => gone === id),

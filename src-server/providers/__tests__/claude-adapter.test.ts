@@ -1441,6 +1441,9 @@ describe('ClaudeAdapter', () => {
     await expect(events.next()).resolves.toMatchObject({
       value: {
         method: 'turn.started',
+        // The id Claude Code writes the message down under, so that deleting
+        // the chat can tell it from one a person typed there.
+        eventId: steered.value!.uuid,
         turnId: turn.turnId,
         prompt: 'course correct',
         inputKind: 'steer',

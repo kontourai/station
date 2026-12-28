@@ -97,26 +97,10 @@ describe('private memory root', () => {
     const recordId = await manager.applyCreate(owner, root, current, id);
     expect(await adapter.get(recordId)).toMatchObject({ body: candidate.body });
     expect(
-      await manager.previewErasureTarget(
-        owner,
-        root,
-        current,
-        'record',
-        recordId,
-      ),
-    ).toEqual({
-      kind: 'record',
-      id: recordId,
-      title: candidate.title,
-    });
+      await manager.previewDeletion(owner, root, current, id),
+    ).toMatchObject({ title: candidate.title });
     expect(
-      await manager.previewErasureTarget(
-        owner,
-        root,
-        current,
-        'record',
-        'missing',
-      ),
+      await manager.previewDeletion(owner, root, current, 'missing'),
     ).toBeNull();
     const rejectedId = await manager.propose(
       owner,

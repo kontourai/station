@@ -2377,7 +2377,7 @@ describe('AttentionProjectionService', () => {
           // the UI already renders as the row's eyebrow. This fixture has no
           // `displayTitle`, so it reads the honest absence — never the
           // thread id (archive#3139).
-          title: 'Untitled session',
+          title: 'New chat',
           body: 'Engine exited with code 1',
           sessionId: 'thread-boom',
           openHref: '/?chat=thread-boom&dock=open',
@@ -2562,7 +2562,7 @@ describe('AttentionProjectionService', () => {
         expect(bare).toEqual(
           expect.objectContaining({
             sessionId: 'thread-bare',
-            title: 'Untitled session',
+            title: 'New chat',
             engine: 'codex',
           }),
         );
@@ -2595,8 +2595,8 @@ describe('AttentionProjectionService', () => {
             item.title,
           ]),
         ).toEqual([
-          ['external:claude:5dfa0c9e', 'Untitled session'],
-          ['external:claude:77aa01bb', 'Untitled session'],
+          ['external:claude:5dfa0c9e', 'New chat'],
+          ['external:claude:77aa01bb', 'New chat'],
         ]);
       });
 

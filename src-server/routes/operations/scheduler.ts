@@ -27,6 +27,7 @@ import {
 import { readableRunOutcomes } from '../../services/scheduling/readable-run-outcomes.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
 import {
+  SchedulerChatDeletedError,
   SchedulerPausedCreateUnsupportedError,
   SchedulerScheduleInvalidError,
   type SchedulerService,
@@ -1137,6 +1138,7 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   )
     return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
+  if (error instanceof SchedulerChatDeletedError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerRequestKeyExpiredError) return 409;
   if (error instanceof SchedulerJobNotFoundError) return 404;

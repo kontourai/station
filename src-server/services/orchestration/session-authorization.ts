@@ -43,6 +43,8 @@ export interface PendingStartOwner {
 export interface PersonalConversationAccess {
   canRead(requesterId: string, ownerId: string): boolean;
   ownerIds(requesterId: string): readonly string[] | undefined;
+  /** The operator, or a device tied to no person. Never decides about reading. */
+  ownedByOperator?(ownerId: string): boolean;
 }
 
 interface SessionAuthorizationDeps {
@@ -410,6 +412,10 @@ export class SessionAuthorization {
   ): boolean {
     const runtimeScope: unknown = scope;
     if (runtimeScope === INTERNAL_SESSION_READ_SCOPE) return true;
+    // Its rows go a few at a time, and after a stop some are still there: from
+    // the first one on, nobody sees half a chat.
+    if (this.deps.eventStore?.conversationDeletions?.isDeleted(threadId))
+      return false;
 
     const hosted = this.deps.requireTenantExecutionContext?.() === true;
     const authority = isSessionReadAuthority(runtimeScope)

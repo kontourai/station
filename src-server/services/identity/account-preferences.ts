@@ -42,7 +42,6 @@ const fields = {
   chatFontSize: z.number().int().min(10).max(24).nullable(),
   chatAnswerWidth: z.enum(['comfortable', 'wide', 'full']),
   chatDockAutoHide: z.boolean(),
-  confirmConversationDelete: z.boolean(),
   developerToolsEnabled: z.boolean(),
   modelPickerPreferences: z
     .object({
@@ -182,6 +181,7 @@ const MAIN_KEYS = Object.keys(mainFields);
 const RETIRED_PATCH_KEYS = [
   'chatShowReasoning',
   'chatShowToolDetails',
+  'confirmConversationDelete',
 ] as const;
 const retiredPatchFields = Object.fromEntries(
   RETIRED_PATCH_KEYS.map((key) => [key, z.boolean().nullable().optional()]),
@@ -206,9 +206,6 @@ const patchSchema = z
     chatDockAutoHide: fields.chatDockAutoHide.nullable().optional(),
     chatDefaultSendMode: z.enum(['queue', 'steer']).nullable().optional(),
     customizePinOp: pinOp.optional(),
-    confirmConversationDelete: fields.confirmConversationDelete
-      .nullable()
-      .optional(),
     developerToolsEnabled: fields.developerToolsEnabled.nullable().optional(),
     modelPickerPreferences: fields.modelPickerPreferences.nullable().optional(),
     smoothReveal: fields.smoothReveal.nullable().optional(),

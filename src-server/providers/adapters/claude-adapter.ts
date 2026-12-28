@@ -25,6 +25,7 @@ import {
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
 import type { InputRequestForm } from '@kontourai/station-contracts/input-request';
+import type { EngineCopyStays } from '@kontourai/station-contracts/orchestration';
 import type {
   CapabilityDeliveryChannelReport,
   CapabilityUndelivered,
@@ -170,6 +171,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import type {
   BuiltinProviderAdapterMetadata,
+  OwnNativeSession,
   ProviderAdapterShape,
   ProviderAdoptionHooks,
   ProviderDiscardSessionRecovery,
@@ -278,6 +280,10 @@ import {
   KeyedCatalogSingleFlight,
 } from './claude-model-catalog-cache.js';
 import { CLAUDE_DEFAULT_MODEL, CLAUDE_KNOWN_MODELS } from './claude-models.js';
+import {
+  claudeNativeSessionStays,
+  deleteClaudeNativeSession,
+} from './claude-native-session-delete.js';
 import {
   claudeResumeSessionId,
   claudeSourceResumeCursor,
@@ -2641,6 +2647,28 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     return registered;
   }
 
+  async nativeSessionStays(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<EngineCopyStays | undefined> {
+    return claudeNativeSessionStays(
+      await loadClaudeAgentSdk(),
+      nativeSessionId,
+      own,
+    );
+  }
+
+  async deleteNativeSession(
+    nativeSessionId: string,
+    own: OwnNativeSession,
+  ): Promise<'deleted' | 'not-found' | 'not-ours'> {
+    return deleteClaudeNativeSession(
+      await loadClaudeAgentSdk(),
+      nativeSessionId,
+      own,
+    );
+  }
+
   async discardSession(
     threadId: string,
     recovery?: ProviderDiscardSessionRecovery,
@@ -4078,7 +4106,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     recordClaudeSteer(record, steerUuid, turnId);
     this.moveWorkForUnreadSteer(record);
     this.publish({
-      eventId: crypto.randomUUID(),
+      // The id the message has in Claude Code's own file, so that deleting the
+      // chat can tell it from one typed there (`sentMessageIds`).
+      eventId: steerUuid,
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),

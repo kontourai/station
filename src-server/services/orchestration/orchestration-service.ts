@@ -50,6 +50,7 @@ import type {
   ConversationContextBoundaryProjection,
   ConversationContextBoundaryRequest,
 } from '@kontourai/station-contracts/conversation-context-boundary';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import {
   type AcpApprovalControl,
   deliversAuthoredToolServers,
@@ -79,9 +80,13 @@ import {
 } from '@kontourai/station-contracts/learning-review';
 import type {
   AgentRunSummary,
+  ConversationDeletionPreview,
   ConversationHandoffStatusProjection,
   ConversationListItem,
   ConversationOpenResolution,
+  CopiedChats,
+  DeleteConversationResult,
+  EngineCopyStays,
   EngineStartWaitObservation,
   InterruptTurnResult,
   OrchestrationCommand,
@@ -279,6 +284,7 @@ import type { Prerequisite } from '../../providers/provider-contracts.js';
 import { ProviderRefusalError } from '../../providers/provider-failure.js';
 import type { IProviderAdapterRegistry } from '../../providers/provider-interfaces.js';
 import {
+  engineSessionId,
   nativeSessionIdentityMatchesSource,
   providerNativeSessionIdentity,
 } from '../../providers/provider-session-identity.js';
@@ -407,6 +413,7 @@ import type {
   FlowRunStatus,
 } from '../flow/flow-run-service.js';
 import { type SessionFlowBinding } from '../flow/orchestration-flow-gate.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 import { receiptBus } from '../infra/receipt-bus.js';
 import {
   admitEngineStartForIntent,
@@ -484,6 +491,29 @@ import {
 } from './client-origin-propagation.js';
 import { ConnectionSmoke } from './connection-smoke.js';
 import {
+  archiveKeepsWords,
+  archiveUnreadable,
+  ConversationDeletedError,
+  type ConversationDeletionCaller,
+  ConversationDeletionFlow,
+  type ConversationDeletionOutcome,
+  type ConversationDeletionPorts,
+  ConversationDeletionRefusedError,
+  chatIsNotTheirs,
+  chatIsWorking,
+  chatSentMessageIds,
+  chatStartedAt,
+  dependentsUnreadable,
+  type EngineCopyOutcome,
+  mayDeleteConversationOf,
+  remoteWorkRefusal,
+} from './conversation-deletion.js';
+import {
+  type ConversationDeletionServices,
+  createConversationDeletionPorts,
+} from './conversation-deletion-ports.js';
+import type { DeletedSession } from './conversation-deletion-store.js';
+import {
   ConversationForkContextError,
   ConversationForkContextModule,
   type ConversationForkContextReference,
@@ -515,6 +545,7 @@ import {
   coordinatorDeliveryPorts,
   readCoordinatorDelivery,
 } from './coordinator-session.js';
+import { CopiedChatsDeletion } from './copied-chats-deletion.js';
 import { CredentialProfileRecovery } from './credential-profile-recovery.js';
 import {
   type CredentialProfileRecoveryAdapter,
@@ -552,6 +583,14 @@ import { withEngineStartPreparation } from './engine-start-preparation.js';
 import type { EventBus } from './event-bus.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
+/** What a deletion asks of a Session. */
+type DeletionSubject = Pick<OrchestrationSessionSummary, 'threadId'> &
+  Partial<
+    Pick<
+      OrchestrationSessionSummary,
+      'provider' | 'controlMode' | 'hasActiveTurn' | 'displayTitle'
+    >
+  >;
 type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
 /** One read model build and what it cost, delivered to every caller (#4992). */
 type SessionReadModelBuild = {
@@ -721,7 +760,6 @@ import {
   createSessionQueryModule,
   MAX_ASSISTANT_TURN_EVENTS,
   type SessionQueryModule,
-  UNTITLED_CONVERSATION_TITLE,
 } from './session-query-module.js';
 import {
   ArrivalCoalescer,
@@ -3618,6 +3656,40 @@ export class OrchestrationService {
     return { promise, settle };
   })();
 
+  private readonly conversationDeletion?: ConversationDeletionFlow;
+  private readonly conversationDeletionPorts?: ConversationDeletionPorts;
+  private conversationDeletionServices?: ConversationDeletionServices;
+  private readonly copiedChatsDeletion?: CopiedChatsDeletion;
+
+  /**
+   * What a chat's deletion asks and clears beside the event store. Until it is
+   * bound no chat is deleted, and one that was half deleted waits for it.
+   */
+  bindConversationDeletion(services: ConversationDeletionServices): void {
+    this.conversationDeletionServices = services;
+  }
+
+  /** Chats copied from other tools for one Project, or outside all of them. */
+  copiedChats(projectSlug: string | undefined): Promise<CopiedChats> {
+    return this.copiedChatsFlow().read(projectSlug);
+  }
+
+  /** Deletes them one after the other, also after a restart. Answers at once. */
+  deleteCopiedChats(projectSlug: string | undefined): Promise<CopiedChats> {
+    return this.copiedChatsFlow().start(projectSlug);
+  }
+
+  /** A deletion of copied chats goes with its Project. */
+  forgetCopiedChatsOf(projectSlug: string, deletedAt?: string): void {
+    this.copiedChatsFlow().forgetProject(projectSlug, deletedAt);
+  }
+
+  private copiedChatsFlow(): CopiedChatsDeletion {
+    this.initialize();
+    if (!this.copiedChatsDeletion) throw dependentsUnreadable();
+    return this.copiedChatsDeletion;
+  }
+
   private readonly stopSessionDeletionNotifications?: () => void;
   private readonly sessionDeletionReaders = new Set<SessionReadScope>();
 
@@ -3638,6 +3710,61 @@ export class OrchestrationService {
 
   constructor(private readonly options: OrchestrationServiceOptions) {
     this.nativeForkStoredReadVerifier = options.nativeForkStoredReadVerifier;
+    if (options.eventStore) {
+      const store = options.eventStore;
+      // The services are created after this one, and asked at each delete.
+      this.conversationDeletionPorts = createConversationDeletionPorts(
+        () => this.conversationDeletionServices,
+      );
+      this.conversationDeletion = new ConversationDeletionFlow({
+        notes: store.conversationDeletions,
+        ports: this.conversationDeletionPorts,
+        removeInSlices: (note) => store.removeConversationInSlices(note),
+        removeRows: (note, afterSlices) =>
+          store.removeConversation(
+            note,
+            (sessionId) => {
+              this.markDraftDiscarded(sessionId);
+              this.forgetDeletedThread(sessionId);
+            },
+            afterSlices,
+          ),
+        waitingFiles: (sessions) =>
+          sessions.flatMap(({ sessionId }) => store.waitingFilesOf(sessionId)),
+        clearAttachments: (note) =>
+          store.removeUnusedFilesOf(note.attachmentRefs),
+        clearArchive: (note) => store.clearArchivedCopies(note),
+        deleteEngineCopy: (session, startedAt, sentMessageIds) =>
+          this.deleteEngineCopy(session, startedAt, sentMessageIds),
+        emptyWriteAhead: () => store.emptyWriteAhead(),
+        explain: (error) =>
+          store.archiveProblem(error) === 'damaged'
+            ? archiveKeepsWords(store.archiveFileName)
+            : undefined,
+        logger: options.logger,
+      });
+      const ports = this.conversationDeletionPorts;
+      const flow = this.conversationDeletion;
+      this.copiedChatsDeletion = new CopiedChatsDeletion({
+        store: store.copiedChatsDeletions,
+        copies: (projectSlug, threadId) =>
+          store.copiedChats(LOCAL_OPERATOR_PRINCIPAL_ID, projectSlug, threadId),
+        copying: (projectSlug) => {
+          if (!this.conversationDeletionServices) throw dependentsUnreadable();
+          return this.conversationDeletionServices.copyingChats(projectSlug);
+        },
+        refusal: (threadIds) => ports.refusal(threadIds),
+        // A person asked for all of them; copied chats are the operator's.
+        remove: (threadId) =>
+          this.deleteConversation(
+            threadId,
+            { userId: LOCAL_OPERATOR_PRINCIPAL_ID, asOperator: true },
+            true,
+          ),
+        clearMonitoringLog: () => flow.clearMonitoringLog(),
+        logger: options.logger,
+      });
+    }
     this.finishedSessionParking = new FinishedSessionParking({
       afterMs: finishedSessionParkAfterMs({
         idleSessionParkAfterMs:
@@ -3656,12 +3783,7 @@ export class OrchestrationService {
     // All delete paths converge here, including Draft discard and attached alias cleanup.
     this.stopSessionDeletionNotifications = options.eventStore?.observeCommits({
       threadDeleting: (threadId) => {
-        const audience = new Set(
-          [...this.sessionDeletionReaders].filter((scope) =>
-            this.canUserReadSession(threadId, scope),
-          ),
-        );
-        const canRead = (scope: SessionReadScope) => audience.has(scope);
+        const canRead = this.readersNow(threadId);
         const tenantId =
           this.sessionAuthz.tenantContextFor(threadId)?.tenantId ??
           options.eventStore?.readSessionByThread(threadId)
@@ -4830,6 +4952,16 @@ export class OrchestrationService {
 
     void this.adoption
       .startReconciliation()
+      // Before any chat is brought back: a deleted one must not be. What fails
+      // here never keeps the others from coming back.
+      .then(() => {
+        void this.conversationDeletion?.resume().catch((error) => {
+          this.options.logger.warn('Unfinished chat deletions were not read', {
+            error: errorMessage(error),
+          });
+        });
+        this.copiedChatsDeletion?.resume();
+      })
       .then(() => this.recoverSessions())
       .then(async (observation) => {
         await this.reconcileCascadeStops();
@@ -5723,6 +5855,8 @@ export class OrchestrationService {
     if (this.idleSweepTimer) clearInterval(this.idleSweepTimer);
     this.idleSweepTimer = undefined;
     this.finishedSessionParking.dispose();
+    this.copiedChatsDeletion?.stop();
+    this.conversationDeletion?.stop();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
     this.storeClosingUnsubscribe?.();
@@ -6610,9 +6744,16 @@ export class OrchestrationService {
       listing?.owned ?? eventStore?.ownedSessionActivities(readableThreadIds);
     sample.projection = batch?.projection;
     sample.count = batch?.count;
-    const eventsByThread =
-      batch?.events ?? new Map<string, PersistedRuntimeEvent[]>();
-    const eventCountByThread = batch?.counts ?? new Map<string, number>();
+    const eventsByThread = new Map(batch?.events);
+    const eventCountByThread = new Map(batch?.counts);
+    // An archived chat has no events in the live store; its row is folded from
+    // the archive, so it keeps its name, Agent, Project and state.
+    for (const [threadId, archived] of eventStore?.archivedListingProjections?.(
+      readableThreadIds,
+    ) ?? []) {
+      eventsByThread.set(threadId, archived.events);
+      eventCountByThread.set(threadId, archived.eventCount);
+    }
     const openRequestIdsByThread =
       listing?.open ??
       eventStore?.listOpenRequestIdsByThreads(readableThreadIds);
@@ -9605,7 +9746,7 @@ export class OrchestrationService {
     return {
       title:
         store.conversationTitle([conversationId, ...threads]) ??
-        UNTITLED_CONVERSATION_TITLE,
+        UNTITLED_CHAT_TITLE,
     };
   }
 
@@ -11323,6 +11464,16 @@ export class OrchestrationService {
     context: SessionCommandContext,
     internal: SessionCommandInternalOptions,
   ): Promise<SessionCommandOutcome> {
+    if (
+      this.isDeletedForOthers(
+        command.input.threadId,
+        typeof command.input.metadata?.conversationId === 'string'
+          ? command.input.metadata.conversationId
+          : undefined,
+        context.userId,
+      )
+    )
+      throw new Error(`Session not found: ${command.input.threadId}`);
     const refused = this.refusedDiscardedSuccessorStart(
       command.input,
       context.clientOrigin,
@@ -11722,6 +11873,11 @@ export class OrchestrationService {
        * as `byPerson` on the turn's `session.stop-settled`.
        */
       personStop?: true;
+      /**
+       * Set by the orchestration command route on a `deleteConversation` from
+       * somebody who acts as the Station's operator (`createOperatorStanding`).
+       */
+      asOperator?: true;
     },
     internal?: OrchestrationDispatchInternalOptions,
   ): Promise<
@@ -11733,9 +11889,20 @@ export class OrchestrationService {
       | SteerInputInspectionResult
       | InterruptTurnResult
       | SetApprovalModeResult
+      | DeleteConversationResult
       | undefined
     >
   > {
+    const neverWas =
+      command.type !== 'deleteConversation' &&
+      this.isDeletedForOthers(
+        this.commandThreadId(command),
+        command.type === 'startSession' &&
+          typeof command.input.metadata?.conversationId === 'string'
+          ? command.input.metadata.conversationId
+          : undefined,
+        context?.userId,
+      );
     if (command.type !== 'stopSession' && command.type !== 'interruptTurn') {
       const threadId =
         'input' in command &&
@@ -11755,6 +11922,17 @@ export class OrchestrationService {
         );
     }
     if (command.type === 'startSession') {
+      if (neverWas)
+        throw new OrchestrationCommandDispatchError(
+          `Session not found: ${command.input.threadId}`,
+          {
+            commandId: crypto.randomUUID(),
+            threadId: command.input.threadId,
+            commandType: command.type,
+            status: 'rejected',
+            createdAt: new Date().toISOString(),
+          },
+        );
       const outcome =
         this.refusedDiscardedSuccessorStart(
           command.input,
@@ -11839,11 +12017,14 @@ export class OrchestrationService {
     }
     if (
       context?.userId !== undefined &&
-      !this.sessionAuthz.canReadSessionForCommand(
-        commandThreadId,
-        context.userId,
-        context.tenantExecutionContext,
-      ) &&
+      !(command.type === 'deleteConversation'
+        ? this.findsToDelete(commandThreadId, context, receipt)
+        : !neverWas &&
+          this.sessionAuthz.canReadSessionForCommand(
+            commandThreadId,
+            context.userId,
+            context.tenantExecutionContext,
+          )) &&
       !this.stopsOwnPendingStart(command, context)
     ) {
       const rejectedReceipt = { ...receipt, status: 'rejected' as const };
@@ -11903,6 +12084,8 @@ export class OrchestrationService {
 
     if (
       command.type !== 'adoptSession' &&
+      // Deleting a copied chat removes Station's copy and nothing else.
+      command.type !== 'deleteConversation' &&
       this.isReadOnlyAttachedSession(this.commandThreadId(command))
     ) {
       attachedSessionMutationRejected.add(1, {
@@ -15007,6 +15190,34 @@ export class OrchestrationService {
           this.persistReceipt(receipt);
           return { receipt, result: undefined };
         }
+        case 'deleteConversation': {
+          const outcome = await this.deleteConversation(
+            command.threadId,
+            context ?? {},
+          ).catch((error: unknown) => {
+            // Only a chat that stays throws, so its reason has to be usable.
+            throw this.options.eventStore?.archiveProblem(error)
+              ? this.unreadableForDeletion(command.threadId, error)
+              : error;
+          });
+          // After the delete, like a discard's: the record of who asked.
+          this.persistReceipt(receipt);
+          const left =
+            outcome === 'finishing' &&
+            this.conversationDeletion?.whyUnfinished(
+              this.options.eventStore?.conversationDeletions.conversationOf(
+                command.threadId,
+              ) ?? command.threadId,
+            );
+          return {
+            receipt,
+            result: {
+              threadId: command.threadId,
+              outcome,
+              ...(left ? { left } : {}),
+            },
+          };
+        }
         case 'discardDraft': {
           await this.discardDraftSession(command.threadId, context ?? {});
           // Persisted AFTER the delete on purpose: `deleteThread` removes
@@ -15039,6 +15250,7 @@ export class OrchestrationService {
           error instanceof DraftDiscardNotAuthorizedError ||
           error instanceof DraftDiscardedError ||
           error instanceof DraftDiscardBusyError ||
+          error instanceof ConversationDeletionRefusedError ||
           retryableAdapterRefusalCode(error) !== undefined ||
           error instanceof RequestEventGuardError ||
           // #484 continuation: a portable refusal is a refusal to act, not
@@ -15065,6 +15277,8 @@ export class OrchestrationService {
         // that no longer exists — not evidence about the session under this
         // id, which a Draft/first-send fold must not count.
         error instanceof DraftDiscardNotAuthorizedError ||
+          (error instanceof ConversationDeletionRefusedError &&
+            error.code === 'chat_not_yours') ||
           error instanceof DraftDiscardedError
           ? 'authorization'
           : 'execution',
@@ -15099,6 +15313,7 @@ export class OrchestrationService {
           error instanceof DraftDiscardRefusedError ||
           error instanceof DraftDiscardedError ||
           error instanceof DraftDiscardBusyError ||
+          error instanceof ConversationDeletionRefusedError ||
           error instanceof RequestEventGuardError ||
           error instanceof ContinuationWorkspaceError ||
           error instanceof ReceiverExecutionRefusal ||
@@ -15393,9 +15608,93 @@ export class OrchestrationService {
   ): Promise<void> {
     const eventStore = this.options.eventStore;
     if (!eventStore) throw new DraftDiscardRefusedError(threadId);
-    const members = eventStore.conversationSessionIds(threadId);
     const conversationId =
       eventStore.conversationForSession(threadId)?.conversationId ?? threadId;
+    await this.retireSessions({
+      threadId,
+      mayRetire: (member) =>
+        caller.userId === undefined ||
+        this.sessionAuthz.canReadSessionForCommand(
+          member,
+          caller.userId,
+          caller.tenantExecutionContext,
+        ),
+      sessions: () => eventStore.conversationSessionIds(threadId),
+      refused: () => new DraftDiscardRefusedError(threadId),
+      busy: () => new DraftDiscardBusyError(),
+      notAuthorized: () => new DraftDiscardNotAuthorizedError(threadId),
+      admit: (detail) => {
+        // A fork source is excluded outright: the fork's
+        // `conversation.forked` fact lives on the SOURCE thread, and deleting
+        // it would erase the target's evidence of copied history. (Forking
+        // needs a message, so a Draft cannot be one today; this keeps it so.)
+        if (
+          detail.session.draft !== true ||
+          eventStore.firstEventByMethod(
+            detail.session.threadId,
+            'conversation.forked',
+          )
+        )
+          throw new DraftDiscardRefusedError(threadId);
+      },
+      stopFailed: (error) => {
+        throw error;
+      },
+      remove: (members) => {
+        for (const member of members) {
+          eventStore.deleteThread(member);
+          this.forgetDeletedThread(member);
+        }
+        eventStore.deleteConversationLineageRows(members);
+        this.rememberDiscardedConversation(conversationId);
+      },
+    });
+  }
+
+  private forgetDeletedThread(threadId: string): void {
+    this.forgetThreadState(threadId, {
+      policyThreads: true,
+      flowBoundThreads: true,
+      ownerCache: true,
+      turnProgress: true,
+    });
+  }
+
+  /**
+   * Takes a set of Sessions out of the store while nothing can happen to
+   * them: every lock held, everything asked again, their engines stopped, late
+   * events dropped, and no await between the last check and `remove`.
+   */
+  private async retireSessions(plan: {
+    threadId: string;
+    /** Whether the caller may take this Session out. */
+    mayRetire: (sessionId: string) => boolean;
+    /** Read again at each check; a set that changed is refused. */
+    sessions: () => string[];
+    refused: () => Error;
+    busy: () => Error;
+    notAuthorized: () => Error;
+    /** Each Session that ever started, under the locks. Throws to keep it. */
+    admit: (
+      detail: NonNullable<
+        Awaited<ReturnType<OrchestrationService['readSession']>>
+      >,
+    ) => void;
+    /**
+     * The same from its row alone, for one that is archived or has no row.
+     * Reading it whole would first bring all of it back from the archive.
+     */
+    admitRow?: (session: DeletionSubject) => void;
+    /** Under the locks, after every `admit` and before any engine is stopped. */
+    admitAll?: () => Promise<void>;
+    /** An engine that did not confirm its stop. Throws to keep the Sessions. */
+    stopFailed: (error: unknown) => void;
+    remove: (sessionIds: string[]) => void;
+  }): Promise<void> {
+    const { threadId } = plan;
+    const eventStore = this.options.eventStore;
+    if (!eventStore) throw plan.refused();
+    const members = plan.sessions();
     // Delta HIGH: a start underway is not "never started" — a fresh start
     // has no row, read model or events until it resolves. Such a
     // conversation is refused outright (`draft_busy`), never exempted.
@@ -15405,7 +15704,7 @@ export class OrchestrationService {
       // engine start is counted only once it reaches `runEngineSessionStart`.
       this.materializingSessions.has(member);
     const assertNoStartUnderway = () => {
-      if (members.some(startUnderway)) throw new DraftDiscardBusyError();
+      if (members.some(startUnderway)) throw plan.busy();
     };
     const neverStarted = (member: string) =>
       member !== threadId &&
@@ -15418,50 +15717,36 @@ export class OrchestrationService {
     // the locks and right before the delete: a member that finished starting
     // meanwhile (another owner's, say) joins the checked set.
     const assertCallerMayDeleteStarted = () => {
-      if (
-        caller.userId !== undefined &&
-        !started().every((member) =>
-          this.sessionAuthz.canReadSessionForCommand(
-            member,
-            caller.userId,
-            caller.tenantExecutionContext,
-          ),
-        )
-      )
-        throw new DraftDiscardNotAuthorizedError(threadId);
+      if (!started().every((member) => plan.mayRetire(member)))
+        throw plan.notAuthorized();
     };
     assertNoStartUnderway();
     assertCallerMayDeleteStarted();
-    const sameMembers = () =>
-      eventStore.conversationSessionIds(threadId).join('\n') ===
-      members.join('\n');
-    const discard = async () => {
-      if (!sameMembers()) throw new DraftDiscardRefusedError(threadId);
+    const sameMembers = () => plan.sessions().join('\n') === members.join('\n');
+    const retire = async () => {
+      if (!sameMembers()) throw plan.refused();
       assertNoStartUnderway();
       assertCallerMayDeleteStarted();
       const checked = started().join('\n');
       const live: string[] = [];
       for (const member of started()) {
-        const detail = await this.readSession(
-          member,
-          INTERNAL_SESSION_READ_SCOPE,
-        );
-        if (!detail) throw new Error(`Session not found: ${member}`);
-        // A fork source is excluded outright: the fork's
-        // `conversation.forked` fact lives on the SOURCE thread, and deleting
-        // it would erase the target's evidence of copied history. (Forking
-        // needs a message, so a Draft cannot be one today; this keeps it so.)
-        if (
-          detail.session.draft !== true ||
-          eventStore.firstEventByMethod(member, 'conversation.forked')
-        )
-          throw new DraftDiscardRefusedError(threadId);
+        const subject = plan.admitRow && this.resting(eventStore, member);
+        if (subject) plan.admitRow?.(subject);
+        else {
+          const detail = await this.readSession(
+            member,
+            INTERNAL_SESSION_READ_SCOPE,
+          );
+          if (!detail) throw new Error(`Session not found: ${member}`);
+          plan.admit(detail);
+        }
         if (
           this.sessionAdapters.has(member) ||
           this.materializingSessions.has(member)
         )
           live.push(member);
       }
+      await plan.admitAll?.();
       for (const member of started()) {
         if (!eventStore.ownedStopTargets(member).length) continue;
         await this.requestOwnedCascade(member, 'stop');
@@ -15473,7 +15758,7 @@ export class OrchestrationService {
       for (const member of members) this.markDraftDiscarded(member);
       try {
         // Only a live or starting engine has anything to tear down. A
-        // dormant or closed Draft is deleted as it stands: the stop path's
+        // dormant or closed Session is deleted as it stands: the stop path's
         // resumable write would only be deleted again.
         for (const member of live) {
           const exited = this.awaitDiscardedEngineExit(member);
@@ -15485,6 +15770,8 @@ export class OrchestrationService {
             // session. Bounded: an engine that never reports its exit costs
             // the wait, no more.
             await exited.settled;
+          } catch (error) {
+            plan.stopFailed(error);
           } finally {
             exited.cancel();
           }
@@ -15494,56 +15781,731 @@ export class OrchestrationService {
         // the delete, naming a deleted predecessor. Re-checked with no await
         // between this and the deletes below, so nothing can interleave. A
         // refusal here leaves any engine stopped above stopped — resumable,
-        // and still listed as the Draft it is.
-        if (!sameMembers()) throw new DraftDiscardRefusedError(threadId);
+        // and still listed as what it is.
+        if (!sameMembers()) throw plan.refused();
         // Delta HIGH: nothing may have begun or finished starting across the
         // awaits; if a member did, the checked set is stale.
         assertNoStartUnderway();
-        if (started().join('\n') !== checked) throw new DraftDiscardBusyError();
+        if (started().join('\n') !== checked) throw plan.busy();
       } catch (error) {
         for (const member of members) this.discardedDraftThreads.delete(member);
         throw error;
       }
-      for (const member of members) {
-        eventStore.deleteThread(member);
-        this.forgetThreadState(member, {
-          policyThreads: true,
-          flowBoundThreads: true,
-          ownerCache: true,
-          turnProgress: true,
-        });
+      try {
+        plan.remove(members);
+      } catch (error) {
+        // Refused at the last moment: what stays must hear its events again.
+        for (const member of members)
+          if (
+            eventStore.readSessionByThread(member) &&
+            !eventStore.conversationDeletions.isDeleted(member)
+          )
+            this.discardedDraftThreads.delete(member);
+        throw error;
       }
-      eventStore.deleteConversationLineageRows(members);
-      this.rememberDiscardedConversation(conversationId);
     };
-    // Review LOW: a turn in flight is a turn, which ends a Draft by
-    // definition — a definitive refusal (`not_a_draft`, a rejected receipt),
-    // not the lifecycle lock's generic "has an active turn" failure.
+    // Review LOW: a turn in flight is a turn — a definitive refusal, not the
+    // lifecycle lock's generic "has an active turn" failure.
     const turnInFlight = () =>
       members.some((member) =>
         this.sessionExecutionCoordinator.hasActiveTurn(member),
       );
-    if (turnInFlight()) throw new DraftDiscardRefusedError(threadId);
-    const locked = members.reduceRight<() => Promise<void>>(
-      (inner, member) => () =>
-        this.sessionExecutionCoordinator.runLifecycleTransition(member, inner),
-      discard,
-    );
+    if (turnInFlight()) throw plan.refused();
+    // In one order for every caller, so two of them cannot deadlock.
+    const locked = [...members]
+      .sort()
+      .reduceRight<() => Promise<void>>(
+        (inner, member) => () =>
+          this.sessionExecutionCoordinator.runLifecycleTransition(
+            member,
+            inner,
+          ),
+        retire,
+      );
     try {
       await locked();
     } catch (error) {
-      const refusal =
-        error instanceof DraftDiscardRefusedError ||
-        error instanceof DraftDiscardNotAuthorizedError ||
-        error instanceof DraftDiscardBusyError;
-      // A lock refused because a member is starting is busy, not "not a
-      // Draft": the start's boundary claim reads as possible effect.
-      if (!refusal && members.some(startUnderway))
-        throw new DraftDiscardBusyError();
-      if (!refusal && turnInFlight())
-        throw new DraftDiscardRefusedError(threadId);
+      const refusal = [plan.refused(), plan.notAuthorized(), plan.busy()].some(
+        (known) => error instanceof (known.constructor as typeof Error),
+      );
+      // A lock refused because a member is starting is busy, not a refusal of
+      // its state: the start's boundary claim reads as possible effect.
+      if (!refusal && members.some(startUnderway)) throw plan.busy();
+      if (!refusal && turnInFlight()) throw plan.refused();
       throw error;
     }
+  }
+
+  private mayDeleteSession(
+    sessionId: string,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+  ): boolean {
+    return (
+      // Hosted, the same tenant; everywhere, a caller who still has access.
+      this.sessionAuthz.canReadSessionForCommand(
+        sessionId,
+        caller.userId,
+        caller.tenantExecutionContext,
+      ) &&
+      mayDeleteConversationOf(
+        this.sessionAuthz.sessionOwnerUserId(sessionId),
+        caller,
+        this.ownedByOperator,
+      )
+    );
+  }
+
+  private hasStoredRow(sessionId: string): boolean {
+    return (
+      this.sessionReadModel.has(sessionId) ||
+      this.options.eventStore?.readSessionByThread(sessionId) !== undefined
+    );
+  }
+
+  /** Whether this Session is the caller's to delete; nothing: it names nobody. */
+  private isTheirsToDelete(
+    sessionId: string,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+  ): boolean | undefined {
+    if (this.hasStoredRow(sessionId)) {
+      if (this.mayDeleteSession(sessionId, caller)) return true;
+      return this.sessionAuthz.sessionOwnerUserId(sessionId) === undefined
+        ? undefined
+        : false;
+    }
+    // Without a row the chat list may still know whose it is, or its events,
+    // which are read in the archive where they lie.
+    const owner =
+      this.options.eventStore?.listedOwnerOf(sessionId) ??
+      this.sessionAuthz.sessionOwnerUserId(sessionId);
+    return owner === undefined
+      ? undefined
+      : mayDeleteConversationOf(owner, caller, this.ownedByOperator);
+  }
+
+  /**
+   * One that recorded somebody else is theirs, and keeps the chat. A subagent's
+   * run, or a part without a row, that recorded nobody goes with the chat, but
+   * only when another part of the chat is known to be the caller's.
+   */
+  private mayDeleteWith(
+    sessionId: string,
+    own: ReadonlySet<string>,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+  ): boolean {
+    const theirs = this.isTheirsToDelete(sessionId, caller);
+    if (theirs !== undefined) return theirs;
+    if (own.has(sessionId) && this.hasStoredRow(sessionId)) return false;
+    return [...own].some((id) => this.isTheirsToDelete(id, caller) === true);
+  }
+
+  /** A chat's Sessions, its subagents' first: the order their rows go in. */
+  private conversationTree(threadId: string): string[] {
+    const store = this.options.eventStore;
+    if (!store) return [];
+    const own = store.conversationSessionIds(threadId);
+    return [
+      ...new Set([
+        ...own.flatMap((member) =>
+          store
+            .ownedDescendantsBottomUp(member)
+            .flatMap((child) => store.conversationSessionIds(child)),
+        ),
+        ...own,
+      ]),
+    ];
+  }
+
+  /** What a delete's note keeps of each Session. */
+  private async deletedSessions(
+    eventStore: EventStore,
+    members: readonly string[],
+  ): Promise<DeletedSession[]> {
+    // The store learns the engine's id for a chat only with its second message;
+    // until then the running engine is the one that knows it.
+    const live = new Map<string, unknown>();
+    for (const adapter of new Set(
+      members.flatMap((id) => this.sessionAdapters.get(id) ?? []),
+    ))
+      for (const session of await adapter.listSessions())
+        live.set(session.threadId, session.resumeCursor);
+    const read = members.map((sessionId) => ({
+      sessionId,
+      session: eventStore.readSessionByThread(sessionId),
+      conversationId:
+        eventStore.conversationForSession(sessionId)?.conversationId ??
+        sessionId,
+    }));
+    // Copied from another tool, or continued from such a copy. Every later
+    // Session of the chat goes on with what its first one took over.
+    const fromOutside = new Set(
+      read
+        .filter(
+          ({ session }) =>
+            session &&
+            (session.attachedSource !== undefined ||
+              session.continuationSourceThreadId !== undefined ||
+              (session.controlMode ?? 'station-owned') !== 'station-owned'),
+        )
+        .map(({ conversationId }) => conversationId),
+    );
+    const sessions = read.map(({ sessionId, session, conversationId }) => {
+      const nativeSessionId =
+        session &&
+        // A copied chat's cursor is Station's own place in the transcript.
+        (session.attachedSource?.externalSessionId ??
+          engineSessionId(
+            this.options.adapterRegistry.get(session.provider),
+            live.get(sessionId) ?? session.resumeCursor,
+          ));
+      return {
+        sessionId,
+        conversationId,
+        ...(session
+          ? { createdAt: session.createdAt, provider: session.provider }
+          : {}),
+        ...(session?.cwd ? { cwd: session.cwd } : {}),
+        ...(session?.provider === 'claude' && nativeSessionId
+          ? { sentMessageIds: eventStore.sentMessageIds(sessionId) }
+          : {}),
+        stationStarted:
+          session !== undefined && !fromOutside.has(conversationId),
+        ...(nativeSessionId ? { nativeSessionId } : {}),
+      };
+    });
+    // Station can have copied its own chat from the engine as one from outside,
+    // before it knew the engine's id for it. That copy is this chat too.
+    const copies = new Map<string, DeletedSession>();
+    for (const { provider, nativeSessionId, conversationId } of sessions)
+      if (provider && nativeSessionId)
+        for (const sessionId of eventStore.copiesOfEngineSession(
+          provider,
+          nativeSessionId,
+        ))
+          if (!members.includes(sessionId))
+            copies.set(sessionId, {
+              sessionId,
+              conversationId,
+              provider,
+              stationStarted: false,
+            });
+    return [...copies.values(), ...sessions];
+  }
+
+  /**
+   * A Session whose events lie in the archive, or that has no row any more:
+   * Station removes the empty row of a part that never got an engine. It works
+   * at nothing, so its row says all a deletion asks.
+   */
+  private resting(
+    eventStore: EventStore,
+    sessionId: string,
+  ): DeletionSubject | undefined {
+    if (this.sessionReadModel.has(sessionId)) return undefined;
+    const row = eventStore.readSessionByThread(sessionId);
+    if (row && !eventStore.isSessionArchived(sessionId)) return undefined;
+    return {
+      threadId: sessionId,
+      ...(row ? { provider: row.provider, controlMode: row.controlMode } : {}),
+    };
+  }
+
+  /** Why this Session keeps the chat: its own work, or a chat that needs it. */
+  private deletionRefusal(
+    eventStore: EventStore,
+    session: DeletionSubject,
+    own: ReadonlySet<string>,
+  ): ConversationDeletionRefusedError | undefined {
+    const { threadId } = session;
+    if (
+      this.adoptionLedger
+        ?.reservations()
+        .some(({ sourceThreadId }) => sourceThreadId === threadId)
+    )
+      return new ConversationDeletionRefusedError(
+        'chat_busy',
+        'This chat is being continued in Station right now. Try again in a moment.',
+      );
+    const work = this.childWork.read(threadId, session.provider);
+    // A copied chat works in its own tool, if at all. Station can't stop it
+    // there and need not: only the copy goes.
+    const copied = session.controlMode === 'read-only-attached';
+    if (
+      (session.hasActiveTurn && !copied) ||
+      this.sendTurnsInDispatch.has(threadId) ||
+      (work?.observability === 'reported' && work.running.length > 0) ||
+      this.sessionAdapters.get(threadId)?.hasOpenEngineWork?.(threadId) ||
+      (eventStore.ownedSessionActivities([threadId]).get(threadId)
+        ?.runningChildCount ?? 0) > 0
+    )
+      return own.has(threadId)
+        ? chatIsWorking()
+        : new ConversationDeletionRefusedError(
+            'chat_working',
+            `Its subagent “${session.displayTitle ?? 'Untitled'}” is still working. Stop it first, then delete the chat.`,
+          );
+    if (eventStore.hasNativeForkFrom(threadId))
+      return new ConversationDeletionRefusedError(
+        'chat_needed_by_split',
+        'A chat split from this one still needs it. Delete that chat first.',
+      );
+    return undefined;
+  }
+
+  /**
+   * What the question before a delete says. The same checks as the delete's,
+   * without a lock and without writing anything. Nothing: no such chat here.
+   */
+  async previewConversationDeletion(
+    threadId: string,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+  ): Promise<Omit<ConversationDeletionPreview, 'waitingMessages'> | undefined> {
+    this.initialize();
+    const eventStore = this.options.eventStore;
+    const ports = this.conversationDeletionPorts;
+    if (!eventStore || !ports || caller.userId === undefined) return undefined;
+    if (this.isDeletedFor(threadId, caller.userId))
+      throw new ConversationDeletedError();
+    const conversationId =
+      eventStore.conversationForSession(threadId)?.conversationId ?? threadId;
+    const nothing: Omit<ConversationDeletionPreview, 'waitingMessages'> = {
+      conversationId,
+      engineCopy: 'none',
+      subagentChats: 0,
+      automations: [],
+      closedTasks: [],
+      otherStations: [],
+    };
+    const kept = ({ code, message }: ConversationDeletionRefusedError) => ({
+      ...nothing,
+      refusal: { code, message },
+    });
+    let refused: ConversationDeletionRefusedError | undefined;
+    try {
+      if (!this.findsForDeletion(threadId, caller)) return undefined;
+    } catch (error) {
+      if (!(error instanceof ConversationDeletionRefusedError)) throw error;
+      refused = error;
+    }
+    if (refused) return kept(refused);
+    const own = new Set(eventStore.conversationSessionIds(threadId));
+    const members = this.conversationTree(threadId);
+    // Whoever only reads the chat learns nothing of what hangs on it.
+    if (
+      !members.every((sessionId) => this.mayDeleteWith(sessionId, own, caller))
+    )
+      return kept(chatIsNotTheirs());
+    try {
+      const sessions = await this.deletedSessions(eventStore, members);
+      const conversationIds = [
+        ...new Set(sessions.map((session) => session.conversationId)),
+      ];
+      const root = eventStore.readSessionByThread(conversationId);
+      const copiedFrom =
+        root?.controlMode === 'read-only-attached' ? root.provider : undefined;
+      const subjects = await Promise.all(
+        members.map(
+          async (member) =>
+            this.resting(eventStore, member) ??
+            (await this.readSession(member, INTERNAL_SESSION_READ_SCOPE))
+              ?.session,
+        ),
+      );
+      const refusal =
+        (await ports.refusal(conversationIds)) ??
+        subjects
+          .map(
+            (session) =>
+              session && this.deletionRefusal(eventStore, session, own),
+          )
+          .find((found) => found);
+      if (refusal) return kept(refusal);
+      const otherStations = await ports.workElsewhere(conversationIds);
+      const remote = remoteWorkRefusal(otherStations);
+      return {
+        ...nothing,
+        ...(remote ? kept(remote) : {}),
+        ...(await ports.touched(conversationIds, members)),
+        ...(await this.engineCopyAfterDeletion(sessions)),
+        ...(copiedFrom ? { copiedFrom } : {}),
+        ...(copiedFrom ? this.continuedChats(members, caller) : {}),
+        subagentChats: conversationIds.filter((id) => id !== conversationId)
+          .length,
+        otherStations,
+      };
+    } catch (error) {
+      return kept(this.unreadableForDeletion(threadId, error));
+    }
+  }
+
+  /** Chats this person sees that went on from a copied one. They stay. */
+  private continuedChats(
+    members: readonly string[],
+    caller: Parameters<OrchestrationService['findsForDeletion']>[1],
+  ): Pick<ConversationDeletionPreview, 'continuedChats'> {
+    const store = this.options.eventStore;
+    const names = (store?.continuedFrom(members) ?? [])
+      .filter((sessionId) =>
+        this.sessionAuthz.canReadSessionForCommand(
+          sessionId,
+          caller.userId,
+          caller.tenantExecutionContext,
+        ),
+      )
+      .map(
+        (sessionId) =>
+          store?.conversationTitle([
+            store.conversationForSession(sessionId)?.conversationId ??
+              sessionId,
+            sessionId,
+          ]) ?? UNTITLED_CHAT_TITLE,
+      );
+    return names.length ? { continuedChats: names } : {};
+  }
+
+  /** Why a chat stays when something could not be read. */
+  private unreadableForDeletion(
+    threadId: string,
+    error: unknown,
+  ): ConversationDeletionRefusedError {
+    if (error instanceof ConversationDeletionRefusedError) return error;
+    this.options.logger.warn('What depends on a chat could not be read', {
+      threadId,
+      error: errorMessage(error),
+    });
+    const eventStore = this.options.eventStore;
+    const problem = eventStore?.archiveProblem(error);
+    return eventStore && problem
+      ? archiveUnreadable(eventStore.archiveFileName, problem)
+      : dependentsUnreadable();
+  }
+
+  /**
+   * Whether the caller finds this chat at all. A chat in an archive that can't
+   * be read refuses, but only to those who could delete it.
+   */
+  private findsForDeletion(
+    threadId: string,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+  ): boolean {
+    try {
+      return this.sessionAuthz.canReadSessionForCommand(
+        threadId,
+        caller.userId,
+        caller.tenantExecutionContext,
+      );
+    } catch (error) {
+      const refusal = this.unreadableForDeletion(threadId, error);
+      const eventStore = this.options.eventStore;
+      const owner = eventStore?.listedOwnerOf(
+        eventStore.conversationForSession(threadId)?.conversationId ?? threadId,
+      );
+      if (
+        !this.options.requireTenantExecutionContext?.() &&
+        mayDeleteConversationOf(owner, caller, this.ownedByOperator)
+      )
+        throw refusal;
+      return false;
+    }
+  }
+
+  /** The same for the command. A deleted chat is asked for again. */
+  private findsToDelete(
+    threadId: string,
+    caller: Parameters<OrchestrationService['findsForDeletion']>[1],
+    receipt: OrchestrationCommandReceipt,
+  ): boolean {
+    if (this.options.eventStore?.conversationDeletions.isDeleted(threadId))
+      return this.isDeletedFor(threadId, caller.userId);
+    try {
+      return this.findsForDeletion(threadId, caller);
+    } catch (error) {
+      if (!(error instanceof ConversationDeletionRefusedError)) throw error;
+      const rejected = { ...receipt, status: 'rejected' as const };
+      this.persistReceipt(rejected, 'authorization');
+      throw new OrchestrationCommandDispatchError(
+        error.message,
+        rejected,
+        undefined,
+        'persisted',
+        false,
+        error.code,
+      );
+    }
+  }
+
+  private readonly ownedByOperator = (ownerId: string): boolean =>
+    this.options.personalConversationAccess?.ownedByOperator?.(ownerId) ===
+    true;
+
+  /**
+   * Whether this was a chat that is deleted, and this person may know it: whose
+   * it was, or the operator for the operator's own. To everybody else there
+   * never was one. Nobody named is Station itself.
+   */
+  isDeletedFor(threadId: string, userId: string | undefined): boolean {
+    const notes = this.options.eventStore?.conversationDeletions;
+    if (!notes?.isDeleted(threadId)) return false;
+    if (userId === undefined) return true;
+    const owner = notes.ownerOf(threadId);
+    return (
+      owner !== undefined &&
+      (owner === userId ||
+        (this.ownedByOperator(owner) &&
+          this.ownedByOperator(userId) &&
+          this.options.personalConversationAccess?.canRead(userId, owner) ===
+            true))
+    );
+  }
+
+  /** Promises that the engine's copy goes only when Station finds all of it. */
+  private async engineCopyAfterDeletion(
+    sessions: readonly DeletedSession[],
+  ): Promise<
+    Pick<ConversationDeletionPreview, 'engineCopy' | 'engineCopyStays'>
+  > {
+    const copies = sessions.filter(
+      ({ provider, nativeSessionId, createdAt }) =>
+        provider !== undefined &&
+        // One that never started has none, nor has Station's own copy.
+        createdAt !== undefined &&
+        provider !== 'station-agent' &&
+        // Without its engine nobody can tell whether it has a copy. Claude Code
+        // keeps one of every chat, also when Station lost its id.
+        (nativeSessionId ||
+          provider === 'claude' ||
+          !this.options.adapterRegistry.get(provider)),
+    );
+    if (copies.length === 0) return { engineCopy: 'none' };
+    const reasons = await Promise.all(
+      copies.map(async (session): Promise<EngineCopyStays | undefined> => {
+        const { provider, nativeSessionId, stationStarted, cwd } = session;
+        if (provider !== 'claude') return 'no-way';
+        if (!stationStarted) return 'began-outside';
+        const startedAt = chatStartedAt(session, sessions);
+        const adapter = this.options.adapterRegistry.get(provider);
+        if (!nativeSessionId || !startedAt || !adapter?.nativeSessionStays)
+          return 'unreadable';
+        try {
+          return await adapter.nativeSessionStays(nativeSessionId, {
+            startedAt,
+            cwd,
+            sentMessageIds: chatSentMessageIds(session, sessions),
+          });
+        } catch (error) {
+          this.options.logger.warn(
+            'An engine’s copy of a chat was not checked',
+            {
+              threadId: session.sessionId,
+              error: errorMessage(error),
+            },
+          );
+          return 'unreadable';
+        }
+      }),
+    );
+    const stays = [...new Set(reasons)].flatMap((reason) => reason ?? []);
+    if (stays.length === 0) return { engineCopy: 'deleted' };
+    return {
+      engineCopy: 'stays',
+      ...(stays.length === 1 ? { engineCopyStays: stays[0] } : {}),
+    };
+  }
+
+  /**
+   * Deletes a chat for good, with the runs of its own subagents. It throws
+   * only while nothing is removed; after that it says how far it is.
+   */
+  private async deleteConversation(
+    threadId: string,
+    caller: ConversationDeletionCaller & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+    mayReturn = false,
+  ): Promise<ConversationDeletionOutcome> {
+    const eventStore = this.options.eventStore;
+    const flow = this.conversationDeletion;
+    if (!eventStore || !flow)
+      throw new ConversationDeletionRefusedError(
+        'chat_unreadable',
+        'Station’s chat records are not available. Try again in a moment.',
+      );
+    const conversationOf = (sessionId: string) =>
+      eventStore.conversationForSession(sessionId)?.conversationId ?? sessionId;
+    const conversationId = conversationOf(threadId);
+    // After its rows are gone, only the note still knows a Session's chat.
+    const noted = eventStore.conversationDeletions.conversationOf(threadId);
+    const earlier = noted && (await flow.goOn(noted));
+    if (earlier) return earlier;
+    if (
+      !eventStore
+        .conversationSessionIds(threadId)
+        .some(
+          (id) =>
+            this.sessionReadModel.has(id) ||
+            this.startsUnderway.has(id) ||
+            eventStore.readSessionByThread(id) ||
+            (eventStore.countEventsByThreads([id]).get(id) ?? 0) > 0,
+        )
+    ) {
+      // Never "deleted" for a chat that is still there in another form.
+      if (await this.conversationDeletionPorts?.keptAsFile(conversationId))
+        throw new ConversationDeletionRefusedError(
+          'chat_kept_as_file',
+          'This older chat is kept as a file. Delete it from the chat list.',
+        );
+      return 'deleted';
+    }
+    const own = new Set(eventStore.conversationSessionIds(threadId));
+    const sessions = () => this.conversationTree(threadId);
+    const mayRetire = (sessionId: string) =>
+      this.mayDeleteWith(sessionId, own, caller);
+    const members = sessions();
+    // Before anything is written down or paused, and before a Task is named.
+    if (!members.every(mayRetire)) throw chatIsNotTheirs();
+    const admit = (session: DeletionSubject) => {
+      const refusal = this.deletionRefusal(eventStore, session, own);
+      if (refusal) throw refusal;
+    };
+    let engineMayRun = false;
+    return flow.delete({
+      conversationId,
+      ownerUserId: this.sessionAuthz.sessionOwnerUserId(conversationId),
+      sessions: await this.deletedSessions(eventStore, members),
+      mayReturn,
+      underLocks: ({ askAgain, remove }) =>
+        this.retireSessions({
+          threadId,
+          mayRetire,
+          sessions,
+          refused: chatIsWorking,
+          busy: () =>
+            new ConversationDeletionRefusedError(
+              'chat_busy',
+              'This chat changed on another device or tab. Try again in a moment.',
+            ),
+          notAuthorized: chatIsNotTheirs,
+          admit: ({ session }) => admit(session),
+          admitRow: admit,
+          admitAll: askAgain,
+          // Decided 2026-12-23: a chat whose engine cannot be confirmed as
+          // stopped is deleted. What it still writes is dropped, and the note
+          // keeps it from coming back.
+          stopFailed: (error) => {
+            engineMayRun = true;
+            this.options.logger.warn(
+              'A deleted chat’s engine did not confirm its stop',
+              { threadId, error: errorMessage(error) },
+            );
+          },
+          remove: (sessionIds) => {
+            // `deleteThread` refuses while a stop is still owed. Asked here,
+            // while nothing is removed: after the first row it is too late.
+            const owed = eventStore
+              .pendingCascadeStops()
+              .some(
+                (stop) =>
+                  sessionIds.includes(stop.childId) ||
+                  sessionIds.includes(stop.parentId),
+              );
+            if (owed)
+              throw new ConversationDeletionRefusedError(
+                'chat_working',
+                'Station is still stopping work of this chat. Try again in a moment.',
+              );
+            // From here on nobody can read it, so the open devices hear it now.
+            const gone = sessionIds.map((id) => ({
+              threadId: id,
+              canRead: this.readersNow(id),
+            }));
+            remove(engineMayRun);
+            for (const notice of gone)
+              this.options.eventBus.emit(
+                SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED,
+                notice,
+              );
+          },
+        }),
+    });
+  }
+
+  /** Which open streams may read this Session at this moment. */
+  private readersNow(threadId: string): (scope: SessionReadScope) => boolean {
+    const readers = new Set(
+      [...this.sessionDeletionReaders].filter((scope) =>
+        this.canUserReadSession(threadId, scope),
+      ),
+    );
+    return (scope) => readers.has(scope);
+  }
+
+  /**
+   * The engine's own copy, only of a chat Station itself started: one that
+   * came from outside, or continued one that did, is the person's own. The
+   * engine is asked for its age and its messages too, so an original stays even
+   * when Station's records say otherwise, and so does a chat a person went on
+   * with in Claude Code itself. Only Claude Code’s copy goes: Codex could delete
+   * one too (`thread/delete`), but nobody has decided that yet.
+   */
+  private async deleteEngineCopy(
+    session: DeletedSession,
+    startedAt: string | undefined,
+    sentMessageIds: readonly string[],
+  ): Promise<EngineCopyOutcome> {
+    if (
+      session.provider !== 'claude' ||
+      !session.nativeSessionId ||
+      !session.stationStarted ||
+      !startedAt
+    )
+      return 'none';
+    const adapter = this.options.adapterRegistry.get(session.provider);
+    // Not connected right now is not "gone": it is asked for again.
+    if (!adapter?.deleteNativeSession)
+      throw new Error('Claude Code is not available to delete its copy.');
+    const outcome = await adapter.deleteNativeSession(session.nativeSessionId, {
+      startedAt,
+      cwd: session.cwd,
+      sentMessageIds,
+    });
+    if (outcome !== 'not-ours') return outcome;
+    this.options.logger.warn(
+      'An engine’s conversation that is not only Station’s stays',
+      {
+        threadId: session.sessionId,
+      },
+    );
+    return 'none';
+  }
+
+  /**
+   * Whether this id is a deleted chat's. Every start, send and answer asks:
+   * a device that was offline may still have a message for it. Throws that it
+   * is deleted. `true`: it is, but this person gets the answer for a chat that
+   * was never there.
+   */
+  private isDeletedForOthers(
+    threadId: string,
+    conversationId: string | undefined,
+    userId: string | undefined,
+  ): boolean {
+    const notes = this.options.eventStore?.conversationDeletions;
+    const deleted = [threadId, conversationId ?? threadId].filter((id) =>
+      notes?.isDeleted(id),
+    );
+    if (deleted.some((id) => this.isDeletedFor(id, userId)))
+      throw new ConversationDeletedError();
+    return deleted.length > 0;
   }
 
   /**
@@ -17689,15 +18651,15 @@ export class OrchestrationService {
    * the first segment of each caller names the enclosing method, or, for
    * the `forgetThreadState` dep closures DECLARED at the ctor seam, the
    * collaborator they are handed to — CredentialProfileRecovery and
-   * CooperativeStop). `discardDraftSession`
-   * (#2312) clears everything: the thread is deleted, so no binding, cached
-   * owner or progress record of it may outlive the delete:
+   * CooperativeStop). `forgetDeletedThread` clears everything, for a
+   * discarded Draft (#2312) and a deleted chat: the thread is deleted, so no
+   * binding, cached owner or progress record of it may outlive the delete:
    * | caller | policyThreads | flowBoundThreads | ownerCache | turnProgress |
    * |---|---|---|---|---|
    * | CredentialProfileRecovery.quarantineSession | yes | yes | — | — |
    * | CooperativeStop.forgetLiveUserSession | yes | — | — | yes |
    * | dispatchWithReceipt.releaseUnknownOwnedWork | yes | yes | yes | yes |
-   * | discardDraftSession | yes | yes | yes | yes |
+   * | forgetDeletedThread | yes | yes | yes | yes |
    * | finalizeStoppedAdapterSessions | yes | yes | — | — |
    * | clearAbandonedAdoptionMemory | — | — | yes | — |
    * | recoverSessions.quarantineSession | yes | — | yes | — |
@@ -20519,7 +21481,11 @@ export class OrchestrationService {
       (message, meta) => this.options.logger.warn(message, meta),
     );
     let declined = false;
-    if (this.discardedDraftThreads.has(event.threadId)) {
+    if (
+      this.discardedDraftThreads.has(event.threadId) ||
+      // An engine that did not confirm its stop may still write after a restart.
+      this.options.eventStore?.conversationDeletions.isDeleted(event.threadId)
+    ) {
       if (event.method === 'session.exited')
         this.discardedEngineExitWaiters.get(event.threadId)?.();
       declined = true;

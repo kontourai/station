@@ -5,6 +5,16 @@
       "missing": 6677,
       "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
     },
+    "conversation-delete": {
+      "route": "POST /api/orchestration/commands",
+      "exempt": "person-only",
+      "reason": "Deleting a chat cannot be undone, so a person asks for it in the app after a question that names what goes and what stays; the route refuses the CLI, a tool and another Station."
+    },
+    "copied-chats-delete": {
+      "route": "DELETE /api/orchestration/copied-chats",
+      "exempt": "person-only",
+      "reason": "Deleting the chats Station copied from other tools cannot be undone, so the operator asks for it in the app after a question; the route refuses the CLI, a tool and another Station."
+    },
     "engine-install-terminal": {
       "route": "POST /acp/registry/:id/install-terminal",
       "exempt": "person-only",

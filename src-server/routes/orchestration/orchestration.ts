@@ -76,6 +76,7 @@ import type {
 } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_HANDOFF_REFUSAL_CODES,
+  type ConversationDeletionPreview,
   type ConversationInboxQueuedReceipt,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
@@ -244,7 +245,12 @@ import {
   AttachmentStageError,
   type AttachmentTurnBinding,
 } from '../../services/orchestration/attachment-staging-service.js';
+import {
+  ConversationDeletedError,
+  ConversationDeletionRefusedError,
+} from '../../services/orchestration/conversation-deletion.js';
 import { ConversationContextBoundaryNotFoundError } from '../../services/orchestration/conversation-lineage.js';
+import { CopyingIsOnError } from '../../services/orchestration/copied-chats-deletion.js';
 import {
   DelegationAttemptCapacityError,
   DelegationAttemptClaimStore,
@@ -819,6 +825,12 @@ const discardDraftCommandSchema = z.object({
   threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
 });
 
+// The server decides whether the chat may go; the body names only the chat.
+const deleteConversationCommandSchema = z.object({
+  type: z.literal('deleteConversation'),
+  threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
+});
+
 const releaseUnknownOwnedWorkSchema = z.object({
   type: z.literal('releaseUnknownOwnedWork'),
   threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
@@ -854,6 +866,7 @@ export const orchestrationCommandSchema = z.discriminatedUnion('type', [
   stopSessionCommandSchema,
   setApprovalModeCommandSchema,
   discardDraftCommandSchema,
+  deleteConversationCommandSchema,
   releaseUnknownOwnedWorkSchema,
 ]);
 
@@ -2773,6 +2786,23 @@ export function createOrchestrationRoutes(
     /** Revalidates protected point-read publication at its response boundary. */
     isRequestPrincipalCurrent?: (request: Request) => boolean;
     mayRespondToInputRequest?: (request: Request) => boolean;
+    /** The Station owner's standing now (`createOperatorStanding`). */
+    actsAsOperator?: (request: Request) => boolean;
+    /** Whether this id was a chat that is deleted, and this person may know. */
+    isConversationDeleted?: (conversationId: string, userId: string) => boolean;
+    /** What a chat left in memory, for the question before it is deleted. */
+    memoriesFromConversation?: (
+      c: Context,
+      conversationId: string,
+    ) => Promise<
+      Pick<ConversationDeletionPreview, 'memories' | 'projectNotes'>
+    >;
+    /** Whether older data of this Station still lies in kept copies. */
+    olderDataCopies?: (
+      request: Request,
+    ) => Promise<
+      NonNullable<ConversationDeletionPreview['olderDataCopies']> | false
+    >;
     /**
      * Clears the sending person's own settled record for `conversationId`
      * (Open and Settled inbox). Called only for a send or steer the route
@@ -3626,6 +3656,24 @@ export function createOrchestrationRoutes(
             error: 'A client turn key is required.',
           },
           400,
+        );
+      // Before any lookup of the chat, which would only not find it: a device
+      // that was offline must drop the message for good, not try it again.
+      if (
+        body.conversationId &&
+        deps.isConversationDeleted?.(
+          body.conversationId,
+          resolveDispatchActor(deps, c).userId,
+        )
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This chat was deleted.',
+            code: 'chat_deleted',
+            retryable: false,
+          },
+          410,
         );
       const workspace = body.target.workspace;
       if (startWorkspaceMode) {
@@ -4878,6 +4926,105 @@ export function createOrchestrationRoutes(
    * same list. A conversation the caller may not read answers 404, like one
    * that does not exist.
    */
+  // The chats Station copied from other tools for one Project (`?project=`), or
+  // from folders in no Project: GET says how many, DELETE begins to delete.
+  const copiedChats =
+    (act: 'copiedChats' | 'deleteCopiedChats') => async (c: Context) => {
+      const project = c.req.query('project');
+      if (
+        project !== undefined &&
+        !(project.length > 0 && project.length <= 256)
+      )
+        return c.json({ success: false, error: 'No such Project' }, 400);
+      // Copied chats are the operator's, and only a person deletes chats.
+      if (
+        !personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)) ||
+        deps.actsAsOperator?.(c.req.raw) !== true
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              'Only this Station’s operator can delete copied chats, in the Station app.',
+            code: 'person_only',
+          },
+          403,
+        );
+      try {
+        return c.json({
+          success: true,
+          data: await orchestrationService[act](project),
+        });
+      } catch (error) {
+        if (
+          error instanceof CopyingIsOnError ||
+          error instanceof ConversationDeletionRefusedError
+        )
+          return c.json(
+            { success: false, error: error.message, code: error.code },
+            409,
+          );
+        throw error;
+      }
+    };
+  app.get('/copied-chats', copiedChats('copiedChats'));
+  app.delete('/copied-chats', copiedChats('deleteCopiedChats'));
+
+  // What the question before a delete says. It writes nothing.
+  app.get('/conversations/:conversationId/deletion', async (c) => {
+    const conversationId = param(c, 'conversationId');
+    if (!personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)))
+      return c.json(
+        {
+          success: false,
+          error: 'Only a person can delete a chat, in the Station app.',
+          code: 'person_only',
+        },
+        403,
+      );
+    try {
+      const { userId } = resolveDispatchActor(deps, c);
+      const preview =
+        conversationId.length <= ATTENTION_REQUEST_ID_MAX_CHARS
+          ? await orchestrationService.previewConversationDeletion(
+              conversationId,
+              {
+                userId,
+                asOperator: deps.actsAsOperator?.(c.req.raw) === true,
+                tenantExecutionContext: tenantExecutionContextForRequest(
+                  c.req.raw,
+                ),
+              },
+            )
+          : undefined;
+      if (!preview)
+        return c.json({ success: false, error: 'Chat not found' }, 404);
+      const olderDataCopies =
+        !preview.refusal && (await deps.olderDataCopies?.(c.req.raw));
+      const data: ConversationDeletionPreview = {
+        ...preview,
+        ...(olderDataCopies ? { olderDataCopies } : {}),
+        ...(preview.refusal
+          ? {}
+          : await deps.memoriesFromConversation?.(c, preview.conversationId)),
+        waitingMessages: preview.refusal
+          ? 0
+          : (deps.threadInbox
+              ?.list(preview.conversationId, userId)
+              .filter(
+                ({ kind, state }) => kind === 'follow-up' && state === 'queued',
+              ).length ?? 0),
+      };
+      return c.json({ success: true, data });
+    } catch (error) {
+      if (!(error instanceof ConversationDeletedError)) throw error;
+      return c.json(
+        { success: false, error: error.message, code: error.code },
+        410,
+      );
+    }
+  });
+
   app.get('/conversations/:conversationId/inbox', async (c) => {
     const conversationId = param(c, 'conversationId');
     if (!deps.threadInbox)
@@ -9705,6 +9852,21 @@ export function createOrchestrationRoutes(
         wireCommand.type === 'steerTurnOnce'
           ? { ...wireCommand, type: 'steerTurn' as const }
           : wireCommand;
+      // Deleting cannot be undone, so it is offered to a person in one of
+      // Station's apps, and refused to the CLI, an agent's Station tool and
+      // another Station (`personTypedRequest` says what that can tell).
+      if (
+        command.type === 'deleteConversation' &&
+        !personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Only a person can delete a chat, in the Station app.',
+            code: 'person_only',
+          },
+          403,
+        );
       // #2436: full access needs the operator in person or a granted device.
       // #2377 slice C1: a Default that would run the engine at `never`
       // unconfined needs the grant too.
@@ -9930,6 +10092,10 @@ export function createOrchestrationRoutes(
             )
               ? { personStop: true as const }
               : {}),
+            ...(command.type === 'deleteConversation' &&
+            deps.actsAsOperator?.(c.req.raw)
+              ? { asOperator: true as const }
+              : {}),
             ...(command.type === 'respondToRequest' &&
             command.expectedRequestEventId !== undefined
               ? {
@@ -10089,6 +10255,9 @@ export function createOrchestrationRoutes(
                   failurePhase: error.failurePhase,
                 }
               : {}),
+            ...(error instanceof ConversationDeletedError
+              ? { code: error.code, retryable: false }
+              : {}),
             ...(error instanceof OrchestrationCommandDispatchError
               ? {
                   receipt: error.receipt,
@@ -10112,19 +10281,24 @@ export function createOrchestrationRoutes(
                 }
               : {}),
           },
-          error instanceof OrchestrationCommandDispatchError &&
-            error.code === MANAGED_POLICY_ENGINE_REFUSED_CODE
-            ? 403
-            : error instanceof AdoptionContinuationInProgressError ||
-                error instanceof AdoptionSourceActiveError ||
-                indeterminate ||
-                (error instanceof OrchestrationCommandDispatchError &&
-                  (error.code === 'client_turn_input_conflict' ||
-                    error.code === 'request_event_changed' ||
-                    error.code === 'request_verification_unavailable' ||
-                    error.code === 'request_content_not_loaded'))
-              ? 409
-              : 400,
+          error instanceof ConversationDeletedError
+            ? 410
+            : error instanceof OrchestrationCommandDispatchError &&
+                error.code === MANAGED_POLICY_ENGINE_REFUSED_CODE
+              ? 403
+              : error instanceof AdoptionContinuationInProgressError ||
+                  error instanceof AdoptionSourceActiveError ||
+                  indeterminate ||
+                  (error instanceof OrchestrationCommandDispatchError &&
+                    (error.code === 'client_turn_input_conflict' ||
+                      // A chat that stays, with what to do about it.
+                      (command.type === 'deleteConversation' &&
+                        error.code !== undefined) ||
+                      error.code === 'request_event_changed' ||
+                      error.code === 'request_verification_unavailable' ||
+                      error.code === 'request_content_not_loaded'))
+                ? 409
+                : 400,
         );
       }
     },

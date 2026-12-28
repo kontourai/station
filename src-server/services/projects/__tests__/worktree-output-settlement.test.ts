@@ -35,7 +35,10 @@ import { createWorktreeOutputSettlementRoutes } from '../../../routes/orchestrat
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import type { WorktreeOutputSettlementStore } from '../../orchestration/worktree-output-settlement-store.js';
-import { WorktreeOutputSettlementService } from '../worktree-output-settlement-service.js';
+import {
+  separateCopiesOf,
+  WorktreeOutputSettlementService,
+} from '../worktree-output-settlement-service.js';
 import {
   defaultTaskWorktreePath,
   SpawnGitCommandRunner,
@@ -3811,4 +3814,40 @@ describe('discard while leaving an unrelated folder (#6049)', () => {
     expect(service.read('session-a')?.state).toBe('settled');
     expect(existsSync(a.metadata.path)).toBe(true);
   });
+});
+
+test('a chat’s separate copies are named with their uncommitted changes, and only those still there', async () => {
+  const { repo, service } = fixture();
+  const changed = await sessionWorktree(repo, 'session-a');
+  const committed = await sessionWorktree(repo, 'session-b');
+  const removed = await sessionWorktree(repo, 'session-c');
+  const ofTask = await sessionWorktree(repo, 'session-d');
+  writeFileSync(join(changed.metadata.path, 'draft.txt'), 'not committed\n');
+  rmSync(removed.metadata.path, { recursive: true });
+  const worktrees: Record<string, unknown> = {
+    'session-a': changed.metadata,
+    'session-b': committed.metadata,
+    'session-c': removed.metadata,
+    'session-d': { ...ofTask.metadata, owner: { kind: 'task', id: 'task-a' } },
+  };
+  const copies = (settlements?: typeof service) =>
+    separateCopiesOf([...Object.keys(worktrees), 'session-without'], {
+      startEvents: async (sessionId) => [
+        {
+          method: 'session.started',
+          sessionId,
+          metadata: { worktree: worktrees[sessionId] },
+        },
+      ],
+      ...(settlements ? { settlements } : {}),
+    });
+  expect(await copies(service)).toEqual([
+    { path: changed.metadata.path, uncommittedChanges: true },
+    { path: committed.metadata.path, uncommittedChanges: false },
+  ]);
+  // Whether there are changes is not known, which is not "none".
+  expect(await copies()).toEqual([
+    { path: changed.metadata.path },
+    { path: committed.metadata.path },
+  ]);
 });

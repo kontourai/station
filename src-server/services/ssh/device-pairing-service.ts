@@ -2546,6 +2546,24 @@ export class DevicePairingService {
     return this.isPersonalConversationMember(ownerId, true);
   }
 
+  /**
+   * Whether what `ownerId` started is the operator's: their own, or a device's
+   * that is tied to no person. A device whose pairing names somebody holds
+   * that person's chats, revoked or not.
+   */
+  isOperatorsConversationOwner(ownerId: string): boolean {
+    if (ownerId === LOCAL_OPERATOR_PRINCIPAL_ID) return true;
+    const device = this.#registry.devices.find(
+      (item) => item.kind === 'device' && devicePrincipal(item).id === ownerId,
+    );
+    return (
+      device !== undefined &&
+      device.pendingEnrollmentId === undefined &&
+      !device.principalBinding &&
+      !requesterPrincipal(device)
+    );
+  }
+
   personalConversationOwnerIds(
     requesterId: string,
   ): readonly string[] | undefined {
