@@ -599,20 +599,12 @@ export async function startConnectionChat(
       .getByRole('dialog', { name: 'Where this work runs' })
       .getByRole('button', { name: /Receiver/ })
       .click();
-    const picker = modelPicker(page);
-    if (!(await picker.isVisible()))
-      await (
-        await runSetupControl(form, (panel) =>
-          panel.getByRole('button', {
-            name: `Agent & model: Connection qualification, ${CONNECTION_MODEL}`,
-            exact: true,
-          }),
-        )
-      ).click();
-    await picker
-      .getByRole('button', { name: new RegExp('^' + CONNECTION_MODEL) })
-      .click();
-    await closeRunSetup(page);
+    // Receiver offers one model. Wait for its selection before choosing the
+    // Project, without opening or dismissing a model list.
+    await expect(form.getByTestId('run-setup-trigger')).toHaveAccessibleName(
+      new RegExp(CONNECTION_MODEL),
+    );
+    await expect(modelPicker(page)).toBeHidden();
     await form.getByRole('button', { name: /^Project:/ }).click();
     await page
       .getByRole('dialog', { name: 'Choose project', exact: true })

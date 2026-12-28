@@ -1828,6 +1828,11 @@ export function NewChatModal({
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel = draftModel && startModelLabel(draftModel);
+  const needsLocalSetup = Boolean(
+    draftAgent &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
+      !agentRunnability(draftAgent).runnable,
+  );
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
@@ -1850,9 +1855,8 @@ export function NewChatModal({
           environmentId: draftAgent
             ? start.modelChoiceFor(draftAgent)?.environmentId
             : undefined,
-          needsSetup: draftAgent
-            ? !agentRunnability(draftAgent).runnable
-            : false,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
           modelNote: draftAgent
             ? newChatProjectModelNote({
                 projectChatDefaults: selectionModel.projectChatDefaults,
@@ -2669,7 +2673,7 @@ export function NewChatModal({
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
             ) : needsChoice || homeAsks ? null : !draftAgent ||
-              !agentRunnability(draftAgent).runnable ? (
+              needsLocalSetup ? (
               <React.Suspense
                 fallback={
                   <SkeletonList count={1} label="Loading setup options" />

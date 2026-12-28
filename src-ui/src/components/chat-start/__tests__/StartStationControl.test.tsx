@@ -532,18 +532,14 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(retries.peers).toHaveBeenCalledOnce();
   });
 
-  test('choosing another Station sets it for this start and continues to its engine and model', () => {
-    const { agent, start, setMenu, trigger } = renderMenus();
+  test('choosing another Station closes the menu without opening the model list', () => {
+    const { agent, start, setMenu } = renderMenus();
     fireEvent.click(screen.getByRole('button', { name: /brian-media/ }));
     expect(start.setExecutionEnvironment).toHaveBeenCalledWith(
       agent,
       'env-brian-media',
     );
-    expect(setMenu).toHaveBeenCalledWith({
-      kind: 'model',
-      trigger,
-      agentSlug: 'reviewer',
-    });
+    expect(setMenu).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   test('re-choosing where it already runs changes nothing and closes', () => {

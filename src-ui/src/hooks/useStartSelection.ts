@@ -256,6 +256,17 @@ export function useStartSelection(selection: SelectionModel, context: string) {
     modelFor,
     modelChoiceFor,
     chooseModel,
+    // Home and the dock may receive the same catalog. Only fill the choice
+    // while the draft still needs a model on that Station.
+    chooseOnlyModel(target: AgentData, model: SelectableModel) {
+      const current = modelChoiceFor(target);
+      if (
+        current &&
+        current.environmentId === model.environmentId &&
+        !current.executionAgentId
+      )
+        chooseModel(target, model);
+    },
     seedModelChoice,
     resetModel,
     setRuntimeOption,
