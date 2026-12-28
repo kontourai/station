@@ -13,7 +13,15 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { schedulerJobDialogStore } from '../../../../contexts/scheduler-job-dialog-store';
 import { readCardSizes, writeCardSizes } from '../../home-card-sizes';
 import { guessedRows, useHomeRooms } from '../../useHomeRooms';
@@ -104,6 +112,7 @@ vi.mock('../../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Studio',
 }));
 
+import { loadMenus } from '../../../../components/menu-loader';
 import { unsentHere } from '../../../../components/notifications/unsent-here';
 import { deviceSettingsStore } from '../../../../lib/device-settings-store';
 import { HomeBoardFrame } from '../../HomeBoardFrame';
@@ -219,6 +228,11 @@ const noLanes = {
   wake: () => {},
 } as HomeBoardProps['lanes'];
 
+// A row's menu loads when it is first opened; here it is there already.
+beforeAll(async () => {
+  await loadMenus();
+});
+
 const continueWork = vi.fn();
 const onNewProject = vi.fn();
 function mount(
@@ -333,6 +347,7 @@ describe('Needs you', () => {
     const later = () => {
       const row = part('Needs you 1').getByText('Which region?');
       fireEvent.contextMenu(row.closest('button') as HTMLElement);
+      expect(screen.getByRole('menu')).toBeTruthy();
       return screen.queryByRole('menuitem', { name: /in 1 hour/i });
     };
     const view = mount({ needsYou: [chat], snooze });

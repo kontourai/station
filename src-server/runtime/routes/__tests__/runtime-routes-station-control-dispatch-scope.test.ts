@@ -1363,9 +1363,11 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       expect(cut!.length).toBeLessThanOrEqual(100);
       expect(cut).toContain('…');
       // Both ends of the path survive: where it is, and the folder itself.
-      expect(cut!.startsWith('Start work with Writer in the folder /')).toBe(
-        true,
-      );
+      expect(
+        cut!.startsWith(
+          `Start work with Writer in the folder ${deep.slice(0, 3)}`,
+        ),
+      ).toBe(true);
       expect(cut!.endsWith('the-folder?')).toBe(true);
     });
 
