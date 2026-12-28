@@ -248,7 +248,8 @@ export interface NeedsInputAttentionItem
   requestType?: AttentionRequestType;
   /**
    * The turn was cut off and nobody is asking anything. It leaves when the
-   * person continues or opens the conversation, or marks it done.
+   * person continues or writes in the conversation, or marks it done. Opening
+   * the conversation is not enough.
    */
   interrupted?: { conversationId: string };
 }

@@ -1590,29 +1590,116 @@ describe('AttentionProjectionService', () => {
         expect(items[0]).not.toHaveProperty('requestReference');
       });
 
-      test('leaves once the person opens the chat after it was cut off, not before', async () => {
+      test.each([
+        ['as an input', { requestType: 'input' as const }],
+        [
+          'as an approval with a form',
+          {
+            requestType: 'approval' as const,
+            payload: {
+              toolName: 'question',
+              inputRequest: {
+                schema: 'station.input-request/v1',
+                source: 'harness:opencode',
+                requester: 'OpenCode',
+                message: 'The agent has questions for you',
+                body: {
+                  kind: 'form',
+                  fields: [{ name: 'q', kind: 'string', required: true }],
+                },
+              },
+            },
+          },
+        ],
+      ])(
+        'says a waiting question ended, when it was asked %s',
+        async (_how, asked) => {
+          const { items, needsYouCount } = await makeService({
+            sessions: [cutOff()],
+            sessionEvents: {
+              'thread-cut-off': [
+                requestOpened({ title: 'Which gate?', ...asked }),
+                requestResolved({
+                  status: 'expired',
+                  createdAt: cutOffAt,
+                  response: { reason: 'turn-interrupted' },
+                }),
+              ],
+            },
+          }).list();
+          expect(needsYouCount).toBe(1);
+          expect(items[0]).toMatchObject({
+            title: 'Check the contact pages',
+            body: 'Interrupted when Station restarted, while it waited for your answer. Continue the chat to be asked again.',
+            interrupted: { conversationId: 'thread-cut-off' },
+          });
+        },
+      );
+
+      test('stays when the person only opens the chat', async () => {
         const acknowledgementStore = store();
         const service = makeService({
           sessions: [cutOff({ conversationId: 'chat-1' })],
           acknowledgementStore,
         });
-        acknowledgementStore.views.set('chat-1', '2026-12-23T11:59:59.000Z');
-        expect((await service.list()).needsYouCount).toBe(1);
-        acknowledgementStore.views.set('chat-1', cutOffAt);
-        expect((await service.list()).needsYouCount).toBe(0);
+        acknowledgementStore.views.set('chat-1', '2026-12-23T13:00:00.000Z');
+        const { items, needsYouCount } = await service.list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).not.toHaveProperty('acknowledgedAt');
       });
 
-      test('Mark done records the same view the open chat does', async () => {
+      test('leaves once it is marked done, until another restart cuts it off', async () => {
         const acknowledgementStore = store();
-        const service = makeService({
-          sessions: [cutOff({ conversationId: 'chat-1' })],
-          acknowledgementStore,
-        });
-        expect(await service.acknowledge('needs_input:thread-cut-off')).toBe(
+        const sessions = (overrides: Record<string, unknown> = {}) => [
+          cutOff({ conversationId: 'chat-1', ...overrides }),
+        ];
+        const now = (overrides?: Record<string, unknown>) =>
+          makeService({ sessions: sessions(overrides), acknowledgementStore });
+        expect(await now().acknowledge('needs_input:thread-cut-off')).toBe(
           true,
         );
-        expect(acknowledgementStore.views.get('chat-1')).toBe(cutOffAt);
-        expect((await service.list()).needsYouCount).toBe(0);
+        expect((await now().list()).needsYouCount).toBe(0);
+        // The chat's row changes for other reasons too; that is no new restart.
+        const touched = { updatedAt: '2026-12-23T12:30:00.000Z' };
+        expect((await now(touched).list()).needsYouCount).toBe(0);
+        const again = '2026-12-23T14:00:00.000Z';
+        expect(
+          (await now({ lifecycleChangedAt: again, updatedAt: again }).list())
+            .needsYouCount,
+        ).toBe(1);
+      });
+
+      test('leaves once the person continues or writes in the chat', async () => {
+        const { needsYouCount } = await makeService({
+          sessions: [
+            cutOff({
+              status: 'running',
+              lifecycleState: 'running',
+              transitionReason: 'turn_started',
+              transitionSource: 'user_action',
+            }),
+          ],
+        }).list();
+        expect(needsYouCount).toBe(0);
+      });
+
+      test('a second restart during Continue leaves one entry, the newer one', async () => {
+        const again = '2026-12-23T12:20:00.000Z';
+        const { items, needsYouCount } = await makeService({
+          sessions: [
+            cutOff({ conversationId: 'chat-1' }),
+            cutOff({
+              threadId: 'thread-continued',
+              conversationId: 'chat-1',
+              lifecycleChangedAt: again,
+              updatedAt: again,
+            }),
+          ],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items.map(({ id }) => id)).toEqual([
+          'needs_input:thread-continued',
+        ]);
       });
 
       test('is not listed once a newer session carries the chat on', async () => {

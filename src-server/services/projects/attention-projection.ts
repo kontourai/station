@@ -77,6 +77,7 @@ import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import {
   attentionGateScanDuration,
   attentionProjectionLoads,
@@ -877,9 +878,9 @@ export class AttentionProjectionService {
           now,
         )
       : undefined;
-    // Work that failed or was cut off is dealt with once the person opens the
-    // chat: the view the chat records is read here, on whichever device it
-    // was, and Mark done on cut-off work writes the same one.
+    // A failure is dealt with once the person opens the chat: the view the chat
+    // records is read here, on whichever device it was. Work that was cut off
+    // is not. Only its own Mark done counts, until a turn is cut off again.
     const viewedSessions = new Map(
       undecorated.flatMap((item) => {
         const session =
@@ -903,7 +904,12 @@ export class AttentionProjectionService {
     const decorated = undecorated.map((item) => {
       const session = viewedSessions.get(item.id);
       const view =
-        session && acknowledgements?.get(sessionConversationId(session));
+        session &&
+        acknowledgements?.get(
+          item.kind === 'needs_input'
+            ? item.id
+            : sessionConversationId(session),
+        );
       // When it failed or was cut off, not when the chat last changed.
       const since = session?.lifecycleChangedAt ?? item.updatedAt;
       const version =
@@ -2372,7 +2378,7 @@ function requestsEndedByInterruption(
     if (event.method === 'request.opened')
       kinds.set(
         event.requestId,
-        event.requestType === 'input' ? 'input' : 'approval',
+        isInputRequestEvent(event) ? 'input' : 'approval',
       );
     else if (
       event.method === 'request.resolved' &&
@@ -2608,6 +2614,27 @@ function foldSignInRefusals(
 }
 
 /**
+ * The entry each cut-off chat keeps. A restart in the middle of Continue cuts
+ * off the chat's next Session too; that is one chat to continue, not two.
+ */
+function newestCutOff(
+  items: readonly (AttentionItem | null)[],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): ReadonlyMap<string, string> {
+  const newest = new Map<string, { id: string; at: string }>();
+  for (const item of items) {
+    if (item?.kind !== 'needs_input' || !item.interrupted) continue;
+    const at =
+      sessionsById.get(item.source.threadId)?.lifecycleChangedAt ??
+      item.updatedAt;
+    const known = newest.get(item.interrupted.conversationId);
+    if (!known || at > known.at)
+      newest.set(item.interrupted.conversationId, { id: item.id, at });
+  }
+  return new Map([...newest].map(([chat, { id }]) => [chat, id]));
+}
+
+/**
  * Only a readable current Session can supersede a failure. If it recovered,
  * the old failure leaves attention. If it failed too, its row also represents
  * the earlier threads' stored notifications. Keep the current id and version
@@ -2619,8 +2646,11 @@ function foldSupersededFailures(
 ): AttentionItem[] {
   const earlier = new Map<string, string[]>();
   const visible: AttentionItem[] = [];
+  const cutOff = newestCutOff(items, sessionsById);
   for (const item of items) {
     if (!item) continue;
+    const chat = item.kind === 'needs_input' && item.interrupted;
+    if (chat && cutOff.get(chat.conversationId) !== item.id) continue;
     if (item.kind === 'session-failed') {
       const { threadId } = item.source;
       const current = sessionsById.get(threadId)?.currentSessionId;

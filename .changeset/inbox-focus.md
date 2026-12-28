@@ -5,7 +5,8 @@
 
 The Inbox is one page: what needs you, what is running, and what finished with
 its result. Every "Needs you" number now also counts chats and automations that
-failed, until you open, continue or finish them on any device. Failures from
+failed, until you open, continue or finish them on any device. A chat that a
+restart cut off stays until you continue it, write in it or mark it done. Failures from
 before the update do not count. Tasks that are blocked or up for review do not
 count: Home and the Project show them. A follow-up that is due appears there while the
 Work map preview is on.

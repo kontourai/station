@@ -1195,7 +1195,7 @@ describe('blocking forms from server summaries across work surfaces', () => {
   );
 });
 
-it('an interrupted chat the person has opened since keeps the word and leaves Needs you', () => {
+it('an interrupted chat stays under Needs you when it is opened, and rests once the bell lists it no more', () => {
   const session: OrchestrationSessionSummary = {
     ...FOLD_FIXTURES.interrupted.summary,
     threadId: 'cut-off',
@@ -1220,9 +1220,17 @@ it('an interrupted chat the person has opened since keeps the word and leaves Ne
     item!.id,
   );
   const at = Date.parse(session.lifecycleChangedAt!);
-  const status = (acknowledgedAt?: number) =>
-    workStatus({ ...item!, acknowledgedAt }, NOW, facts);
-  expect(status()).toMatchObject({ lane: 'needsYou', word: 'Interrupted' });
-  expect(status(at - 1)).toMatchObject({ lane: 'needsYou' });
-  expect(status(at)).toMatchObject({ lane: 'finished', word: 'Interrupted' });
+  const status = (openRequests?: number) =>
+    workStatus({ ...item!, acknowledgedAt: at + 1 }, NOW, {
+      ...facts,
+      ...(openRequests === undefined ? {} : { openRequests }),
+    });
+  const waits = { lane: 'needsYou', word: 'Interrupted' };
+  expect(status()).toMatchObject(waits);
+  expect(status(1)).toMatchObject(waits);
+  expect(status(0)).toMatchObject({
+    lane: 'finished',
+    tone: 'neutral',
+    word: 'Interrupted',
+  });
 });

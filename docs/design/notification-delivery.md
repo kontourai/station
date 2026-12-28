@@ -132,10 +132,13 @@ refused or sent (`useStationOutage`). Words stand in the room of the buttons
 go on being written. Nothing is sent later by itself: once the Station
 is back, each request is read again before it can be answered, and its buttons take
 a press only once they have been in sight for half a second. An entry
-leaves when it is answered, opened, continued or marked done; the Station keeps
+leaves when it is answered, continued or marked done, a failure also when its chat
+is opened; the Station keeps
 that per person, so it holds on every device. A snoozed entry is out of the
 number until its time, or until something new needs the person. Chats that one
-restart cut off are one row (`restart`), and each of them counts.
+restart cut off are one row (`restart`), and each of them counts. Such a chat
+does not leave because somebody opened it: it leaves when the person continues it,
+writes in it or marks it done, and comes back if another restart cuts it off again.
 A failed chat counts as opened when the person has viewed it after it failed.
 One that stopped for want of a sign-in stays until its engine is signed in or it
 is marked done. The Station records when it began to count failures
