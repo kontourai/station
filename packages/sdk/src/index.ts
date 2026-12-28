@@ -1547,6 +1547,7 @@ export {
 export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
+  PersonalLayoutWrite,
   PluginLayoutAppInput,
   PluginPaneAppBoard,
   PluginPaneAppBoards,
