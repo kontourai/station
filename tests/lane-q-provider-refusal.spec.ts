@@ -349,12 +349,21 @@ test('the paired session failure banners put the touch action on the line under 
     await expectRecovery(banner.locator('.empty__description'), 390);
     await expectProviderSentenceSpacing(banner.locator('.empty__label'));
     // The link line follows the sentence by at most one of its lines: the
-    // link's touch padding must not open a gap above it.
+    // link's touch padding must not open a gap above it. Measured on the
+    // link's text itself, since the padded link box rightly reaches up over
+    // the sentence's last line on a touch screen.
     const gap = await banner.evaluate((node) => {
       const label = node.querySelector('.empty__label')!;
       const line = node.querySelector('.empty__description')!;
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT, {
+        acceptNode: (candidate) =>
+          candidate.textContent?.trim()
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_SKIP,
+      });
+      const words = walker.nextNode()!;
       const text = document.createRange();
-      text.selectNodeContents(line);
+      text.selectNodeContents(words);
       const first = text.getClientRects()[0]!;
       const probe = document.createElement('span');
       probe.style.cssText =
