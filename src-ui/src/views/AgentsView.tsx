@@ -51,7 +51,7 @@ function AgentsViewForStation({
     discardDraft,
     unsavedCount,
     saveState,
-    checkSave,
+    retrySave,
     editorId,
     enableInFlight,
     draftInstructions,
@@ -139,7 +139,7 @@ function AgentsViewForStation({
           dirty={dirty}
           unsavedCount={unsavedCount}
           saveState={saveState}
-          onCheckSave={checkSave}
+          onRetrySave={retrySave}
           onDiscard={discardDraft}
           isSaving={isSaving}
           validationErrors={validationErrors}

@@ -120,6 +120,15 @@ export function SettledOutcome({
   return chip;
 }
 
+export const SWITCH_WORDS: WriteWords = {
+  done: 'Switched',
+  pending: 'Switching…',
+  still: 'Still switching…',
+  notDone: 'Not switched',
+  again: 'Switch again',
+  maybe: 'It may have switched.',
+};
+
 export const INSTALL_WORDS: WriteWords = {
   done: 'Installed',
   pending: 'Installing…',

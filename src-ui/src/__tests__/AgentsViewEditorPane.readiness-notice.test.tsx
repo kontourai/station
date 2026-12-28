@@ -137,7 +137,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     dirty: true,
     unsavedCount: 1,
     saveState: { kind: 'idle' },
-    onCheckSave: vi.fn(),
+    onRetrySave: vi.fn(),
     onDiscard: vi.fn(),
     isSaving: false,
     validationErrors: {},

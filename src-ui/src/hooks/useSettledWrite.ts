@@ -119,7 +119,7 @@ interface Options<I, R> {
    * filled, and always for a form with a secret field.
    */
   keep?: {
-    /** Names the Station, the person and the form. */
+    /** `keptInputKey(authority, 'agent', slug)`. */
     key: string;
     /** Fills the form again. Returns the input to go on with. */
     restore: (input: I) => I;

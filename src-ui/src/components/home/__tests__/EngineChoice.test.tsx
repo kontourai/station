@@ -63,6 +63,7 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
 }));
 vi.mock('../../../hooks/useBackgroundStatusReconciliation', () => ({
   useBackgroundStatusReconciliation: () => ({ exhausted: false }),
+  useLookAfterLeaving: () => () => {},
 }));
 vi.mock('../../../lib/clipboard', () => ({
   copyToClipboard: vi.fn(async () => true),

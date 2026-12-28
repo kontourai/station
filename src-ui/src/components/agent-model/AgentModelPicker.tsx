@@ -790,7 +790,7 @@ export function AgentModelPicker({
                           ? '/customize/providers'
                           : viewed.unavailableFix?.kind ===
                               'agent-configuration'
-                            ? '/customize/agents'
+                            ? '/agents'
                             : '/customize/engines',
                       )
                     }

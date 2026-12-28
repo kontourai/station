@@ -7,6 +7,7 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { SettledOutcome, SWITCH_WORDS } from '../../components/SettledOutcome';
 import { useEngineAccountSwitch } from '../../hooks/useEngineAccountSwitch';
 import { accountSwitchWarning } from '../../hooks/useEngineRecovery';
 import {
@@ -267,11 +268,8 @@ export function EngineRunsThrough({
         </ul>
       )}
       {feedback}
-      {apply.isSuccess && (
-        <p className="editor-help" role="status">
-          Account switched
-        </p>
-      )}
+      {/* No action: trying again asks first, because it can cost money. */}
+      <SettledOutcome state={apply.state} words={SWITCH_WORDS} />
       {showAccount && !canSwitch && known.length > 1 && (
         <p className="engine-runs-through__note">
           {engineName} can't switch accounts from here.
@@ -310,12 +308,6 @@ export function EngineRunsThrough({
       >
         Manage proxies in Providers
       </InlineLink>
-      {apply.isError && (
-        <p className="engine-runs-through__note" role="alert">
-          Station couldn't confirm the switch. Check the current account before
-          retrying.
-        </p>
-      )}
       <ConfirmModal
         isOpen={!!account && showAccount}
         title={`Use ${account?.label ?? 'this account'} for ${engineName}?`}

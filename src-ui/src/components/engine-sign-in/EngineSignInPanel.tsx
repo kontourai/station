@@ -13,7 +13,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useLookAfterLeaving } from '../../hooks/useBackgroundStatusReconciliation';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -114,11 +114,13 @@ function AttemptView({
   attempt,
   engineName,
   onCancel,
+  onLeave,
   cancelling,
 }: {
   attempt: EngineSignInAttempt;
   engineName: string;
   onCancel: () => void;
+  onLeave: () => void;
   cancelling: boolean;
 }) {
   const signOut = attempt.operation === 'sign-out';
@@ -183,7 +185,13 @@ function AttemptView({
       {(attempt.links ?? []).map((link) => (
         <span key={link} className="engine-sign-in__link">
           <code>{link}</code>
-          <Button size="sm" onClick={() => void openExternalLink(link)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              onLeave();
+              void openExternalLink(link);
+            }}
+          >
             Open link
           </Button>
         </span>
@@ -385,26 +393,18 @@ function ScopedEngineSignInPanel({
     }
   }, [current, check, onSignedIn, engineOn]);
 
-  useBackgroundStatusReconciliation({
-    active: Boolean(
-      view.data &&
-        view.data.status.state !== 'authenticated' &&
-        !view.isFetching &&
-        !check.isPending &&
-        current?.state !== 'running',
-    ),
-    resetKey: `${scope.apiBase}:${scope.authorityKey}:${connectionId}`,
-    initialDelayMs: null,
-    recheckOnFocus: true,
-    recheckOnVisible: true,
-    recheckOnOnline: false,
-    eventDebounceMs: 1_500,
-    check: async () => {
-      const fresh = await view.refetch();
-      return fresh.data?.status.state === 'authenticated'
-        ? 'settled'
-        : 'pending';
+  // Many engines are signed in to in their own terminal, so the first return
+  // to this panel counts as coming back from there.
+  const leave = useLookAfterLeaving({
+    look: () => {
+      if (view.data?.status.state !== 'authenticated') void view.refetch();
     },
+    left: true,
+    busy:
+      !view.data ||
+      view.isFetching ||
+      check.isPending ||
+      current?.state === 'running',
   });
 
   // The panel's frame: its own card, or a titled section of the page.
@@ -561,6 +561,7 @@ function ScopedEngineSignInPanel({
           engineName={data.engineName}
           cancelling={signIn.isPending}
           onCancel={() => signIn.mutate({ kind: 'cancel' })}
+          onLeave={leave}
         />
       )}
 
