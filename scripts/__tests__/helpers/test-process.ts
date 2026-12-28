@@ -33,6 +33,7 @@ export function spawnSync<O extends SpawnSyncOptions>(
   command: string,
   args: readonly string[],
   options: O,
+  allowedSignal?: NodeJS.Signals,
 ) {
   const limit = testProcessLimit(options.timeout);
   const result = spawnSyncBounded(command, args, { ...options, ...limit });
@@ -43,8 +44,8 @@ export function spawnSync<O extends SpawnSyncOptions>(
   )
     throw timedOut(command, limit.timeout, args);
   if (result.error) throw result.error;
-  // A failed launch or signal must never satisfy a negative status assertion.
-  if (result.signal)
+  // An unexpected signal must never satisfy a negative status assertion.
+  if (result.signal && result.signal !== allowedSignal)
     throw new Error(`${basename(command)} died by ${result.signal}`);
   return result;
 }

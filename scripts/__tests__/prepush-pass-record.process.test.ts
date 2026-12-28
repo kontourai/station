@@ -54,6 +54,7 @@ interface PushOptions {
   dryRun?: boolean;
   /** How long the stand-in remote tolerates a client that sends nothing. */
   idleLimitMs?: number;
+  allowedSignal?: 'SIGPIPE';
   env?: Record<string, string>;
 }
 
@@ -220,6 +221,7 @@ if (${JSON.stringify(gate === SLOW_GATE)}) {
     refspec = 'feat',
     dryRun = false,
     idleLimitMs = 60_000,
+    allowedSignal,
     env: extraEnv = {},
   }: PushOptions = {}) => {
     writeFileSync(report, '');
@@ -240,6 +242,7 @@ if (${JSON.stringify(gate === SLOW_GATE)}) {
         windowsHide: true,
         timeout: 90_000,
       },
+      allowedSignal,
     );
     return {
       status: result.status,
@@ -291,9 +294,11 @@ describe.skipIf(process.platform === 'win32')(
         const head = f.commit('src/a.ts', 'export const a = 1;\n', 'feat: a');
 
         // The checks outlast the remote's patience: they pass, and git then
-        // finds the connection gone.
+        // finds the connection gone. Writing to the closed pipe can kill
+        // this push with SIGPIPE before Git reports a nonzero exit code.
         const dropped = f.push({
           idleLimitMs: 1_000,
+          allowedSignal: 'SIGPIPE',
           env: { FIXTURE_SLOW_GATE_MS: '3000' },
         });
         expect(dropped.gates).toEqual(EVERY_CHECK);

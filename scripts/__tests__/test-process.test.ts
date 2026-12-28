@@ -113,6 +113,21 @@ test('times out after the leader exits while a grandchild holds its pipes open',
   }
 });
 
+test.skipIf(process.platform === 'win32')(
+  'only a caller that allows SIGPIPE gets the signalled result',
+  () => {
+    const args = ['-c', 'kill -s PIPE "$$"'];
+    expect(() => spawnSync('/bin/sh', args, {})).toThrow('sh died by SIGPIPE');
+    expect(spawnSync('/bin/sh', args, {}, 'SIGPIPE')).toMatchObject({
+      status: null,
+      signal: 'SIGPIPE',
+    });
+    expect(() =>
+      spawnSync('/bin/sh', ['-c', 'kill -s TERM "$$"'], {}, 'SIGPIPE'),
+    ).toThrow('sh died by SIGTERM');
+  },
+);
+
 test('a normal refusal still returns its status and output', () => {
   const result = spawnSync(
     process.execPath,
