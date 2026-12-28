@@ -1,5 +1,5 @@
-/* The message lies over room its place already has. Two lines at most; opened,
-   it grows over its neighbours. A row's own geometry is in PageRow.css. */
+/* The message lies over room its place already has. A row's own geometry is in
+   PageRow.css. */
 .settled-outcome {
   inline-size: fit-content;
   max-inline-size: 100%;
@@ -7,16 +7,6 @@
 .settled-outcome .attached-notice__text {
   padding-block: 0;
 }
-.settled-outcome:not(.settled-outcome--open) .attached-notice__text > span {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.settled-outcome > .attached-notice__strip[data-tone] {
-  line-height: 1.2;
-}
-
 /* Under a page's own buttons, over the space below its title. */
 .page__actions:has(> .settled-outcome),
 .discover__card-footer:has(> .settled-outcome),

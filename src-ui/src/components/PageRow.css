@@ -69,7 +69,6 @@
   > .attached-notice
   > .attached-notice__strip[data-tone] {
   box-shadow: none;
-  line-height: 1.2;
 }
 /* The rest of a thumb's height is below, not on the control. */
 :is(.page-row--notice, .page-row--outcome) > .attached-notice .button::after {

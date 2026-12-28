@@ -19,14 +19,14 @@ const fixture = `
       action: {label: 'Try again', onClick: () => setTries(tries + 1)}, onDismiss: () => setTries(0)} : null;
     return <main style={{padding: 16}}>
       <h1>Home</h1>
+      <button id="long" onClick={() => setText(${JSON.stringify(LONG)})}>Long</button>
+      <button id="push" onClick={() => setPushes(true)}>Push</button>
       <div id="box">
         <button id="start" onClick={() => setTries(tries + 1)}>Start</button>
         <AttachedNotice notice={notice}><button id="runs">Runs on Studio</button></AttachedNotice>
         <div id="old">{pushes && <ErrorState variant="compact" title="It failed" />}</div>
       </div>
       <p id="below">Recent work</p>
-      <button id="long" onClick={() => setText(${JSON.stringify(LONG)})}>Long</button>
-      <button id="push" onClick={() => setPushes(true)}>Push</button>
       <div style={{height: 1600}} />
       <button id="far" onClick={() => setTries(tries + 1)}>Far</button>
     </main>;
@@ -246,7 +246,7 @@ for (const width of [390, 1440])
 
 // Verdana stands in for the wider fonts of other systems and languages.
 for (const font of ['', 'Verdana'])
-  test(`a long text at 200% is whole and lies over its neighbours${font && `, in ${font}`}`, async () => {
+  test(`a long text at 200% is whole and lies over neighbours that can’t be pressed${font && `, in ${font}`}`, async () => {
     const { page, browser } = await mount({
       viewport: { width: 390, height: 844 },
       reducedMotion: 'reduce',

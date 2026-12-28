@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { WriteState } from '../hooks/useSettledWrite';
 import { isPlainReason } from '../lib/plain-reason';
-import { Button } from './Button';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
@@ -53,7 +52,6 @@ export function SettledOutcome({
   /** Where it covers something: the person can put it away. */
   dismissible?: boolean;
 }) {
-  const [open, setOpen] = useState<WriteState>();
   const [dismissed, setDismissed] = useState<WriteState>();
   const news = useWriteNotice(state, words);
   const refused = state.kind === 'refused';
@@ -68,7 +66,6 @@ export function SettledOutcome({
       ? sentence(news)
       : words.done;
   const ended = refused || state.kind === 'waited';
-  const expanded = open === state;
   const action =
     refused && state.fix
       ? onFix && { label: state.fix.action, onClick: onFix }
@@ -80,21 +77,14 @@ export function SettledOutcome({
   return (
     <AttachedNotice
       place="over"
-      className={`settled-outcome${expanded ? ' settled-outcome--open' : ''}`}
+      className="settled-outcome"
+      lines={2}
       notice={
         shown
           ? {
               tone: news?.tone ?? 'success',
               text,
-              detail: refused && !plain && expanded ? said : undefined,
-              more: ended && (
-                <Details
-                  key={text}
-                  hidden={refused && !plain}
-                  expanded={expanded}
-                  onToggle={() => setOpen(expanded ? undefined : state)}
-                />
-              ),
+              behind: refused && !plain && said,
               action,
               onDismiss:
                 dismissible && ended ? () => setDismissed(state) : undefined,
@@ -102,48 +92,6 @@ export function SettledOutcome({
           : null
       }
     />
-  );
-}
-
-/** Only there when something is behind it: a cut text, or `hidden` words. */
-function Details({
-  hidden,
-  expanded,
-  onToggle,
-}: {
-  hidden: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const mark = useRef<HTMLSpanElement>(null);
-  const [cut, setCut] = useState(false);
-  useLayoutEffect(() => {
-    const text = mark.current
-      ?.closest('.attached-notice__strip')
-      ?.querySelector('.attached-notice__text > span');
-    if (!text || expanded) return;
-    const measure = () => setCut(text.scrollHeight > text.clientHeight + 1);
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(measure);
-    watch.observe(text);
-    return () => watch.disconnect();
-  }, [expanded]);
-  return (
-    <>
-      <span ref={mark} hidden />
-      {(hidden || cut) && (
-        <Button
-          variant="ghost"
-          tone="link"
-          size="sm"
-          aria-expanded={expanded}
-          onClick={onToggle}
-        >
-          {expanded ? 'Less' : 'Details'}
-        </Button>
-      )}
-    </>
   );
 }
 

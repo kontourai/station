@@ -105,7 +105,7 @@ for (const width of [390, 1440]) {
         for (const place of PLACES) {
           const strip = page.locator(`${place} .attached-notice__strip`);
           const seen = await strip.evaluate((element, at) => {
-            const text = element.querySelector('.attached-notice__text > span');
+            const text = element.querySelector('.attached-notice__text');
             const own = element
               .closest(at)
               ?.querySelectorAll(
@@ -183,7 +183,7 @@ for (const width of [390, 1440]) {
         await expect
           .poll(() =>
             row
-              .locator('.attached-notice__text > span')
+              .locator('.attached-notice__text')
               .evaluate((text) => text.scrollHeight <= text.clientHeight + 1),
           )
           .toBe(true);
