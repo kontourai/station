@@ -936,41 +936,47 @@ test.describe('Connections CRUD', () => {
       .getByRole('region', { name: 'One address for many models' })
       .getByRole('button', { name: 'Hub or proxy', exact: true });
     await expect(proxy).toBeVisible();
-    await proxy.scrollIntoViewIfNeeded();
 
-    // The row's centre must hit the row, not the dock that sits over the page.
-    const geometry = await proxy.evaluate((button) => {
-      const row = button.closest('.page-row') ?? button;
-      const box = row.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
+    // The row's centre must hit the row, not the dock that sits over the page:
+    // for the first row, and for one that has to be scrolled above the dock.
+    const low = page
+      .getByRole('region', { name: 'Many models, one bill' })
+      .getByRole('button', { name: 'OpenRouter', exact: true });
+    for (const target of [low, proxy]) {
+      await target.scrollIntoViewIfNeeded();
+      const geometry = await target.evaluate((button) => {
+        const row = button.closest('.page-row') ?? button;
+        const box = row.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        const dockBox = document
+          .querySelector('#chat-dock')
+          ?.getBoundingClientRect();
+        return {
+          height: box.height,
+          bottom: box.bottom,
+          dockTop: dockBox?.top ?? Infinity,
+          hitIsRow: Boolean(hit && row.contains(hit)),
+          hitIsDock: Boolean(hit?.closest('#chat-dock')),
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        };
+      });
+      const diagnostics = JSON.stringify(geometry, null, 2);
+      expect(geometry.hitIsDock, diagnostics).toBe(false);
+      expect(geometry.hitIsRow, diagnostics).toBe(true);
+      expect(geometry.height, diagnostics).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
       );
-      const dockBox = document
-        .querySelector('#chat-dock')
-        ?.getBoundingClientRect();
-      return {
-        height: box.height,
-        bottom: box.bottom,
-        dockTop: dockBox?.top ?? Infinity,
-        hitIsRow: Boolean(hit && row.contains(hit)),
-        hitIsDock: Boolean(hit?.closest('#chat-dock')),
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      };
-    });
-    const diagnostics = JSON.stringify(geometry, null, 2);
-    expect(geometry.hitIsDock, diagnostics).toBe(false);
-    expect(geometry.hitIsRow, diagnostics).toBe(true);
-    expect(geometry.height, diagnostics).toBeGreaterThanOrEqual(
-      MIN_TOUCH_TARGET_PX,
-    );
-    expect(geometry.bottom, diagnostics).toBeLessThanOrEqual(
-      geometry.dockTop + 1,
-    );
-    expect(geometry.scrollWidth, diagnostics).toBeLessThanOrEqual(
-      geometry.innerWidth,
-    );
+      expect(geometry.bottom, diagnostics).toBeLessThanOrEqual(
+        geometry.dockTop + 1,
+      );
+      expect(geometry.scrollWidth, diagnostics).toBeLessThanOrEqual(
+        geometry.innerWidth,
+      );
+    }
 
     await proxy.click();
     // The new-provider form: an empty address to fill, and the check beside it.

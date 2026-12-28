@@ -173,7 +173,9 @@ function routeBlock({
  * endpoint's page list them, and so does the step after adding an address, with
  * the answers its own check just found (`formats`). Station does no
  * translation, so a route is offered only once the address answers the engine's
- * format. Routing asks first: it changes every chat on the engine.
+ * format. Routing asks first: it changes every chat on the engine. Every saved
+ * engine has its own row and is changed by its id, never as "the first of its
+ * type".
  */
 export function ProxyEngineRows({
   provider,
@@ -182,8 +184,11 @@ export function ProxyEngineRows({
   couldNotAsk = false,
   unconfirmed = false,
   onOwnPage = false,
+  intended,
 }: {
   provider: ProviderConnection;
+  /** The id of the engine the person came from; its row comes first. */
+  intended?: string;
   /** Shown on this provider's page, which needs no link to itself. */
   onOwnPage?: boolean;
   /** `undefined` until the engines were read: then nothing is said of them. */
@@ -222,13 +227,40 @@ export function ProxyEngineRows({
   const failing =
     deriveConnectionHealth(modelHealthInput(provider)).verdict === 'failing';
   const askable = provider.config.apiKeyConfigured === true && !failing;
-  const engineOf = (type: ProxyEngine) =>
-    engines?.find((entry) => entry.type === type);
-  const blockOf = (type: ProxyEngine, name: string) =>
+  // One row per saved engine. Two of a type go by their own names.
+  const rows = ROUTED_ENGINES.flatMap(
+    ({
+      type,
+      name,
+    }): Array<{
+      type: ProxyEngine;
+      name: string;
+      engine?: AgentConnectionView;
+    }> => {
+      const saved = engines?.filter((entry) => entry.type === type) ?? [];
+      return saved.length > 0
+        ? saved.map((engine) => ({
+            type,
+            engine,
+            name: saved.length > 1 ? engine.name : name,
+          }))
+        : [{ type, name }];
+    },
+  ).sort(
+    (a, b) =>
+      Number(b.engine?.id === intended) - Number(a.engine?.id === intended),
+  );
+  const engineById = (id: string, type: ProxyEngine) =>
+    engines?.find((entry) => entry.id === id && entry.type === type);
+  const blockOf = (
+    type: ProxyEngine,
+    name: string,
+    engine: AgentConnectionView | undefined,
+  ) =>
     engines &&
     routeBlock({
       provider,
-      engine: engineOf(type) ?? null,
+      engine: engine ?? null,
       name,
       managed: managedEngineState(managedEngines, type),
       unconfirmed: unconfirmed || failing,
@@ -243,10 +275,10 @@ export function ProxyEngineRows({
     setConfirming(null);
     setRefusal(undefined);
     if (!requestScope?.isCurrent()) return;
-    const engine = engineOf(type);
+    const engine = engineById(id, type);
     if (
-      engine?.id !== id ||
-      blockOf(type, name) ||
+      !engine ||
+      blockOf(type, name, engine) ||
       proxyRouteFor(provider, type, name, { failing }, stored).state !==
         'usable'
     )
@@ -279,9 +311,8 @@ export function ProxyEngineRows({
 
   return (
     <>
-      {ROUTED_ENGINES.map(({ type, name }) => {
+      {rows.map(({ type, name, engine }) => {
         const needs = ENGINE_PROXY_FORMAT[type];
-        const engine = engineOf(type);
         const answer = stored?.[needs];
         const decision = proxyRouteFor(
           provider,
@@ -293,7 +324,7 @@ export function ProxyEngineRows({
         const inUse =
           engine?.enabled === true &&
           engine.config.proxyConnectionId === provider.id;
-        const block = inUse ? undefined : blockOf(type, name);
+        const block = inUse ? undefined : blockOf(type, name, engine);
         const nowHere =
           inUse && routed?.owner === owner && routed.engine === engine.id;
         const refused =
@@ -302,7 +333,7 @@ export function ProxyEngineRows({
             : undefined;
         return (
           <PageRow
-            key={type}
+            key={engine?.id ?? type}
             // The engine type is the id its icon is drawn from, as on "What uses it".
             icon={<AgentIcon agent={{ name, slug: type }} size={24} />}
             title={name}
@@ -374,7 +405,8 @@ export function ProxyEngineRows({
         isOpen={confirming !== null}
         title={`Route ${confirming?.name ?? 'this engine'} through ${provider.name}?`}
         message={routeImpactWords(
-          (confirming && engineOf(confirming.type)?.config) ?? {},
+          (confirming && engineById(confirming.id, confirming.type)?.config) ??
+            {},
           confirming?.name ?? 'engine',
           'hub',
         )}

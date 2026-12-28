@@ -15,7 +15,7 @@ import {
   modelHealthInput,
 } from '../connections-hub/connection-health';
 import type { ProviderConnection } from '../provider-settings/types';
-import { subscriptionName } from '../providers/provider-rows';
+import { addressLabel, subscriptionName } from '../providers/provider-rows';
 import { EngineEnvironment } from './EngineEnvironment';
 import {
   FORMAT_CHECK_FAILURE_WORDS,
@@ -289,7 +289,7 @@ export function EngineRunsThrough({
       {(proxy || custom) && (
         <p className="engine-runs-through__note">
           {proxy
-            ? `Uses the address and key saved for ${proxy.name}. Tools still run on this Station.`
+            ? `Uses the address and key saved for ${proxy.name}${addressLabel(proxy) ? ` (${addressLabel(proxy)})` : ''}. Tools still run on this Station.`
             : 'Custom CLI settings are active. Choosing your account or a saved proxy replaces those connection settings.'}
         </p>
       )}
@@ -318,7 +318,7 @@ export function EngineRunsThrough({
             the policy holds is not changed from here. */}
         {needsFormat && mayCheck && !managedLocked && (
           <InlineLink
-            to="/customize/providers/new?service=proxy"
+            to={`/customize/providers/new?service=proxy&engine=${encodeURIComponent(connection.id)}`}
             className="engine-runs-through__link"
           >
             <PlugGlyph /> Add a hub or proxy

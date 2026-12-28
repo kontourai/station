@@ -338,12 +338,15 @@ interface Refusal {
 function KeyStep({
   way,
   savedNames,
+  engineName,
   onBack,
   onVerified,
 }: {
   way: CatalogueWay;
   /** The names in use, for one nobody typed. */
   savedNames: readonly string[];
+  /** The engine whose page sent the person here. */
+  engineName?: string;
   onBack: () => void;
   onVerified: (
     saved: ProviderConnection,
@@ -560,6 +563,11 @@ function KeyStep({
   };
   return (
     <form className="add-provider__key page-measure" onSubmit={submit}>
+      {endpoint && engineName && (
+        <p className="provider-page__quiet">
+          {`For ${engineName}. Its chats go through this address only after you confirm it at the end.`}
+        </p>
+      )}
       {endpoint && (
         <Field label="Name" htmlFor={nameId}>
           <Input
@@ -865,6 +873,7 @@ function VerifiedStep({
   check,
   recheck,
   engines,
+  intended,
 }: {
   way: CatalogueWay;
   saved: ProviderConnection;
@@ -872,6 +881,8 @@ function VerifiedStep({
   recheck: Recheck;
   /** `undefined` until they were read. */
   engines: readonly AgentConnectionView[] | undefined;
+  /** The engine whose page sent the person here. */
+  intended?: AgentConnectionView;
 }) {
   const { navigate } = useNavigation();
   const confirmed = recheck.state === 'passed';
@@ -948,6 +959,7 @@ function VerifiedStep({
               provider={saved}
               engines={engines}
               unconfirmed={!confirmed}
+              intended={intended?.id}
               {...(check.formats ? { formats: check.formats } : {})}
             />
           ) : (
@@ -969,9 +981,15 @@ function VerifiedStep({
       <div className="add-provider__actions">
         <Button
           variant="primary"
-          onClick={() => navigate('/customize/providers')}
+          onClick={() =>
+            navigate(
+              intended
+                ? `/customize/engines/${encodeURIComponent(intended.id)}`
+                : '/customize/providers',
+            )
+          }
         >
-          Done
+          {intended ? `Back to ${intended.name}` : 'Done'}
         </Button>
         <Button onClick={() => navigate(`/customize/providers/${saved.id}`)}>
           Open provider page
@@ -1001,6 +1019,14 @@ export function AddProviderPage({
     () => new Set(subscriptions.providers.map((entry) => entry.id)),
     [subscriptions.providers],
   );
+  // "Add a hub or proxy" on an engine's page names that engine. It stays the
+  // one this is for; an id Station doesn't know says nothing.
+  const [intendedId] = useState(() =>
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('engine'),
+  );
+  const intended = engines.data?.find((entry) => entry.id === intendedId);
   // A service found on this computer opens straight at its check.
   const [step, setStep] = useState<Step>(() => {
     const service =
@@ -1052,6 +1078,7 @@ export function AddProviderPage({
             <KeyStep
               way={step.way}
               savedNames={saved.map((provider) => provider.name ?? '')}
+              engineName={intended?.name}
               onBack={() => setStep({ name: 'choose' })}
               onVerified={(savedProvider, check, recheck) =>
                 setStep({
@@ -1070,6 +1097,7 @@ export function AddProviderPage({
               check={step.check}
               recheck={step.recheck}
               engines={engines.data}
+              intended={intended}
             />
           )}
         </>

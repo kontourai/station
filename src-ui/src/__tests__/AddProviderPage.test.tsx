@@ -1346,7 +1346,8 @@ describe('Add provider: custom endpoint (customize-10)', () => {
   const open = (way = 'Hub or proxy') => {
     renderPage();
     // The custom endpoint is its own exit, below the catalogue.
-    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    if (way) choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    atAddress?.();
   };
   const press = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
@@ -1547,10 +1548,12 @@ describe('Add provider: what the format check found, once saved', () => {
   });
   /** Adds an address by the way named, as the check (and the Station) answered it. */
   async function addAddress(
-    way: 'Hub or proxy' | 'Custom endpoint',
+    /** `undefined` when the link already opened it. */
+    way: 'Hub or proxy' | 'Custom endpoint' | undefined,
     formats?: Record<string, string>,
     saved: Record<string, unknown> = {},
     given: { engines?: unknown[]; record?: Record<string, unknown> } = {},
+    atAddress?: () => void,
   ) {
     state.engines = given.engines ?? [
       engine('claude', 'Claude Code'),
@@ -1758,6 +1761,61 @@ describe('Add provider: what the format check found, once saved', () => {
     expect(routeMutate.mock.calls[0][0].connection.config).toEqual({
       proxyConnectionId: 'saved-id',
     });
+  });
+
+  test('the engine whose page sent the person here stays the one this is for', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/customize/providers/new?service=proxy&engine=codex',
+    );
+    await addAddress(
+      undefined,
+      {
+        'openai-chat': 'answers',
+        'openai-responses': 'answers',
+        'anthropic-messages': 'answers',
+      },
+      { isProxy: true },
+      {},
+      () => expect(screen.getByText(/^For Codex\. /)).toBeTruthy(),
+    );
+    const routes = screen
+      .getAllByRole('button', { name: /^Route .* here$/ })
+      .map((button) => button.textContent);
+    expect(routes).toEqual(['Route Codex here', 'Route Claude Code here']);
+    // Nothing is attached by having come from there.
+    expect(routeMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Codex' }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/engines/codex');
+  });
+
+  test('two saved engines of one type each have a row, and only the chosen one is changed', async () => {
+    await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+      {
+        engines: [
+          engine('claude', 'Claude Code'),
+          { ...engine('claude', 'Claude Code (work)'), id: 'claude-work' },
+        ],
+      },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code (work) here' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      'Route Claude Code (work) through CLIProxy?',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Route Claude Code (work) here',
+      }),
+    );
+    expect(routeMutate).toHaveBeenCalledTimes(1);
+    expect(routeMutate.mock.calls[0][0].connection.id).toBe('claude-work');
   });
 
   test('a service preset keeps its two plain rows', async () => {

@@ -180,7 +180,7 @@ describe('a hub, from the engine', () => {
     (engine) => {
       renderPicker(engine);
       expect(link()?.getAttribute('href')).toBe(
-        '/customize/providers/new?service=proxy',
+        `/customize/providers/new?service=proxy&engine=${engine}`,
       );
     },
   );
@@ -220,6 +220,19 @@ describe('a hub, from the engine', () => {
       }),
     );
     expect(onChange).toHaveBeenCalledExactlyOnceWith('hub');
+  });
+
+  test('the hub in use is named with its address', () => {
+    state.providers = [
+      provider('home', 'Home hub', {}, ANTHROPIC),
+      provider('work', 'Work hub', {}, ANTHROPIC),
+    ];
+    renderPicker('claude', vi.fn(), undefined, {
+      config: { proxyConnectionId: 'work' },
+    });
+    expect(
+      screen.getByText(/address and key saved for Work hub \(work\.test\)/),
+    ).toBeTruthy();
   });
 
   test('two hubs stay apart by name, and one that is turned off is not listed', () => {
