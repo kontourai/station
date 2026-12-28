@@ -109,7 +109,9 @@ test('one press shows the code, one more copies it and opens GitHub, and the res
   ).toBeTruthy();
   const button = main();
   fireEvent.click(button);
-  await waitFor(() => expect(button.textContent).toBe('Getting a code…'));
+  // Cancel is there once the Station has answered the press.
+  await screen.findByRole('button', { name: 'Cancel' });
+  expect(button.textContent).toBe('Getting a code…');
   station = waiting;
   await poll();
   expect(screen.getByText('4F2A-91CD')).toBeTruthy();
