@@ -198,7 +198,11 @@ type AskParent = (
 function reader(ask?: AskParent, authorityKey?: string) {
   return render(readerContent(ask, authorityKey));
 }
-function readerContent(ask?: AskParent, authorityKey = scope.authorityKey) {
+function readerContent(
+  ask?: AskParent,
+  authorityKey = scope.authorityKey,
+  target = child,
+) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <PreviewProvider>
@@ -219,7 +223,7 @@ function readerContent(ask?: AskParent, authorityKey = scope.authorityKey) {
               dockOutlet
               rootKey="parent"
               title="Parent chat"
-              initialChild={childChatTarget(child, connection)}
+              initialChild={childChatTarget(target, connection)}
               writableParent={{
                 threadId: 'parent',
                 apiBase: scope.apiBase,
@@ -660,6 +664,34 @@ test('the relay is absent without a writable parent, on another authority and fo
     screen.queryByRole('button', { name: 'Ask through parent' }),
   ).toBeNull();
 });
+test('a read-only child with no parent request capability keeps Open parent only', async () => {
+  const viewOnly: ChildWorkItem = {
+    ...child,
+    transcript: {
+      kind: 'claude-subagent',
+      sessionId: 'parent',
+      agentId: 'child',
+    },
+    controls: undefined,
+  };
+  state.sessions = [
+    {
+      provider: 'claude',
+      threadId: 'parent',
+      childWork: {
+        children: { observability: 'reported', running: [viewOnly] },
+      },
+    },
+  ];
+  render(readerContent(vi.fn(), scope.authorityKey, viewOnly));
+  await transcriptRows();
+  await screen.findByRole('button', { name: 'Open parent' });
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Ask through parent' }),
+  ).toBeNull();
+});
+
 test('a rejected parent message keeps its draft and never falls through to child steering', async () => {
   showUnsteerableChild();
   const send = vi.fn().mockResolvedValue({ kind: 'failed', reason: 'Offline' });

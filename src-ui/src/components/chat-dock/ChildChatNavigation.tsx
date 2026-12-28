@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import {
@@ -405,6 +406,9 @@ function LiveChildReader({
   }, [running, sessions.isSuccess, observed]);
   const revision = JSON.stringify(item ?? parent?.childWork?.asChild ?? null);
   const engine = parseEngineId(entry.engineId ?? parent?.provider);
+  const control = resolveEngineCapabilityMatrix(null, {
+    engineId: engine ?? undefined,
+  }).subagentControl;
   const identity = [engine && engineDisplayLabel(engine), item?.model?.id]
     .filter(Boolean)
     .join(' · ');
@@ -473,7 +477,10 @@ function LiveChildReader({
             parent: {
               ...parentActions,
               ask:
-                mayInstruct && engine === 'codex' && !item.controls?.steer
+                mayInstruct &&
+                control.state === 'wired' &&
+                control.askThroughParent &&
+                !item.controls?.steer
                   ? parentActions.ask
                   : undefined,
             },

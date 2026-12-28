@@ -2289,7 +2289,7 @@
 }
 
 .task-room-header-controls[data-phone] .task-room-status-now > :last-child {
-  font-size: var(--k-text-xs);
+  font-size: var(--st-meta);
   overflow: hidden;
   color: var(--k-text-muted);
   text-overflow: ellipsis;
