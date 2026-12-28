@@ -478,21 +478,23 @@ describe('what a silent engine may decide', () => {
     expect(runtime.boundBuiltinEngine?.connectionId).toBe('claude');
   });
 
-  test.each([
-    ['no engine is added', { adapters: [] }],
-    [
-      'an engine is chosen',
-      {
-        chosen: engineConnectionId('claude'),
-        adapters: [stuckEngine('claude').adapter],
-      },
-    ],
-  ])('nothing is undecided when %s', async (_state, options) => {
-    const { runtime, start, open } = createRuntime(options);
+  test('nothing is undecided when no engine is added', async () => {
+    const { runtime, start, open } = createRuntime({ adapters: [] });
     await within(start());
     expect(runtime.builtinEngineUndecided()).toBe(false);
     await within(open());
-    expect(requested).toEqual([]);
+  });
+
+  test('nothing is undecided when an engine is chosen, and it is not asked', async () => {
+    const asked = vi.fn(async () => READY);
+    const { runtime, start, open } = createRuntime({
+      chosen: engineConnectionId('claude'),
+      adapters: [engine('claude', asked)],
+    });
+    await within(start());
+    expect(runtime.builtinEngineUndecided()).toBe(false);
+    await within(open());
+    expect(asked).not.toHaveBeenCalled();
   });
 
   test.each([

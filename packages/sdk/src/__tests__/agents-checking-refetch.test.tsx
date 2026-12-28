@@ -49,13 +49,24 @@ it('looks again while an engine is being asked, and stops with the answer', asyn
   const wait = (ms: number) =>
     act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
-  await wait(100);
-  expect(result.current.data?.[0]?.readiness).toBe('checking');
+  // Reading an answer takes real time, which the pretended clock can't skip.
+  const reads = (readiness: string) =>
+    vi.waitFor(async () => {
+      await wait(0);
+      expect(result.current.data?.[0]?.readiness).toBe(readiness);
+    });
+
+  await reads('checking');
   expect(fetch).toHaveBeenCalledTimes(1);
   await wait(5_100);
   expect(fetch).toHaveBeenCalledTimes(2);
+  // The second answer has to be read before the next look is planned.
+  await vi.waitFor(async () => {
+    await wait(0);
+    expect(client.isFetching()).toBe(0);
+  });
   await wait(5_100);
-  expect(result.current.data?.[0]?.readiness).toBe('no-answer');
+  await reads('no-answer');
   // Station asks a silent engine again itself, and `agents:changed` says so.
   await wait(60_000);
   expect(fetch).toHaveBeenCalledTimes(3);

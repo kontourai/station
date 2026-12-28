@@ -1,5 +1,5 @@
 import { mkdirSync, realpathSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   agentId,
   engineConnectionId,
@@ -213,7 +213,7 @@ describe('resolveExecutionTarget', () => {
 
       expect(result.workspace).toMatchObject({
         kind: 'project',
-        cwd: '/work/station',
+        cwd: resolve('/work/station'),
         workspaceIsolation: { mode: expectedMode },
       });
     },
@@ -1574,7 +1574,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/fixture/bound-repo',
+      cwd: resolve('/fixture/bound-repo'),
       workspaceIsolation: { mode: 'worktree' },
     });
   });
@@ -1595,7 +1595,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/fixture/bound-repo',
+      cwd: resolve('/fixture/bound-repo'),
       workspaceIsolation: { mode: 'shared' },
     });
   });
@@ -1615,7 +1615,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/bindings/repo-checkout',
+      cwd: resolve('/bindings/repo-checkout'),
       workspaceIsolation: { mode: 'shared' },
     });
   });
