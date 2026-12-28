@@ -7,8 +7,8 @@
  * Suites therefore get a PATH without any engine program, told not to look
  * elsewhere, and none of the ways to a real sign-in: the macOS Keychain (looked
  * up by user name and config folder) and the sign-in variables. A run is refused
- * if its Station still finds an engine or a sign-in. `smoke-live` is the one
- * suite that means to use the installed engines.
+ * if its Station still finds an engine or a sign-in. Only a separately
+ * authorized account spec may use installed engines.
  */
 import {
   chmodSync,
@@ -49,17 +49,36 @@ export const HOST_ENGINE_PROGRAMS = Object.freeze([
   'auggie',
 ]);
 
-/** Variables that sign an engine in, or point it at another sign-in. */
-const SIGN_IN_VARIABLES = [
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_AUTH_TOKEN',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
-  'OPENAI_API_KEY',
+// Start from an empty environment. Adding another provider or credential
+// store must not silently give it to every child.
+const TOOL_VARIABLES = [
+  'CI',
+  'GITHUB_ACTIONS',
+  'GITHUB_SHA',
+  'GITHUB_WORKFLOW',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'TERM',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'SystemRoot',
+  'WINDIR',
+  'PATHEXT',
+  'ComSpec',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'NODE_ENV',
 ];
 
 const isEngineProgram = (name) =>
-  HOST_ENGINE_PROGRAMS.includes(name.replace(/\.(exe|cmd|bat|ps1)$/i, ''));
+  HOST_ENGINE_PROGRAMS.includes(
+    name.toLowerCase().replace(/\.(exe|cmd|bat|ps1)$/i, ''),
+  );
 
 /**
  * The environment that hides the host's engines. A PATH folder holding one is
@@ -70,16 +89,20 @@ const isEngineProgram = (name) =>
 export function hiddenHostEnginesEnv(
   env = process.env,
   root = mkdtempSync(join(tmpdir(), 'station-e2e-path-')),
+  extraNames = [],
 ) {
   const probe = join(root, 'probe');
   mkdirSync(probe);
+  const home = join(root, 'home');
+  mkdirSync(home, { mode: 0o700 });
   const folders = (env.PATH ?? '').split(delimiter).filter(Boolean);
   const path = folders.map((folder, index) => {
     let names;
     try {
       names = readdirSync(folder);
     } catch {
-      return folder;
+      // An uninspectable directory may still allow execution by name.
+      return null;
     }
     if (!names.some(isEngineProgram)) return folder;
     const shown = join(root, String(index));
@@ -93,13 +116,23 @@ export function hiddenHostEnginesEnv(
   });
   return {
     env: {
-      PATH: [probe, ...path].join(delimiter),
+      ...Object.fromEntries(
+        [...TOOL_VARIABLES, ...extraNames]
+          .filter((key) => env[key] !== undefined)
+          .map((key) => [key, env[key]]),
+      ),
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: join(home, 'AppData', 'Roaming'),
+      LOCALAPPDATA: join(home, 'AppData', 'Local'),
+      XDG_CONFIG_HOME: join(home, '.config'),
+      XDG_DATA_HOME: join(home, '.local', 'share'),
+      XDG_CACHE_HOME: join(home, '.cache'),
+      PATH: [probe, ...path.filter(Boolean)].join(delimiter),
       STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
       // The Keychain holds an engine's sign-in under the user's name.
       USER: 'station-e2e',
       LOGNAME: 'station-e2e',
-      // `undefined` erases a variable: `spawn` leaves such a key out.
-      ...Object.fromEntries(SIGN_IN_VARIABLES.map((name) => [name, undefined])),
     },
     remove: root,
     probe,
