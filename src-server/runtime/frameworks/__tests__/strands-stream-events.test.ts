@@ -1,3 +1,4 @@
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { describe, expect, test } from 'vitest';
 import { mapStrandsStreamEvent } from '../strands-stream-events.js';
 
@@ -149,6 +150,22 @@ describe('mapStrandsStreamEvent', () => {
   // false checkmark; Strands' was silence). It must now carry a truthful
   // top-level `error`, and that text must be the fixed generic message, not
   // the real (possibly remote-shaped) text already proven redacted above.
+  test('a lost tool connection warns against repeating an unconfirmed action', () => {
+    const chunk = mapStrandsStreamEvent({
+      type: 'toolResultEvent',
+      result: {
+        toolUseId: 'tool-1',
+        status: 'error',
+        error: new SdkError(SdkErrorCode.ConnectionClosed, 'private details'),
+      },
+    } as never);
+    expect(chunk).toMatchObject({
+      type: 'tool-result',
+      error: "Station can't tell whether this ran. Check before you try again.",
+    });
+    expect(JSON.stringify(chunk)).not.toContain('private details');
+  });
+
   test('an ordinary (non-policy) failed tool result gets a truthful, generic top-level error', () => {
     const canary = 'remote-strands-ordinary-canary';
     const chunk = mapStrandsStreamEvent({
