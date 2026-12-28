@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
@@ -23,7 +24,21 @@ import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.j
  *
  * Not on Windows: each run there starts PowerShell many times over.
  */
-const STORE = join(import.meta.dirname, '../commands/profile-store.ts');
+const STORE = fileURLToPath(
+  new URL('../commands/profile-store.ts', import.meta.url),
+);
+// Written out where they are read, so that a change to either file selects this
+// test (`scripts/__tests__/path-read-pin-boundary.test.ts`).
+const storeSource = () =>
+  readFileSync(
+    new URL('../commands/profile-store.ts', import.meta.url),
+    'utf8',
+  );
+const desktopSource = () =>
+  readFileSync(
+    new URL('../../../../src-desktop/src/lib.rs', import.meta.url),
+    'utf8',
+  );
 
 /** Ends this process like a power cut, right after its CUT-th file change. */
 const CUT_OFF = `
@@ -55,10 +70,9 @@ process.stdout.write('stations:' + readProfileStore(root).profiles.length);
 `;
 
 /** The names a function's source calls harmless: files first, then folders. */
-function harmlessNames(path: string, start: string): string[][] {
-  const source = readFileSync(join(import.meta.dirname, path), 'utf8');
+function harmlessNames(source: string, start: string): string[][] {
   const from = source.indexOf(start);
-  expect(from, `${start} in ${path}`).toBeGreaterThan(-1);
+  expect(from, start).toBeGreaterThan(-1);
   const body = source.slice(from, source.indexOf('\n}\n', from));
   // The files' branch ends where the folders are asked for.
   const branches = body.split(/isDirectory\(\)|is_dir\(\)/);
@@ -69,20 +83,14 @@ function harmlessNames(path: string, start: string): string[][] {
 }
 
 test('the command and the desktop app call the same entries harmless', () => {
-  const command = harmlessNames(
-    '../commands/profile-store.ts',
-    'function isBookkeeping(',
-  );
+  const command = harmlessNames(storeSource(), 'function isBookkeeping(');
   expect(command).toEqual([
     ['.DS_Store', 'Thumbs.db', 'desktop.ini'],
     ['installs', 'state'],
   ]);
-  expect(
-    harmlessNames(
-      '../../../../src-desktop/src/lib.rs',
-      'fn is_root_bookkeeping(',
-    ),
-  ).toEqual(command);
+  expect(harmlessNames(desktopSource(), 'fn is_root_bookkeeping(')).toEqual(
+    command,
+  );
 });
 
 describe.skipIf(process.platform === 'win32')(
@@ -338,10 +346,7 @@ describe.skipIf(process.platform === 'win32')(
     // first start that did finish.
     const DESKTOP_EMPTY_LIST =
       /EMPTY_STATION_PROFILE_STORE: &str =\s+r#"(.+?)"#/.exec(
-        readFileSync(
-          join(import.meta.dirname, '../../../../src-desktop/src/lib.rs'),
-          'utf8',
-        ),
+        desktopSource(),
       )?.[1] as string;
     const WHOLE_TEMPORARY = {
       'config/.profiles-genesis-6f1c427c-0c1d-4a1b-9c2d-0123456789ab.tmp':
