@@ -42,7 +42,9 @@ export function TaskAgentLine({
     <span title={presentation.reason}>
       <TaskStateChip
         tone={presentation.tone}
-        running={derivation.rung === 'running'}
+        running={
+          derivation.rung === 'running' && presentation.tone === 'active'
+        }
       >
         {line}
       </TaskStateChip>
