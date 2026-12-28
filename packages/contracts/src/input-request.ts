@@ -357,4 +357,6 @@ export interface InputRequestRecord {
   /** Agent prompts in form order. Older records have only the message. */
   questions?: string[];
   outcome: InputRequestOutcome;
+  /** Who decided, where Station recorded it. */
+  decidedBy?: string;
 }

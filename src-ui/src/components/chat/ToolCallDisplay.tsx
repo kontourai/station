@@ -102,7 +102,10 @@ export interface ToolCallData {
     | 'auto-approved'
     | 'user-approved'
     | 'user-denied'
-    | 'policy-denied';
+    | 'policy-denied'
+    | 'expired';
+  /** See `MessagePart.approvalDecidedBy`. */
+  approvalDecidedBy?: string;
 }
 
 /**

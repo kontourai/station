@@ -827,9 +827,9 @@ drafts; this does not promise secrecy in the engine's own history. A failed
 send keeps the entered answers. Optional Codex questions remain answerable
 without pausing the running Session. Every question, form and approval with no
 tool row of its own leaves a transcript record that shows what became of it
-(answered, declined, cancelled, allowed, denied), including when it was
+(answered, declined, canceled, allowed, denied, expired), including when it was
 answered on another device. For an agent's questions, the record shows the
-prompts and the outcome, such as **You answered**. It leaves out your answers.
+prompts and the outcome, such as **Answered**. It leaves out your answers.
 
 ### What autoApprove never covers
 

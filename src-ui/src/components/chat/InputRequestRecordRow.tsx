@@ -43,12 +43,10 @@ export function InputRequestRecordRow({
         card.approvalThreadId === record.threadId &&
         card.approvalEventId === record.eventId,
     );
-  const outcome =
-    questions && record.outcome === 'accepted'
-      ? 'You answered'
-      : questions && record.outcome === 'declined'
-        ? 'You declined'
-        : OUTCOME_LABEL[record.outcome];
+  // Never "You": Station doesn't know who answered unless it recorded it.
+  const outcome = `${OUTCOME_LABEL[record.outcome]}${
+    record.decidedBy ? ` by ${record.decidedBy}` : ''
+  }`;
   const row = (
     <div
       className="input-request-record"
