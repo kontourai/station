@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
   readSessions: vi.fn(),
   lookup: undefined as { source?: string; projectSlug?: string } | undefined,
   readLookup: vi.fn(),
+  shells: [] as { kind: string; status: string }[],
   status: { data: undefined, dataUpdatedAt: 0 } as {
     data: unknown;
     dataUpdatedAt: number;
@@ -113,6 +114,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     refetch: mocks.readSessions,
   }),
 }));
+vi.mock('../../contexts/ProjectsContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useProject: () => ({ project: PROJECT, isLoading: false }),
+}));
 vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: (select: (state: object) => unknown = (state) => state) =>
     select({
@@ -146,20 +151,23 @@ vi.mock('../../contexts/openRelatedFilePreview', () => ({
   },
 }));
 vi.mock('../../components/coding-layout/terminalSessionStore', () => ({
-  useTerminalSessionStore: () => ({ list: async () => [] }),
+  useTerminalSessionStore: () => ({ list: async () => mocks.shells }),
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
   CodingTerminalPane: ({
     workingDir,
     bindingKey,
     place,
+    stripAction,
   }: {
     workingDir: string;
     bindingKey?: string;
     place?: ReactNode;
+    stripAction?: ReactNode;
   }) => (
     <>
       {place}
+      {stripAction}
       <p
         data-testid="terminal"
         data-working-dir={workingDir}
@@ -225,6 +233,7 @@ vi.mock('../../components/coding-layout/PullRequestsPanel', () => ({
   ),
 }));
 
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry';
 import { PanesBesideChatContext } from '../panesBesideChatContext';
 
@@ -232,12 +241,15 @@ afterEach(() => {
   mocks.setLayout.mockReset();
   mocks.hasHost = false;
   mocks.activeChat = null;
+  for (const id of Object.keys(activeChatsStore.getSnapshot()))
+    activeChatsStore.removeChat(id);
   mocks.isDockOpen = true;
   mocks.sessions = [];
   mocks.sessionsError = null;
   mocks.readSessions.mockClear();
   mocks.lookup = undefined;
   mocks.readLookup.mockClear();
+  mocks.shells = [];
   mocks.status = { data: undefined, dataUpdatedAt: 0 };
   mocks.transientFor.mockReset();
   mocks.preview.mockClear();
@@ -659,6 +671,101 @@ describe('beside a chat', () => {
       expect(acts(tool[0])).toBe(inProject(tool[0]));
       expect(screen.getByText('In the Project folder')).toBeTruthy();
       expect(unknown()).toBeNull();
+    },
+  );
+
+  /** A chat as the page itself keeps it. */
+  const onPage = (
+    id: string,
+    update: Parameters<typeof activeChatsStore.updateChat>[1] = {},
+  ) => {
+    activeChatsStore.initChat(id, {
+      agentSlug: 'scout',
+      agentName: 'Scout',
+      title: 'New chat',
+      projectSlug: 'alpha',
+    });
+    activeChatsStore.updateChat(id, update);
+  };
+  const waiting = () => act(() => vi.advanceTimersByTime(10_000));
+
+  test.each(TOOLS)(
+    '%s beside a chat before its first message works in the Project’s folder, then waits for the chat’s',
+    (...tool) => {
+      vi.useFakeTimers();
+      try {
+        onPage('scout:1');
+        mocks.activeChat = 'scout:1';
+        const view = render(draw(tool));
+        expect(acts(tool[0])).toBe(inProject(tool[0]));
+        // A copy can be chosen for it already, so the folder is named.
+        expect(screen.getByText('In the Project folder')).toBeTruthy();
+        // No list will ever have it, however long the person thinks.
+        waiting();
+        expect(unknown()).toBeNull();
+        expect(acts(tool[0])).toBe(inProject(tool[0]));
+        // From the first message on it can be in a copy of its own.
+        act(() =>
+          activeChatsStore.updateChat('scout:1', {
+            messages: [{ role: 'user', content: 'Fix page two' }],
+          } as never),
+        );
+        expect(screen.queryByTestId(tool[0])).toBeNull();
+        act(() =>
+          activeChatsStore.updateChat('scout:1', { conversationId: 'c1' }),
+        );
+        mocks.activeChat = 'c1';
+        mocks.sessions = [chat('c1', COPY)];
+        view.rerender(draw(tool));
+        expect(acts(tool[0])).toBe(inCopy(tool[0]));
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  test('a terminal opened before the first message runs on, one press away from the chat’s own', async () => {
+    const terminal = TOOLS[2];
+    onPage('scout:1');
+    mocks.activeChat = 'scout:1';
+    mocks.shells = [{ kind: 'shell', status: 'running' }];
+    const view = render(draw(terminal));
+    expect(acts('terminal')).toBe('project');
+    act(() => activeChatsStore.updateChat('scout:1', { conversationId: 'c1' }));
+    mocks.activeChat = 'c1';
+    mocks.sessions = [chat('c1', COPY)];
+    view.rerender(draw(terminal));
+    // New shells are the chat's; the one that runs is still there, by name.
+    expect(acts('terminal')).toBe('conversation:c1');
+    expect(screen.getByText('In this chat’s separate copy')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Project (1)' }));
+    expect(acts('terminal')).toBe('project');
+    expect(screen.getByText('In the Project folder')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'This chat' }));
+    expect(acts('terminal')).toBe('conversation:c1');
+  });
+
+  test.each(TOOLS)(
+    '%s beside a chat on another computer says where it is, and asks nobody',
+    (...tool) => {
+      vi.useFakeTimers();
+      try {
+        // Also when a chat here has the same id.
+        mocks.sessions = [chat('c1', COPY)];
+        onPage('peer:1', { conversationId: 'c1', peerChat: {} } as never);
+        mocks.activeChat = 'c1';
+        render(draw(tool));
+        waiting();
+        expect(
+          screen.getByText('This chat runs on another computer'),
+        ).toBeTruthy();
+        expect(screen.queryByTestId(tool[0])).toBeNull();
+        expect(unknown()).toBeNull();
+        expect(mocks.readSessions).not.toHaveBeenCalled();
+        expect(mocks.readLookup).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     },
   );
 

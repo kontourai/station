@@ -44,6 +44,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 import { DiffCommentThread } from './DiffCommentThread';
+import { useKeptText } from './kept-text';
 import './DiffPanel.css';
 import { createPortal } from 'react-dom';
 import {
@@ -387,7 +388,19 @@ export function ObservedDiffPanel({
   });
   const createComment = useCreateDiffCommentMutation(projectSlug ?? '');
   const deleteComment = useDeleteDiffCommentMutation(projectSlug ?? '');
-  const [composer, setComposer] = useState<ActiveComposer | null>(null);
+  // Where a comment is being written, and its text, wait for the person when
+  // the panel leaves and comes back to this folder.
+  const draftKey =
+    projectSlug && !turnReview
+      ? JSON.stringify([projectSlug, observationKey])
+      : null;
+  const [openLine, setOpenLine] = useKeptText(draftKey && `line:${draftKey}`);
+  const composer = useMemo(
+    (): ActiveComposer | null => (openLine ? JSON.parse(openLine) : null),
+    [openLine],
+  );
+  const setComposer = (line: ActiveComposer | null) =>
+    setOpenLine(line ? JSON.stringify(line) : '');
   const codeViewRef =
     useRef<CodeViewHandle<DiffCommentAnnotation, undefined>>(null);
   const pendingLineScroll = useRef<{
@@ -671,7 +684,12 @@ export function ObservedDiffPanel({
           comments={meta.comments}
           composing={meta.composing}
           busy={createComment.isPending}
-          onSubmit={(body) =>
+          draftKey={
+            draftKey
+              ? `text:${draftKey}:${filePath}:${annotation.side}:${annotation.lineNumber}`
+              : undefined
+          }
+          onSubmit={(body, saved) =>
             createComment.mutate(
               {
                 filePath,
@@ -679,7 +697,12 @@ export function ObservedDiffPanel({
                 lineNumber: annotation.lineNumber,
                 body,
               },
-              { onSuccess: () => setComposer(null) },
+              {
+                onSuccess: () => {
+                  saved();
+                  setComposer(null);
+                },
+              },
             )
           }
           onCancel={() => setComposer(null)}
@@ -829,10 +852,10 @@ export function ObservedDiffPanel({
                   ?.has(sideLineKey(side, lineNumber))
               )
                 return;
-              setComposer((current) =>
-                current?.filePath === filePath &&
-                current.side === side &&
-                current.lineNumber === lineNumber
+              setComposer(
+                composer?.filePath === filePath &&
+                  composer.side === side &&
+                  composer.lineNumber === lineNumber
                   ? null
                   : { filePath, side, lineNumber },
               );

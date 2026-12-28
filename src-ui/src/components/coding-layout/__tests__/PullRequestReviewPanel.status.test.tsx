@@ -134,7 +134,9 @@ vi.mock('../../../hooks/useUnsavedGuard', () => ({
 
 import { submitPullRequestReview } from '@kontourai/station-sdk/pull-request-review';
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
+import { forgetKeptTexts } from '../kept-text';
 import { PullRequestReviewPanel } from '../PullRequestReviewPanel';
+import { ConfirmedPerson } from './confirmed-person';
 
 const PATCH = `diff --git a/src/app.ts b/src/app.ts
 index 1111111..2222222 100644
@@ -194,11 +196,13 @@ function mount(onBack?: () => void) {
         onBack={onBack}
       />
     </QueryClientProvider>,
+    { wrapper: ConfirmedPerson },
   );
 }
 
 afterEach(() => {
   cleanup();
+  forgetKeptTexts();
   vi.clearAllMocks();
   snapshot.workspacePreview = false;
   snapshot.canApprove = false;
@@ -301,6 +305,52 @@ describe('pull request status', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
     expect(screen.getByRole('heading', { name: 'Changed files' })).toBeTruthy();
+  });
+
+  test('an unfinished comment is there again after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Half a thought' },
+    });
+    cleanup();
+    mount();
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('Half a thought');
+  });
+
+  test('a comment whose answer was lost asks for a look first, also after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Only once' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Post comment',
+      }),
+    );
+    await screen.findByRole('button', { name: 'Review again' });
+    cleanup();
+
+    mount();
+    const again = await screen.findByRole('button', { name: 'Review again' });
+    expect(screen.getByText(/The acknowledgement was lost/)).toBeTruthy();
+    const post = () => screen.getByRole('button', { name: 'Post comment' });
+    expect(post()).toHaveProperty('disabled', true);
+    // The page is read anew by now, so the person can compare and decide.
+    await waitFor(() => expect(again).toHaveProperty('disabled', false));
+    fireEvent.click(again);
+    await waitFor(() => expect(post()).toHaveProperty('disabled', false));
   });
 
   test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
