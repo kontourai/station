@@ -935,6 +935,10 @@ export async function initializeRuntime(
       ).connections.find((candidate) => candidate.id === connectionId);
       return connection ? acpConnectionDefaultCwd(connection) : undefined;
     },
+    readAddedEngineName: async (connectionId) =>
+      ((await configLoader.loadACPConfig()) as ACPConfig).connections.find(
+        (candidate) => candidate.id === connectionId,
+      )?.name,
     resolveProjectSessionDirectory: createProjectSessionDirectoryResolver(
       configLoader.getProjectHomeDir(),
       storageAdapter,
