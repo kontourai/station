@@ -90,6 +90,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     else process.env.STATION_HOME = previousHome;
   });
 
+  const modeReason = 'Windows does not enforce POSIX directory mode bits.';
+
   test('no policy, or a policy that refuses, leaves the shared directory in place', () => {
     expect(engineSessionTmpDir('thread-a')).toBeUndefined();
     uninstall = installSessionTmpDirPolicy(() => false);
@@ -97,7 +99,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(sessionTmpRoot(home))).toBe(false);
   });
 
-  test('an admitted session gets an owner-only directory named for this process and a digest of the thread', () => {
+  test('an admitted session gets an owner-only directory named for this process and a digest of the thread', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const dir = launch('thread/../with:odd chars');
     expect(dir).toBe(sessionTmpDirPath('thread/../with:odd chars', home));
@@ -131,7 +134,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     }
   });
 
-  test('an existing directory is tightened to 0700; a link in its place is refused', () => {
+  test('an existing directory is tightened to 0700; a link in its place is refused', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const loose = sessionTmpDirPath('loose', home);
     mkdirSync(loose, { recursive: true, mode: 0o755 });
@@ -319,7 +323,8 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(existsSync(confined)).toBe(true);
   });
 
-  test('the mode is tightened on the folder itself, never through a link to another', () => {
+  test('the mode is tightened on the folder itself, never through a link to another', (ctx) => {
+    ctx.skip(process.platform === 'win32', modeReason);
     uninstall = installSessionTmpDirPolicy(() => true);
     const target = join(home, 'open-target');
     mkdirSync(target, { mode: 0o755 });
@@ -330,7 +335,11 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     expect(statSync(target).mode & 0o777).toBe(0o755);
   });
 
-  test('a folder swapped after it was opened is refused (identity re-confirmed)', () => {
+  test('a folder swapped after it was opened is refused (identity re-confirmed)', (ctx) => {
+    ctx.skip(
+      process.platform === 'win32',
+      'Windows does not use the POSIX directory open hook.',
+    );
     uninstall = installSessionTmpDirPolicy(() => true);
     const dir = sessionTmpDirPath('swapped', home);
     ownedDirTestHooks.afterOpen = (opened) => {
