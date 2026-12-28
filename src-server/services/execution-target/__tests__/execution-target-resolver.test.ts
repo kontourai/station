@@ -188,7 +188,7 @@ describe('resolveExecutionTarget', () => {
           }),
         }),
       ),
-    ).rejects.toThrow('disabled');
+    ).rejects.toMatchObject({ code: 'engine_not_ready' });
   });
 
   test.each([
