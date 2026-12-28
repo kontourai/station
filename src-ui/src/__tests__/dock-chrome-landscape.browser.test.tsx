@@ -467,8 +467,9 @@ async function pixels(page: Page, css = '') {
   };
 }
 
-// The picture as the page shows it: nothing of the route or the dock over it.
-const PICTURE_ONLY = '.home-view, #chat-dock { visibility: hidden !important }';
+// The picture alone: nothing of the route, its page colour or the dock over it.
+const PICTURE_ONLY =
+  '.home-view, .main-content::before, #chat-dock { visibility: hidden !important }';
 // The surfaces behind the replies' text, without the text.
 const NO_REPLY_TEXT =
   '[data-surface="message"] * { color: transparent !important }';
