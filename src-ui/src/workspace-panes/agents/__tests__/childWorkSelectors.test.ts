@@ -199,6 +199,30 @@ describe('controls', () => {
   });
 });
 describe('nesting and time', () => {
+  test('an engine child follows the named parent even when it arrives first or another session uses that id', () => {
+    const view = selectChatChildWork(
+      input(
+        [],
+        [
+          engineItem('here', 'nested', {
+            parent: { taskId: 'worker' },
+            depth: 2,
+          }),
+          engineItem('here', 'other'),
+          engineItem('here', 'worker'),
+          engineItem('elsewhere', 'worker'),
+          engineItem('elsewhere', 'hidden', { parent: { taskId: 'worker' } }),
+        ],
+      ),
+      'here',
+    );
+    expect(view.running.map((row) => [row.item.childId, row.level])).toEqual([
+      ['other', 0],
+      ['worker', 0],
+      ['nested', 1],
+    ]);
+  });
+
   test('a delegate’s own subagents nest under it, indented by reported depth only', () => {
     const view = selectChatChildWork(
       input(

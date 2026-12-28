@@ -32,7 +32,7 @@ const trigger = createRef();
 const phone = innerWidth < 600;
 const names = ['Offline trail maps','Save map tiles','Set download limit','Tune alerts','Compare forecasts'];
 const projects = ['Atlas','Beacon','Tide','Coast','Grove'];
-const rows = Array.from({length:99},(_,i)=>{
+const rows = Array.from({length:98},(_,i)=>{
   const id='chat-'+i;
   const project=projects[i<3 ? 0 : 1+(i-3)%4];
   return {id,chatSessionId:id,conversationId:id,orchestrationThreadId:id,kind:'chat',kindLabel:'Direct chat',
@@ -44,6 +44,8 @@ const sessions = rows.map(({id},i)=>({
   threadId:id,childWork:{
     asChild: i===1||i===2 ? {producer:'station-delegate',childId:id,reporterThreadId:id,parent:{taskId:'chat-0'}} : undefined,
     children: i===1 ? {observability:'reported',running:[{
+      producer:'engine-subagent',reporterThreadId:id,childId:'resume',title:'Check partial tiles',
+      parent:{taskId:'retry'},depth:2,status:'running'},{
       producer:'engine-subagent',reporterThreadId:id,childId:'retry',title:'Test interrupted saves',
       transcript:{kind:'codex-thread',threadId:'retry'},status:'running'}]} : undefined
   },
@@ -155,6 +157,12 @@ test.each([320, 390, 1440])(
         .first();
       expect((await child.boundingBox())!.x).toBeGreaterThan(
         (await parent.boundingBox())!.x,
+      );
+      const grandchild = page.getByRole('button', {
+        name: /Check partial tiles/,
+      });
+      expect((await grandchild.boundingBox())!.x).toBeGreaterThan(
+        (await child.boundingBox())!.x,
       );
       const approval = page.locator('.chat-map__node[data-state="waiting"]');
       expect(await approval.textContent()).toContain('Set download limit');

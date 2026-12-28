@@ -355,9 +355,13 @@ export default function ChatMap({
           <p>
             {current.word} · {current.station}
           </p>
-          <p>
-            {current.item.agentLabel} · {current.item.modelLabel}
-          </p>
+          {current.child ? (
+            current.child.model && <p>{current.child.model.id}</p>
+          ) : (
+            <p>
+              {current.item.agentLabel} · {current.item.modelLabel}
+            </p>
+          )}
           {workFacts?.get(current.item.id)?.observedWorkspace?.branch && (
             <p>{workFacts.get(current.item.id)?.observedWorkspace?.branch}</p>
           )}

@@ -1,6 +1,7 @@
 import {
   type ChildWorkItem,
   type ChildWorkRegistryState,
+  childWorkKey,
   childWorkKindOf,
 } from '@kontourai/station-contracts/child-work';
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -109,8 +110,29 @@ export interface ChildWorkSelectorInput {
   toolCallStartedAt?: (toolCallId: string) => number | undefined;
 }
 
-function itemKey(item: ChildWorkItem): string {
-  return JSON.stringify([item.producer, item.reporterThreadId, item.childId]);
+/** An engine can name the sub-agent that spawned another one. Child ids
+ * only identify a row inside the reporting session, even on one Station. */
+export function engineParents(items: readonly ChildWorkItem[]) {
+  const agents = new Map(
+    items
+      .filter(
+        (item) =>
+          item.producer === 'engine-subagent' &&
+          childWorkKindOf(item) === 'agent',
+      )
+      .map((item) => [childWorkKey(item), item]),
+  );
+  const parents = new Map<ChildWorkItem, ChildWorkItem>();
+  for (const item of agents.values()) {
+    const childId = item.parent?.taskId;
+    if (!childId) continue;
+    const owner = agents.get(childWorkKey({ ...item, childId }));
+    if (!owner) continue;
+    let cursor: ChildWorkItem | undefined = owner;
+    while (cursor && cursor !== item) cursor = parents.get(cursor);
+    if (!cursor) parents.set(item, owner);
+  }
+  return parents;
 }
 
 function sessionIndex(sessions: readonly ChildWorkSessionSource[]) {
@@ -375,12 +397,11 @@ export function selectChatChildWork(
     cards.set(id, entry);
     delegates.set(id, delegateFromCard(entry, delegates.get(id)));
   }
-  const children = new Map<string, ChildWorkItem[]>();
+  const children = new Map<ChildWorkItem, ChildWorkItem[]>();
+  const native = Object.values(input.engine.items);
+  const parents = engineParents(native);
   const roots: ChildWorkItem[] = [];
-  for (const item of [
-    ...delegates.values(),
-    ...Object.values(input.engine.items),
-  ]) {
+  for (const item of [...delegates.values(), ...native]) {
     if (!includeJobs && childWorkKindOf(item) !== 'agent') continue;
     const delegated = item.producer === 'station-delegate';
     if (delegated && inChat(item.childId)) continue;
@@ -401,16 +422,17 @@ export function selectChatChildWork(
         input.delegateParentOf?.(parent) ?? input.reporterChatOf?.(parent);
     }
     if (!parent) continue;
-    if (inChat(parent)) roots.push(item);
-    else if (delegates.has(parent)) {
-      const siblings = children.get(parent) ?? [];
+    const owner =
+      parents.get(item) ?? (inChat(parent) ? undefined : delegates.get(parent));
+    if (owner) {
+      const siblings = children.get(owner) ?? [];
       siblings.push(item);
-      children.set(parent, siblings);
-    }
+      children.set(owner, siblings);
+    } else if (inChat(parent)) roots.push(item);
   }
   const visited = new Set<string>();
   function family(item: ChildWorkItem, level: number): AgentFamily | undefined {
-    const key = itemKey(item);
+    const key = childWorkKey(item);
     if (visited.has(key)) return;
     visited.add(key);
     const delegated = item.producer === 'station-delegate';
@@ -437,11 +459,13 @@ export function selectChatChildWork(
       card,
       stop: controlsFor(item, provider),
       provenance: provenanceIn(item, input, sessions),
-      level: level + (delegated ? 0 : Math.max(0, (item.depth ?? 1) - 1)),
+      level:
+        level +
+        (delegated || parents.has(item)
+          ? 0
+          : Math.max(0, (item.depth ?? 1) - 1)),
     };
-    const nested = delegated
-      ? ordered(children.get(item.childId) ?? [], level + 1)
-      : [];
+    const nested = ordered(children.get(item) ?? [], row.level + 1);
     const rank = Math.min(
       attention ? 0 : item.status === 'running' ? 1 : 2,
       ...nested.map((f) => f.rank),

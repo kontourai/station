@@ -9,6 +9,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { remoteWorkItemThreadId } from '../../views/home/work-item-open-policy';
 import { workStatus } from '../../views/home/work-status';
+import { engineParents } from '../../workspace-panes/agents/childWorkSelectors';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { type StationInventory, stationSnapshot } from './offlineStations';
 
@@ -161,6 +162,7 @@ export function chatMapModel(
     }
     const report = session.childWork?.children;
     if (report?.observability !== 'reported') return;
+    const agents = new Map<ChildWorkItem, MapBranch>();
     for (const child of [...report.running, ...(report.settled ?? [])]) {
       if (
         child.producer === 'station-delegate' ||
@@ -171,7 +173,7 @@ export function chatMapModel(
       const key = JSON.stringify(['agent', environmentId, childWorkKey(child)]);
       if (native.has(key)) continue;
       native.add(key);
-      owner.children.push({
+      agents.set(child, {
         ...owner,
         key,
         kind: 'Sub-agent',
@@ -182,6 +184,12 @@ export function chatMapModel(
         word: childWorkStatusLabel(child),
         children: [],
       });
+    }
+    const parents = engineParents([...agents.keys()]);
+    for (const [child, branch] of agents) {
+      const parent = parents.get(child);
+      const ancestor = parent && agents.get(parent);
+      (ancestor ?? owner).children.push(branch);
     }
   }
   for (const session of options.sessions) attach(session);
