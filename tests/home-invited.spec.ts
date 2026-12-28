@@ -1,5 +1,6 @@
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
+import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
@@ -59,6 +60,40 @@ const TASKS: Record<string, ReturnType<typeof shared>[]> = {
   ],
   docs: [shared('docs', 'Publish the guide', 'done', 50)],
 };
+/** As the server lists a chat of theirs. */
+const chat = (
+  id: string,
+  title: string,
+  minutes: number,
+  extra: Partial<OrchestrationSessionSummary> = {},
+): OrchestrationSessionSummary => ({
+  threadId: id,
+  conversationId: id,
+  displayTitle: title,
+  provider: 'codex',
+  projectSlug: 'station',
+  status: 'ready',
+  lifecycleState: 'idle',
+  hasActiveTurn: false,
+  createdAt: ago(minutes + 60),
+  updatedAt: ago(minutes),
+  isLoaded: true,
+  isPersisted: true,
+  eventCount: 0,
+  controlMode: 'station-owned',
+  answerability: { answerable: true },
+  ...extra,
+});
+const CHATS = [
+  chat('c1', 'Move the opening hours', 2, { lifecycleState: 'needs_input' }),
+  chat('c2', 'Tidy the footer', 5, {
+    status: 'running',
+    lifecycleState: 'running',
+    hasActiveTurn: true,
+  }),
+  chat('c3', 'Check the contact form', 50, { projectSlug: undefined }),
+  chat('c4', 'Name the new page', 900),
+];
 const MENTION = {
   id: 'c2000000-0000-4000-8000-000000000001',
   source: 'project-room',
@@ -107,6 +142,8 @@ async function openHome(
     tasksWait?: Promise<void>;
     /** Projects that are refused although they were listed. */
     gone?: readonly string[];
+    /** Their own chats: the server answers them with no others. */
+    chats?: readonly unknown[];
     path?: string;
   },
 ) {
@@ -181,6 +218,9 @@ async function openHome(
           })),
       }),
     ),
+  );
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.fulfill(json(options.chats ?? [])),
   );
   await page.route('**/api/me/notifications**', (route) =>
     route.fulfill(json(options.mentions?.() ?? [MENTION])),
@@ -288,10 +328,50 @@ for (const width of [390, 1440]) {
   });
 }
 
+for (const width of [390, 1440])
+  for (const shared of [true, false])
+    test(`their newest chats stand last, ${shared ? 'under' : 'also without'} a Project, at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await openHome(page, {
+        width,
+        chats: CHATS,
+        ...(!shared && { projects: () => [], mentions: () => [] }),
+      });
+      const mine = home(page).getByRole('region', { name: 'Your chats' });
+      await expect(mine.getByRole('listitem')).toHaveCount(3);
+      await expect(mine.getByRole('listitem')).toHaveText([
+        /^Move the opening hours.*Question/s,
+        /^Tidy the footer.*Working/s,
+        /^Check the contact form/,
+      ]);
+      const above = home(page).getByRole('region', {
+        name: shared
+          ? 'Shared with you'
+          : 'Nothing is shared with you here yet',
+      });
+      const [top, own] = [await above.boundingBox(), await mine.boundingBox()];
+      expect((own?.y ?? 0) >= (top?.y ?? 0) + (top?.height ?? 0)).toBe(true);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: testInfo.outputPath(`member-${width}-${shared}.png`),
+      });
+      await mine.getByRole('link', { name: 'Show all chats' }).click();
+      await expect(page).toHaveURL(/\/chats$/);
+    });
+
 test('Home asks Station for nothing an invited person is refused', async ({
   page,
 }) => {
-  const asked = await openHome(page, { width: 1440, path: '/no-such-page' });
+  const asked = await openHome(page, {
+    width: 1440,
+    path: '/no-such-page',
+    chats: CHATS,
+  });
   await expect(page.getByRole('navigation').first()).toBeVisible();
   await page.waitForLoadState('networkidle').catch(() => {});
   // The frame around every page asks for more; that is not Home's. A page
