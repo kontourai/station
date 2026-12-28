@@ -840,6 +840,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/automation-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Automations',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An automation run that a restart cut off: its page says what happened, its chat stands once under Needs you, also after a second restart during Continue and again after Mark done, and Continue gives the run its result. Live because the scheduler, recovery and the list of what needs the person are the real server’s, over real same-home restarts. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
     path: 'tests/native-conversation-restart.spec.ts',
     bucket: 'smoke-live',
     surface: 'Chat / Orchestration',

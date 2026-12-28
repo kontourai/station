@@ -38,6 +38,8 @@ type Mode = 'signed-out' | 'signed-in' | 'expired';
 export interface StandInStation {
   live: LiveStation;
   setMode(mode: Mode): void;
+  /** Whether its plain answers wait, so that a turn is still under way. */
+  hold(on: boolean): void;
   /** What the program was told and did, one line each. */
   log(): string[];
   clearLog(): void;
@@ -104,6 +106,10 @@ echo 'echo "Installing the stand-in"; ln -s "${join(program, 'claude')}" "${join
     { mode: 0o755 },
   );
   const setMode = (next: Mode) => writeFileSync(join(state, 'mode'), next);
+  const hold = (on: boolean) =>
+    on
+      ? writeFileSync(join(state, 'hold'), '')
+      : rmSync(join(state, 'hold'), { force: true });
   const clearLog = () => writeFileSync(join(state, 'log'), '');
   setMode(mode);
   clearLog();
@@ -144,6 +150,7 @@ echo 'echo "Installing the stand-in"; ln -s "${join(program, 'claude')}" "${join
   return {
     live,
     setMode,
+    hold,
     clearLog,
     async restart() {
       await stopStation(live);
