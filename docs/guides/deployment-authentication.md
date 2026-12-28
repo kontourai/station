@@ -1014,7 +1014,7 @@ the browser name and choose **Request access**. Share the six-digit number
 only with the person who runs the Station. Opening the form sends no request.
 You can reload or come back in the same browser while you wait: the page shows
 the same number until the request expires, then offers **Ask again**. Once
-approved, a Project link opens that Project. A Task link opens its Brief.
+approved, a Project link opens that Project. A Task link opens its **Plan**.
 Choose **Chat** to read the discussion. Your own replies are marked **You**.
 When replies are enabled, you can send one from either tab.
 If the [presence preview](#let-a-guest-show-who-is-here) is available, open
@@ -1036,7 +1036,7 @@ The link grants no access and opening it sends no message or Agent request.
 
 Choose **Tasks** to go back to this Project, then **Projects**
 to switch Projects. Select a name to open it. The Task always
-opens on Brief, including when you return from the list. When a Task
+opens on **Plan**, including when you return from the list. When a Task
 becomes unavailable, Station checks access again. Choose **Browse shared
 Tasks** beside the Project name to see what remains available.
 
