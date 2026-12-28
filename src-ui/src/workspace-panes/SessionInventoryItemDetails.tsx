@@ -497,7 +497,7 @@ export function SessionInventoryItemDetails({
       {row.kind === 'station-session-output' ? (
         <>
           <h4>Declared output</h4>
-          <p>{row.output.label ?? row.output.descriptor.kind}</p>
+          <p>{item.label}</p>
           <p>
             Declared {row.output.declaredAt}. Use{' '}
             {row.output.descriptor.kind === 'workspace-file'

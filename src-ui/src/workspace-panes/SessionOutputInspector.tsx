@@ -1,4 +1,5 @@
 import type { StationBasisPaneRequestScope } from '@kontourai/station-basis-pane/station-basis-pane';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { StationSessionOutputRow } from '@kontourai/station-contracts/session-inventory';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
@@ -153,7 +154,7 @@ export function SessionOutputInspector({
       {data?.kind === 'metadata' ? (
         <p>
           {descriptor.kind === 'pull-request'
-            ? 'Metadata only. This pull request is live external state.'
+            ? `Metadata only. This ${pullRequestWording(descriptor).noun} is live external state.`
             : `There's no preview for this kind of file. ${
                 data.keptRef
                   ? 'Download it to open it.'

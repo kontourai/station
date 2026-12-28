@@ -910,6 +910,61 @@ describe('ConnectedSessionInventory', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  test.each([
+    ['gitlab', undefined, 'tools/reports !42', 'merge request', 'Keep MR'],
+    ['github', undefined, 'tools/reports #42', 'pull request', 'Keep PR'],
+    [
+      'gitlab',
+      'Review the report',
+      'Review the report',
+      'merge request',
+      'Keep MR',
+    ],
+  ] as const)(
+    'shows %s output %s in the row and inspector',
+    async (provider, label, title, noun, keep) => {
+      configure();
+      const { label: _label, ...declared } = output.output;
+      const request = {
+        ...output,
+        output: {
+          ...declared,
+          ...(label && { label }),
+          descriptor: {
+            kind: 'pull-request' as const,
+            provider,
+            host: `${provider}.example.test`,
+            repository: { owner: 'tools', name: 'reports' },
+            ref: '42',
+            nativeId: '123',
+            liveExternal: true as const,
+          },
+        },
+      };
+      hooks.inventory.mockReturnValue({
+        data: {
+          ...projection,
+          groups: [{ ...projection.groups[0], items: [request] }],
+        },
+        isLoading: false,
+        error: null,
+      });
+      render(<ConnectedSessionInventory sessionId="session" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+      );
+      expect(screen.getByText(title)).toBeTruthy();
+      expect(screen.getByRole('button', { name: keep })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
+      const dialog = await screen.findByRole('dialog', { name: title });
+      expect(
+        within(dialog).getByText(
+          `Metadata only. This ${noun} is live external state.`,
+        ),
+      ).toBeTruthy();
+    },
+  );
+
   test('defers inspection, paging, and Task reads until their explicit actions', async () => {
     configure();
     hooks.inspection.mockClear();

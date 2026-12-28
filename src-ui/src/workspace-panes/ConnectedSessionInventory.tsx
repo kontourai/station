@@ -7,6 +7,7 @@ import {
   type SessionInventoryViewItem,
 } from '@kontourai/station-basis-pane/session-inventory-view';
 import { BasisStandingAssessmentSummary } from '@kontourai/station-basis-pane/station-basis-pane';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type AnySessionInventoryGroupPage,
   type AnySessionInventoryProjection,
@@ -449,7 +450,6 @@ function OutputAction({
     setInspectOpen(false);
     setLooking(false);
   }, []);
-  const descriptor = row?.output.descriptor;
   const link = useMarkdownLinkContext();
   // The list can be of another chat than the one whose links these are, and a
   // path alone names a file in the wrong folder then.
@@ -460,7 +460,8 @@ function OutputAction({
       : null;
   const openFile = useConversationFileOpener(ownLink);
   if (!row) return null;
-  const isFile = descriptor?.kind === 'workspace-file';
+  const { descriptor } = row.output;
+  const isFile = descriptor.kind === 'workspace-file';
   if (action === 'inspect-output')
     return (
       <>
@@ -520,7 +521,11 @@ function OutputAction({
       scope={scope}
       currentProjectId={currentProjectId}
       requestScope={requestScope}
-      label={action === 'keep-file' ? 'Keep file' : 'Keep PR'}
+      label={
+        isFile
+          ? 'Keep file'
+          : `Keep ${pullRequestWording(descriptor).abbreviation}`
+      }
     />
   );
 }
@@ -655,7 +660,10 @@ function KeepOutputInTask({
       {row.output.descriptor.kind === 'workspace-file' ? (
         <small>Kept files are immutable snapshots.</small>
       ) : (
-        <small>Kept pull requests are live external references.</small>
+        <small>
+          Keeping this {pullRequestWording(row.output.descriptor).noun} saves a
+          live reference.
+        </small>
       )}
       {outcome ? <span role="status">{outcome}</span> : null}
     </>
