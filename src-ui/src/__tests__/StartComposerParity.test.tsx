@@ -904,9 +904,15 @@ test.each(['home', 'dock'] as const)(
       );
       fireEvent.change(field, { target: { value: 'Keep this draft' } });
       fireEvent.click(agentChip(root));
-      fireEvent.click(
-        await screen.findByRole('button', { name: /^Claude(?:\s|$)/ }),
-      );
+      // The menu also offers a separate Connect Claude action.
+      const agentRow = await waitFor(() => {
+        const rows = document.querySelectorAll<HTMLButtonElement>(
+          'button[data-agent-slug="claude"]',
+        );
+        expect(rows).toHaveLength(1);
+        return rows[0];
+      });
+      fireEvent.click(agentRow);
       const close = screen.queryByRole('button', { name: 'Close settings' });
       if (close) fireEvent.click(close);
       const setup = await within(root).findByRole(
