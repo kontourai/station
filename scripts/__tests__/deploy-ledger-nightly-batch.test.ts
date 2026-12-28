@@ -1287,7 +1287,11 @@ describe.skipIf(process.platform === 'win32')(
             'echo continued',
           ].join('\n'),
         ],
-        { env: { PATH: process.env.PATH, OUTCOME: outcome }, encoding: 'utf8' },
+        {
+          env: { PATH: process.env.PATH, OUTCOME: outcome },
+          encoding: 'utf8',
+          windowsHide: true,
+        },
       );
       expect(result.stdout).toContain(
         'called scripts/nightly-ledger-window.mjs',

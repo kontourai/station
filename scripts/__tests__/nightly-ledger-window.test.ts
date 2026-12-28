@@ -58,25 +58,29 @@ function ref(branch = group.head_branch, sha = group.head_sha) {
 
 function clock() {
   let elapsed = 0;
-  const wait = vi.fn(async (ms: number) => {
+  const delays: number[] = [];
+  function wait<T = void>(ms?: number, value?: T): Promise<T>;
+  async function wait(ms = 0, value?: unknown) {
     if (!(ms > 0) || elapsed + ms > 3_600_000) throw new Error('invalid wait');
+    delays.push(ms);
     elapsed += ms;
-  });
-  return { wait, now: () => elapsed };
+    return value;
+  }
+  return { wait, delays, now: () => elapsed };
 }
 
 it('leaves when the initial group lands even if its queue ref still exists', async () => {
   const request = candidate()
     .mockResolvedValueOnce(ref())
     .mockResolvedValueOnce(ref('main'));
-  const { wait, now } = clock();
+  const { wait, delays, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
   expect(request.mock.calls[4][0]).toContain('/runs/10/attempts/2/jobs');
   expect(request.mock.calls[5][0]).toContain(
     `/git/ref/heads/${group.head_branch}`,
   );
   expect(request.mock.calls[6][0]).toContain('/git/ref/heads/main');
-  expect(wait.mock.calls).toEqual([[60_000]]);
+  expect(delays).toEqual([60_000]);
 });
 
 it('follows only the original group when main moves and the group is replaced', async () => {
@@ -85,9 +89,9 @@ it('follows only the original group when main moves and the group is replaced', 
     .mockResolvedValueOnce(ref('main', 'c'.repeat(40)))
     .mockResolvedValueOnce(Response.json({ workflow_runs: [] }))
     .mockResolvedValueOnce(ref(group.head_branch, 'c'.repeat(40)));
-  const { wait, now } = clock();
+  const { wait, delays, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(wait.mock.calls).toEqual([[60_000], [60_000]]);
+  expect(delays).toEqual([60_000, 60_000]);
   expect(request).toHaveBeenCalledTimes(9);
   expect(request.mock.calls[8][0]).toBe(request.mock.calls[5][0]);
 });
