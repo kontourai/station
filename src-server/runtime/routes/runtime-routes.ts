@@ -10928,8 +10928,10 @@ export function configureRuntimeRoutes(
   const runtimeContext = context.buildRuntimeContext();
 
   // Opening Station reads the Agent list, so the list waits for no engine.
-  const engineReadiness = new EngineReadiness(context.connectionService, () =>
-    context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED),
+  const engineReadiness = new EngineReadiness(
+    context.connectionService,
+    () => context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED),
+    (changed) => context.providerService.onLaunchabilityChange(changed),
   );
   context.connectionService.endWith(() => engineReadiness.dispose());
 

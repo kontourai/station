@@ -1,6 +1,7 @@
 import { ACPStatus } from '@kontourai/station-contracts/acp';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { onCliProbesForgotten } from '../../providers/auth/shared-cli-probe.js';
+import { onEngineAccountChanged } from '../acp/engine-auth-status.js';
 import type { ConnectionService } from './connection-service.js';
 import {
   LastKnownAnswers,
@@ -31,18 +32,20 @@ export type EngineReadinessRow = AgentConnectionView & {
  */
 export class EngineReadiness {
   private readonly answers: LastKnownAnswers<AgentConnectionView>;
-  private readonly stopListening: () => void;
+  private readonly stopListening: ReadonlyArray<() => void>;
+  private accounts: ReadonlyMap<string, string | undefined> = new Map();
 
   constructor(
     private readonly connections: Pick<
       ConnectionService,
-      'listRuntimeConnections'
+      'listRuntimeConnections' | 'accountsInUse'
     >,
     changed: () => void,
+    onProvidersChanged: (changed: () => void) => () => void,
   ) {
     this.answers = new LastKnownAnswers({
       saved: () => this.saved(),
-      version: savedFacts,
+      version: (row) => savedFacts(row, this.accounts.get(row.id)),
       check: (row, signal) => this.check(row, signal),
       changed,
       limitMs: NO_ANSWER_AFTER_MS,
@@ -50,10 +53,14 @@ export class EngineReadiness {
       freshMs: FRESH_MS,
       retryDelaysMs: RETRY_DELAYS_MS,
     });
-    // A sign-in, an install or "Check again" has made every answer old.
-    this.stopListening = onCliProbesForgotten(() => {
-      void this.answers.askAllAgain().catch(() => undefined);
-    });
+    // Nobody may see "Ready" for what was just changed, signed out or removed.
+    this.stopListening = [
+      onCliProbesForgotten(() => this.answers.forget()),
+      onEngineAccountChanged((id) =>
+        this.answers.forget((row) => row.id === id),
+      ),
+      onProvidersChanged(() => this.answers.forget(isOwnEngine)),
+    ];
   }
 
   async read(): Promise<EngineReadinessRow[]> {
@@ -64,16 +71,18 @@ export class EngineReadiness {
   }
 
   dispose(): void {
-    this.stopListening();
+    for (const stop of this.stopListening) stop();
     this.answers.dispose();
   }
 
   /** What the settings and Station's own records say, asking no engine. */
-  private saved(): Promise<AgentConnectionView[]> {
-    return this.connections.listRuntimeConnections({
+  private async saved(): Promise<AgentConnectionView[]> {
+    const rows = await this.connections.listRuntimeConnections({
       ...NO_ENGINE_CHECKS,
       includeModelConnections: false,
     });
+    this.accounts = await this.connections.accountsInUse(rows);
+    return rows;
   }
 
   private async check(
@@ -86,10 +95,7 @@ export class EngineReadiness {
       only: row.id,
       includeModelCatalog: false,
       includeCommands: false,
-      checkTimeoutMs:
-        row.config.provider === 'station-agent'
-          ? OWN_ENGINE_CHECK_MS
-          : ATTEMPT_MS,
+      checkTimeoutMs: isOwnEngine(row) ? OWN_ENGINE_CHECK_MS : ATTEMPT_MS,
       signal,
     });
     if (!answered || answered.config.inspectionPartial === true)
@@ -116,12 +122,20 @@ function needsAnswer(row: AgentConnectionView): boolean {
   return row.enabled && row.config.signInRefused !== true;
 }
 
+/** Station's own engine is ready when any provider is. */
+function isOwnEngine(row: AgentConnectionView): boolean {
+  return row.config.provider === 'station-agent';
+}
+
 function handshakeEnded(status: unknown): boolean {
   return status === ACPStatus.AVAILABLE || status === ACPStatus.UNAVAILABLE;
 }
 
 /** What makes an earlier answer worthless once it changes. */
-function savedFacts(row: AgentConnectionView): string {
+function savedFacts(
+  row: AgentConnectionView,
+  account: string | undefined,
+): string {
   const {
     acpProbeStatus,
     signInRefused,
@@ -133,6 +147,7 @@ function savedFacts(row: AgentConnectionView): string {
   } = row.config;
   return JSON.stringify([
     row.enabled,
+    account,
     settings,
     handshakeEnded(acpProbeStatus) ? acpProbeStatus : 'open',
     signInRefused,

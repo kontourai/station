@@ -41,6 +41,8 @@ interface Answer<Row> {
   /** Of the check it came from: that one says it is silent only once. */
   order: number;
   at: number;
+  /** The settings it was asked with. */
+  saved: Row;
   /** Absent: the limit passed without one. */
   row?: Row;
   /** The same answer as before, as text, to tell a change from a repeat. */
@@ -48,8 +50,9 @@ interface Answer<Row> {
   silentRounds: number;
 }
 
-interface Check {
+interface Check<Row> {
   version: string;
+  saved: Row;
   order: number;
   stop: AbortController;
   /** An answer came, or the limit passed. The check may still be running. */
@@ -61,7 +64,7 @@ const NEXT_SIGNAL_MS = 1_000;
 
 export class LastKnownAnswers<Row extends { id: string }> {
   private readonly answers = new Map<string, Answer<Row>>();
-  private readonly checks = new Map<string, Check>();
+  private readonly checks = new Map<string, Check<Row>>();
   private readonly retries = new Map<string, NodeJS.Timeout>();
   private disposed = false;
   private signal: NodeJS.Timeout | undefined;
@@ -92,9 +95,19 @@ export class LastKnownAnswers<Row extends { id: string }> {
     if (row) this.startOver(row);
   }
 
-  /** What was asked about has just been changed: every answer is worthless. */
-  async askAllAgain(): Promise<void> {
-    for (const row of await this.deps.saved()) this.startOver(row);
+  /**
+   * What was asked about has just been changed or removed. Gone when this
+   * returns, so that no read can still show it; the next read asks anew.
+   */
+  forget(about: (row: Row) => boolean = () => true): void {
+    const kept = [...this.answers, ...this.checks];
+    for (const [id, { saved }] of kept)
+      if (about(saved)) {
+        this.answers.delete(id);
+        this.stopCheck(id);
+        this.stopRetry(id);
+      }
+    if (kept.length > 0) this.announce();
   }
 
   /** This one row once its check has settled, for a caller that needs it. */
@@ -138,8 +151,9 @@ export class LastKnownAnswers<Row extends { id: string }> {
     this.stopCheck(row.id);
     this.stopRetry(row.id);
     this.lastOrder += 1;
-    const check: Check = {
+    const check: Check<Row> = {
       version,
+      saved: row,
       order: this.lastOrder,
       stop: new AbortController(),
       settled: Promise.resolve(),
@@ -149,7 +163,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
     return check.settled;
   }
 
-  private run(row: Row, check: Check): Promise<void> {
+  private run(row: Row, check: Check<Row>): Promise<void> {
     return new Promise((settled) => {
       const end = (answer?: Row) => {
         clearTimeout(limit);
@@ -180,7 +194,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
     });
   }
 
-  private keepAnswer(id: string, check: Check, row: Row): void {
+  private keepAnswer(id: string, check: Check<Row>, row: Row): void {
     const before = this.answers.get(id);
     const text = JSON.stringify(row);
     // The settings may have changed while it was asked: it answered for these.
@@ -189,6 +203,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
       version,
       order: check.order,
       at: Date.now(),
+      saved: check.saved,
       row,
       text,
       silentRounds: 0,
@@ -196,7 +211,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
     if (before?.version !== version || before.text !== text) this.announce();
   }
 
-  private keepSilence(id: string, check: Check): void {
+  private keepSilence(id: string, check: Check<Row>): void {
     if (this.checks.get(id) !== check) return;
     const before = this.answers.get(id);
     // The limit has said so already; now the check itself has given up.
@@ -210,6 +225,7 @@ export class LastKnownAnswers<Row extends { id: string }> {
       version: check.version,
       order: check.order,
       at: Date.now(),
+      saved: check.saved,
       ...(row ? { row } : {}),
       text,
       silentRounds,

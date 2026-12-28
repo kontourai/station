@@ -192,8 +192,12 @@ describe('what providers and engines last answered', () => {
     expect(await read()).toEqual(['quick ready', 'silent no-answer']);
     expect(asked).toEqual(['quick', 'silent', 'silent']);
 
-    await memory.askAllAgain();
-    expect(await read()).toEqual(['quick checking', 'silent checking']);
+    // Changed or removed by somebody: gone before the next read begins.
+    memory.forget(({ id }) => id === 'quick');
+    const now = read();
+    expect(await now).toEqual(['quick checking', 'silent no-answer']);
+    await pass(300);
+    expect(await read()).toEqual(['quick ready', 'silent no-answer']);
   });
 
   test('a removed row is forgotten, with its timer', async () => {

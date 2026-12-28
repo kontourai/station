@@ -1,6 +1,7 @@
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { forgetCliProbes } from '../../../providers/auth/shared-cli-probe.js';
+import { engineAccountChanged } from '../../acp/engine-auth-status.js';
 import { EngineReadiness } from '../engine-readiness.js';
 
 type Options = Parameters<
@@ -15,6 +16,8 @@ let engines: Array<{
 let asked: string[];
 let changed: ReturnType<typeof vi.fn<() => void>>;
 let readiness: EngineReadiness;
+let accounts: Map<string, string>;
+let providersChanged: () => void;
 
 const row = (facts: { id: string } & Record<string, unknown>) =>
   ({
@@ -49,7 +52,15 @@ beforeEach(() => {
   vi.useFakeTimers();
   asked = [];
   changed = vi.fn<() => void>();
-  readiness = new EngineReadiness({ listRuntimeConnections }, changed);
+  accounts = new Map();
+  readiness = new EngineReadiness(
+    { listRuntimeConnections, accountsInUse: async () => accounts },
+    changed,
+    (listener) => {
+      providersChanged = listener;
+      return () => undefined;
+    },
+  );
 });
 afterEach(() => {
   readiness.dispose();
@@ -128,22 +139,53 @@ describe('how the engines stand, without waiting for any', () => {
     expect(asked).toEqual(['kiro']);
   });
 
-  test('after a sign-in or "Check again" every engine is asked anew', async () => {
+  test.each([
+    ['a sign-out', () => engineAccountChanged('codex')],
+    ['a sign-in or "Check again"', () => forgetCliProbes()],
+    ['a switch to another account', () => accounts.set('codex', 'work')],
+    ['turning it off', () => (engines[0]!.saved.enabled = false)],
+    ['removing it', () => engines.splice(0, 1)],
+  ])(
+    'after %s nobody sees the old "Ready", not even once',
+    async (_, change) => {
+      engines = [
+        { saved: { id: 'codex' }, answer: { status: 'ready' } },
+        { saved: { id: 'claude' }, answer: { status: 'ready' } },
+      ];
+      await states();
+      await pass(300);
+      expect(await states()).toEqual(['codex ready', 'claude ready']);
+      change();
+      expect(
+        (await readiness.read()).filter(
+          ({ id, enabled, readiness: open }) =>
+            id === 'codex' && enabled && !open,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  test("a changed provider concerns Station's own engine only", async () => {
     engines = [
-      { saved: { id: 'codex' }, answer: { status: 'missing_prerequisites' } },
+      {
+        saved: { id: 'own', config: { provider: 'station-agent' } },
+        answer: { status: 'ready' },
+      },
+      { saved: { id: 'codex' }, answer: { status: 'ready' } },
     ];
     await states();
     await pass(300);
-    engines[0]!.answer = { status: 'ready' };
-    expect(await states()).toEqual(['codex missing_prerequisites']);
-    forgetCliProbes();
-    await pass(0);
-    await pass(300);
-    expect(await states()).toEqual(['codex ready']);
+    providersChanged();
+    expect(await states()).toEqual(['own checking', 'codex ready']);
+  });
 
+  test('once ended, it asks nobody any more', async () => {
+    engines = [{ saved: { id: 'codex' }, answer: { status: 'ready' } }];
     readiness.dispose();
+    await states();
     forgetCliProbes();
     await pass(1_000);
-    expect(asked).toEqual(['codex', 'codex']);
+    expect(asked).toEqual([]);
+    expect(changed).not.toHaveBeenCalled();
   });
 });
