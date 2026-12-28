@@ -111,24 +111,20 @@ test("with Station's own copy it says what Station can't do afterwards", async (
 
 // What `repository-acquisition-routes.ts` answers.
 test.each([
-  {
-    status: 503,
-    code: 'github_sign_out_failed',
-    says: "GitHub's tool couldn't sign out. Check the internet connection of Kontour Station, then try again.",
-  },
-  {
-    status: 409,
-    code: 'github_account_changed',
-    says: 'Another GitHub account is active now.',
-  },
-  {
-    status: 403,
-    code: 'repository_operator_required',
-    says: 'Station refused to sign out of GitHub.',
-  },
+  [
+    'github_sign_out_failed',
+    503,
+    "GitHub's tool couldn't sign out. Check the internet connection of Kontour Station, then try again.",
+  ],
+  ['github_account_changed', 409, 'Another GitHub account is active now.'],
+  [
+    'repository_operator_required',
+    403,
+    'Station refused to sign out of GitHub.',
+  ],
 ])(
-  'a sign-out that failed with $code stays open with the reason, and the page reads again',
-  async ({ status, code, says }) => {
+  'a sign-out that failed with %s stays open with the reason, and the page reads again',
+  async (code, status, says) => {
     refusal = { status, code, error: 'Words of the server.' };
     const onSignedOut = open();
     await pressSignOut(EVERYWHERE);

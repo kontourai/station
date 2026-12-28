@@ -95,6 +95,8 @@ function mount(props: { forRefusedCopy?: boolean; startNow?: boolean } = {}) {
   const poll = () =>
     act(async () => {
       await client.refetchQueries({ queryKey: ['github-sign-in'] });
+      // The answer reaches the page one turn later.
+      await new Promise((done) => setTimeout(done, 0));
     });
   return { onSignedIn, poll };
 }
@@ -114,7 +116,7 @@ test('one press shows the code, one more copies it and opens GitHub, and the res
   expect(button.textContent).toBe('Getting a code…');
   station = waiting;
   await poll();
-  expect(screen.getByText('4F2A-91CD')).toBeTruthy();
+  expect(await screen.findByText('4F2A-91CD')).toBeTruthy();
   expect(screen.getByText('Enter this code at GitHub')).toBeTruthy();
   // The same button all the way, so the keyboard keeps its place.
   expect(main()).toBe(button);
