@@ -14,7 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { copyToClipboard } from '../lib/clipboard';
 import { openExternalLink } from '../platform/openExternalLink';
-import { describeStationFailure } from '../utils/stationFailure';
+import { describeWriteFailure } from '../utils/stationFailure';
 import { Button } from './Button';
 import { AttachedNotice } from './state/AttachedNotice';
 import './GitHubSignInCard.css';
@@ -146,7 +146,7 @@ export function GitHubSignInCard({
   const starting = change.isPending && change.variables === 'POST';
   const waiting = starting || live || phase === 'completed';
   const failure = change.error
-    ? { text: describeStationFailure(change.error).body }
+    ? { text: describeWriteFailure(change.error, 'sign in to GitHub') }
     : phase === 'failed'
       ? failureText(signIn?.reason, stationName)
       : null;

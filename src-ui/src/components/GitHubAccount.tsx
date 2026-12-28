@@ -7,7 +7,7 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { describeStationFailure } from '../utils/stationFailure';
+import { describeWriteFailure } from '../utils/stationFailure';
 import { Button } from './Button';
 import { ConfirmModal } from './modals/ConfirmModal';
 
@@ -16,6 +16,16 @@ const accountKey = (authority: ApiRequestScope) => [
   authority.apiBase,
   authority.authorityKey,
 ];
+
+/** Why the sign-out failed, by what Station answered. */
+function signOutFailure(error: Error, stationName: string): string {
+  const code = 'code' in error ? error.code : undefined;
+  if (code === 'github_account_changed')
+    return 'Another GitHub account is active now.';
+  if (code === 'github_sign_out_failed')
+    return `GitHub's tool couldn't sign out. Check the internet connection of ${stationName}, then try again.`;
+  return describeWriteFailure(error, 'sign out of GitHub');
+}
 
 /** Who is signed in to GitHub on the Station's computer. */
 export function useGitHubAccount(authority: ApiRequestScope): {
@@ -129,7 +139,7 @@ export function GitHubSignOut({
         variant="danger"
         pending={signOut.isPending}
         error={
-          signOut.error ? describeStationFailure(signOut.error).body : null
+          signOut.error ? signOutFailure(signOut.error, stationName) : null
         }
         onConfirm={() => signOut.mutate(login)}
         onCancel={() => setAsking(false)}

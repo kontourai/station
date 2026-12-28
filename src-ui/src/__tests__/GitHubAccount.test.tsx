@@ -17,7 +17,7 @@ const authority = {
   isCurrent: () => true,
 };
 let onlyForStation: true | undefined;
-let refusal: { status: number; error: string } | undefined;
+let refusal: { status: number; code: string; error: string } | undefined;
 let sent: unknown[];
 let account: string | null | undefined;
 const client = new QueryClient({
@@ -44,7 +44,7 @@ beforeEach(() => {
         sent.push(JSON.parse(String(init?.body)));
         if (refusal)
           return Response.json(
-            { success: false, error: refusal.error },
+            { success: false, code: refusal.code, error: refusal.error },
             { status: refusal.status },
           );
       } else if (!url.endsWith('/github/sign-in') || init?.method === 'POST')
@@ -109,15 +109,33 @@ test("with Station's own copy it says what Station can't do afterwards", async (
   ).toBeTruthy();
 });
 
-test('a sign-out that failed stays open with the reason, and the page reads again', async () => {
-  refusal = { status: 503, error: "GitHub's tool couldn't sign out." };
-  const onSignedOut = open();
-  await pressSignOut(EVERYWHERE);
-  expect(
-    await screen.findByText(/GitHub's tool couldn't sign out/),
-  ).toBeTruthy();
-  expect(onSignedOut).toHaveBeenCalledOnce();
-});
+// What `repository-acquisition-routes.ts` answers.
+test.each([
+  {
+    status: 503,
+    code: 'github_sign_out_failed',
+    says: "GitHub's tool couldn't sign out. Check the internet connection of Kontour Station, then try again.",
+  },
+  {
+    status: 409,
+    code: 'github_account_changed',
+    says: 'Another GitHub account is active now.',
+  },
+  {
+    status: 403,
+    code: 'repository_operator_required',
+    says: 'Station refused to sign out of GitHub.',
+  },
+])(
+  'a sign-out that failed stays open with the reason, and the page reads again ($code)',
+  async ({ status, code, says }) => {
+    refusal = { status, code, error: 'Words of the server.' };
+    const onSignedOut = open();
+    await pressSignOut(EVERYWHERE);
+    expect(await screen.findByText(says)).toBeTruthy();
+    expect(onSignedOut).toHaveBeenCalledOnce();
+  },
+);
 
 test('Cancel signs nobody out', async () => {
   const onSignedOut = open();
