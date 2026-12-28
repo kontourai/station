@@ -37,6 +37,8 @@ type ActiveChatsContextType = {
         handler: () => void;
         /** Ask first with the shared unconfirmed-message discard. */
         confirm?: 'unconfirmed-discard';
+        /** See `ChatMessage.action` in types.ts. */
+        whileInBox?: string;
       };
       fullAccessRefusal?: FullAccessRefusalNotice;
       sendFailure?: boolean;
@@ -115,6 +117,8 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
           handler: () => void;
           /** Ask first with the shared unconfirmed-message discard. */
           confirm?: 'unconfirmed-discard';
+          /** See `ChatMessage.action` in types.ts. */
+          whileInBox?: string;
         };
         sendFailure?: boolean;
         deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;

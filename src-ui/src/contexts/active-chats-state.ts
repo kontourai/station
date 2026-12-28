@@ -2190,7 +2190,7 @@ export function withoutEditedResends(chat: ChatUIState): ChatUIState {
   const edited = (message: ChatMessage | EphemeralMessage) =>
     message.action?.whileInBox !== undefined &&
     !standsFirstInBox(chat.input, message.action.whileInBox);
-  const messages = chat.messages.some(edited)
+  const messages = chat.messages?.some(edited)
     ? chat.messages.map((message) =>
         edited(message) ? { ...message, action: undefined } : message,
       )

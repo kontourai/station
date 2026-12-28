@@ -88,7 +88,7 @@ describe('translateChatError', () => {
         message: `OAuth session expired and could not be refreshed. ${HELD}`,
         agentName: 'Harbor',
       });
-      expect(translation.title).toBe('This engine needs to be signed in');
+      expect(translation.title).toBe('This engine’s sign-in has expired');
       expect(translation.body).toMatch(/Your message wasn’t sent\.$/);
     });
 
