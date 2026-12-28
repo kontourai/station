@@ -2857,6 +2857,22 @@ async function main() {
   let runFailure = null;
   let cleanupFailure = null;
   try {
+    // The Actions container mounts the checkout under another UID. Its
+    // original HOME trusts that mount, but the suite must not inherit the
+    // host's Git config or credentials. Reset any system-wide exceptions.
+    if (hiddenEngines && process.env.GITHUB_ACTIONS === 'true') {
+      const checkout = realpathSync(process.cwd());
+      if (
+        process.env.GITHUB_WORKSPACE === checkout &&
+        !checkout.endsWith('/*')
+      ) {
+        writeFileSync(
+          join(childEnv.HOME, '.gitconfig'),
+          `[safe]\n\tdirectory =\n\tdirectory = ${JSON.stringify(checkout)}\n`,
+          { flag: 'wx', mode: 0o600 },
+        );
+      }
+    }
     started = await startWithPortRetry({
       label: instance,
       logPath: serverLog,
