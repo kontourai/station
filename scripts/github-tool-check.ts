@@ -8,10 +8,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { GitHubTool } from '../src-server/services/setup/github-tool.js';
 import { githubToolFolder } from '../src-server/services/setup/station-tools.js';
 import { withoutRunner } from './engine-install-check.js';
+import { invokedDirectly } from './lib/module-entry.mjs';
 
 /** Why it doesn't work here, or undefined. */
 export async function whyGitHubToolFails(
@@ -34,7 +34,7 @@ export async function whyGitHubToolFails(
     : 'It was fetched, but answers with another version';
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (invokedDirectly(import.meta.url)) {
   if (
     process.env.GITHUB_ACTIONS !== 'true' ||
     process.env.RUNNER_ENVIRONMENT !== 'github-hosted'
