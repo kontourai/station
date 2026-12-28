@@ -29,6 +29,7 @@ import { readSnoozes } from '../utils/activity-snooze-store';
 import { readInboxDismissals } from '../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
+import { chooseOverflow } from './helpers/overflow-menu';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
@@ -874,7 +875,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: /^In 1 hour,/ }),
         );
@@ -891,7 +892,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: 'Wake now' }),
         );
@@ -906,7 +907,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: 'Mark done' }),
         );

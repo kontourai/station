@@ -44,6 +44,7 @@ import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
 } from '../views/home/home-view-model';
+import { chooseOverflow } from './helpers/overflow-menu';
 
 const NOW = Date.parse('2026-09-23T20:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -401,7 +402,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
       .closest('button')!;
     details.focus();
     fireEvent.contextMenu(details);
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseOverflow('More for selected conversations', 'Details');
     const sheet = await screen.findByRole('dialog', {
       name: `Details for ${staleTitle}`,
     });
@@ -437,7 +438,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
       .closest('button')!;
     freshDetails.focus();
     fireEvent.contextMenu(freshDetails);
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseOverflow('More for selected conversations', 'Details');
     const freshSheet = await screen.findByRole('dialog', {
       name: `Details for ${freshTitle}`,
     });
