@@ -93,6 +93,15 @@ const REFUSED_HEADERS = [
   INTERNAL_PROXY_PEER_HEADER,
 ] as const;
 
+/**
+ * On Windows a try starts programs that set file rights, and the server stands
+ * still until they answer. After a failure it therefore waits before the next
+ * try instead of standing still again at every check.
+ */
+const WINDOWS_RETRY_AFTER_FAILURE_MS = 5 * 60_000;
+/** For the same reason shorter than the budget of a one-time caller (#2805). */
+const PUBLISH_TRUST_TIMEOUT_MS = 10_000;
+
 /** What the API server provider lends the pinned listener. */
 export interface PinnedHostApp {
   fetch(request: Request, env: unknown): Response | Promise<Response>;
@@ -111,6 +120,8 @@ export interface PinnedHostListenerOptions {
   homeDir: string;
   now?: () => number;
   intervalMs?: number;
+  /** The wait after a failed try; 0 tries again at the next check. */
+  retryAfterFailureMs?: number;
 }
 
 const controllers = new WeakMap<object, PinnedHostListener>();
@@ -168,6 +179,8 @@ export class PinnedHostListener {
   private lastSweep = 0;
   private queue: Promise<void> = Promise.resolve();
   private failure?: string;
+  /** When the last try failed; choosing the preview anew forgets it. */
+  private failedAt?: number;
   private environmentId: () => string = () => '';
   private warn?: (message: string, detail?: Record<string, unknown>) => void;
 
@@ -261,12 +274,24 @@ export class PinnedHostListener {
     return (this.options.now ?? Date.now)();
   }
 
+  private pausesAfterFailure(): boolean {
+    if (this.failedAt === undefined) return false;
+    const pause =
+      this.options.retryAfterFailureMs ??
+      (process.platform === 'win32' ? WINDOWS_RETRY_AFTER_FAILURE_MS : 0);
+    const since = this.now() - this.failedAt;
+    // A clock that was set back must not lengthen the pause.
+    return since >= 0 && since < pause;
+  }
+
   private async reconcileNow(): Promise<void> {
     const app = this.app;
     if (!app || !this.previewEnabled()) {
+      this.failedAt = undefined;
       this.close();
       return;
     }
+    if (this.pausesAfterFailure()) return;
     try {
       if (!this.identity) {
         this.identity = loadOrCreateHostIdentity(this.options.homeDir, {
@@ -293,6 +318,7 @@ export class PinnedHostListener {
       }
       await this.open(app, this.identity);
       this.failure = undefined;
+      this.failedAt = undefined;
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'unknown failure';
@@ -302,6 +328,7 @@ export class PinnedHostListener {
         });
       }
       this.failure = message;
+      this.failedAt = this.now();
       this.close();
     }
   }
@@ -471,12 +498,21 @@ export class PinnedHostListener {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     writeOwnerOnlyFileSync(path, Buffer.from(JSON.stringify(record), 'utf8'), {
       // The app reads it on Windows only when folder and file are this user's
-      // alone. One call for both: each one starts a program there.
+      // alone. One call for both, since each one starts a program there. The
+      // empty file is made before its folder is protected: right only because
+      // it never holds a secret, and the app checks the certificate behind the
+      // port. A secret needs the folder first, as in `local-grant-file.ts`.
       protect: (temporaryPath) =>
-        hardenWindowsPathsTrusted(runWindowsTrustCommand, [
-          { kind: 'directory', path: dirname(path) },
-          { kind: 'file', path: temporaryPath },
-        ]),
+        hardenWindowsPathsTrusted(
+          (command, args) =>
+            runWindowsTrustCommand(command, args, {
+              timeout: PUBLISH_TRUST_TIMEOUT_MS,
+            }),
+          [
+            { kind: 'directory', path: dirname(path) },
+            { kind: 'file', path: temporaryPath },
+          ],
+        ),
     });
   }
 
