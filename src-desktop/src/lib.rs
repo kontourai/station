@@ -9913,8 +9913,11 @@ fn native_capability_report(app: AppHandle) -> NativeCapabilityReport {
 const LOCAL_BROWSER_PREVIEW_URL_MAX_BYTES: usize = 2048;
 #[cfg(not(mobile))]
 const LOCAL_BROWSER_PREVIEW_GRANT_TTL: Duration = Duration::from_secs(60);
+/// Windows asks a closed port again for about two seconds before it reports the
+/// refusal. A shorter wait would call every closed port unreachable there.
 #[cfg(not(mobile))]
-const LOCAL_BROWSER_PREVIEW_PROBE_DEADLINE: Duration = Duration::from_secs(1);
+const LOCAL_BROWSER_PREVIEW_PROBE_DEADLINE: Duration =
+    Duration::from_millis(if cfg!(windows) { 2_500 } else { 1_000 });
 
 #[cfg(not(mobile))]
 #[derive(Debug, Deserialize)]
@@ -10535,12 +10538,32 @@ mod external_link_tests {
 /// the separate-window command consumes, so a later caller cannot retarget it.
 #[cfg(not(mobile))]
 #[tauri::command]
-fn discover_local_browser_preview_target(
+async fn discover_local_browser_preview_target(
     app: AppHandle,
     request: NativeBrowserPreviewDiscoveryRequest,
-    grants: State<'_, NativeBrowserPreviewGrants>,
 ) -> NativeBrowserPreviewGrantResponse {
-    let service = unified_server_status(&app);
+    // The probe waits for the port, and neither the window nor other commands
+    // may wait with it.
+    tauri::async_runtime::spawn_blocking(move || {
+        let grants = app.state::<NativeBrowserPreviewGrants>();
+        discover_local_browser_preview_target_blocking(&app, &request, grants.inner())
+    })
+    .await
+    .unwrap_or_else(|_| {
+        browser_preview_grant_rejected(
+            "target-unreachable",
+            "Station could not check the approved local Browser Preview target.",
+        )
+    })
+}
+
+#[cfg(not(mobile))]
+fn discover_local_browser_preview_target_blocking(
+    app: &AppHandle,
+    request: &NativeBrowserPreviewDiscoveryRequest,
+    grants: &NativeBrowserPreviewGrants,
+) -> NativeBrowserPreviewGrantResponse {
+    let service = unified_server_status(app);
     let Some(service_endpoint) = service
         .api_base
         .filter(|_| matches!(service.phase, bundled_server_state::ServerPhase::Running))
@@ -10569,7 +10592,7 @@ fn discover_local_browser_preview_target(
             &approved_target,
             &service_endpoint,
             SystemTime::now(),
-            grants.inner(),
+            grants,
             observation,
         ),
         "refused" => browser_preview_grant_observation_rejected(
