@@ -88,8 +88,8 @@ Type `/usage` in a chat to open its Usage tab. The tab shows context size,
 account limits where permitted, and the usage this chat reported. Older links
 to Station’s `/stats` page redirect to `/usage`. The composer still sends an
 engine’s own `/stats` command to that engine. Reported costs and estimates
-have separate labels. Turn off **Show estimated costs** in Settings to see
-only reported costs.
+have separate labels. To see only reported costs, open **Settings → Chat →
+Under each answer**, choose **Customize** and turn off **Estimated costs**.
 
 Type `/` at the start of a message to inspect available commands. The list
 puts the closest name or alias first, then commands whose description has a

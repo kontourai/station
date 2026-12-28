@@ -123,8 +123,9 @@ that every listed option has passed a live workflow.
 
 Personal display choices now belong to the authenticated person on this Station:
 theme, accent, named color theme (family, dark flavor and accent; see
-[user color themes](../decisions/user-color-themes.md)), chat font and
-reasoning/tool visibility, answer delivery and width, diff
+[user color themes](../decisions/user-color-themes.md)), chat font size,
+answer delivery and width, the fields under each
+answer (including the estimate choice shared with Usage), diff
 style/wrapping, auto-hide, model-picker preferences, the conversation-delete
 confirmation and Developer navigation. The account preference contract is
 [`account-preferences.ts`](../../packages/contracts/src/account-preferences.ts).
@@ -359,7 +360,7 @@ The revamped, focused "Station settings" the product needs. Everything here
 configures the running server, not the person looking at it:
 log level, update channel/check, build provenance, host runtime status, diagnostics
 bundle, distribution profile, registry URL, terminal shell, MCP UI host, approval
-guardian, `defaultMaxTurns` / `defaultMaxOutputTokens`, trust-surface flag,
+guardian, trust-surface flag,
 feature flags (env-derived ones shown **read-only with provenance**, e.g.
 `mcpUiFrameOrigin` → "set by operator: MCP_UI_FRAME_PORT").
 Storage: `<STATION_HOME>/config/app.json`, typed contract at the route

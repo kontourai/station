@@ -7141,8 +7141,9 @@ not SSE**. Its body uses `prompt`, optional `model`, `tools`, `maxSteps`, and
 ```
 
 For VoltAgent, an authored Agent cap bounds this invocation even when the
-request gives a higher `maxSteps`. An omitted request cap uses the Agent or
-Station fallback. Strands uses its own limits.
+request gives a higher `maxSteps`. If the request omits `maxSteps`, this route
+uses the Agent's cap or 200 steps when the Agent has no cap. Strands uses its
+own limits.
 
 With an explicit tools array, it builds a temporary Agent with the selected
 loaded tools. With a schema on that branch, it asks for JSON and parses the
@@ -9790,8 +9791,10 @@ POST /invoke
 
 The [global owner](../../src-server/routes/agents/invoke-global.ts) builds a
 temporary Agent with selected tools from the runtime's global registry. The
-body also accepts `schema`, `model`, `structureModel`, and `system`. Model
-selection is `model` → configured `invokeModel` → `defaultModel`; structured
+body also accepts `schema`, `model`, `structureModel`, and `system`. Station
+prepends its shared instructions to `system` or, when that is empty or absent,
+to the Assistant's built-in prompt. An empty shared field adds nothing.
+Model selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 
