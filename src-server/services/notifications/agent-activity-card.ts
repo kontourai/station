@@ -339,7 +339,7 @@ function statusLabel(entry: {
 }
 
 /** The Inbox's word for it. */
-const QUESTION_ALERT_TITLE = 'Question';
+const QUESTION_ALERT_TITLE = SESSION_STATUS_WORDS.answer;
 
 const ALERT_TITLE: Partial<Record<AgentActivityPhase, string>> = {
   waiting_for_approval: 'Approval needed',

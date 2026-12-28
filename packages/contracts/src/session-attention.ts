@@ -347,7 +347,7 @@ export function sessionAttentionKind(
  */
 export const SESSION_STATUS_WORDS = {
   approval: 'Needs approval',
-  answer: 'Needs input',
+  answer: 'Question',
   waiting: 'Waiting on you',
   queued: 'Queued to send',
   blocked: 'Blocked',

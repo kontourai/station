@@ -3264,7 +3264,7 @@ metadata uses conservative approval display until a validated form is read. Olde
 classified from their validated input-request payload when the host projects
 its summary.
 
-The Inbox uses **Needs input** for input and **Needs approval** for
+The Inbox uses **Question** for input and **Needs approval** for
 permission. The conversation pill says **Needs approval · Review** for
 permission and **Needs you** for input alone. Permission takes precedence when
 both wait, matching the attention ladder. Requests answered locally stop asking for attention while

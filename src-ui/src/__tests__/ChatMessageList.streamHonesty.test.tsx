@@ -453,7 +453,7 @@ describe('station#3300 — settled turn stays settled on resume', () => {
 
     expect(
       screen.getByTestId('streaming-message').getAttribute('data-status-label'),
-    ).toBe('Needs you');
+    ).toBe('Needs approval');
   });
 
   test('station#2235: awaiting-approval with NO pending grant waits on the user, not on an approval', () => {

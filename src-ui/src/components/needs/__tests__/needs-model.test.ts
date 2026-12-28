@@ -147,7 +147,7 @@ describe('what needs the person', () => {
       title: 'question',
       place: 'Web',
       by: 'Claude Code',
-      what: 'Needs an answer',
+      what: 'Question',
     });
   });
 
@@ -204,14 +204,8 @@ describe('what needs the person', () => {
         attention,
       ]),
     ).toEqual([
-      ['chat', 'Needs an answer · Needs approval', 'Open', true, undefined],
-      [
-        'Tidy the notes',
-        'Needs approval · Needs an answer',
-        'Open',
-        true,
-        undefined,
-      ],
+      ['chat', 'Question · Needs approval', 'Open', true, undefined],
+      ['Tidy the notes', 'Needs approval · Question', 'Open', true, undefined],
       ['twice', '2 questions', 'Answer', true, undefined],
     ]);
   });

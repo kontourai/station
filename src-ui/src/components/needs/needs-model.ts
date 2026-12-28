@@ -119,7 +119,7 @@ function workNeed(
       kind === 'approval'
         ? attentionWord('approval')
         : kind === 'answer'
-          ? 'Needs an answer'
+          ? attentionWord('answer')
           : (status.detail ??
             status.reason?.replace(/\.$/, '') ??
             'Waits for you'),
@@ -177,8 +177,8 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   review_pending: 'A review waits for you',
   approval: attentionWord('approval'),
   'automation-stopped': 'Paused itself after failures',
-  needs_input: 'Needs an answer',
-  'task-question': 'Needs an answer',
+  needs_input: attentionWord('answer'),
+  'task-question': attentionWord('answer'),
   'follow-up-due': 'Follow-up due',
 };
 

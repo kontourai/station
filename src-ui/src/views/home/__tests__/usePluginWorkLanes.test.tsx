@@ -277,7 +277,7 @@ test('projects five lanes from sessions, durable Tasks and SSH environments', as
       needsYou: [
         {
           id: 'approval',
-          status: 'Needs you',
+          status: 'Needs approval',
           repository: 'kontourai/alpha',
         },
       ],

@@ -17,6 +17,8 @@ export const NeedsYouGlyph = /* @__PURE__ */ glyph('M8 3v6m0 3v1');
 const WORK_GLYPHS = {
   [WORK_STATUS_WORDS.working]: 'working',
   [WORK_STATUS_WORDS.needsYou]: 'needs-you',
+  [WORK_STATUS_WORDS.approval]: 'needs-you',
+  [WORK_STATUS_WORDS.question]: 'needs-you',
   [WORK_STATUS_WORDS.idle]: 'idle',
   [WORK_STATUS_WORDS.archived]: 'archived',
   [WORK_STATUS_WORDS.canceled]: 'canceled',

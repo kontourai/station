@@ -3,7 +3,10 @@ import { TASK_OVERVIEW_GROUP_LABELS } from '@kontourai/station-contracts/task-ov
 
 export const WORK_STATUS_WORDS = {
   working: TASK_OVERVIEW_GROUP_LABELS.working,
+  /** Lists, their count, and what waits without saying for what. */
   needsYou: 'Needs you',
+  approval: SESSION_STATUS_WORDS.approval,
+  question: SESSION_STATUS_WORDS.answer,
   idle: SESSION_STATUS_WORDS.idle,
   archived: 'Archived',
   canceled: 'Canceled',

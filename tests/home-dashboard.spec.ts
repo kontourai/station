@@ -1288,7 +1288,7 @@ test("a question's row says it once: on its button", async ({ page }) => {
     .getByRole('listitem')
     .filter({ hasText: 'Pick the tax regions' });
   await expect(row.getByRole('button', { name: /^Answer:/ })).toBeVisible();
-  await expect(row).not.toContainText('Needs an answer');
+  await expect(row).not.toContainText('Question');
 });
 
 test('Needs you says the number the bell and the panel say', async ({

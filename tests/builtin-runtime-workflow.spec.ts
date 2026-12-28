@@ -982,7 +982,7 @@ test.describe('Built-in runtime chat workflows', () => {
       animations: 'disabled',
     });
     await page
-      .getByRole('button', { name: /^delete a file .*Needs you/ })
+      .getByRole('button', { name: /^delete a file .*Needs approval/ })
       .click();
     await expect(pill).toBeVisible();
     expect(commandBodies.some((body) => body.type === 'respondToRequest')).toBe(

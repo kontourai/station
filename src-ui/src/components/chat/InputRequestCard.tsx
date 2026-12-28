@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { DecisionChoices } from '../DecisionChoices';
@@ -117,7 +118,7 @@ function inputType(field: InputRequestField): string {
 
 function sourceLabel(form: InputRequestForm, planReview: boolean): string {
   if (form.source.startsWith('mcp:')) return 'Tool server request';
-  return planReview ? 'Plan review' : 'Question';
+  return planReview ? 'Plan review' : WORK_STATUS_WORDS.question;
 }
 
 /**

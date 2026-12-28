@@ -32,8 +32,8 @@ const BESIDE_STATUS: ReadonlySet<TaskLaneDerivation['rung']> = new Set([
 
 const TASK_RUN_WORDS: Partial<Record<TaskLaneDerivation['rung'], string>> = {
   running: WORK_STATUS_WORDS.working,
-  approval: WORK_STATUS_WORDS.needsYou,
-  answer: WORK_STATUS_WORDS.needsYou,
+  approval: WORK_STATUS_WORDS.approval,
+  answer: WORK_STATUS_WORDS.question,
   waiting: WORK_STATUS_WORDS.needsYou,
 };
 

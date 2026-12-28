@@ -131,6 +131,14 @@ export function attentionWord(kind: WorkAttentionKind): string {
   return SESSION_STATUS_WORDS[kind];
 }
 
+/**
+ * What a chat that needs the person says: what it asks for, the same in every
+ * list, in the open chat and in the bell. Without a recorded kind, only that it
+ * needs them.
+ */
+export const askingWord = (kind: WorkAttentionKind = 'waiting'): string =>
+  kind === 'waiting' ? WORK_STATUS_WORDS.needsYou : attentionWord(kind);
+
 /** The open requests that ask something; the unsent messages are one more. */
 export function openQuestions(facts: WorkFacts | undefined): number {
   return (facts?.openRequests ?? 0) - (facts?.notSent ? 1 : 0);
@@ -143,7 +151,7 @@ export function openQuestions(facts: WorkFacts | undefined): number {
  */
 const TASK_ATTENTION: readonly [RegExp, WorkStatusRung][] = [
   [/ approval$/, 'approval'],
-  [/ (answer|input)$/, 'answer'],
+  [/ (answer|question)$/i, 'answer'],
   [/ interrupted$/i, 'interrupted'],
   [/ (blocked|Fix attempts used)$/i, 'blocked'],
 ];
@@ -174,7 +182,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           rung: facts?.attention ?? 'waiting',
           lane: 'needsYou',
           tone: 'attention',
-          word: WORK_STATUS_WORDS.needsYou,
+          word: askingWord(facts?.attention),
         };
   if (own.lane !== 'needsYou') return own;
   // Cut-off work the person marked done keeps the word, and rests.
@@ -257,10 +265,7 @@ function ownRungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: kind,
         lane: 'needsYou',
         tone: 'attention',
-        word:
-          kind === 'approval' || kind === 'answer' || kind === 'waiting'
-            ? WORK_STATUS_WORDS.needsYou
-            : SESSION_STATUS_WORDS[kind],
+        word: askingWord(kind),
         ...(kind === 'interrupted' && facts?.interruptedWork
           ? { reason: INTERRUPTION_SENTENCES[facts.interruptedWork] }
           : {}),
@@ -471,7 +476,6 @@ export function shortWorkWord(
 ): string {
   if (item.kind !== 'task') return word;
   if (rung === 'running') return WORK_STATUS_WORDS.working;
-  if (rung === 'approval' || rung === 'answer')
-    return WORK_STATUS_WORDS.needsYou;
+  if (rung === 'approval' || rung === 'answer') return attentionWord(rung);
   return word.replace(/^Task · /, '').replace(/ · nobody working$/, '');
 }

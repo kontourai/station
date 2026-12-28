@@ -163,7 +163,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(APPROVAL_IN_OPEN_TURN)).toEqual({
       rung: 'approval',
       lane: 'needsYou',
-      line: 'Needs you',
+      line: 'Needs approval',
     });
   });
 
@@ -171,7 +171,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(QUESTION_IN_OPEN_TURN)).toEqual({
       rung: 'answer',
       lane: 'needsYou',
-      line: 'Needs you',
+      line: 'Question',
     });
   });
 
@@ -403,7 +403,7 @@ describe('the status ladder, from real server summaries', () => {
       ],
     });
     expect(workStatus(items[0], NOW, facts.get(items[0].id)).line).toBe(
-      'Needs you',
+      'Needs approval',
     );
   });
 });
@@ -449,7 +449,7 @@ const TABLE: ReadonlyArray<
     'needs approval',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'approval' },
-    'Needs you',
+    'Needs approval',
     'needsYou',
     'needsYou',
   ],
@@ -457,7 +457,7 @@ const TABLE: ReadonlyArray<
     'needs answer',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'answer' },
-    'Needs you',
+    'Question',
     'needsYou',
     'needsYou',
   ],
@@ -770,7 +770,7 @@ describe('status facts for chat, task and merged rows', () => {
 
   it('a chat holding a pending approval reads as needs-approval', () => {
     expect(build({ pendingApprovals: ['r1'], status: 'sending' }).line).toBe(
-      'Needs you',
+      'Needs approval',
     );
   });
 
@@ -876,10 +876,10 @@ describe('status facts for chat, task and merged rows', () => {
   });
 
   it.each([
-    ['in_progress', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],
+    ['in_progress', 1, 'Task · Question', 'needsYou', 'answer'],
+    ['todo', 2, 'Task · Question', 'needsYou', 'answer'],
     // The answer is what a person can act on, ahead of the lock.
-    ['blocked', 1, 'Task · Needs input', 'needsYou', 'answer'],
+    ['blocked', 1, 'Task · Question', 'needsYou', 'answer'],
     ['in_progress', 0, 'Task · In progress', 'idle', 'idle'],
     // A finished Task's leftover question asks nobody.
     ['done', 3, 'Task · Done', 'finished', 'done'],
@@ -1103,13 +1103,13 @@ describe('status facts for chat, task and merged rows', () => {
         { conversationId: 'conv', orchestrationStatus: 'awaiting-approval' },
         [asConversation(APPROVAL_IN_OPEN_TURN)],
       ),
-    ).toMatchObject({ line: 'Needs you' });
+    ).toMatchObject({ line: 'Needs approval' });
     // The chat holds the approval first-hand; the session summary is stale.
     expect(
       build({ conversationId: 'conv', pendingApprovals: ['r1'] }, [
         asConversation(TURN_COMPLETED),
       ]),
-    ).toMatchObject({ line: 'Needs you' });
+    ).toMatchObject({ line: 'Needs approval' });
     // Nothing is owed: no kind is recorded under a label that is not
     // Needs attention.
     const settled = build({ conversationId: 'conv' }, [
@@ -1123,7 +1123,7 @@ describe('status facts for chat, task and merged rows', () => {
 
 describe('blocking forms from server summaries across work surfaces', () => {
   it.each([false, true])(
-    'shows Needs you and retains request precedence with chat=%s',
+    'says Question and retains request precedence with chat=%s',
     (withChat) => {
       // Shaped like the real writer: forms stay a pending review on the server.
       const summary = folded('approvalInOpenTurn', {
@@ -1152,11 +1152,11 @@ describe('blocking forms from server summaries across work surfaces', () => {
       const facts = buildWorkFacts({ items, chats, sessions: [summary] });
       expect(items).toHaveLength(1);
       expect(workStatus(items[0], NOW, facts.get(items[0].id)).word).toBe(
-        'Needs you',
+        'Question',
       );
       expect(sessionWorkStatus(summary, [], NOW)).toMatchObject({
         rung: 'answer',
-        word: 'Needs you',
+        word: 'Question',
       });
       const mixed = {
         ...summary,
@@ -1168,15 +1168,15 @@ describe('blocking forms from server summaries across work surfaces', () => {
       };
       expect(sessionWorkStatus(mixed, [], NOW)).toMatchObject({
         rung: 'approval',
-        word: 'Needs you',
+        word: 'Needs approval',
       });
       const mixedFacts = buildWorkFacts({ items, chats, sessions: [mixed] });
       expect(workStatus(items[0], NOW, mixedFacts.get(items[0].id)).word).toBe(
-        'Needs you',
+        'Needs approval',
       );
       expect(
         sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW),
-      ).toMatchObject({ rung: 'approval', word: 'Needs you' });
+      ).toMatchObject({ rung: 'approval', word: 'Needs approval' });
       expect(
         sessionWorkStatus(
           {

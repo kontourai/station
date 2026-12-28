@@ -449,7 +449,7 @@ test('fifty children keep the ones to act on ahead of the finished ones', () => 
   const rows = [...container.querySelectorAll('li')];
   expect(rows).toHaveLength(50);
   expect(rows[0]?.textContent).toContain('Needs approval');
-  expect(rows[1]?.textContent).toContain('Needs input');
+  expect(rows[1]?.textContent).toContain('Question');
 });
 
 test('#5780: a peer chat’s sheet, outside its conversation, shows that peer’s work and not this host’s', () => {
