@@ -1,7 +1,8 @@
-import { existsSync, renameSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 import { agentWire } from '@kontourai/agent-runtime/internal';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -105,7 +106,6 @@ it('closing an in-flight checkpoint reaps the worker and retains committed data'
 
 it('a reentrant final-checkpoint failure closes SQLite and releases the owner without losing committed data', async () => {
   const home = temp('durable-checkpoint-close-failure-');
-  const path = join(home, 'data', 'agent-runtime', 'steps.sqlite');
   const owner = stationAgentRuntimeOwner(home);
   owner.configure({
     preview: { select: (branches) => branches.enabled() },
@@ -141,16 +141,35 @@ it('a reentrant final-checkpoint failure closes SQLite and releases the owner wi
     { once: true },
   );
   const close = vi.spyOn(DatabaseSync.prototype, 'close');
+  // The final checkpoint's real worker ends before it has done anything. The
+  // database file stays where it is: Windows can't rename an open one.
+  let stopped = false;
+  const listen = Worker.prototype.once;
+  const once = vi.spyOn(Worker.prototype, 'once').mockImplementation(function (
+    this: Worker,
+    event,
+    listener,
+  ) {
+    listen.call(this, event, listener);
+    if (event === 'exit') {
+      // `terminate` listens for the exit too.
+      once.mockRestore();
+      stopped = true;
+      void this.terminate();
+    }
+    return this;
+  });
   try {
     const closing = owner.pause();
-    queueMicrotask(() => renameSync(path, `${path}.held`));
     await Promise.allSettled([closing, reentered]);
-    await expect(closing).rejects.toThrow('ENOENT');
+    await expect(closing).rejects.toThrow('DURABLE_AGENT_CHECKPOINT_CLOSED');
     expect(reentered).toBe(closing);
-    renameSync(`${path}.held`, path);
+    expect(stopped).toBe(true);
     expect(close).toHaveBeenCalledOnce();
     expect(close.mock.contexts[0]).toHaveProperty('isOpen', false);
-    await expect(owner.pause()).rejects.toThrow('ENOENT');
+    await expect(owner.pause()).rejects.toThrow(
+      'DURABLE_AGENT_CHECKPOINT_CLOSED',
+    );
     const replacement = stationAgentRuntimeOwner(home);
     try {
       expect(replacement).not.toBe(owner);
@@ -167,13 +186,15 @@ it('a reentrant final-checkpoint failure closes SQLite and releases the owner wi
           () => true,
         ),
       ).resolves.toMatchObject({ key: { invocationId: 'turn' } });
-      await expect(owner.pause()).rejects.toThrow('ENOENT');
+      await expect(owner.pause()).rejects.toThrow(
+        'DURABLE_AGENT_CHECKPOINT_CLOSED',
+      );
       expect(stationAgentRuntimeOwner(home)).toBe(replacement);
     } finally {
       await replacement.pause();
     }
   } finally {
-    if (existsSync(`${path}.held`)) renameSync(`${path}.held`, path);
+    once.mockRestore();
     close.mockRestore();
     await owner.pause().catch(() => {});
   }
