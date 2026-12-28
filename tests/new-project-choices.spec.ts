@@ -279,6 +279,8 @@ for (const width of [1440, 390]) {
         expect((await hint.boundingBox())!.y).toBeLessThan(
           (await cancel.boundingBox())!.y,
         );
+        // The whole button, not an edge of it: a click would scroll to it.
+        await expect(cancel).toBeInViewport({ ratio: 1 });
         await expect(creating.getByRole('button')).toHaveCount(1);
         await cancel.press('Escape');
         await expect(creating).toBeVisible();
@@ -302,6 +304,9 @@ for (const width of [1440, 390]) {
         await expect(
           recovery.getByRole('button', { name: 'Finish setup' }),
         ).toHaveCount(0);
+        await expect(
+          recovery.getByRole('button', { name: 'Cancel clone' }),
+        ).toBeInViewport({ ratio: 1 });
         await recovery.screenshot({
           path: testInfo.outputPath(`recovery-running-${width}-${theme}.png`),
           animations: 'disabled',
