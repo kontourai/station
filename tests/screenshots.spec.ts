@@ -4814,6 +4814,15 @@ function projectOverviewScreens(): Screen[] {
               surface === 'long-name-hover'
             ) {
               if (phone) await openDrawer();
+              const views = page.getByRole('toolbar', {
+                name: `${project.name} views in sidebar`,
+              });
+              await expect(
+                views.getByRole('button', { name: 'Overview' }),
+              ).toBeVisible();
+              await expect(
+                views.getByRole('button', { name: 'Tasks' }),
+              ).toBeVisible();
               const row = page.getByTitle(`Open ${project.name}`, {
                 exact: true,
               });
