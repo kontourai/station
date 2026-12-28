@@ -280,6 +280,7 @@ export function ChatListBar({
         <NewChatAction
           variant="secondary"
           shortLabel="New"
+          title="New chat"
           className="chat-list-bar__new"
           onClick={(event) => onNewChat(event.currentTarget)}
         />
