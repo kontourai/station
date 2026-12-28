@@ -50,6 +50,8 @@ async function openDevProject(page: Page) {
     name: 'Dev views in sidebar',
     exact: true,
   });
+  // Station's first opening; it takes over five seconds on a slow machine.
+  await expect(views).toBeVisible({ timeout: 15_000 });
   await expect(views).toHaveAttribute('aria-orientation', 'vertical');
   // Overview precedes configured views. A retained Coding layout stays out of navigation.
   const buttons = views.getByRole('button');
