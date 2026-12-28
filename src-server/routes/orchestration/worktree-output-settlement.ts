@@ -34,6 +34,7 @@ import {
   type WorktreeOutputSettlementService,
 } from '../../services/projects/worktree-output-settlement-service.js';
 import {
+  GitOutputTooLargeError,
   WorktreeRemovalError,
   type WorktreeRemovalFailure,
 } from '../../services/projects/worktree-provisioning-service.js';
@@ -249,6 +250,33 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     const settlement = settlements.read(owner) ?? null;
     const found = await ownWorktree(owner, authority);
     const metadata = found?.kind === 'session' ? found.metadata : undefined;
+    const branch = c.req.query('changes');
+    if (branch !== undefined) {
+      const refuse = (status: 404 | 413, error: string) =>
+        c.json({ success: false, error }, status, NO_STORE);
+      try {
+        const changes =
+          metadata &&
+          person(c.req.raw) &&
+          (await settlements.readBranchChanges({
+            sessionId: owner,
+            metadata,
+            branch,
+          }));
+        if (changes)
+          return c.json({ success: true, data: changes }, 200, NO_STORE);
+      } catch (error) {
+        if (error instanceof GitOutputTooLargeError)
+          return refuse(
+            413,
+            'These changes are too large to show here. Compare the branch in Git.',
+          );
+      }
+      return refuse(
+        404,
+        'Station can’t compare this branch. It may be gone, or its base branch is.',
+      );
+    }
     const worktree: SessionWorktreeFacts | null = metadata
       ? {
           path: metadata.path,
@@ -257,6 +285,10 @@ export function createWorktreeOutputSettlementRoutes(deps: {
           createdAt: metadata.createdAt,
         }
       : null;
+    const preserved =
+      metadata && settlement?.state !== 'settled'
+        ? settlements.readCleanupPreservation(owner)
+        : undefined;
     // Git is read only when a person asks (it is their decision to make, and
     // the read spawns Git), and only for a worktree still open to a
     // decision: none recorded, or a discard that did not finish.
@@ -279,6 +311,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
         data: {
           settlement,
           worktree,
+          ...(preserved ? { preserved } : {}),
           ...(inspection
             ? {
                 inspection: blockedDetail

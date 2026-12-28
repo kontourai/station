@@ -1891,7 +1891,9 @@ export async function executeForegroundMessage(
       // SDK, and caller to observe rather than retry.
       if (worktree && !mayHaveStartedForegroundSession(error)) {
         try {
-          await (deps.finalizeWorktree ?? defaultWorktreeFinalizer)({
+          const settled = await (
+            deps.finalizeWorktree ?? defaultWorktreeFinalizer
+          )({
             // A start that never persisted cannot be preserved safely: no
             // session event will own or reconcile it. Override preservation
             // only for this compensating transaction.
@@ -1902,6 +1904,11 @@ export async function executeForegroundMessage(
             },
             terminalState: 'cancelled',
           });
+          // No chat will ever name this copy, so its place is said here.
+          if (settled === 'preserved')
+            throw new Error(
+              'it was kept because it may hold work that is not saved anywhere else',
+            );
         } catch (cleanupError) {
           const cleanupMessage = errorMessage(cleanupError);
           const message = `LEAKED WORKTREE: session start failed and compensating cleanup failed; manual cleanup is required for path=${worktree.path} branch=${worktree.branch} repo=${worktree.repoPath}: ${cleanupMessage}`;

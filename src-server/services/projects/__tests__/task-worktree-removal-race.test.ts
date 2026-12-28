@@ -92,7 +92,7 @@ describe('Task worktree removal races (#4507)', () => {
     const other = join(parent, 'late-task-checkout');
     const service = new WorktreeProvisioningService(
       racingRunner(
-        (args) => args.includes('update-ref') && args.includes('-d'),
+        (args) => args.includes('update-ref') && args.includes('--stdin'),
         () => git(repo, 'worktree', 'add', '--force', other, metadata.branch),
       ),
     );
@@ -221,8 +221,8 @@ describe('Task worktree removal races (#4507)', () => {
         const result = await real.run(args, options);
         if (
           args.includes('update-ref') &&
-          args.includes('-d') &&
-          args.includes(ref)
+          args.includes('--stdin') &&
+          options?.input?.includes(ref)
         )
           git(repo, 'update-ref', ref, tip);
         return result;

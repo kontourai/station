@@ -705,7 +705,7 @@ describe('Project worktrees through the chat route', () => {
     };
     station.store
       .worktreeOutputSettlementStore()
-      .recordCleanupPreservation('first-chat', 'submodules');
+      .recordCleanupPreservation('first-chat', { reason: 'submodules' });
     const firstRow = expect.objectContaining({
       conversationId: 'first-chat',
       cleanupPreservedReason: 'submodules',
@@ -853,6 +853,12 @@ describe('Project worktrees through the chat route', () => {
         baseBranch: 'main',
         turnRunning: false,
         branchCheckedOutElsewhere: false,
+        unsaved: {
+          commits: 1,
+          files: 2,
+          ignored: 1,
+          names: ['local.env', 'notes.txt'],
+        },
       },
     });
 

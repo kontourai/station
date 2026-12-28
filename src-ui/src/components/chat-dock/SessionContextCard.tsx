@@ -37,11 +37,13 @@ import { DisclosureToggle } from '../DisclosureToggle';
 import { BranchGlyph, DiffGlyph, FolderGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { Empty } from '../state';
+import { BranchesLeft } from './BranchesLeft';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { SESSION_CONTEXT_CARD_WIDTH } from './sessionContextCardModel';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 import { branchHeading, branchLabel } from '../../utils/branchLabel';
+import { worktreePreservationLabel } from '../../utils/worktree-preservation';
 
 /**
  * What the session context card shows. Every field is something the dock
@@ -358,7 +360,7 @@ function WorktreeRow({
   facts: SessionWorktreeSettlementRead;
   now: number;
 }) {
-  const { worktree, settlement } = facts;
+  const { worktree, settlement, preserved } = facts;
   const settled = settlement?.state === 'settled' ? settlement : undefined;
   if (!worktree || settled?.outcome === 'discarded') return null;
   const unfinished = settlement?.state === 'pending';
@@ -366,14 +368,27 @@ function WorktreeRow({
   return (
     <Row label="Worktree">
       {settled ? (
-        <span className="session-context-card__secondary">
-          {WORKTREE_OUTCOME[settled.outcome]}
-          {settledAgo ? ` · ${settledAgo}` : ''}
+        <span className="session-context-card__worktree">
+          <span className="session-context-card__secondary">
+            {WORKTREE_OUTCOME[settled.outcome]}
+            {settledAgo ? ` · ${settledAgo}` : ''}
+          </span>
+          {settled.evidence.branchesLeft && (
+            <BranchesLeft
+              conversationId={conversationId}
+              branches={settled.evidence.branchesLeft}
+              more={settled.evidence.moreBranchesLeft}
+            />
+          )}
         </span>
       ) : (
         <span className="session-context-card__worktree">
           <span className="session-context-card__secondary">
-            {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
+            {unfinished
+              ? 'Discard did not finish'
+              : preserved
+                ? worktreePreservationLabel(preserved)
+                : 'Kept for this chat'}
           </span>
           <WorktreeDiscardControl
             conversationId={conversationId}
