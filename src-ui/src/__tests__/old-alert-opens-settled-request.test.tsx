@@ -7,6 +7,7 @@
  * press.
  */
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -78,6 +79,7 @@ function openedChat(target: AgentActivitySessionTarget, status?: string) {
         method: 'request.opened',
         requestId: 'r',
         requestType: 'approval',
+        allowedDecisions: approvalDecisions(),
         payload: { toolName: 'Bash', toolCallId: 'c' },
       },
       2,
@@ -126,7 +128,14 @@ test.each([
     openedChat(target, status);
     expect(screen.getByText(word)).toBeTruthy();
     expect(screen.queryByText('Canceled')).toBeNull();
-    expect(screen.queryByRole('button', { name: /allow|deny/i })).toBeNull();
+    // The tool details can still be expanded. Its name includes the outcome.
+    expect(screen.queryByRole('img', { name: 'Needs approval' })).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Loading approval controls' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^(allow|deny)\b/i }),
+    ).toBeNull();
   },
 );
 
@@ -134,6 +143,7 @@ test('the same chat with the request still open does offer the answer', async ()
   // The control: without it, "nothing left to press" could pass on nothing.
   openedChat(await tapped());
   expect(
-    screen.getAllByRole('button', { name: /allow/i }).length,
-  ).toBeGreaterThan(0);
+    await screen.findByRole('button', { name: 'Allow once' }),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
 });
