@@ -84,7 +84,7 @@ test('an empty continuation keeps the original readers and rename owner until a 
     const other = as('stranger');
     const usage = service.readThreadUsageTree('root', owner);
     expect(usage.status).toBe('found');
-    expect(service.canUserRenameConversation('root', owner)).toBe(true);
+    expect(service.canUserRenameConversation('root', owner, false)).toBe(true);
     store.reserveNextConversationSession({
       conversationId: 'root',
       predecessorSessionId: 'root:child',
@@ -95,14 +95,16 @@ test('an empty continuation keeps the original readers and rename owner until a 
     expect(service.canUserReadConversation('root', other)).toBe(false);
     expect(service.canUserReadConversation(childId, owner)).toBe(false);
     expect(service.readThreadUsageTree('root', owner)).toEqual(usage);
-    expect(service.renameConversation('root', 'Harbor', other)).toBeUndefined();
-    expect(service.renameConversation('root', 'Harbor', owner)).toEqual({
+    expect(
+      service.renameConversation('root', 'Harbor', other, false),
+    ).toBeUndefined();
+    expect(service.renameConversation('root', 'Harbor', owner, false)).toEqual({
       title: 'Harbor',
     });
     session(store, childId, 'stranger');
     expect(service.canUserReadConversation('root', owner)).toBe(false);
     expect(service.canUserReadConversation('root', other)).toBe(false);
-    expect(service.canUserRenameConversation('root', owner)).toBe(false);
+    expect(service.canUserRenameConversation('root', owner, false)).toBe(false);
   } finally {
     store.close();
   }
@@ -136,7 +138,7 @@ test('an empty last Session cannot hide a denied Session earlier in the conversa
         status: 'not-found',
       });
       expect(
-        service.renameConversation('root', 'Harbor', authority),
+        service.renameConversation('root', 'Harbor', authority, false),
       ).toBeUndefined();
     }
   } finally {

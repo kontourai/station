@@ -4448,7 +4448,14 @@ describe('thread inbox (#3568)', () => {
       ]);
       expect(world.inbox.list(THREAD, 'another-user')[0]?.reason).toBe(initial);
       expect(
-        world.inbox.editQueued(THREAD, 'next', FOLLOW_UP, 'updated', OWNER),
+        world.inbox.editQueued(
+          THREAD,
+          'next',
+          FOLLOW_UP,
+          'updated',
+          OWNER,
+          undefined,
+        ),
       ).toBe(true);
       expect(world.inbox.cancel(THREAD, 'next', OWNER).kind).toBe('cancelled');
       await world.inbox.idle();
@@ -4500,7 +4507,14 @@ describe('thread inbox (#3568)', () => {
       ]);
       available = true;
       expect(
-        world.inbox.editQueued(THREAD, 'one', FOLLOW_UP, 'revised', OWNER),
+        world.inbox.editQueued(
+          THREAD,
+          'one',
+          FOLLOW_UP,
+          'revised',
+          OWNER,
+          undefined,
+        ),
       ).toBe(true);
       wake();
       wake();
@@ -5213,7 +5227,14 @@ describe('withdrawing several entries, and a sender placement policy (#3628)', (
       'cancelled',
     );
     expect(
-      second.inbox.editQueued(THREAD, 'keep', FOLLOW_UP, 'edited', OWNER),
+      second.inbox.editQueued(
+        THREAD,
+        'keep',
+        FOLLOW_UP,
+        'edited',
+        OWNER,
+        undefined,
+      ),
     ).toBe(true);
     await second.inbox.idle();
     await crash(second);
