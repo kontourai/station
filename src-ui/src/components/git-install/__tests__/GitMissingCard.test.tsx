@@ -112,12 +112,11 @@ const mount = (client = new QueryClient()) =>
       <GitMissingCard fallback={<p>Git isn’t installed on this Station</p>} />
     </QueryClientProvider>,
   );
-const tick = (ms = 50) =>
-  act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-    // What reads the folder again is loaded when Git arrives.
-    await vi.dynamicImportSettled();
-  });
+const tick = async (ms = 50) => {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+  // What reads the folder again is loaded once the page has seen that Git came.
+  await act(() => vi.dynamicImportSettled());
+};
 const press = async (name: string | RegExp) => {
   fireEvent.click(screen.getByRole('button', { name }));
   await tick();

@@ -247,8 +247,10 @@ const del = async (app: Hono, number?: string) =>
   });
 /** Until it stands as said; what is accepted is carried out after the answer. */
 const until = (app: Hono, state: string, more: object = {}) =>
-  vi.waitFor(async () =>
-    expect(await record(app)).toMatchObject({ state, ...more }),
+  vi.waitFor(
+    async () => expect(await record(app)).toMatchObject({ state, ...more }),
+    // Real terminals take longer than the usual second to begin on Windows.
+    { timeout: 25_000, interval: 50 },
   );
 
 beforeEach(async () => {
