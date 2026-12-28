@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
-import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import {
   act,
@@ -26,6 +25,7 @@ vi.mock('../LiveStatusGlyph', async (importOriginal) => {
   };
 });
 
+import { sessionSummary } from '../../../__tests__/helpers/session-summary';
 import { attentionKindLabel } from '../../../utils/notificationLabels';
 import { loadToolNameWords } from '../../../utils/tool-name-words';
 import { shortWorkWord } from '../../../views/home/work-status';
@@ -513,7 +513,7 @@ test('a question an engine sent as an approval is called a question in the lists
       : ('approval' as const);
     return {
       row: sessionWorkStatus(
-        {
+        sessionSummary({
           provider: 'acp',
           threadId: 'meeting',
           status: 'running',
@@ -522,14 +522,10 @@ test('a question an engine sent as an approval is called a question in the lists
           openRequestIds: ['one'],
           blockingOpenRequestIds: ['one'],
           openRequestKinds: { one: kind },
-          answerability: { answerable: true },
-          controlMode: 'station-owned',
-          isLoaded: true,
-          isPersisted: true,
           eventCount: 2,
           createdAt: '2026-12-27T20:00:00Z',
           updatedAt: '2026-12-27T20:00:00Z',
-        } as OrchestrationSessionSummary,
+        }),
         [],
         Date.parse('2026-12-27T20:01:00Z'),
       ),

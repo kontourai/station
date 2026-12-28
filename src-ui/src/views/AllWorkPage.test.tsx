@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   type NeedsYouRead,
   needsYou,
@@ -10,33 +11,14 @@ import type {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { sessionSummary } from '../__tests__/helpers/session-summary';
 import { PageFrame } from '../components/page-frame';
 import AllWorkPage from './AllWorkPage';
 import { projectTaskRows } from './home/dashboard/home-dashboard-model';
 
+const sessions = vi.hoisted((): OrchestrationSessionSummary[] => []);
 const data = vi.hoisted(() => ({
   tasks: [] as TaskListRecord[],
-  sessions: [
-    {
-      threadId: 'first',
-      currentSessionId: 'next',
-      assignedAgentSlug: 'writer',
-    },
-    {
-      threadId: 'next',
-      assignedAgentSlug: 'reviewer',
-      lifecycleState: 'completed',
-      provider: 'codex',
-    },
-    {
-      threadId: 'editing',
-      conversationId: 'draft',
-      assignedAgentSlug: 'writer',
-      lifecycleState: 'running',
-      hasActiveTurn: true,
-      provider: 'codex',
-    },
-  ],
   attention: { items: [] } as NeedsYouRead | undefined,
   attentionError: null as Error | null,
   previews: new Set<string>(),
@@ -62,7 +44,7 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     error: data.error,
     refetch: data.refetch,
   }),
-  useOrchestrationSessionsQuery: () => ({ data: data.sessions }),
+  useOrchestrationSessionsQuery: () => ({ data: sessions }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [
@@ -135,6 +117,29 @@ function task(
     updatedAt: '2026-12-22T10:00:00.000Z',
   };
 }
+
+const writer = agentId('writer');
+sessions.push(
+  sessionSummary({
+    threadId: 'first',
+    currentSessionId: 'next',
+    assignedAgentSlug: writer,
+  }),
+  sessionSummary({
+    threadId: 'next',
+    assignedAgentSlug: agentId('reviewer'),
+    lifecycleState: 'completed',
+    provider: 'codex',
+  }),
+  sessionSummary({
+    threadId: 'editing',
+    conversationId: 'draft',
+    assignedAgentSlug: writer,
+    lifecycleState: 'running',
+    hasActiveTurn: true,
+    provider: 'codex',
+  }),
+);
 
 afterEach(() => {
   data.error = null;
@@ -442,12 +447,10 @@ test('Home and All Tasks say the same numbers for the same Tasks', () => {
     ],
   };
   const home = () =>
-    projectTaskRows(
-      data.tasks,
-      data.sessions as unknown as OrchestrationSessionSummary[],
-      needsYou(data.attention),
-      [{ slug: 'web' }, { slug: 'app' }],
-    );
+    projectTaskRows(data.tasks, sessions, needsYou(data.attention), [
+      { slug: 'web' },
+      { slug: 'app' },
+    ]);
   const listed = (state: string, project: string) => {
     history.replaceState({}, '', `/tasks?state=${state}&project=${project}`);
     const view = render(<AllWorkPage />);
