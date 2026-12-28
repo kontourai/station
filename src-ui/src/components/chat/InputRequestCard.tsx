@@ -347,7 +347,10 @@ export function InputRequestCard({
       ) : null}
       {inputRequestFieldLabel(field)}
       {!field.required ? (
-        <span className="input-request-card__optional"> (optional)</span>
+        <>
+          {' '}
+          <span className="input-request-card__optional">(optional)</span>
+        </>
       ) : null}
     </>
   );
