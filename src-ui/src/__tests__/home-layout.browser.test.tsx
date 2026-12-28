@@ -1,7 +1,10 @@
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  scrollBrowserFixture,
+  serveStationFonts,
+} from './scroll-browser-fixture';
 
 /**
  * Where Home's parts stand, by its real sheets in Chromium: the message box
@@ -13,6 +16,8 @@ const entryCss = resolveCssImports(resolve('src-ui/src/index.css'));
 const fixture = `
   import {createRoot} from 'react-dom/client';
   import {useState} from 'react';
+  import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ChatSetupHelper} from './src-ui/src/components/chat-start/ChatSetupHelper';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
   import {HomeBoardFrame} from './src-ui/src/views/home/HomeBoardFrame';
   import {HomeHeading} from './src-ui/src/views/home/dashboard/HomeListCard';
@@ -22,6 +27,8 @@ const fixture = `
   entry.textContent = ${JSON.stringify(entryCss)};
   document.head.prepend(entry);
   const noop = () => {};
+  const codex = {slug:'codex', name:'Codex', engineId:'codex', available:false,
+    unavailableReason:'Codex is not installed.', unavailableFix:{kind:'unknown'}};
   const rooms = {needs: 0, elsewhere: 0, working: 1, finished: 1, projects: 2};
   function Home() {
     const [newcomer, setNewcomer] = useState(true);
@@ -38,7 +45,7 @@ const fixture = `
             prompt=""
             onPromptChange={noop}
             suggestion={newcomer ? <span /> : undefined}
-            agent={{status: 'ready', needsSetup: false, label: 'Codex', modelLabel: 'GPT 5.3 Codex'}}
+            agent={{status: 'ready', needsSetup: more === 'card', agent: codex, modelLabel: 'GPT 5.3 Codex'}}
             project={{status: 'ready', label: 'No project', isGlobal: true}}
             onOpenAgents={noop}
             onOpenModel={noop}
@@ -46,10 +53,11 @@ const fixture = `
             canStart={false}
             pending={false}
             onStart={noop}
-            atRest={more && 'A rather long engine name isn’t available'}
-            note={more && 'A rather long engine name isn’t available right now. Choose another one.'}
+            atRest={more === 'card' ? 'Codex isn’t available' : more && 'A rather long engine name isn’t available'}
+            note={more === 'card' ? 'Codex isn’t available right now.' : more && 'A rather long engine name isn’t available right now. Choose another one.'}
           >
-            {more === 'card' && <div style={{height: 160}}>Setup</div>}
+            {more === 'card' && <ChatSetupHelper agents={[codex]} connections={[]} busy={false}
+              onRepair={noop} onSetup={noop} onModels={noop} onCheck={noop} />}
           </StartComposer>
         </div>
       </div>
@@ -63,12 +71,14 @@ const fixture = `
       </div>
     </section>;
   }
-  createRoot(document.getElementById('root')).render(<Home />);
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
+  createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><Home /></QueryClientProvider>);
 `;
 
 test('the box stays clear of the page, a list without a row keeps one height, and a phone says "Nothing new"', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
+    expect(errors).toEqual([]);
     const box = async (selector: string) =>
       (await page.locator(selector).first().boundingBox())!;
     const bottom = async (selector: string) => {
@@ -134,9 +144,9 @@ test('the box stays clear of the page, a list without a row keeps one height, an
         await expect
           .poll(() => page.locator('.start-composer[data-open]').count())
           .toBe(1);
-        expect(await page.getByText(/Choose another one/).isVisible()).toBe(
-          true,
-        );
+        expect(
+          await page.getByText(/isn’t available right now/).isVisible(),
+        ).toBe(true);
         expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
           'BUTTON',
         );
@@ -158,3 +168,78 @@ test('the box stays clear of the page, a list without a row keeps one height, an
     await browser.close();
   }
 }, 60_000);
+
+test('Home shows the model and keeps setup actions reachable above a phone keyboard', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    { hasTouch: true, isMobile: true },
+    serveStationFonts,
+  );
+  try {
+    expect(errors).toEqual([]);
+    await page.getByRole('textbox').waitFor();
+    await page.evaluate(async () => {
+      for (const font of ['400 13px "DM Sans"', '500 13px "Hanken Grotesk"']) {
+        if (!(await document.fonts.load(font)).length) throw Error(font);
+      }
+      Reflect.get(window, 'setNewcomer')(false);
+      Reflect.get(window, 'setMore')('card');
+    });
+    await page.getByRole('button', { name: /isn’t available/ }).tap();
+    const setup = page.getByRole('region', { name: 'Set up an engine' });
+    await setup.waitFor();
+    const model = page
+      .getByTestId('run-setup-trigger')
+      .locator('.composer-run-control__model');
+    for (const width of [390, 320, 360, 844, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 400 });
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+          window.scrollTo(0, 0);
+        }, theme);
+        await page.screenshot({
+          path: `.kontourai/home-setup/${width}-${theme}.png`,
+          animations: 'disabled',
+        });
+        const at = `${width} ${theme}`;
+        expect(await model.textContent()).toContain('GPT 5.3 Codex');
+        const fit = await model.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          const label = node.parentElement!.getBoundingClientRect();
+          return {
+            width: node.clientWidth,
+            content: node.scrollWidth,
+            visible: box.top >= label.top && box.bottom <= label.bottom + 1,
+          };
+        });
+        expect.soft(fit.visible, at).toBe(true);
+        expect.soft(fit.width, at).toBeGreaterThan(0);
+        expect.soft(fit.content, at).toBeLessThanOrEqual(fit.width);
+        const actions = setup.locator('button,summary');
+        expect(await actions.count()).toBe(5);
+        for (const action of await actions.all()) {
+          await action.scrollIntoViewIfNeeded();
+          const size = await action.evaluate((node) => {
+            const { width, height, left, top } = node.getBoundingClientRect();
+            return {
+              width,
+              height,
+              hit: node.contains(
+                document.elementFromPoint(left + width / 2, top + height / 2),
+              ),
+            };
+          });
+          const name = `${at} ${await action.textContent()}`;
+          expect.soft(size.width, name).toBeGreaterThanOrEqual(44);
+          expect.soft(size.height, name).toBeGreaterThanOrEqual(44);
+          expect.soft(size.hit, name).toBe(true);
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

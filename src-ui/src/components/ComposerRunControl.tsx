@@ -237,8 +237,9 @@ export function ComposerRunControl({
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {/* Leaves with the model, so no name ends in a dot. */}
-                  {namesAgent && ' · '}
+                  {namesAgent && (
+                    <span className="composer-run-control__dot">{' · '}</span>
+                  )}
                   {parts?.family ? (
                     <>
                       <span key={shownModel} ref={fitModelFamily}>

@@ -640,10 +640,10 @@ beside a separate Talk control. The bar sits a small inset in from the screen ed
 Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
-Agent & model gives up its width first: it shows the model's short name
-(**GLM-5.4** for `zai-coding-plan/GLM-5.4`), and where even that does not fit
-it shows its marks alone and the location line under the box says **Uses** and
-the model. A removable chip, a second start action or **Sign in and start**
+Agent & model shows the Agent above the short model name in a narrow bar
+(**GLM-5.4** for `zai-coding-plan/GLM-5.4`). Where the names cannot fit,
+the marks and caret still open the picker. The accessible name keeps the
+full selection. A removable chip, a second start action or **Sign in and start**
 moves the start actions to a second row
 ([design](../design/chat-composer.md)). Targets remain at least 44px; picker menus are edge
 sheets on phones with their own

@@ -45,6 +45,7 @@ import { resolveBrandKey } from '../icons/BrandIcon';
 import {
   ArrowDownGlyph,
   CloseGlyph,
+  GlobeGlyph,
   LockGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
@@ -724,6 +725,9 @@ export function StartComposer({
           aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           onClick={(event) => onOpenProject(event.currentTarget)}
         >
+          {line && project.isGlobal && (
+            <GlobeGlyph className="start-composer__global" />
+          )}
           {!project.isGlobal && (
             <ProjectIcon
               project={{ name: project.label, icon: project.icon }}
@@ -731,7 +735,7 @@ export function StartComposer({
               accent={project.accent}
             />
           )}
-          <span>{project.label}</span>
+          <span className="start-composer__project-name">{project.label}</span>
           {!projectFixed && <ArrowDownGlyph className="choice-caret" />}
         </button>
       )}

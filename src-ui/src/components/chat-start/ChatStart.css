@@ -52,7 +52,10 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-/* --touch-target-min is set only on touch widths, so desktop keeps its size. */
+/* Coarse pointers include landscape phones above the button breakpoint. */
+.chat-start__setup .button {
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+}
 .chat-start__setup-details > summary {
   min-height: var(--touch-target-min, auto);
   align-content: center;

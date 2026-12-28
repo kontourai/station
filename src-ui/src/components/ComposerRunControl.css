@@ -369,3 +369,28 @@
   text-overflow: ellipsis;
   white-space: pre;
 }
+
+/* In a narrow start bar the model has its own line inside the 44px
+   button. Keep the space for names by tightening the gaps around them. */
+@container start-run (inline-size < 14rem) {
+  .composer-choices > .choice-trigger.composer-run-control {
+    gap: var(--k-space-1);
+    padding-inline-start: 0;
+  }
+  .composer-run-control__label--agent-first {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+    max-height: none;
+    line-height: 1.2;
+  }
+  .composer-run-control__label--agent-first > .composer-run-control__agent {
+    grid-column: 1 / -1;
+  }
+  .composer-run-control__label--agent-first > .composer-run-control__model {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .composer-run-control__dot {
+    display: none;
+  }
+}
