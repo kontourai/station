@@ -771,8 +771,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           rows.map(({ key, word, shown }) => [key, shown ? word : null]),
         );
         expect(words).toEqual({
-          // The heading over it says it.
-          approval: null,
+          // "Needs you" stands over it; the row says what it needs.
+          approval: 'Needs approval',
           running: null,
           idle: null,
           failed: 'Failed',
