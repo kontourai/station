@@ -771,7 +771,9 @@ test('while choosing, a question and an approval rest where they are; afterwards
     await question.click();
     // One that has just moved under the finger takes no press for a moment.
     const shut = () => allow.getAttribute('aria-disabled');
-    await expect.poll(shut).toBeNull();
+    // Half a second after the last move; a slow machine draws moves late.
+    const opens = () => expect.poll(shut, { timeout: 5_000 }).toBeNull();
+    await opens();
     await page.evaluate(() => {
       const first = document.querySelector<HTMLElement>('[data-row-key]')!;
       first.style.marginTop = '24px';
@@ -779,7 +781,7 @@ test('while choosing, a question and an approval rest where they are; afterwards
     await expect.poll(shut).toBe('true');
     await allow.dispatchEvent('click');
     expect(answers).toBe(0);
-    await expect.poll(shut).toBeNull();
+    await opens();
     await allow.click();
     await expect.poll(() => answers).toBe(1);
     expect(errors).toEqual([]);

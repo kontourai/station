@@ -1,4 +1,4 @@
-import { KNOWN_FAMILY } from '@kontourai/station-shared/model-label';
+import { KNOWN_FAMILY } from './model-label.js';
 
 /** Claude's short names. Each stands for whichever version is current. */
 const CLAUDE_SHORT_NAMES = new Set(['opus', 'sonnet', 'haiku', 'fable']);
