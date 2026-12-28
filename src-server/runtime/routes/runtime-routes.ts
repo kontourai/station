@@ -10976,10 +10976,16 @@ export function configureRuntimeRoutes(
       mcpServers: ['station-control', 'station-docs'],
       autoApprove: context.defaultAutoApprovedTools,
     },
+    // An Agent's row says whether its engine can run it. Its models and
+    // commands are not in it, and asking for them can start the engine.
     getRuntimeConnections: async () =>
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) =>
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
+      (
+        await context.connectionService.listRuntimeConnections({
+          includeModelCatalog: false,
+          includeCommands: false,
+        })
+      ).map((connection) =>
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
       ),
     getEngineConnectionIdentities: () =>
       context.connectionService.listEngineConnectionIdentities(),

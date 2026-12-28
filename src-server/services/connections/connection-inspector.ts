@@ -63,6 +63,12 @@ import {
 
 const MODEL_OPTION_MAX_ENTRIES = 1000;
 const ADAPTER_ABORT_SETTLEMENT_MS = 650;
+/**
+ * How long an engine may take to list its models, and again its commands.
+ * Longer than the 15 seconds Claude Code and Codex give themselves; without it
+ * any other engine that hung there held up whoever asked for good.
+ */
+export const ENGINE_DISCOVERY_LIMIT_MS = 20_000;
 
 /** A public connection identity paired with its canonical engine identity. */
 type InspectedPublicConnection = {
@@ -487,19 +493,20 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       try {
         const listCatalog = adapter.listModelCatalog?.bind(adapter);
         const listModels = adapter.listModels?.bind(adapter);
+        const discoverySignal = discoveryLimit(request.signal);
         const discoveryOptions = {
-          signal: request.signal,
+          signal: discoverySignal,
           maxEntries: MODEL_OPTION_MAX_ENTRIES,
         };
         const discovery = listCatalog
-          ? this.observeAdapter(adapter, 'catalog', request.signal, () =>
+          ? this.observeAdapter(adapter, 'catalog', discoverySignal, () =>
               listCatalog(discoveryOptions),
             )
           : listModels
             ? this.observeAdapter(
                 adapter,
                 'catalog',
-                request.signal,
+                discoverySignal,
                 async () => ({ models: await listModels(discoveryOptions) }),
               )
             : undefined;
@@ -507,8 +514,8 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
           liveCatalog =
             getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
             adapter.metadata.abortSettlement === 'await'
-              ? await this.inspectWithSettlement(discovery, request.signal)
-              : await raceWithSignal(discovery, request.signal);
+              ? await this.inspectWithSettlement(discovery, discoverySignal)
+              : await raceWithSignal(discovery, discoverySignal);
         }
       } catch {
         throwIfAborted(request.signal);
@@ -555,16 +562,17 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       request.includeCommands !== false
     ) {
       try {
+        const commandsSignal = discoveryLimit(request.signal);
         commands = await raceWithSignal(
           this.observeAdapter(
             adapter,
             'commands',
-            request.signal,
+            commandsSignal,
             () =>
-              adapter.getCommands?.({ signal: request.signal }) ??
+              adapter.getCommands?.({ signal: commandsSignal }) ??
               Promise.resolve([]),
           ),
-          request.signal,
+          commandsSignal,
         );
       } catch {
         throwIfAborted(request.signal);
@@ -739,6 +747,11 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       throw error;
     }
   }
+}
+
+function discoveryLimit(signal: AbortSignal | undefined): AbortSignal {
+  const limit = AbortSignal.timeout(ENGINE_DISCOVERY_LIMIT_MS);
+  return signal ? AbortSignal.any([signal, limit]) : limit;
 }
 
 /** A signal that ends with whichever of the two ends first. */
