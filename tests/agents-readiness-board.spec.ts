@@ -286,14 +286,14 @@ test.describe('Agents list at 390px', () => {
       list!.x + list!.width / 2,
       list!.y + list!.height / 2,
     );
-    await page.mouse.wheel(0, 2000);
-    await expect
-      .poll(async () => {
-        const row = await action.boundingBox();
-        const dock = await page.locator('#chat-dock').boundingBox();
-        return row!.y + row!.height <= dock!.y;
-      })
-      .toBe(true);
+    // Step by step, as a reader does: one long scroll can carry the row on
+    // behind the top bar when other rows stand below it.
+    await expect(async () => {
+      const row = await action.boundingBox();
+      const dock = await page.locator('#chat-dock').boundingBox();
+      if (row!.y + row!.height > dock!.y) await page.mouse.wheel(0, 80);
+      expect(row!.y + row!.height).toBeLessThanOrEqual(dock!.y);
+    }).toPass({ timeout: 10_000 });
     const box = await action.boundingBox();
     const dockBox = await dock.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y);
