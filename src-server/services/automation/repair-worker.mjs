@@ -221,6 +221,7 @@ export async function executeDockerRepair(input) {
       ledgerFile: join(directory, 'provider-budget.json'),
       requestBindingDigest: `sha256:${input.bindingDigest}`,
       initializeLedger: true,
+      fetchImpl: input.providerFetch,
     });
     relay = await authorityRelay(
       backend,
