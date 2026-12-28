@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   closeSync,
   fchmodSync,
@@ -12,7 +12,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   STATION_SESSION_TMP_DIR_NAME,
   stationSessionTmpRootName,
@@ -29,10 +29,10 @@ import { tightenToOwnerOnly } from './engine-spawn-tmpdir.js';
  * never be a place Station reads one session's images from. With the
  * Chat images from the host setting on, a session gets a directory named
  * `<station pid>-<thread digest>`: the digest keeps the thread id out of the
- * path. Capture reads the root recorded when the engine launched
- * ({@link sessionTempRoot}). The directory is removed when the session exits; one a crash left
- * behind is removed once its owning Station process is gone
- * ({@link reapStaleSessionTmpDirs}).
+ * path, and is a new one at each start of Station. Capture reads the root
+ * recorded when the engine launched ({@link sessionTempRoot}). The directory is
+ * removed when the session exits; one a crash left behind is removed once its
+ * owning Station process is gone ({@link reapStaleSessionTmpDirs}).
  *
  * The directory is the engine's whole `TMPDIR`, and the tools an agent runs
  * create Unix sockets in it (tsx's IPC pipe `$TMPDIR/tsx-<uid>/<pid>.pipe`,
@@ -100,13 +100,19 @@ interface Candidate {
   readonly short: boolean;
 }
 
+/** Makes the names of this start. Never logged, stored or passed on. */
+const NAME_KEY = randomBytes(32);
+
+/** The names of the directories this process made in a home root. */
+const madeInHome = new Set<string>();
+
 /** Where a thread's directory may go, best first. */
 function sessionTmpDirCandidates(
   threadId: string,
   homeDir: string,
   pid: number,
 ): Candidate[] {
-  const digest = createHash('sha256')
+  const digest = createHmac('sha256', NAME_KEY)
     .update(threadId)
     .digest('hex')
     .slice(0, 16);
@@ -301,6 +307,7 @@ function createInHome({
   } catch {
     return UNUSABLE;
   }
+  madeInHome.add(basename(dir));
   // The parents mkdir created are masked by the umask too.
   tightenToOwnerOnly(dirname(root));
   tightenToOwnerOnly(root);
@@ -443,7 +450,9 @@ function processAlive(pid: number): boolean {
  * used) and the short per-user roots are swept; a short root is shared by
  * every Station instance this user runs, which is safe because a directory
  * is only removed once its owner process is gone. This process's own
- * directories are left to session exit.
+ * directories are left to session exit. In the home, which one Station owns
+ * alone, a directory with this process's number that it never made is a
+ * leftover too: in a container every start gets the same number.
  */
 export function reapStaleSessionTmpDirs(
   homeDir: string = resolveHomeDir(),
@@ -458,6 +467,7 @@ export function reapStaleSessionTmpDirs(
       [STATION_SESSION_TMP_DIR_NAME, LEGACY_SESSION_DIR],
       isAlive,
       uid,
+      (name) => !madeInHome.has(name),
     );
   } catch {
     // No home: nothing of it to sweep.
@@ -477,13 +487,16 @@ export function reapStaleSessionTmpDirs(
  * Removes the entries directly in `root` that one of `names` matches (its
  * first group the owner pid) and whose owner process is gone: real
  * directories, not links, owned by `uid`, in a root that is canonical and
- * owned by `uid`. Seatbelt's sweep uses it for its own names.
+ * owned by `uid`. `leftByNamesake` says which entries with this process's own
+ * number an earlier process left; without it they all stay. Seatbelt's sweep
+ * uses it for its own names.
  */
 export function reapStaleSessionRoot(
   root: string,
   names: readonly RegExp[],
   isAlive: (pid: number) => boolean = processAlive,
   uid: number | undefined = process.getuid?.(),
+  leftByNamesake: (name: string) => boolean = () => false,
 ): number {
   let entries: string[];
   try {
@@ -505,7 +518,7 @@ export function reapStaleSessionRoot(
       const stats = lstatSync(path);
       if (!stats.isDirectory() || stats.isSymbolicLink()) continue;
       if (uid !== undefined && stats.uid !== uid) continue;
-      if (pid === process.pid || isAlive(pid)) continue;
+      if (pid === process.pid ? !leftByNamesake(entry) : isAlive(pid)) continue;
       rmSync(path, { recursive: true, force: true });
       reaped += 1;
     } catch {
