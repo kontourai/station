@@ -5,6 +5,27 @@ export interface AuthStatus {
   message: string;
 }
 
+/**
+ * Station's own words while the App that shows a sign-in has not answered:
+ * being asked, or silent for now and asked again. `provider` is then the App's
+ * name. It says nothing about anybody.
+ */
+export interface AppSignInWait extends Omit<AuthStatus, 'status'> {
+  status: 'checking' | 'no-answer';
+}
+
+/** The words for that, where the name and the sign-in stand. */
+export function appSignInWait({
+  status,
+  provider,
+}: {
+  status?: string;
+  provider?: string;
+}): string | undefined {
+  if (status === 'checking') return 'Checking your sign-in…';
+  return status === 'no-answer' ? `No answer from ${provider}` : undefined;
+}
+
 export interface RenewResult {
   success: boolean;
   message: string;

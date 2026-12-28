@@ -7298,6 +7298,10 @@ principal and route authority.
 be enriched asynchronously; this is not the request-authority observation API.
 For that distinction see [the SDK authority reader](sdk.md).
 
+It grants nothing. An app that has not answered within a second is reported as
+`status: "checking"`, and after ten seconds as `"no-answer"`, with its name in
+`provider` and `user: null`. The next read asks it again.
+
 ### Renew Credentials
 
 `POST /api/auth/renew` calls the configured provider's `renew()` and returns its

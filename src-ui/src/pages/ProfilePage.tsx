@@ -1,3 +1,4 @@
+import { appSignInWait } from '@kontourai/station-contracts/auth';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { AuthStatusBadge, useQueryClient } from '@kontourai/station-sdk';
 import {
@@ -284,7 +285,9 @@ function LegacyProfile() {
   };
 
   const achievementLinks = pluginRegistry.getLinks('achievements');
-  const userName = user?.name || user?.alias || 'User';
+  const userName = appSignInWait({ status, provider })
+    ? ''
+    : user?.name || user?.alias || 'User';
   const totalMessages = usageStats?.lifetime.totalMessages || 0;
   const [showUserLookup, setShowUserLookup] = useState(false);
   const [rebuilding, setRebuilding] = useState(false);

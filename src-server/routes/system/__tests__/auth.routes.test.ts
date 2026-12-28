@@ -8,14 +8,20 @@ import {
 vi.mock('../../../telemetry/metrics.js', () => ({
   authOps: { add: vi.fn() },
 }));
+const app = vi.hoisted(() => ({
+  getStatus: async (): Promise<unknown> => ({
+    authenticated: true,
+    method: 'sso',
+  }),
+  renew: async () => ({ success: true, message: 'Renewed' }),
+}));
+const identity = vi.hoisted(() => ({
+  getIdentity: async () => ({ alias: 'testuser', name: 'Test User' }),
+}));
 vi.mock('../../../providers/registries/registry.js', () => ({
-  getAuthProvider: () => ({
-    getStatus: async () => ({ authenticated: true, method: 'sso' }),
-    renew: async () => ({ success: true, message: 'Renewed' }),
-  }),
-  getUserIdentityProvider: () => ({
-    getIdentity: async () => ({ alias: 'testuser', name: 'Test User' }),
-  }),
+  authProviderSource: () => 'acme-login',
+  getAuthProvider: () => app,
+  getUserIdentityProvider: () => identity,
   getUserDirectoryProvider: () => ({
     searchPeople: async (q: string) => [{ alias: q, name: q }],
     lookupPerson: async (alias: string) => ({ alias, name: alias }),
@@ -30,6 +36,51 @@ describe('Auth Routes', () => {
     const body = await json(await app.request('/status'));
     expect(body.authenticated).toBe(true);
     expect(body.user).toEqual({ alias: 'testuser', name: 'Test User' });
+  });
+
+  test('while the App is silent, nobody is named and nobody is signed in', async () => {
+    const answers = app.getStatus;
+    app.getStatus = () => new Promise(() => undefined);
+    try {
+      const routes = createAuthRoutes(undefined, (id) =>
+        id === 'acme-login' ? 'Acme' : undefined,
+      );
+      expect(await json(await routes.request('/status'))).toEqual({
+        provider: 'Acme',
+        status: 'checking',
+        expiresAt: null,
+        message: '',
+        user: null,
+      });
+    } finally {
+      app.getStatus = answers;
+    }
+  });
+
+  test('the limit is only for the sign-in: who the person is, is still waited for', async () => {
+    // The person is remembered for the process, so this needs a fresh copy.
+    vi.resetModules();
+    const fresh = await import('../auth.js');
+    let known!: (user: { alias: string; name: string }) => void;
+    const answers = identity.getIdentity;
+    identity.getIdentity = () => new Promise((resolve) => (known = resolve));
+    try {
+      let answered = false;
+      const response = Promise.resolve(
+        fresh.createAuthRoutes().request('/status'),
+      ).then((value) => {
+        answered = true;
+        return value;
+      });
+      await new Promise((later) => setTimeout(later, 1_300));
+      expect(answered).toBe(false);
+      known({ alias: 'later', name: 'Later' });
+      expect((await json(await response)).user).toMatchObject({
+        alias: 'later',
+      });
+    } finally {
+      identity.getIdentity = answers;
+    }
   });
 
   test('POST /renew returns success', async () => {
