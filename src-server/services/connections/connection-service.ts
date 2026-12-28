@@ -1835,7 +1835,8 @@ export class ConnectionService {
   }> {
     const checkSignal = connectionCheckSignal(options);
     const inventoryPromise =
-      options.includeModelConnections === false
+      options.includeModelConnections === false ||
+      (options.only !== undefined && (await this.needsNoProvider(options.only)))
         ? Promise.resolve({ connections: [], failures: [] })
         : this.listModelConnectionInventory(options.signal, checkSignal);
     const connections = await this.listRuntimeConnectionsForModels(
@@ -1843,6 +1844,17 @@ export class ConnectionService {
       { ...options, checkSignal, boundAdapterObservations: true },
     );
     return { connections, failures: (await inventoryPromise).failures };
+  }
+
+  /** Only Station's own engine is ready or not by what a provider says. */
+  private async needsNoProvider(id: string): Promise<boolean> {
+    return (
+      this.getProviderAdapters().some(
+        (adapter) =>
+          adapter.provider !== 'station-agent' &&
+          engineIdForAdapter(adapter) === id,
+      ) || (await this.getACPConnections()).some((saved) => saved.id === id)
+    );
   }
 
   /**
@@ -2523,8 +2535,8 @@ export class ConnectionService {
     id: string,
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections(options);
-    return connections.find((connection) => connection.id === id) ?? null;
+    const read = await this.readConnection(id, options);
+    return read.status === 'found' ? read.connection : null;
   }
 
   /**
@@ -2532,6 +2544,8 @@ export class ConnectionService {
    * "that id is saved but could not be read". Discovery drops a row it cannot
    * read from the connections, so searching them alone would call a saved,
    * unreadable provider absent.
+   *
+   * It asks only this one, so no other that is silent holds it up.
    */
   async readConnection(
     id: string,
@@ -2541,8 +2555,18 @@ export class ConnectionService {
     | { status: 'unreadable'; failure: ConnectionInventoryFailure }
     | { status: 'absent' }
   > {
-    const { connections, failures } =
-      await this.listConnectionsWithFailures(options);
+    const provider = this.savedProvider(id);
+    const { connections, failures } = provider
+      ? await this.discoverModelConnections({
+          connections: [provider],
+          signal: options.signal,
+          checkSignal: connectionCheckSignal(options),
+          includePrerequisites: options.includePrerequisites,
+        }).then(({ sources, failures }) => ({
+          connections: sources.map((source) => source.connection),
+          failures,
+        }))
+      : await this.listRuntimeConnectionInventory({ ...options, only: id });
     const connection = connections.find((candidate) => candidate.id === id);
     if (connection) return { status: 'found', connection };
     const failure = failures.find((candidate) => candidate.connectionId === id);

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -367,7 +368,11 @@ export function createConnectionRoutes(
 
   app.get('/:id', async (c) => {
     try {
-      const read = await connectionService.readConnection(param(c, 'id'));
+      const id = param(c, 'id');
+      const read =
+        c.req.header(READ_FOR_START_HEADER) !== undefined
+          ? await lists.readForStart(id, c.req.raw.signal)
+          : await connectionService.readConnection(id);
       if (read.status === 'unreadable') {
         // Saved but unreadable is not absent: a 404 would say it is gone
         // while its record is still there.

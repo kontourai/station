@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { ACPStatus } from '@kontourai/station-contracts/acp';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   type AgentId,
@@ -16,6 +17,8 @@ import type {
 } from '@kontourai/station-contracts/execution-target';
 import {
   AGENTS_REFRESHING_CODE,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   EXECUTION_RESOLUTION_RECEIPT_SCHEMA_VERSION,
@@ -242,35 +245,50 @@ export interface ResolvedExecutionTarget {
   receipt: ExecutionResolutionReceipt;
 }
 
+/** The Agent's engine can't take this now; the message says why. */
+export class EngineCannotStartError extends Error {
+  constructor(
+    readonly code: typeof ENGINE_NO_ANSWER_CODE | typeof ENGINE_NOT_READY_CODE,
+    reason: string,
+  ) {
+    super(`${reason} Nothing was sent.`);
+  }
+}
+
 export function assertConnectionReady(connection: ConnectionConfig): void {
   if (connection.kind !== 'agent') {
     throw new Error(
       `Agent binding '${connection.id}' does not resolve to an engine connection`,
     );
   }
+  const engine = connection.name || connection.id;
   if (!connection.enabled || connection.status === 'disabled') {
-    throw new Error(`Engine connection '${connection.id}' is disabled`);
+    throw new EngineCannotStartError(
+      ENGINE_NOT_READY_CODE,
+      `${engine} is turned off. Turn it on in Customize → Engines.`,
+    );
   }
+  if (
+    connection.readiness ||
+    (connection.type === 'acp' &&
+      connection.config.acpProbeStatus === ACPStatus.PROBING)
+  )
+    throw new EngineCannotStartError(
+      ENGINE_NO_ANSWER_CODE,
+      `${engine} has not answered yet. Station goes on asking, so try again in a moment.`,
+    );
   // #355: name the failed predicate and its remedy. The status is the same
   // ConnectionConfig.status `station connections list` shows, read now.
   if (connection.status !== 'ready' && !connectionMayTryAgain(connection)) {
+    // Readiness evidence can carry remote error text, so without a recorded
+    // blocker the remedy is a fixed next step, never the connection's own.
     const blockers = describeConnectionBlockers(connection);
-    if (
-      !blockers &&
-      connection.type === 'acp' &&
-      connection.config.acpProbeStatus === 'probing'
-    ) {
-      throw new Error(
-        `Engine connection '${connection.id}' is still checking access (status: ${connection.status}). Wait for the engine check to finish, then retry.`,
-      );
-    }
-    throw new Error(
-      `Engine connection '${connection.id}' is not ready for execution (status: ${connection.status})${
+    throw new EngineCannotStartError(
+      ENGINE_NOT_READY_CODE,
+      `${engine} is not ready. ${
         blockers
-          ? `: ${blockers}`
-          : // Readiness evidence can carry remote error text, so the remedy
-            // is a fixed next step, never the connection's own free text.
-            `. Check this connection in Customize → Engines or run \`station connections test ${connection.id}\``
+          ? `${blockers}.`
+          : `Check it in Customize → Engines or run \`station connections test ${connection.id}\`.`
       }`,
     );
   }

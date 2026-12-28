@@ -1589,6 +1589,8 @@ non-retryable.
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_no_answer` | `unavailable` | `true` |
+| `engine_not_ready` | `unavailable` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |

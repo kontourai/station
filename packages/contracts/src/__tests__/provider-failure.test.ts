@@ -44,6 +44,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['feature_preview_disabled', 'unavailable', true],
     ['adoption_continuation_in_progress', 'busy', true],
     ['agents_refreshing', 'busy', true],
+    ['engine_no_answer', 'unavailable', true],
+    ['engine_not_ready', 'unavailable', true],
     ['continuation_source_active', 'busy', true],
     ['conversation_handoff_predecessor_busy', 'busy', true],
     ['session_configuration_replaced', 'busy', true],

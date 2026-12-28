@@ -34,6 +34,7 @@ import type { ExecutionModelRequest } from '@kontourai/station-contracts/executi
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
@@ -132,11 +133,12 @@ const TRIGGER_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * Refusals that say only "not now": nothing was sent, and the same send
- * succeeds once the Session is free, or once Station has read its Agents
- * again. The entry goes back to the queue.
+ * succeeds once the Session is free, once Station has read its Agents again,
+ * or once the engine answers. The entry goes back to the queue.
  */
 const BUSY_REFUSAL_CODES: ReadonlySet<string> = new Set([
   AGENTS_REFRESHING_CODE,
+  ENGINE_NO_ANSWER_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
   PROVIDER_SESSION_STARTING_CODE,
   MUSE_TURN_SLOT_RELEASING_CODE,

@@ -911,6 +911,19 @@ during the wait has sent nothing. After about 25 seconds the request is refused 
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
 
+### While the Agent's engine is being asked
+
+A start asks the Agent's own engine and no other, whatever the lists last said about
+it, and waits up to 25 seconds for the answer. Then it goes out, or is refused with
+nothing sent:
+
+- `engine_no_answer`: the engine has not answered. Station goes on asking, so the same
+  request can succeed later. A held follow-up keeps its place.
+- `engine_not_ready`: the engine answered that it can't run, or it is turned off. The
+  error says what is missing.
+
+Handing work to an Agent is refused with the same two codes.
+
 ### State the account you signed in to
 
 A client that has just had a person sign an engine in, and starts their message on

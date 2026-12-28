@@ -227,7 +227,7 @@ function unanswered(
   };
 }
 
-function handshakeEnded(status: unknown): boolean {
+export function handshakeEnded(status: unknown): boolean {
   return status === ACPStatus.AVAILABLE || status === ACPStatus.UNAVAILABLE;
 }
 
