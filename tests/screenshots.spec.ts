@@ -7556,7 +7556,7 @@ function agentsSheetScreens(): Screen[] {
               );
               envelope.values = { ...envelope.values, theme };
               localStorage.setItem(key, JSON.stringify(envelope));
-              // Opens on This chat whatever an earlier screen chose.
+              // Ignore a previous release’s stored scope.
               localStorage.removeItem('station.agents-pane.scope');
               // The fixture execution exists in the HTTP reads below.
               // Hold its stream open so the live Station's empty snapshot
@@ -7663,10 +7663,12 @@ function agentsSheetScreens(): Screen[] {
               ? page.getByRole('dialog', { name: 'Agents' })
               : page.locator('.agents-pane');
           await expect(list).toBeVisible();
+          await expect(list.getByRole('tab')).toHaveCount(0);
           await expect(
-            list.getByRole('tab', { name: 'This chat' }),
-          ).toHaveAttribute('aria-selected', 'true');
-          await expect(list.locator('.child-work-row')).toHaveCount(4);
+            list
+              .getByRole('list', { name: 'Agents in this chat' })
+              .getByRole('listitem'),
+          ).toHaveCount(4);
           const stop = list.getByRole('button', {
             name: 'Stop Slice 1.7 Found on Home (implement)',
           });

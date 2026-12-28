@@ -24,17 +24,17 @@ export async function openChatDetailsInputs(page: Page) {
 }
 
 /**
- * Desktop Background tasks: the This chat card's Activity row while the card
+ * Desktop Agents: the Details card's Activity row while the card
  * is beside the transcript, else the More dock actions row.
  */
 export async function openDesktopBackgroundTasks(page: Page) {
   const activity = page
     .locator('#chat-dock')
-    .getByRole('button', { name: /^Activity.*Open background tasks/i });
+    .getByRole('button', { name: /^Activity.*Open agents/i });
   if (await activity.isVisible()) {
     await activity.click();
     return;
   }
   await page.getByRole('button', { name: /^More dock actions/ }).click();
-  await page.getByRole('menuitem', { name: /Background tasks/ }).click();
+  await page.getByRole('menuitem', { name: /^Agents/ }).click();
 }
