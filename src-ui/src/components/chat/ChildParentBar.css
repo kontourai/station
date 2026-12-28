@@ -57,7 +57,7 @@
     min-height: var(--touch-target-min, 44px);
   }
   .child-parent-bar__field textarea {
-    font-size: max(16px, var(--k-text-base));
+    font-size: max(var(--st-field-floor), var(--st-body));
   }
 }
 @media (max-height: 480px) {

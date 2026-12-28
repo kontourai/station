@@ -15,9 +15,9 @@ import { sessionFailureText } from '../../utils/sessionFailure';
 import { latestReplyText } from './chatRollup';
 
 /**
- * What a delegate brought back, inside its row: one line of its last reply
- * (or why it failed), and its linked pull request with the check state. Each
- * is drawn only from facts already read; nothing here asks for more.
+ * What a delegate brought back, inside its row: a preview of its last reply
+ * (or why it failed), and its linked pull request with the check state. Only
+ * visible, settled delegates need a read of their last activity.
  */
 export function DelegateOutcome({
   entry,

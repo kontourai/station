@@ -54,7 +54,7 @@
 .chat-map__heading > span,
 .chat-map__facts,
 .chat-map__station {
-  font-size: var(--st-small, var(--k-text-sm));
+  font-size: var(--st-meta);
   color: var(--k-text-muted);
   font-weight: var(--st-w-medium);
 }
@@ -139,13 +139,13 @@
   background: var(--k-panel);
 }
 .chat-map__node[data-state="waiting"] {
-  border-color: var(--k-warning, var(--warning-text));
+  border-color: var(--st-warning-ink);
 }
 .chat-map__node[data-state="waiting"] .chat-map__state {
-  color: var(--k-warning, var(--warning-text));
+  color: var(--st-warning-ink);
 }
 .chat-map__node[data-state="running"] .chat-map__state {
-  color: var(--k-active, var(--accent-primary));
+  color: var(--st-info-ink);
 }
 .chat-map__node:is(:focus-within, [data-selected]) {
   outline: 2px solid var(--k-focus);

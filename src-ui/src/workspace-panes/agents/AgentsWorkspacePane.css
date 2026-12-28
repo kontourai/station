@@ -57,6 +57,7 @@
 }
 .agent-line__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   min-width: 0;
   line-height: 1.4;
@@ -69,7 +70,7 @@
   text-overflow: ellipsis;
 }
 .agent-line__body strong {
-  font-size: var(--k-text-base);
+  font-size: var(--st-body);
   font-weight: 600;
 }
 .agent-line__meta {
@@ -77,7 +78,7 @@
   flex-wrap: wrap;
   column-gap: var(--k-space-1);
   font-variant-numeric: tabular-nums;
-  font-size: var(--k-text-sm);
+  font-size: var(--st-meta);
   color: var(--k-text-muted);
 }
 .agent-line__engine {
@@ -85,13 +86,13 @@
   min-width: 0;
 }
 .agent-line[data-status="running"] .agent-line__state {
-  color: var(--k-accent);
+  color: var(--st-info-ink);
 }
 .agent-line[data-status="failed"] .agent-line__state {
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
 }
 .agent-line[data-waiting="true"] .agent-line__state {
-  color: var(--k-caution);
+  color: var(--st-warning-ink);
   font-weight: 600;
 }
 .agent-line .child-work-row__hint {
@@ -121,18 +122,14 @@
   font-size: var(--k-text-sm);
 }
 
-.agents-pane__summary + .background-tasks-sheet__section {
-  margin-top: var(--k-space-2);
-}
-
 /* The two counts that ask for a look; the words carry the meaning. */
 .agents-pane__summary [data-count="needs-you"] {
-  color: var(--k-caution);
+  color: var(--st-warning-ink);
   font-weight: 600;
 }
 
 .agents-pane__summary [data-count="failed"] {
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
   font-weight: 600;
 }
 
