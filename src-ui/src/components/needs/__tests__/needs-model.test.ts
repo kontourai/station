@@ -10,6 +10,7 @@ import type { HomeLaneItem } from '../../../views/home/home-lane-model';
 import {
   attentionNeeds,
   collectNeeds,
+  needsCount,
   signInChats,
   waitsElsewhere,
 } from '../needs-model';
@@ -159,16 +160,44 @@ describe('what needs the person', () => {
     });
   });
 
-  test('two requests of one chat are two rows, each with its own words', () => {
-    const titles = collectNeeds({
-      lanes: lanes([waiting('chat')]),
-      attention: [
-        asks('chat', { id: 'a', title: 'Delete the branch?' }),
-        asks('chat', { id: 'b', title: 'Which region?' }),
-      ],
+  test('however many things are open in a chat, it is one row that names them all', () => {
+    const items = [
+      asks('chat', { id: 'a', title: 'Which region?' }),
+      asks('chat', {
+        id: 'b',
+        kind: 'approval',
+        title: 'Run git push',
+      } as never),
+      asks('twice', { id: 'c', title: 'Delete the branch?' }),
+      asks('twice', { id: 'd', title: 'Which name?' }),
+      asks('unknown', { id: 'e', kind: 'approval', title: 'Run rm' } as never),
+      asks('unknown', { id: 'f', title: 'Tidy the notes' }),
+    ];
+    const needs = collectNeeds({
+      lanes: lanes([waiting('chat'), waiting('twice')]),
+      attention: items,
       projectNames: names,
-    }).map(({ title }) => title);
-    expect(titles).toEqual(['Delete the branch?', 'Which region?']);
+    });
+    expect(needsCount(needs)).toBe(needsYou({ items }).requests);
+    expect(
+      needs.map(({ title, what, action, several, attention }) => [
+        title,
+        what,
+        action,
+        several,
+        attention,
+      ]),
+    ).toEqual([
+      ['chat', 'Needs an answer · Needs approval', 'Open', true, undefined],
+      [
+        'Tidy the notes',
+        'Needs approval · Needs an answer',
+        'Open',
+        true,
+        undefined,
+      ],
+      ['twice', '2 questions', 'Answer', true, undefined],
+    ]);
   });
 
   test('an ended sign-in is the engine’s, not the chat’s it stopped last, and comes first', () => {
@@ -202,7 +231,14 @@ describe('what needs the person', () => {
     ]);
   });
 
-  test('a question left on a Task stands at the Task, its run’s request at the chat', () => {
+  test('a question left on a Task stands at the Task, unless its chat asks as well', () => {
+    const question = attention({
+      id: 'task-question:tier',
+      kind: 'task-question',
+      title: 'Which tier?',
+      sessionId: 'run',
+      source: { taskId: 'task', key: 'tier', version: 1 },
+    } as Partial<AttentionItem>);
     const lane = lanes([
       waiting('task', {
         kind: 'task',
@@ -213,25 +249,25 @@ describe('what needs the person', () => {
     ]);
     const needs = collectNeeds({
       lanes: lane,
-      attention: [
-        attention({
-          id: 'task-question:tier',
-          kind: 'task-question',
-          title: 'Which tier?',
-          sessionId: 'run',
-          source: { taskId: 'task', key: 'tier', version: 1 },
-        } as Partial<AttentionItem>),
-        asks('run'),
-      ],
+      attention: [question, asks('run')],
       projectNames: names,
     });
-    expect(needs.map(({ title, action }) => [title, action])).toEqual([
-      ['Move the shop', 'Answer'],
-      ['Moving the shop', 'Answer'],
-    ]);
-    expect(
-      needs.map(({ target }) => 'work' in target && target.work.id),
-    ).toEqual(['task', 'run']);
+    // One chat works on it, so the two are one thing, at the chat.
+    expect(needs).toHaveLength(1);
+    expect(needs[0]).toMatchObject({
+      title: 'Moving the shop',
+      what: '2 questions',
+      target: { work: { id: 'run' } },
+    });
+    const [alone] = collectNeeds({
+      lanes: lane,
+      attention: [question],
+      projectNames: names,
+    });
+    expect(alone).toMatchObject({
+      title: 'Move the shop',
+      target: { work: { id: 'task' } },
+    });
   });
 
   test('an automation counts while it fails or paused itself, not when a person turned it off', () => {
@@ -262,7 +298,7 @@ describe('what needs the person', () => {
     expect(titles).toEqual(['Once failed', 'Paused paused itself']);
   });
 
-  test('chats one restart cut off are one row, as they are one in the number', () => {
+  test('chats one restart cut off are one row, which counts each of them', () => {
     const cut = (id: string, restart: string) =>
       asks(id, {
         restart,
@@ -272,14 +308,19 @@ describe('what needs the person', () => {
       cut('one', 'first'),
       cut('two', 'first'),
       cut('alone', 'second'),
+      // This one also asks something, so it stands by itself.
+      cut('more', 'first'),
+      asks('more', { id: 'approval:more', kind: 'approval' } as never),
     ];
     const needs = collectNeeds({
-      lanes: lanes([waiting('one'), waiting('two'), waiting('alone')]),
+      lanes: lanes(['one', 'two', 'alone', 'more'].map((id) => waiting(id))),
       attention: items,
       projectNames: names,
     });
-    expect(needs).toHaveLength(needsYou({ items }).requests);
+    expect(needsYou({ items }).requests).toBe(4);
+    expect(needsCount(needs)).toBe(4);
     expect(needs.map(({ title, action }) => [title, action])).toEqual([
+      ['more', 'Open'],
       ['alone', 'Continue'],
       ['2 chats were interrupted when Station restarted', 'Open'],
     ]);

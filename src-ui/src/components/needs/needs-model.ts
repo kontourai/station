@@ -3,6 +3,7 @@ import {
   automationsNeedingPerson,
   isNeedsYouAttentionItem,
   isRequestOf,
+  needsYouKey,
   type SessionFailedAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import {
@@ -39,6 +40,10 @@ export interface Need {
   by?: string;
   /** What it waits for. */
   what?: string;
+  /** Several things in one chat, all named in `what`. */
+  several?: boolean;
+  /** How many chats it stands for, when it is not one. */
+  chats?: number;
   /** Since when, epoch ms. */
   at?: number;
   action: string;
@@ -257,11 +262,12 @@ export function attentionNeeds(
     .map((item) => attentionNeed(item, projectNames, now));
 }
 
-/** The chats one restart cut off, which count as one thing. */
+/** The chats one restart cut off: one row, which counts each of them. */
 export function restartNeed(
   items: readonly AttentionItem[],
-): Pick<Need, 'kind' | 'interrupted' | 'title' | 'place' | 'at'> {
+): Pick<Need, 'kind' | 'interrupted' | 'title' | 'place' | 'at' | 'chats'> {
   return {
+    chats: items.length,
     kind: 'failed',
     interrupted: true,
     title: `${items.length} chats were interrupted when Station restarted`,
@@ -270,10 +276,56 @@ export function restartNeed(
   };
 }
 
+/** The number over these rows, which is the bell's. */
+export const needsCount = (needs: readonly Need[]): number =>
+  needs.reduce((sum, { chats = 1 }) => sum + chats, 0);
+
+const SEVERAL: Partial<Record<NeedKind, string>> = {
+  answer: 'questions',
+  approval: 'approvals',
+};
+
+/** The things one chat needs the person for, as its one row. */
+function together(needs: readonly Need[]): Need {
+  const [first] = needs;
+  if (needs.length === 1) return first;
+  const words = needs.map((need) => need.what ?? need.place);
+  const reasons = needs.flatMap(({ kind }, index) => {
+    const word = words[index];
+    if (words.indexOf(word) < index) return [];
+    const same = words.filter((one) => one === word).length;
+    return same > 1 && SEVERAL[kind] ? `${same} ${SEVERAL[kind]}` : word;
+  });
+  const [urgent] = [...needs].sort(
+    (a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
+  );
+  // A request for a tool is titled with what it asks, never with its chat.
+  const named = needs.find(({ kind }) => kind !== 'approval') ?? first;
+  const place = needs.find(({ what }) => what !== undefined)?.place;
+  return {
+    ...urgent,
+    interrupted: needs.every(({ interrupted }) => interrupted),
+    title: named.title,
+    place: place ?? '',
+    what: reasons.join(' · '),
+    several: true,
+    at: needs.reduce<number | undefined>(
+      (since, { at }) => (at && since ? Math.min(at, since) : (at ?? since)),
+      undefined,
+    ),
+    action: needs.every(({ action }) => action === first.action)
+      ? first.action
+      : 'Open',
+    // Each is answered, and put off, on its own.
+    attention: undefined,
+  };
+}
+
 /**
- * What asks something of this person: the bell's own items, one row for each,
- * so Home, the bell and the numbers beside the Projects say one number. A chat
- * the page knows lends its row the name and the menu it has in every list.
+ * What asks something of this person: the bell's own items, one row for each
+ * chat and for each thing that belongs to none, so Home, the bell and the
+ * numbers beside the Projects say one number (`needsCount`). A chat the page
+ * knows lends its row the name and the menu it has in every list.
  *
  * A Task that waits is its Project's, not a question to one person, and work
  * on another Station is that Station's (`waitsElsewhere`). Until the bell has
@@ -306,37 +358,51 @@ export function collectNeeds({
   const isOf = (request: AttentionItem, item: HomeLaneItem) =>
     (request.kind === 'task-question') === (item.kind === 'task') &&
     isRequestOf(request, workRequestIds(item, workFacts?.get(item.id)));
+  const chats = new Map<string, AttentionItem[]>();
+  for (const item of asks) {
+    const key = needsYouKey(item);
+    chats.set(key, [...(chats.get(key) ?? []), item]);
+  }
+  // A chat a restart cut off that needs more than that has its own row.
   const restarts = new Map<string, AttentionItem[]>();
-  for (const item of asks)
-    if (item.restart)
+  for (const [item, ...others] of chats.values())
+    if (item.restart && !others.length)
       restarts.set(item.restart, [...(restarts.get(item.restart) ?? []), item]);
-  const together = [...restarts].filter(([, items]) => items.length > 1);
-  const grouped = new Set(together.flatMap(([, items]) => items));
-  const rows = asks
-    .filter((item) => !grouped.has(item))
-    .map((item) => {
-      const need = attentionNeed(item, projectNames, now);
-      const owner = work.find((one) => isOf(item, one));
-      // Two requests of one chat are two things, each in its own words.
-      const chat =
-        owner && asks.filter((one) => isOf(one, owner)).length === 1
-          ? owner
-          : undefined;
-      return chat
-        ? {
-            ...need,
-            key: chat.stableId,
-            title: chat.title,
-            place: workPlace(chat),
-            by: chat.agentLabel,
-            what: need.what ?? need.place,
-            target: { work: chat },
-          }
-        : need;
-    });
+  const cutOff = [...restarts].filter(([, items]) => items.length > 1);
+  const inRestart = new Set(cutOff.flatMap(([, items]) => items));
+  const ownerOf = (items: readonly AttentionItem[]) =>
+    ['chat', 'task']
+      .flatMap((kind) =>
+        work.filter((one) => (one.kind === 'task') === (kind === 'task')),
+      )
+      .find((one) => items.some((item) => isOf(item, one)));
+  const groups = [...chats.values()]
+    .filter(([item]) => !inRestart.has(item))
+    .map((items) => ({ items, owner: ownerOf(items) }));
+  const rows = groups.map(({ items, owner }) => {
+    const need = together(
+      items.map((item) => attentionNeed(item, projectNames, now)),
+    );
+    // What the bell counts as two chats stays two rows, each in its own words.
+    const chat =
+      groups.filter((one) => one.owner === owner).length === 1
+        ? owner
+        : undefined;
+    return chat
+      ? {
+          ...need,
+          key: chat.stableId,
+          title: chat.title,
+          place: workPlace(chat),
+          by: chat.agentLabel,
+          what: need.what ?? need.place,
+          target: { work: chat },
+        }
+      : need;
+  });
   return [
     ...rows,
-    ...together.map(([restart, items]) => ({
+    ...cutOff.map(([restart, items]) => ({
       ...restartNeed(items),
       key: `restart:${restart}`,
       action: 'Open',

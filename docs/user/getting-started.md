@@ -1742,9 +1742,9 @@ parts:
 - **Needs you:** approvals and questions first, then what failed or stopped.
   You answer a request right there. A failed chat, an automation that keeps
   failing or a message that was not sent is one row with one button. Several
-  chats stopped by one restart are one row, and **Show** lists them. A question
-  an agent left on a Task stands here too, and so do your automations while
-  Station can't run them.
+  chats stopped by one restart are one row, and **Show** lists them; the number
+  counts each of them. A question an agent left on a Task stands here too, and
+  so do your automations while Station can't run them.
 - **Working now:** what is running, with **Stop**. On a phone it is one line
   that you can open.
 - **Finished:** what is done and what came of it, such as "6 files changed". What

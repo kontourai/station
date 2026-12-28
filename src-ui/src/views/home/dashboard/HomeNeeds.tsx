@@ -3,9 +3,10 @@ import { Button } from '../../../components/Button';
 import { InfoTip } from '../../../components/InfoTip';
 import { CheckGlyph } from '../../../components/icons/Glyph';
 import { NeedRow } from '../../../components/needs/NeedRow';
-import type {
-  Need,
-  waitsElsewhere,
+import {
+  type Need,
+  needsCount,
+  type waitsElsewhere,
 } from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
 import { useInboxSnooze } from '../../../components/notifications/snooze';
@@ -37,7 +38,7 @@ export function HomeNeeds({
   lanes,
   model,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
-  /** One row for each thing the bell counts. */
+  /** One row for each chat, and each other thing, the bell counts. */
   needs: readonly Need[];
   elsewhere: ReturnType<typeof waitsElsewhere>;
   /** Lines of them that have a place here; the others stand at the end. */
@@ -90,7 +91,7 @@ export function HomeNeeds({
       <HomeHeading
         id="home-needs-you-heading"
         title="Needs you"
-        count={needs.length}
+        count={needsCount(needs)}
         notice={
           failed ? (
             <CardNotice
@@ -135,7 +136,7 @@ export function HomeNeeds({
                   now={lanes.now}
                   onOpen={open}
                   onSnooze={
-                    snooze.enabled
+                    snooze.enabled && !need.several
                       ? ({ attention, target }, wakeAt) => {
                           // One snooze for the chat: the bell's quiets it here
                           // too. Work the bell has no item for has its own.

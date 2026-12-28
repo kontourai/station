@@ -345,6 +345,34 @@ describe('Needs you', () => {
     });
   });
 
+  test('one chat with two open things is one row, and a restart counts its chats', () => {
+    const chat = work('Which region?', { lifecycleLabel: 'Needs attention' });
+    reads.previews = [{ id: 'attention-snooze', enabled: true }];
+    reads.attention = {
+      items: [
+        asks('Which region?'),
+        { ...asks('Which region?'), id: 'second' },
+        ...['one', 'two', 'three'].map((id) => ({
+          ...asks(id),
+          restart: 'r1',
+          interrupted: { conversationId: id },
+        })),
+      ],
+    };
+    mount({ needsYou: [chat] });
+    const needs = part('Needs you 4');
+    expect(needs.getAllByRole('listitem')).toHaveLength(2);
+    const row = needs.getByText('Which region?').closest('button');
+    expect(row?.textContent).toContain('2 questions');
+    // Each is put off on its own, in the chat or the Inbox.
+    fireEvent.contextMenu(row as HTMLElement);
+    expect(screen.queryByRole('menuitem', { name: /in 1 hour/i })).toBeNull();
+    fireEvent.click(
+      needs.getByRole('button', { name: 'Answer: Which region?' }),
+    );
+    expect(continueWork).toHaveBeenCalledWith(chat);
+  });
+
   test('"Nothing needs you" waits for the bell', () => {
     reads.attention = undefined;
     const view = mount();
