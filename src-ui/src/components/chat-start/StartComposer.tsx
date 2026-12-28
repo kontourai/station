@@ -1,8 +1,6 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
-import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
-import { Select } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type RefObject,
@@ -47,6 +45,10 @@ import {
   SkeletonBlock,
 } from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
+import {
+  type StartWorkspaceChoice,
+  StartWorkspaceMenu,
+} from './StartWorkspaceMenu';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
 
@@ -59,10 +61,6 @@ const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
 const NOTHING_BEGAN_MS = 400;
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
-const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
-  shared: 'The folder',
-  worktree: 'Separate copy',
-};
 
 /**
  * Files for the new chat's first message. They are handed to the chat Start
@@ -364,14 +362,7 @@ export function StartComposer({
     'closeHandle' | 'triggerRef'
   >;
   modelChips?: ReactNode;
-  workspace?: {
-    mode: WorkspaceIsolationMode;
-    lockedReason?: string;
-    unavailableReason?: string;
-    /** The reason in a few words, for the menu beside the choice. */
-    unavailableHint?: string;
-    onChange: (mode: WorkspaceIsolationMode) => void;
-  };
+  workspace?: StartWorkspaceChoice;
   project: StartProjectChip;
   onOpenProject: (trigger: HTMLElement) => void;
   onClearProject?: () => void;
@@ -996,48 +987,15 @@ export function StartComposer({
                   worktree, then the folder. In the bar this choice took a row of
                   its own on a phone and pushed Start off the tools' row. */}
               {workspace && (
-                // The row's compact picker, like the Station's beside it, shows
-                // the choice. The select over it takes the press and the keys
-                // and keeps the phone field size, so focus does not zoom a page.
-                <span className="choice-trigger start-composer__workspace">
-                  <span aria-hidden="true">
-                    {WORKSPACE_LABELS[workspace.mode]}
-                  </span>
-                  <ArrowDownGlyph className="choice-caret" />
-                  <Select
-                    aria-label="Workspace"
-                    aria-describedby={
-                      pending || promptReadOnly
-                        ? pendingReasonId
-                        : workspaceReason
-                          ? workspaceReasonId
-                          : undefined
-                    }
-                    disabled={
-                      pending ||
-                      promptReadOnly ||
-                      Boolean(workspace.lockedReason)
-                    }
-                    value={workspace.mode}
-                    onChange={(event) =>
-                      workspace.onChange(
-                        event.target.value === 'worktree'
-                          ? 'worktree'
-                          : 'shared',
-                      )
-                    }
-                  >
-                    <option value="shared">{WORKSPACE_LABELS.shared}</option>
-                    <option
-                      value="worktree"
-                      disabled={Boolean(workspace.unavailableReason)}
-                    >
-                      {workspace.unavailableHint
-                        ? `${WORKSPACE_LABELS.worktree} (${workspace.unavailableHint})`
-                        : WORKSPACE_LABELS.worktree}
-                    </option>
-                  </Select>
-                </span>
+                <StartWorkspaceMenu
+                  workspace={workspace}
+                  pendingReasonId={
+                    pending || promptReadOnly ? pendingReasonId : undefined
+                  }
+                  workspaceReasonId={
+                    workspaceReason ? workspaceReasonId : undefined
+                  }
+                />
               )}
               {workspaceReason ? (
                 <span

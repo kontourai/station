@@ -1600,21 +1600,23 @@ describe('Every step is bound to the attempt and what was asked for', () => {
       renderHome();
       fireEvent.change(message(), { target: { value: DRAFT } });
       if (enabled) {
-        fireEvent.change(
-          await screen.findByRole('combobox', { name: 'Workspace' }),
-          {
-            target: { value: 'shared' },
-          },
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Workspace, Separate copy',
+          }),
+        );
+        fireEvent.click(
+          await screen.findByRole('menuitemradio', {
+            name: 'The folder',
+            checked: false,
+          }),
         );
         expect(
-          screen.getByRole('option', {
-            name: 'The folder',
-            selected: true,
-          }),
+          screen.getByRole('button', { name: 'Workspace, The folder' }),
         ).toBeTruthy();
       } else {
         expect(
-          screen.queryByRole('combobox', { name: 'Workspace' }),
+          screen.queryByRole('button', { name: /^Workspace,/ }),
         ).toBeNull();
       }
       fireEvent.click(

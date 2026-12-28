@@ -341,10 +341,10 @@ folder. It opens on the Project's effective default.
 The location line is one row of compact pickers: the Station and the workspace
 choice are the same bare picker (`.choice-trigger` and its caret) and the
 folder is plain words, in one size, weight, ink and baseline, each line
-starting on the box's own text edge. The workspace choice is a select named
-**Workspace** that fills its picker and is see-through, so the picker shows
-the compact words while the select keeps a phone's 16px field size and
-focusing it does not zoom the page. A 390px phone keeps the two choices on one
+starting on the box's own text edge. The **Workspace** button names the current choice.
+Its menu marks the selected option and explains why a separate copy is
+unavailable when the Project cannot support one. Enter, Space or an arrow key
+opens the menu. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
