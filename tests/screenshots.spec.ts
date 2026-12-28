@@ -8958,6 +8958,8 @@ function pairingReviewScreens(): Screen[] {
     'access-request-review-multiple',
     'access-request-review-invalid-address',
     'access-request-review-operator-required',
+    'access-request-review-extras-off',
+    'access-request-review-own-device',
     'access-request-link-decided',
   ] as const;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
@@ -8977,6 +8979,23 @@ function pairingReviewScreens(): Screen[] {
           body: `${deviceName} is waiting for approval on this Station.`,
           requestedScope:
             'orchestration:read orchestration:operate terminal:operate',
+          // The Station app asks for the two elevated permissions too.
+          ...(state === 'access-request-review-extras-off' ||
+          state === 'access-request-review-own-device'
+            ? {
+                requestedScope:
+                  'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
+                unchosenScope:
+                  'orchestration:read orchestration:operate terminal:operate',
+                ownDeviceActsAsOwner: true as const,
+                ...(state === 'access-request-review-own-device'
+                  ? { deviceOwner: 'operator' as const }
+                  : {
+                      deviceOwner: 'person' as const,
+                      requesterLogin: 'maya@example.test',
+                    }),
+              }
+            : {}),
           viewerCanDecide: true,
           viewerCanApprove: true,
           viewerCanDeny: true,
@@ -9098,6 +9117,23 @@ function pairingReviewScreens(): Screen[] {
               name: 'Number shown on the device',
             });
             await expect(entry).toBeFocused();
+            const extras = [/^Run commands/, /^Skip approval prompts/].map(
+              (name) => dialog.getByRole('checkbox', { name }),
+            );
+            if (state === 'access-request-review-own-device') {
+              await expect(
+                dialog.getByText('everything you can do here'),
+              ).toBeVisible();
+              for (const extra of extras) await expect(extra).toHaveCount(0);
+            }
+            if (state === 'access-request-review-extras-off') {
+              await dialog.getByText('Change', { exact: true }).click();
+              for (const extra of extras) {
+                await expect(extra).toBeVisible();
+                await expect(extra).not.toBeChecked();
+              }
+              await extras[1].scrollIntoViewIfNeeded();
+            }
             if (state === 'access-request-review-typed')
               await entry.fill('482913');
             if (state === 'access-request-review-invalid') {
