@@ -10,6 +10,7 @@
  *
  * "Work until it stops" runs one tool after another until the mode changes.
  * "Ask which gate" asks the person a question and waits for the answer.
+ * "Say <word>" runs a tool on the word and answers with it.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -185,6 +186,31 @@ function converse() {
     }
     end();
   };
+  const repeat = (word) => {
+    const id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+    say([
+      {
+        type: 'tool_use',
+        id,
+        name: 'Bash',
+        input: { command: `echo ${word}-ran` },
+      },
+    ]);
+    send({
+      type: 'user',
+      parent_tool_use_id: null,
+      message: {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: id, content: `${word}-result` },
+        ],
+      },
+    });
+    const text = `The answer is ${word}-answer.`;
+    say([{ type: 'text', text }]);
+    finish(text, false);
+    log('answered');
+  };
   const asked = randomUUID();
   const ask = () => {
     const tool_use_id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
@@ -276,6 +302,7 @@ function converse() {
       greet();
       if (words === 'Work until it stops.') void work();
       else if (words === 'Ask which gate.') ask();
+      else if (words.startsWith('Say ')) repeat(words.slice(4));
       else end();
     })
     .on('close', () => process.exit(signedIn() ? 0 : 1));

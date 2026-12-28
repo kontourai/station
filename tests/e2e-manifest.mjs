@@ -820,6 +820,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/chat-deleted-for-good.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A chat with a name, a message, a file and a result did a Task’s work, and the Task was renamed and moved meanwhile. After its deletion every file and every table of the Station’s folder is searched for its words, also after a new start. Live because only the real Station has all its stores. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
     path: 'tests/restart-while-asked.spec.ts',
     bucket: 'extended',
     surface: 'Chat / Orchestration',
