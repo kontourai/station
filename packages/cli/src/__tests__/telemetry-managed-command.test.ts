@@ -109,9 +109,9 @@ function run(args: string[]) {
 test('status names the managing organization for each destination', async () => {
   const result = await run(['status']);
   expect(result.status, result.stderr).toBe(0);
-  expect(result.stdout).toContain(`Kontour: Don't share (off); ${DENIAL}`);
+  expect(result.stdout).toContain(`Kontour: Send nothing (off); ${DENIAL}`);
   expect(result.stdout).toContain(
-    `Additional destination: Don't share (off); ${DENIAL}`,
+    `Additional destination: Send nothing (off); ${DENIAL}`,
   );
 }, 60_000);
 

@@ -71,6 +71,7 @@ export function ActionRow({
   return (
     <div
       data-align={align}
+      data-row-buttons={primaryFirst ? '' : 'last'}
       className={className ? `action-row ${className}` : 'action-row'}
       {...(label ? { role: 'group', 'aria-label': label } : {})}
     >

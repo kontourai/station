@@ -201,6 +201,15 @@
   background: var(--st-overlay);
 }
 
+/* The line under the name. Its distance is its own, so that a notice in its
+   place keeps clear of the field's focus ring. */
+.new-project-modal__identity-row + .attached-notice {
+  margin-block-start: var(--k-space-2);
+}
+.new-project-modal__identity-row + .attached-notice .editor-field-hint {
+  margin-block-start: 0;
+}
+
 /* Field-level refusal (4-HOME-007/008): sits under the input it belongs to,
    not in the form-wide error block, so the message names the field. */
 .new-project-modal__field-error {
@@ -209,17 +218,7 @@
   font-size: var(--st-meta);
 }
 
-/* A refused duplicate name: the chip, then the free name to take instead. */
-/* A Project has this name: in the footer's one line, so nothing moves. */
-.new-project-modal__hint.new-project-modal__namesake {
-  display: block;
-  align-self: center;
-  min-inline-size: 0;
-  overflow: hidden;
-  color: var(--k-text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* Station didn't answer: said at the button that was pressed. */
 .new-project-modal__hint.new-project-modal__hint--failed {
   color: var(--st-danger-ink);
 }
@@ -353,7 +352,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--k-space-3);
-  margin: var(--k-space-2) 0 0;
+  margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }

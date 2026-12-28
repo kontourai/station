@@ -733,7 +733,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -2351,8 +2351,10 @@ Returns all registered slash commands.
 #### `useSlashCommandHandler()`
 
 Returns the core handler `(dockId, command, context) => Promise<boolean | string>`.
-It resolves `false` for a missing Dock entry, delegates known commands to the
-core dispatcher, and leaves ACP command execution to the engine. The context
+It resolves `false` for a missing Dock entry and delegates known commands to the
+core dispatcher. That includes a person's own commands on an ACP connection:
+the dispatcher fills them in and their text is sent. Any other ACP command goes
+to the engine as typed, and `/engine:<name>` always does. The context
 is the core composer's command context, not just command text; see
 [the dispatcher](../../src-ui/src/slashCommands/dispatch.ts).
 
@@ -2646,6 +2648,12 @@ their conversation read scope. A missing or unreadable Project answers
 `UnifiedSearchRequestError.kind: 'project-not-found'`. A 400 without this code,
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
+
+A chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Other results carry no `provider`. `searchStation` accepts
+it only as text.
 
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
@@ -3650,7 +3658,9 @@ front shows after the next of these.
 Reads `/api/orchestration/providers/:provider/commands`; disabled for a missing
 provider. Station's slash-command caller selects `'acp'` after checking the
 Agent catalog's `engineConnectionType`. This is provider-level command data,
-not an Agent-specific durable catalog. The previously documented
+not an Agent-specific durable catalog. A command's optional `connectionIds`
+names the engine connections that list it; without it, every connection of the
+provider does. The previously documented
 `useAcpCommandsQuery` is not a current SDK export.
 
 ### `useAgentInvokeMutation(agentSlug: string)`
@@ -8254,7 +8264,12 @@ fourth argument, `poll`, turns the polling off and keeps the one read, as the en
 does for an engine that is turned off),
 `useEngineSignInMutation` (start by method id, or cancel) and
 `useEngineCredentialMutation` (set a key value or clear it; the value is never
-read back). For an engine Station signs in itself, the view carries
+read back). Engines with reviewed CLI account actions can return
+`operation: 'sign-out'` on a method and its attempt. Only the local owner
+sees the sign-out method. Ask once, naming its `accountName` and the other
+programs affected, then pass `{ kind: 'sign-out', methodId }` to
+`useEngineSignInMutation`. A successful sign-out must not resume a chat. For an engine Station
+signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),

@@ -484,7 +484,10 @@ the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
 forge requests. A number can match an unobserved link. Title words require a
 current snapshot. The source reports partial results when history or the
-eight-chat result window is truncated. The palette keeps loaded matches,
+eight-chat result window is truncated. Each result carries the matched
+link's forge as `provider`, so Search heads these rows "Linked pull
+request(s)", "Linked merge request(s)" or, when they mix, "Linked pull and
+merge requests". The palette keeps loaded matches,
 combines duplicates by conversation ID and resolves the chat again on open.
 
 The current Task and message providers return bounded result windows and do
@@ -503,11 +506,14 @@ from the whole authorized file before that window and ranks above title and
 message matches. Description snippets center on the match when one exists.
 A larger scope still reports a partial window; only a bounded provider page
 crosses the port.
-One request may execute per reader; there is no queue. The runtime warms both
-workers at composition and awaits the readers needed by each operation before
-starting its read deadlines. Readiness is bounded by the worker's own deadline;
-a cold or replacement worker can therefore add wait time outside the read
-budget. Deadline/cancellation fences result acceptance and retains the
+Each reader executes one request at a time and has no queue. The runtime
+warms both readers during composition. When running from source on Windows,
+it schedules that work for the next event loop turn so route setup can finish
+protecting the per-boot secret file and its directory before the TypeScript
+loaders start their helper processes. Each operation waits for the readers it needs
+before starting its read deadlines. The worker's own deadline bounds this
+wait, so a cold or replacement worker can add time outside the read budget.
+Deadline/cancellation fences result acceptance and retains the
 exact worker until exit/termination is confirmed. An uncertain or rejected
 cleanup occupies the slot; `inspect()` reports retiring/incomplete and bounded
 `close()` reports winding-down/incomplete. Repeated close joins pending cleanup

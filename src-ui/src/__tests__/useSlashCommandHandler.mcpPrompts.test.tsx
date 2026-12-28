@@ -129,11 +129,12 @@ describe('#3284 an MCP prompt as a slash command', () => {
   test('a missing required argument sends nothing', async () => {
     await expect(run('/fixture:summarize')).resolves.toBe(true);
     expect(mocks.runPrompt).not.toHaveBeenCalled();
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content:
-        '/fixture:summarize needs a value for <topic> — nothing was sent',
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/fixture:summarize',
+        text: 'Nothing was sent. /fixture:summarize needs: a value for “topic”.',
+        attempt: 1,
+      },
     });
     // It did not run: the line stays in the composer to correct (#5491).
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {
@@ -148,14 +149,11 @@ describe('#3284 an MCP prompt as a slash command', () => {
       text: 'Untrusted text',
     });
     await expect(run('/fixture:summarize topic=x')).resolves.toBe(true);
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith(
-      'session-1',
-      expect.objectContaining({
-        content: expect.stringContaining(
-          'cannot safely carry MCP prompt origin',
-        ),
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: expect.objectContaining({
+        text: expect.stringContaining('cannot safely carry MCP prompt origin'),
       }),
-    );
+    });
   });
 
   test('a server refusal shows safe recovery and sends nothing', async () => {
@@ -165,10 +163,12 @@ describe('#3284 an MCP prompt as a slash command', () => {
       ),
     );
     await expect(run('/fixture:summarize MCP')).resolves.toBe(true);
-    expect(mocks.addEphemeralMessage).toHaveBeenCalledWith('session-1', {
-      role: 'system',
-      endsWhen: 'next-send',
-      content: 'Could not run /fixture:summarize: Try again in a moment.',
+    expect(mocks.updateChat).toHaveBeenCalledWith('session-1', {
+      commandNotice: {
+        line: '/fixture:summarize MCP',
+        text: 'Could not run /fixture:summarize: Try again in a moment.',
+        attempt: 1,
+      },
     });
     // It did not run: the line stays in the composer to correct (#5491).
     expect(mocks.updateChat).not.toHaveBeenCalledWith('session-1', {

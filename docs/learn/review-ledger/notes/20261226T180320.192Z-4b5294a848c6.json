@@ -1,0 +1,575 @@
+{
+  "revision": "eb2105be282176c57ea6f5494668f12338dbcb7a",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/receiver.ts","deploy/telemetry-worker/test/ingest.test.ts","deploy/telemetry-worker/test/lifecycle.test.ts","deploy/telemetry-worker/test/pages.test.ts","deploy/telemetry-worker/wrangler.jsonc","packages/telemetry-broker/src/lite-core.ts","packages/telemetry-broker/src/public-dashboard.ts","src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/decisions/custom-appearance.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/decisions/custom-appearance.md","src-ui/src/lib/custom-appearance/decision-surfaces.ts"]},
+
+    {"path":"docs/decisions/first-release-ui.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/decisions/first-release-ui.md"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/decisions/telemetry-tiers.md","packages/cli/src/__tests__/telemetry-command.test.ts","packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/answer-share-permalinks.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/__tests__/local-restart-notice.browser.test.tsx"]},
+
+    {"path":"docs/design/first-release-first-run.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","docs/reference/settings-deep-links.md","src-ui/src/index.css","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/SettingDescription.tsx","src-ui/src/views/settings/TelemetryDelivery.tsx","src-ui/src/views/settings/composite-editors.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts","src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The page cited files of the old usage sharing screens, which are gone; its statements were compared with the files that replaced them.","inputs":["docs/guides/monitoring.md","packages/sdk/src/query-domains/telemetryDelivery.ts","src-server/services/usage-telemetry-service.ts","src-server/telemetry-delivery-state.ts","src-server/telemetry.ts","src-ui/src/components/usage-stats/UsageViews.tsx","src-ui/src/views/settings/TelemetryDelivery.tsx","src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/api.md","packages/cli/src/commands/lifecycle.ts","packages/cli/src/commands/telemetry.ts","packages/contracts/src/telemetry-delivery.ts","packages/sdk/src/query-domains/telemetryDelivery.ts","src-server/routes/operations/usage-telemetry-disclosure.ts","src-server/services/usage-telemetry-service.ts","src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/telemetry-command.test.ts","packages/cli/src/commands/lifecycle.ts","packages/cli/src/commands/telemetry.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/config.md","src-server/services/usage-telemetry-service.ts","src-server/telemetry-delivery-state.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/env-vars.md","packages/cli/src/commands/lifecycle.ts","src-server/services/usage-telemetry-service.ts","src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","packages/cli/src/commands/lifecycle.ts","packages/cli/src/commands/telemetry.ts","packages/contracts/src/installation-analytics.ts","packages/contracts/src/product-telemetry.ts","packages/sdk/src/query-domains/telemetryDelivery.ts","packages/shared/src/product-telemetry.ts","src-server/routes/operations/usage-telemetry-disclosure.ts","src-server/services/__tests__/telemetry-publishers.test.ts","src-server/services/telemetry-local-state.ts","src-server/services/telemetry-publisher-service.ts","src-server/services/usage-telemetry-service.ts","src-server/telemetry-delivery-state.ts","src-server/telemetry.ts","src-ui/src/__tests__/authorityRecoveryScope.test.tsx","src-ui/src/components/TelemetryFeedbackPrompt.tsx","src-ui/src/components/TelemetryPrivacy.css","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/UsageSharingPrompt.tsx","src-ui/src/components/UsageTelemetryDisclosure.css","src-ui/src/components/UsageTelemetryDisclosure.tsx","src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx","src-ui/src/hooks/useTelemetryStatus.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/InstallationAnalytics.tsx","src-ui/src/views/settings/StationConfigSection.tsx","src-ui/src/views/settings/TelemetryDelivery.tsx","src-ui/src/views/settings/TelemetryOutbox.tsx","src-ui/src/views/settings/TelemetryTierSettings.tsx","tests/screenshots.spec.ts","src-ui/src/components/UsageNumbersCard.tsx","src-ui/src/components/UsageSharing.css","src-ui/src/hooks/useUsageSharing.ts","src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx","src-ui/src/views/settings/privacy/SentReports.tsx","src-ui/src/views/settings/privacy/UsageNumbersSection.tsx","src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/user/getting-started.md","packages/cli/src/commands/lifecycle.ts","src-ui/src/index.css","src-ui/src/views/page-layout.css","src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/user/settings.md","src-ui/src/views/settings/InstallationAnalytics.tsx","src-ui/src/views/settings/UsageDisclosureRow.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts","src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Reread the parts about usage numbers, the Privacy page and the receivers against the new code, and corrected what named the old card, choices or checks.","inputs":["docs/user/sharing-answers.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/README.md"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/src/receiver.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/test/ingest.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["deploy/telemetry-worker/test/lifecycle.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/test/pages.test.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/wrangler.jsonc"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["deploy/telemetry-worker/wrangler.jsonc"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/decisions/telemetry-tiers.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["packages/cli/src/__tests__/telemetry-command.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["packages/cli/src/__tests__/telemetry-command.test.ts"]},
+
+    {"path":"README.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/cli-product.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"packages/supervisor/README.md","note":"Start prints the notice about the daily report also while an earlier yes is asked about once more. Searched the citing pages for the notice and the consent; they do not describe it differently.","inputs":["packages/cli/src/commands/lifecycle.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/commands/telemetry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/commands/telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/commands/telemetry.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/installation-analytics.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/installation-analytics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/telemetry-delivery.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/telemetry-delivery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/telemetry-delivery.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/contracts/src/telemetry-delivery.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/sdk/src/query-domains/telemetryDelivery.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/sdk/src/query-domains/telemetryDelivery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/sdk/src/query-domains/telemetryDelivery.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/sdk/src/query-domains/telemetryDelivery.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/sdk/src/query-domains/telemetryDelivery.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["packages/telemetry-broker/src/lite-core.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["packages/telemetry-broker/src/lite-core.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Receiver keeps nothing that comes from a network address; the pages that describe its storage were rewritten with it.","inputs":["packages/telemetry-broker/src/public-dashboard.ts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/component-style-hygiene-baseline.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["scripts/source-size-baseline.json"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-server/services/__tests__/telemetry-publishers.test.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/telemetry-local-state.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/telemetry-local-state.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/telemetry-publisher-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry-delivery-state.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/HomeViewPaneSelection.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/OnboardingGate.test.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/authorityRecoveryScope.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/local-restart-notice.browser.test.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/local-restart-notice.browser.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/local-restart-notice.browser.test.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["src-ui/src/__tests__/offline-reading.browser.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/components/usage-stats/UsageViews.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/hooks/useTelemetryStatus.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Only the styles of the removed usage dialog left this file; nothing the citing pages describe.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/decisions/custom-appearance.md","note":"Consent of the daily report covers its words, the word \"anonymous\" is gone and failing exports carry since when. Searched the citing pages for these and corrected the ones that said otherwise.","inputs":["src-ui/src/lib/custom-appearance/decision-surfaces.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Section focus shows no ring on the page body either; the citing pages do not describe that ring.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/SettingDescription.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/composite-editors.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Settings has pages one click behind another and a Privacy page with one row for each receiver; searched the citing pages for the old rows and corrected the ones that named them.","inputs":["src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.baseline.json"]},
+
+    {"path":"docs/design/motion.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Names of screens, tests or removed files only; the citing pages make no claim about them that changed.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

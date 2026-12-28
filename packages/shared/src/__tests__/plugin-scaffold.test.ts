@@ -1,8 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/workspace-pane';
 import * as react from 'react';
@@ -53,6 +59,20 @@ function writeScaffold(files: { path: string; contents: string }[]): string {
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, file.contents);
   }
+
+  // Keep the real standalone npm install. Resolve the generated plugin's
+  // build tools locally so a clean npm cache works without a registry.
+  const manifest = join(pluginDir, 'package.json');
+  const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+  for (const name of Object.keys(pkg.devDependencies)) {
+    const local = realpathSync(join(workspaceRoot, 'node_modules', name));
+    pkg.devDependencies[name] = pathToFileURL(local).href;
+  }
+  writeFileSync(manifest, JSON.stringify(pkg));
+  writeFileSync(
+    join(pluginDir, '.npmrc'),
+    'offline=true\naudit=false\ninstall-links=false\n',
+  );
   return pluginDir;
 }
 
@@ -138,6 +158,9 @@ describe('buildPluginScaffold', () => {
         ),
       );
       expect(installed.name).toBe('tsx');
+      expect(realpathSync(join(pluginDir, 'node_modules', 'tsx'))).toBe(
+        realpathSync(join(workspaceRoot, 'node_modules', 'tsx')),
+      );
       // The CSS import is part of the scaffold, so the build must emit it.
       expect(result.cssPath).toBeDefined();
       expect(readFileSync(result.cssPath!, 'utf8')).toContain('-shell');

@@ -8,7 +8,7 @@
   flex-basis: auto;
 }
 .knowledge-search-panel .page-section__actions {
-  gap: var(--k-space-1);
+  --actions-gap: var(--k-space-1);
 }
 .knowledge-search-panel .page-section__actions > .button,
 .knowledge-map-panel .button,

@@ -1,0 +1,99 @@
+{
+  "revision": "27e49daf0369de57f7a322acdb985017ab5363ec",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read; the guarded read compares the opened file with the one looked at instead of refusing a system without O_NOFOLLOW.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/setup/guarded-setup-import-filesystem.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Read the setup import paragraphs: location checks, the 128-entry limit and the reasons are unchanged. Only a system without O_NOFOLLOW is no longer refused.","inputs":["docs/architecture/modules/plugins.md","src-server/services/setup/__tests__/existing-agent-setup-import.test.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Read the rules on links in app home profiles: they have their own reader and are unchanged.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/design/event-content-spill.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/notification-delivery.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the API page describes the inspect route.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the API page describes the inspect route.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the API page describes the inspect route; the SDK page explains the error of the output calls.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Read the paragraph on declare_pull_request and declare_output: declaring is unchanged; only reading a declared file changed.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Read the paragraph on inspecting a declared file by its exact event ID: route, identity and content check are unchanged; a refusal may carry a code now.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the section on declared outputs. Added the inspect route: what it checks, both 503 answers and the opaque 404. The keep route is unchanged.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/reference/contracts.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the Outputs row: it now explains status 503 and the code of SessionOutputsRequestError. The calls themselves are unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the service logs why a delivered file or list could not be read.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the paragraphs on Chat inventory and on Import from Codex. The first now says that the window names a changed file; the second already described what an import does, and that holds on Windows too now.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503; the service logs why a delivered file or list could not be read.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the inspect route adds the code session-output-changed to a 503.","inputs":["packages/monument/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched the page for claims about delivered files, their inspection, links, Skills and the setup import; none depends on this change. Changed here: the SDK page explains the error of the output calls.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Shows an exact approval in the Inbox and its Details. The service now logs why a delivered file could not be read; nothing in the picture depends on that. Not captured again.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Shows an exact approval in the Inbox and its Details. The service now logs why a delivered file could not be read; nothing in the picture depends on that. Not captured again.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

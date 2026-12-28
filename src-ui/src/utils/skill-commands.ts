@@ -112,7 +112,7 @@ export function parseShellWords(input: string): ShellWords {
       if (!closed) {
         return {
           ok: false,
-          error: `unterminated ${quote === '"' ? 'double' : 'single'} quote (${quote}) — it never closes`,
+          error: `A quote (${quote}) is opened and never closed`,
         };
       }
       hasWord = true;
@@ -130,6 +130,18 @@ export function parseShellWords(input: string): ShellWords {
   }
   if (hasWord) words.push(current);
   return { ok: true, words };
+}
+
+/** What a command still needs, in the words its author gave each value. */
+export function neededValues(
+  missing: readonly { name: string; description?: string }[],
+): string {
+  return missing
+    .map(
+      ({ name, description }) =>
+        description?.trim().replace(/\.$/, '') || `a value for “${name}”`,
+    )
+    .join(', ');
 }
 
 type SkillVariableArgs =
@@ -169,7 +181,7 @@ export function assignSkillVariableArgs(
   if (positional.length > unassigned.length) {
     return {
       ok: false,
-      error: `no variable left for '${positional[unassigned.length]}' — this command takes ${variables.length} value${variables.length === 1 ? '' : 's'}`,
+      error: `takes ${variables.length || 'no'} value${variables.length === 1 ? '' : 's'}, so there is no place for “${positional[unassigned.length]}”`,
     };
   }
   unassigned.forEach((variable, index) => {

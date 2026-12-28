@@ -1,0 +1,9 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Joined train 9: only the shortcut hint draws with Keycap (#5899); the sidebar's rows and settings are unchanged.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Joined train 9: only the shortcut hint draws with Keycap (#5899); the sidebar's rows and settings are unchanged.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]}
+  ]
+}

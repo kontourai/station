@@ -143,7 +143,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
       .click();
     const vaultPath = section.getByPlaceholder('/path/to/vault');
     await vaultPath.fill('/mock/not-a-vault');
-    await section.getByRole('button', { name: 'Validate' }).click();
+    await section.getByRole('button', { name: 'Check folder' }).click();
 
     // The adapter's own reason, verbatim — never a generic error message.
     await expect(section.getByText(MOCK_REASON)).toBeVisible({
@@ -162,9 +162,10 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
         body: JSON.stringify({ success: false, error: requestFailure }),
       }),
     );
-    await section.getByRole('button', { name: 'Validate' }).click();
-    const failure = section.getByRole('alert');
-    await expect(failure).toContainText('Couldn’t check the folder');
+    await section.getByRole('button', { name: 'Check folder' }).click();
+    const failure = section
+      .getByRole('status')
+      .filter({ hasText: 'Couldn’t check the folder.' });
     await expect(failure).toContainText('Try again in a moment.');
     await expect(section.getByText(MOCK_REASON)).toHaveCount(0);
     await expect(
@@ -180,7 +181,7 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
         body: JSON.stringify({ success: true, data: { ok: true } }),
       }),
     );
-    await failure.getByRole('button', { name: 'Retry' }).click();
+    await section.getByRole('button', { name: 'Retry' }).click();
     await expect(
       section.getByRole('button', { name: 'Connect' }),
     ).toBeEnabled();
@@ -226,9 +227,9 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
 
     await page.goto('/settings?section=knowledge');
     const section = page.locator('#section-knowledge');
-    await expect(section.getByText(/^Optional\./)).toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(
+      section.getByText('Nothing is added until you choose it.'),
+    ).toBeVisible({ timeout: 10_000 });
     await section
       .getByRole('button', { name: 'Create recommended store' })
       .click();

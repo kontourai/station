@@ -1571,7 +1571,10 @@ export function TaskRoomComposer({
           owner,
         }}
         inputProps={{
-          'aria-controls': mention.open ? `${id}-agents` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-agents`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-agents-option-${mention.selected}`

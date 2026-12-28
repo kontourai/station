@@ -1,0 +1,15 @@
+{
+  "revision": "363d75ba2748b97fbf8c0593d672cbc276495a92",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"SessionModelPicker only moved its retained-catalog notice into session/StaleModelCatalogNote, unchanged in behaviour (hide until the models change, listed in Settings); no model-picker claim on these pages depends on where that component lives.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"SessionModelPicker only moved its retained-catalog notice into session/StaleModelCatalogNote, unchanged in behaviour (hide until the models change, listed in Settings); no model-picker claim on these pages depends on where that component lives.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"SessionModelPicker only moved its retained-catalog notice into session/StaleModelCatalogNote, unchanged in behaviour (hide until the models change, listed in Settings); no model-picker claim on these pages depends on where that component lives.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"SessionModelPicker only moved its retained-catalog notice into session/StaleModelCatalogNote, unchanged in behaviour (hide until the models change, listed in Settings); no model-picker claim on these pages depends on where that component lives.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"SessionModelPicker only moved its retained-catalog notice into session/StaleModelCatalogNote, unchanged in behaviour (hide until the models change, listed in Settings); no model-picker claim on these pages depends on where that component lives.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]}
+  ]
+}

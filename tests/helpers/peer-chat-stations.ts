@@ -17,6 +17,7 @@ import { test as auditedTest } from './fixture-audit';
 import {
   allocateLiveStation,
   createRepository,
+  endLiveStations,
   type LiveStation,
   pairBrowserDevice,
   prepareLiveStationBuild,
@@ -530,17 +531,17 @@ export const test = mergeTests(authenticatedTest, auditedTest).extend<{
       } catch (error) {
         errors.push(error);
       } finally {
-        const cleanup = await Promise.allSettled([
-          ...models.map((model) => closeFixtureServer(model.server)),
-          ...started
-            .reverse()
-            .map(({ live, environment }) => stopStation(live, { environment })),
+        const [cleanup, unended] = await Promise.all([
+          Promise.allSettled(
+            models.map((model) => closeFixtureServer(model.server)),
+          ),
+          endLiveStations(started),
         ]);
         const failures = cleanup.filter(
           (result): result is PromiseRejectedResult =>
             result.status === 'rejected',
         );
-        errors.push(...failures.map((result) => result.reason));
+        errors.push(...failures.map((result) => result.reason), ...unended);
       }
       if (errors.length)
         throw new AggregateError(errors, 'Station qualification failed');

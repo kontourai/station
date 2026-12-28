@@ -64,7 +64,10 @@ describe('pull request row context menu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     expect(rightClick(open)).toBe(true);
     const menu = screen.getByRole('menu', { name: 'More actions for #42' });
-    expect(menu).toBeTruthy();
+    // Never Unlink on its own: opening the pull request comes first.
+    expect(menu.querySelector('[role=menuitem]')?.textContent).toBe(
+      'Open pull request',
+    );
     const trigger = screen.getByRole('button', {
       name: 'More actions for #42',
     });
@@ -118,6 +121,9 @@ describe('pull request row context menu', () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open pull request' }),
+    ).toBeNull();
     // Inside the 700ms swallow window. The menu is a body portal, but React
     // bubbles its events through the row: this click is the menu's, not the
     // hold's trailing one.
@@ -272,10 +278,16 @@ describe('pull request row context menu', () => {
   test("a right-click inside the open menu is not the row's to claim", () => {
     const { open } = renderRow();
     rightClick(open);
-    expect(rightClick(screen.getByRole('menuitem', { name: 'Unlink' }))).toBe(
-      false,
-    );
-    expect(screen.getByRole('menu')).toBeTruthy();
+    // The open menu refuses the platform's menu itself; the row neither moves
+    // its menu nor opens a second one.
+    const { left } = screen.getByRole('menu').style;
+    expect(
+      rightClick(screen.getByRole('menuitem', { name: 'Unlink' }), {
+        clientX: 200,
+      }),
+    ).toBe(true);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(screen.getByRole('menu').style.left).toBe(left);
   });
 
   test('a touch hold opens the menu and swallows the click it ends in', () => {

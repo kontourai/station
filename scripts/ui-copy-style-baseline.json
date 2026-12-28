@@ -181,12 +181,6 @@
     "src-ui/src/components/StationConnectingScreen.tsx": {
       "title-case": 2
     },
-    "src-ui/src/components/TelemetryFeedbackPrompt.tsx": {
-      "em-dash": 1
-    },
-    "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/acp-connections/ACPConnectionDetailModal.tsx": {
       "em-dash": 1,
       "title-case": 1
@@ -337,7 +331,7 @@
     "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/TranscriptAppTools.tsx": {
@@ -704,9 +698,6 @@
     "src-ui/src/hooks/useServerEventsListener.ts": {
       "title-case": 1,
       "em-dash": 1
-    },
-    "src-ui/src/hooks/useTelemetryNotice.ts": {
-      "jargon:receipt": 1
     },
     "src-ui/src/hooks/useUnsavedGuard.tsx": {
       "title-case": 1
@@ -1298,12 +1289,6 @@
     },
     "src-ui/src/views/settings/SystemSection.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/settings/TelemetryOutbox.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "em-dash": 3
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "slug": 2,

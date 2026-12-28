@@ -82,7 +82,7 @@ describe('single main landmark', () => {
   test('nothing rendered inside the shell declares its own main landmark', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(SRC)) {
-      const relative = file.slice(SRC.length + 1);
+      const relative = file.slice(SRC.length + 1).replaceAll('\\', '/');
       if (PRE_SHELL_MAIN_OWNERS.has(relative)) continue;
       if (hasMainLandmark(readFileSync(file, 'utf8'))) offenders.push(relative);
     }

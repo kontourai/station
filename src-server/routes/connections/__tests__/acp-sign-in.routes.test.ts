@@ -227,16 +227,21 @@ async function fixture(extraConnections: ACPConnectionConfig[] = []) {
     path: string,
     body?: unknown,
     extraHeaders: Record<string, string> = {},
+    env?: unknown,
   ) => {
-    const res = await app.request(`/acp/connections/${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${credential}`,
-        'Content-Type': 'application/json',
-        ...extraHeaders,
+    const res = await app.request(
+      `/acp/connections/${path}`,
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${credential}`,
+          'Content-Type': 'application/json',
+          ...extraHeaders,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+      env,
+    );
     const text = await res.text();
     return { status: res.status, text, body: JSON.parse(text) };
   };
@@ -244,6 +249,122 @@ async function fixture(extraConnections: ACPConnectionConfig[] = []) {
 }
 
 describe.runIf(posix)('engine sign-in route authority', () => {
+  test('only the owner at the host can see, confirm and cancel a shared CLI logout', async () => {
+    const command = engineProgram('kiro-cli', 'factory-droid.json');
+    const original = readFileSync(command, 'utf8');
+    writeFileSync(
+      command,
+      `#!/bin/sh\nif [ "$1" = --help ]; then echo '  logout  Log out of Kiro'; exit 0; fi\nif [ "$1" = whoami ]; then echo 'Logged in with Builder ID'; exit 0; fi\n${original.slice(original.indexOf('\n') + 1)}`,
+    );
+    const f = await fixture([
+      { id: 'kiro', name: 'Work', command, enabled: true },
+    ]);
+    const phone = f.pair('Phone');
+    f.grant(phone.device.id, [
+      PAIRING_SCOPE_ENGINE_LOGIN,
+      PAIRING_SCOPE_CODING_EXEC,
+    ]);
+    const owner = f.pair('This computer', true);
+    const local = { incoming: { socket: { remoteAddress: '127.0.0.1' } } };
+    const headers = { Host: '127.0.0.1:48261' };
+    const methodId = 'station:cli-sign-out';
+    const confirmed = { methodId, confirmedSignOut: true };
+    const view = await f.call(
+      owner.credential,
+      'POST',
+      'kiro/sign-in/check',
+      undefined,
+      headers,
+      local,
+    );
+    expect(view.body.data.methods).toContainEqual(
+      expect.objectContaining({
+        id: methodId,
+        operation: 'sign-out',
+        accountName: 'Kiro CLI',
+      }),
+    );
+    const forwarded = { ...headers, 'X-Forwarded-For': '203.0.113.7' };
+    for (const [credential, requestHeaders] of [
+      [phone.credential, headers],
+      [owner.credential, forwarded],
+      [
+        owner.credential,
+        {
+          ...headers,
+          [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+        },
+      ],
+    ] as const) {
+      const read = await f.call(
+        credential,
+        'GET',
+        'kiro/sign-in',
+        undefined,
+        requestHeaders,
+        local,
+      );
+      expect(read.status).toBe(200);
+      expect(read.body.data.methods).not.toContainEqual(
+        expect.objectContaining({ id: methodId }),
+      );
+      const blocked = await f.call(
+        credential,
+        'POST',
+        'kiro/sign-in/start',
+        confirmed,
+        requestHeaders,
+        local,
+      );
+      expect(blocked.status).toBe(403);
+    }
+    const missing = await f.call(
+      owner.credential,
+      'POST',
+      'kiro/sign-in/start',
+      { methodId },
+      headers,
+      local,
+    );
+    expect(missing.status).toBe(400);
+    expect(f.opened).toHaveLength(0);
+    const start = await f.call(
+      owner.credential,
+      'POST',
+      'kiro/sign-in/start',
+      { ...confirmed, args: ['arbitrary'] },
+      headers,
+      local,
+    );
+    expect(start.body.data).toMatchObject({
+      operation: 'sign-out',
+      state: 'running',
+    });
+    expect(f.opened).toHaveLength(1);
+    expect(f.opened[0].launch.args).toEqual(['logout']);
+    const attempt = await f.call(
+      phone.credential,
+      'GET',
+      'kiro/sign-in/attempt',
+    );
+    expect(attempt.body.data).toBeNull();
+    const denied = await f.call(
+      phone.credential,
+      'DELETE',
+      'kiro/sign-in/attempt',
+    );
+    expect(denied.status).toBe(403);
+    const cancelled = await f.call(
+      owner.credential,
+      'DELETE',
+      'kiro/sign-in/attempt',
+      undefined,
+      headers,
+      local,
+    );
+    expect(cancelled.body.data.state).toBe('cancelled');
+  });
+
   test('a standard paired device reads the view but cannot sign in or store a key', async () => {
     const f = await fixture();
     const phone = f.pair('Phone');

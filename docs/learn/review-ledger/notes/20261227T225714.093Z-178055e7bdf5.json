@@ -1,0 +1,11 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Train 9 join: the operator's Project list carries defaultAgent (#5873), as these pages say.","inputs":["packages/contracts/src/project.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Train 9 join: the operator's Project list carries defaultAgent (#5873), as these pages say.","inputs":["packages/contracts/src/project.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Train 9 join: the operator's Project list carries defaultAgent (#5873), as these pages say.","inputs":["packages/contracts/src/project.ts"]}
+  ]
+}

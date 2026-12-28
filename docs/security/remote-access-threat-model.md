@@ -43,10 +43,11 @@ HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
 records of this computer. This reveals the node's tailnet MagicDNS name to the
 local network, on any Wi-Fi the computer joins (the setting's description says
 so); nothing listens at the advertised LAN address, and clients connect only to
-`appOrigin`. Withdrawal follows only an answered Tailscale lookup: one that
-fails, times out or finds Tailscale offline keeps the current advertisement, so
-the hint can outlive a removed mapping or Funnel turning on until Tailscale
-answers again. It stays a hint: Origin admission reads ownership on its own (an
+`appOrigin`. Station asks Tailscale about an unchanged address once a minute, and
+withdrawal follows only an answered lookup: one that fails, times out or finds
+Tailscale offline keeps the current advertisement. So the hint can outlive a
+removed mapping or Funnel turning on for up to a minute, or longer until
+Tailscale answers again. It stays a hint: Origin admission reads ownership on its own (an
 answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
@@ -318,8 +319,11 @@ credential.
 An **allowed address** the operator adds from the Station page is weaker than
 that and is kept apart from it: it is **bearer-only**. The origin policy hands
 it to the credential-free pairing requests (the code request, the bearer
-exchange and the address check) and to any other request that carries an
-`Authorization` bearer. A bearer is never ambient: only script that already
+exchange and the address check), to the public handshake, and to any other
+request that carries an `Authorization` bearer. The handshake names the Station
+by its random identity, its version and what it supports, and no person, device
+or Project; whoever reaches the Station without a browser reads the same. A
+bearer is never ambient: only script that already
 holds a device's own token can send it, so a page on a listed address gains
 nothing the device did not already have. The `Cookie` header is removed from
 such a request before any reader sees it, deployment-account authentication

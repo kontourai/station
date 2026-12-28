@@ -1,0 +1,33 @@
+{
+  "revision": "5796928e309f5de8db6af69cdfdea3a8ed051652",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the SettingsView, TaskRoomPage and TaskRoomEditorPane owners. Ownership is unchanged; the Task plan now uses the shared AttachedNotice and its local copy is gone.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the SettingsView draft, guard and style links. They are unchanged; only the color of a refused save went from danger to warning.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked for anything about a Task plan that fails to load. The failure now shows in the shared notice instead of a local copy, with the same words and Retry; this page does not describe it.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked against the changed TaskRoomPage tests. They now look for the plan's notice by its words; agent requests and their Retry are unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskRoomPage.test.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked for anything about a refused Settings save. Only its color changed, from danger to warning; this page describes neither.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked for anything about a refused Settings save. Only its color changed, from danger to warning; this page describes neither.","inputs":["docs/guides/plugins.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked for anything about a Task plan that fails to load. The failure now shows in the shared notice instead of a local copy, with the same words and Retry; this page does not describe it.","inputs":["docs/guides/starter-work.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Plan tab walkthrough. It shows a saved Brief; the notice for a brief that fails to load is not part of it.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/page-layout.css","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked for anything about a Task plan that fails to load. The failure now shows in the shared notice instead of a local copy, with the same words and Retry; this page does not describe it.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the deep-link reveal in SettingsView. It is unchanged; only the color of a refused save changed.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked for anything about a refused Settings save. Only its color changed, from danger to warning; this page describes neither.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Task document steps against the changed editor tests. Behavior and words are unchanged; the tests now name the status line.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked for anything about a refused Settings save. Only its color changed, from danger to warning; this page describes neither.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the capture. It shows a saved Brief with no failure, so the shared notice does not appear in it.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/page-layout.css","src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]}
+  ]
+}

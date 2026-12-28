@@ -27,7 +27,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 - Usage is one destination, reached from the avatar menu, Cmd-K and Account › "Open Usage". Profile is dissolved: identity goes to Account, usage charts to Usage, paired people to the Station page.
 - Usage shows By model, By provider, By project and By day over 7, 14 or 30 days. By model is shown only for Station's own engine. Usage on outside engines is grouped by engine and provider.
 - Customize › Providers keeps what is left on a subscription. Monitoring keeps operational health, not consumption.
-- Usage stays local and never leaves the Station. Privacy and data › Usage sharing is the only control over what goes to Kontour, and the word "telemetry" is retired from the UI.
+- The Usage page reads what this Station recorded and sends none of it to Kontour. Privacy and data › Usage sharing is the only control over usage reports to Kontour; notifications on a registered phone also pass through the Kontour push gateway, and the word "telemetry" is retired from the UI.
 
 ## Before and after
 

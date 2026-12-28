@@ -3,7 +3,13 @@
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -475,6 +481,39 @@ test('Results retries a failed read in place and preserves the kept content', as
   ).toBeTruthy();
 });
 
+// #4834: a kept GitLab merge request is named as one, `!n`.
+test('results name a kept GitLab merge request !n', async () => {
+  mocks.answers = [];
+  // Only the kept pull request read answers with a link; outputs are empty.
+  mocks.get.mockReset().mockImplementation(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          !String(url).includes('kept-pull-requests')
+            ? { success: true, data: [] }
+            : {
+                success: true,
+                data: [
+                  {
+                    provider: 'gitlab',
+                    host: 'gitlab.com',
+                    nativeId: '41',
+                    repository: { owner: 'team', name: 'app' },
+                    ref: '41',
+                    provenance: { sessionId: 'session' },
+                  },
+                ],
+              },
+        ),
+      ),
+  );
+  mount(<TaskRoomResults task={task} />);
+  const list = await screen.findByRole('list', { name: 'Kept results' });
+  expect(await within(list).findByText('team/app !41')).toBeTruthy();
+  expect(within(list).getByText('Merge request')).toBeTruthy();
+  expect(list.textContent).not.toMatch(/Pull request|#41/);
+});
+
 test('a linked Task renders the imported plan without loading external images', async () => {
   mocks.brief =
     '## Goal\nShip **safely**. ![Image](https://example.org/img.png)\n\n## Done when\n- [ ] Check `logs`';
@@ -497,9 +536,7 @@ test.each([
   (_, read) => {
     mocks.briefError = read;
     mount(<TaskRoomRail task={task} onBrief={() => {}} />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the plan.",
-    );
+    expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
     expect(screen.queryByText(/^Add /)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.rereadBrief).toHaveBeenCalledOnce();
@@ -528,9 +565,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   const { unmount } = mount(
     <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
   );
-  expect(screen.getByRole('alert').textContent).toContain(
-    "The plan wasn't saved.",
-  );
+  expect(screen.getByText(/^The plan wasn't saved\./)).toBeTruthy();
   expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith('chat-1');
@@ -539,7 +574,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   // Saved after all, and only the confirmation was lost.
   mocks.brief = '# Goal\nSaved.';
   mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/^The plan wasn't saved\./)).toBeNull();
   open.mockRestore();
 });
 
@@ -560,7 +595,5 @@ test('a plan already on screen stays there while a later read fails', () => {
   rerender(page());
   const box = screen.getByRole('checkbox', { name: 'Answers return here' });
   expect((box as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByRole('alert').textContent).toContain(
-    "Couldn't load the plan.",
-  );
+  expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
 });

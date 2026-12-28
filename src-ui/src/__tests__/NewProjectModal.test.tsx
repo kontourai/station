@@ -470,6 +470,13 @@ function chooseClone() {
   fireEvent.click(screen.getByRole('radio', { name: /^Clone from Git/ }));
 }
 
+/** What screen readers hear: a notice keeps its empty place ready for them. */
+const statusSays = () =>
+  screen
+    .queryAllByRole('status')
+    .map(({ textContent }) => textContent)
+    .join('');
+
 describe('NewProjectModal', () => {
   test('an unsubmitted chat draft stays off other Projects and follows the created Project after renaming', async () => {
     continuationFlags.add('continue-in-project');
@@ -1343,8 +1350,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(name, { target: { value: 'Audit Alpha' } });
 
     // The list may be old: it is said, and nothing is kept from anybody.
-    const notice = await screen.findByRole('status');
-    expect(notice.textContent).toBe(
+    const notice = await screen.findByText(
       'You already have a Project with this name.',
     );
     expect(create.disabled).toBe(false);
@@ -1354,8 +1360,16 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     expect(create.disabled).toBe(true);
     // The field to change is marked, and says why to a screen reader.
     expect(name.getAttribute('aria-invalid')).toBe('true');
-    expect(name.getAttribute('aria-describedby')).toBe(notice.id);
+    expect(
+      document.getElementById(name.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ).toBe(notice.textContent);
+    // At its field, once, and with a name that is free.
+    expect(notice.closest('.editor-field')?.contains(name)).toBe(true);
     expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Audit Alpha 3' }));
+    expect(name.value).toBe('Audit Alpha 3');
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
 
     fireEvent.change(name, { target: { value: 'Audit Beta' } });
     expect(create.disabled).toBe(false);
@@ -1379,7 +1393,9 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
-    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(
+      await screen.findByText('You already have a Project with this name.'),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
@@ -1404,7 +1420,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
 
-  test('a duplicate the POST itself refuses shows the same Name taken chip and suggestion', async () => {
+  test('a duplicate the POST itself refuses is said at the field too, with the same suggestion', async () => {
     // The pre-check list was stale and said the name is free; the server's 409
     // is the authority, and the form then reads the list again.
     projectsRefetchMock
@@ -1418,8 +1434,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Name taken');
+    await screen.findByText('You already have a Project with this name.');
     expect(createProjectMock).toHaveBeenCalledTimes(1);
     const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
     expect(document.body.textContent).not.toMatch(
@@ -1429,7 +1444,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Audit Alpha 3',
     );
-    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
   });
 
   test('a 409 the refreshed list does not explain keeps its own sentence', async () => {
@@ -1444,7 +1459,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     await screen.findByText('Not created.');
-    expect(screen.queryByText('Name taken')).toBeNull();
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
   });
 
   describe('with a saved setup (durable creation)', () => {
@@ -1489,7 +1504,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       createProjectMock.mockRejectedValueOnce(takenName());
       await create();
 
-      expect((await screen.findByRole('alert')).textContent).toBe('Name taken');
+      await screen.findByText('You already have a Project with this name.');
       expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
         slug: 'audit-alpha',
         slugFromName: true,
@@ -1508,8 +1523,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       createProjectMock.mockRejectedValueOnce(takenName());
       await create();
 
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toBe('Name taken');
+      await screen.findByText('You already have a Project with this name.');
       // Nothing was created, so no saved setup is left and the form is live.
       expect(screen.queryByText(/Saved setup/)).toBeNull();
       expect(localStorage.getItem(savedSetupKey)).toBeNull();
@@ -1553,7 +1567,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       });
       expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
       expect(screen.queryByLabelText('Name')).toBeNull();
-      expect(screen.queryByText('Name taken')).toBeNull();
+      expect(screen.queryByText(/You already have a Project/)).toBeNull();
     });
 
     test('the taken-name sentence without its data is not believed to have stored nothing', async () => {
@@ -1643,7 +1657,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
@@ -2114,7 +2128,7 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.change(input, { target: { value: '/code/site' } });
 
     // What the server found describes it.
-    const status = await screen.findByRole('status');
+    const status = await screen.findByText(/Git repository/);
     const describedBy = input.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     expect(
@@ -2140,7 +2154,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(alert.textContent).toBe(
       "That folder doesn't exist on Kontour Station",
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -2150,6 +2164,7 @@ describe('NewProjectModal: one question, three sources', () => {
       workspaceIsRepo: false,
       repos: [],
     };
+    const detected = () => screen.getByText(/Not a Git repository/);
     const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
@@ -2160,13 +2175,13 @@ describe('NewProjectModal: one question, three sources', () => {
         'Notes',
       ),
     );
-    expect(screen.getByRole('status').textContent).toBe('Not a Git repository');
+    expect(detected().textContent).toBe('Not a Git repository');
     // What the server found belongs to the folder field: it sits in that
     // field's own block, in the slot an error would take, not with Name.
     const folderField = screen
       .getByLabelText('Project folder')
       .closest('.editor-field');
-    expect(folderField?.contains(screen.getByRole('status'))).toBe(true);
+    expect(folderField?.contains(detected())).toBe(true);
     expect(folderField?.contains(screen.getByLabelText('Name'))).toBe(false);
     expect(screen.queryByText(/Git repository ·/)).toBeNull();
 
@@ -2182,7 +2197,7 @@ describe('NewProjectModal: one question, three sources', () => {
     });
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
+      expect(detected().textContent).toBe(
         'Not a Git repository · has Git repositories inside',
       ),
     );
@@ -2293,7 +2308,7 @@ describe('NewProjectModal: one question, three sources', () => {
       ),
     );
     expect(screen.queryByText(/Git repository/)).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
   });
 
   test('a half-typed folder does not name the project until the server has answered', async () => {
@@ -2389,10 +2404,12 @@ describe('NewProjectModal: one question, three sources', () => {
         // No folder is promised for a name that can't be used.
         expect(line()).toBe('Goes to ~/StationChange'),
       );
-      expect(screen.getByRole('status').textContent).toBe(
+      expect(
+        screen
+          .getAllByText(/You already have a Project/)
+          .map((said) => said.textContent),
         // Another spelling than what was typed, so it is worth saying.
-        'You already have a Project called Harbor-Map.',
-      );
+      ).toEqual(['You already have a Project called Harbor-Map.']);
     });
 
     test('has a way back to Station’s own folder after Change', async () => {

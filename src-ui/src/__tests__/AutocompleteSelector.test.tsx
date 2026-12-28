@@ -140,7 +140,10 @@ describe('AutocompleteSelector', () => {
   test('a pointer press selects without taking focus from the input', () => {
     const selector = renderSelector(rows('alpha', 'beta'));
     const option = screen.getByRole('option', { name: 'beta' });
+    // The list opened under a pointer that rests there.
     fireEvent.mouseEnter(option);
+    expect(option.getAttribute('aria-selected')).toBe('false');
+    fireEvent.mouseMove(option);
     expect(selector.activeId()).toBe('commands-option-1');
     const press = new MouseEvent('mousedown', {
       bubbles: true,

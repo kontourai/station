@@ -70,7 +70,8 @@ describe('Agent Routes — station#975 D-3 validation findings', () => {
       {
         capability: 'skills',
         engineId: 'codex',
-        message: "Codex can't receive skills from Station",
+        message:
+          "Codex can't look up your skills by itself. You can still call one with /.",
       },
     ]);
   });
@@ -160,7 +161,7 @@ describe('Agent Routes — station#975 D-3 validation findings', () => {
       {
         capability: 'skills',
         engineId: 'unknown',
-        message: "My Engine can't receive skills from Station",
+        message: "My Engine doesn't get your skills.",
       },
     ]);
   });
@@ -316,7 +317,8 @@ describe('Agent Routes — station#975 D-3 validation findings', () => {
       {
         capability: 'skills',
         engineId: 'codex',
-        message: "Codex can't receive skills from Station",
+        message:
+          "Codex can't look up your skills by itself. You can still call one with /.",
       },
     ]);
   });

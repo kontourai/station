@@ -160,6 +160,8 @@ const signInViewSchema = z
             name: z.string(),
             description: z.string().optional(),
             kind,
+            operation: z.literal('sign-out').optional(),
+            accountName: z.string().optional(),
             termsNotice: termsNotice.optional(),
           })
           .strict(),
@@ -180,6 +182,7 @@ const attemptSchema = z
     id: z.string(),
     methodId: z.string(),
     kind,
+    operation: z.literal('sign-out').optional(),
     state: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'timed-out']),
     startedAt: z.string(),
     terminal: z
@@ -347,14 +350,23 @@ export function useEngineSignInMutation(
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (
-      action: { kind: 'start'; methodId: string } | { kind: 'cancel' },
+      action:
+        | { kind: 'start' | 'sign-out'; methodId: string }
+        | { kind: 'cancel' },
     ) => {
       const data = await readBody(
         await mutateJson(
-          `${base(scope, connectionId)}/sign-in/${action.kind === 'start' ? 'start' : 'attempt'}`,
-          action.kind === 'start' ? 'POST' : 'DELETE',
+          `${base(scope, connectionId)}/sign-in/${action.kind === 'cancel' ? 'attempt' : 'start'}`,
+          action.kind === 'cancel' ? 'DELETE' : 'POST',
           { requestScope: scope },
-          action.kind === 'start' ? { methodId: action.methodId } : undefined,
+          action.kind === 'cancel'
+            ? undefined
+            : {
+                methodId: action.methodId,
+                ...(action.kind === 'sign-out'
+                  ? { confirmedSignOut: true }
+                  : {}),
+              },
         ),
       );
       return data === null ? null : attemptSchema.parse(data);

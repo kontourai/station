@@ -38,8 +38,6 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station.newChat.lastModelByBinding', // Derived per-agent last-choice memory.
   'station.newChat.lastAgentByContext', // Derived authority-and-project last-choice memory; not a device setting.
   'station.workMap.lastGroupByContext', // Last grouping in the 32 most recently changed Station and Project views.
-  'station.usage-telemetry-disclosure.snoozed', // Revision-bound disclosure deferral, not acknowledgement or a preference.
-  'station.usage-telemetry-disclosure.dnt-decisions', // Revision-bound DNT decision reminder, not acknowledgement or a preference.
   'station-starter-work-operations-v1', // Exact Starter Work retry-operation evidence.
   'station-layout-tabs', // Per-layout navigation memory.
   'station:chat-drafts:v1', // Draft message content, not a setting.
@@ -51,6 +49,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station-appearance-v1', // The mode and color theme this device last rendered and whether the account supplied them, so startup-theme.js can paint a signed-in person's appearance before first paint. A render cache, not a setting: nothing edits it and the account's answer replaces it (lib/appearance-cache.ts).
   'station-custom-appearance-v1', // The person's custom appearance text the server last accepted, so main.tsx can paint it before first render. Re-parsed and re-sanitized on read, and the server's answer replaces it. Server data, not a device setting (lib/custom-appearance/controller.ts).
   'station.settled-heights.v1', // Bounded (48) presentation memory of the pixel height a data-shaped section last settled at, so its loading state holds that height on the next launch (lib/settled-height.ts). Section id to whole pixels; no content, not a setting, never sent.
+  'station-task-proposals-accepted', // Last 200 accepted proposal ids per device, scoped by authority. Only reserves the compact card while links load.
   'station-task-proposals-not-now', // Which offered Tasks this device answered with "Not now" (bounded to 200 chat and turn ids), so the card stays folded after a reload (lib/task-proposal-answer.ts). No content, not a setting, never sent.
   'station-startup-mark', // The channel mark the native host last reported, so startup-theme.js can paint the splash before the report arrives. Host identity, not a setting.
 ] as const;

@@ -1,0 +1,7 @@
+{
+  "revision": "355383c97cf12b9798c1b02873dda64502d9c043",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#6136: the ratchet counts only sources a branch changes, in both settings; enforcement stays off until the owner switches it on after the large pending merges.","inputs":["docs/guides/testing.md","scripts/source-size-ratchet.mjs"]}
+  ]
+}

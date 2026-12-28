@@ -3,6 +3,7 @@ import { jsonSchema } from 'ai';
 import { DEFAULT_MAX_STEPS } from '../../constants.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import { assistantTemplate } from '../../runtime/agents/runtime-template-variables.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -106,9 +107,16 @@ export async function invokeGlobalPrompt(
       ).model;
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
 
-  const resolvedDefault = appConfig.systemPrompt
-    ? ctx.replaceTemplateVariables(appConfig.systemPrompt)
-    : ctx.replaceTemplateVariables(DEFAULT_SYSTEM_PROMPT);
+  const instructions = [
+    appConfig.systemPrompt &&
+      ctx.replaceTemplateVariables(appConfig.systemPrompt),
+    system ||
+      ctx.replaceTemplateVariables(
+        assistantTemplate(DEFAULT_SYSTEM_PROMPT, appConfig),
+      ),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
 
   // archive#1834: an unattended invocation has no approval channel, so the
   // gate would deny every non-autoApproved tool. The authenticated caller
@@ -134,7 +142,7 @@ export async function invokeGlobalPrompt(
   const tempAgent = await ctx.framework.createTempAgent({
     purpose: 'agent-run',
     name: `invoke-${Date.now()}`,
-    instructions: system || resolvedDefault,
+    instructions,
     model: mainModel,
     tools: filteredTools,
     maxSteps,

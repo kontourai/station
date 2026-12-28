@@ -224,7 +224,7 @@ test('a single reporter in a mixed chat never supplies a chat-wide split or aver
 });
 
 test('hidden estimates stay distinct from zero reported cost in the chat summary', () => {
-  const previous = deviceSettingsStore.get('showEstimatedCosts');
+  const previous = deviceSettingsStore.get('replySignature').estimates ?? true;
   const stats = { modelId: 'sonnet', turns: 2, toolCalls: 0, estimatedCost: 0 };
   try {
     setShowEstimatedCosts(false);

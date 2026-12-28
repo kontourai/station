@@ -443,6 +443,31 @@ export function renderLedgerMarkdown({ entries, githubRepo }) {
   return `${lines.join('\n')}\n`;
 }
 
+// Only these public explanations may cross from ledger notes to What's new.
+const APP_STATUS = new Map([
+  ['no-mac', 'Command line only; no app this time: GitHub had no Mac'],
+  ['mac', 'Command line only. The macOS build failed.'],
+  ['android', 'Command line only. The Android build failed.'],
+  ['windows', 'Command line only. The Windows build failed.'],
+  ['linux', 'Command line only. The Linux build failed.'],
+  ['ios', 'Command line only. The iOS build failed.'],
+  ['assembly', 'Command line only. Desktop assembly failed.'],
+  ['plan', 'Command line only. The native build plan failed.'],
+  [
+    'unverified',
+    'Command line only. The native build results could not be verified.',
+  ],
+  ['incomplete', 'Command line only. Native staging did not finish.'],
+  [
+    'cancelled',
+    'The Nightly was cancelled before publication could be confirmed.',
+  ],
+  [
+    'publication',
+    'Native publication did not finish. Check the run for individual app results.',
+  ],
+]);
+
 const WHATS_NEW_CHANNEL_LABELS = Object.freeze({
   'nightly-android': 'Nightly for Android',
   'nightly-npm': 'Nightly npm package',
@@ -553,6 +578,27 @@ export function renderWhatsNewMarkdown({ entries, githubRepo }) {
       `[\`${short}\`](https://github.com/${repo}/commit/${slice.sha})`,
       '',
     );
+    const cli = slice.channels.find((item) => item.channel === 'nightly-npm');
+    if (
+      cli &&
+      slice.channels.length === 1 &&
+      !entries.some(
+        (entry) =>
+          entry?.sha === slice.sha &&
+          ['nightly-android', 'nightly-desktop'].includes(entry.channel),
+      )
+    ) {
+      const row = entries.find(
+        (entry) =>
+          entry?.sha === slice.sha &&
+          entry.channel === cli.channel &&
+          entry.version === cli.version,
+      );
+      const reason = [...APP_STATUS.values()].find((note) =>
+        row?.notes?.includes(note),
+      );
+      if (reason) lines.push(reason, '');
+    }
     if (slice.feat.length === 0 && slice.fix.length === 0) {
       lines.push(
         `This slice records workflow and maintenance changes. The [deploy ledger](${ledgerUrl}) keeps the full row.`,
@@ -583,6 +629,7 @@ function usage() {
     '         --version <version> --sha <40-hex> --gate-result <sentence> \\',
     '         --github-repo owner/name [--timestamp <ISO-UTC>] [--workflow-run-url <https-url>] [--package <npm-name>]',
     '         [--artifact-manifest <path>] [--artifact <descriptor>]... [--note <caveat>]... \\',
+    '         [--app-status <nightly staging outcome>]',
     '         [--repo-root <path>] [--ledger-json <path>] [--ledger-md <path>] [--if-absent]',
     '',
     '--timestamp defaults to the current UTC moment (the workflow passes its own).',
@@ -672,6 +719,9 @@ export function main(argv) {
 
   const sha = flags.get('--sha');
   const channel = flags.get('--channel');
+  const reason = APP_STATUS.get(flags.get('--app-status'));
+  if (channel === 'nightly-npm' && reason)
+    repeated.set('--note', [...(repeated.get('--note') ?? []), reason]);
   const leader = sameShaBatchLeader(entries, channel, sha);
   const previousSha = previousShipSha(entries, channel, sha);
   const timestampUtc =

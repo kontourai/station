@@ -1,3 +1,4 @@
+import type { Skill } from '@kontourai/station-contracts/catalog';
 import { useRunSkill, useSkillDetailReader } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
@@ -10,6 +11,11 @@ import { useApiBase } from '../contexts/ApiBaseContext';
 import { navigationStore } from '../contexts/navigation-store';
 import type { SlashCommandContext } from '../slashCommands/dispatch';
 import { usageCommandPath } from '../slashCommands/usage';
+import {
+  engineCommandLine,
+  isPersonCommand,
+  typedCommandWord,
+} from '../utils/skill-command-catalog';
 import { describeStationFailure } from '../utils/stationFailure';
 
 export function useSlashCommandHandler() {
@@ -48,10 +54,19 @@ export function useSlashCommandHandler() {
       }
 
       const agent = agents.find((item) => item.slug === chatState.agentSlug);
-      if (agent?.engineConnectionType === 'acp') {
+      // An ACP engine takes every command as typed, except the person's own:
+      // the dispatcher fills those in and their text is sent.
+      if (
+        agent?.engineConnectionType === 'acp' &&
+        !isPersonCommand(
+          typedCommandWord(command),
+          agent,
+          queryClient.getQueryData<Skill[]>(['skills', 'local']),
+        )
+      ) {
         takeLine();
         context.autocomplete.closeAll();
-        return command;
+        return engineCommandLine(command) ?? command;
       }
       try {
         const { dispatchSlashCommand } = await import(

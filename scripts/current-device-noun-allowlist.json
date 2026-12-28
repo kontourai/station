@@ -309,6 +309,12 @@
         "text": "Can’t keep this computer awake."
       }
     ],
+    "src-ui/src/views/settings/privacy/PrivacySection.tsx": [
+      {
+        "class": "host",
+        "text": "Sent from this computer"
+      }
+    ],
     "src-ui/src/views/settings/settings-catalog.ts": [
       {
         "class": "host",

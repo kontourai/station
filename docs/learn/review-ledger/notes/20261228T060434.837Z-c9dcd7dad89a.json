@@ -1,0 +1,37 @@
+{
+  "revision": "5b78a747d9bb471b1d75bddc0ef7d3b010c81214",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/guides/connections.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/guides/knowledge.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none. The Task card's right-click menu names a GitLab merge request as MR !n now. This page doesn't describe that menu.","inputs":["docs/guides/starter-work.md","src-ui/src/components/ProjectTaskBoard.tsx","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["docs/user/getting-started.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading; searched this page for distances and card headings: it describes none.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"A card heading that is only a text keeps its distance from the card's top again. Only a Project's chat defaults have such a heading. Looked at this capture: it doesn't show them, so it is unchanged.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/views/page-layout.css"]}
+  ]
+}

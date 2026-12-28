@@ -88,6 +88,18 @@ background: the tab keeps showing **Couldn't load extensions** and **Retry**
 until a re-read succeeds, then shows the plugin. Pressing **Retry** during a
 background re-read shows the loading state at once and reads again after the
 running re-read ends, like any other reload.
+
+A window reads the inventory again when a plugin is installed, updated,
+removed, turned off or on, or gains or loses a permission. Only the plugins
+that changed start again. A plugin whose `installationGeneration` (its
+installation and exact content digest), version and granted permissions are the
+ones it runs with stays mounted, so what a person typed into it stays too. The
+plugin the event names stops at once, before the read. An event that names
+none stops every plugin at once, because only the window enforces
+`navigation.dock` and `ui.confirm`. Every plugin also stops when the inventory
+cannot be read or the window moves to another connection. A plugin that failed
+to load, or that the Station lists without an `installationGeneration`, starts
+again with each read.
 See the [registry](../../src-ui/src/core/PluginRegistry.ts).
 
 The capability is a per-launch 256-bit secret checked in constant time. It
@@ -356,6 +368,40 @@ The portable fields sit at the root; everything Station reads sits under
 ```
 
 An Agent Plugins manifest refuses the legacy `layout` and `layouts` fields.
+
+<a id="open-a-private-companion-on-iphone"></a>
+
+### Open a private companion on iOS
+
+A plugin with a separate sign-in can add `"companionPort": 8445` to a
+`plugin-component` pane. Give that renderer a unique name. Both the Station
+server and client must support this field. Only the iOS app uses the
+companion. Desktop, Android and web clients keep the usual plugin renderer.
+
+On a paired `tauri://localhost` client, allow extensions from a trusted
+Station, open the pane and check the destination before choosing **Open app**.
+The app opens on the paired Station’s Tailscale HTTPS hostname and the
+declared port (1024–65535, different from Station's). Keep the service
+tailnet-only and require its own authentication. A hostname alone cannot
+establish who can reach the service. Run only a service you trust as much
+as Station itself on this hostname.
+
+Serve `/station?client_id=<plugin-name>-station&origin=tauri%3A%2F%2Flocalhost`
+directly and allow that parent in the response's `frame-ancestors` policy.
+On every page, listen for a message from the parent before the page finishes
+loading. After each load, Station hides the frame and sends
+`{ type: "station-companion-check", loadId }` to the expected HTTPS origin.
+Within 15 seconds, reply with `{ type: "station-companion-ready", loadId }`
+using the same number. This public number identifies the load. Station
+checks the sending window, HTTPS origin and number before showing the page.
+Answer every check. Station repeats it about once a second while the page
+is shown, with the same number. After two missed replies, Station hides the
+frame and asks again. A reply within 15 seconds restores the same frame.
+Otherwise Station removes it. Checks pause while Station is in the background.
+
+The frame allows scripts, forms and same-origin access to the app's own site. Station
+passes no credentials or SDK bridge. Plan for blocked third-party storage
+and offer a way to revoke sessions. **Close app** removes the frame.
 
 ### Let a pane be an app of its own
 
@@ -1852,6 +1898,9 @@ does not grant trusted permissions.
   offering approval; approving them does not expand the supported permission set.
   The Apps › Library and Apps › Discover install flows route each installed dependency through
   that existing host approval before claiming its providers are active.
+  The install and recovery reviews describe each permission, show its identifier,
+  and name the dependency that asks for it. **Custom permission** means the
+  identifier is outside Station's built-in list.
 
 Physical cleanup depends on the installation format. The digest-bound legacy
 dependency path can remove owned trees under those conditions. Managed portable
@@ -2009,14 +2058,14 @@ their messages name installed plugins. A managed update the rollout applies on
 its own keeps the original installer, or records `service:plugin-rollouts`.
 
 Turning a plugin off or on emits `plugins:browser-admission-changed` with its
-name, and every open shell that may see the plugin rebuilds its plugin
-registry, which unloads code that is now off. Removing a plugin, hiding it
-from a viewer, or it no longer being ready withdraws it the same way; a row
-the server is still activating (`activationInFlight`) or could not read
+name. Every open shell that may see the plugin unloads its code at once and
+reads the inventory again; the other plugins keep running. Removing a plugin,
+hiding it from a viewer, or it no longer being ready withdraws it the same way;
+a row the server is still activating (`activationInFlight`) or could not read
 counts as neither. A shell
 whose event stream opens again (after a failure, a long sleep, or a rebuilt
-stream) compares admission and rebuilds if it changed, retrying a check that
-failed. Code that may have run in a window and ignores disposal cannot be
+stream) compares each plugin's admission and granted permissions, and stops
+the ones that changed, retrying a check that failed. Code that may have run in a window and ignores disposal cannot be
 unloaded without a reload: that window shows "{name} is no longer available"
 with Reload, and tries to reload each time it is hidden; an unsaved-work
 prompt can keep it open. Withdrawing the Home role, removing by

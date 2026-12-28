@@ -10,6 +10,8 @@ import {
 interface SlashCommandSelectorProps {
   query: string;
   commands: SlashCommand[];
+  /** Marks the engine's own commands with its name. */
+  engineName?: string;
   onSelect: (command: SlashCommand) => void;
   onClose: () => void;
   maxHeight?: string;
@@ -52,6 +54,7 @@ function rankSlashCommands<T extends SlashCommand>(
 export function SlashCommandSelector({
   query,
   commands,
+  engineName,
   onSelect,
   onClose,
   maxHeight,
@@ -68,7 +71,7 @@ export function SlashCommandSelector({
         description: cmd.description,
         badge:
           cmd.source === 'acp'
-            ? 'Engine'
+            ? engineName || 'Engine'
             : cmd.source === 'custom'
               ? 'Custom'
               : cmd.source === 'skill'
@@ -80,7 +83,7 @@ export function SlashCommandSelector({
                     : undefined,
         metadata: cmd,
       })),
-    [query, commands],
+    [query, commands, engineName],
   );
 
   return (

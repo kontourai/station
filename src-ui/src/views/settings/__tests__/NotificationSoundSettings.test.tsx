@@ -25,16 +25,7 @@ vi.mock('../../../hooks/useFeatureSettings', () => ({
   useFeatureSettings: () => ({ settings, update }),
 }));
 
-// The delivery function is the foreground notification seam. The settings
-// component imports only the local preview function; keeping both exports in
-// this mock proves a select change cannot deliver a real notification.
 vi.mock('../../../lib/notification-sounds', () => ({
-  NOTIFICATION_SOUND_OPTIONS: [
-    { value: 'chime', label: 'Chime' },
-    { value: 'bell', label: 'Bell' },
-    { value: 'pulse', label: 'Pulse' },
-    { value: 'none', label: 'None' },
-  ],
   previewNotificationSound,
   playDeliveredNotificationSound,
 }));
@@ -49,39 +40,23 @@ describe('NotificationSoundSettings', () => {
     settings.notificationSounds = { ...DEFAULT_NOTIFICATION_SOUND_PREFERENCES };
   });
 
-  test('persists the changed category and previews it without entering the notification delivery seam', () => {
-    render(<NotificationSoundSettings />);
-    fireEvent.click(
-      screen.getByText('Notification sounds', { selector: 'summary' }),
-    );
-
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Job failures sound' }),
-      { target: { value: 'bell' } },
-    );
-
+  test('one switch mutes and restores the chosen tone without delivering a notification', () => {
+    settings.notificationSounds = { enabled: true, tone: 'pulse' };
+    const view = render(<NotificationSoundSettings />);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    const sound = screen.getByRole('switch', { name: 'Needs you sound' });
+    fireEvent.click(sound);
     expect(update).toHaveBeenCalledWith({
-      notificationSounds: {
-        ...DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
-        'job-failure': 'bell',
-      },
+      notificationSounds: { enabled: false, tone: 'pulse' },
     });
-    expect(previewNotificationSound).toHaveBeenCalledWith('bell');
+    expect(previewNotificationSound).not.toHaveBeenCalled();
+    settings.notificationSounds.enabled = false;
+    view.rerender(<NotificationSoundSettings />);
+    fireEvent.click(sound);
+    expect(update).toHaveBeenLastCalledWith({
+      notificationSounds: { enabled: true, tone: 'pulse' },
+    });
+    expect(previewNotificationSound).toHaveBeenCalledWith('pulse');
     expect(playDeliveredNotificationSound).not.toHaveBeenCalled();
-  });
-
-  test('labels stopped turns separately and keeps their default sound quiet', () => {
-    render(<NotificationSoundSettings />);
-    fireEvent.click(
-      screen.getByText('Notification sounds', { selector: 'summary' }),
-    );
-
-    expect(
-      (
-        screen.getByRole('combobox', {
-          name: 'Stopped turns sound',
-        }) as HTMLSelectElement
-      ).value,
-    ).toBe('chime');
   });
 });

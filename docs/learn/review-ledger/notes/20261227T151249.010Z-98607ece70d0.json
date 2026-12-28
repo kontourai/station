@@ -1,0 +1,57 @@
+{
+  "revision": "370e364fd8152cdbac6ca6e898c741ddad27a69c",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The new table was checked line by line against the code that makes each event: usage-telemetry-service, station-runtime, runtime-routes, the recovery coordinator and the terminal outcome classifier.","inputs":["docs/reference/usage-telemetry.md","docs/decisions/telemetry-tiers.md","packages/contracts/src/product-telemetry.ts","packages/shared/src/product-telemetry.ts","src-server/services/__tests__/telemetry-publishers.test.ts","src-server/services/usage-telemetry-service.ts","src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Says that each Detailed event has a sentence, that an event without one is not sent, and which revision covers the sentences.","inputs":["docs/decisions/telemetry-tiers.md","packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The acknowledgement revision covers the sentences too.","inputs":["docs/reference/shared.md","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Names DETAILED_EVENT_WORDS and its effect.","inputs":["docs/reference/contracts.md","packages/contracts/src/product-telemetry.ts","packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The disclosure answers with the sentence a person reads for each event, and an event without one is not sent in Detailed. Routes, tiers, timing, addresses and what the daily report holds are as the citing pages say.","inputs":["src-server/services/usage-telemetry-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Adds the sentences for Detailed (DETAILED_EVENT_WORDS). Events, fields and the inventory receivers check are unchanged.","inputs":["packages/contracts/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The acknowledgement revision now covers those sentences; the data inventory revision does not and is unchanged.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The acknowledgement revision now covers those sentences; the data inventory revision does not and is unchanged.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The acknowledgement revision now covers those sentences; the data inventory revision does not and is unchanged.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The acknowledgement revision now covers those sentences; the data inventory revision does not and is unchanged.","inputs":["packages/shared/src/product-telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"What every Detailed event carries stands below the list; the choice says that the code changes every month.","inputs":["src-ui/src/components/UsageSharingChoices.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"One fixture sentence follows the new words.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

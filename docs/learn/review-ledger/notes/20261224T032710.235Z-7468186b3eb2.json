@@ -1,0 +1,7 @@
+{
+  "revision": "a4cac5a85e26724ea03b2d6b1d40fae7d6cffa4c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The session failure banner test only regains main's showStatsPanel props; the banner claims (#6208) are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx","src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

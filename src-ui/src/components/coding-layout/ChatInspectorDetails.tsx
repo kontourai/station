@@ -60,6 +60,7 @@ export interface ChatInspectorData {
   engine?: string;
   provider?: string;
   model?: string;
+  modelId?: string;
   effort?: string;
   where?: string;
   since?: string | number;
@@ -290,7 +291,7 @@ function Running({
             fallback={<EngineGlyph />}
           />
           <div>
-            <strong>{title}</strong>
+            <strong title={data.modelId}>{title}</strong>
             <p>
               {subtitle && <span>{subtitle}</span>}
               {subtitle && data.effort && ' · '}

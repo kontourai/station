@@ -70,6 +70,22 @@ function rolloutPath(root: string, name = 'rollout-a.jsonl'): string {
   return join(directory, name);
 }
 
+async function waitForNextChangeTime(path: string): Promise<void> {
+  // An equal-size rewrite with unchanged timestamps is invisible to the reader.
+  const before = realFs.statSync(path).ctimeMs;
+  const probe = `${path}.clock`;
+  await vi.waitFor(
+    () => {
+      writeFileSync(probe, '');
+      expect(
+        realFs.statSync(probe).ctimeMs,
+        'The filesystem change time did not advance before the rewrite',
+      ).toBeGreaterThan(before);
+    },
+    { timeout: 2_000, interval: 5 },
+  );
+}
+
 function line(value: unknown): string {
   return `${JSON.stringify(value)}\n`;
 }
@@ -340,6 +356,7 @@ describe('#6854 compressed Codex rollouts', () => {
     writeFileSync(file, line(meta('old')) + line({ note: 'old' }));
     const source = new CodexRolloutSessionSource({ homeDir });
     const session = await discoverOne(source);
+    await waitForNextChangeTime(file);
     let reads = 0;
     readChunk.mockImplementation((...args) => {
       const count = realFs.readSync(...args);
@@ -379,6 +396,7 @@ describe('#6854 compressed Codex rollouts', () => {
     utimesSync(path, modified, modified);
     const before = realFs.statSync(path);
     expect((await readCompressedWindow(path, 0, 100)).size).toBe(6);
+    await waitForNextChangeTime(path);
     writeFileSync(path, pack('short\nand more\n'));
     utimesSync(path, modified, modified);
     expect(realFs.statSync(path)).toMatchObject({

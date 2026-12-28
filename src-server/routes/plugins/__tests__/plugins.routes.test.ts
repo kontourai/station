@@ -46,7 +46,9 @@ const STRIPE_SHAPED_FIXTURE = [
 ].join('_');
 const AWS_SHAPED_FIXTURE = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
 
-const replacePluginProviders = vi.hoisted(() => vi.fn());
+const replacePluginProviders = vi.hoisted(() =>
+  vi.fn(async () => new Set<string>()),
+);
 const replacePluginProvidersForSource = vi.hoisted(() => vi.fn());
 const replacePluginProvidersForSourceGeneration = vi.hoisted(() =>
   vi.fn(async () => 'activated' as const),
@@ -689,7 +691,7 @@ describe('Plugin Routes', () => {
     expect(body).toEqual({ success: true, loaded: 0 });
     expect(replacePluginProviders).toHaveBeenCalledWith(
       [],
-      expect.any(Function),
+      expect.objectContaining({ isCurrent: expect.any(Function) }),
     );
   });
 

@@ -1,0 +1,7 @@
+{
+  "revision": "04489c55b3ebc8148ea32eb7c32c409f1cc470de",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Only the generated bundle's tagline and purpose changed. The page describes how topics are compiled and served and does not quote them; docs:mcp:check passes.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

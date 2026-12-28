@@ -742,8 +742,9 @@ test.describe('Brief driver functional controls', () => {
       await expect(
         page
           .getByRole('region', { name: 'Task room editor' })
-          .getByRole('status'),
-      ).toHaveText('Saved');
+          .getByRole('status')
+          .filter({ hasText: /^Saved$/ }),
+      ).toBeVisible();
       await expect(
         typeRemoteApplyBrief(page, taskId, {
           iteration: 1,

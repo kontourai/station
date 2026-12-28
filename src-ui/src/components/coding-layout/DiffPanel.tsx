@@ -59,7 +59,7 @@ import {
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ArrowDownGlyph } from '../icons/Glyph';
-import { SkeletonBlock } from '../state';
+import { LastingState, SkeletonBlock } from '../state';
 import { type PanelDiffFile, parseDiffFiles } from './diff-files';
 import {
   CollapseAllGlyph,
@@ -1116,16 +1116,18 @@ export function ObservedDiffPanel({
           </p>
         )}
         {hasDiff && codeView}
-        {!loading && !error && undrawn.length > 0 && (
-          <UndrawnFiles paths={undrawn} reasons={undrawnReasons} />
-        )}
-        {!loading && !error && unnamed > 0 && (
-          <p className="diff-panel__note">
-            {unnamed === 1
-              ? '1 file has a name Station can’t show.'
-              : `${unnamed.toLocaleString()} files have names Station can’t show.`}
-          </p>
-        )}
+        <LastingState>
+          {!loading && !error && undrawn.length > 0 && (
+            <UndrawnFiles paths={undrawn} reasons={undrawnReasons} />
+          )}
+          {!loading && !error && unnamed > 0 && (
+            <p className="diff-panel__note">
+              {unnamed === 1
+                ? '1 file has a name Station can’t show.'
+                : `${unnamed.toLocaleString()} files have names Station can’t show.`}
+            </p>
+          )}
+        </LastingState>
         {!loading && !error && changing && (
           <p className="diff-panel__note" role="status">
             Files changed while Station was reading. It looks again by itself.

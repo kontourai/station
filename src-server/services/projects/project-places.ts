@@ -32,7 +32,7 @@ import { expandTilde, resolveHomeDir, shortenHome } from '../../utils/paths.js';
 import { JsonFileStore } from '../infra/json-store.js';
 
 /** One folder there for the separate copies of all Projects. */
-export const COPIES_FOLDER = 'copies';
+const COPIES_FOLDER = 'copies';
 const NAME_MAX = 60;
 const NUMBERS_MAX = 1000;
 /** A place that doesn't answer in this time can't be used. */

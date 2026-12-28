@@ -237,6 +237,8 @@ describe('e2e manifest', () => {
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
     expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
+      // Measures pages that other specs' data would move.
+      'tests/appearing-messages.spec.ts',
       // Writes the held automation chat captures to disk.
       'tests/automation-chat-held-visual.spec.ts',
       // Own paired Stations, peer grants and source preview state.
@@ -298,6 +300,7 @@ describe('e2e manifest', () => {
       'tests/notifications-attention.spec.ts',
       'tests/personal-board-authoring.spec.ts',
       'tests/board-visibility.spec.ts',
+      'tests/undo-finishes.spec.ts',
       // Creates and revision-checks a real personal Board through the shared
       // instance API, so it cannot run beside another stateful product spec.
       'tests/work-board.spec.ts',

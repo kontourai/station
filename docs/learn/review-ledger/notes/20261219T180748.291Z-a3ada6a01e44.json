@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked: the run table's data, statuses, output dialog and download are unchanged; a narrow table now stacks Duration, Missed and Type under Started at.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

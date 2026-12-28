@@ -7,8 +7,10 @@ export {
 } from '@kontourai/station-contracts/product-telemetry';
 
 import {
+  DETAILED_EVENT_WORDS,
   FULL_DISCLOSURE_WORDING_REVISION,
   isTelemetryPublisherId,
+  LITE_DISCLOSURE_WORDING_REVISION,
   PRODUCT_TELEMETRY_ENVELOPE,
   type ProductTelemetryBatch,
   type ProductTelemetryBuild,
@@ -25,6 +27,7 @@ import {
   TELEMETRY_FEEDBACK_ACTIONS,
   TELEMETRY_FEEDBACK_REASONS,
   TELEMETRY_TOKEN_BUCKETS,
+  type TelemetryConfirmationReceipt,
   type TelemetryFeedback,
   USAGE_TELEMETRY_EVENTS,
   type UsageTelemetryEvent,
@@ -64,10 +67,11 @@ export const PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION = createHash('sha256')
   )
   .digest('hex');
 
-/** Consent covers the disclosed data and the wording the person reviewed. */
+/** Consent covers the disclosed data and the words the person reviewed. */
 export const FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION = createHash('sha256')
   .update(
     `full-disclosure-wording:${FULL_DISCLOSURE_WORDING_REVISION}\n\n` +
+      `${JSON.stringify(DETAILED_EVENT_WORDS)}\n\n` +
       renderUsageTelemetryEnvelopeInventory() +
       '\n\n' +
       renderUsageTelemetryInventory(),
@@ -376,9 +380,38 @@ export function renderLiteTelemetryInventory(): string {
       .join('\n')
   );
 }
+/** Consent to the daily report covers its fields and the words it was given under. */
 export const LITE_TELEMETRY_INVENTORY_REVISION = createHash('sha256')
-  .update(renderLiteTelemetryInventory())
+  .update(
+    `lite-disclosure-wording:${LITE_DISCLOSURE_WORDING_REVISION}\n\n` +
+      renderLiteTelemetryInventory(),
+  )
   .digest('hex');
+
+/**
+ * Whether a person's saved yes for `publisher` was given under earlier words,
+ * read from `config/telemetry-daily.json`. Such a yes no longer counts: Station
+ * sends nothing on it and asks once more. A file without `confirmations` was
+ * written by a version that kept no receipts, so its yes is older still. A
+ * choice with no receipt beside kept ones is new, made while Station was off.
+ */
+export function agreedToEarlierLiteWording(
+  daily: unknown,
+  publisher: 'kontour' | 'operator',
+): boolean {
+  if (!daily || typeof daily !== 'object') return false;
+  const { confirmations } = daily as {
+    confirmations?: Partial<Record<string, TelemetryConfirmationReceipt>>;
+  };
+  if (!confirmations) return true;
+  const receipt = confirmations[publisher];
+  return (
+    !!receipt &&
+    receipt.via !== 'env' &&
+    receipt.via !== 'managed' &&
+    receipt.inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION
+  );
+}
 
 /**
  * The notice text. It points at the app; the terminal path is printed under it
@@ -388,7 +421,7 @@ export const LITE_TELEMETRY_INVENTORY_REVISION = createHash('sha256')
 export function liteTelemetryNoticeText(
   _publisher?: 'kontour' | 'operator',
 ): string {
-  return `Station usage sharing: Anonymous usage counts are paused until you confirm. Lite sends one aggregate per active day to configured destinations, with app and device categories, feature use, customization, setup and connection outcomes, and coarse token buckets per engine from conversations run in Station; outside CLI use is excluded. No installation ID, account or content. Choose in Settings > Privacy & sharing. You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.`;
+  return `Station usage sharing: nothing is sent until you choose. The daily report is one small report for each day you use Station. It holds Station's version, the kind of computer, which kinds of app and which engines you used, roughly how many tokens (from conversations run in Station; outside CLI use is excluded), roughly how many devices are paired, which public plugins are on, whether you customized Station, how long it has been installed, and setup, connection and plugin trouble. It doesn't say who you are and holds no messages or files. Choose in Settings > Privacy & sharing. You can also set telemetryTier with station config set or set STATION_TELEMETRY_TIER. Do Not Track stops all sharing. Inspect station telemetry outbox and docs/reference/usage-telemetry.md.`;
 }
 
 /**

@@ -136,6 +136,110 @@ const baseView = {
   allowed: { signIn: true, terminal: true },
 };
 
+test('sign-out requires confirmation and the result remains visible when Google sign-in becomes available', async () => {
+  const status = {
+    state: 'authenticated',
+    source: 'status-command',
+    checkable: true,
+  };
+  const calls = serve(
+    {
+      ...baseView,
+      engineName: 'Kiro',
+      status,
+      methods: [
+        {
+          id: 'station:cli-sign-out',
+          name: 'Sign out',
+          kind: 'terminal',
+          operation: 'sign-out',
+          accountName: 'Kiro CLI',
+        },
+        {
+          id: 'station:google-sign-in',
+          name: 'Sign in with Google',
+          kind: 'terminal',
+        },
+      ],
+    },
+    (call, view) => {
+      if (call.path.endsWith('/sign-in/start')) {
+        return {
+          view: { ...view, status: { ...status, state: 'unauthenticated' } },
+          attempt: {
+            id: 'switch-1',
+            methodId: 'station:cli-sign-out',
+            kind: 'terminal',
+            operation: 'sign-out',
+            state: 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        };
+      }
+    },
+  );
+  const onSignedIn = vi.fn();
+  renderPanel({ onSignedIn });
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  expect(
+    await screen.findByText(
+      /Other programs that use Kiro CLI’s sign-in are signed out, too/,
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Sign out of Kiro CLI on studio?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByText('Signed out of Kiro.')).toBeTruthy();
+  expect(await screen.findByText('Sign in with Google')).toBeTruthy();
+  expect(screen.getByText('Signed out')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  const checks = () =>
+    calls.filter((call) => call.path.endsWith('/sign-in/check')).length;
+  const beforeRefresh = checks();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(checks()).toBe(beforeRefresh + 1));
+  expect(onSignedIn).not.toHaveBeenCalled();
+  expect(
+    calls.filter((call) => call.path.endsWith('/sign-in/start')),
+  ).toHaveLength(1);
+  expect(calls.find((call) => call.path.endsWith('/sign-in/start'))?.body).toBe(
+    JSON.stringify({
+      methodId: 'station:cli-sign-out',
+      confirmedSignOut: true,
+    }),
+  );
+});
+
+test('a paired device explains the shared terminal once above the sign-in choices', async () => {
+  presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+  serve({
+    ...baseView,
+    methods: ['Device code', 'Google', 'GitHub'].map((name) => ({
+      id: name,
+      name,
+      kind: 'terminal',
+    })),
+  });
+  renderPanel();
+  const list = await screen.findByRole('list');
+  expect(within(list).getAllByRole('button', { name: 'Sign in' })).toHaveLength(
+    3,
+  );
+  expect(screen.getByText(/terminal on Studio Mac/)).toBe(
+    list.previousElementSibling,
+  );
+});
+
 test('shows Not checked, the terms note, and starts a terminal sign-in by method id only', async () => {
   const calls = serve(baseView, (call) =>
     call.path.endsWith('/sign-in/start')

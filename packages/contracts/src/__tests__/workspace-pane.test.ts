@@ -89,6 +89,29 @@ function mcpDescriptorInput(): Record<string, unknown> {
 }
 
 describe('WorkspacePane contract', () => {
+  test('only plugin components may request a non-privileged companion HTTPS port', () => {
+    const descriptor = { ...pluginDescriptorInput(), companionPort: 8445 };
+    expect(parseWorkspacePaneDescriptor(descriptor)?.companionPort).toBe(8445);
+    for (const companionPort of [
+      null,
+      '8445',
+      443,
+      -1,
+      8445.1,
+      65536,
+      { url: 'https://other.example' },
+    ]) {
+      expect(
+        parseWorkspacePaneDescriptor({ ...descriptor, companionPort }),
+      ).toBeNull();
+    }
+    expect(
+      parseWorkspacePaneDescriptor({
+        ...builtinDescriptorInput(),
+        companionPort: 8445,
+      }),
+    ).toBeNull();
+  });
   test('a plugin pane is an app screen only when it needs no host context', () => {
     const pane = (overrides: Record<string, unknown>) => {
       const parsed = parseWorkspacePaneDescriptor({

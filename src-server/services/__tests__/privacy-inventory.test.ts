@@ -25,6 +25,7 @@ function syntheticEntry(
   return {
     id: 'synthetic',
     storeDataType: 'Other User Content',
+    play: { dataType: 'Synthetic Play type', collection: 'Optional' },
     linkedToIdentity,
     usedForTracking,
     purpose: 'App Functionality',
@@ -126,11 +127,15 @@ describe('privacy inventory', () => {
         `- **Does this inventory declare any data as used for tracking?** ${tracking ? 'Yes.' : 'No.'}`,
       );
       expect(rendered).toContain(
-        `| \`synthetic\` | Other User Content | Conditional as described | synthetic destination | App Functionality | ${linked ? 'Yes' : 'No'} | ${tracking ? 'Yes' : 'No'} |`,
+        `| \`synthetic\` | Synthetic Play type | Optional | synthetic destination | App Functionality | ${tracking ? 'Yes' : 'No'} |`,
       );
-      const detail = rendered.split('## Inventory mapping and evidence\n\n')[1];
+      const detail = rendered.split('## Conditions and evidence\n\n')[1];
       expect(detail).toContain(
-        `| \`synthetic\` | Other User Content | ${linked} | ${tracking} | App Functionality | synthetic condition | synthetic destination | \`synthetic source\` |`,
+        '| `synthetic` | synthetic condition | `synthetic source` |',
+      );
+      // Linkage is Apple's question: it must not change the Play answers.
+      expect(rendered).toBe(
+        renderPlayDataSafety([syntheticEntry(!linked, tracking)]),
       );
       expect(rendered).not.toContain('product-usage-telemetry');
       expect(entry).toEqual(syntheticEntry(linked, tracking));
@@ -181,9 +186,6 @@ describe('privacy inventory', () => {
     expect(policy).toContain(
       'Pending proposals are excluded from ordinary record lists and index rebuilds.',
     );
-    expect(renderPlayDataSafety()).toContain(
-      'Does this inventory declare any data as linked to a user identity?** Yes.',
-    );
   });
 
   test('keeps the usage telemetry reference aligned with the Lite, Full and envelope inventories', () => {
@@ -208,10 +210,91 @@ describe('privacy inventory', () => {
       '| `opt-in-installation-analytics` | Other Usage Data | true | false | Analytics |',
     );
     expect(renderPlayDataSafety()).toMatch(
-      /opt-in-installation-analytics[^\n]+Analytics \| Yes \| No \|/,
+      /opt-in-installation-analytics[^\n]+Analytics \| No \|/,
     );
     expect(renderPrivacyInfo()).toContain(
       '<string>NSPrivacyCollectedDataTypeOtherUsageData</string><key>NSPrivacyCollectedDataTypeLinked</key><true/>',
+    );
+  });
+
+  test('declares attached files and photos as linked and says how long they stay', () => {
+    const policy = renderPrivacyPolicy();
+    for (const row of [
+      '| `attached-files` | Other User Content | true | false | App Functionality |',
+      '| `attached-photos-and-videos` | Photos or Videos | true | false | App Functionality |',
+    ])
+      expect(policy).toContain(row);
+    expect(policy).toContain(
+      'Attachments stay as long as the chat, Task or channel message they belong to.',
+    );
+    expect(policy).toContain(
+      'Deleting a Project deletes its channels with their messages and files, and keeps its Tasks and chats with theirs.',
+    );
+    expect(renderPrivacyInfo()).toContain(
+      '<string>NSPrivacyCollectedDataTypePhotosorVideos</string><key>NSPrivacyCollectedDataTypeLinked</key><true/><key>NSPrivacyCollectedDataTypeTracking</key><false/>',
+    );
+  });
+
+  test('declares everything a person sends to their Station as linked, never for tracking', () => {
+    const manifest = renderPrivacyInfo();
+    for (const type of [
+      'OtherUserContent',
+      'EmailsOrTextMessages',
+      'PhotosorVideos',
+      'UserID',
+      'Name',
+      'EmailAddress',
+      'DeviceID',
+      'OtherDiagnosticData',
+    ])
+      expect(manifest, type).toContain(
+        `<string>NSPrivacyCollectedDataType${type}</string><key>NSPrivacyCollectedDataTypeLinked</key><true/><key>NSPrivacyCollectedDataTypeTracking</key><false/>`,
+      );
+    expect(manifest).toContain('<key>NSPrivacyTracking</key>\n  <false/>');
+  });
+
+  test('says what the push gateway keeps, with the limits its source sets', () => {
+    const policy = renderPrivacyPolicy();
+    expect(policy).toContain(
+      '| `push-gateway-records` | Device ID | true | false | App Functionality |',
+    );
+    const read = (path: string) =>
+      readFileSync(join(process.cwd(), 'deploy/push-gateway', path), 'utf8');
+    expect(policy).toContain('for 12 hours');
+    expect(read('src/channel-ledger.ts')).toContain(
+      'CHANNEL_LIFETIME_SECONDS = 12 * 60 * 60;',
+    );
+    expect(policy).toContain('for that day and the next');
+    expect(read('src/channel-ledger.ts')).toContain(
+      'DELETE FROM starts WHERE day < ?`, utcDay(nowSeconds) - 1',
+    );
+    expect(policy).toContain('A cleanup runs every three minutes.');
+    expect(read('wrangler.jsonc')).toContain('"crons": ["*/3 * * * *"]');
+    expect(policy).toContain('request logs are off');
+    expect(read('wrangler.jsonc')).toContain('"invocation_logs": false');
+  });
+
+  test('answers the Play encryption question with No while plain HTTP is allowed', () => {
+    expect(renderPlayDataSafety()).toContain(
+      '- **Is all of it encrypted in transit?** No.',
+    );
+    expect(
+      readFileSync(
+        join(process.cwd(), 'src-desktop/gen/android/app/build.gradle.kts'),
+        'utf8',
+      ),
+    ).toContain('manifestPlaceholders["usesCleartextTraffic"] = "true"');
+  });
+
+  test('says that a usage report arrives from a network address, and what is kept of it', () => {
+    for (const rendered of [renderPrivacyPolicy(), renderPlayDataSafety()]) {
+      expect(rendered).toContain(
+        'the Kontour receiver in operation stores only a keyed hash of it',
+      );
+      expect(rendered).not.toMatch(/anonymous report/i);
+    }
+    expect(renderPrivacyPolicy()).toContain(
+      'Nothing is preselected and nothing is sent until somebody chooses.',
     );
   });
 
@@ -258,6 +341,7 @@ describe('privacy inventory', () => {
     ): PrivacyInventoryEntry => ({
       id: 'synthetic',
       storeDataType: 'Other Usage Data',
+      play: { dataType: 'Synthetic Play type', collection: 'Optional' },
       linkedToIdentity,
       usedForTracking,
       purpose: 'Analytics',
@@ -278,41 +362,6 @@ describe('privacy inventory', () => {
       renderPrivacyInfo([entry(false, true)]),
       'a tracking inventory entry did not render NSPrivacyCollectedDataTypeTracking true',
     ).toContain('<key>NSPrivacyCollectedDataTypeTracking</key><true/>');
-  });
-
-  test('propagates linkage from the inventory into Play Data Safety', () => {
-    // Synthetic entries for the same reason as the Apple test above: asserting
-    // the "Yes" branch against the REAL inventory made this test depend on some
-    // entry happening to be linked, so it broke the moment archive#2484 made
-    // them all false — and would have silently stopped proving anything if it
-    // had been written to assert the "No" branch instead.
-    const entry = (linkedToIdentity: boolean): PrivacyInventoryEntry => ({
-      id: 'synthetic',
-      storeDataType: 'Performance and Diagnostics',
-      linkedToIdentity,
-      usedForTracking: false,
-      purpose: 'Analytics',
-      collection: 'synthetic',
-      destination: 'synthetic',
-      evidence: ['synthetic'],
-    });
-
-    expect(
-      renderPlayDataSafety([entry(true)]),
-      'a linked inventory entry did not flip the Play headline answer to Yes',
-    ).toContain(
-      '- **Does this inventory declare any data as linked to a user identity?** Yes.',
-    );
-    expect(
-      renderPlayDataSafety([entry(true)]),
-      'a linked inventory entry did not render Linked=Yes in the Play summary table',
-    ).toContain('| Analytics | Yes | No |');
-    expect(
-      renderPlayDataSafety([entry(false)]),
-      'an unlinked inventory entry did not render the Play headline answer as No',
-    ).toContain(
-      '- **Does this inventory declare any data as linked to a user identity?** No.',
-    );
   });
 });
 

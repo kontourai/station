@@ -11,7 +11,7 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Feature previews | **Advanced** | On this Station |
 | GitHub automations | **Advanced** | On this Station |
 | Developer tools | **Advanced** | To your account when you are signed in, otherwise on this device |
-| Shared answers | **Privacy & sharing** | On this Station |
+| Links to your answers | **Privacy & sharing** | On this Station |
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
 | Computer access | **Advanced** | On this Station (operator only) |
 | Device hosts | **Advanced** | On this Station |
@@ -21,6 +21,9 @@ offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
 settings saved on the Station, it says they couldn't load, says why when the
 Station can't be reached, and offers **Retry**.
+
+In **General → You**, choose **Change…** to set a display name and picture
+on this device. Without a picture, Station uses your initials or saved avatar.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
@@ -42,24 +45,22 @@ on this device. On small screens the list is read-only. See the
 [keyboard shortcut guide](../guides/keyboard-shortcuts.md).
 
 Use Settings search or the command palette to jump to **Accounts and sign-in**,
-**What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
-The usage disclosure lists what the Station reports for each sharing choice.
+**Everything a report can hold**, **Skill shortcuts**, or **Model picker preferences**.
+That row lists everything a daily report can hold.
 
-Use **Settings → Chat → Show estimated costs** to control estimated amounts
-on this device. The **Estimated costs** link under **This device** on the
-Settings overview opens the same switch. Monitoring → Usage, engine account
-activity, Profile insights, and Project Usage share that setting. Estimated
-amounts are marked **est.** Reported amounts keep their original currency or unit.
-**Restore device defaults** turns estimated costs back on if you switched them off.
+In **Settings → Chat → Under each answer**, choose **Customize** to turn
+**Estimated costs** on or off for answers and Usage. With **Chat workspace**
+enabled, you can also choose whether to show the model, cost, duration, tokens
+and time when available. Estimates are marked **est.** Reported amounts keep their
+original currency or unit. The first device with a saved choice supplies it
+to your account. When account preferences are unavailable on a device without
+a personal account, changes stay on that device.
 
 With the Chat workspace preview on, choose **Row details** to customize
 the four-corner chat rows. You can respond to eligible approvals in the
 Inbox with the preview on or off.
 
-Settled replies show the model, cost and duration when the engine supplies them.
-With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat → Reply signature**.
-Turn model, cost, duration, tokens and settle time on or off for this device.
+With Chat workspace enabled, **Customize** in **More answer actions** opens the same choices.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
@@ -781,7 +782,7 @@ removed, or kept for a stated reason
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks or existing chats (`post-to-thread`) under retained budgets, and enables durable reactive PR/workflow watches (`watch_pull_request`, `watch_workflow_run`). | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. Turning it off pauses reactive watch wakes and refuses new watches without losing persisted subscriptions. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
-| `usage-views` | Usage views | Adds preset and custom views with bars and tables to Monitoring → Usage. | Saved views stay on this device. Splitting a view by provider reads one rollup per recorded provider. |
+| `usage-views` | Usage views | Adds preset charts and tables by day, model, provider or project to Monitoring → Usage. | Splitting a view by engine reads one rollup per recorded provider. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. It keeps short notes about that work on Home. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Notes can contain work details; access to each source is rechecked, and finished notes expire after seven days. Turning it off keeps your choice of chat and its notes; nothing is woken and queued updates are not sent. |
@@ -799,7 +800,7 @@ removed, or kept for a stated reason
 | `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `remote-task-engines` | Remote task engines | Lets you send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines, and catches up on their messages and pull requests. | Prompts and repository code leave this computer, and Station's sandbox and approval settings do not apply there. Each task spends your vendor account's credits. Every connection needs its own acknowledgement and token. A managed policy turns a vendor off unless `limits.engines.remoteTasks` names it. Once a connection is ready, a Remote task engine Agent appears; its model picker lists your ready connections, and a chat sends only what you type there (never an agent's, a schedule's or an automation's message). Station polls a task while a chat message is waiting for its reply, or while you have it open through the API, and stops when it rests. Stop in a Devin chat stops following without ending the Devin session. Turning the preview off stops sending and polling; removing a connection or its token still works. |
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
-| `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Advanced on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
+| `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Usage numbers on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
 | `fleet-consumer-probes` | Fleet consumer probes | Sends a test request to a peer-contributed model before routing work to it. | Can spend a completion on another Station. |
 | `parallel-worktree` | Parallel worktree changes | Shows overlapping files in active worktrees and adds a turn diff and Undo action to checkpoint details. With Chat workspace also enabled, turn patches support line comments saved on this Station. | Checks Git when you open a Session or turn diff. Undo changes workspace files. |
 | `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Workspace. | Off by default. Reads folder metadata in the background, up to one million entries or one minute per worktree. Sizes can be partial and are cached in memory. |
@@ -1147,8 +1148,7 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. **Cost** marks estimates **est.** and follows **Show
-estimated costs**. Token counts show input, output and any total the engine
+engine reported them. **Cost** marks estimates **est.** and follows **Estimated costs**. Token counts show input, output and any total the engine
 supplied. **Not reported** means the engine omitted that value. Each arm also
 shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
@@ -1272,16 +1272,14 @@ or blocked. Resuming a finished Task leaves its former lead stopped.
 Project reads that checkout's instructions, so a checkout far behind its
 upstream can give it rules the upstream has since dropped. With the preview on,
 Project settings → **Workspace** warns when the current branch is at least
-**Stale checkout after commits** (default 50) behind its upstream, has lacked
-an upstream commit for **Stale checkout after days** (default 3), or was last
-fetched at least that many days ago, and shows `git -C <directory> pull
+50 commits behind its upstream, has lacked an upstream commit for three days,
+or was last fetched at least that many days ago, and shows `git -C <directory> pull
 --ff-only` to copy. Station never runs it. The counts come from the last
 fetch, whose time the warning shows; Station does not fetch. A checkout whose
 git config sets options Station does not run git with (for example a
 credential helper) shows a line saying it was not compared, and one Station
 could not read says it could not compare it. A folder that is not a git
 checkout, a detached HEAD, or a branch without a local upstream shows nothing.
-The two thresholds are in **Settings → General → Agent runs**.
 
 **Settings → General → Agent runs → Chats without a project** chooses where a
 new chat with no project runs: **Private folder** (the default, a folder of
@@ -1359,7 +1357,7 @@ initials or emoji, and the time zone for usage refresh times. **Save profile**
 keeps those changes on this device. For fonts, colors and spacing, select
 **Appearance** under **Personal preferences**. Turn the preview off to return
 to Profile and the original menus.
-The preview loads reports on demand and stores saved layouts in this browser.
+The preview loads reports on demand.
 It grants no additional permissions.
 
 With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
@@ -1367,20 +1365,13 @@ or **Usage & insights**. Each saved Station reports its own role when available.
 Choose **Switch** to change the active Station throughout the app and reopen
 the same page there. Check the Station name before managing people, devices,
 projects or requests. Controls follow the permissions confirmed by that Station.
-If a Station needs access, reconnect from the header. Usage views are saved
-separately for each Station.
+If a Station needs access, reconnect from the header.
 
 On a phone, open **Account and settings** in the header, expand **Panels**
 and choose the panel you want to bring back.
 
 In **Usage & insights**, choose a UTC period and a daily metric above the chart.
-Open **Customize and save views**. Under **Sections**, switch on **Comparison**
-to compare the previous period, or hide a section you don't need.
-Drag a grip or tap it and choose a position. With a keyboard, focus the grip
-and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
-Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
-replaced a view you tried to delete, Station shows the current list and keeps
-your draft. Check the list before saving or deleting again.
+Open **Previous period** under the summary to compare a bounded period with the preceding one.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
@@ -1398,10 +1389,11 @@ own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
 the Station-wide Feature previews above.
 
-**Inbox row actions preview** adds desktop right-click (`ContextMenu` /
-`Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
-metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
-shelf at the top of Chats (saved per authority on this browser).
+Right-click a row or press Shift+F10 to open its actions on a computer.
+**Inbox row actions preview** adds pinning, ID copy and a Details sheet
+to this menu. On a phone it adds Pin and Unpin for a selection and ID copy
+for a single row. Pinned rows appear at the top of Chats, saved separately
+for each Station on this browser.
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
 as a state icon and its number (open, draft, merged or closed, with a dot for
@@ -1415,6 +1407,8 @@ or words from the title in any order. The matching link appears first. The
 Chats filter searches loaded rows. **Search** and **Search Project** also
 look through up to 500 recent local chats on a personal Station and return up
 to eight matching chats from that history. Select a result to open its chat.
+Those results are labelled **Linked pull request**, **Linked merge request**
+(GitLab), or **Linked pull and merge requests** when both kinds match.
 If Station has no current title, use the number or URL.
 
 **Swipe actions preview** lets you swipe a conversation left in the desktop dock’s touch inbox to reveal
@@ -1524,7 +1518,7 @@ source the first poll establishes a baseline. Check later matches with
 Task. Select a matching number in **Import issue** to review it yourself.
 Making a rule live separately can start a paid agent in a new Task.
 
-## Shared answers
+## Links to your answers
 
 This section lists the answer links you have created, with their state and
 expiry, and lets you revoke them. See [Share an answer](sharing-answers.md).

@@ -1,0 +1,7 @@
+{
+  "revision": "d07dc2c83e03485f580b47d6f08c0abf9235afab",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"mcp-ui-host.md changed only to say ToolCallDisplay mounts TranscriptMCPApp through ToolCallRow. This page's MCP App sentence (separate resource-policy boundary, URL-scheme filtering not complete CSP validation, link to the design) does not depend on that mount owner and stays accurate.","inputs":["docs/reference/station-docs.md","docs/design/mcp-ui-host.md"]}
+  ]
+}

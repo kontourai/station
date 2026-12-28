@@ -9,6 +9,7 @@ import {
 import { customizeItemForView } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { PinMark } from '../../views/customize/pin-mark';
 import {
   type CustomizeItem,
@@ -320,7 +321,7 @@ function Rows({
       onOpenRequest={(open) => setOpenId(open ? entry.id : null)}
       onContextMenu={(event) => {
         // The rail draws no menu to open.
-        if (collapsed) return;
+        if (collapsed || wantsNativeContextMenu(event)) return;
         event.preventDefault();
         setOpenId(entry.id);
       }}

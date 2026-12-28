@@ -2,7 +2,11 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import { useRef } from 'react';
+import {
+  ActionOverflowMenu,
+  type OverflowMenuHandle,
+} from '../../components/ActionOverflowMenu';
 import { WarningGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { relTime } from '../../components/scheduler/JobDetail';
@@ -16,6 +20,7 @@ import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { keepMeridiem } from '../../utils/runTime';
@@ -54,12 +59,16 @@ function whoAndWhere(
   const slug = automationAgentSlug(job);
   const agent = slug ? agents.find((entry) => entry.slug === slug) : undefined;
   const where = automationDestination(job, projectName);
-  const who = [agent?.name ?? slug, agent?.engineDisplayName]
-    .filter(Boolean)
+  const parts = [agent?.name ?? slug, agent?.engineDisplayName]
+    .map((part) => part?.trim())
+    .filter(Boolean);
+  if (!parts.length) return where;
+  parts.push(where.charAt(0).toLowerCase() + where.slice(1));
+  return parts
+    .filter(
+      (part, index) => part?.toLowerCase() !== parts[index - 1]?.toLowerCase(),
+    )
     .join(' · ');
-  return who
-    ? `${who} · ${where.charAt(0).toLowerCase()}${where.slice(1)}`
-    : where;
 }
 
 /** The strip's squares: shape as well as colour, one per run, oldest first. */
@@ -248,6 +257,14 @@ function AutomationRow({
   readerZone: ReturnType<typeof browserTimeZone>;
 }) {
   const { navigate } = useNavigation();
+  const menu = useRef<OverflowMenuHandle>(null);
+  const gesture = useContextMenuGesture({
+    touchHold: false,
+    onOpen: (_row, point) =>
+      menu.current?.open(point, [
+        { key: 'open', label: 'Open automation', onSelect: () => onOpen(job) },
+      ]) ?? false,
+  });
   const runNow = useRunNow(job, {
     onStarted: () => actions.onRunStarted(job),
     onError: (error) => actions.onRunFailed(job, error),
@@ -276,10 +293,12 @@ function AutomationRow({
       id={automationRowId(job)}
       data-testid={`job-row-${job.name}`}
       aria-busy={pending ? true : undefined}
+      {...gesture}
     >
       <div className="automations-row__main">
         <a
           className="automations-row__name"
+          data-item-link=""
           href={`/automations/${encodeURIComponent(job.name)}`}
           onClick={(event) => {
             if (!isPlainLeftClick(event)) return;
@@ -360,6 +379,7 @@ function AutomationRow({
       <div className="automations-row__menu">
         <ActionOverflowMenu
           label={`Actions for ${label}`}
+          handleRef={menu}
           actions={[
             {
               key: 'run',

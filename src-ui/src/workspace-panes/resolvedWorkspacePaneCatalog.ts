@@ -236,6 +236,11 @@ export function resolveWorkspacePaneCatalogPresentation(
     const contributionId = instance?.boundContext?.contribution?.id;
     const layout =
       contributionId === undefined ? undefined : layouts.get(contributionId);
+    // A descriptor without a known origin belongs to no app.
+    const app =
+      descriptor.provenance?.origin === 'plugin'
+        ? descriptor.provenance.pluginId
+        : undefined;
     return {
       descriptor,
       ...(instance ? { instance } : {}),
@@ -248,7 +253,9 @@ export function resolveWorkspacePaneCatalogPresentation(
       // of archive#2640).
       ...(rendererGate && descriptor.renderer.kind === 'plugin-component'
         ? { rendererGate }
-        : {}),
+        : app !== undefined && pluginRegistry.turnOff?.isOff(app)
+          ? { rendererGate: 'app-off' as const, app }
+          : {}),
       // Only where the renderer is not selected AND its selection actually
       // depends on a fact still arriving. A descriptor whose renderer resolved
       // does not become "pending" because some OTHER pane's bundle is slow, and
