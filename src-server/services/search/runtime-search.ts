@@ -85,8 +85,20 @@ export function createRuntimeSearch(input: {
    * where the thread never comes up — which is what used to happen to every
    * cold first search.
    */
-  void tasks.whenReady();
-  void transcripts.whenReady();
+  function warmReaders() {
+    if (closed) return;
+    void tasks.whenReady();
+    void transcripts.whenReady();
+  }
+
+  // Route setup synchronously protects the local-grant directory and file.
+  // On Windows a tsx worker can start esbuild while PowerShell's pipes are
+  // inheritable, keeping spawnSync waiting for EOF after PowerShell exits.
+  // Let that stack unwind first. Bundled readers start without tsx.
+  if (process.platform === 'win32' && import.meta.url.endsWith('.ts'))
+    setImmediate(warmReaders);
+  else warmReaders();
+
   const current = (context: SearchReadContext) => {
     try {
       return (
