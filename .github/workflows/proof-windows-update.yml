@@ -94,6 +94,40 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: node node_modules/vitest/vitest.mjs run packages/cli/src/__tests__/profile.test.ts packages/cli/src/__tests__/profile-lock-owner-birth.test.ts src-server/tools/__tests__/instance-registry-bridge.test.ts --testTimeout=300000 --hookTimeout=300000 --reporter=verbose
+  cancelled:
+    name: Cancelled reads, without and with the repair
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: src-desktop, key: windows-nightly-x64, save-if: false }
+      - run: npm run dependencies:ci
+      - name: Red without, green with, five times each
+        shell: pwsh
+        run: |
+          node scripts/prepare-desktop-rust-resources.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'staging failed' }
+          New-Item -ItemType Directory -Force dist-ui | Out-Null
+          if (-not (Test-Path dist-ui/index.html)) { Set-Content dist-ui/index.html '<!doctype html><title>stub</title>' }
+          $tests = 'cancelled_silent_sse_body_releases_stream_slot', 'native_http_silent_reused_connection_fails_on_epoch_change_without_replay', 'native_browser_preview_discovery_observes_only_bounded_loopback_tcp'
+          $file = 'src-desktop/src/native_http_transport.rs'; $with = Get-Content $file -Raw
+          $without = $with.Replace('#[cfg(windows)]' + "`n    {`n        use std::os::windows::io::AsRawSocket;", '#[cfg(any())]' + "`n    {`n        use std::os::windows::io::AsRawSocket;")
+          if ($without -eq $with) { throw 'the repair was not found' }
+          function Round([string]$name, [string]$text) {
+            [IO.File]::WriteAllText((Resolve-Path $file), $text)
+            cargo test --manifest-path src-desktop/Cargo.toml --lib --no-run 2>&1 | Select-Object -Last 3
+            if ($LASTEXITCODE -ne 0) { throw "$name does not compile" }
+            foreach ($t in $tests) { foreach ($i in 1..5) { $c = [Diagnostics.Stopwatch]::StartNew(); $o = cargo test --manifest-path src-desktop/Cargo.toml --lib -- $t 2>&1; $ok = $LASTEXITCODE -eq 0
+              Write-Host "note: $name | $t | try $i | $(if ($ok) {'green'} else {'red'}) | $([int]$c.Elapsed.TotalSeconds) s"; if (-not $ok -and $i -eq 1) { $o | Select-String 'panicked at' -Context 0,2 | Select-Object -First 2 | Out-String | Write-Host } } } }
+          Round 'without' $without; Round 'with' $with
+          cargo test --manifest-path src-desktop/Cargo.toml --lib native_http -- --test-threads=4 2>&1 | Select-String '^test result|FAILED' | ForEach-Object { Write-Host "note: all native_http with | $_" }; exit 0
   first-start:
     name: First start, ${{ matrix.part }}
     runs-on: windows-latest
