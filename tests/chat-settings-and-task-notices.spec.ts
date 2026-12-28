@@ -483,7 +483,7 @@ async function openWorkingChat(page: Page, several = false) {
   // The working count rides the inbox toggle; the working chats themselves
   // are the first rows of the dock's More menu.
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) chats, 1 chat is working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', {
     name: /^More dock actions/,
@@ -547,7 +547,7 @@ test('working chat selection keeps composer focus when its turn completes', asyn
     },
   });
   await expect(
-    page.getByRole('button', { name: /^(Hide|Show) chats, 1 chat is working/ }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 1 working/ }),
   ).toHaveCount(0);
   await expect(composer).toBeFocused();
 });
@@ -567,9 +567,7 @@ test('working chat selection focuses the selected composer among several chats',
     },
   });
   await expect(
-    page.getByRole('button', {
-      name: /^(Hide|Show) chats, 2 chats are working/,
-    }),
+    page.getByRole('button', { name: /^(Hide|Show) chats, 2 working/ }),
   ).toBeVisible();
   const activity = page.getByRole('button', { name: /^More dock actions/ });
   await activity.focus();

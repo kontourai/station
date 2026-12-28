@@ -1,4 +1,4 @@
-/** "3 chats are working", the one way every bar and button says it. */
+/** A sentence for the panel button's tooltip. The inbox toggle uses a shorter count. */
 export const chatsWorking = (count: number) =>
   `${count} ${count === 1 ? 'chat is' : 'chats are'} working`;
 

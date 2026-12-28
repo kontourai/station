@@ -809,8 +809,8 @@ one — a closed dock leaves it unplaced.
 
 The five decisions of the 2a plan, as taken (each reversible on its own):
 
-- **D1 — collapsed bar: header only.** (Since 2026-12-23 a computer's closed
-  bottom dock is one button in the corner; this describes the phone.) A collapsed region is the bar alone,
+- **D1 — collapsed bar on a phone.** For desktop behavior see
+  [the panel header](#the-panel-header-on-a-desktop). A collapsed region is the bar alone,
   at the unchanged `--chat-dock-header-height` (38/53px, or 45px on a short
   coarse-pointer viewport, which drops the bar's block padding); the strip hides
   with the body (it also shows during a drag from Collapsed, as Chat's
@@ -1023,7 +1023,14 @@ On a desktop with **Chat workspace** on, the two panels are on every page. Where
 the page shows Chat itself (Chats, Usage, a Chat layout) they hold every other
 tab and suspend only `chat` (`usePageOwnsChat`,
 [`chat-placement.ts`](../../src-ui/src/app-shell/chat-placement.ts)). Phones,
-touch tablets and windows with a single panel keep those pages to themselves.
+touch tablets and windows with a single panel show only a pane explicitly
+opened over the chat. Back removes that layer and returns to the same chat.
+
+`RegionShells` registers the kinds of pane its mounted host can show.
+Before opening or replacing a docked pane, `RegionModelContext` checks the
+current hosts, even if a command started on a page that has since closed.
+An unavailable host returns `region-unavailable`. The main route has its own
+outlet.
 
 - **Whose tools they are.** Beside a chat that is the page, tools use that
   chat's Project ([`page-chat.ts`](../../src-ui/src/workspace-panes/page-chat.ts)),
@@ -2506,7 +2513,7 @@ crowded and that nothing said what belonged in it. The rule:
 | In the bar | Where it went instead |
 | --- | --- |
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
-| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows agent activity as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
+| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with one mark when the list is closed. Its accessible name and tooltip give the counts. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
 | Details and one overflow (⋯). The overflow groups working chats, Open chat…, chat commands, panels including **Agents**, Copy actions and origin information. Details also links to **Agents** when this chat has agent work. Open in Coding stays beside Open terminal in the composer menu. | Region Move, Add pane and maximize actions use the same overflow when the host supplies them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
@@ -2516,8 +2523,10 @@ crowded and that nothing said what belonged in it. The rule:
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the Chats toggle turns while chats work and shows an unread
-indicator while the list is closed. A Chat pane at least 640 pixels wide can show the
+With the list closed, the Chats toggle shows one mark. A chat that needs
+you takes priority over work in progress, then unread replies. The working
+count excludes the chat already visible in the reader.
+A Chat pane at least 640 pixels wide can show the
 Chats column beside the conversation. Drag the divider or use its arrow
 keys to resize the column. Double-click the divider to reset it. Station
 remembers the width on this device. If a vertical display crease crosses the
@@ -2535,8 +2544,9 @@ parent. Phones use the dock’s phone header for the child.
 
 Maximize stays visible wherever the region can change size. As the header
 narrows, Changes shortens its label and then moves into More. The bar’s
-empty space resizes the dock, and the placement grab moves the whole region
-and its panes. More uses a menu on desktop and a sheet on phones.
+empty space resizes the dock. On desktop, move a tab from its menu.
+Where the placement grab appears, it moves the whole region and its panes.
+More uses a menu on desktop and a sheet on phones.
 
 The composer’s activity pill shows the turn status, current tool and elapsed
 time above the draft. Stop sits with the status unless an input request is
@@ -2564,8 +2574,10 @@ buttons, so their bars are unchanged.
 
 A collapsed side region takes no screen space. Its pane stays mounted for
 session continuity; the app toolbar's region toggle or the pane's reveal
-command opens it again. The bottom region closes to
-one button in the page's corner on a computer, and to its bar on a phone.
+command opens it again. The bottom panel keeps its bar on a phone.
+On desktop the [tab bar](#the-panel-header-on-a-desktop) stays visible by
+default with Chat workspace on. Hiding the bar or turning off the preview
+leaves a corner button.
 
 Previous and next turn controls sit above and below the transcript's turn
 map. A narrow transcript keeps the two 44px controls without the map; on a
