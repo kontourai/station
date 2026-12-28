@@ -1,0 +1,27 @@
+{
+  "path": "docs/design/multi-station-workspace.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Proposal under #6551 for independent Station connections on one Device. Reviewed the current menu, the active Station dependency of direct chats and the tests for connection replacement.",
+
+  "limits": "Source review only. The proposed workspace, outage recovery and native phone behavior have no execution evidence in this review.",
+
+  "sources": [
+    "src-ui/src/components/header/StationSwitcherMenu.tsx",
+
+    "src-ui/src/connections/StationConnectionsContext.tsx",
+
+    "src-ui/src/connections/resolve-station-connection.ts",
+
+    "src-ui/src/connections/station-connection-registry.ts",
+
+    "src-ui/src/connections/__tests__/station-connection-registry.test.tsx",
+
+    "tests/station-connection-chat.spec.ts"
+  ],
+
+  "checks": []
+}
