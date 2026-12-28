@@ -1696,6 +1696,9 @@ module.exports = () => ({
 
 ### userIdentity
 
+The name Station shows. It waits one second for `getIdentity()` and shows no name
+until it has answered.
+
 ```js
 module.exports = () => ({
   async getIdentity() {

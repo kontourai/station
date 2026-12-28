@@ -39,11 +39,22 @@
 
 .auth-badge--waiting {
   gap: 8px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
   color: var(--text-secondary, #9ca3af);
   cursor: default;
 }
 
+/* An app's name can be long: it gives way, never the button beside it. */
+.auth-badge__waiting {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .auth-badge__again {
+  flex: none;
   padding: 0;
   border: none;
   background: none;

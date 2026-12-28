@@ -1,6 +1,7 @@
 import { userInfo } from 'node:os';
 import type { UserIdentity } from '@kontourai/station-contracts/auth';
 import { Hono } from 'hono';
+import type { IUserIdentityProvider } from '../../providers/provider-interfaces.js';
 import {
   authProviderSource,
   getAuthProvider,
@@ -18,6 +19,7 @@ import { authOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { RouteError } from '../../utils/route-error.js';
 import { errorMessage, param } from '../schemas/schemas.js';
+import { AppQuestion } from './app-question.js';
 import { AppSignInStatus } from './app-sign-in-status.js';
 
 const logger = createLogger({ name: 'auth' });
@@ -31,26 +33,31 @@ export function getCachedUser(): UserIdentity {
   if (!cachedUser) {
     // Synchronous fallback — kick off async resolution
     cachedUser = { alias: userInfo().username };
-    resolveUser().catch((e) =>
-      logger.error('resolveUser failed', { error: e }),
-    );
+    void person.ask(getUserIdentityProvider());
   }
   return cachedUser;
 }
 
-async function resolveUser(): Promise<UserIdentity> {
-  if (cachedUser?.name) return cachedUser; // already enriched
-  const provider = getUserIdentityProvider();
-  cachedUser = await provider.getIdentity();
-  if (provider.enrichIdentity) {
-    provider
-      .enrichIdentity(cachedUser)
+const person = new AppQuestion(
+  async (provider: IUserIdentityProvider): Promise<UserIdentity> => {
+    // Kept whenever it comes, also after nobody waits for it any more.
+    const user = await provider.getIdentity();
+    cachedUser = user;
+    void provider
+      .enrichIdentity?.(user)
       .then((enriched) => {
         cachedUser = enriched;
       })
       .catch(() => {});
-  }
-  return cachedUser;
+    return user;
+  },
+  (error) => logger.error('Reading the person failed', { error }),
+);
+
+/** Null until it is known who it is; the fallback above is never shown for it. */
+async function knownUser(): Promise<UserIdentity | null> {
+  if (cachedUser?.name) return cachedUser; // already enriched
+  return (await person.read(getUserIdentityProvider())) ?? null;
 }
 
 // ── Routes ─────────────────────────────────────────────
@@ -89,8 +96,7 @@ export function createAuthRoutes(
         const id = authProviderSource() ?? 'the app';
         return appName(id) ?? id;
       }),
-      // The one-second limit is only for the App's sign-in, not for this.
-      resolveUser(),
+      knownUser(),
     ]);
     const waiting =
       authStatus.status === 'checking' || authStatus.status === 'no-answer';
