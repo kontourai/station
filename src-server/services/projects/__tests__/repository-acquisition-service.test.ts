@@ -75,6 +75,30 @@ function fixture() {
   };
 }
 
+test('a clone without Git on the computer says so, and works once Git is there', async () => {
+  const f = fixture();
+  const request = { requestId: randomUUID(), sourceUrl: f.source };
+  // Everything but git: Station's own file lock asks `ps`.
+  const bin = makeTempDir('station-no-git-');
+  if (process.platform !== 'win32') symlinkSync('/bin/ps', join(bin, 'ps'));
+  vi.stubEnv('PATH', bin);
+  const failed = await f.service.acquire(request);
+  expect(failed).toMatchObject({
+    phase: 'failed',
+    cause: 'git-missing',
+    error:
+      "Git isn't installed on the Station computer. Install it, then try again.",
+  });
+  // The record is read back as it was written.
+  expect(
+    new RepositoryAcquisitionService(f.home).get(request.requestId),
+  ).toEqual(failed);
+  vi.unstubAllEnvs();
+  const ready = await f.service.acquire(request, true);
+  expect(ready.phase).toBe('ready');
+  expect(ready.cause).toBeUndefined();
+});
+
 test('a real clone pins content and duplicate requests retain it after the source branch moves', async () => {
   const f = fixture();
   const request = {

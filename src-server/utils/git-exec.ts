@@ -154,6 +154,7 @@
  */
 import {
   type ExecFileSyncOptions,
+  execFile,
   execFileSync,
   type SpawnOptions,
   spawn,
@@ -727,6 +728,32 @@ export async function execGitContextCommand(
   } finally {
     await rm(neutral, { recursive: true, force: true });
   }
+}
+
+/** Whether this computer has a git Station can run. */
+export type GitPresence = 'ready' | 'not_installed' | 'error';
+
+/**
+ * Asks the git a call would start (`startedGit`), so on a Mac without Apple's
+ * developer tools this starts nothing, however often it is asked: starting
+ * `/usr/bin/git` there would open Apple's install window every time.
+ */
+export function readGitPresence(signal?: AbortSignal): Promise<GitPresence> {
+  return new Promise((resolve) => {
+    execFile(
+      startedGit(),
+      ['--version'],
+      { windowsHide: true, timeout: 1_500, ...(signal ? { signal } : {}) },
+      (error) =>
+        resolve(
+          !error
+            ? 'ready'
+            : error.code === 'ENOENT'
+              ? 'not_installed'
+              : 'error',
+        ),
+    );
+  });
 }
 
 /** `execFileSync('git', …)`, scrubbed and hardened (see header). */
