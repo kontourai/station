@@ -2930,6 +2930,19 @@ chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
 
+A screen can also come up without one of Station's own files (a script, a style or
+a font) and show no error surface: on 2026-12-27 two screens of 612 had lost
+`HeaderBreadcrumb` and passed with a page name cut to one letter. Lost means that
+the showing document asked for the file and never got it; a request that was
+cancelled while the same file arrived anyway does not count, and in that capture 28
+screens had one. Such a screen is captured once more, within a limit of its own
+(`MAX_LOST_FILE_CAPTURES`, 5 for each shard). If every file comes, it passes with a
+`::warning` and a `LOST FILE <screen>: ...` line in the summary, so that one can see
+how often it happens; `lostFileCaptures` in `capture.json` has the record and
+`gallery/transients/` the first image. If a file is lost again, the screen gets the
+finding `lost-file:<its name without the hash>`. Past the limit the first capture
+stands, and the line says so.
+
 Each screen's page is replaced with an empty one before its `cleanup` runs, so a
 cleanup puts back stored values, routes and server data and never uses the app.
 A click, key press or wait there fails at once and names the screen

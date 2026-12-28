@@ -11,11 +11,13 @@ import {
   captureScreens,
   createRetryBudget,
   failedScreenFields,
+  MAX_LOST_FILE_CAPTURES,
   MAX_SECOND_CAPTURES,
   MAX_SETTLE_WINDOW_MS,
   readSettleWindow,
   requireEveryScreen,
   type ScreenAttemptPorts,
+  withLostFiles,
 } from '../../tests/helpers/gallery-screen-attempt';
 
 // The per-screen order the Gallery capture runs (tests/screenshots.spec.ts is
@@ -408,6 +410,91 @@ describe('the second capture', () => {
     await expect(run([new Error('page crashed')])).rejects.toThrow(
       'page crashed',
     );
+  });
+});
+
+describe("a screen that comes up without one of Station's own files", () => {
+  const file = {
+    path: '/assets/HeaderBreadcrumb-DDGWUae_.js',
+    error: 'net::ERR_ABORTED',
+  };
+  /** Runs one screen whose attempts lose these files. */
+  const run = async (
+    losses: Array<(typeof file)[]>,
+    budget = createRetryBudget(MAX_LOST_FILE_CAPTURES),
+  ) => {
+    const log: string[] = [];
+    let attempts = 0;
+    const result = await captureScreen(
+      'room',
+      async (n) => {
+        attempts++;
+        const { ports } = fakePorts();
+        const evidence = ports.evidence();
+        return attemptScreen({
+          ...ports,
+          evidence: () => ({ ...evidence, lostOwnFiles: losses[n - 1] ?? [] }),
+        });
+      },
+      createRetryBudget(),
+      { keepFirstImage: () => 'transients/room.png', log: (l) => log.push(l) },
+      budget,
+    );
+    const audit = result.final.ok
+      ? withLostFiles<{ findings: { identity: string }[] }>(
+          result.final.audit,
+          result as never,
+        )
+      : null;
+    return {
+      result,
+      attempts,
+      log,
+      findings: audit?.findings.map(({ identity }) => identity),
+    };
+  };
+
+  it('is captured once more, and passes with a note when the file comes', async () => {
+    const { result, attempts, log, findings } = await run([[file], []]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(findings).toEqual([]);
+    expect(result.record).toBeNull();
+    expect(result.lostFiles).toEqual({
+      screen: 'room',
+      files: [file],
+      firstFile: 'transients/room.png',
+      second: 'passed',
+    });
+    expect(log).toEqual([
+      "::warning title=Gallery lost one of Station's files::room came up without HeaderBreadcrumb-<hash>.js (net::ERR_ABORTED); fine on the second capture",
+    ]);
+  });
+
+  it('has a finding with the name when the file is lost again', async () => {
+    const { result, attempts, findings } = await run([[file], [file]]);
+    expect(attempts).toBe(2);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('lost-again');
+    expect(findings).toEqual(['lost-file:/assets/HeaderBreadcrumb-<hash>.js']);
+  });
+
+  it('is captured once when nothing was lost', async () => {
+    const { result, attempts, log } = await run([[]]);
+    expect(attempts).toBe(1);
+    expect(result.lostFiles).toBeUndefined();
+    expect(log).toEqual([]);
+  });
+
+  it('keeps the first capture, with a note, once the limit is used up', async () => {
+    const budget = createRetryBudget(1);
+    await run([[file], []], budget);
+    const { result, attempts, findings, log } = await run([[file]], budget);
+    expect(attempts).toBe(1);
+    expect(result.final.ok).toBe(true);
+    expect(result.lostFiles?.second).toBe('budget-exhausted');
+    expect(findings).toEqual([]);
+    expect(log[0]).toContain('not captured again (1 this run)');
   });
 });
 

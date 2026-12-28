@@ -530,6 +530,35 @@ function transientLines(capture, screens) {
     );
 }
 
+/**
+ * One line per screen that came up without one of Station's own files, from the
+ * capture's `lostFileCaptures`. A file lost once is a note, so that one can see
+ * how often it happens; lost on both captures it is a finding of that screen
+ * (`lost-file:`), which the judge reports by itself.
+ */
+function lostFileLines(capture, screens) {
+  const outcome = {
+    passed: 'fine on the second capture',
+    'lost-again': 'and again on the second capture',
+    failed: 'and the second capture failed',
+    'budget-exhausted': 'not captured again',
+  };
+  const records = Array.isArray(capture.lostFileCaptures)
+    ? capture.lostFileCaptures
+    : [];
+  return records
+    .filter(
+      ({ screen, files }) =>
+        typeof screen === 'string' &&
+        Array.isArray(files) &&
+        (!screens || screens.includes(screen)),
+    )
+    .map(
+      ({ screen, files, second }) =>
+        `LOST FILE ${screen}: ${files.map(({ path, error }) => `${path} (${error})`).join(', ')}; ${outcome[second] ?? 'outcome unknown'}`,
+    );
+}
+
 function runCheck(options) {
   const capture = readCapture(options.gallery);
   const verdict = judge(
@@ -539,6 +568,7 @@ function runCheck(options) {
   );
   const lines = [
     ...transientLines(capture, options.screens),
+    ...lostFileLines(capture, options.screens),
     ...formatVerdict(verdict, {
       partial: Boolean(options.screens) || capture.selection !== null,
     }),
@@ -608,8 +638,10 @@ export function reportFindings(capture, previous, allowlist) {
 }
 
 function runReport(options) {
+  const capture = readCapture(options.gallery);
+  const lost = lostFileLines(capture);
   const report = reportFindings(
-    readCapture(options.gallery),
+    capture,
     options.previous ? readCapture(options.previous) : null,
     readAllowlist(options.allowlist),
   );
@@ -635,6 +667,13 @@ function runReport(options) {
       ...notChecked.map(
         ({ screen, detail }) => `- ${screen}: ${String(detail).split('\n')[0]}`,
       ),
+    );
+  if (lost.length > 0)
+    lines.push(
+      '',
+      `### Station's own files that did not load: ${count(lost.length, 'screen')}`,
+      '',
+      ...lost.map((line) => `- ${line.replace('LOST FILE ', '')}`),
     );
   const allNew = fresh !== null && fresh.length === problems.length;
   if (fresh?.length)

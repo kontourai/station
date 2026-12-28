@@ -8,13 +8,16 @@ import {
   type ControlMovement,
   type ControlNameDiff,
   chunkLoadFailed,
+  describeLostFile,
   diffControlNames,
   type FailedRequestRecord,
   failedScreenReason,
   formatAppErrorIdentity,
   hasAppErrorSurface,
+  type LostOwnFile,
   lostAppFiles,
   measureControlMovement,
+  withoutAssetHash,
 } from './gallery-app-error-state';
 
 /**
@@ -64,6 +67,8 @@ export interface ScreenAttemptPorts<Audit> {
     failedRequests: FailedRequestRecord[];
     omitted: number;
     consoleErrors: string[];
+    /** Station's own files the page never got (`createFailedRequestLog`). */
+    lostOwnFiles?: LostOwnFile[];
   };
 }
 
@@ -74,6 +79,11 @@ export type AttemptOutcome<Audit> =
       atPhoto: ControlBox[];
       controlsAfterPhoto: ControlNameDiff;
       controlMovement: ControlMovement;
+      /**
+       * Station's own files this page never got. The screen came up without
+       * them, so its photo may show less than a person would see.
+       */
+      lostOwnFiles?: LostOwnFile[];
     }
   | {
       ok: false;
@@ -213,7 +223,15 @@ async function attemptOnPage<Audit>(
         }),
       );
     await ports.afterAudit();
-    return { ok: true, audit, atPhoto, controlsAfterPhoto, controlMovement };
+    const { lostOwnFiles = [] } = ports.evidence();
+    return {
+      ok: true,
+      audit,
+      atPhoto,
+      controlsAfterPhoto,
+      controlMovement,
+      ...(lostOwnFiles.length > 0 ? { lostOwnFiles } : {}),
+    };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     let appError =
@@ -323,13 +341,144 @@ export interface SecondCaptureRecord {
     | 'budget-exhausted';
 }
 
+/**
+ * Second captures a run allows for screens that came up without one of
+ * Station's own files. They have a budget of their own, so they never use up
+ * the one that saves a screen from an error surface.
+ */
+export const MAX_LOST_FILE_CAPTURES = 5;
+
+/** A screen that came up although one of Station's own files was lost. */
+export interface LostFileRecord {
+  screen: string;
+  /** What the first capture did not get. */
+  files: LostOwnFile[];
+  /** The first capture's image, kept beside the gallery. */
+  firstFile: string | null;
+  /**
+   * `passed`: every file came the second time; a note, not a finding.
+   * `lost-again`: a finding. `failed`: the second capture failed the screen.
+   * `budget-exhausted`: not captured again; the first capture stands.
+   */
+  second: 'passed' | 'lost-again' | 'failed' | 'budget-exhausted';
+}
+
 export type ScreenResult<Audit> = {
   final: AttemptOutcome<Audit>;
   attempts: 1 | 2;
   /** Every error line for a failed screen, the first being its identity. */
   errorLines: string[];
   record: SecondCaptureRecord | null;
+  lostFiles?: LostFileRecord;
 };
+
+/**
+ * The audit with a finding for each of Station's own files that was lost on
+ * both captures, which `scripts/gallery-ui-findings.mjs` judges like any other.
+ * An audit that could not run is left alone: it fails the screen already.
+ */
+export function withLostFiles<Audit extends object>(
+  audit: Audit,
+  result: Pick<ScreenResult<Audit>, 'final' | 'lostFiles'>,
+): Audit {
+  const { final, lostFiles } = result;
+  if (
+    lostFiles?.second !== 'lost-again' ||
+    !final.ok ||
+    !('findings' in audit) ||
+    !Array.isArray(audit.findings)
+  )
+    return audit;
+  return {
+    ...audit,
+    findings: [
+      ...audit.findings,
+      ...(final.lostOwnFiles ?? []).map((file) => ({
+        identity: `lost-file:${withoutAssetHash(file.path)}`,
+        detail: `one of Station's own files did not load, on both captures (${file.error})`,
+      })),
+    ],
+  };
+}
+
+/** A second capture that fails this one screen instead of throwing. */
+async function secondAttempt<Audit>(
+  attempt: (n: 2) => Promise<AttemptOutcome<Audit>>,
+): Promise<{ second: AttemptOutcome<Audit>; threw: boolean }> {
+  try {
+    return { second: await attempt(2), threw: false };
+  } catch (error) {
+    return {
+      threw: true,
+      second: {
+        ok: false,
+        message: `second capture threw: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
+        appError: null,
+        photoTaken: false,
+      },
+    };
+  }
+}
+
+const errorLinesOf = (outcome: AttemptOutcome<unknown>) => {
+  if (outcome.ok) return [];
+  const { message, cleanupError } = outcome;
+  return cleanupError === undefined || cleanupError === message
+    ? [message]
+    : [message, cleanupError];
+};
+
+/** The first capture came up without one of Station's own files. */
+async function captureAfterLoss<Audit>(
+  screen: string,
+  first: AttemptOutcome<Audit>,
+  files: LostOwnFile[],
+  attempt: (n: 1 | 2) => Promise<AttemptOutcome<Audit>>,
+  budget: RetryBudget,
+  hooks: { keepFirstImage(): string | null; log(line: string): void },
+): Promise<ScreenResult<Audit>> {
+  const names = files.map(describeLostFile).join(', ');
+  const note = (text: string) =>
+    hooks.log(
+      `::warning title=Gallery lost one of Station's files::${screen} came up without ${names}; ${text}`,
+    );
+  if (!budget.take()) {
+    note(`not captured again (${budget.max} this run)`);
+    return {
+      final: first,
+      attempts: 1,
+      errorLines: [],
+      record: null,
+      lostFiles: {
+        screen,
+        files,
+        firstFile: null,
+        second: 'budget-exhausted',
+      },
+    };
+  }
+  const firstFile = hooks.keepFirstImage();
+  const { second } = await secondAttempt(attempt);
+  const outcome = !second.ok
+    ? 'failed'
+    : second.lostOwnFiles
+      ? 'lost-again'
+      : 'passed';
+  note(
+    {
+      passed: 'fine on the second capture',
+      'lost-again': 'and again on the second capture, which is a finding',
+      failed: 'and the second capture failed',
+    }[outcome],
+  );
+  return {
+    final: second,
+    attempts: 2,
+    errorLines: errorLinesOf(second),
+    record: null,
+    lostFiles: { screen, files, firstFile, second: outcome },
+  };
+}
 
 /**
  * A screen's capture: the first attempt, and a second only when
@@ -346,20 +495,23 @@ export async function captureScreen<Audit>(
     keepFirstImage(): string | null;
     log(line: string): void;
   },
+  lostFileBudget: RetryBudget = createRetryBudget(MAX_LOST_FILE_CAPTURES),
 ): Promise<ScreenResult<Audit>> {
   const first = await attempt(1);
-  const linesOf = (outcome: AttemptOutcome<Audit>) => {
-    if (outcome.ok) return [];
-    const { message, cleanupError } = outcome;
-    return cleanupError === undefined || cleanupError === message
-      ? [message]
-      : [message, cleanupError];
-  };
+  if (first.ok && first.lostOwnFiles)
+    return captureAfterLoss(
+      screen,
+      first,
+      first.lostOwnFiles,
+      attempt,
+      lostFileBudget,
+      hooks,
+    );
   if (secondCaptureRefusal(first, screen) !== null || first.ok)
     return {
       final: first,
       attempts: 1,
-      errorLines: linesOf(first),
+      errorLines: errorLinesOf(first),
       record: null,
     };
   const appError = first.appError as AppErrorObservation;
@@ -372,7 +524,7 @@ export async function captureScreen<Audit>(
     return {
       final: first,
       attempts: 1,
-      errorLines: linesOf(first),
+      errorLines: errorLinesOf(first),
       record: {
         screen,
         identity,
@@ -383,19 +535,7 @@ export async function captureScreen<Audit>(
     };
   }
   const firstFile = hooks.keepFirstImage();
-  let second: AttemptOutcome<Audit>;
-  let threw = false;
-  try {
-    second = await attempt(2);
-  } catch (error) {
-    threw = true;
-    second = {
-      ok: false,
-      message: `second capture threw: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`,
-      appError: null,
-      photoTaken: false,
-    };
-  }
+  const { second, threw } = await secondAttempt(attempt);
   const record: SecondCaptureRecord = {
     screen,
     identity,
@@ -417,7 +557,9 @@ export async function captureScreen<Audit>(
     final: second,
     attempts: 2,
     // A second attempt that threw keeps the first attempt's identity first.
-    errorLines: threw ? [identity, ...linesOf(second)] : linesOf(second),
+    errorLines: threw
+      ? [identity, ...errorLinesOf(second)]
+      : errorLinesOf(second),
     record,
   };
 }
@@ -585,6 +727,7 @@ export async function captureScreens<P, S extends CapturedScreen<P>, Audit>(
   },
 ): Promise<void> {
   const budget = createRetryBudget();
+  const lostFileBudget = createRetryBudget(MAX_LOST_FILE_CAPTURES);
   for (const screen of screens) {
     options.screenStarted(screen);
     try {
@@ -608,6 +751,7 @@ export async function captureScreens<P, S extends CapturedScreen<P>, Audit>(
           keepFirstImage: () => options.keepFirstImage(screen),
           log: options.log,
         },
+        lostFileBudget,
       );
       options.screenCaptured(screen, result);
     } finally {

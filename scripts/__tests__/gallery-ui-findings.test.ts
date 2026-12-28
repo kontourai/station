@@ -225,6 +225,36 @@ describe('gallery-ui-findings check', () => {
     expect(run.out).toContain('OK: 1 screen(s)');
   });
 
+  it('notes a file that was lost once, and fails on one lost twice', () => {
+    const root = scratch();
+    const identity = 'lost-file:/assets/HeaderBreadcrumb-<hash>.js';
+    const dir = gallery(root, [
+      screen('home', audit()),
+      screen('room', audit(identity)),
+    ]);
+    const path = join(dir, 'capture.json');
+    const capture = JSON.parse(readFileSync(path, 'utf8'));
+    const files = [
+      {
+        path: '/assets/HeaderBreadcrumb-abcdefgh.js',
+        error: 'net::ERR_ABORTED',
+      },
+    ];
+    capture.lostFileCaptures = [
+      { screen: 'home', files, second: 'passed' },
+      { screen: 'room', files, second: 'lost-again' },
+    ];
+    writeFileSync(path, JSON.stringify(capture));
+    const list = allowlist(root, {});
+    const run = judge(['check', `--gallery=${dir}`, `--allowlist=${list}`]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      'LOST FILE home: /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); fine on the second capture',
+    );
+    expect(run.out).toContain(`FAIL room: ${identity}`);
+    expect(run.out).not.toContain('FAIL home');
+  });
+
   it('passes when a listed finding is gone, and says it can be removed', () => {
     const root = scratch();
     const dir = gallery(root, [screen('home', audit())]);
