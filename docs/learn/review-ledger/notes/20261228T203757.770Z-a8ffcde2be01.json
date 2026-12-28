@@ -1,0 +1,7 @@
+{
+  "revision": "bcaf2787dd5046fe1bd7269c917f52df2c21e0ab",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The plan only links the coverage matrix as the place that routes to its specs. The matrix gained one Home case, without Station Assistant; the plan's pointer is unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

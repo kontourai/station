@@ -428,3 +428,155 @@ test.for(['chromium', 'webkit'] as const)(
     }
   },
 );
+
+/**
+ * A chat reopened at the message somebody was reading, near its end, while the
+ * messages below that one still change size. `window.short` draws them as
+ * small as their placeholders, which leaves the list too short for the place
+ * (`'all'`: so short that it fits the screen and has nothing to scroll).
+ */
+const REOPEN_FIXTURE = `
+  import React, {useRef, useState} from 'react';
+  import {createRoot} from 'react-dom/client';
+  import {TranscriptVirtualizer} from './src-ui/src/components/chat/TranscriptVirtualizer';
+  const READ = {key: 'row-70', offset: -40};
+  window.loops = [];
+  addEventListener('error', (event) => window.loops.push(event.message));
+  const rows = Array.from({length: 80}, (_, i) => ({id: 'row-' + i, index: i, kind: i % 2 ? 'message:assistant' : 'message:user'}));
+  window.state = () => {
+    const el = document.querySelector('#scroll'), row = el.querySelector('[data-transcript-row="row-70"]');
+    const below = (node) => node.getBoundingClientRect().top - el.getBoundingClientRect().top;
+    const first = [...el.querySelectorAll('[data-transcript-row]')].find((node) => below(node) >= 0);
+    return {
+      offset: row ? below(row) : null,
+      first: first ? {row: first.dataset.transcriptRow, offset: below(first)} : null,
+      top: el.scrollTop,
+      end: el.scrollHeight - el.clientHeight,
+    };
+  };
+  function App() {
+    const ref = useRef(null), byHand = useRef(false);
+    const [version, setVersion] = useState(0);
+    const [read, setRead] = useState(READ);
+    const [short, setShort] = useState(false);
+    const [ready, setReady] = useState(false);
+    React.useLayoutEffect(() => setReady(true), []);
+    window.short = setShort;
+    const height = (row) => (short === 'all' ? 8 : short && row.index > 70 ? 20 : row.kind === 'message:user' ? 77 : 363);
+    return <div>
+      <div id="scroll" ref={ref} style={{height: 685, overflow: 'auto', overflowAnchor: 'none'}}
+        // The chat forgets the place once somebody has scrolled by hand.
+        onWheel={() => { byHand.current = true; }}
+        onScroll={() => {
+          if (!byHand.current) return;
+          setRead(undefined);
+          setVersion((value) => value + 1);
+        }}>
+        {ready && <TranscriptVirtualizer rows={rows} scrollElement={ref} anchorVersion={version}
+          restoreAnchor={read} restoreAnchorVersion={0}
+          renderRow={(row) => <article style={{height: height(row)}}>{row.id}</article>}/>}
+      </div>
+    </div>;
+  }
+  createRoot(document.getElementById('root')).render(<App/>);
+`;
+
+interface Place {
+  /** Where the message somebody was reading stands. */
+  offset: number | null;
+  /** The first whole message in view. */
+  first: { row: string; offset: number } | null;
+  top: number;
+  end: number;
+}
+
+const reopenAt = async (
+  engine: 'chromium' | 'webkit',
+  context: { skip: (note: string) => void },
+) => {
+  if (engine === 'webkit' && !existsSync(webkit.executablePath()))
+    context.skip('Playwright WebKit is not installed');
+  const fixture = await scrollBrowserFixture(
+    REOPEN_FIXTURE,
+    [],
+    {},
+    undefined,
+    {
+      browserType: engine === 'webkit' ? webkit : chromium,
+    },
+  );
+  const { page } = fixture;
+  const place = () => page.evaluate('window.state()') as Promise<Place>;
+  await page.locator('[data-transcript-row="row-70"]').waitFor();
+  await page.evaluate(frames(30));
+  const read = await place();
+  expect(read.offset).toBeCloseTo(-40, 0);
+  return { ...fixture, place, read };
+};
+
+/** The list is now too short for the place, and the browser sits at its end. */
+const expectAtTheEnd = (now: Place, read: Place) => {
+  expect(now.end, 'the shorter list ends above the place').toBeLessThan(
+    read.top - 100,
+  );
+  expect(now.top).toBeCloseTo(now.end, 0);
+};
+
+test.for([
+  ['chromium', 'in view'],
+  ['chromium', 'fitting the screen'],
+  ['webkit', 'in view'],
+  ['webkit', 'fitting the screen'],
+] as const)(
+  'a list that was too short for a while brings the reader back to their message (%s, %s)',
+  async ([engine, where], context) => {
+    const { browser, page, errors, place, read } = await reopenAt(
+      engine,
+      context,
+    );
+    try {
+      const short = where === 'fitting the screen' ? "'all'" : 'true';
+      await page.evaluate(`window.short(${short}); ${frames(6)}`);
+      expectAtTheEnd(await place(), read);
+      if (where === 'fitting the screen')
+        expect((await place()).end, 'nothing to scroll').toBe(0);
+      await page.evaluate(`window.short(false); ${frames(30)}`);
+      expect((await place()).offset).toBeCloseTo(-40, 0);
+      expect(await page.evaluate('window.loops')).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
+
+test.for(['chromium', 'webkit'] as const)(
+  'somebody who scrolls by hand while the list is too short stays where they went (%s)',
+  async (engine, context) => {
+    const { browser, page, errors, place, read } = await reopenAt(
+      engine,
+      context,
+    );
+    try {
+      await page.evaluate(`window.short(true); ${frames(6)}`);
+      expectAtTheEnd(await place(), read);
+      await page.mouse.move(200, 300);
+      await page.mouse.wheel(0, -900);
+      // Messages above get their real height as they come into view, so the
+      // scroll position may change; what stands in front of the reader may not.
+      await expect
+        .poll(async () => Number((await place()).first?.row.slice(4)))
+        .toBeLessThan(68);
+      await page.evaluate(frames(20));
+      const gone = await place();
+      await page.evaluate(`window.short(false); ${frames(30)}`);
+      const after = await place();
+      expect(after.first?.row).toBe(gone.first?.row);
+      expect(after.first?.offset).toBeCloseTo(gone.first!.offset, 0);
+      expect(await page.evaluate('window.loops')).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

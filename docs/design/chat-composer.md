@@ -319,8 +319,9 @@ Where a list offers two routes of one connection to one model, each also shows
 its route (**GLM 5.3 · zai**); two that differ in more than the route show their
 whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
-widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
-fits whole. Where less than that is left, the control is its marks
+widths in the current font (about the width of "GLM-5.4"); a shorter name shows
+wherever it fits whole. In a narrow slot the control's own two gaps shrink first,
+with a mouse as with a finger. Where less than that is left, the control is its marks
 and caret alone, as the reply composer's is on a phone; the Agent and engine
 marks, the Full access warning and the changed dot stay in every step. A new
 chat leads with its Agent's name. A custom Agent keeps its initials and colour
