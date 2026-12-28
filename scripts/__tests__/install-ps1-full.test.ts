@@ -19,6 +19,7 @@ import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   buildWindowsArchive,
@@ -97,16 +98,10 @@ function fixture(channel: Fixture['channel'] = 'nightly'): Fixture {
 
 /** Two loopback ports nothing listens on (the nightly port probe needs that). */
 async function freePorts(): Promise<[number, number]> {
-  const ports: number[] = [];
-  for (let index = 0; index < 2; index += 1) {
-    const server = createServer();
-    await new Promise<void>((ready) =>
-      server.listen(0, '127.0.0.1', () => ready()),
-    );
-    ports.push((server.address() as { port: number }).port);
-    await new Promise((done) => server.close(done));
-  }
-  return [ports[0], ports[1]];
+  const first = await freeTestPort();
+  let second = await freeTestPort();
+  while (second === first) second = await freeTestPort();
+  return [first, second];
 }
 
 function core(

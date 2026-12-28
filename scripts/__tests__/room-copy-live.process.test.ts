@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { expect, onTestFinished, test } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -13,17 +12,6 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const script = resolve(root, 'scripts/room-copy-live.mts');
-
-async function freePort() {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const address = server.address();
-  server.close();
-  await once(server, 'close');
-  if (!address || typeof address === 'string' || address.port < 10000)
-    throw new Error('no high loopback port available');
-  return address.port;
-}
 
 // Each role is an independent Node process, exactly as on two hosts.
 function launch(role: string, env: Record<string, string>) {
@@ -80,7 +68,7 @@ const key = () => randomBytes(32).toString('hex');
 
 test('two processes set up, copy through an outage, move and reopen a room over loopback HTTP', async () => {
   const env = {
-    STATION_ROOM_LIVE_PORT: String(await freePort()),
+    STATION_ROOM_LIVE_PORT: String(await freeTestPort()),
     STATION_ROOM_LIVE_KEY: key(),
     STATION_ROOM_LIVE_LIFETIME_MS: '90000',
   };
@@ -119,7 +107,7 @@ test('two processes set up, copy through an outage, move and reopen a room over 
 
 test('a target whose source never finishes exits nonzero at its lifetime', async () => {
   const { status, text } = await launch('target', {
-    STATION_ROOM_LIVE_PORT: String(await freePort()),
+    STATION_ROOM_LIVE_PORT: String(await freeTestPort()),
     STATION_ROOM_LIVE_KEY: key(),
     STATION_ROOM_LIVE_LIFETIME_MS: '1000',
   }).result(30_000);
