@@ -16,6 +16,7 @@ import {
   utils,
 } from 'ssh2';
 import { WebSocketServer } from 'ws';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   OpenSshCommandResult,
@@ -130,13 +131,6 @@ async function listen(server: NetServer): Promise<number> {
 
 async function closeServer(server: NetServer): Promise<void> {
   await new Promise<void>((resolve) => server.close(() => resolve()));
-}
-
-async function reserveLoopbackPort(): Promise<number> {
-  const server = createHttpServer();
-  const port = await listen(server);
-  await closeServer(server);
-  return port;
 }
 
 function fixtureJsonResponse(
@@ -485,7 +479,7 @@ function createAdapter(input: {
         shell: false,
         windowsHide: true,
       }),
-    reservePort: async () => ports.shift() ?? reserveLoopbackPort(),
+    reservePort: async () => ports.shift() ?? freeTestPort(),
     probeWorker: async (request): Promise<OpenSshWorkerProbeResult> => {
       const result = await probe(request);
       return input.workerNodeVersion

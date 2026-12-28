@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import http from 'node:http';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,6 +23,7 @@ import * as esbuild from 'esbuild';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
 import { STATION_SERVER_EXTERNALS } from '../../../../scripts/lib/server-build-config.mjs';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import {
   type ControlConnection,
   connectControl,
@@ -119,17 +119,6 @@ afterAll(() => {
   rmSync(buildDir, { recursive: true, force: true });
 });
 
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const address = server.address();
-  await new Promise<void>((done) => server.close(() => done()));
-  if (typeof address !== 'object' || !address) throw new Error('no port');
-  // Never the user's own Station ports.
-  if ([3000, 3141, 3142, 3143, 3144].includes(address.port)) return freePort();
-  return address.port;
-}
-
 function call<T>(port: number, path: string, body?: string): Promise<T> {
   return new Promise((done, fail) => {
     const request = http.request(
@@ -206,7 +195,7 @@ describe('a supervised terminal', () => {
       const workspace = join(root, 'workspace');
       mkdirSync(home);
       mkdirSync(workspace);
-      const port = await freePort();
+      const port = await freeTestPort();
       const supervisor = spawn(
         process.execPath,
         [SUPERVISOR, '--entry', CORE, '--home', home, '--instance', INSTANCE],

@@ -5,8 +5,6 @@
  * view shows. The OIDC endpoints are a local stub; nothing is installed.
  */
 import { rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import {
@@ -17,6 +15,7 @@ import {
 import { managedRuntimeCommand } from '@kontourai/station-contracts/managed-engine-install';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { BUILTIN_ACP_ENGINES } from '../../../providers/llm/builtin-acp-engines.js';
 import {
@@ -123,13 +122,7 @@ async function fixture() {
 
   const home = join(root, 'home');
   // A free local port stands in for Kiro's allowlisted callback ports.
-  const callbackPort = await new Promise<number>((resolve) => {
-    const probe = createServer();
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as AddressInfo;
-      probe.close(() => resolve(port));
-    });
-  });
+  const callbackPort = await freeTestPort();
   const hostAuth = new EngineHostAuthService({
     homeDir: home,
     policy: () => 'allowed',
