@@ -40,14 +40,16 @@ export function getCachedUser(): UserIdentity {
 
 const person = new AppQuestion(
   async (provider: IUserIdentityProvider): Promise<UserIdentity> => {
-    // Kept whenever it comes, also after nobody waits for it any more.
+    // Kept whenever it comes, also after nobody waits for it any more, but not
+    // from an App that was removed or replaced while it was asked.
+    const keep = (answer: UserIdentity) => {
+      if (getUserIdentityProvider() === provider) cachedUser = answer;
+    };
     const user = await provider.getIdentity();
-    cachedUser = user;
+    keep(user);
     void provider
       .enrichIdentity?.(user)
-      .then((enriched) => {
-        cachedUser = enriched;
-      })
+      .then(keep)
       .catch(() => {});
     return user;
   },

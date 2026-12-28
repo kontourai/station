@@ -290,9 +290,9 @@ class InventorySiblingAbort extends Error {
 
 /**
  * How long one read waits for every readiness check together. A check that has
- * not answered by then costs its own row, never the read. Just above the
- * engines' own ten-second program checks, so those still decide themselves and
- * only a check with no limit of its own is cut off here.
+ * not answered by then costs its own row, never the read. An engine's program
+ * may take longer (30 seconds); the row then says it was not verified, not
+ * that something is wrong.
  */
 const CONNECTION_CHECK_TIMEOUT_MS = 12_000;
 

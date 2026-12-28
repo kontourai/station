@@ -59,6 +59,15 @@ describe('one run for everyone who asks', () => {
     expect(runs).toHaveLength(2);
   });
 
+  test('silence is shared too: nobody waits for the same program twice', async () => {
+    const { runs, ask } = program();
+    const together = [ask(), ask()];
+    const silent = { stdout: '', stderr: '', code: 1, timedOut: true as const };
+    runs[0]!.finish(silent);
+    expect(await Promise.all(together)).toEqual([silent, silent]);
+    expect(runs).toHaveLength(1);
+  });
+
   test('another command, or the same one for another account, is its own run', () => {
     const { runs, ask } = program();
     void ask(['--version']);

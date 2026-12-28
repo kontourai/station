@@ -63,6 +63,7 @@ import {
   type ConfinementNetworkPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import { ENGINE_NO_ANSWER_CODE } from '@kontourai/station-contracts/execution-target';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
   type HtmlReplyReference,
@@ -401,6 +402,10 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
+import {
+  EngineCannotStartError,
+  notAnsweredYet,
+} from '../execution-target/engine-cannot-start.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -940,6 +945,9 @@ export function classifyTurnDispatchOrigin(
   const actor = clientOrigin?.actor.kind;
   return actor === 'operator' || actor === 'device' ? 'interactive' : 'unknown';
 }
+
+/** Below the 30 seconds after which the web app's proxy gives a request up. */
+const START_CHECK_LIMIT_MS = 25_000;
 
 function chatStartGateReason(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown';
@@ -17878,8 +17886,9 @@ export class OrchestrationService {
     threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
+    const limit = AbortSignal.timeout(START_CHECK_LIMIT_MS);
     try {
-      return await adapter.getPrerequisites({
+      const read = adapter.getPrerequisites({
         connectionId,
         // #5869: only an adapter that can answer from a saved model
         // provider is told which Session is starting; every other adapter
@@ -17888,7 +17897,19 @@ export class OrchestrationService {
           ? { threadId }
           : {}),
       });
+      return await raceWithSignal(read, limit);
     } catch (error) {
+      if (limit.aborted)
+        return [
+          {
+            id: 'engine-check',
+            name: adapter.metadata.displayName,
+            description: 'It did not answer in time.',
+            status: 'error',
+            reason: 'timed_out',
+            category: 'required',
+          },
+        ];
       this.options.logger.warn('Failed to read adapter prerequisites', {
         provider: adapter.provider,
         error: errorMessage(error),
@@ -17918,6 +17939,18 @@ export class OrchestrationService {
       prerequisites,
     });
     const missing = requiredMissingPrerequisites(prerequisites);
+    // Silent for its whole time is not the same as missing or broken.
+    const silent = missing.find(({ reason }) => reason === 'timed_out');
+    if (silent)
+      throw new EngineCannotStartError(
+        ENGINE_NO_ANSWER_CODE,
+        // One adapter serves every added command; its row names the program.
+        notAnsweredYet(
+          isAcpFamilyEngine(adapter.provider)
+            ? silent.name
+            : adapter.metadata.displayName,
+        ),
+      );
 
     if (missing.length === 0) {
       if (readiness.state === 'configured') {

@@ -726,10 +726,13 @@ bounded cleanup wait; arbitrary asynchronous work is not forcibly stopped. The
 ordinary engine inventory routes supply a five-second deadline and propagate client
 cancellation through the model and engine reads. A deadline refuses the incomplete
 inventory without publishing fresh rows. `ConnectionService` therefore gives every read
-a `checkSignal`: 3.5 seconds on those routes and on `/api/connections/models`, so a
+a `checkSignal`: 3.5 seconds on the routes that wait, so a
 server that accepts connections and never answers costs its own row and can still be
-turned off, and 12 seconds elsewhere, just above the engines' own ten-second program
-checks. Engines and model connections are checked at the same time under it. A provider
+turned off, and 12 seconds elsewhere. An engine's program may take 30 seconds and
+goes on while any read still waits for it. One that stays silent is no answer, not a
+failure. The two lists a page opens with, `/api/connections/agents` and
+`/api/connections/models`, wait for nobody: they say what is known and which rows are
+still being checked. Engines and model connections are checked at the same time under it. A provider
 that is turned off is not checked, so turning off a silent one does not wait for it. An abandoned adapter operation remains owned
 until actual settlement. Later reads report that operation as unavailable. Healthy
 overlapping reads retain separate results. A sibling that fails within budget keeps its own unavailable catalog

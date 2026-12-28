@@ -61,6 +61,10 @@ import {
 } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
 import { approvalKnobSupported } from '../orchestration/approval-posture.js';
+import {
+  EngineCannotStartError,
+  notAnsweredYet,
+} from './engine-cannot-start.js';
 
 export const CATALOG_REFRESHING_REASON =
   'Agent catalog is refreshing after a configuration change; retrying automatically.';
@@ -248,16 +252,6 @@ export interface ResolvedExecutionTarget {
   receipt: ExecutionResolutionReceipt;
 }
 
-/** The Agent's engine can't take this now; the message says why. */
-export class EngineCannotStartError extends Error {
-  constructor(
-    readonly code: typeof ENGINE_NO_ANSWER_CODE | typeof ENGINE_NOT_READY_CODE,
-    reason: string,
-  ) {
-    super(`${reason} Nothing was sent.`);
-  }
-}
-
 export function assertConnectionReady(connection: ConnectionConfig): void {
   if (connection.kind !== 'agent') {
     throw new Error(
@@ -278,7 +272,7 @@ export function assertConnectionReady(connection: ConnectionConfig): void {
   )
     throw new EngineCannotStartError(
       ENGINE_NO_ANSWER_CODE,
-      `${engine} has not answered yet. Station goes on asking, so try again in a moment.`,
+      notAnsweredYet(engine),
     );
   // #355: name the failed predicate and its remedy. The status is the same
   // ConnectionConfig.status `station connections list` shows, read now.

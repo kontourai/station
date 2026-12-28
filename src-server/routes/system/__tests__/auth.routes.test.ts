@@ -19,10 +19,11 @@ const app = vi.hoisted(() => ({
 const identity = vi.hoisted(() => ({
   getIdentity: async () => ({ alias: 'testuser', name: 'Test User' }),
 }));
+const current = vi.hoisted(() => ({ identity: undefined as unknown }));
 vi.mock('../../../providers/registries/registry.js', () => ({
   authProviderSource: () => 'acme-login',
   getAuthProvider: () => app,
-  getUserIdentityProvider: () => identity,
+  getUserIdentityProvider: () => current.identity ?? identity,
   getUserDirectoryProvider: () => ({
     searchPeople: async (q: string) => [{ alias: q, name: q }],
     lookupPerson: async (alias: string) => ({ alias, name: alias }),
@@ -104,6 +105,23 @@ describe('Auth Routes', () => {
         throw new Error('down');
       };
       expect(await (await status())()).toEqual({ ...signIn, user: null });
+    });
+
+    test('an App replaced while it was asked does not name anybody later', async () => {
+      let known!: (user: { alias: string; name: string }) => void;
+      identity.getIdentity = () => new Promise((resolve) => (known = resolve));
+      const read = await status();
+      expect((await read()).user).toBeNull();
+      current.identity = {
+        getIdentity: async () => ({ alias: 'next', name: 'Next' }),
+      };
+      try {
+        known({ alias: 'removed', name: 'Removed' });
+        await new Promise((later) => setTimeout(later, 0));
+        expect((await read()).user).toMatchObject({ name: 'Next' });
+      } finally {
+        current.identity = undefined;
+      }
     });
 
     test('once it is known, the next read has the name', async () => {

@@ -858,11 +858,11 @@ export function authProviderSource(): string | undefined {
 
 // ── User Identity ──────────────────────────────────────
 
+/** One for good, so that a caller can tell whether it is still the same. */
+const ownUserIdentity = new DefaultUserIdentityProvider();
+
 export function getUserIdentityProvider(): IUserIdentityProvider {
-  return (
-    getProvider<IUserIdentityProvider>('userIdentity') ??
-    new DefaultUserIdentityProvider()
-  );
+  return getProvider<IUserIdentityProvider>('userIdentity') ?? ownUserIdentity;
 }
 
 // ── User Directory ─────────────────────────────────────

@@ -136,7 +136,8 @@ export async function shareCliProbe(
   const joined = current(key);
   if (joined) {
     const result = await wait(key, joined, signal);
-    if (result?.code === 0) return result;
+    // It was silent for everybody; asking at once again only waits twice.
+    if (result?.code === 0 || result?.timedOut) return result;
   }
   return wait(
     key,

@@ -64,6 +64,8 @@ export function useAccountIdentity() {
     name,
     /** The App that shows the sign-in has not said yet who this is. */
     waiting: appSignInWait({ status, provider }),
+    /** An App shows the sign-in here, not Station itself. */
+    fromApp: Boolean(provider) && provider !== 'none',
     avatar: preferences.picture ? (
       <img
         alt=""

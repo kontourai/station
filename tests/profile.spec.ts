@@ -182,8 +182,27 @@ test.describe('Profile retained usage', () => {
     ).toBeVisible();
   });
 
-  for (const width of [1440, 390])
-    test(`an App that answers late for the sign-in holds nothing up and moves nothing at ${width}px`, async ({
+  const pages = {
+    'the Profile page': {
+      card: '.profile-card',
+      name: '.profile-hero-title',
+      below: ['.profile-hero-subtitle', '.usage-stats-panel'],
+      settings: {},
+    },
+    'the new account page': {
+      card: '.account-identity',
+      name: '.account-person__shown h2',
+      below: ['.account-sign-in', '.account-links'],
+      settings: {
+        developerToolsEnabled: true,
+        experimentalAccountEnabled: true,
+      },
+    },
+  };
+  for (const [title, at, width] of Object.entries(pages).flatMap(
+    ([title, at]) => [1440, 390].map((width) => [title, at, width] as const),
+  ))
+    test(`an App that answers late for the sign-in holds nothing up and moves nothing on ${title} at ${width}px`, async ({
       page,
     }) => {
       const wait = (status: 'checking' | 'no-answer') => ({
@@ -210,6 +229,12 @@ test.describe('Profile retained usage', () => {
         (route) => route.fulfill({ json: answer }),
       );
       await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((values) => {
+        localStorage.setItem(
+          'station-device-settings-v1',
+          JSON.stringify({ version: 2, values }),
+        );
+      }, at.settings);
 
       // Nothing else waits for it: a person can write what they came for.
       await page.goto('/');
@@ -220,10 +245,10 @@ test.describe('Profile retained usage', () => {
       await expect(box).toHaveValue('Written while the App is silent');
 
       await page.goto('/profile');
-      const name = page.locator('.profile-hero-title');
-      const card = page.locator('.profile-card').first();
+      const name = page.locator(at.name);
+      const card = page.locator(at.card).first();
       await expect(name).toHaveText('Checking your sign-in…');
-      await expect(page.locator('.usage-stats-panel')).toBeVisible();
+      await expect(page.locator(at.below.at(-1)!).first()).toBeVisible();
       const seen = await name.evaluateHandle((node) => {
         const words = [node.textContent];
         new MutationObserver(() => {
@@ -237,17 +262,15 @@ test.describe('Profile retained usage', () => {
       });
 
       const places = () =>
-        page.evaluate(() =>
-          [
-            '.profile-hero-title',
-            '.profile-hero-subtitle',
-            '.usage-stats-panel',
-          ].map((place) => {
-            const { y } = document
-              .querySelector(place)!
-              .getBoundingClientRect();
-            return [place, Math.round(y)];
-          }),
+        page.evaluate(
+          (all) =>
+            all.map((place) => {
+              const { y } = document
+                .querySelector(place)!
+                .getBoundingClientRect();
+              return [place, Math.round(y)];
+            }),
+          [at.name, ...at.below],
         );
       const before = await places();
 

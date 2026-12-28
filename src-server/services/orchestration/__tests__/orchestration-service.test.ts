@@ -28906,6 +28906,32 @@ describe('OrchestrationService', () => {
     );
   });
 
+  test('an engine that stayed silent is not called missing or broken when it starts', async () => {
+    const silent = new FakeAdapter('claude', [
+      {
+        name: 'Claude CLI',
+        status: 'error',
+        reason: 'timed_out',
+        description: 'Claude CLI did not answer in time.',
+        id: 'claude-cli',
+        category: 'required',
+      },
+    ]);
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, silent]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = service.dispatch({
+      type: 'startSession',
+      input: { threadId: 'silent-thread', provider: 'claude' },
+    });
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    await expect(refused).rejects.toThrow(/has not answered yet/);
+    expect(silent.startSession).not.toHaveBeenCalled();
+  });
+
   test('rejects startSession when required prerequisites are missing', async () => {
     const blockedClaude = new FakeAdapter('claude', [
       {

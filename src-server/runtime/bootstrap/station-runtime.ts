@@ -1014,7 +1014,7 @@ export class StationRuntime {
    * deliberately does not forward a caller's signal into its shared
    * `--version` probe (one caller abandoning readiness must not abort an
    * observation another is awaiting — see `versionProbe`'s comment), so a
-   * probe already spawned still runs to `runCliCommand`'s own 10s ceiling.
+   * probe already spawned still runs to its own 30s ceiling.
    * Nor does it cut a prime already under way: the signal is read once,
    * before the first await, and the adapter drops it on the way to
    * `runCommand`. What it does, exactly and only, is prevent a prime from

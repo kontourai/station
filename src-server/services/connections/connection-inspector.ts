@@ -724,9 +724,11 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
         ),
         limit,
       );
-      return rows.filter(
+      const missing = rows.filter(
         (row) => row.category === 'required' && row.status !== 'installed',
       );
+      if (missing.some(({ reason }) => reason === 'timed_out')) partial();
+      return missing;
     } catch {
       throwIfAborted(signal);
       partial();
