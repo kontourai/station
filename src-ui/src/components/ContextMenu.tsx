@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect } from 'react';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import { AnchoredMenu } from './AnchoredMenu';
 import './header/HeaderMenu.css';
@@ -79,6 +79,13 @@ export function ContextMenu({
   children?: ReactNode;
   onClose: () => void;
 }) {
+  // The menu takes focus in a portal. Its row still needs to show which
+  // item the commands affect, even after a touch ends or the pointer moves.
+  useLayoutEffect(() => {
+    origin.setAttribute('data-context-menu-open', '');
+    return () => origin.removeAttribute('data-context-menu-open');
+  }, [origin]);
+
   // Destructive rows last, behind a rule, wherever the caller listed them.
   const ordered = [...actions].sort(dangerLast);
   return (
