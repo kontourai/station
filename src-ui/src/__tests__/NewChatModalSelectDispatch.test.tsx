@@ -660,6 +660,24 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     ).toBeNull();
   });
 
+  test('an Agent whose engine is still asked for its models keeps its model control', () => {
+    selectionModelState.agents = [AGENT];
+    const trigger = () =>
+      document.querySelector<HTMLButtonElement>(
+        '.new-chat-modal__model-trigger',
+      );
+    selectionModelState.stillAnswering = [
+      { id: 'codex', name: 'Codex', noAnswer: false },
+    ];
+    renderModal();
+    expect(trigger()?.disabled).toBe(false);
+    cleanup();
+    // Everybody has answered and there is none: nothing to open.
+    selectionModelState.stillAnswering = [];
+    renderModal();
+    expect(trigger()?.disabled ?? true).toBe(true);
+  });
+
   test('Enable refuses a missing Station account before creating an Agent', () => {
     hostScope.current = undefined;
     selectionModelState.agents = [ENABLEABLE_ALIAS];
