@@ -33,7 +33,15 @@ function List({ above }: { above: string }) {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+  vi.useFakeTimers({
+    toFake: [
+      'setTimeout',
+      'clearTimeout',
+      'performance',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+    ],
+  });
   Object.assign(place, { allow: 100, deny: 100 });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function (this: HTMLElement) {
@@ -97,6 +105,24 @@ test('a press that began too early counts for nothing, however long it is held',
 test('what changes without moving the button shuts nothing', async () => {
   const view = render(<List above="one" />);
   await settle();
+  view.rerender(<List above="two" />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  press(allow());
+  expect(allowed).toHaveBeenCalledOnce();
+});
+
+test('a sheet that slides in is followed to its end, and shuts nothing later', async () => {
+  const view = render(<List above="one" />);
+  for (const at of [90, 70, 40]) {
+    await act(() => vi.advanceTimersByTimeAsync(50));
+    // Nothing in the list changes while the whole of it moves.
+    place.allow = at;
+  }
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  press(allow());
+  expect(allowed).not.toHaveBeenCalled();
+  await settle();
+  // Something else changes much later: the old move is not found again.
   view.rerender(<List above="two" />);
   await act(() => vi.advanceTimersByTimeAsync(0));
   press(allow());

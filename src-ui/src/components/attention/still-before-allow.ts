@@ -5,7 +5,7 @@ export const STILL_MS = 500;
 
 const ALLOWS = 'button[data-allows]';
 
-/** Where it stands in its content: scrolling past it is not a move. */
+/** Where it stands on the screen; scrolling past it is not a move. */
 function placeOf(button: HTMLElement): number | undefined {
   const { top, height } = button.getBoundingClientRect();
   if (height === 0) return undefined;
@@ -33,6 +33,7 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
     const movedAt = new Map<HTMLElement, number>();
     let opening: ReturnType<typeof setTimeout> | undefined;
     let begun: Element | null = null;
+    let frame = 0;
 
     const shut = (button: HTMLElement) =>
       performance.now() - (movedAt.get(button) ?? Number.NEGATIVE_INFINITY) <
@@ -48,7 +49,20 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
         movedAt.delete(button);
       }
     };
+    // A list that scrolls keeps its size while what is in it grows.
+    const watched = new WeakSet<Element>();
+    const watch = () => {
+      for (const part of [
+        list,
+        ...list.querySelectorAll(':scope > *, :scope > * > *'),
+      ]) {
+        if (watched.has(part)) continue;
+        watched.add(part);
+        sizes?.observe(part);
+      }
+    };
     const look = () => {
+      watch();
       for (const button of list.querySelectorAll<HTMLElement>(ALLOWS)) {
         const place = placeOf(button);
         if (place === undefined) continue;
@@ -59,18 +73,24 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
         button.setAttribute('aria-disabled', 'true');
         opening ??= setTimeout(open, STILL_MS);
       }
+      // Followed to its end: a sheet that slides in changes nothing on the way.
+      if (movedAt.size > 0 && !frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          look();
+        });
     };
     const allowOf = (event: Event) =>
       event.target instanceof Element
         ? event.target.closest<HTMLElement>(ALLOWS)
         : null;
+    // Neither looks for a move itself: it would find an old one, and take this
+    // press for an early one.
     const onDown = (event: Event) => {
-      look();
       const button = allowOf(event);
       begun = button && shut(button) ? button : null;
     };
     const onClick = (event: Event) => {
-      look();
       const button = allowOf(event);
       // A press that began too early counts for nothing, however long it is.
       const early = button !== null && (begun === button || shut(button));
@@ -80,6 +100,10 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
       event.stopPropagation();
     };
 
+    const sizes =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => look());
     look();
     const mutations = new MutationObserver(look);
     mutations.observe(list, {
@@ -89,17 +113,13 @@ export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
       attributes: true,
       attributeFilter: ['class', 'style', 'hidden', 'open'],
     });
-    const sizes =
-      typeof ResizeObserver === 'undefined'
-        ? undefined
-        : new ResizeObserver(look);
-    sizes?.observe(list);
     list.addEventListener('pointerdown', onDown, true);
     list.addEventListener('click', onClick, true);
     return () => {
       mutations.disconnect();
       sizes?.disconnect();
       clearTimeout(opening);
+      cancelAnimationFrame(frame);
       for (const button of movedAt.keys())
         button.removeAttribute('aria-disabled');
       list.removeEventListener('pointerdown', onDown, true);
