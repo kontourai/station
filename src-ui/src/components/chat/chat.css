@@ -1703,16 +1703,6 @@ button.tool-call__line:hover {
   );
 }
 
-/* A visible question already asks for the reader's attention. Keep the
-   shortcut for multiple requests, so the others stay reachable. */
-.chat-dock__body:has(> .chat-messages[data-question-visible])
-  > .chat-input
-  .chat-status-pill__island:has([data-chat-status-pill="answer"]):not(
-    :has(.chat-status-pill__count)
-  ) {
-  display: none;
-}
-
 /* The transcript keeps that room at its end, so pinned to the end the pill
    sits over empty space and covers no message. It is there whether or not a
    status shows, so a status coming or going changes nothing, and it stays
