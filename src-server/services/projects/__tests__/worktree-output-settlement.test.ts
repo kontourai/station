@@ -2903,6 +2903,77 @@ describe('without a decision by a person nothing is lost', () => {
     expect(await copy.end()).toBe('removed');
   });
 
+  // Only the chat tells that a build's file is somebody's result.
+  test.each([
+    ['out/report.html', 'preserved'],
+    ['node_modules/pkg/patched.js', 'preserved'],
+    ['coverage/index.html', 'preserved'],
+    // A build's copy of a committed file, an empty folder's name, and nothing.
+    ['out/page.html', 'removed'],
+    ['out', 'removed'],
+    [`out/${'x'.repeat(5000)}`, 'removed'],
+    ['out/missing.html', 'removed'],
+    [undefined, 'removed'],
+  ] as const)('a chat that names %s: %s', async (named, result) => {
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService(undefined, undefined, {
+        namedFiles: () => (named ? [named] : []),
+      }),
+    });
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    writeFileSync(join(copy.path, 'page.html'), '<p>page</p>');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    writeFileSync(join(copy.repo, '.git', 'info', 'exclude'), '/coverage/\n');
+    for (const [file, text] of [
+      ['out/report.html', '<p>report</p>'],
+      ['out/page.html', '<p>page</p>'],
+      ['node_modules/pkg/patched.js', 'patched'],
+      ['coverage/index.html', '<p>covered</p>'],
+    ] as const) {
+      mkdirSync(dirname(join(copy.path, file)), { recursive: true });
+      writeFileSync(join(copy.path, file), text);
+    }
+    expect(await copy.end()).toBe(result);
+    if (result === 'preserved')
+      expect(copy.service.readCleanupPreservation('session-a')).toMatchObject({
+        reason: 'unsaved-work',
+        unsaved: { files: 1, ignored: 1, names: [named] },
+      });
+  });
+
+  test.each([
+    [
+      'the chat cannot be read',
+      () => {
+        throw new Error('unreadable');
+      },
+      { reason: 'status-unavailable' },
+    ],
+    [
+      'the chat names more build files than Station compares',
+      () => Array.from({ length: 201 }, (_, at) => `out/${at}.js`),
+      { reason: 'unsaved-work', unsaved: { files: 1, names: ['out/200.js'] } },
+    ],
+  ])('the copy stays when %s', async (_what, namedFiles, kept) => {
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService(undefined, undefined, {
+        namedFiles,
+      }),
+    });
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    writeFileSync(join(copy.path, 'same.js'), 'same\n');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    mkdirSync(join(copy.path, 'out'));
+    for (let at = 0; at < 201; at += 1)
+      writeFileSync(join(copy.path, 'out', `${at}.js`), 'same\n');
+    expect(await copy.end()).toBe('preserved');
+    expect(copy.service.readCleanupPreservation('session-a')).toMatchObject(
+      kept,
+    );
+  });
+
   test('a discard hears which build folders go with it, but no empty or installed ones', async () => {
     const copy = await ended();
     for (const file of [

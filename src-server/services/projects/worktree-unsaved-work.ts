@@ -481,7 +481,7 @@ export async function unsavedFiles(
   git: RunGit,
   worktree: LiveRepository,
   project: string,
-  { thorough }: { thorough: boolean },
+  { thorough, named }: { thorough: boolean; named: readonly string[] },
 ): Promise<{
   changed: string[];
   ignored: string[];
@@ -541,6 +541,7 @@ export async function unsavedFiles(
         (file) => !repositories.some((folder) => file.startsWith(folder)),
       ),
       repositories: new Set(repositories),
+      named,
       readCommitted: async () => {
         const { stdout } = await git(
           [

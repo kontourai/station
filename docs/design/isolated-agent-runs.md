@@ -301,6 +301,14 @@ the folder is what takes space.
   a document, picture, video or `.env*` file in the first five counts, unless its
   bytes are those of a file in the commit. The other files in a folder with a
   proof go, and Discard names the folder (`buildFolders`);
+- an ignored file that an agent of a chat in this folder named in an answer or
+  handed over (`files-named-in-chats.ts`), whatever its kind and folder, unless its
+  bytes are those of a file in the commit or the Project has the same one. Station
+  takes every written path that is a file in the copy, from the chat's own folder and
+  the copy's top. A file among installed packages counts only when it was handed over.
+  More than 200 such files, or a chat Station can't read, keeps the folder. Only the
+  chats that work in the copy are read: a name in the chat that started them isn't
+  enough;
 - a Git repository inside the folder, with `.git` as a folder or a file. Git
   doesn't mention one that is among packages or beside a tracked file, so Station
   reads the names in every folder itself, two at a time, and runs no Git there. A

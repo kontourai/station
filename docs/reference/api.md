@@ -2901,8 +2901,9 @@ attribution, accepted quality or feedback. Exact-version review is described bel
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
 declared file for a person who may read the Session. The file must be the one the
 agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`; a file
-Station cannot read now is `503` without a code. Neither names the path or the
+digest. Otherwise it answers `503` with code `session-output-changed`, or
+`session-output-folder-gone` when the chat's folder isn't there any more; a file
+Station cannot read now is `503` without a code. None names the path or the
 cause, which goes to Station's log. Lost authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control

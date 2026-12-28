@@ -223,7 +223,7 @@ then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. If a delivered file was changed, moved or
-deleted since, the window says so. Items that cannot be read show an unavailable
+deleted since, or its folder is gone, the window says so. Items that cannot be read show an unavailable
 state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 
@@ -2446,7 +2446,8 @@ Installed packages, build output and logs don't count. A file you or an agent
 wrote that Git ignores does, such as `.env`, and Station names it. A folder called
 `build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
 file such as `package.json` shows that a tool made it. Even then, a document, picture or
-video in the first five counts, unless it's a copy of a committed file. A file that a
+video in the first five counts, unless it's a copy of a committed file. So does any
+file that the agent named in its answer or handed over, wherever it is. A file that a
 Git filter converts, such as an encrypted one, always keeps the folder. So does a
 Git repository that somebody made inside it, also among installed packages. A program
 that still writes into the copy at the very moment its folder goes can lose what

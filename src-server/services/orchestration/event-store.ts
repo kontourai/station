@@ -7,7 +7,7 @@ import {
 } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
 import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
@@ -14574,14 +14574,67 @@ export class EventStore extends SessionListingReader {
     return rows.map((row) => row.thread_id);
   }
 
-  /** Internal workspace-mutation barrier inventory; never exposed to callers. */
-  listSessionIdsByCwd(cwd: string): string[] {
-    const rows = this.db
+  /**
+   * What the agents of the chats in a folder wrote and handed over, for the
+   * clean-up of that folder (`files-named-in-chats.ts`). A stored event that
+   * can't be read throws: it could name a file.
+   */
+  readAnswersAndOutputsIn(
+    folder: string,
+  ): Array<{ cwd: string; delivered: string[]; answers: string[] }> {
+    const inside = `${folder}${sep}`;
+    const chats = this.db
       .prepare(
-        `SELECT thread_id FROM provider_session_state WHERE cwd = ? ORDER BY created_at ASC`,
+        `SELECT thread_id, cwd FROM provider_session_state
+          WHERE cwd = ? OR substr(cwd, 1, ?) = ?`,
       )
-      .all(cwd) as Array<{ thread_id: string }>;
-    return rows.map((row) => row.thread_id);
+      .all(folder, inside.length, inside) as Array<{
+      thread_id: string;
+      cwd: string;
+    }>;
+    return chats.map(({ thread_id, cwd }) =>
+      this.retention.read(thread_id, (db) => {
+        const outputs = db
+          .prepare(
+            `SELECT json_extract(descriptor, '$.relativePath') AS path
+               FROM orchestration_declared_outputs
+              WHERE thread_id = ?
+                AND json_extract(descriptor, '$.kind') = 'workspace-file'`,
+          )
+          .all(thread_id) as Array<{ path: string }>;
+        const parts = db
+          .prepare(
+            `SELECT turn_id, json_extract(payload, '$.itemId') AS item,
+                    CASE method WHEN 'content.text-delta'
+                      THEN json_extract(payload, '$.delta')
+                      ELSE ${spilledTextSql('$.outputText', 'orchestration_events.thread_id')}
+                    END AS text
+               FROM orchestration_events
+              WHERE thread_id = ?
+                AND method IN ('content.text-delta', 'turn.completed')
+              ORDER BY +sequence`,
+          )
+          .all(thread_id) as Array<{
+          turn_id: string | null;
+          item: string | null;
+          text: string | null;
+        }>;
+        // A name can be split over the parts of one answer.
+        const answers = new Map<string, string[]>();
+        for (const { turn_id, item, text } of parts) {
+          if (typeof text !== 'string') continue;
+          const answer = JSON.stringify([turn_id, item]);
+          const known = answers.get(answer);
+          if (known) known.push(text);
+          else answers.set(answer, [text]);
+        }
+        return {
+          cwd,
+          delivered: outputs.map(({ path }) => path),
+          answers: [...answers.values()].map((texts) => texts.join('')),
+        };
+      }),
+    );
   }
 
   /**

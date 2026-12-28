@@ -1253,6 +1253,7 @@ export class WorktreeProvisioningService {
    */
   private readonly repositoryQueue = createKeyedSerialQueue();
   private readonly git: GitCommandRunner;
+  private readonly namedFiles: (folder: string) => readonly string[];
   private readonly ownRepository: (
     folder: string,
     projectRoot: string,
@@ -1273,8 +1274,13 @@ export class WorktreeProvisioningService {
       options: { newWorktree?: true },
     ) => Promise<LiveRepository> = requireLiveRepository,
     /** #4507: see {@link DEFAULT_GIT_COMMAND_TIMEOUT_MS}. */
-    options: { commandTimeoutMs?: number } = {},
+    options: {
+      commandTimeoutMs?: number;
+      /** The files that a folder's chats named; see `files-named-in-chats.ts`. */
+      namedFiles?: (folder: string) => readonly string[];
+    } = {},
   ) {
+    this.namedFiles = options.namedFiles ?? (() => []);
     const timeoutMs =
       options.commandTimeoutMs ?? DEFAULT_GIT_COMMAND_TIMEOUT_MS;
     this.git = {
@@ -2240,7 +2246,10 @@ export class WorktreeProvisioningService {
         );
         try {
           ({ changed, ignored, repositories, buildFolders } =
-            await unsavedFiles(git, worktree, repository.top, { thorough }));
+            await unsavedFiles(git, worktree, repository.top, {
+              thorough,
+              named: this.namedFiles(metadata.path),
+            }));
         } finally {
           await worktree.dispose();
         }

@@ -8643,7 +8643,7 @@ export function createOrchestrationRoutes(
   const sessionOutputsUnavailable = (
     c: Context,
     status: 404 | 503 = 404,
-    code?: 'session-output-changed',
+    code?: 'session-output-changed' | 'session-output-folder-gone',
   ) => {
     c.header('Cache-Control', 'private, no-store');
     return c.json(
@@ -8708,7 +8708,9 @@ export function createOrchestrationRoutes(
         return sessionOutputsUnavailable(
           c,
           503,
-          outcome.changed && 'session-output-changed',
+          outcome.changed
+            ? 'session-output-changed'
+            : outcome.folderGone && 'session-output-folder-gone',
         );
       if (outcome?.status !== 'found') return sessionOutputsUnavailable(c);
       if (

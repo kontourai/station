@@ -12,6 +12,7 @@ import { isMissingPathError } from '../../utils/path-containment.js';
 
 /** Enough to say "a lot"; a folder of ignored files is not walked further. */
 const MAX_IGNORED_FILES = 1000;
+const MAX_NAMED_FILES = 200;
 const MAX_COMPARED_BYTES = 8 * 1024 * 1024;
 /** A look through the folders that takes longer hasn't seen everything. */
 export const MAX_FOLDERS_LOOK_MS = 60_000;
@@ -90,6 +91,15 @@ const isSettingsFile = (file: string) => /^\.env/.test(basename(file));
 export const exists = (path: string) =>
   lstat(path).catch((error: unknown) => {
     if (isMissingPathError(error)) return undefined;
+    throw error;
+  });
+
+/** Text can hold what no file can be called. */
+const existsByName = (path: string) =>
+  exists(path).catch((error: unknown) => {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENAMETOOLONG' || code === 'ERR_INVALID_ARG_VALUE')
+      return undefined;
     throw error;
   });
 
@@ -174,6 +184,8 @@ export async function ignoredWork(input: {
   entries: readonly string[];
   /** One with a repository of its own is named as a whole. */
   repositories: ReadonlySet<string>;
+  /** Files that a chat named or handed over: work, whoever made them. */
+  named: readonly string[];
   /** The object names of all files in the copy's commit. */
   readCommitted: () => Promise<ReadonlySet<string>>;
 }): Promise<{ ignored: string[]; buildFolders: string[] }> {
@@ -209,9 +221,9 @@ export async function ignoredWork(input: {
     }
     return undefined;
   };
-  const isSaved = async (file: string, inBuild: boolean) => {
+  const isSaved = async (file: string, orCommitted: boolean) => {
     if (await projectHasSame(copy, project, file)) return true;
-    const own = inBuild && (await readOwnFile(copy, file));
+    const own = orCommitted && (await readOwnFile(copy, file));
     committed ??= own ? input.readCommitted() : undefined;
     return !!own && isCommitted(own, await committed!);
   };
@@ -257,6 +269,28 @@ export async function ignoredWork(input: {
       break;
     }
     if (!(await isSaved(entry, inBuild))) ignored.push(entry);
+  }
+  // Git tells about every other file; of an ignored one, only the chat does.
+  const places = new Set(input.entries.map((entry) => entry.toLowerCase()));
+  const isIgnored = (file: string) => {
+    const parts = file.toLowerCase().split('/');
+    return parts.some((_, at) =>
+      places.has(
+        parts.slice(0, at + 1).join('/') + (at < parts.length - 1 ? '/' : ''),
+      ),
+    );
+  };
+  const known = new Set(ignored);
+  let namedFiles = 0;
+  for (const file of input.named) {
+    if (known.has(file) || !isIgnored(file)) continue;
+    const there = await existsByName(join(copy, file));
+    if (!there || there.isDirectory()) continue;
+    namedFiles += 1;
+    // Too many to compare: this one counts as work, never as nothing.
+    if (namedFiles > MAX_NAMED_FILES || !(await isSaved(file, true)))
+      ignored.push(file);
+    if (namedFiles > MAX_NAMED_FILES) break;
   }
   return { ignored, buildFolders: [...buildFolders].sort() };
 }

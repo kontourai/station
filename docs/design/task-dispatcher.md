@@ -156,7 +156,9 @@ true), the worktree and its branch are removed only when nothing would be
 lost:
 
 - no Session in the worktree has a running turn;
-- the checkout has no uncommitted or untracked change;
+- the checkout has no uncommitted or untracked change, and no other file that
+  only it has, such as an ignored `.env` or a report that an agent named in its
+  chat ([what counts](isolated-agent-runs.md));
 - the branch has no commit that no remote-tracking ref or other local branch
   reaches. A squash merge leaves the branch's own commits off the base, so
   "merged" is not the test; being pushed is.
