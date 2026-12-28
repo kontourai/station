@@ -1235,8 +1235,8 @@ export function InboxRow({
         'chat-dock-inbox__row',
         'inbox-row',
         !mapNode && arriving && 'inbox-row--arriving',
-        rowDetails && 'chat-row',
-        rowDetails && actionsOnHold && 'chat-row--phone',
+        rowDetails && !mapNode && 'chat-row',
+        rowDetails && !mapNode && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
         chatList && 'inbox-row--chat-list',
         `inbox-row--${chrome}`,
@@ -1749,7 +1749,7 @@ export function InboxRow({
             }}
           />
         )}
-      {rowDetails && (
+      {rowDetails && !mapNode && (
         <ChatRowFacts
           details={rowDetails}
           item={item}

@@ -146,6 +146,7 @@ test.each([320, 390, 1440])(
       await child.waitFor({ timeout: 3000 });
       const rows = page.locator('.chat-map__node');
       expect(await rows.count()).toBeLessThan(100);
+      expect(await rows.locator('.chat-row, .chat-row__right').count()).toBe(0);
       const positions = () =>
         rows.evaluateAll((nodes) =>
           nodes.map((node) => {
@@ -222,6 +223,12 @@ test.each([320, 390, 1440])(
         const detail = page.getByRole('complementary', {
           name: 'Test interrupted saves',
         });
+        await detail.press('Escape');
+        await detail.waitFor({ state: 'detached', timeout: 3000 });
+        expect(
+          await child.evaluate((el) => document.activeElement === el),
+        ).toBe(true);
+        await child.press('Enter');
         await detail
           .getByRole('button', { name: 'Open transcript' })
           .press('Enter');

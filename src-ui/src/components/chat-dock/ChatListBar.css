@@ -200,6 +200,20 @@
   }
 }
 
+/* The view switch takes the space of the New chat label in a narrow sidebar. */
+@container chat-list-bar (max-width: 420px) {
+  .chat-view-choice ~ .chat-list-bar__new > span,
+  .chat-view-choice ~ .chat-list-bar__new > span[data-short] {
+    display: none;
+  }
+  .chat-view-choice ~ .chat-list-bar__new {
+    padding-inline: var(--k-space-2);
+  }
+  .chat-view-choice ~ .chat-list-bar__field .chat-list-bar__scope {
+    max-inline-size: 4rem;
+  }
+}
+
 /* What a filter hides, at the end of the first section's heading. */
 .chat-list-hidden-note {
   flex: none;
