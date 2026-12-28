@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
@@ -78,7 +79,10 @@ async function fixture(
     /** Replace the Project with a same-slug one before the repair tick. */
     replaceProject?: boolean;
     /** The worker's failure, instead of a repair. */
-    workerFails?: (input: RepairWorkerInput) => Promise<never>;
+    workerFails?: (
+      input: RepairWorkerInput,
+      controller: IsolatedRepairController,
+    ) => Promise<never>;
     /** The computer Station believes it runs on, once all is set up. */
     platformAtStart?: NodeJS.Platform;
     /** The run ends before anything ran. */
@@ -157,7 +161,7 @@ async function fixture(
   const worker = vi.fn(
     async (input: RepairWorkerInput): Promise<RepairWorkerEvidence> => {
       await input.assertCurrent();
-      if (options.workerFails) return options.workerFails(input);
+      if (options.workerFails) return options.workerFails(input, controller);
       input.onModelRequest?.();
       expect(readFileSync(join(input.workspace, 'repair.txt'), 'utf8')).toBe(
         '\uFEFFbefore\n',
@@ -1468,6 +1472,50 @@ test('a repair that stopped after a model request blocks its Task, says the resu
   ]);
   await context.controller.tick();
   expect(context.worker).toHaveBeenCalledTimes(1);
+});
+
+test('a repair a person stops says so on its Task', async () => {
+  const context = await fixture({
+    expectCanceled: true,
+    workerFails: async (input, controller) => {
+      const stopped = new Promise<never>((_, reject) =>
+        input.signal.addEventListener('abort', () =>
+          reject(new Error('repair-execution-stopped')),
+        ),
+      );
+      void controller.cancel(input.runId, operator);
+      return stopped;
+    },
+  });
+  expect((await blockedTask(context)).repairStop).toMatchObject({
+    ran: false,
+    reason: 'person',
+  });
+});
+
+test('a repair whose Station ended is told as unknown, because nobody knows whether it asked a model', async () => {
+  const context = await fixture();
+  await context.controller.store.change(
+    context.retained.runId,
+    context.retained.revision,
+    (run) => ({
+      ...run,
+      phase: 'executing',
+      owner: {
+        pid: spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid,
+        start: 'a Station that is gone',
+      },
+    }),
+  );
+  // As the scheduler does: a tick leaves a run alone while it is still active.
+  await vi.waitFor(async () => {
+    await context.controller.tick();
+    expect(context.controller.list()[0]?.phase).toBe('indeterminate');
+  });
+  expect((await blockedTask(context)).repairStop).toMatchObject({
+    ran: true,
+    reason: 'station-ended',
+  });
 });
 
 test('moving a blocked repair Task on clears its reason', async () => {

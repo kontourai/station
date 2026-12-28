@@ -1292,7 +1292,8 @@ home folder would let it change access to everything there.
 repair API. Configured rules may spend provider credits in Docker; exact review
 and a separate single-use grant are required to publish a draft PR. It starts
 off and enables no source by itself. Disabling it stops new work and ends any
-unused publication grant, so turning it back on needs a new grant. Operator
+unused publication grant, so turning it back on needs a new grant. Repairs in
+Docker don't work on Windows yet, so it can't be turned on there. Operator
 audit and cleanup remain available. See [setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#run-an-isolated-github-repair).
 
 Turning a preview on affects everyone who uses this Station.

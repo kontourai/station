@@ -354,7 +354,9 @@ Enable **GitHub automation observations** and **Isolated GitHub repairs**
 off. This is a personal-host operator API preview: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
-available. The command below prepares and separately qualifies that image.
+available. Repairs in Docker don't work on Windows yet: there the preview, a
+repair profile and a `live` repair rule cannot be turned on, and a matching
+failure starts nothing. The command below prepares and separately qualifies that image.
 Under a [managed policy](managed-policy.md#network-exposure) that allows no
 remote clients, the worker's relay binds loopback, and repairs are refused on
 Linux (`repair-network-local-only`), where Docker reaches the host over its
@@ -434,6 +436,20 @@ it back on. The trusted publisher opens a draft PR; ordinary checks, human revie
 the normal landing policy still apply. Main moving requires new reviewable
 source; publication never silently rebases or overwrites a different branch.
 
+A repair that fails blocks its Task, which says what stopped it and what helps:
+Docker isn't running, the provider's key can't be read, the time limit is
+reached. What another program reported is behind **Details**, without folders or
+keys. Station's own relay decides what happens to the next failure:
+
+- It passed on no model request. Nothing ran and nothing was spent, the run is
+  `canceled`, and the next matching failure starts a new repair. It still counts
+  toward the rule's hourly limit.
+- It passed on at least one, or the Station that ran it ended. The result is
+  unknown and may have cost credits. The run is `indeterminate` and holds back
+  the next failure until an operator resolves it.
+
+Moving the Task on clears the reason.
+
 `revoke` and `cancel` accept an empty JSON object. Cancellation cannot undo an
 unknown remote effect. A crash or ambiguous result stays **indeterminate** and
 cannot replay or consume its grant again. `POST /<run>/followup` records a
@@ -449,8 +465,7 @@ pruned to make room.
 
 Preview/source revocation stops future execution and publication. Current
 operators can still inspect retained evidence and disable, revoke, cancel,
-resolve or archive it. Every route is private/no-store. Windows execution,
-desktop host UID mapping, live model/account billing and causal savings need
+resolve or archive it. Every route is private/no-store. Desktop host UID mapping, live model/account billing and causal savings need
 separate qualification. The fixture suite and container command do not establish
 those claims or authorize enabling a source on the operator's behalf.
 

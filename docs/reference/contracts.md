@@ -2637,6 +2637,15 @@ them. `PullRequestFeedbackStatus` gains the `fix-budget` pause reason and
 `TaskLaneRung` the `fixAttemptsUsed` rung. See
 [Task-owned pull requests](../decisions/task-owned-pull-requests.md).
 
+`TaskRecord.repairStop` (`IsolatedRepairStop`) says why Station blocked an
+isolated repair's Task and whether a model request may have been sent. It is
+optional, any status change clears it, and `isolatedRepairStopWords` puts it into
+words. A Task store carrying it is refused by Station builds that predate it.
+`TaskLaneRung` gains `repairStopped`; a delivery's reason gains
+`repair-not-started`, `repair-result-unknown` and `docker_repairs_on_windows`. A
+Feature Preview may carry `unavailable`: why it cannot be turned on on this
+Station's computer.
+
 `project-room-coordinator` defines the `#general` coordinator (#5063): the
 Project's limits (`ProjectRoomCoordinatorSettings`, parsed by
 `parseProjectRoomCoordinatorSettings`, defaulted by

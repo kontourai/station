@@ -12482,7 +12482,8 @@ Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
 inside their mutation authority. A grant given before the preview was last
 turned off is refused, and the next scheduler tick revokes it. Responses are
-private/no-store.
+private/no-store. On Windows, enabling an execution profile or setting a repair
+rule to `live` answers 409 with the reason in words.
 
 | Method | Suffix under `/api/isolated-repairs` | Behavior |
 | --- | --- | --- |
