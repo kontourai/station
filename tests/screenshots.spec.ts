@@ -5034,9 +5034,12 @@ function projectRepositorySourceScreens(): Screen[] {
                     .locator('details[open] > summary')
                     .filter({ hasText: label }),
                 ).toHaveCount(1);
-                // Pressing the line itself scrolls nothing, and it may lie partly
-                // under the chat bar. "Review checkout" below does scroll.
-                await summary.scrollIntoViewIfNeeded();
+                // Pressing the line itself scrolls nothing, and its last pixel may
+                // lie under the chat bar, which "if needed" takes for visible.
+                // "Review checkout" below does scroll by itself.
+                await summary.evaluate((line) =>
+                  line.scrollIntoView({ block: 'center' }),
+                );
                 await expect(summary).toBeInViewport({ ratio: 1 });
                 if (label === 'Add a repository') {
                   await expect(
