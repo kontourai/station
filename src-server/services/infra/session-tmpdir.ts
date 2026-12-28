@@ -450,9 +450,10 @@ function processAlive(pid: number): boolean {
  * used) and the short per-user roots are swept; a short root is shared by
  * every Station instance this user runs, which is safe because a directory
  * is only removed once its owner process is gone. This process's own
- * directories are left to session exit. In the home, which one Station owns
- * alone, a directory with this process's number that it never made is a
- * leftover too: in a container every start gets the same number.
+ * directories are left to session exit. In the home, a directory with this
+ * process's number that it never made is a leftover too: in a container every
+ * start gets the same number. Two Stations on one home are not supported; in
+ * two containers they would clear each other's.
  */
 export function reapStaleSessionTmpDirs(
   homeDir: string = resolveHomeDir(),
