@@ -1,4 +1,6 @@
+import type { PluginVisibilityDirectory } from '@kontourai/station-contracts/plugin-visibility';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import type { KeepAwakeStatus } from '@kontourai/station-contracts/system-status';
 import type {
   UsageRollup,
   UsageRollupRow,
@@ -195,6 +197,40 @@ function usage(url: URL): UsageRollup {
   };
 }
 
+/** What Settings reads, for a visit that begins there and not on Home. */
+async function answerSettings(page: Page) {
+  const answers = {
+    '/api/plugins/visibility': json({
+      principals: [
+        {
+          id: 'local-operator',
+          display: 'Station operator',
+          revoked: false,
+          plugins: [],
+          operator: true,
+        },
+      ],
+    } satisfies PluginVisibilityDirectory),
+    '/api/system/keep-awake': json({
+      state: 'idle',
+      work: { chats: 0, automations: 0, jobs: 0 },
+      batteryFloorPercent: 20,
+      platform: 'linux',
+    } satisfies KeepAwakeStatus),
+    // No page here shows it, so it is one that cannot be read.
+    '/api/usage-telemetry/status': {
+      status: 503,
+      json: { success: false, error: 'Usage reporting is unavailable' },
+    },
+  };
+  for (const [path, answer] of Object.entries(answers))
+    await page.route(`**${path}`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(answer)
+        : route.fallback(),
+    );
+}
+
 type Theme = 'light' | 'dark';
 async function openHome(
   page: Page,
@@ -292,6 +328,7 @@ async function openHome(
   });
   // Home is only built for the Chat workspace; its off side is going.
   await enableChatWorkspacePreview(page);
+  if (options.path === '/settings') await answerSettings(page);
   await options.answers?.(page);
   await page.goto(options.path ?? '/');
 }
@@ -564,6 +601,9 @@ for (const width of [320, 390, 1440])
       expect(at.x).toBeGreaterThanOrEqual(frame.x);
       expect(at.x + at.width).toBeLessThanOrEqual(frame.x + frame.width);
       expect(at.y + at.height).toBeLessThanOrEqual(frame.y + frame.height);
+      // The box is higher by that line, and so is its place on the page.
+      const next = await box(part(page, 'Needs you'));
+      expect(frame.y + frame.height).toBeLessThanOrEqual(next.y);
       expect(at.height).toBeGreaterThanOrEqual(44);
       // Whole, and on one line; beside the question it covers none of it.
       const words = job.locator('span').first();
@@ -1019,55 +1059,62 @@ for (const [width, scale] of [
   [375, 1.15],
   [1440, 1],
 ] as const)
-  test(`All Tasks stands beside New project, and the heading stays whole: ${Math.round(scale * 100)}% at ${width}px`, async ({
-    page,
-  }) => {
-    await openHome(page, { width });
-    const projects = part(page, /^Your projects$/);
-    const all = projects.getByRole('link', { name: 'All Tasks', exact: true });
-    // Read out in full, also where only its mark is drawn.
-    const add = projects.getByRole('button', {
-      name: 'New project',
-      exact: true,
+  test.describe(`${width}px at ${Math.round(scale * 100)}%`, () => {
+    // A phone's scrollbar lies over the page and takes none of its width.
+    test.use({ hasTouch: width < 768, isMobile: width < 768 });
+    test(`All Tasks stands beside New project, and the heading stays whole: ${Math.round(scale * 100)}% at ${width}px`, async ({
+      page,
+    }) => {
+      await openHome(page, { width });
+      const projects = part(page, /^Your projects$/);
+      const all = projects.getByRole('link', {
+        name: 'All Tasks',
+        exact: true,
+      });
+      // Read out in full, also where only its mark is drawn.
+      const add = projects.getByRole('button', {
+        name: 'New project',
+        exact: true,
+      });
+      await expect(all).toHaveAttribute('href', '/tasks');
+      await page.evaluate(
+        (factor) =>
+          document.documentElement.style.setProperty(
+            '--st-font-scale',
+            `${factor}`,
+          ),
+        scale,
+      );
+      const drawn = () =>
+        add
+          .locator('[data-may-shorten]')
+          .evaluate((node) => node.getBoundingClientRect().width > 1);
+      await expect.poll(drawn).toBe(!(width === 320 && scale > 1));
+      const heading = projects.locator('.home-board__heading');
+      const title = heading.getByRole('heading');
+      expect(
+        await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+      const [room, name, link, button] = await Promise.all(
+        [heading, title, all, add].map(box),
+      );
+      // Beside the name, or under it in larger letters.
+      if (link.y < name.y + name.height)
+        expect(name.x + name.width).toBeLessThanOrEqual(link.x);
+      else expect(scale).toBeGreaterThan(1);
+      // Level with each other, whether words or a mark.
+      const middle = ({ y, height }: typeof link) => y + height / 2;
+      expect(Math.abs(middle(link) - middle(button))).toBeLessThan(1);
+      expect(link.x + link.width).toBeLessThanOrEqual(button.x);
+      expect(button.x + button.width).toBeLessThanOrEqual(
+        room.x + room.width + 1,
+      );
+      if (width < 768)
+        for (const target of [link, button]) {
+          expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+          expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        }
     });
-    await expect(all).toHaveAttribute('href', '/tasks');
-    await page.evaluate(
-      (factor) =>
-        document.documentElement.style.setProperty(
-          '--st-font-scale',
-          `${factor}`,
-        ),
-      scale,
-    );
-    const drawn = () =>
-      add
-        .locator('[data-may-shorten]')
-        .evaluate((node) => node.getBoundingClientRect().width > 1);
-    await expect.poll(drawn).toBe(!(width === 320 && scale > 1));
-    const heading = projects.locator('.home-board__heading');
-    const title = heading.getByRole('heading');
-    expect(
-      await title.evaluate((node) => node.scrollWidth <= node.clientWidth),
-    ).toBe(true);
-    const [room, name, link, button] = await Promise.all(
-      [heading, title, all, add].map(box),
-    );
-    // Beside the name, or under it where a fixed scrollbar takes its room.
-    if (link.y < name.y + name.height)
-      expect(name.x + name.width).toBeLessThanOrEqual(link.x);
-    else expect(scale).toBeGreaterThan(1);
-    // Level with each other, whether words or a mark.
-    const middle = ({ y, height }: typeof link) => y + height / 2;
-    expect(Math.abs(middle(link) - middle(button))).toBeLessThan(1);
-    expect(link.x + link.width).toBeLessThanOrEqual(button.x);
-    expect(button.x + button.width).toBeLessThanOrEqual(
-      room.x + room.width + 1,
-    );
-    if (width < 768)
-      for (const target of [link, button]) {
-        expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-        expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-      }
   });
 
 test('All Tasks opens the page of every Task', async ({ page }) => {
@@ -1372,6 +1419,10 @@ for (const [width, visit, status] of [
 
 test('a chat marked done in the list leaves Finished', async ({ page }) => {
   await openHome(page, { width: 1440 });
+  // The list also looks for the words inside the chats; none has them.
+  await page.route('**/api/conversations/search?**', (route) =>
+    route.fulfill(json([])),
+  );
   const title = 'Check links in the docs';
   await expect(part(page, 'Finished 1').getByText(title)).toBeVisible();
   const panel = page.getByRole('navigation', { name: 'Primary navigation' });
@@ -1414,7 +1465,7 @@ for (const width of [390, 1440]) {
           whole: box.top >= row.top && box.bottom <= row.bottom,
         };
       }),
-    ).toEqual({ oneLine: true, ellipsis: width === 390, whole: true });
+    ).toEqual({ oneLine: true, ellipsis: true, whole: true });
   });
 }
 

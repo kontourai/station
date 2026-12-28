@@ -169,5 +169,18 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {}
+  "exceptions": {
+    "tests/all-work.spec.ts": {
+      "reason": "New: the page that lists all work, with its filters and what each row opens. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "Home (feat/question-one-name)"
+    },
+    "tests/home-dashboard.spec.ts": {
+      "reason": "New: Home under its message box at phone and computer widths, and that nothing on it moves while its answers arrive. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "Home (feat/question-one-name)"
+    },
+    "tests/home-invited.spec.ts": {
+      "reason": "New: Home for a person who was invited: what is shared with them and nothing else. No workflow runs it yet: that comes with a change of its own to the browser lists.",
+      "owner": "Home (feat/question-one-name)"
+    }
+  }
 }

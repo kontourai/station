@@ -33,6 +33,7 @@ export function HomeBoardFrame({
       <Part
         name="needs"
         title="Needs you"
+        empty={needs === 0}
         room={roomFor(needs, HOME_NEEDS_ROWS)}
       >
         <ElsewhereRoom lines={elsewhere} />
@@ -94,7 +95,7 @@ function Part({
   name: 'needs' | 'working' | 'finished' | 'projects';
   title: string;
   room: CSSProperties;
-  /** A narrow page has only its heading then. */
+  /** Without a row it has another height (`HomeView.css`). */
   empty?: boolean;
   none?: boolean;
   children?: ReactNode;
