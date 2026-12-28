@@ -12,17 +12,22 @@
   max-width: max-content;
 }
 /* Who is here, the views and a trailing action (Open room) share the middle
-   line of the name's row, not of the name and topic together. */
+   line of the name's row, not of the name and topic together. The parts take
+   the row's height from the variable, not through `:has()`, which would restyle
+   the page on every insertion (has-invalidation-scope.test.ts). */
 .project-room__header:has(> .project-room__title .room-channel) {
   --room-name-row: max(var(--touch-target-min, 0px), var(--st-control-h));
   align-items: flex-start;
-
-  & > :not(.project-room__title, .button) {
-    min-height: var(--room-name-row);
-  }
-  & > .button {
-    margin-block: calc((var(--room-name-row) - var(--st-control-h-sm)) / 2);
-  }
+}
+.project-room__header
+  > :is(.project-room__waiting, .project-room__presence, .project-room__tabs) {
+  min-height: var(--room-name-row, 0px);
+}
+.project-room__header > .button {
+  margin-block: calc(
+    (var(--room-name-row, var(--st-control-h-sm)) - var(--st-control-h-sm)) /
+    2
+  );
 }
 .room-channel {
   display: flex;
