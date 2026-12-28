@@ -479,6 +479,20 @@ npm run qualify:isolated-repair:prepare -- --codex-version 0.156.0
 npm run qualify:isolated-repair -- --image sha256:<image-id>
 ```
 
+Then try whole repairs, from a failed run on GitHub to the Task a person reads:
+
+```sh
+npm run qualify:isolated-repair:journey -- --image sha256:<image-id>
+```
+
+The [journeys](../../scripts/qualify-repair-journey.ts) use the real controller,
+ledger, Task graph, container and command line; only the provider is pretended,
+so no model runs and no key is needed. Docker cannot be reached and the next
+failure is repaired; a person stops a repair; the Station that runs one is killed
+and another starts. Run both commands for each new version of
+`@kontourai/flow-agents`. Without `--image` only the part that needs no Docker
+runs.
+
 The [qualification command](../../scripts/qualify-isolated-repair.mjs) uses an
 isolated fixture workspace and synthetic provider credentials. A local Responses
 fixture directs the real CLI to change one file. It also exercises the public
