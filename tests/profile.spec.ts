@@ -189,6 +189,7 @@ test.describe('Profile retained usage', () => {
         status,
         expiresAt: null,
         message: '',
+        mayAskAgain: true,
         user: null,
       });
       let answer: object = wait('checking');

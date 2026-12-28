@@ -49,8 +49,8 @@ interface AuthState {
   } | null;
   renew: () => Promise<void>;
   isRenewing: boolean;
-  /** A person asks an App that has not answered again. */
-  checkAgain: () => void;
+  /** Asks an App that has not answered again; only for whoever can see to it. */
+  checkAgain?: () => void;
 }
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const connectionEvidence = `${activeConnection?.id ?? ''}:${activeConnection?.lastSuccessAt ?? ''}:${activeConnection?.credentialState ?? ''}`;
   const previousConnectionEvidence = useRef(connectionEvidence);
 
+  const [mayAskAgain, setMayAskAgain] = useState(false);
   const askedUntil = useRef(0);
   const show = useCallback((next: AuthStatus) => {
     setStatus(
@@ -105,6 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw result.error ?? new Error('Missing auth status');
       }
       show(authStatus.status);
+      setMayAskAgain('mayAskAgain' in authStatus);
       setProvider(authStatus.provider);
       setExpiresAt((previous) =>
         retainedExpiry(previous, authStatus.expiresAt),
@@ -142,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (data) {
       show(data.status);
+      setMayAskAgain('mayAskAgain' in data);
       setProvider(data.provider);
       setExpiresAt((previous) => retainedExpiry(previous, data.expiresAt));
       setUser(data.user ?? null);
@@ -184,9 +187,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       renew,
       isRenewing,
-      checkAgain,
+      checkAgain: mayAskAgain ? checkAgain : undefined,
     }),
-    [status, expiresAt, provider, user, renew, isRenewing, checkAgain],
+    [
+      status,
+      expiresAt,
+      provider,
+      user,
+      renew,
+      isRenewing,
+      mayAskAgain,
+      checkAgain,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

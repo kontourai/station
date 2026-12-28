@@ -86,9 +86,15 @@ describe('AuthProvider', () => {
 
   test('a silent App is looked at again by itself, and "Try again" says so for one try', async () => {
     vi.useFakeTimers();
-    const answer = (status: string) =>
+    const answer = (status: string, mayAskAgain = true) =>
       refreshAuthStatus.mockResolvedValue({
-        data: { status, provider: 'Acme', expiresAt: null, user: null },
+        data: {
+          status,
+          provider: 'Acme',
+          expiresAt: null,
+          user: null,
+          ...(mayAskAgain ? { mayAskAgain } : {}),
+        },
       });
     const pass = (ms: number) =>
       act(async () => {
@@ -114,7 +120,14 @@ describe('AuthProvider', () => {
       await pass(13_000);
       expect(probe.textContent).toBe('no-answer');
 
-      answer('valid');
+      // Somebody who can do nothing about it is not asked to.
+      answer('no-answer', false);
+      await pass(15_000);
+      fireEvent.click(probe);
+      await pass(0);
+      expect(probe.textContent).toBe('no-answer');
+
+      answer('valid', false);
       await pass(15_000);
       expect(probe.textContent).toBe('valid');
     } finally {

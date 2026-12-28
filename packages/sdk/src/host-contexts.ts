@@ -105,7 +105,10 @@ export interface SDKAuthState {
   provider: string;
   renew: () => Promise<void>;
   isRenewing: boolean;
-  /** Asks an app that has not answered again. Absent on an older host. */
+  /**
+   * Asks an app that has not answered again. Absent for whoever can't do
+   * anything about it, and on an older host; Station asks by itself anyway.
+   */
   checkAgain?: () => void;
 }
 
