@@ -8549,6 +8549,20 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * The last Session of a chat that really exists: not one that is only kept
+   * for the next message (`endsUnstarted`).
+   */
+  lastStartedConversationSessionId(conversationId: string): string {
+    this.initialize();
+    const lineage =
+      this.options.eventStore?.conversationSessions(conversationId) ?? [];
+    const last = this.sessionEventReads.endsUnstarted(lineage)
+      ? lineage.at(-2)
+      : lineage.at(-1);
+    return last?.sessionId ?? conversationId;
+  }
+
   /** The conversation a successor execution Session continues, if it is one. */
   successorConversationId(sessionId: string): string | undefined {
     return this.conversationLineage.successorConversationId(sessionId);
