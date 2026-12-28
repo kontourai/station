@@ -2,7 +2,7 @@ import {
   SETTINGS_FILE_CHANGED_CODE,
   SETTINGS_FILE_CHANGED_MESSAGE,
 } from '@kontourai/station-contracts/config';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { isRelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { SOMEBODY_ELSES_PART_CODE } from '@kontourai/station-contracts/orchestration';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
@@ -107,7 +107,7 @@ export function describeStationFailure(
   const remoteStatus = target?.remoteStatus ?? status;
   const refused = Boolean(
     verified &&
-      code !== MODEL_PROVIDER_AMBIGUOUS_CODE &&
+      !isRelayPreEffectRefusalCode(code) &&
       (target ||
         (status !== undefined &&
           status >= 400 &&

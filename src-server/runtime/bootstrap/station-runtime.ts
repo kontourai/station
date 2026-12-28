@@ -4870,6 +4870,13 @@ export class StationRuntime {
         : null;
   }
 
+  private pendingAgentReload(): Promise<void> | undefined {
+    return !this.agentConfigurationMutationsClosed &&
+      this.agentConfigurationRevision % 2 !== 0
+      ? this.agentConfigurationMutationQueue
+      : undefined;
+  }
+
   private getStableAgentConfigurationRevision(): number | null {
     if (
       this.agentConfigurationMutationsClosed ||
@@ -7297,6 +7304,7 @@ export class StationRuntime {
         MCPManager.getOriginalToolName(name, this.toolNameMapping),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      agentConfigurationReload: () => this.pendingAgentReload(),
       waitForAgentTools: (slug: string) => this.lateToolServers.waitFor(slug),
       isRuntimeAgentCurrent: (slug: string, agent: unknown) =>
         this.isRuntimeAgentCurrent(slug, agent),

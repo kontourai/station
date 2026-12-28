@@ -1,4 +1,3 @@
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -213,9 +212,9 @@ export function useRecordConversationController({
           clientTurnId,
         );
         if (live && invoked) {
-          const { isVerifiedProviderAmbiguityRefusal } = await loadOutbox();
-          if (isVerifiedProviderAmbiguityRefusal(error))
-            await live.notSent(failure.body, MODEL_PROVIDER_AMBIGUOUS_CODE);
+          const { verifiedRelayRefusalCode } = await loadOutbox();
+          const refusalCode = verifiedRelayRefusalCode(error);
+          if (refusalCode) await live.notSent(failure.body, refusalCode);
           else if (failure.delivery === 'refused')
             await live.notSent(failure.body);
           else await live.indeterminate(failure.body, { listed: true });

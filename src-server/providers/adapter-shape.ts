@@ -16,7 +16,7 @@ import type {
   SessionGrantScope,
 } from '@kontourai/station-contracts/input-request';
 import type { ModelInventoryExecutionIdentity } from '@kontourai/station-contracts/model-inventory';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import type { RelayPreEffectRefusalCode } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   EngineApprovalDecisions,
   EngineId,
@@ -108,13 +108,12 @@ export class SendTurnRefusedError extends Error {
 }
 
 export class RelayedTurnRefusedError extends SendTurnRefusedError {
-  readonly code = MODEL_PROVIDER_AMBIGUOUS_CODE;
-
   constructor(
     message: string,
     readonly finishAfterSettlement: (settled: boolean) => void,
+    readonly code: RelayPreEffectRefusalCode,
   ) {
-    super(message, 'model_unavailable');
+    super(message, PROVIDER_FAILURE_KINDS[code]);
     this.name = 'RelayedTurnRefusedError';
   }
 }
@@ -624,6 +623,12 @@ export interface ProviderAdapterShape {
     modelOptions: Record<string, unknown> | undefined,
   ): boolean;
   sendTurn(input: ProviderSendTurnInput): Promise<ProviderTurnStartResult>;
+  /** Only an exact dispatch still waiting before preparation can be cancelled here. */
+  cancelPendingAdmission?(
+    threadId: string,
+    clientTurnId: string,
+    turnId?: string,
+  ): boolean;
   interruptTurn(
     threadId: string,
     turnId?: string,

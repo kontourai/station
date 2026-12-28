@@ -1844,3 +1844,113 @@ describe('Chat Routes: the managed engine allow list (#4515)', () => {
     expect(streamPrimaryAgentChat).not.toHaveBeenCalled();
   });
 });
+
+describe('a message arriving during an Agent reload', () => {
+  test.each(['same', 'changed', 'deleted', 'revoked', 'stop', 'timeout'])(
+    'waits for the writer before preparation: %s',
+    async (outcome) => {
+      let resume!: () => void;
+      const writer = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      let reading = true;
+      let entered!: () => void;
+      const waiting = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const signal = new AbortController();
+      const agentSpecs = new Map([
+        ['writer', { name: 'Writer', prompt: 'before' }],
+      ]);
+      const activeAgents = new Map([['writer', { id: 'old' }]]);
+      const app = createChatRoutes({
+        configLoader: { getLaunchabilityRevision: () => 0 },
+        providerService: {
+          getLaunchabilityRevision: () => 0,
+          listProviderConnections: () => [],
+        },
+        getAgentConfigurationRevision: () => (reading ? null : 2),
+        mayWriteChatConversation: async () => reading || outcome !== 'revoked',
+        agentConfigurationReload: () => {
+          entered();
+          return reading ? writer : undefined;
+        },
+        activeAgents,
+        agentSpecs,
+        agentTools: new Map(),
+        memoryAdapters: new Map(),
+        logger: {
+          error: vi.fn(),
+          warn: vi.fn(),
+          info: vi.fn(),
+          debug: vi.fn(),
+        },
+      } as unknown as RuntimeContext);
+      streamPrimaryAgentChat
+        .mockClear()
+        .mockReturnValue(new Response('stream'));
+      vi.mocked(prepareChatRequest).mockClear();
+      if (outcome === 'timeout') vi.useFakeTimers();
+      try {
+        const response = app.request('/writer/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: 'Hello',
+            options: { conversationId: 'chat-1' },
+          }),
+          signal: signal.signal,
+        });
+        expect(
+          await Promise.race([
+            waiting.then(() => 'waiting'),
+            Promise.resolve(response).then(() => 'answered'),
+          ]),
+        ).toBe('waiting');
+        expect(prepareChatRequest).not.toHaveBeenCalled();
+        if (outcome === 'stop') signal.abort();
+        if (outcome === 'timeout') await vi.advanceTimersByTimeAsync(20_000);
+        if (outcome === 'stop' || outcome === 'timeout') {
+          const refused = await response;
+          expect(refused.ok).toBe(false);
+          if (outcome === 'timeout') {
+            expect(refused.status).toBe(409);
+            expect(await json(refused)).toMatchObject({
+              code: 'agents_refreshing',
+            });
+          }
+        }
+        reading = false;
+        activeAgents.set('writer', { id: 'current' });
+        if (outcome === 'deleted') {
+          agentSpecs.delete('writer');
+          activeAgents.delete('writer');
+        } else {
+          agentSpecs.set('writer', {
+            name: 'Writer',
+            prompt: outcome === 'changed' ? 'after' : 'before',
+          });
+        }
+        resume();
+        const result = await response;
+        if (outcome === 'same') {
+          expect(result.status).toBe(200);
+          expect(streamPrimaryAgentChat).toHaveBeenCalledOnce();
+          expect(streamPrimaryAgentChat).toHaveBeenCalledWith(
+            expect.objectContaining({ agent: activeAgents.get('writer') }),
+          );
+        } else {
+          if (outcome === 'revoked') expect(result.status).toBe(404);
+          if (outcome === 'deleted' || outcome === 'changed')
+            expect(result.status).toBe(409);
+          expect(prepareChatRequest).not.toHaveBeenCalled();
+          expect(streamPrimaryAgentChat).not.toHaveBeenCalled();
+        }
+      } finally {
+        reading = false;
+        resume();
+        vi.useRealTimers();
+      }
+    },
+  );
+});

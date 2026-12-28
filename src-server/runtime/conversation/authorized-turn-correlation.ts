@@ -36,6 +36,13 @@ const turnCorrelations = new AsyncLocalStorage<{
   skillExperienceContext?: string;
   mcpPromptOrigin?: VerifiedMcpPromptOrigin;
 }>();
+// In-process only. Once preparation can have effects, Stop must go through
+// normal turn cancellation and can no longer promise a pre-start refusal.
+export interface RelayAdmission {
+  signal: AbortSignal;
+  closed: boolean;
+}
+
 const relayHandoffs = new Map<
   string,
   {
@@ -45,6 +52,7 @@ const relayHandoffs = new Map<
     nativeMemory?: NativeMemoryHistoryCompanion;
     skillExperienceContext?: string;
     mcpPromptOrigin?: VerifiedMcpPromptOrigin;
+    admission?: RelayAdmission;
     expiresAt: number;
   }
 >();
@@ -159,6 +167,7 @@ export function issueAuthorizedTurnCorrelationHandoff(
   nativeForeground?: NativeForegroundRelayCompanion,
   skillExperienceContext?: string,
   mcpPromptOrigin?: VerifiedMcpPromptOrigin,
+  admission?: RelayAdmission,
 ): string {
   if (
     skillExperienceContext &&
@@ -180,6 +189,7 @@ export function issueAuthorizedTurnCorrelationHandoff(
   const handoffId = randomUUID();
   relayHandoffs.set(handoffId, {
     correlation: exact,
+    admission,
     ...(nativeOutput ? { nativeOutput } : {}),
     ...(nativeForeground ? { nativeForeground } : {}),
     ...(nativeMemory ? { nativeMemory } : {}),
@@ -190,6 +200,15 @@ export function issueAuthorizedTurnCorrelationHandoff(
     expiresAt: now + RELAY_HANDOFF_TTL_MS,
   });
   return handoffId;
+}
+
+export function readRelayAdmission(
+  handoffId: string | undefined,
+): RelayAdmission | undefined {
+  if (!handoffId || handoffId.length > 128) return undefined;
+  const handoff = relayHandoffs.get(handoffId);
+  if (!handoff || handoff.expiresAt <= Date.now()) return undefined;
+  return handoff.admission;
 }
 
 /** The matching private grant companion; identity is never serialized. */

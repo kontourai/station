@@ -12,6 +12,19 @@ export const MODEL_PROVIDER_AMBIGUOUS_OWNER_GUIDANCE =
   'Ask the Station owner to turn one off.';
 export const MODEL_PROVIDER_AMBIGUOUS_SUMMARY = `Couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`;
 
+export const AGENT_CONFIGURATION_CHANGED_CODE = 'agent_configuration_changed';
+export const AGENT_START_CANCELLED_CODE = 'agent_start_cancelled';
 export const RELAY_PRE_EFFECT_REFUSAL_CODES = [
+  AGENT_START_CANCELLED_CODE,
+  AGENT_CONFIGURATION_CHANGED_CODE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
 ] as const;
+
+export type RelayPreEffectRefusalCode =
+  (typeof RELAY_PRE_EFFECT_REFUSAL_CODES)[number];
+
+export function isRelayPreEffectRefusalCode(
+  code: unknown,
+): code is RelayPreEffectRefusalCode {
+  return RELAY_PRE_EFFECT_REFUSAL_CODES.some((candidate) => candidate === code);
+}

@@ -14808,6 +14808,24 @@ export class OrchestrationService {
           }
           assertInterruptCurrent();
           this.assertAdapterCurrent(adapter);
+          if (
+            !internal?.beforeProviderInterrupt &&
+            command.clientTurnId &&
+            adapter.cancelPendingAdmission?.(
+              command.threadId,
+              command.clientTurnId,
+              command.turnId,
+            )
+          ) {
+            this.persistReceipt(receipt);
+            return {
+              receipt,
+              result: {
+                outcome: 'pending-turn-start',
+                threadId: command.threadId,
+              },
+            };
+          }
           // UX audit T1: the settlement this returns is the ONLY thing that
           // knows whether the engine acknowledged (session kept warm and
           // resumable) or the budget expired and Station tore the process

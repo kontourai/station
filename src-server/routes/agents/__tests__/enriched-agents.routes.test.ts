@@ -448,6 +448,35 @@ describe('registry-backed enriched Agent routes', () => {
     );
   });
 
+  test('an active reload serves a nonempty refresh view then keeps the last stable list', async () => {
+    let revision: number | null = null;
+    const { app } = setup({ getAgentConfigurationRevision: () => revision });
+    const read = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      return json(response);
+    };
+    const cold = await read();
+    expect(cold.catalogState).toBe('reconciling');
+    expect(cold.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          unavailableReason: CATALOG_REFRESHING_REASON,
+        }),
+      ]),
+    );
+    revision = 2;
+    const ready = await read();
+    expect(ready.data.length).toBeGreaterThan(0);
+    expect(ready.catalogState).toBeUndefined();
+    revision = null;
+    expect(await read()).toMatchObject({
+      catalogState: 'reconciling',
+      catalogAsOf: expect.any(String),
+      data: ready.data,
+    });
+  });
+
   test('serves the last stable catalog while the runtime is reconciling', async () => {
     let unstable = false;
     let revision = 0;

@@ -67,6 +67,8 @@ const marked = {
 async function relay(
   input: {
     active?: boolean;
+    reloading?: boolean;
+    agentConfigurationReload?: () => Promise<void> | undefined;
     modelOverride?: boolean;
     injected?: boolean;
     appDefault?: string;
@@ -122,7 +124,8 @@ async function relay(
     appConfig,
     providerService,
     logger,
-    getAgentConfigurationRevision: () => 0,
+    agentConfigurationReload: input.agentConfigurationReload,
+    getAgentConfigurationRevision: () => (input.reloading ? null : 0),
     configLoader: {
       loadAgent: async () => spec,
       getProjectHomeDir: () => root,
@@ -356,6 +359,11 @@ async function relay(
     store,
     database,
     relayCalls: () => relayCalls,
+    stop: (clientTurnId: string) =>
+      service.dispatchWithReceipt(
+        { type: 'interruptTurn', threadId, clientTurnId },
+        { userId: owner, personStop: true },
+      ),
     restoreCurrentBoundary: () => {
       useLegacyBoundary = false;
     },
@@ -394,6 +402,82 @@ async function relay(
     },
   };
 }
+
+test('Stop cancels only the waiting message before the local relay prepares it', async () => {
+  let entered!: () => void;
+  const entry = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let release!: () => void;
+  const writer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let waiting = true;
+  const f = await relay({
+    active: true,
+    agentConfigurationReload: () => {
+      entered();
+      return waiting ? writer : undefined;
+    },
+  });
+  const result = f.sdk.continue('waiting').catch((error: unknown) => error);
+  try {
+    expect(await Promise.race([entry.then(() => 'waiting'), result])).toBe(
+      'waiting',
+    );
+    expect((await f.stop('another-message')).result).toMatchObject({
+      outcome: 'no-active-turn',
+    });
+    expect((await f.stop('waiting')).result).toMatchObject({
+      outcome: 'pending-turn-start',
+    });
+    expect(await result).toMatchObject({
+      code: 'agent_start_cancelled',
+      kind: 'cancelled',
+      failurePhase: 'refused',
+      retryable: false,
+    });
+  } finally {
+    waiting = false;
+    release();
+  }
+  expect(f.claim).not.toHaveBeenCalled();
+  expect(f.createModel).not.toHaveBeenCalled();
+  expect(f.streamText).not.toHaveBeenCalled();
+  expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await expect(f.sdk.continue('waiting')).rejects.toMatchObject({
+    code: 'client_turn_settled',
+  });
+  expect(f.relayCalls()).toBe(1);
+});
+
+test('the local relay proves a configuration refusal before preparing a message and keeps the settled key closed', async () => {
+  const f = await relay({ active: true, reloading: true });
+  await expect(f.sdk.continue('during-reload')).rejects.toMatchObject({
+    code: 'agent_configuration_changed',
+    kind: 'conflict',
+    failurePhase: 'refused',
+    retryable: false,
+  });
+  expect(f.responses).toEqual([
+    {
+      success: false,
+      error:
+        "Your agents changed just now, so this wasn't sent. Send it again.",
+      code: 'agent_configuration_changed',
+      failurePhase: 'refused',
+    },
+  ]);
+  expect(f.claim).not.toHaveBeenCalled();
+  expect(f.createModel).not.toHaveBeenCalled();
+  expect(f.streamText).not.toHaveBeenCalled();
+  expect(f.store.listEventPayloads(threadId, ['turn.started'])).toEqual([]);
+  await f.restart();
+  await expect(f.sdk.continue('during-reload')).rejects.toMatchObject({
+    code: 'client_turn_settled',
+  });
+  expect(f.relayCalls()).toBe(1);
+});
 
 test.each([
   {
@@ -477,6 +561,24 @@ test.each([
   [
     'a remote or injected base',
     () => Response.json(marked, { status: 409 }),
+    true,
+  ],
+  [
+    'a legacy 409 without proof that nothing was sent',
+    () =>
+      Response.json(
+        { success: false, error: 'Configuration changed' },
+        { status: 409 },
+      ),
+    false,
+  ],
+  [
+    'a configuration code from an injected base',
+    () =>
+      Response.json(
+        { ...marked, code: 'agent_configuration_changed' },
+        { status: 409 },
+      ),
     true,
   ],
   [

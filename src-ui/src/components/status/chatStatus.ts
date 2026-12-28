@@ -75,6 +75,8 @@ export interface ChatStatusInput {
   backgroundWork?: BackgroundWorkCounts;
   /** This chat's own send is out and its turn has not started yet. */
   sendAwaitingTurnStart?: boolean;
+  /** The target Station reports its own catalog is being reconciled. */
+  agentsRefreshing?: boolean;
   /** Station's delivery lookup said it has that send (`received`). */
   stationHasSend?: boolean;
   /**
@@ -240,11 +242,21 @@ export function deriveChatStatus(
       kind: 'sending',
       tone: 'neutral',
       glyph: 'working',
-      label: received ? 'Starting' : 'Sending',
+      label: received
+        ? 'Starting'
+        : input.agentsRefreshing
+          ? 'Loading agents'
+          : 'Sending',
       details: received
         ? [{ text: receivedDeliveryLabel(input.stationOutlivesApp) }]
-        : [],
-      action: received ? 'details' : undefined,
+        : input.agentsRefreshing
+          ? [
+              {
+                text: "Station is still loading your agents. Sending when they're ready.",
+              },
+            ]
+          : [],
+      action: received || input.agentsRefreshing ? 'details' : undefined,
     };
   }
   const details: ChatStatus['details'] = [];

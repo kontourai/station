@@ -189,6 +189,50 @@ describe('useSendMessage: durable before the request', () => {
     activeChatsStore.removeChat('peer-stop-tab');
   });
 
+  it('keeps text after a reload refusal and sends it under a new key only when asked', async () => {
+    const error = new ChatHttpError(
+      new StationHttpError(400, 'configuration changed', {
+        code: 'agent_configuration_changed',
+        kind: 'conflict',
+        failurePhase: 'refused',
+      }),
+      true,
+    );
+    sendExecutionMessageMock
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(receipt());
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    const content = 'Keep my message';
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    const state = activeChatsStore.getSnapshot()[chat]!;
+    expect(state.input).toBe(content);
+    expect(
+      state.messages?.find((entry) => entry.role === 'user'),
+    ).toMatchObject({
+      content,
+      deliveryNotice: {
+        state: 'not-sent',
+        code: 'agent_configuration_changed',
+        canRetry: false,
+        description:
+          "Your agents changed just now, so this wasn't sent. Send it again.",
+      },
+    });
+    expect(await outboundDispatch.snapshot()).toEqual([]);
+    expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+    await act(async () => {
+      await result.current(chat, 'codex', undefined, content);
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(2);
+    const keys = sendExecutionMessageMock.mock.calls.map(
+      ([, body]) => body.clientTurnId,
+    );
+    expect(keys).toEqual([expect.any(String), expect.any(String)]);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
   it.each(['refused', 'failed', 'indeterminate', undefined] as const)(
     'a provider ambiguity diagnostic with phase %s reflects only verified refusal evidence',
     async (failurePhase) => {
