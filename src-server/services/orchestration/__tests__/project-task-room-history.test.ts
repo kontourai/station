@@ -2515,22 +2515,21 @@ describe('ProjectTaskRoomHistory v2', () => {
       process.stdout.write('ready\\n');await new Promise((resolve)=>process.stdin.once('data',resolve));
       const result=await room.append({grant:capability,intent:{proposalId:'shared-proposal',occurredAt:'2026-08-16T00:00:00.000Z',body:{kind:'human-message',text:process.argv[2]}}});
       const closed=await room.close();store.close();process.stdout.write(JSON.stringify({result,closed}),()=>process.exit(0));`;
-      // On Windows `isAlive` stays true until somebody proves that every
-      // descendant is gone. These children start none, so their own end counts.
-      const expectEnded = (
-        execution: ReturnType<typeof executeOwnedProcess>,
-      ) => {
-        if (process.platform === 'win32')
-          expect(execution.child.exitCode).not.toBeNull();
-        else expect(execution.isAlive()).toBe(false);
-      };
       const run = (text: string) => {
         const execution = executeOwnedProcess(
           process.execPath,
           ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
           undefined,
           `project task room ${text}`,
-          { stdio: ['pipe', 'pipe', 'pipe'] },
+          {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            // Only the writer opens the room, not tsx's esbuild helper.
+            // On Windows count the writer's exit even if it failed before ready.
+            treeSettled: (): boolean =>
+              execution.child.pid === undefined ||
+              execution.child.exitCode !== null ||
+              execution.child.signalCode !== null,
+          },
         );
         const capture = captureOwnedProcessOutput(execution);
         const ready = new Promise<void>((resolve, reject) => {
@@ -2575,7 +2574,7 @@ describe('ProjectTaskRoomHistory v2', () => {
           return children;
         } catch (error) {
           // A sibling may already be waiting on stdin when a later start fails.
-          await Promise.all(
+          const cleanup = await Promise.allSettled(
             children.map(async ({ execution }) => {
               const result = await terminateSuiteExecution(execution, {
                 waitForSuiteSettlement,
@@ -2585,6 +2584,15 @@ describe('ProjectTaskRoomHistory v2', () => {
               expect(result).toMatchObject({ settled: true, errors: [] });
             }),
           );
+          const failures = cleanup.flatMap((result) =>
+            result.status === 'rejected' ? [result.reason] : [],
+          );
+          if (failures.length)
+            throw new AggregateError(
+              [error, ...failures],
+              'Room child startup and cleanup failed',
+              { cause: error },
+            );
           throw error;
         }
       };
@@ -2629,7 +2637,8 @@ describe('ProjectTaskRoomHistory v2', () => {
           )
           .sort(),
       ).toEqual(['committed', 'duplicate']);
-      for (const { execution } of executions) expectEnded(execution);
+      for (const { execution } of executions)
+        expect(execution.isAlive()).toBe(false);
       const [equivocation] = await start('different-content');
       equivocation.release();
       const equivocationTimeout = setTimeout(
@@ -2655,7 +2664,7 @@ describe('ProjectTaskRoomHistory v2', () => {
         kind: 'rejected',
         reason: 'idempotency-conflict',
       });
-      expectEnded(equivocation.execution);
+      expect(equivocation.execution.isAlive()).toBe(false);
       const reopened = history(path);
       const replay = await reopened.read({ grant: grant('history-read') });
       expect(replay.kind).toBe('available');
