@@ -2,8 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
-import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { scaleLivenessMs } from '../lib/liveness-scale.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const script = join(root, 'scripts/feature-preview-docs-check.mjs');
@@ -19,16 +19,12 @@ const registryFixture = `export class FeaturePreviewRegistry {
 const today = '2026-12-20';
 
 function run(directory: string, args: string[] = [`--today=${today}`]) {
-  const result = spawnSyncBounded(
-    process.execPath,
-    [script, ...args, directory],
-    {
-      cwd: directory,
-      encoding: 'utf8',
-      windowsHide: true,
-      timeout: scaleLivenessMs(30_000),
-    },
-  );
+  const result = spawnSync(process.execPath, [script, ...args, directory], {
+    cwd: directory,
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: scaleLivenessMs(30_000),
+  });
   expect(result.error).toBeUndefined();
   expect(result.signal).toBeNull();
   return { status: result.status, output: result.stdout + result.stderr };
@@ -465,7 +461,7 @@ describe('feature preview budget', () => {
     ].join('\n');
 
   function git(directory: string, args: string[]) {
-    const result = spawnSyncBounded(
+    const result = spawnSync(
       'git',
       [
         '-c',
