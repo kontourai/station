@@ -42,7 +42,7 @@ describe('attentionKindMark', () => {
     (kind) => {
       expect(attentionKindMark({ kind })).toEqual({
         Glyph: NeedsYouGlyph,
-        tone: 'active',
+        tone: 'attention',
       });
     },
   );

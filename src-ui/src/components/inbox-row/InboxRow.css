@@ -57,8 +57,8 @@
 }
 
 /* #5398: "Last message may not have arrived" with Check, under the row's
-   status. A flag beside the status, not a status: the caution hue without
-   the act-now pulse, and the row stays in the lane its status gives it. It
+   status. A flag beside the status, not a status: only the person can
+   check it, so its sign is amber like all that needs them, and the row stays in the lane its status gives it. It
    sits outside the row's open button (Check is a control of its own), so it
    is tucked up against the button's last line and starts where its text
    starts. */
@@ -79,6 +79,7 @@
 }
 .inbox-row__flag-glyph {
   flex: 0 0 auto;
+  color: var(--st-warning);
 }
 /* Check meets the touch floor on a phone; on a desktop it stays a line tall. */
 .inbox-row__flag-action {
@@ -359,28 +360,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Four coloured meanings (`WorkStatusTone`), each its own colour (C6):
- * act-now is the accent (it is the thing to click), a quiet run is the
- * caution amber, in-motion is the positive green, broken is the error red.
- * Everything else stays neutral. Attention and caution used to share the
- * amber, so "needs you" and "might be stuck" read as one. */
-/* Action fills do not guarantee text contrast on the selected row. */
+/* Three coloured meanings (`WorkStatusTone`), each its own colour (C6):
+ * what needs the person is amber, here as on Home and in the Inbox, in-motion
+ * is the positive green, broken is the error red. A colour theme moves the
+ * accent, so none of them is the accent. Everything else is neutral, a quiet
+ * or cut-off run too: its word and clock say it, and nobody has to act.
+ * The word of what needs the person stays in the text colour, which reads on
+ * a selected row; its sign carries the amber. */
 .inbox-row__status[data-tone="attention"] .inbox-row__word {
   color: var(--k-text);
 }
 
 .inbox-row__status[data-tone="attention"] .inbox-row__status-glyph,
 .inbox-row__slim-status[data-tone="attention"] {
-  color: var(--accent-primary);
+  color: var(--st-warning);
 }
 
 .inbox-row__status[data-tone="caution"] .inbox-row__word,
 .inbox-row__status[data-tone="caution"] .inbox-row__status-glyph,
-.inbox-row__slim-status[data-tone="caution"],
-.inbox-row__flag {
-  /* The kit's caution, as on every newer surface (Cut off on a child card),
-     so one caution reads in one colour everywhere. */
-  color: var(--k-caution);
+.inbox-row__slim-status[data-tone="caution"] {
+  color: var(--k-text-muted);
 }
 
 .inbox-row__status[data-tone="active"] .inbox-row__word,

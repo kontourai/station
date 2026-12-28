@@ -105,7 +105,7 @@
 }
 /* Something waits: the one card on the page that is not quiet. */
 .home-board__card[data-waiting] {
-  border-color: color-mix(in oklab, var(--k-caution) 45%, var(--k-line));
+  border-color: var(--st-warning-line);
 }
 .home-projects__last:hover .home-projects__work > :first-child {
   text-decoration: underline;

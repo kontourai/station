@@ -25,7 +25,7 @@ import './inboxPresentation.css';
  * always neutral: a stored notification's category names where it came from,
  * not whether anything went wrong, and its tone must not claim otherwise.
  */
-export type InboxTone = 'negative' | 'active' | 'neutral';
+export type InboxTone = 'negative' | 'attention' | 'neutral';
 
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
@@ -46,11 +46,11 @@ export function withEngineMark(mark: InboxMark, engine?: string): InboxMark {
     : mark;
 }
 
-/** The chat list's sign for what needs the person: “!” in the accent. */
-const NEEDS_YOU: InboxMark = { Glyph: NeedsYouGlyph, tone: 'active' };
+/** The chat list's sign for what needs the person: “!” in amber. */
+const NEEDS_YOU: InboxMark = { Glyph: NeedsYouGlyph, tone: 'attention' };
 
 export function attentionKindMark(item: AttentionKindFacts): InboxMark {
-  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'active' };
+  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'attention' };
   switch (item.kind) {
     case 'session-failed':
       return { Glyph: CloseGlyph, tone: 'negative' };

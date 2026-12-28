@@ -222,7 +222,7 @@ describe('TaskRow', () => {
       'Cut off',
       'Run finished',
     ]);
-    expect(chips[0]?.classList.contains('status-pill--caution')).toBe(true);
+    expect(chips[0]?.classList.contains('status-pill--neutral')).toBe(true);
     const marks = container.querySelectorAll(
       '.work-status [data-kind="cut-off"]',
     );

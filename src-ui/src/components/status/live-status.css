@@ -171,20 +171,11 @@ button.chat-status-pill {
   color: var(--k-active);
 }
 .chat-status-pill[data-tone="attention"] {
-  border-color: color-mix(
-    in srgb,
-    var(--warning-text) 55%,
-    var(--border-primary)
-  );
+  border-color: var(--st-warning-line);
   color: var(--text-primary);
 }
-.chat-status-pill[data-tone="attention"]
-  .live-status-glyph[data-kind="needs-you"] {
-  color: var(--accent-primary);
-}
-.chat-status-pill[data-tone="attention"]
-  .live-status-glyph:not([data-kind="needs-you"]) {
-  color: var(--warning-text);
+.chat-status-pill[data-tone="attention"] .live-status-glyph {
+  color: var(--st-warning);
 }
 .chat-status-pill[data-tone="broken"] {
   border-color: color-mix(
@@ -443,7 +434,7 @@ button.chat-status-pill {
   background: transparent;
 }
 .chat-status-pill__island:has([data-tone="attention"]) {
-  border-color: var(--k-caution);
+  border-color: var(--st-warning-line);
 }
 .chat-status-pill__island .chat-input__stop-btn {
   display: grid;

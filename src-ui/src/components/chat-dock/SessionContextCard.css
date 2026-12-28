@@ -181,10 +181,10 @@
 
 /* The ladder's colour discipline, as the inbox row draws it. */
 .session-context-card__status[data-tone="attention"] {
-  color: var(--accent-primary);
+  color: var(--st-warning-ink);
 }
 .session-context-card__status[data-tone="caution"] {
-  color: var(--warning-text);
+  color: var(--k-text-muted);
 }
 .session-context-card__status[data-tone="active"] {
   color: var(--success-text);

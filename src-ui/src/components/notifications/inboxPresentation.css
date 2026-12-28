@@ -17,9 +17,9 @@
   color: var(--k-negative);
 }
 
-.inbox-mark--active {
-  background: color-mix(in oklab, var(--st-accent) 12%, transparent);
-  color: var(--st-accent);
+.inbox-mark--attention {
+  background: var(--st-warning-soft);
+  color: var(--st-warning);
 }
 
 /* An engine-led tile: the engine's own mark, with the row kind's glyph as a

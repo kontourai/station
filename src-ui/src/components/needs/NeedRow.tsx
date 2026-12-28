@@ -108,9 +108,9 @@ export function NeedRow({
           {since && <span className="need-row__since">{aside(since)}</span>}
           {'work' in target && <WorkDraft item={target.work} />}
           {need.by && <span className="need-row__by">{aside(need.by)}</span>}
+          {what && need.place && <span className="need-row__dot">{DOT}</span>}
           {what && (
             <span className="need-row__what">
-              {need.place && <span className="need-row__dot">{DOT}</span>}
               {happened}
               {then && <span className="need-row__then">{then}</span>}
             </span>
