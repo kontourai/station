@@ -447,6 +447,12 @@ function ScopedEngineSignInPanel({
     (method) => method.operation !== 'sign-out',
   );
   const paired = presentation?.deviceClass === 'paired';
+  const terminalHint =
+    data.allowed.terminal && presentation
+      ? hostActionCopy('engine-sign-in-terminal', presentation)
+      : null;
+  const shareTerminalHint =
+    methods.length > 1 && methods.every((method) => method.kind === 'terminal');
 
   // Match the account card when the panel manages a shared CLI login.
   const checkLabel = signOut ? 'Refresh' : 'Check again';
@@ -499,7 +505,7 @@ function ScopedEngineSignInPanel({
               }
               componentProps={{
                 isOpen: true,
-                title: `Sign out of ${signOut.accountName} on this computer?`,
+                title: `Sign out of ${signOut.accountName} on ${hostLabel(presentation)}?`,
                 message: `Other programs that use ${signOut.accountName}’s sign-in are signed out, too.`,
                 confirmLabel: 'Sign out',
                 cancelLabel: 'Cancel',
@@ -558,6 +564,9 @@ function ScopedEngineSignInPanel({
         />
       )}
 
+      {!mustSignOut && shareTerminalHint && terminalHint && (
+        <small>{terminalHint}</small>
+      )}
       {!mustSignOut && methods.length > 0 && (
         <ul className="engine-sign-in__methods">
           {methods.map((method) => {
@@ -569,15 +578,8 @@ function ScopedEngineSignInPanel({
                   <strong>{method.name}</strong>
                   {method.description && <small>{method.description}</small>}
                   {method.kind === 'terminal' &&
-                    !terminalBlocked &&
-                    presentation && (
-                      <small>
-                        {hostActionCopy(
-                          'engine-sign-in-terminal',
-                          presentation,
-                        )}
-                      </small>
-                    )}
+                    !shareTerminalHint &&
+                    terminalHint && <small>{terminalHint}</small>}
                   {method.kind === 'agent' && presentation && (
                     <small>
                       {hostActionCopy('engine-sign-in-browser', presentation)}

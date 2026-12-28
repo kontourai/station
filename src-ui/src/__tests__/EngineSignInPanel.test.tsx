@@ -182,7 +182,7 @@ test('sign-out requires confirmation and the result remains visible when Google 
   );
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
   const dialog = await screen.findByRole('dialog', {
-    name: 'Sign out of Kiro CLI on this computer?',
+    name: 'Sign out of Kiro CLI on studio?',
   });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
   expect(await screen.findByText('Signed out of Kiro.')).toBeTruthy();
@@ -203,6 +203,26 @@ test('sign-out requires confirmation and the result remains visible when Google 
       methodId: 'station:cli-sign-out',
       confirmedSignOut: true,
     }),
+  );
+});
+
+test('a paired device explains the shared terminal once above the sign-in choices', async () => {
+  presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+  serve({
+    ...baseView,
+    methods: ['Device code', 'Google', 'GitHub'].map((name) => ({
+      id: name,
+      name,
+      kind: 'terminal',
+    })),
+  });
+  renderPanel();
+  const list = await screen.findByRole('list');
+  expect(within(list).getAllByRole('button', { name: 'Sign in' })).toHaveLength(
+    3,
+  );
+  expect(screen.getByText(/terminal on Studio Mac/)).toBe(
+    list.previousElementSibling,
   );
 });
 
