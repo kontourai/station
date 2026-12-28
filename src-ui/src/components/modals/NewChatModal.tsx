@@ -1998,11 +1998,9 @@ export function NewChatModal({
     ),
   );
   const worktreeBaseNote = worktreeBaseNoteForEnvironment(startEnvironmentId);
-  // An Agent that can't start says what it needs above the box.
   const signInLine =
     !targetStart.active &&
     draftAgent &&
-    agentRunnability(draftAgent).runnable &&
     stationIdForEnvironment(startEnvironmentId) === 'current'
       ? engineSignInLine(
           agentConnections,
@@ -2714,7 +2712,11 @@ export function NewChatModal({
             )}
             {runtimeLoading || modelsLoading ? (
               <SkeletonList count={1} label="Checking chat setup" />
-            ) : needsChoice || homeAsks || choosingAgent ? null : !draftAgent ||
+            ) : needsChoice ||
+              homeAsks ||
+              choosingAgent ||
+              // The line with its "Sign in" is all that is needed then.
+              signInLine ? null : !draftAgent ||
               !agentRunnability(draftAgent).runnable ? (
               <React.Suspense
                 fallback={

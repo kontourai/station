@@ -733,7 +733,16 @@ export function HomeStartComposer({
     publishHomeEngineAsk(engineAsk);
     return () => publishHomeEngineAsk(undefined);
   }, [engineAsk]);
-  const setupAgent = preparing ? undefined : cannotStart;
+  const signInLine =
+    !onShapeTask && agent && stationFor(agent) === 'current'
+      ? engineSignInLine(
+          agentConnections,
+          agent.execution?.agentConnectionId,
+          Boolean(prompt.trim()),
+        )
+      : undefined;
+  // The line with its "Sign in" is all that is needed then.
+  const setupAgent = preparing || signInLine ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -1193,16 +1202,7 @@ export function HomeStartComposer({
             : notice && { ...notice, onDismiss: () => setNotice(null) })
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
-        note={
-          signInNote ??
-          (!onShapeTask && agent && stationFor(agent) === 'current'
-            ? engineSignInLine(
-                agentConnections,
-                agent.execution?.agentConnectionId,
-                Boolean(prompt.trim()),
-              )
-            : undefined)
-        }
+        note={signInNote ?? signInLine}
       >
         {fixedProjectMissing && (
           <p role="alert">
