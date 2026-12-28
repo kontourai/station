@@ -332,13 +332,18 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
     expect(back().querySelector('.count-pill--attention')).toBeNull();
     expect(described()).toBe('2 other chats are working, 4 unread chats');
   });
+});
 
-  test('a computer’s toggle turns for every working chat and says how many, without a number', () => {
-    renderBar({ working: 1, workingHere: true });
-    const toggle = screen.getByRole('button', {
-      name: 'Show chats, 1 chat is working',
-    });
-    expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
-    expect(toggle.textContent).toBe('');
+test('on a computer the ring leaves out the chat on screen, as on a phone', () => {
+  renderBar({ working: 1, workingHere: true });
+  const alone = screen.getByRole('button', { name: 'Show chats' });
+  expect(alone.querySelector('[data-kind="working"]')).toBeNull();
+  cleanup();
+  renderBar({ working: 2, workingHere: true });
+  const toggle = screen.getByRole('button', {
+    name: 'Show chats, 1 chat is working',
   });
+  expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
+  // Nobody has an unread reply, so the ring is empty.
+  expect(toggle.textContent).toBe('');
 });
