@@ -113,6 +113,8 @@ for (const width of [390, 1440])
     }
   });
 
+/** Two lines on a phone in every font. */
+const TWO_LINES = 'Changed on another device, so your choice wasn’t saved.';
 const rowFixture = `
   import {useState} from 'react';
   import {createRoot} from 'react-dom/client';
@@ -121,6 +123,7 @@ const rowFixture = `
     const [failed, setFailed] = useState(false);
     const [shortFailed, setShortFailed] = useState(false);
     const [settingsFailed, setSettingsFailed] = useState(false);
+    const [longFailed, setLongFailed] = useState(false);
     const row = {label: 'Import preferences', description: 'Fills choices you haven’t saved yet.'};
     return <main style={{padding: 16}}>
       <PageRow {...row} label="First" />
@@ -137,6 +140,9 @@ const rowFixture = `
         <PageRow label="Claude" className="settings-says" control={<button id="settings-choose" className="button" onClick={() => setSettingsFailed(true)}>Default</button>}
           notice={settingsFailed ? {tone: 'warning', text: 'This may not be saved in Settings.', action: {label: 'Reload', onClick() {}}} : null} />
         <PageRow label="After" className="settings-after" />
+        <PageRow label="Gemini" className="settings-long" control={<button id="settings-long" className="button" onClick={() => setLongFailed(true)}>Default</button>}
+          notice={longFailed ? {tone: 'warning', text: ${JSON.stringify(TWO_LINES)}} : null} />
+        <PageRow label="After that" className="settings-after-long" />
       </div></section>
       <p>Below</p>
     </main>;
@@ -207,6 +213,13 @@ for (const width of [390, 1440])
           '.settings-after',
           'This may not be saved in Settings.',
         ],
+        [
+          '.settings-plain',
+          '.settings-long',
+          '#settings-long',
+          '.settings-after-long',
+          TWO_LINES,
+        ],
       ]) {
         expect((await box(says)).height).toBe((await box(plain)).height);
         await expectNothingMoves(page, {
@@ -215,6 +228,10 @@ for (const width of [390, 1440])
           message: page.getByText(text),
         });
         const over = await box(`${says} .attached-notice__strip`);
+        if (text === TWO_LINES && width === 390)
+          expect(
+            (await box(`${says} .attached-notice__text`)).height,
+          ).toBeGreaterThan(30);
         expect(over.y, says).toBeGreaterThanOrEqual(
           (await box(control)).bottom - 1,
         );
