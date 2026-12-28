@@ -1193,18 +1193,19 @@ describe('blocking forms from server summaries across work surfaces', () => {
 
 it('work on another Station that doesn’t answer is last known, without a clock that goes on', () => {
   const elsewhere = (statusUnavailable?: true) => {
-    const { item, facts } = rowFor({
-      ...RUNNING_TOOL,
-      delegation: {
-        taskId: 'task:1',
-        environmentKind: 'peer',
-        environmentId: 'workshop',
-        environmentName: 'Workshop',
-        targetKind: 'agent',
-        targetId: 'codex',
-        ...(statusUnavailable ? { statusUnavailable } : {}),
-      },
-    } as OrchestrationSessionSummary);
+    const { item, facts } = rowFor(
+      folded('runningTool', {
+        delegation: {
+          taskId: 'task:1',
+          environmentKind: 'peer',
+          environmentId: 'workshop',
+          environmentName: 'Workshop',
+          targetKind: 'agent',
+          targetId: 'codex',
+          ...(statusUnavailable ? { statusUnavailable } : {}),
+        },
+      }),
+    );
     return workStatus(item, NOW, facts);
   };
   const known = elsewhere();
