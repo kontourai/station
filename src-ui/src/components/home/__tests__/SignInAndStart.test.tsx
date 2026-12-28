@@ -736,14 +736,15 @@ describe('Sign in and start', () => {
   });
 
   test.each([
-    ['nothing saved', {}],
+    ['nothing saved', {}, 'Checking which Agent will start'],
     [
       'Claude Code saved',
       { newChatDefault: { agent: 'claude', reason: 'chosen' } },
+      'Checking Claude Code…',
     ],
   ])(
     'no engine is offered for sign-in before every Agent is back, then the right one (%s)',
-    async (_saved, config) => {
+    async (_saved, config, checking) => {
       engine.state.config = config;
       // Codex comes back first; Claude Code is the one to sign in to.
       withCodex.on = true;
@@ -752,9 +753,7 @@ describe('Sign in and start', () => {
       fireEvent.change(message(), { target: { value: DRAFT } });
       const form = screen.getByRole('form', { name: 'Start work' });
       expect(
-        await within(form).findByRole('status', {
-          name: 'Checking which Agent will start',
-        }),
+        await within(form).findByRole('status', { name: checking }),
       ).toBeTruthy();
       expect(
         within(form).queryByRole('button', { name: 'Sign in and start' }),
@@ -766,11 +765,7 @@ describe('Sign in and start', () => {
       await within(form).findByRole('button', { name: 'Sign in and start' });
       expect(form.textContent).toContain('Claude Code');
       expect(form.textContent).not.toContain('Codex');
-      expect(
-        within(form).queryByRole('status', {
-          name: 'Checking which Agent will start',
-        }),
-      ).toBeNull();
+      expect(within(form).queryByRole('status', { name: checking })).toBeNull();
       expect(engine.state.starts).toBe(0);
       expect(intents).toHaveLength(0);
     },

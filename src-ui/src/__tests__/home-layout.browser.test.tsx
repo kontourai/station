@@ -25,7 +25,9 @@ const fixture = `
   const rooms = {needs: 0, elsewhere: 0, working: 1, finished: 1, projects: 2};
   function Home() {
     const [newcomer, setNewcomer] = useState(true);
+    const [more, setMore] = useState();
     window.setNewcomer = setNewcomer;
+    window.setMore = setMore;
     return <section className="home-view">
       <div className="home-view__start start-line">
         {/* As in HomeStartComposer: it hides the box while the dock has it. */}
@@ -44,7 +46,10 @@ const fixture = `
             canStart={false}
             pending={false}
             onStart={noop}
-          />
+            note={more && 'A rather long engine name isn’t available right now. Choose another one.'}
+          >
+            {more === 'card' && <div style={{height: 160}}>Setup</div>}
+          </StartComposer>
         </div>
       </div>
       <div className="home-view__dash">
@@ -93,6 +98,37 @@ test('the box stays clear of the page, a list without a row keeps one height, an
       expect(
         await notice.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
+    }
+    // Whatever the box has to say at rest, the page makes room for it, and
+    // opening the box moves nothing.
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const more of ['note', 'card', undefined]) {
+        await page.evaluate(
+          (value) =>
+            (
+              window as unknown as { setMore: (value?: string) => void }
+            ).setMore(value),
+          more,
+        );
+        const heading = '.home-frame .home-board__heading';
+        await expect
+          .poll(
+            async () =>
+              (await box(heading)).y - (await bottom('.start-composer')),
+          )
+          .toBeGreaterThan(8);
+        const before = (await box(heading)).y;
+        await page.locator('.start-composer textarea').focus();
+        await expect
+          .poll(() => page.locator('.start-composer[data-open]').count())
+          .toBe(1);
+        expect((await box(heading)).y, `${width}, ${more}`).toBe(before);
+        await page.locator('.start-composer textarea').blur();
+        await expect
+          .poll(() => page.locator('.start-composer[data-open]').count())
+          .toBe(0);
+      }
     }
     // Beside two lists the empty card ends where the lower one does.
     expect(await bottom('.home-frame .home-board__needs')).toBeCloseTo(

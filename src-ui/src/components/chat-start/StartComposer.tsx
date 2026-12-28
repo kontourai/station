@@ -54,8 +54,10 @@ import {
   Skeleton,
   SkeletonBlock,
 } from '../state';
+import { CHECKING_AGENT, CheckingAgent } from './CheckingAgent';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import { useLineRoom } from './useLineRoom';
 import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
 
@@ -212,6 +214,8 @@ export type StartAgentChip =
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
       agent?: AgentData;
+      /** The Agent the person counts on, while the list doesn't have it. */
+      agentName?: string;
       /**
        * The resolver's Model label. The resolver's "no model" literal is a
        * gap, not a Model: the chip then names the Agent alone.
@@ -382,6 +386,7 @@ export function StartComposer({
   contextItems,
   onToggleContextItem,
   canStart: startAllowed,
+  checkingLabel,
   pending,
   promptReadOnly,
   onStart,
@@ -457,6 +462,13 @@ export function StartComposer({
   contextItems?: StartContextItem[];
   onToggleContextItem?: (id: string) => void;
   canStart: boolean;
+  /**
+   * Only what is still being found out keeps Start off: nothing is missing as
+   * far as the box knows.
+   */
+  checking?: boolean;
+  /** What is being looked at, in the Agent's place (`checkingAgentLabel`). */
+  checkingLabel?: string;
   pending: boolean;
   promptReadOnly?: boolean;
   /** `button` is where a question about the start can hang. */
@@ -605,7 +617,7 @@ export function StartComposer({
     };
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
-  const agentName = readyAgent?.agent?.name;
+  const agentName = readyAgent?.agent?.name ?? readyAgent?.agentName;
   const [choiceNeeded, setChoiceNeeded] = useState(false);
   const remote =
     readyAgent?.agent &&
@@ -660,6 +672,7 @@ export function StartComposer({
       prompt !== '' ||
       Boolean(files?.list.length || fileError || voiceError) ||
       drop.isDraggingFiles);
+  useLineRoom(rootRef, line && !open);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
@@ -1008,7 +1021,7 @@ export function StartComposer({
                     }
                     loadingLabel={
                       agent.status === 'loading'
-                        ? 'Checking which Agent will start'
+                        ? (checkingLabel ?? CHECKING_AGENT)
                         : undefined
                     }
                     label={agentIdentity.label}
@@ -1031,13 +1044,10 @@ export function StartComposer({
                     )}
                   >
                     {agent.status === 'loading' ? (
-                      <span
+                      <CheckingAgent
+                        label={checkingLabel}
                         className="start-composer__chip start-composer__chip--loading"
-                        role="status"
-                        aria-label="Checking which Agent will start"
-                      >
-                        <Skeleton variant="line" width="9rem" />
-                      </span>
+                      />
                     ) : (
                       <ComposerChoice
                         className={`start-composer__chip start-composer__chip--agent${agent.needsSetup ? ' start-composer__chip--attention' : ''}`}
