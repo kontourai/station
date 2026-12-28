@@ -1732,25 +1732,29 @@ function ChatMessageListComponent({
   // A projected open turn grows without a shell flush or message-count change.
   const tailContentLength = lastMessage?.content?.length ?? 0;
   const tailPartsLength = lastMessage?.contentParts?.length ?? 0;
+  // New text can arrive between touchstart and the next scroll event,
+  // before either the row observer or the reader's position has caught up.
+  const canFollowTail = useCallback(() => {
+    const input = readerInputRef.current;
+    return (
+      !input.touching &&
+      !input.pressing &&
+      !readerHoldRef.current &&
+      !isUserScrolledUpRef.current
+    );
+  }, []);
   const pinToLatest = useCallback(() => {
     if (pinFrameRef.current !== undefined)
       cancelAnimationFrame(pinFrameRef.current);
     const el = messagesContainerRef.current;
-    if (
-      !el ||
-      isUserScrolledUpRef.current ||
-      readerHoldRef.current ||
-      approvalRevealPending.current
-    )
-      return;
+    if (!el || !canFollowTail() || approvalRevealPending.current) return;
     writeProgrammaticScroll(el, el.scrollHeight);
     markTranscriptPhase('pin-layout');
     pinFrameRef.current = requestAnimationFrame(() => {
       pinFrameRef.current = undefined;
       if (
         messagesContainerRef.current &&
-        !isUserScrolledUpRef.current &&
-        !readerHoldRef.current &&
+        canFollowTail() &&
         !approvalRevealPending.current
       ) {
         markTranscriptPhase('pin-raf');
@@ -1760,7 +1764,7 @@ function ChatMessageListComponent({
         );
       }
     });
-  }, [writeProgrammaticScroll, messagesContainerRef]);
+  }, [canFollowTail, writeProgrammaticScroll, messagesContainerRef]);
   // Only a message of the reader's that is new ends the hold. Its id is not
   // its identity: the composer's bubble (client id) gains its `turn.started`
   // event and is then replaced by the server's copy (`<that event>:user`),
@@ -2802,6 +2806,32 @@ function ChatMessageListComponent({
   // A press can end outside the transcript, so its end is observed globally.
   const releaseTouchRef = useRef<(event: Event) => void>(() => {});
   useEffect(() => {
+    const finishPress = () => {
+      const input = readerInputRef.current;
+      if (input.touching || input.pressing) return;
+      const el = messagesContainerRef.current;
+      if (
+        !el?.clientHeight ||
+        el.scrollHeight - el.scrollTop - el.clientHeight <= 1
+      )
+        return;
+      const selection = el.ownerDocument.getSelection();
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        el.contains(selection.anchorNode)
+      ) {
+        // The selected text is the reader's place, just like a scroll up.
+        isUserScrolledUpRef.current = true;
+        setIsUserScrolledUp(true);
+        visibleAnchorRef.current = captureChatScrollAnchor(el);
+        return;
+      }
+      // A long press can outlast the growth observer's bounded settle loop.
+      // A final chunk has no later update to bring the reader to the end.
+      if (!isUserScrolledUpRef.current && !readerHoldRef.current)
+        settleAfterInput();
+    };
     const releaseTouch = (event: Event) => {
       const input = readerInputRef.current;
       if (!input.touching) return;
@@ -2816,6 +2846,7 @@ function ChatMessageListComponent({
         input.scrollUntil,
         performance.now() + TOUCH_MOMENTUM_GRACE_MS,
       );
+      finishPress();
     };
     const releasePress = (event: Event) => {
       const input = readerInputRef.current;
@@ -2832,13 +2863,16 @@ function ChatMessageListComponent({
           performance.now() + READER_INPUT_GRACE_MS,
         );
       input.draggingScrollbar = false;
+      finishPress();
     };
     // Leaving the page or opening a context menu can swallow a release.
     const releaseAll = () => {
       const input = readerInputRef.current;
+      if (!input.touching && !input.pressing) return;
       input.touching = false;
       input.pressing = false;
       input.draggingScrollbar = false;
+      finishPress();
     };
     releaseTouchRef.current = releaseTouch;
     const listeners: Array<[string, (event: Event) => void]> = [
@@ -2860,7 +2894,7 @@ function ChatMessageListComponent({
         window.removeEventListener(type, listener, true);
       document.removeEventListener('visibilitychange', releaseAll);
     };
-  }, []);
+  }, [messagesContainerRef, settleAfterInput]);
 
   // Glide to the newest message, then hand back to tail-follow. The reader
   // stays "scrolled up" for the glide so the pin and the virtualizer's
@@ -3635,6 +3669,7 @@ function ChatMessageListComponent({
                             !approvalRevealRowId &&
                             !requestedMessageRowId
                           }
+                          canFollowTail={canFollowTail}
                           followTick={`${tailContentLength}:${tailPartsLength}`}
                           anchorVersion={scrollAnchorVersion}
                           preserveAnchor={
