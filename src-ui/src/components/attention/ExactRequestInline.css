@@ -175,7 +175,15 @@
 }
 
 .chat-row > .exact-request--row {
-  padding: 0 var(--chat-row-padding) var(--chat-row-padding);
+  padding: 0 var(--chat-row-padding) var(--chat-row-pad-block);
+}
+/* A finger's press area is taller than the words in it, so it reaches into the
+   room under the name instead of adding to it. */
+.chat-row--phone > .exact-request.exact-request--row {
+  position: relative;
+  z-index: 1;
+  margin-block-start: calc(-1 * var(--chat-row-pad-block));
+  padding-block-end: 0;
 }
 
 .exact-request__summary {

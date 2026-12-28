@@ -415,3 +415,16 @@ export function sessionLadderWord(
       return SESSION_STATUS_WORDS.idle;
   }
 }
+
+/** How a failure that the engine reported begins, before the engine's words. */
+export const ENGINE_ERROR_LEAD = 'The engine reported an error: ';
+
+/**
+ * A failure in the one line a list has for it: the cause itself. The whole
+ * sentence stands in the chat and in its Details.
+ */
+export function failureCause(detail: string): string {
+  if (!detail.startsWith(ENGINE_ERROR_LEAD)) return detail;
+  const cause = detail.slice(ENGINE_ERROR_LEAD.length);
+  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)}` || detail;
+}

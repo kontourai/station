@@ -83,6 +83,7 @@ const ALLOW_ONCE = {
 
 export function ExactRequestInline({
   conversationRow = false,
+  resting = false,
   reference,
   openHref,
   chatLinked = false,
@@ -93,6 +94,8 @@ export function ExactRequestInline({
   instanceKey,
 }: {
   conversationRow?: boolean;
+  /** In sight, and takes no press: chats are being chosen around it. */
+  resting?: boolean;
   reference: AttentionRequestReference;
   openHref?: string;
   /** The chat's name above it leads there already. */
@@ -127,6 +130,7 @@ export function ExactRequestInline({
         ])}
         authority={authority}
         conversationRow={conversationRow}
+        resting={resting}
         reference={reference}
         openHref={openHref}
         chatLinked={chatLinked}
@@ -142,6 +146,7 @@ export function ExactRequestInline({
 
 function ExactRequestDecisionRow({
   conversationRow,
+  resting,
   authority,
   reference,
   openHref,
@@ -153,6 +158,7 @@ function ExactRequestDecisionRow({
   instanceKey,
 }: {
   conversationRow: boolean;
+  resting: boolean;
   chatLinked: boolean;
   asksQuestion: boolean;
   gone: boolean;
@@ -347,6 +353,7 @@ function ExactRequestDecisionRow({
       data-testid="exact-request-inline"
       data-own-link={chatLinked || answersInChat ? undefined : ''}
       data-expanded={(summary && reviewing) || undefined}
+      inert={resting}
       tabIndex={-1}
       ref={rowRef}
       style={

@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { ProviderSession } from '../provider.js';
 import {
+  ENGINE_ERROR_LEAD,
+  failureCause,
   orchestrationLifecycleLabel,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
@@ -246,4 +248,12 @@ describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
       });
     }
   });
+});
+
+test('a list gets the cause of a failure without the words every one begins with', () => {
+  expect(failureCause(`${ENGINE_ERROR_LEAD}rate limit`)).toBe('Rate limit');
+  expect(failureCause('The engine exited with code 1.')).toBe(
+    'The engine exited with code 1.',
+  );
+  expect(failureCause(ENGINE_ERROR_LEAD)).toBe(ENGINE_ERROR_LEAD);
 });

@@ -141,7 +141,43 @@ const TASK_ATTENTION: readonly [RegExp, WorkStatusRung][] = [
   [/ (blocked|Fix attempts used)$/i, 'blocked'],
 ];
 
+/**
+ * The rung in the lane the bell gives it (`WorkFacts.openRequests`). A row
+ * whose request the bell does not list is at work, or it waits: a Task that is
+ * blocked or up for review, a message that goes out by itself, a chat the
+ * person put off. It keeps its word, unless that says it needs them.
+ */
 function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
+  const own = ownRungFor(item, facts);
+  const requests = facts?.openRequests;
+  if (requests === undefined || own.lane === 'external') return own;
+  if (requests > 0)
+    return own.lane === 'needsYou'
+      ? own
+      : {
+          rung: facts?.attention ?? 'waiting',
+          lane: 'needsYou',
+          tone: 'attention',
+          word: WORK_STATUS_WORDS.needsYou,
+        };
+  if (own.lane !== 'needsYou') return own;
+  const saysNeedsYou =
+    own.rung === 'approval' ||
+    own.rung === 'answer' ||
+    own.word === WORK_STATUS_WORDS.needsYou;
+  return {
+    ...own,
+    ...(saysNeedsYou ? { word: SESSION_STATUS_WORDS.scheduled } : {}),
+    tone: own.tone === 'attention' ? 'caution' : own.tone,
+    lane: facts?.activity
+      ? 'running'
+      : own.rung === 'failed'
+        ? 'finished'
+        : 'idle',
+  };
+}
+
+function ownRungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   if (item.kind === 'task') {
     // The word and the lifecycle are the Tasks board's (`deriveTaskLane`).
     const word = item.kindLabel;
@@ -414,4 +450,20 @@ export function workStatus(
  */
 export function workStatusText(status: Pick<WorkStatus, 'word' | 'detail'>) {
   return [status.word, status.detail].filter(Boolean).join(' · ');
+}
+
+/**
+ * The state beside a row's name, where the column is narrow. A Task's own word
+ * names its agent ("Claude Code needs your approval"); the row's mark shows who
+ * that is, so here it is said like a chat's.
+ */
+export function shortWorkWord(
+  item: Pick<HomeWorkItem, 'kind'>,
+  { rung, word }: Pick<WorkStatus, 'rung' | 'word'>,
+): string {
+  if (item.kind !== 'task') return word;
+  if (rung === 'running') return WORK_STATUS_WORDS.working;
+  if (rung === 'approval' || rung === 'answer')
+    return WORK_STATUS_WORDS.needsYou;
+  return word.replace(/^Task · /, '').replace(/ · nobody working$/, '');
 }

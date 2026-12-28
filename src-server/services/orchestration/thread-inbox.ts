@@ -1059,6 +1059,8 @@ export interface ThreadInboxDeliveryPorts {
   };
   readonly automation?: AutomationInboxPlacement;
   readonly store: ThreadInboxStore;
+  /** Whether a chat was deleted: a late wake-up or result is not kept for it. */
+  isDeleted?(conversationId: string): boolean;
   /** A Session's lifecycle fold events, oldest first (`ACTIVE_TURN_FOLD_METHODS`). */
   foldEvents(threadId: string): readonly SessionWaitFoldEvent[];
   headSequence(threadId: string): number;
@@ -1858,6 +1860,8 @@ export class ThreadInboxDelivery {
     )
       return { outcome: 'not-permitted' };
     if (input.payload.serverAutomationIntentId && !this.ports.automation)
+      return { outcome: 'not-permitted' };
+    if (this.ports.isDeleted?.(input.conversationId))
       return { outcome: 'not-permitted' };
     const inbox = this.personalInboxOf(input.conversationId);
     // A personal "not-permitted" response can fall back to a live send.

@@ -427,7 +427,7 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
  * already renders as the row's eyebrow via `attentionKindLabel`, so a failed
  * session announced itself with the same three words twice and three failures
  * from three different sessions were byte-identical rows. It is now the
- * session's `displayTitle`, falling back to `'Untitled session'` — never a
+ * session's `displayTitle`, falling back to `UNTITLED_CHAT_TITLE` — never a
  * thread id (station#3139).
  */
 export interface SessionFailedAttentionItem

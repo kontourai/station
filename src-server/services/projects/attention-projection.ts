@@ -38,6 +38,7 @@ import {
   registryRequestInstance,
   toolRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
@@ -2517,7 +2518,7 @@ function projectGateOutcome(
  * `'Session failed'`, which `attentionKindLabel` already renders as the row's
  * eyebrow — so the reported tray showed those three words twice per row and
  * three failures from three sessions were indistinguishable. It falls back to
- * `'Untitled session'`, never a thread id (archive#3139).
+ * `UNTITLED_CHAT_TITLE`, never a thread id (archive#3139).
  *
  * The fallback deliberately does NOT re-derive `sessionTitle`'s engine-named
  * branch ("Claude Code session") from src-ui/src/utils/sessionDisplay.ts: that
@@ -2548,7 +2549,7 @@ export function buildSessionFailedItem(
       : {}),
     title: displayTitle
       ? truncate(displayTitle, MAX_SESSION_TITLE_LENGTH)
-      : 'Untitled session',
+      : UNTITLED_CHAT_TITLE,
     ...(session.blockedReason
       ? { body: truncate(session.blockedReason, MAX_DESCRIPTION_LENGTH) }
       : {}),
