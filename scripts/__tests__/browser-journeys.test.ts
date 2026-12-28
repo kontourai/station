@@ -130,7 +130,7 @@ it('runs each eligible public file once with no more than three concurrent group
   );
   const selected = groups.flatMap((group) =>
     suiteCommands(manifest, group).flatMap((args) =>
-      args.slice(1).map((arg) => arg.slice('--spec='.length)),
+      args.slice(1).map((arg: string) => arg.slice('--spec='.length)),
     ),
   );
   expect(selected.sort()).toEqual(expected.sort());
