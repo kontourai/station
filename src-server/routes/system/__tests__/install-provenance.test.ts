@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { GitDidNotAnswerError } from '@kontourai/station-shared/git';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { writeNightlySourceStamp } from '../../../../ops/nightly/macos-source-stamp.mjs';
 import {
@@ -108,6 +109,21 @@ describe('readNightlySourceStamp', () => {
 });
 
 describe('resolveInstallProvenance', () => {
+  test('a git that does not answer leaves the install unknown, and says so', () => {
+    const moduleDir = join(tempRoot(), 'src-server');
+    mkdirSync(moduleDir, { recursive: true });
+    expect(
+      resolveInstallProvenance(moduleDir, {
+        resolveGit: () => {
+          throw new GitDidNotAnswerError();
+        },
+      }),
+    ).toMatchObject({
+      installKind: 'unknown',
+      detail: expect.stringContaining('git did not say in time'),
+    });
+  });
+
   test.each([
     ['built server root', '/repo/dist-server'],
     ['per-instance build root', '/repo/dist-server-phone'],
