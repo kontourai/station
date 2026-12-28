@@ -298,12 +298,16 @@ export function ChildWorkRow({
           )}
           {isDelegate ? <MessageGlyph /> : <AgentGlyph />}
           <span className="agent-line__body">
-            <strong>{row.title}</strong>{' '}
+            <span className="agent-line__heading">
+              <strong>{row.title}</strong>{' '}
+              {elapsedMs !== undefined && (
+                <span className="agent-line__elapsed">
+                  {formatChildWorkElapsed(elapsedMs)}
+                </span>
+              )}
+            </span>{' '}
             <span className="agent-line__meta">
               <span className="agent-line__state">{state}</span>
-              {elapsedMs !== undefined && (
-                <span> · {formatChildWorkElapsed(elapsedMs)}</span>
-              )}
               <span> · {kind}</span>
               {detail && (
                 <span className="agent-line__engine"> · {detail}</span>
