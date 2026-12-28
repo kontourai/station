@@ -1118,6 +1118,41 @@ list_archive_services() {
   ' "$station_home/service" "$install_root" "${1:-}" "${2:-}"
 }
 
+# Whether Station's service launcher runs from this install root, whatever data
+# folder its service has. Prints that service as ` --instance=<name>
+# --base=<data folder>`, ready for a command, when its process tells. Fails
+# with 1 when none runs, and with 3 when that can't be told.
+running_launcher() {
+  node -e '
+    const fs = require("node:fs");
+    const { spawnSync } = require("node:child_process");
+    const lock = process.argv[1];
+    const ps = (column, pid) => (spawnSync("ps", ["-ww", "-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).stdout ?? "").trim();
+    let text;
+    try { text = fs.readFileSync(lock, "utf8"); } catch (error) { process.exit(error?.code === "ENOENT" ? 1 : 3); }
+    let pid;
+    try { pid = JSON.parse(text)?.pid; } catch {}
+    if (!Number.isInteger(pid) || pid < 1) process.exit(3);
+    try { process.kill(pid, 0); } catch (error) { if (error?.code !== "EPERM") process.exit(1); }
+    // After a restart of the computer the id can belong to anything.
+    const started = Date.parse(ps("lstart", pid));
+    if (!Number.isNaN(started) && started > fs.statSync(lock).mtimeMs + 60000) process.exit(1);
+    const service = / --instance=([a-z0-9._-]+) --base=(\/.*?) --port=\d/.exec(ps("args", pid));
+    const word = (value) => /^[\w./:@%+,-]+$/.test(value) ? value : "\x27" + value.replaceAll("\x27", "\x27\\\x27\x27") + "\x27";
+    if (service) process.stdout.write(` --instance=${service[1]} --base=${word(service[2])}`);
+  ' "$install_root/runtime/service-state.lock"
+}
+
+# True when one runs, and sets running_service. Stops when that can't be told;
+# "$1" says that nothing happened.
+service_runs_from_here() {
+  running_service="$(running_launcher)" || {
+    [ "$?" = 1 ] || \
+      fail "can't tell whether a Station service runs from this installation: $install_root/runtime/service-state.lock can't be read or is damaged. $1. If no Station service is running, delete that file and try again"
+    return 1
+  }
+}
+
 # The ports this run was explicitly asked for, as list_archive_services'
 # arguments: each resolved port when a variable named it, else `-`.
 explicit_port_arguments() {
@@ -1365,6 +1400,9 @@ uninstall_station() {
     fail "cannot tell which Station services in $station_home/service run this install; nothing was removed"
   [ -z "$uninstall_services" ] || \
     fail "Station service(s) $uninstall_services run this install; remove each first with: $launcher service uninstall --instance=<name>. Nothing was removed"
+  if service_runs_from_here 'Nothing was removed'; then
+    fail "a Station service runs from this installation with another data folder than $station_home. Remove it first with: $(shell_word "$launcher") service uninstall${running_service:- --instance=<name> --base=<its data folder>}. Nothing was removed"
+  fi
   stop_installed_station
   if [ -e "$launcher" ] || [ -L "$launcher" ]; then
     launcher_is_owned || fail "refusing to remove a launcher not owned by the $runtime_channel install: $launcher"
@@ -2135,6 +2173,13 @@ if [ "$stage_only" = false ] && \
   if [ -n "$active_services" ] && [ "$unsettled_update" = false ] && [ -f "$launcher_state" ]; then
     launcher_handoff=true
   fi
+fi
+
+# The services above are those of this data folder. One with another folder
+# keeps running from here unseen, and a second Station would start beside it.
+if [ "$stage_only" = false ] && [ "$unsettled_update" = false ] && \
+  [ -z "$archive_services" ] && service_runs_from_here 'Nothing was changed'; then
+  fail "a Station service runs from this installation with another data folder than $station_home${running_service:+ (started with$running_service)}, so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System"
 fi
 
 release_complete=false
