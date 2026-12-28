@@ -290,8 +290,14 @@ function NativeMemberEpoch({
   );
 }
 
+interface NativeRelayMemberShellProps {
+  onOtherOptions?: () => void;
+}
+
 /** Member reads and local connection recovery never mount operator providers or persist their cache. */
-function NativeRelayMemberContent() {
+function NativeRelayMemberContent({
+  onOtherOptions,
+}: NativeRelayMemberShellProps) {
   const { activeConnection } = useConnections();
   const scope = useHostRequestAuthorityScope();
   const { navigate } = useNavigation();
@@ -328,8 +334,7 @@ function NativeRelayMemberContent() {
   );
   const [stationsOpen, setStationsOpen] = useState(false);
   const route = activeConnection?.nativeBrokerRoute;
-  if (!route) return null;
-  const currentScope = scope?.isCurrent() ? scope : null;
+  const currentScope = route && scope?.isCurrent() ? scope : null;
   const stations = (showHeading: boolean) => (
     <RelayRouteProfiles
       showHeading={showHeading}
@@ -340,7 +345,7 @@ function NativeRelayMemberContent() {
           !capturedScope.isCurrent() ||
           capturedScope.authorityKey !== scope.authorityKey ||
           capturedScope.apiBase !== scope.apiBase ||
-          accepted.scope.stationId !== route.stationId
+          accepted.scope.stationId !== route?.stationId
         )
           return;
         void memberClient.invalidateQueries({
@@ -357,13 +362,19 @@ function NativeRelayMemberContent() {
   return (
     <PageFrame
       spec={{
-        title: activeConnection.name,
+        title: activeConnection?.name ?? 'Choose a Station',
         width: 'full',
       }}
-      routeIdentity={`native-relay:${activeConnection.id}`}
+      routeIdentity={`native-relay:${activeConnection?.id ?? 'choose'}`}
     >
       <PageFrameActions>
-        <OtherConnectionChooser />
+        {onOtherOptions ? (
+          <Button size="sm" onClick={onOtherOptions}>
+            Other ways to connect
+          </Button>
+        ) : (
+          <OtherConnectionChooser />
+        )}
         {currentScope && (
           <Button size="sm" onClick={() => setStationsOpen(true)}>
             Stations
@@ -373,7 +384,7 @@ function NativeRelayMemberContent() {
       </PageFrameActions>
       <main className="project-page">
         <div className="project-page__inner">
-          {currentScope && memberClient ? (
+          {route && currentScope && memberClient ? (
             <NativeMemberEpoch
               key={currentScope.authorityKey}
               scope={currentScope}
@@ -405,14 +416,16 @@ function NativeRelayMemberContent() {
   );
 }
 
-export function NativeRelayMemberShell() {
+export function NativeRelayMemberShell({
+  onOtherOptions,
+}: NativeRelayMemberShellProps) {
   return (
     <LocaleProvider>
       <NavigationProvider>
         <ToastProvider>
           <KeyboardShortcutsProvider>
             <div className="native-relay-member-shell native-relay-setup">
-              <NativeRelayMemberContent />
+              <NativeRelayMemberContent onOtherOptions={onOtherOptions} />
             </div>
           </KeyboardShortcutsProvider>
         </ToastProvider>
