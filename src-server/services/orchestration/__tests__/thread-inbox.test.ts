@@ -3628,6 +3628,36 @@ describe('thread inbox (#3568)', () => {
       expect(world.inbox.list(THREAD)[0]).not.toHaveProperty('heldModel');
     });
 
+    test('pressed into a turn that runs now, it goes there and is not held any more', async () => {
+      const world = boot(path(), ports({ steerFidelity: () => 'native' }));
+      await runningFirstTurn(world);
+      queue(world, 'a', typed('First.'));
+      const store = world.store.threadInboxStore();
+      const waiting = store.read(THREAD, 'a')!;
+      expect(
+        store.edit(
+          waiting,
+          { ...typed('First.'), heldModel: 'opus', heldConnection: 'studio' },
+          Date.now(),
+        ).kind,
+      ).toBe('applied');
+      const pressed = await world.inbox.promoteQueued(
+        {
+          conversationId: THREAD,
+          clientTurnId: 'now',
+          payload: { ...payload, message: 'First.' },
+          expectedTurn: world.inbox.currentSteerTarget(THREAD)!,
+        },
+        'a',
+      );
+      expect(pressed.outcome).toBe('queued');
+      const passed = JSON.parse(store.read(THREAD, 'now')!.payload);
+      expect(passed).toMatchObject({ model: { override: 'opus' } });
+      expect(passed).not.toHaveProperty('heldModel');
+      expect(passed).not.toHaveProperty('heldConnection');
+      await vi.waitFor(() => expect(world.adapter.steers).toHaveLength(1));
+    });
+
     test('a quick list is asked every 15 s for five minutes, any other every two minutes', () => {
       expect(heldCheckDelay(true, 0)).toBe(15_000);
       expect(heldCheckDelay(true, 19)).toBe(15_000);

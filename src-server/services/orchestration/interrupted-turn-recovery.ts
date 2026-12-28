@@ -956,7 +956,6 @@ export class InterruptedTurnRecovery {
         // #3562: a derived turn that already ended is closed; recovery
         // banners it but neither settles its requests nor aborts it again.
         const providerTurnId = ownEnding === 'ended' ? undefined : ownTurnId;
-        let reason = pass.reason;
         if (providerTurnId !== undefined) {
           // #3071: settle what the dead turn was waiting on, BEFORE the
           // abort. Every live abort path has an adapter holding the pending

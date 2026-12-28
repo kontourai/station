@@ -371,6 +371,7 @@ const PASSED_ON = {
   attachments: 'waiting',
   ambientContext: 'waiting',
   model: 'waiting',
+  offeredModel: 'waiting',
   // Who wrote them, and whether anybody typed them.
   clientOrigin: 'waiting',
   authoredBy: 'waiting',
@@ -383,6 +384,10 @@ const PASSED_ON = {
   expectedHead: 'press',
   expectedInboxSessionId: 'press',
   steerTarget: 'press',
+  // What held it back in the queue ends with the press: it goes to the turn
+  // that runs now, on that turn's model and connection.
+  heldModel: 'press',
+  heldConnection: 'press',
   // The presser's person, who is the sender's (`sameOwner`), with the stricter
   // limits of the two; and everybody who changed it, then the presser.
   actor: 'both',
@@ -1785,6 +1790,7 @@ const FINAL_START_REFUSAL_CODES: ReadonlySet<string> = new Set([
  * the error's own text (which every reader of the inbox would see).
  */
 function refusalOf(
+  error: unknown,
   code: string | undefined,
   kind: ProviderFailureKind,
 ): PlacementOutcome | undefined {
@@ -4340,7 +4346,7 @@ export class ThreadInboxDelivery {
             this.scheduleRetry(conversationId);
           return;
         }
-        const final = refusalOf(code, kind);
+        const final = refusalOf(error, code, kind);
         if (final) {
           settle(
             entry,
