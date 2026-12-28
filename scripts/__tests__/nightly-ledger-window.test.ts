@@ -6,13 +6,19 @@ import { yieldToFinishingGroup } from '../nightly-ledger-window.mjs';
 import { evaluateIf } from './helpers/github-if.js';
 
 const env = { GITHUB_REPOSITORY: 'kontourai/station', GH_TOKEN: 'read' };
+const base = 'b'.repeat(40);
 const group = {
+  path: '.github/workflows/ci.yml',
   id: 10,
   run_attempt: 2,
   head_sha: 'a'.repeat(40),
-  head_branch: 'gh-readonly-queue/main/pr-42-base',
+  head_branch: `gh-readonly-queue/main/pr-42-${base}`,
   event: 'merge_group',
   status: 'in_progress',
+};
+const live = {
+  ref: `refs/heads/${group.head_branch}`,
+  object: { sha: group.head_sha },
 };
 const jobs = ['fast-checks', 'Cold Home first paint', 'diff'].map((name) => ({
   name,
@@ -21,10 +27,27 @@ const jobs = ['fast-checks', 'Cold Home first paint', 'diff'].map((name) => ({
   head_sha: group.head_sha,
   conclusion: 'success',
 }));
-
-function candidate() {
+function front(refs = [live]) {
   return vi
     .fn()
+    .mockResolvedValueOnce(ref('main', base))
+    .mockResolvedValueOnce(Response.json(refs))
+    .mockResolvedValueOnce(
+      Response.json([
+        {
+          type: 'required_status_checks',
+          parameters: {
+            required_status_checks: [
+              ...jobs.map(({ name }) => ({ context: name })),
+              { context: 'build-ios-verification' },
+            ],
+          },
+        },
+      ]),
+    );
+}
+function candidate() {
+  return front()
     .mockResolvedValueOnce(Response.json({ workflow_runs: [group] }))
     .mockResolvedValueOnce(Response.json({ jobs }));
 }
@@ -48,24 +71,25 @@ it('leaves when the initial group lands even if its queue ref still exists', asy
     .mockResolvedValueOnce(ref('main'));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
-  expect(request.mock.calls[1][0]).toContain('/runs/10/attempts/2/jobs');
-  expect(request.mock.calls[2][0]).toContain(
+  expect(request.mock.calls[4][0]).toContain('/runs/10/attempts/2/jobs');
+  expect(request.mock.calls[5][0]).toContain(
     `/git/ref/heads/${group.head_branch}`,
   );
-  expect(request.mock.calls[3][0]).toContain('/git/ref/heads/main');
+  expect(request.mock.calls[6][0]).toContain('/git/ref/heads/main');
   expect(wait.mock.calls).toEqual([[30_000]]);
 });
 
 it('follows only the original group when main moves and the group is replaced', async () => {
   const request = candidate()
     .mockResolvedValueOnce(ref())
-    .mockResolvedValueOnce(ref('main', 'b'.repeat(40)))
+    .mockResolvedValueOnce(ref('main', 'c'.repeat(40)))
+    .mockResolvedValueOnce(Response.json({ workflow_runs: [] }))
     .mockResolvedValueOnce(ref(group.head_branch, 'c'.repeat(40)));
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
   expect(wait.mock.calls).toEqual([[30_000], [30_000]]);
-  expect(request).toHaveBeenCalledTimes(5);
-  expect(request.mock.calls[4][0]).toBe(request.mock.calls[2][0]);
+  expect(request).toHaveBeenCalledTimes(9);
+  expect(request.mock.calls[8][0]).toBe(request.mock.calls[5][0]);
 });
 
 it('waits through an unreadable observation and leaves on deletion', async () => {
@@ -75,18 +99,20 @@ it('waits through an unreadable observation and leaves on deletion', async () =>
   const { wait, now } = clock();
   await yieldToFinishingGroup(env, request, wait, now);
   expect(now()).toBe(60_000);
-  expect(request).toHaveBeenCalledTimes(4);
+  expect(request).toHaveBeenCalledTimes(7);
 });
 
 it('bounds the wait including slow reads when the group never leaves', async () => {
   const { wait, now } = clock();
   const request = candidate().mockImplementation(async (url: string) => {
     await wait(2_000);
+    if (url.includes('/actions/runs?'))
+      return Response.json({ workflow_runs: [] });
     return url.endsWith('/main') ? ref('main', 'b'.repeat(40)) : ref();
   });
   await yieldToFinishingGroup(env, request, wait, now);
   expect(now()).toBe(3_600_000);
-  expect(request).toHaveBeenCalledTimes(2 + 119 * 2);
+  expect(request).toHaveBeenCalledTimes(5 + 119 * 3);
 });
 
 type Workflow = {
@@ -170,36 +196,148 @@ it('the next plan blocks on a fence and names missing native rows after reconcil
   );
 });
 
+it('waits after CI finishes at 23:15:20 until the iOS build finishes at 23:43 (#7110)', async () => {
+  const later = {
+    ref: `refs/heads/gh-readonly-queue/main/pr-1-${group.head_sha}`,
+    object: { sha: 'c'.repeat(40) },
+  };
+  const request = front([later, live]).mockImplementation(
+    async (url: string) => {
+      if (url.includes('/actions/runs?')) {
+        return Response.json({
+          workflow_runs: [
+            { ...group, status: 'completed', conclusion: 'success' },
+            { ...group, id: 11, path: '.github/workflows/build-ios.yml' },
+          ],
+        });
+      }
+      if (url.endsWith('/heads/main')) return ref('main', base);
+
+      return now() >= 1_660_000 ? new Response(null, { status: 404 }) : ref();
+    },
+  );
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(request.mock.calls[1][0]).toContain(
+    '/git/matching-refs/heads/gh-readonly-queue/main/',
+  );
+  expect(request.mock.calls[3][0]).toContain(`head_sha=${group.head_sha}`);
+  expect(request.mock.calls[4][0]).toContain(group.head_branch);
+  expect(now()).toBe(1_680_000);
+});
+it('waits at 20:22 with only diff green and first paint still pending (#7103)', async () => {
+  const request = front()
+    .mockResolvedValueOnce(Response.json({ workflow_runs: [group] }))
+    .mockResolvedValueOnce(
+      Response.json({
+        jobs: jobs.map((job) =>
+          job.name === 'diff' ? job : { ...job, conclusion: null },
+        ),
+      }),
+    )
+    .mockResolvedValueOnce(ref())
+    .mockResolvedValueOnce(ref('main', base))
+    .mockResolvedValueOnce(Response.json({ workflow_runs: [group] }))
+    .mockResolvedValueOnce(Response.json({ jobs }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(now()).toBe(60_000);
+});
 it.each([
-  ['no running group', [], jobs],
-  ['wrong branch', [{ ...group, head_branch: 'main' }], jobs],
-  ['incomplete', [group], jobs.slice(1)],
-  [
-    'failed',
-    [group],
-    [
-      ...jobs,
-      { ...jobs[0], name: 'Merge-queue regression', conclusion: 'failure' },
-    ],
-  ],
-  [
-    'different head',
-    [group],
-    jobs.map((job) => ({ ...job, head_sha: 'b'.repeat(40) })),
-  ],
-  ['stale attempt', [group], jobs.map((job) => ({ ...job, run_attempt: 1 }))],
-] as const)(
-  'records immediately with %s',
-  async (_reason, workflow_runs, observed) => {
-    const request = vi
-      .fn()
-      .mockResolvedValueOnce(Response.json({ workflow_runs }))
-      .mockResolvedValueOnce(Response.json({ jobs: observed }));
-    const wait = vi.fn();
-    await yieldToFinishingGroup(env, request, wait);
-    expect(wait).not.toHaveBeenCalled();
+  ['absent', []],
+  ['wrong branch', [{ ...live, ref: 'refs/heads/main' }]],
+  ['ambiguous', [live, live]],
+  ['old base', [{ ...live, ref: live.ref.replace(base, 'f'.repeat(40)) }]],
+] as const)('records now when the front is %s', async (_, refs) => {
+  const wait = vi.fn();
+  await yieldToFinishingGroup(env, front([...refs]), wait);
+  expect(wait).not.toHaveBeenCalled();
+});
+it('leaves on a required failure observed during the wait', async () => {
+  const request = candidate()
+    .mockResolvedValueOnce(ref())
+    .mockResolvedValueOnce(ref('main', base))
+    .mockResolvedValueOnce(Response.json({ workflow_runs: [group] }))
+    .mockResolvedValueOnce(
+      Response.json({ jobs: [{ ...jobs[0], conclusion: 'failure' }] }),
+    );
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(now()).toBe(30_000);
+});
+it.each(['success', 'failure'])(
+  'uses the iOS verdict %s even if the first Mac was lost',
+  async (conclusion) => {
+    const ios = {
+      ...group,
+      path: '.github/workflows/build-ios.yml',
+      status: 'completed',
+      conclusion: 'failure',
+    };
+    const verdict = { ...jobs[0], name: 'build-ios-verification', conclusion };
+    const request = front()
+      .mockResolvedValueOnce(Response.json({ workflow_runs: [ios] }))
+      .mockResolvedValueOnce(
+        Response.json({
+          jobs: [
+            {
+              ...verdict,
+              name: 'iOS build attempt 1',
+              conclusion: 'cancelled',
+            },
+            { ...verdict, run_attempt: 1, conclusion: 'failure' },
+            { ...verdict, head_sha: base, conclusion: 'failure' },
+            verdict,
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const { wait, now } = clock();
+    await yieldToFinishingGroup(env, request, wait, now);
+    expect(now()).toBe(conclusion === 'success' ? 30_000 : 0);
   },
 );
+it('a queue ref can precede all workflow runs', async () => {
+  const request = front()
+    .mockResolvedValueOnce(Response.json({ workflow_runs: [] }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(now()).toBe(30_000);
+});
+
+it('a denied rules read cannot discard an observed queue ref', async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(ref('main', base))
+    .mockResolvedValueOnce(Response.json([live]))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(now()).toBe(30_000);
+});
+
+it('ignores failed runs of a previous attempt or another queue ref', async () => {
+  const failed = { ...group, status: 'completed', conclusion: 'failure' };
+  const request = front()
+    .mockResolvedValueOnce(
+      Response.json({
+        workflow_runs: [
+          { ...failed, run_attempt: 1 },
+          { ...group, status: 'completed', conclusion: 'success' },
+          { ...failed, id: 11, head_branch: 'main' },
+          { ...failed, id: 12, head_sha: base },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 404 }));
+  const { wait, now } = clock();
+  await yieldToFinishingGroup(env, request, wait, now);
+  expect(request.mock.calls[4][0]).toContain(group.head_branch);
+  expect(now()).toBe(30_000);
+});
 
 it('never holds release evidence on an unreadable queue', async () => {
   const wait = vi.fn();

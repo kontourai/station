@@ -726,14 +726,16 @@ would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
 
-Before minting the app token, the native record job gives the oldest active
-main merge group up to 60 minutes to land. Its current CI attempt must have
-passed `fast-checks`, first paint and the diff without a failed, timed-out or
-cancelled job. An unreadable initial lookup skips the wait. Once selected,
-only that group counts. Every 30 seconds the job checks whether its queue
-ref disappeared, changed SHA or landed on main. Later read errors consume
-the same hour. After the group leaves or the hour expires, the writer fetches
-current main and derives the rows there, retaining the published source SHA.
+Before minting the app token, the native record job gives the merge group
+based on current main up to 60 minutes to land. It identifies that group by
+its queue ref, even if source checks have just started or have already
+finished while an iOS build is pending. An unreadable or ambiguous initial
+lookup skips the wait. Every 30 seconds the job checks only the original
+group. The wait ends when its ref disappears or changes, the commit lands,
+or a required job fails. For a failed iOS workflow the current attempt's
+required verdict still counts if a later Mac succeeded. Later read errors
+consume the same hour. After the group leaves or the hour expires, the writer
+fetches current main and derives the rows there, retaining the published source SHA.
 A competing push triggers the existing bounded fetch and re-derive path.
 The job has 95 minutes in total. If the timing script fails, the step warns
 and recording proceeds. A signal or cancellation stops the step. The independent
