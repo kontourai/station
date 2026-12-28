@@ -3,6 +3,8 @@
  * `.hang` FIFO stands in for a folder on a hung mount. Opening a FIFO for
  * reading blocks in the `open` syscall until a writer appears, which, like a
  * hung NFS `realpath`, no JavaScript timer or `terminate()` can interrupt.
+ * A `.hang-git` FIFO blocks only the repository lookup: the folder is there,
+ * and nobody says which repository it is in.
  */
 import { lstatSync, openSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,8 +13,8 @@ import {
   serveAttachedPathReads,
 } from '../../attached-session-path-probe.js';
 
-function blockIfHung(path: string): void {
-  const fifo = join(path, '.hang');
+function blockIfHung(path: string, marker = '.hang'): void {
+  const fifo = join(path, marker);
   let isFifo = false;
   try {
     isFifo = lstatSync(fifo).isFIFO();
@@ -29,6 +31,7 @@ serveAttachedPathReads({
   },
   async repository(path) {
     blockIfHung(path);
+    blockIfHung(path, '.hang-git');
     return await realAttachedPathReads.repository(path);
   },
 });

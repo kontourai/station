@@ -4,6 +4,7 @@ import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -41,6 +42,7 @@ const fixture = vi.hoisted(() => {
     appsError: false,
     refetchApps: vi.fn(),
     applyView: vi.fn(),
+    capabilities: vi.fn(),
     catalog: [] as { id: string; plugin: string; enabled: boolean }[],
     externalEngine: false,
     layouts: [] as {
@@ -139,10 +141,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
     }),
   getProject: (...args: unknown[]) => fixture.read(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
-  readProjectSettingsCapabilities: async () => ({
-    instructions: true,
-    views: true,
-  }),
+  readProjectSettingsCapabilities: () => fixture.capabilities(),
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original()),
@@ -203,6 +202,9 @@ beforeEach(() => {
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
   fixture.applyView.mockReset();
+  fixture.capabilities
+    .mockReset()
+    .mockResolvedValue({ instructions: true, views: true });
   fixture.update
     .mockReset()
     .mockImplementation(async ({ slug: _, requestScope: __, ...changes }) => ({
@@ -620,6 +622,81 @@ test('Chat defaults keeps both last-used choices and the offered agent list in t
   );
 });
 
+test("Chat defaults shows whether other tools' chats are copied, and a no is saved", async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  // A Project from before the switch copies them, and says so.
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+  expect(
+    screen.getByText(/Copied chats stay if you turn it off\./),
+  ).toBeTruthy();
+  fireEvent.click(copyChats);
+  // Off, the row no longer says that anything is copied.
+  expect(
+    screen.getByText(
+      'Chats you have in this folder with Claude Code, Codex and other tools stay out of Station. Chats copied before stay in Station.',
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/copies the full text/)).toBeNull();
+  expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  fixture.read.mockResolvedValue({
+    ...fixture.project,
+    copyEngineChats: false,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: false }),
+  );
+});
+
+test('copying turned on again is confirmed, though Station stores only the no', async () => {
+  const { copyEngineChats: _, ...without } = fixture.project;
+  fixture.project = { ...without, copyEngineChats: false };
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(copyChats);
+  fixture.update.mockResolvedValue(without);
+  fixture.read.mockResolvedValue(without);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved')).toBeTruthy();
+  expect(fixture.update).toHaveBeenCalledWith(
+    expect.objectContaining({ copyEngineChats: true }),
+  );
+  expect(copyChats.getAttribute('aria-checked')).toBe('true');
+});
+
+test('a no that never arrived is not reported as saved', async () => {
+  settings('chat-defaults');
+  const copyChats = await screen.findByRole('switch', {
+    name: 'Copy chats from other tools',
+  });
+  fireEvent.click(copyChats);
+  // The answer is lost, and what is read back still copies.
+  fixture.update.mockRejectedValue(new TypeError('Failed to fetch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(
+    await screen.findByText("Couldn't confirm", undefined, { timeout: 4_000 }),
+  ).toBeTruthy();
+  expect(fixture.read).toHaveBeenCalled();
+  expect(screen.queryByText('Saved')).toBeNull();
+  expect(copyChats.getAttribute('aria-checked')).toBe('false');
+});
+
+test('a Project without a folder has no chats of other tools to copy', async () => {
+  fixture.project = { ...fixture.project, workingDirectory: undefined };
+  settings('chat-defaults');
+  await screen.findByRole('option', { name: 'Full access' });
+  expect(
+    screen.queryByRole('switch', { name: 'Copy chats from other tools' }),
+  ).toBeNull();
+});
+
 test('Chat defaults offers Full access and keeps the selected draft when Station refuses it', async () => {
   settings('chat-defaults');
   const approvals = await screen.findByRole<HTMLSelectElement>('combobox', {
@@ -682,6 +759,92 @@ test('Views keeps Overview and Files fixed and writes Tasks visibility only on S
     expect.objectContaining({ views: { hidden: ['tasks'] } }),
   );
 });
+
+const SUPPORT = {
+  'not known yet': () => new Promise(() => {}),
+  'asked and failed': async () => {
+    throw new Error('No answer');
+  },
+  'really no': async () => ({ instructions: false, views: false }),
+};
+const SUPPORT_CASES: [keyof typeof SUPPORT, boolean][] = [
+  ['not known yet', false],
+  ['asked and failed', false],
+  ['really no', true],
+];
+const settled = () => act(async () => {});
+
+test.each(SUPPORT_CASES)(
+  'Views, %s: asks for an update only on a real no (%s)',
+  async (support, no) => {
+    fixture.capabilities.mockImplementation(SUPPORT[support]);
+    fixture.layouts = [
+      { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+    ];
+    fixture.apps = [{ name: 'notes', displayName: 'Notes' }];
+    fixture.catalog = [
+      { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
+    ];
+    settings('views');
+    const toggle = (await screen.findByRole('switch', {
+      name: 'Show Tasks as a tab',
+    })) as HTMLButtonElement;
+    await waitFor(() => expect(fixture.capabilities).toHaveBeenCalled());
+    await settled();
+    expect(toggle.disabled).toBe(no);
+    expect(!!screen.queryByRole('button', { name: 'Move Tasks' })).toBe(!no);
+    expect(
+      !!screen.queryByText('Update Station to reorder or hide views.'),
+    ).toBe(no);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add one of your apps' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add one of your apps',
+    });
+    const add = (await within(dialog).findByRole('button', {
+      name: 'Add',
+    })) as HTMLButtonElement;
+    await settled();
+    expect(add.disabled).toBe(no);
+    expect(
+      !!within(dialog).queryByText('Update Station to manage project views.'),
+    ).toBe(no);
+  },
+);
+
+test('a view hidden before Station answered is still sent on Save', async () => {
+  fixture.capabilities.mockImplementation(SUPPORT['not known yet']);
+  fixture.layouts = [
+    { id: 'tasks', slug: 'tasks', name: 'Tasks', type: 'tasks' },
+  ];
+  settings('views');
+  fireEvent.click(
+    await screen.findByRole('switch', { name: 'Show Tasks as a tab' }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(fixture.update).toHaveBeenCalledWith(
+      expect.objectContaining({ views: { hidden: ['tasks'] } }),
+    ),
+  );
+});
+
+test.each(SUPPORT_CASES)(
+  'General instructions, %s: asks for an update only on a real no (%s)',
+  async (support, no) => {
+    fixture.capabilities.mockImplementation(SUPPORT[support]);
+    settings('general');
+    await waitFor(() => expect(fixture.capabilities).toHaveBeenCalled());
+    await screen.findByRole('group', { name: 'General' });
+    if (no) await screen.findByText('Update Station to edit instructions.');
+    else await screen.findByLabelText('Loading instructions');
+    await settled();
+    expect(!!screen.queryByText('Update Station to edit instructions.')).toBe(
+      no,
+    );
+  },
+);
 
 test('Views opens the shared apps-only picker and keeps the Discover project-view filter attached', async () => {
   fixture.apps = [

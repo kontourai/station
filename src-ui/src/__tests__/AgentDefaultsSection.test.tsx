@@ -218,7 +218,7 @@ describe('AgentDefaultsSection', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty={false} />);
 
-      const links = screen.getAllByRole('button', { name: 'Open Agents' });
+      const links = screen.getAllByRole('link', { name: 'Open Agents' });
       expect(links).toHaveLength(2);
 
       fireEvent.click(links[0]);
@@ -246,7 +246,7 @@ describe('AgentDefaultsSection', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      const links = screen.getAllByRole('button', { name: 'Open Agents' });
+      const links = screen.getAllByRole('link', { name: 'Open Agents' });
       fireEvent.click(links[0]);
 
       expect(window.location.pathname).toBe('/guard-origin');
@@ -261,7 +261,7 @@ describe('AgentDefaultsSection', () => {
       navigateMock.mockClear();
       render(<GuardedHarness dirty />);
 
-      const links = screen.getAllByRole('button', { name: 'Open Agents' });
+      const links = screen.getAllByRole('link', { name: 'Open Agents' });
       fireEvent.click(links[1]);
 
       expect(window.location.pathname).toBe('/guard-origin');
