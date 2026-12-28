@@ -1344,7 +1344,7 @@ test('Needs you says the number the bell and the panel say', async ({
   await openHome(page, { width: 1440 });
   await expect(part(page, 'Needs you 6')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: /, 6 need you$/ }),
+    page.getByRole('button', { name: 'Inbox, 6 need you', exact: true }),
   ).toBeVisible();
   // Its parts: four are chats, all of one Project.
   const panel = page.getByRole('navigation', { name: 'Primary navigation' });
@@ -1501,9 +1501,12 @@ for (const width of [390, 1440])
     const finished = part(page, 'Finished');
     await expect(finished.getByText('Nothing new')).toBeVisible();
     await expect(finished.getByText(failed)).toHaveCount(0);
-    // The bell says the same number.
+    // The bell says the same number, and that it is a failure.
     await expect(
-      page.getByRole('button', { name: /, 1 needs you$/ }),
+      page.getByRole('button', {
+        name: 'Inbox, 1 needs you, including a failure',
+        exact: true,
+      }),
     ).toBeVisible();
   });
 

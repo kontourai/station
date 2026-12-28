@@ -67,7 +67,7 @@ const ASKING: OrchestrationSessionSummary = {
 };
 const FINISHED = 'Ship the pricing page';
 const OPENED = 'Fix the Android sign-in crash';
-/** What each Project must say, on Home and on the page. */
+/** What each Project must say: Home the open ones, the page both. */
 const COUNTS = {
   station: { name: 'Station', open: 24, waiting: 2 },
   website: { name: 'Website', open: 1, waiting: 0 },
@@ -222,7 +222,8 @@ for (const width of [390, 1440]) {
     }, testInfo) => {
       const room = await open(page, width, 'dark');
       const projects = page.getByRole('region', { name: 'Your projects' });
-      for (const { name, open: count, waiting } of Object.values(COUNTS)) {
+      // What waits is one number on Home, under "Needs you", and not here.
+      for (const { name, open: count } of Object.values(COUNTS)) {
         const said = projects
           .getByRole('listitem')
           .filter({ has: page.getByRole('link', { name, exact: true }) })
@@ -230,9 +231,7 @@ for (const width of [390, 1440]) {
         // A phone has no title over the column, so it says "Tasks" itself.
         await expect(said).toHaveAccessibleName(
           new RegExp(
-            `^${count} ${phone ? (count === 1 ? 'Task ' : 'Tasks ') : ''}open${
-              waiting ? ` · ${waiting} waiting` : ''
-            }$`,
+            `^${count} ${phone ? (count === 1 ? 'Task ' : 'Tasks ') : ''}open$`,
           ),
         );
       }
