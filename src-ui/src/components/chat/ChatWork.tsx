@@ -388,6 +388,7 @@ function ProducedItem({
                 currentProjectId={target.projectId}
                 requestScope={target.requestScope}
                 scope={scope}
+                onDismiss={target.inline ? undefined : target.close}
                 onUnavailable={refresh}
               />
             ))

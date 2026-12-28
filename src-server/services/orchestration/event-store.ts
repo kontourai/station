@@ -522,6 +522,7 @@ import {
   type SkillExperienceSnapshots,
 } from './skill-experience-snapshots.js';
 import { createSqliteAdoptionCoordinator } from './sqlite-adoption-persistence.js';
+import type { SqliteDatabase } from './sqlite-database.js';
 import { createSqliteRevisionEvidencePersistence } from './sqlite-revision-evidence-persistence.js';
 import {
   createSqliteSessionControlRequestKeys,
@@ -6525,6 +6526,12 @@ export class EventStore extends SessionListingReader {
         declaration.label ?? null,
         JSON.stringify(declaration.descriptor),
       );
+      // Only content this Station has read itself: a digest alone, from a
+      // replayed or relayed event, would open somebody else's file.
+      if (admission.kept && declaration.descriptor.kind === 'workspace-file')
+        this.recordAttachmentRefs(event.threadId, [
+          `sha256-${declaration.descriptor.digest}`,
+        ]);
     }
   }
 
@@ -6573,6 +6580,44 @@ export class EventStore extends SessionListingReader {
   storeQueuedAttachmentBlob(bytes: Buffer): string | undefined {
     const ref = this.attachmentBlobs.writeBytes(bytes);
     return ref === attachmentBlobRefFor(bytes) ? ref : undefined;
+  }
+
+  /**
+   * Stores the content of a file that an agent delivers. It belongs to no chat
+   * until the turn's end ties it to one ({@link recordDeclaredOutputs}). False
+   * on a full disk or at a set limit; nothing is removed to make room.
+   */
+  storeDeliveredFile(bytes: Buffer): boolean {
+    return (
+      !this.attachmentBlobs.refusal(bytes.length) &&
+      this.storeQueuedAttachmentBlob(bytes) !== undefined
+    );
+  }
+
+  /** Whether a chat's files stay as long as the chat, with no limit in days. */
+  keepsFilesWithTheirChat(): boolean {
+    return !this.attachmentBlobs.removesByAge;
+  }
+
+  /** A delivered file's content as this chat keeps it, or undefined. */
+  readDeliveredFile(threadId: string, digest: string): Buffer | undefined {
+    const ref = `sha256-${digest}`;
+    return isAttachmentBlobRef(ref) &&
+      this.isAttachmentBoundToThread(ref, threadId)
+      ? this.attachmentBlobs.readBytes(ref)
+      : undefined;
+  }
+
+  /**
+   * Keeps a delivered file that has no copy yet: one from before Station kept
+   * them, or from a moment without room. The content must be the recorded one.
+   */
+  keepDeliveredFile(threadId: string, digest: string, bytes: Buffer): boolean {
+    const ref = attachmentBlobRefFor(bytes);
+    if (ref !== `sha256-${digest}` || !this.storeDeliveredFile(bytes))
+      return false;
+    this.recordAttachmentRefs(threadId, [ref]);
+    return true;
   }
 
   /**
@@ -8837,9 +8882,18 @@ export class EventStore extends SessionListingReader {
   }): DeclaredOutputDescriptorPage {
     if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 50)
       throw new Error('Declared output page limit must be between 1 and 50.');
+    return this.retention.read(input.threadId, (db) =>
+      this.declaredOutputPage(db, input),
+    );
+  }
+
+  private declaredOutputPage(
+    db: SqliteDatabase,
+    input: Parameters<EventStore['listDeclaredOutputDescriptors']>[0],
+  ): DeclaredOutputDescriptorPage {
     const currentHighWater = Number(
       (
-        this.db
+        db
           .prepare(
             `SELECT COALESCE(MAX(e.sequence), 0) AS high_water
              FROM orchestration_declared_outputs o
@@ -8864,7 +8918,7 @@ export class EventStore extends SessionListingReader {
         !input.after.declarationId
       )
         throw new Error('Declared output cursor position is invalid.');
-      const position = this.db
+      const position = db
         .prepare(
           `SELECT 1
              FROM orchestration_declared_outputs o
@@ -8882,7 +8936,7 @@ export class EventStore extends SessionListingReader {
       if (!position)
         throw new Error('Declared output cursor position is invalid.');
     }
-    const rows = this.db
+    const rows = db
       .prepare(
         `SELECT o.event_id, o.thread_id, o.turn_id, o.tool_call_id,
                 o.declared_at, o.label, o.descriptor, o.declaration_id,
@@ -8932,16 +8986,18 @@ export class EventStore extends SessionListingReader {
     threadId: string,
     eventId: string,
   ): DeclaredOutputDescriptorRow | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT o.event_id, o.declaration_id, o.thread_id, o.turn_id, o.tool_call_id,
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT o.event_id, o.declaration_id, o.thread_id, o.turn_id, o.tool_call_id,
                 o.declared_at, o.label, o.descriptor, e.sequence
            FROM orchestration_declared_outputs o
            INNER JOIN orchestration_events e ON e.id = o.event_id
           WHERE o.thread_id = ? AND o.event_id = ?
           LIMIT 2`,
-      )
-      .all(threadId, eventId) as Array<Record<string, unknown>>;
+        )
+        .all(threadId, eventId),
+    ) as Array<Record<string, unknown>>;
     if (row.length !== 1) return undefined;
     const value = row[0]!;
     let descriptor: unknown;
@@ -14745,9 +14801,12 @@ export class EventStore extends SessionListingReader {
    * clean-up of that folder (`files-named-in-chats.ts`). A stored event that
    * can't be read throws: it could name a file.
    */
-  readAnswersAndOutputsIn(
-    folder: string,
-  ): Array<{ cwd: string; delivered: string[]; answers: string[] }> {
+  readAnswersAndOutputsIn(folder: string): Array<{
+    threadId: string;
+    cwd: string;
+    delivered: Array<{ path: string; digest: string; length: number }>;
+    answers: string[];
+  }> {
     const inside = `${folder}${sep}`;
     const chats = this.db
       .prepare(
@@ -14762,12 +14821,18 @@ export class EventStore extends SessionListingReader {
       this.retention.read(thread_id, (db) => {
         const outputs = db
           .prepare(
-            `SELECT json_extract(descriptor, '$.relativePath') AS path
+            `SELECT json_extract(descriptor, '$.relativePath') AS path,
+                    json_extract(descriptor, '$.digest') AS digest,
+                    json_extract(descriptor, '$.length') AS length
                FROM orchestration_declared_outputs
               WHERE thread_id = ?
                 AND json_extract(descriptor, '$.kind') = 'workspace-file'`,
           )
-          .all(thread_id) as Array<{ path: string }>;
+          .all(thread_id) as Array<{
+          path: string;
+          digest: string;
+          length: number;
+        }>;
         const parts = db
           .prepare(
             `SELECT turn_id, json_extract(payload, '$.itemId') AS item,
@@ -14795,8 +14860,9 @@ export class EventStore extends SessionListingReader {
           else answers.set(answer, [text]);
         }
         return {
+          threadId: thread_id,
           cwd,
-          delivered: outputs.map(({ path }) => path),
+          delivered: outputs,
           answers: [...answers.values()].map((texts) => texts.join('')),
         };
       }),

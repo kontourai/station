@@ -23,7 +23,17 @@ import {
 import { useKeepSessionOutputMutation } from '@kontourai/station-sdk/session-output-actions';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useMarkdownLinkContext } from '../components/chat/MarkdownLinkContext';
+import { useConversationFileOpener } from '../components/chat/useConversationFileOpener';
 import {
   releaseSessionInventoryLiveBinding,
   useSessionInventoryLiveBinding,
@@ -317,6 +327,7 @@ function ConnectedSessionInventorySurface({
             scope={model.scope}
             currentProjectId={currentProjectId}
             requestScope={requestScope}
+            onDismiss={onDismiss}
             onUnavailable={() => {
               commitSessionInventorySelection(selectionKey, {
                 scope: model.scope,
@@ -393,6 +404,8 @@ export function InventoryAction(props: {
   scope: SessionInventoryScope;
   currentProjectId?: string;
   requestScope: { apiBase: string; authorityKey: string };
+  /** Closes the surface this list is in, where that one covers the chat. */
+  onDismiss?(): void;
   onUnavailable(): void;
 }) {
   if (props.action === 'open-work-item')
@@ -414,6 +427,7 @@ function OutputAction({
   scope,
   currentProjectId,
   requestScope,
+  onDismiss,
   onUnavailable,
 }: {
   action: SessionInventoryAction;
@@ -421,11 +435,29 @@ function OutputAction({
   scope: SessionInventoryScope;
   currentProjectId?: string;
   requestScope: { apiBase: string; authorityKey: string };
+  onDismiss?(): void;
   onUnavailable(): void;
 }) {
   const row = item.row?.kind === 'station-session-output' ? item.row : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const [inspectOpen, setInspectOpen] = useState(false);
+  // While Station looks where the file opens there is no window yet, so the
+  // pressed button itself says that something happens.
+  const [looking, setLooking] = useState(false);
+  const closeInspect = useCallback(() => {
+    setInspectOpen(false);
+    setLooking(false);
+  }, []);
+  const descriptor = row?.output.descriptor;
+  const link = useMarkdownLinkContext();
+  // The list can be of another chat than the one whose links these are, and a
+  // path alone names a file in the wrong folder then.
+  const ownLink =
+    link &&
+    [link.threadId, link.conversationId].includes(row?.output.ref.sessionId)
+      ? link
+      : null;
+  const openFile = useConversationFileOpener(ownLink);
   if (!row) return null;
   if (action === 'inspect-output')
     return (
@@ -433,22 +465,42 @@ function OutputAction({
         <button
           ref={trigger}
           type="button"
-          onClick={() => setInspectOpen(true)}
+          onClick={() => {
+            setInspectOpen(true);
+            setLooking(openFile !== null);
+          }}
+          aria-busy={looking || undefined}
           aria-label="Inspect output"
         >
-          Inspect
+          {looking ? 'Opening…' : 'Inspect'}
         </button>
         {inspectOpen ? (
           <Suspense
-            fallback={<SkeletonBlock count={2} label="Loading output" />}
+            fallback={
+              looking ? null : (
+                <SkeletonBlock count={2} label="Loading output" />
+              )
+            }
           >
             <LazySessionOutputInspector
               row={row}
               requestScope={requestScope}
               returnFocusTarget={trigger.current}
-              onClose={() => setInspectOpen(false)}
+              openInFolder={
+                openFile && descriptor?.kind === 'workspace-file'
+                  ? () => {
+                      const from = trigger.current;
+                      if (!from) return;
+                      // It would open under a surface that covers the chat.
+                      onDismiss?.();
+                      openFile(descriptor.relativePath, from);
+                    }
+                  : undefined
+              }
+              onShown={() => setLooking(false)}
+              onClose={closeInspect}
               onUnavailable={() => {
-                setInspectOpen(false);
+                closeInspect();
                 onUnavailable();
               }}
             />

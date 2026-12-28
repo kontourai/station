@@ -7,6 +7,10 @@ import {
 import { expect, type Page } from '@playwright/test';
 import { buildLongSessionTurns } from './fixtures/long-session';
 import {
+  openDesktopChatInventory,
+  phoneChatInventoryControls,
+} from './helpers/chat-inventory';
+import {
   codingNavigation,
   codingRailMode,
   codingViewItem,
@@ -1278,6 +1282,117 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
     await expectPreviewBesideChat();
     await expect(sidePanel(page)).toBeHidden();
   });
+
+  for (const width of [1440, 390])
+    test(`a delivered file opens where it can be seen, and its kept version in a window, at ${width}px`, async ({
+      page,
+    }) => {
+      const phone = width === 390;
+      await page.setViewportSize({ width, height: phone ? 844 : 900 });
+      await seedWithTranscriptLink(page);
+      const item = {
+        ref: { sessionId: 'session-1', eventId: 'delivered' },
+        turnId: 'turn-1',
+        toolCallId: 'call-1',
+        declaredAt: '2026-12-28T09:40:00.000Z',
+        descriptor: {
+          kind: 'workspace-file',
+          relativePath: 'src/app.ts',
+          digest: 'a'.repeat(64),
+          length: 25,
+        },
+      };
+      const owner = { owner: 'station.session-outputs', id: 'v1' };
+      await page.route(
+        '**/api/orchestration/sessions/session-1/inventory?**',
+        (route) =>
+          route.fulfill({
+            json: {
+              success: true,
+              data: {
+                version: 'station.session-inventory/v1',
+                scope: { kind: 'whole-session', sessionId: 'session-1' },
+                groups: [
+                  {
+                    id: 'outputs',
+                    owner,
+                    state: 'available',
+                    count: { kind: 'exact', value: 1 },
+                    items: [
+                      {
+                        kind: 'station-session-output',
+                        key: 'output:delivered',
+                        owner,
+                        relations: ['produced-by'],
+                        output: item,
+                      },
+                    ],
+                    gaps: [],
+                  },
+                ],
+              },
+            },
+          }),
+      );
+      let folderFile = 'same';
+      await page.route('**/session-1/outputs/delivered/inspect', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              version: 'session-outputs/v1',
+              item,
+              kind: 'text',
+              text: 'export const app = true;\n',
+              folderFile,
+              keptRef: `sha256-${'a'.repeat(64)}`,
+            },
+          },
+        }),
+      );
+      await page.goto('/?dock=open&chat=conv-1');
+      const inventory = page.getByRole('dialog', {
+        name: 'Chat inventory',
+        exact: true,
+      });
+      const inspect = async () => {
+        if (phone) {
+          const { chatActions, inventoryRow } =
+            phoneChatInventoryControls(page);
+          await chatActions.click({ timeout: 20_000 });
+          await inventoryRow.click();
+        } else await openDesktopChatInventory(page);
+        await inventory.getByRole('button', { name: /^Outputs/ }).click();
+        await inventory.getByRole('button', { name: 'Inspect output' }).click();
+      };
+
+      await inspect();
+      const source = page.getByRole('region', {
+        name: 'src/app.ts source',
+        exact: true,
+      });
+      await expect(source).toContainText('export const app = true;');
+      // It was opened from a list that covers the chat: that one is gone.
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await source.click({ trial: true });
+
+      if (phone) await page.goBack();
+      else
+        await page.getByRole('button', { name: 'Hide File preview' }).click();
+      await expect(source).toBeHidden();
+
+      folderFile = 'gone';
+      await inspect();
+      const kept = page.getByRole('dialog', { name: 'app.ts', exact: true });
+      await expect(kept).toContainText('This is the copy kept with the chat.');
+      await expect(kept).toContainText('export const app = true;');
+      await expect(
+        kept.getByRole('button', { name: 'Download' }),
+      ).toBeVisible();
+      await kept.getByRole('button', { name: 'Close app.ts' }).click();
+      await expect(inventory).toBeVisible();
+      await expect(source).toBeHidden();
+    });
 
   test('a fold the layout made comes back after a reload once the tool closes, and after leaving and returning', async ({
     page,

@@ -69,6 +69,8 @@ type NativeOutputDeclarationInputRefusal = {
 export type NativeOutputTerminalAdmission = {
   handle: string;
   declaration: DeclaredSessionOutputRecord;
+  /** This Station read the file itself and stored its content. */
+  kept?: true;
 };
 
 export interface NativeOutputDeclarationOperation {
@@ -98,6 +100,7 @@ type Pending = {
   facts: NativeOutputCallFacts;
   expiresAt: number;
   declaration: Omit<DeclaredSessionOutputRecord, 'eventId'>;
+  kept: boolean;
 };
 
 type PullRequestIdentity = Extract<
@@ -202,7 +205,10 @@ async function readWorkspaceFile(input: {
   root: string;
   requestedPath: unknown;
   mediaType: unknown;
-}): Promise<Extract<DeclaredOutputDescriptor, { kind: 'workspace-file' }>> {
+}): Promise<{
+  descriptor: Extract<DeclaredOutputDescriptor, { kind: 'workspace-file' }>;
+  bytes: Buffer;
+}> {
   const requested = boundedText(input.requestedPath, 4096);
   if (!requested || isAbsolute(requested)) {
     throw new Error(
@@ -276,18 +282,19 @@ async function readWorkspaceFile(input: {
     }
     const relativePath = relative(root, joined);
     const mediaType = boundedText(input.mediaType, 160);
+    const content = bytes.subarray(0, offset);
     return {
-      kind: 'workspace-file',
-      relativePath,
-      digest: crypto
-        .createHash('sha256')
-        .update(bytes.subarray(0, offset))
-        .digest('hex'),
-      length: offset,
-      ...(mediaType &&
-      /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(mediaType)
-        ? { mediaType }
-        : {}),
+      descriptor: {
+        kind: 'workspace-file',
+        relativePath,
+        digest: crypto.createHash('sha256').update(content).digest('hex'),
+        length: offset,
+        ...(mediaType &&
+        /^[a-zA-Z0-9!#$&^_.+-]+\/[a-zA-Z0-9!#$&^_.+-]+$/.test(mediaType)
+          ? { mediaType }
+          : {}),
+      },
+      bytes: content,
     };
   } finally {
     await descriptor.close();
@@ -332,6 +339,11 @@ export function createNativeOutputDeclarationOperation(input: {
     nativeId: string;
     facts: NativeOutputCallFacts;
   }) => Promise<PullRequestIdentity | null>;
+  /**
+   * Stores a delivered file's content, so that it can be read when the chat's
+   * folder is gone. False when it could not: the delivery stands all the same.
+   */
+  keepFile?: (bytes: Buffer) => boolean;
   now?: () => number;
   /**
    * How long a pending declaration waits for its turn's terminal.
@@ -392,7 +404,7 @@ export function createNativeOutputDeclarationOperation(input: {
         }
         // The reservation remains through all owner-controlled file/PR I/O.
         // The map identity is server-only, so a model cannot free or forge it.
-        const descriptor = hasFile
+        const delivered = hasFile
           ? await (async () => {
               const root = input.workspaceForCall(facts);
               if (!root)
@@ -405,34 +417,37 @@ export function createNativeOutputDeclarationOperation(input: {
                 mediaType: declarationInput.file?.mediaType,
               });
             })()
-          : await (async () => {
-              if (!input.readPullRequest) {
-                throw new Error(
-                  'Pull-request declarations are unavailable: no exact repository identity reader is configured.',
-                );
-              }
-              const requested = requestedPullRequest(
-                declarationInput.pullRequest,
+          : undefined;
+        const descriptor =
+          delivered?.descriptor ??
+          (await (async () => {
+            if (!input.readPullRequest) {
+              throw new Error(
+                'Pull-request declarations are unavailable: no exact repository identity reader is configured.',
               );
-              const result = await input.readPullRequest({
-                ...requested,
-                facts,
-              });
-              if (
-                result?.kind !== 'pull-request' ||
-                result.provider !== requested.provider ||
-                result.host !== requested.host ||
-                result.repository.owner !== requested.owner ||
-                result.repository.name !== requested.repository ||
-                result.ref !== requested.ref ||
-                result.nativeId !== requested.nativeId
-              ) {
-                throw new Error(
-                  'The pull request could not be read at the declared exact repository identity.',
-                );
-              }
-              return result;
-            })();
+            }
+            const requested = requestedPullRequest(
+              declarationInput.pullRequest,
+            );
+            const result = await input.readPullRequest({
+              ...requested,
+              facts,
+            });
+            if (
+              result?.kind !== 'pull-request' ||
+              result.provider !== requested.provider ||
+              result.host !== requested.host ||
+              result.repository.owner !== requested.owner ||
+              result.repository.name !== requested.repository ||
+              result.ref !== requested.ref ||
+              result.nativeId !== requested.nativeId
+            ) {
+              throw new Error(
+                'The pull request could not be read at the declared exact repository identity.',
+              );
+            }
+            return result;
+          })());
         // Recheck after I/O. A replacement/cancel/configuration change never
         // leaves a usable declaration in memory.
         const liveFacts = input.authority.admit(scope);
@@ -447,7 +462,9 @@ export function createNativeOutputDeclarationOperation(input: {
           );
         }
         const handle = crypto.randomUUID();
+        const kept = delivered ? !!input.keepFile?.(delivered.bytes) : false;
         pending.set(handle, {
+          kept,
           scope,
           facts,
           expiresAt: leased
@@ -492,6 +509,7 @@ export function createNativeOutputDeclarationOperation(input: {
         result.push({
           handle,
           declaration: { ...value.declaration, eventId },
+          ...(value.kept ? { kept: true as const } : {}),
         });
       }
       return result;

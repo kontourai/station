@@ -2968,12 +2968,21 @@ are `410`, unavailable storage is `503`, and lost current authority is opaque
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
 
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
-declared file for a person who may read the Session. The file must be the one the
-agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`, or
-`session-output-folder-gone` when the chat's folder isn't there any more; a file
-Station cannot read now is `503` without a code. None names the path or the
-cause, which goes to Station's log. Lost authority is an opaque `404`.
+declared file for a person who may read the Session. It always shows the content
+the agent delivered. `folderFile` says what became of the file in the chat's
+folder: `same`, `changed`, `gone`, or `unreadable` when Station can't read the
+folder now. Station keeps a delivered file with its chat
+([Chat attachments](config.md#chat-attachments)), so the content also comes when
+the file or its folder is gone; `keptRef` then names the copy for
+`GET /api/attachments/:ref`. A pull request has neither field.
+
+Without a copy, because the file is from before Station kept them or there was no
+room, the file in the folder must be the delivered one: no link, inside the
+workspace, with the declared length and digest. Otherwise it answers `503` with
+code `session-output-changed`, or `session-output-folder-gone` when the chat's
+folder isn't there any more; a file Station cannot read now is `503` without a
+code. None names the path or the cause, which goes to Station's log. Lost
+authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as

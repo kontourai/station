@@ -7105,13 +7105,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             rendered once outside every occupant (station#4460). A
             full-screen placement never had one. */}
                 {sessionInventoryControls ? (
-                  <LazyBoundary
-                    load={loadChatDockSessionInventoryHost}
-                    pending={null}
-                    componentProps={{
-                      sessionInventory: sessionInventoryControls,
-                    }}
-                  />
+                  <MarkdownLinkContext.Provider value={markdownLinkContext}>
+                    <LazyBoundary
+                      load={loadChatDockSessionInventoryHost}
+                      pending={null}
+                      componentProps={{
+                        sessionInventory: sessionInventoryControls,
+                      }}
+                    />
+                  </MarkdownLinkContext.Provider>
                 ) : null}
                 {chatWorkspace &&
                 (!isMobile ||

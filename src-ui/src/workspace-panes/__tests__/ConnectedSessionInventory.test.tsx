@@ -20,6 +20,7 @@ import {
   resolveCssImports,
 } from '../../../../tests/helpers/css-cascade-fixture';
 import { MIN_TOUCH_TARGET_PX } from '../../../../tests/helpers/touch-target';
+import { MarkdownLinkContext } from '../../components/chat/MarkdownLinkContext';
 import { loadHomeTaskStatus } from '../../views/home/home-task-status-loader';
 import { commitSessionInventorySelection } from '../sessionInventorySelection';
 
@@ -32,6 +33,9 @@ const hooks = vi.hoisted(() => ({
   inspection: vi.fn(),
   tasks: vi.fn(),
   keep: vi.fn(),
+  openFile: vi.fn(),
+  dismiss: vi.fn(),
+  fetch: vi.fn(),
   answer: vi.fn(),
   authority: {
     apiBase: 'http://station.test',
@@ -61,6 +65,11 @@ vi.mock('@kontourai/station-sdk/session-outputs', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useTasksQuery: (...args: unknown[]) => hooks.tasks(...args),
+  authenticatedFetch: (...args: unknown[]) => hooks.fetch(...args),
+}));
+// Where a chat's files open has its own tests; here: whether it is asked.
+vi.mock('../../components/chat/useConversationFileOpener', () => ({
+  useConversationFileOpener: (link: unknown) => (link ? hooks.openFile : null),
 }));
 vi.mock('@kontourai/station-sdk/session-output-actions', () => ({
   useKeepSessionOutputMutation: () => ({
@@ -932,7 +941,7 @@ describe('ConnectedSessionInventory', () => {
       ),
     );
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Close Session output' }),
+      await screen.findByRole('button', { name: 'Close report.txt' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Load more Outputs' }));
     await waitFor(() =>
@@ -985,7 +994,7 @@ describe('ConnectedSessionInventory', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Inspect output' }));
       const window = await screen.findByRole('dialog', {
-        name: 'Session output',
+        name: 'report.txt',
       });
       expect(within(window).getByText(words)).toBeTruthy();
       const again = within(window).queryByRole('button', { name: 'Retry' });
@@ -994,6 +1003,136 @@ describe('ConnectedSessionInventory', () => {
       expect(refetch).toHaveBeenCalledTimes(retry ? 1 : 0);
     },
   );
+
+  /** Presses Inspect in the list of `session`, inside the chat `link`. */
+  function inspect(inspection: object, link?: { threadId: string }) {
+    configure();
+    hooks.openFile.mockClear();
+    hooks.dismiss.mockClear();
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      ...inspection,
+    });
+    const list = () => (
+      <MarkdownLinkContext.Provider value={(link ?? null) as never}>
+        <ConnectedSessionInventory
+          sessionId="session"
+          currentProjectId="project"
+          onDismiss={hooks.dismiss}
+        />
+      </MarkdownLinkContext.Provider>
+    );
+    const view = render(list());
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Outputs 2+, at least 2 items' }),
+    );
+    const trigger = screen.getByRole('button', { name: 'Inspect output' });
+    fireEvent.click(trigger);
+    return { trigger, again: () => view.rerender(list()) };
+  }
+  const shown = (more: object) => ({
+    data: { kind: 'text', text: 'As delivered', ...more },
+  });
+
+  test('opens a file its folder still has where the chat opens its files', async () => {
+    const { trigger, again } = inspect(
+      { isLoading: true },
+      { threadId: 'session' },
+    );
+    expect(await screen.findByRole('status')).toHaveProperty(
+      'textContent',
+      'Opening…',
+    );
+    expect(trigger.textContent).toBe('Opening…');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    hooks.inspection.mockReturnValue({
+      isLoading: false,
+      error: null,
+      ...shown({ folderFile: 'same' }),
+    });
+    again();
+    await waitFor(() =>
+      expect(hooks.openFile).toHaveBeenCalledWith('report.txt', trigger),
+    );
+    expect(hooks.openFile).toHaveBeenCalledTimes(1);
+    // The list can cover the chat, and then the file with it.
+    expect(hooks.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
+      hooks.openFile.mock.invocationCallOrder[0]!,
+    );
+    expect(trigger.textContent).toBe('Inspect');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test.each([
+    ['another chat', { threadId: 'other' }, 'same', null],
+    ['no chat', undefined, 'same', null],
+    [
+      'a changed file',
+      { threadId: 'session' },
+      'changed',
+      /has changed since. This is the version the agent delivered/,
+    ],
+    [
+      'a folder that is gone',
+      { threadId: 'session' },
+      'gone',
+      /no longer in its folder. This is the copy kept with the chat/,
+    ],
+  ])(
+    'shows the delivered version in a window for %s',
+    async (_, link, folderFile, words) => {
+      inspect(shown({ folderFile }), link);
+      const window = await screen.findByRole('dialog', { name: 'report.txt' });
+      expect(screen.queryByText('Opening…')).toBeNull();
+      expect(within(window).getByText('As delivered')).toBeTruthy();
+      expect(!!within(window).queryByText(/folder/)).toBe(words !== null);
+      if (words) expect(within(window).getByText(words)).toBeTruthy();
+      expect(hooks.openFile).not.toHaveBeenCalled();
+      expect(hooks.dismiss).not.toHaveBeenCalled();
+    },
+  );
+
+  test('downloads the copy kept with the chat, and says when that failed', async () => {
+    const keptRef = `sha256-${'a'.repeat(64)}`;
+    const names: string[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: () => 'blob:kept',
+        revokeObjectURL: () => {},
+      }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        names.push(this.download);
+      });
+    try {
+      hooks.fetch.mockReset().mockResolvedValueOnce({ ok: false });
+      hooks.fetch.mockResolvedValue({ ok: true, blob: async () => new Blob() });
+      inspect({ data: { kind: 'metadata', folderFile: 'gone', keptRef } });
+      const window = await screen.findByRole('dialog', { name: 'report.txt' });
+      expect(within(window).getByText(/Download it to open it/)).toBeTruthy();
+      const download = () =>
+        fireEvent.click(
+          within(window).getByRole('button', { name: 'Download' }),
+        );
+      download();
+      expect(await within(window).findByText('Not downloaded')).toBeTruthy();
+      expect(names).toEqual([]);
+      download();
+      await waitFor(() => expect(names).toEqual(['report.txt']));
+      expect(within(window).queryByText('Not downloaded')).toBeNull();
+      expect(hooks.fetch).toHaveBeenLastCalledWith(
+        `http://station.test/api/attachments/${keptRef}`,
+        { requestScope },
+      );
+    } finally {
+      click.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 
   test('closes the window when this reader lost access to the output', async () => {
     configure();

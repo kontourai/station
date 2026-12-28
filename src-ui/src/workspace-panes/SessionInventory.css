@@ -545,6 +545,12 @@
   white-space: pre-wrap;
 }
 
+/* What became of the file since: the first thing to know about what follows. */
+.session-output-inspector__folder {
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text);
+}
+
 .session-output-inspector__image {
   display: block;
   max-inline-size: 100%;

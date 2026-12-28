@@ -303,7 +303,10 @@ the folder is what takes space.
   proof go, and Discard names the folder (`buildFolders`);
 - an ignored file that an agent of a chat in this folder named in an answer or
   handed over (`files-named-in-chats.ts`), whatever its kind and folder, unless its
-  bytes are those of a file in the commit or the Project has the same one. Station
+  bytes are those of a file in the commit, the Project has the same one, or the chat
+  that handed it over has a copy of exactly these bytes. A file handed over without
+  a copy gets one at this moment, if it is unchanged. A copy that goes after
+  `STATION_ATTACHMENT_RETENTION_DAYS` doesn't count. Station
   takes every written path that is a file in the copy, from the chat's own folder and
   the copy's top. A file among installed packages counts only when it was handed over.
   More than 200 such files, or a chat Station can't read, keeps the folder. Only the

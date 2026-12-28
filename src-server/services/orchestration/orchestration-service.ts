@@ -3844,6 +3844,8 @@ export class OrchestrationService {
     this.nativeOutputDeclarations = createNativeOutputDeclarationOperation({
       authority: this.nativeOutputGrants,
       workspaceForCall: (facts) => facts.workspaceRoot,
+      keepFile: (bytes) =>
+        options.eventStore?.storeDeliveredFile(bytes) === true,
       ...(options.nativeDeclaredPullRequestResolver
         ? {
             readPullRequest: (input) =>

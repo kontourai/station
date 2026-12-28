@@ -2917,7 +2917,10 @@ describe('without a decision by a person nothing is lost', () => {
   ] as const)('a chat that names %s: %s', async (named, result) => {
     const copy = await ended({
       worktrees: new WorktreeProvisioningService(undefined, undefined, {
-        namedFiles: () => (named ? [named] : []),
+        namedFiles: () => ({
+          names: named ? [named] : [],
+          kept: new Set(),
+        }),
       }),
     });
     writeFileSync(join(copy.path, 'package.json'), '{}\n');
@@ -2942,6 +2945,27 @@ describe('without a decision by a person nothing is lost', () => {
       });
   });
 
+  test('a delivered file that its chat has keeps no folder, a later version of it does', async () => {
+    const delivered = '<p>report</p>';
+    const kept = new Set([
+      createHash('sha256').update(delivered).digest('hex'),
+    ]);
+    const copy = await ended({
+      worktrees: new WorktreeProvisioningService(undefined, undefined, {
+        namedFiles: () => ({ names: ['out/report.html'], kept }),
+      }),
+    });
+    writeFileSync(join(copy.path, 'package.json'), '{}\n');
+    git(copy.path, 'add', '.');
+    git(copy.path, 'commit', '--quiet', '-m', 'site');
+    const report = join(copy.path, 'out', 'report.html');
+    mkdirSync(dirname(report));
+    writeFileSync(report, '<p>a later report</p>');
+    expect(await copy.end()).toBe('preserved');
+    writeFileSync(report, delivered);
+    expect(await copy.end()).toBe('removed');
+  });
+
   test.each([
     [
       'the chat cannot be read',
@@ -2952,7 +2976,10 @@ describe('without a decision by a person nothing is lost', () => {
     ],
     [
       'the chat names more build files than Station compares',
-      () => Array.from({ length: 201 }, (_, at) => `out/${at}.js`),
+      () => ({
+        names: Array.from({ length: 201 }, (_, at) => `out/${at}.js`),
+        kept: new Set<string>(),
+      }),
       { reason: 'unsaved-work', unsaved: { files: 1, names: ['out/200.js'] } },
     ],
   ])('the copy stays when %s', async (_what, namedFiles, kept) => {
