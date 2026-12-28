@@ -708,11 +708,17 @@ tracker exists yet.
 A cancelled run is attributed from its jobs' annotations. Only a person's
 cancel ("The run was canceled by @…") and a run superseded in its concurrency
 group ("Canceling since a higher priority waiting request for … exists") write
-nothing. A job GitHub never gave a runner, or whose runner was lost, is
-reported, and so is any cancel whose cause is not recognised, including an API
-cancel by automation, which leaves no annotation. Push and dispatch runs on
-`main` of a watched workflow report too; `Nightly: iOS Rust cache` and the
-push-only `Main: Seatbelt kernel legs` are the push-triggered ones.
+nothing. Main Health reports jobs that never acquired a runner, lost their
+runner or exceeded the job time limit. GitHub may mark a timeout as
+`cancelled`. The tracker identifies it from the maximum execution time
+annotation and quotes the limit. An unexplained cancellation also opens a
+tracker. The one-day hold checks run conclusions only, so it counts
+`failure`, `timed_out` and `startup_failure` but excludes `cancelled` even
+when a job timed out.
+
+Watched workflows also report pushes and manual runs on `main`. For example,
+`Main: Room copy across operating systems` checks whether separate runners can
+exchange a Room copy after a change to the transfer code or workflow.
 
 A schedule that stops firing is a failure as well. On every Main: Health run,
 its `overdue-schedules` job reads each watched scheduled workflow's cron from
@@ -846,7 +852,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`issue-lifecycle.yml`](../../.github/workflows/issue-lifecycle.yml) | Issue lifecycle | **Repo: Issue lifecycle** | opened and reopened issues, `needs:reporter` label additions and reporter comments on issues carrying that label. |
 | [`landing-automation.yml`](../../.github/workflows/landing-automation.yml) | Landing automation | **Repo: Landing automation** | PR events; after `PR: CI`. |
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
-| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, filtered to runs on `main`. |
+| [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `Main: Engine compatibility`, `Weekly: Engine installers`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, `Main: Room copy across operating systems`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
 | [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
@@ -867,6 +873,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`recover-terminal-capacity-owner.yml`](../../.github/workflows/recover-terminal-capacity-owner.yml) | Recover terminal physical-host capacity owner | **Tool: Recover terminal capacity owner** | manual dispatch. |
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by `Nightly`, tagged staging, protected release publication, manual npm publication and TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
+| [`room-copy-platforms.yml`](../../.github/workflows/room-copy-platforms.yml) | — | **Main: Room copy across operating systems** | Path-filtered pushes to main and manual runs. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
 | [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |

@@ -171,6 +171,11 @@ function annotation(message: string, level = 'failure') {
  * (`gh api repos/kontourai/station/check-runs/<job id>/annotations`).
  */
 const REAL_CANCELS = {
+  timeout: {
+    // Main: Room copy across operating systems run 52348346511, job 161909212016.
+    message: 'The job has exceeded the maximum execution time of 20m0s',
+    cause: 'timeout',
+  },
   person: {
     // Nightly run 39698506810, job 119580381450.
     message: 'The run was canceled by @briananderson1222.',
@@ -1142,6 +1147,41 @@ describe('scheduled workflow failure reporting', () => {
     expect(fake.issues[0].body).toContain('- smoke (cancelled)');
   });
 
+  it('reports a Room copy checkout that hit the job limit as a timeout', async () => {
+    const fake = fakeGithub();
+    const name = 'Main: Room copy across operating systems';
+    expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
+    const checkout =
+      'Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+    fake.setRun({
+      jobs: [
+        job(161909212016, 'Send from linux', 'cancelled', [
+          [checkout, 'cancelled'],
+          ['Setup pinned pnpm', 'skipped'],
+        ]),
+      ],
+      annotations: {
+        161909212016: [
+          annotation(REAL_CANCELS.timeout.message),
+          annotation('The operation was canceled.'),
+        ],
+      },
+    });
+    await runMainHealth(
+      fake,
+      workflowRunEvent(name, 'cancelled', { event: 'push' }),
+      {
+        only: REPORT,
+      },
+    );
+    expect(fake.issues).toHaveLength(1);
+    const [issue] = fake.issues;
+    expect(issue.title).toBe(`Main pipeline red: ${name}`);
+    expect(issue.body).toContain('a job exceeded its time limit');
+    expect(issue.body).toContain(`Send from linux > ${checkout} (cancelled)`);
+    expect(issue.body).toContain(REAL_CANCELS.timeout.message);
+  });
+
   it('reports a cancel whose cause it does not recognise, and says so', async () => {
     // An API cancel by automation leaves no annotation at all (Main:
     // Qualification run 43982701666, job 133702919995).
@@ -1274,6 +1314,16 @@ describe('scheduled workflow failure reporting', () => {
     expect(
       classifyCancellation([annotation('The operation was canceled.')]),
     ).toBe('unknown');
+    for (const { message, cause } of [
+      REAL_CANCELS.person,
+      REAL_CANCELS.superseded,
+    ])
+      expect(
+        classifyCancellation([
+          annotation(REAL_CANCELS.timeout.message),
+          annotation(message),
+        ]),
+      ).toBe(cause);
   });
 
   it('still opens the tracker when the run details cannot be read, then fails visibly', async () => {
