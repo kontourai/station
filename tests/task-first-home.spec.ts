@@ -1092,6 +1092,44 @@ test.describe('Task-first Home (#332, mocked)', () => {
     }
   });
 
+  test('without Station Assistant, Help opens Engines and asks no other Agent', async ({
+    page,
+  }) => {
+    const commands: Array<Record<string, unknown>> = [];
+    await mockTaskFirstHome(page, { commands });
+    // Engines asks what the listed engine's account has left.
+    await page.route(
+      '**/api/connections/agent/codex/account-usage?**',
+      (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              status: 'unknown',
+              fetchedAt: '2026-12-04T12:00:00.000Z',
+              reason: 'Codex has not reported it.',
+            },
+          },
+        }),
+    );
+    await page.goto('/projects/station');
+    await page.getByRole('button', { name: /^Profile and settings:/ }).click();
+    await page.getByRole('menuitem', { name: 'Ask Station for help' }).click();
+    await page
+      .getByRole('button', { name: 'What is happening in this project?' })
+      .click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Engines' }),
+    ).toBeVisible();
+    // Codex is listed and could answer; the question still isn't its to get.
+    await expect(
+      page.getByText('Codex Runtime', { exact: true }),
+    ).toBeVisible();
+    expect(commands).toEqual([]);
+    await expect(page.locator('.chat-messages .message.user')).toHaveCount(0);
+  });
+
   test('carries a provider/model chosen in the draft through Send', async ({
     page,
   }) => {
