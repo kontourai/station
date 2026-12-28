@@ -31,6 +31,7 @@ import {
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { KeepAnswerInTask } from './KeepAnswerInTask';
+import { LazySessionOutputInspector } from './LazySessionOutputInspector';
 import { SessionInventoryItemDetails } from './SessionInventoryItemDetails';
 import {
   clearSessionInventorySelectionsForAuthority,
@@ -42,11 +43,6 @@ import {
 } from './sessionInventorySelection';
 import './SessionInventory.css';
 
-const LazySessionOutputInspector = lazy(() =>
-  import('./SessionOutputInspector').then(({ SessionOutputInspector }) => ({
-    default: SessionOutputInspector,
-  })),
-);
 const LazySessionInventoryTaskPicker = lazy(() =>
   import('./SessionInventoryTaskPicker').then(
     ({ SessionInventoryTaskPicker }) => ({
