@@ -49,12 +49,10 @@ import {
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
-import type {
-  CanonicalRuntimeEvent,
-  RequestOpenedEvent,
-} from '@kontourai/station-contracts/runtime-events';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   isRecordedInterruption,
+  RESTART_INTERRUPTION_SENTENCES,
   SESSION_STATUS_WORDS,
   type SessionAwaitingVia,
   sessionAttentionDisposition,
@@ -77,7 +75,6 @@ import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
-import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import {
   attentionGateScanDuration,
   attentionProjectionLoads,
@@ -102,7 +99,7 @@ import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
 } from '../orchestration/conversation-acknowledgement-store.js';
-import { INTERRUPTED_TURN_REQUEST_REASON } from '../orchestration/interrupted-turn-recovery.js';
+import { cutOffWhileWaiting } from '../orchestration/interrupted-turn-recovery.js';
 import {
   collectOpenRequests,
   OPEN_REQUEST_EVENT_METHODS,
@@ -332,7 +329,7 @@ export class AttentionProjectionService {
     string,
     {
       requests: Map<string, RequestOpenedEvent>;
-      endedByInterruption: Map<string, 'approval' | 'input'>;
+      cutOffWaiting: ReadonlySet<string>;
       expiresAt: number;
     }
   >();
@@ -1229,13 +1226,13 @@ export class AttentionProjectionService {
     const cached = this.openRequestsCache.get(threadId);
     const now = Date.now();
     if (cached && cached.expiresAt > now) return cached.requests;
-    const { requests, endedByInterruption } = await this.readOpenRequests(
+    const { requests, cutOffWaiting } = await this.readOpenRequests(
       threadId,
       authority,
     );
     this.openRequestsCache.set(threadId, {
       requests,
-      endedByInterruption,
+      cutOffWaiting,
       expiresAt: now + FLOW_RUN_CACHE_TTL_MS,
     });
     return requests;
@@ -1246,7 +1243,7 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
   ): Promise<{
     requests: Map<string, RequestOpenedEvent>;
-    endedByInterruption: Map<string, 'approval' | 'input'>;
+    cutOffWaiting: ReadonlySet<string>;
   }> {
     try {
       // #5739: only the methods `collectOpenRequests` folds. A full read
@@ -1263,10 +1260,10 @@ export class AttentionProjectionService {
       const events = detail?.events ?? [];
       return {
         requests: collectOpenRequests(events),
-        endedByInterruption: requestsEndedByInterruption(events),
+        cutOffWaiting: cutOffWhileWaiting(events),
       };
     } catch {
-      return { requests: new Map(), endedByInterruption: new Map() };
+      return { requests: new Map(), cutOffWaiting: new Set() };
     }
   }
 
@@ -1447,11 +1444,12 @@ export class AttentionProjectionService {
             via,
             session.blockedReason,
             interrupted,
-            interrupted && session.lifecycleChangedAt
-              ? this.openRequestsCache
-                  .get(session.threadId)
-                  ?.endedByInterruption.get(session.lifecycleChangedAt)
-              : undefined,
+            session.lifecycleChangedAt !== undefined &&
+              this.openRequestsCache
+                .get(session.threadId)
+                ?.cutOffWaiting.has(session.lifecycleChangedAt)
+              ? 'waiting'
+              : 'working',
           );
 
     const requestReference =
@@ -2388,40 +2386,11 @@ function sessionConversationId(session: OrchestrationSessionSummary): string {
   return session.conversationId ?? session.threadId;
 }
 
-/**
- * What a cut-off turn was waiting for, by the time recovery ended it. Recovery
- * ends the request, the turn and the session state at one instant, which is
- * the session's `lifecycleChangedAt`.
- */
-function requestsEndedByInterruption(
-  events: readonly CanonicalRuntimeEvent[],
-): Map<string, 'approval' | 'input'> {
-  const kinds = new Map<string, 'approval' | 'input'>();
-  const ended = new Map<string, 'approval' | 'input'>();
-  for (const event of events) {
-    if (event.method === 'request.opened')
-      kinds.set(
-        event.requestId,
-        isInputRequestEvent(event) ? 'input' : 'approval',
-      );
-    else if (
-      event.method === 'request.resolved' &&
-      (event.response as { reason?: unknown } | undefined)?.reason ===
-        INTERRUPTED_TURN_REQUEST_REASON
-    ) {
-      const kind = kinds.get(event.requestId);
-      if (kind && ended.get(event.createdAt) !== 'approval')
-        ended.set(event.createdAt, kind);
-    }
-  }
-  return ended;
-}
-
 function fallbackLifecyclePresentation(
   via: SessionAwaitingVia,
   blockedReason?: string,
   interrupted = false,
-  endedRequest?: 'approval' | 'input',
+  cutOff: keyof typeof RESTART_INTERRUPTION_SENTENCES = 'working',
 ): { title: string; body?: string } {
   switch (via) {
     case 'needs_input':
@@ -2429,12 +2398,7 @@ function fallbackLifecyclePresentation(
       if (interrupted)
         return {
           title: SESSION_STATUS_WORDS.interrupted,
-          body:
-            endedRequest === 'approval'
-              ? 'Interrupted when Station restarted, while it waited for your approval. Continue the chat to be asked again.'
-              : endedRequest === 'input'
-                ? 'Interrupted when Station restarted, while it waited for your answer. Continue the chat to be asked again.'
-                : 'Interrupted when Station restarted.',
+          body: RESTART_INTERRUPTION_SENTENCES[cutOff],
         };
       return {
         title: 'Input needed',

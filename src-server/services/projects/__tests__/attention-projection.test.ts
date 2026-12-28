@@ -9,7 +9,10 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
+import {
+  RESTART_INTERRUPTION_SENTENCES,
+  sessionAttentionDisposition,
+} from '@kontourai/station-contracts/session-attention';
 import {
   SESSION_LIFECYCLE_STATES,
   type SessionLifecycleState,
@@ -1551,7 +1554,7 @@ describe('AttentionProjectionService', () => {
           expect.objectContaining({
             kind: 'needs_input',
             title: 'Check the contact pages',
-            body: 'Interrupted when Station restarted.',
+            body: RESTART_INTERRUPTION_SENTENCES.working,
             interrupted: { conversationId: 'thread-cut-off' },
           }),
         );
@@ -1583,9 +1586,7 @@ describe('AttentionProjectionService', () => {
             ],
           },
         }).list();
-        expect(items[0]?.body).toBe(
-          'Interrupted when Station restarted, while it waited for your approval. Continue the chat to be asked again.',
-        );
+        expect(items[0]?.body).toBe(RESTART_INTERRUPTION_SENTENCES.waiting);
         expect(JSON.stringify(items[0])).not.toContain('publish-site');
         expect(items[0]).not.toHaveProperty('requestReference');
       });
@@ -1630,11 +1631,29 @@ describe('AttentionProjectionService', () => {
           expect(needsYouCount).toBe(1);
           expect(items[0]).toMatchObject({
             title: 'Check the contact pages',
-            body: 'Interrupted when Station restarted, while it waited for your answer. Continue the chat to be asked again.',
+            body: RESTART_INTERRUPTION_SENTENCES.waiting,
             interrupted: { conversationId: 'thread-cut-off' },
           });
         },
       );
+
+      test('a request that never held the work up is not what it waited for', async () => {
+        const { items } = await makeService({
+          sessions: [cutOff()],
+          sessionEvents: {
+            'thread-cut-off': [
+              requestOpened({ title: 'Sign in to Maps', blocking: false }),
+              requestResolved({
+                status: 'expired',
+                createdAt: cutOffAt,
+                blocking: false,
+                response: { reason: 'turn-interrupted' },
+              }),
+            ],
+          },
+        }).list();
+        expect(items[0]?.body).toBe(RESTART_INTERRUPTION_SENTENCES.working);
+      });
 
       test('stays when the person only opens the chat', async () => {
         const acknowledgementStore = store();

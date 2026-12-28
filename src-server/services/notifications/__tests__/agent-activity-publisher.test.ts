@@ -20,6 +20,7 @@ import { verifyStationRequest } from '../../../../deploy/push-gateway/src/statio
 import { createAgentActivitySessionReader } from '../../../runtime/routes/agent-activity-session-reader.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { FinishedAlertEpisodes } from '../../orchestration/finished-alert-episodes.js';
+import { collectOpenRequests } from '../../orchestration/open-requests.js';
 import { buildOrchestrationSessionSummary } from '../../orchestration/orchestration-session-state.js';
 import { orchestrationStreamPresenceSubjectForSession } from '../../orchestration/orchestration-stream-presence.js';
 import {
@@ -179,6 +180,7 @@ function readSummaries(sessions: Map<string, CanonicalRuntimeEvent[]>) {
       loaded: session,
       persisted: session,
       events,
+      openRequestIds: [...collectOpenRequests(events).keys()],
       answerability: { answerable: true } as never,
     });
   });
@@ -711,6 +713,101 @@ describe('agent-activity publisher', () => {
     h.publisher.requestFlush();
     await h.settle();
     expect(alerts()).toHaveLength(1);
+    await h.publisher.stop();
+  });
+
+  test.each([
+    ['a question it waited on', undefined, 'before you answered.'],
+    ['a request that never held it up', false, 'while this was running.'],
+  ])(
+    'one chat a restart cut off, with %s, says what happened to it',
+    async (_open, blocking, sentence) => {
+      const h = await harness();
+      const events = sessionEvents('s1', 'running', START - 1000);
+      const request = {
+        turnId: 'turn-2',
+        requestId: 'req-1',
+        ...(blocking === undefined ? {} : { blocking }),
+      };
+      events.push(
+        ev('s1', START - 500, {
+          method: 'request.opened',
+          requestType: 'input',
+          title: 'REQUEST_TITLE_SECRET',
+          ...request,
+        }),
+        ev('s1', START, {
+          method: 'request.resolved',
+          status: 'expired',
+          response: { reason: 'turn-interrupted' },
+          ...request,
+        }),
+        ev('s1', START, {
+          method: 'turn.aborted',
+          turnId: 'turn-2',
+          reason: 'Turn interrupted',
+          recoveryTerminal: true,
+        }),
+        ev('s1', START, {
+          method: 'session.state-changed',
+          sessionId: 's1',
+          from: 'running',
+          to: 'awaiting-approval',
+          sessionState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          interruptedTurnBoundary: { boundaryId: 'boundary-1' },
+        }),
+      );
+      h.sessions.set('s1', events);
+      await h.pairAndRegister();
+      h.emit('session.state-changed');
+      await h.settle();
+      expect(h.delivered[0]?.card).toMatchObject({
+        alert_title: 'Work interrupted',
+        alert_body: `Fix the flaky login test · Login App · Station restarted ${sentence}`,
+      });
+      await h.publisher.stop();
+    },
+  );
+
+  test('a question an engine sent as an approval alerts as a question, without its text', async () => {
+    const h = await harness();
+    h.sessions.set('s1', [
+      ...sessionEvents('s1', 'running', START - 1000),
+      ev('s1', START, {
+        method: 'request.opened',
+        turnId: 'turn-2',
+        requestId: 'req-1',
+        requestType: 'approval',
+        title: 'REQUEST_TITLE_SECRET',
+        payload: {
+          toolName: 'question',
+          inputRequest: {
+            schema: 'station.input-request/v1',
+            source: 'harness:opencode',
+            requester: 'OpenCode',
+            message: 'REQUEST_DESCRIPTION_SECRET',
+            body: {
+              kind: 'form',
+              fields: [{ name: 'q', kind: 'string', required: true }],
+            },
+          },
+        },
+      }),
+    ]);
+    await h.pairAndRegister();
+    h.emit('request.opened');
+    await h.settle();
+    const [sent] = h.delivered;
+    expect(sent?.card).toMatchObject({
+      alert_title: 'Question',
+      alert_body: 'Fix the flaky login test · Login App',
+      activity_phase: 'waiting_for_input',
+      activity_line_0: 'Input\tFix the flaky login test\tLogin App',
+    });
+    for (const secret of SECRETS)
+      expect(JSON.stringify(sent?.card)).not.toContain(secret);
     await h.publisher.stop();
   });
 

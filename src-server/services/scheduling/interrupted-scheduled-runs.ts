@@ -16,7 +16,7 @@ import { turnInterruptedContinueClientTurnId } from '@kontourai/station-shared/c
 import type { EventStore } from '../orchestration/event-store.js';
 import {
   INTERRUPTED_TURN_ABORT_EVENT_PREFIX,
-  INTERRUPTED_TURN_REQUEST_REASON,
+  isRequestCutOff,
 } from '../orchestration/interrupted-turn-recovery.js';
 import {
   queuedRunRefusal,
@@ -160,12 +160,7 @@ function interruptionOf(
   );
   if (!abort) return undefined;
   // Recovery settles what the turn still asked just before it closes it.
-  const waited = rows.some(
-    ({ payload }) =>
-      payload.method === 'request.resolved' &&
-      payload.blocking !== false &&
-      payload.response?.reason === INTERRUPTED_TURN_REQUEST_REASON,
-  );
+  const waited = rows.some(({ payload }) => isRequestCutOff(payload));
   return {
     boundaryId: abort.id.slice(INTERRUPTED_TURN_ABORT_EVENT_PREFIX.length),
     at: abort.createdAt,

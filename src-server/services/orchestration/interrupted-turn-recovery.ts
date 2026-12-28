@@ -28,6 +28,33 @@ import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
  */
 export const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
 
+/**
+ * Whether this event is recovery ending a request the cut-off turn stood still
+ * for: the work then waited for a person. One that never held the work up does
+ * not count. The one rule for "Station restarted before you answered."
+ */
+export function isRequestCutOff(event: CanonicalRuntimeEvent): boolean {
+  return (
+    event.method === 'request.resolved' &&
+    event.blocking !== false &&
+    (event.response as { reason?: unknown } | undefined)?.reason ===
+      INTERRUPTED_TURN_REQUEST_REASON
+  );
+}
+
+/**
+ * When this chat's work was cut off while it waited for a person. Recovery ends
+ * the request, the turn and the Session's state at one instant, which is the
+ * summary's `lifecycleChangedAt`.
+ */
+export function cutOffWhileWaiting(
+  events: readonly CanonicalRuntimeEvent[],
+): ReadonlySet<string> {
+  return new Set(
+    events.filter(isRequestCutOff).map(({ createdAt }) => createdAt),
+  );
+}
+
 /** Starts the event id of recovery's abort of a cut-off turn; its boundary id follows. */
 export const INTERRUPTED_TURN_ABORT_EVENT_PREFIX = 'turn-interrupted-abort:';
 

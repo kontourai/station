@@ -3,6 +3,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
 import { ENGINE_SESSION_BINDING_DEAD_CODE } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { RESTART_INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
@@ -220,7 +221,7 @@ describe('the Inbox hears of a run that needs the person', () => {
         expect.objectContaining({
           kind: 'needs_input',
           title: 'Compare the price tables',
-          body: 'Interrupted when Station restarted.',
+          body: RESTART_INTERRUPTION_SENTENCES.working,
           interrupted: { conversationId: expect.any(String) },
         }),
       ]);

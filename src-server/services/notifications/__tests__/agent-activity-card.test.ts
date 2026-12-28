@@ -521,6 +521,49 @@ describe('agentActivityAlertFields', () => {
     ).toBeUndefined();
   });
 
+  test.each([
+    ['waiting', 'Station restarted before you answered.'],
+    ['working', 'Station restarted while this was running.'],
+  ] as const)(
+    'one chat a restart cut off while %s says so, several are counted',
+    (interrupted, sentence) => {
+      const chat = (id: string) =>
+        snapshot(id, 'waiting_for_input', 0, { interrupted });
+      expect(
+        agentActivityAlertFields(card([chat('s0')]).alertables),
+      ).toMatchObject({
+        alert_title: 'Work interrupted',
+        alert_body: `Title s0 · Station · ${sentence}`,
+      });
+      expect(
+        agentActivityAlertFields(card([chat('s0'), chat('s1')]).alertables),
+      ).toMatchObject({
+        alert_title: '2 chats were interrupted',
+        alert_body: 'Interrupted: Title s0\nInterrupted: Title s1',
+      });
+    },
+  );
+
+  test('a question alerts as one, whichever way the engine asked', () => {
+    expect(
+      agentActivityPhaseFor({
+        isLoaded: true,
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+        asksQuestion: true,
+      }),
+    ).toBe('waiting_for_input');
+    expect(
+      agentActivityAlertFields(
+        card([snapshot('s0', 'waiting_for_input', 0, { asksQuestion: true })])
+          .alertables,
+      ),
+    ).toMatchObject({
+      alert_title: 'Question',
+      alert_body: 'Title s0 · Station',
+    });
+  });
+
   test('nothing to alert is no alert fields', () => {
     expect(agentActivityAlertFields([])).toEqual({});
   });

@@ -56,10 +56,13 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
   isRecordedInterruption,
   sessionAttentionDisposition,
+  sessionAttentionKind,
 } from '@kontourai/station-contracts/session-attention';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
+import { cutOffWhileWaiting } from '../orchestration/interrupted-turn-recovery.js';
 import { collectOpenRequests } from '../orchestration/open-requests.js';
 import {
   type AgentActivityCard,
@@ -214,6 +217,8 @@ export interface AgentActivitySessionRow extends AgentActivitySessionFacts {
     key: string;
     at: number;
     allowedDecisions?: AllowedApprovalDecision[];
+    /** A restart cut it off while it waited for a person. */
+    cutOffWaiting?: true;
   };
   /**
    * Its completion episode's release (`finished-alert-episodes.ts`): a Done
@@ -291,6 +296,9 @@ export function agentActivityRowFromSummary(
       : {}),
     isLoaded: summary.isLoaded,
     ...(summary.draft !== undefined ? { draft: summary.draft } : {}),
+    ...(sessionAttentionKind(summary) === 'answer'
+      ? { asksQuestion: true as const }
+      : {}),
     ...(summary.lastEventAt ? { lastEventAt: summary.lastEventAt } : {}),
     ...(summary.lastTurnCutOff ? { cutOff: true as const } : {}),
   };
@@ -383,10 +391,11 @@ function phaseEntryFromEvents(
 ): AgentActivitySessionRow['entry'] {
   let event: CanonicalRuntimeEvent | undefined;
   let key: string | undefined;
+  let waited = false;
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
     const wantInput = phase === 'waiting_for_input';
     const open = [...collectOpenRequests([...events]).values()].filter(
-      (request) => (request.requestType === 'input') === wantInput,
+      (request) => isInputRequestEvent(request) === wantInput,
     );
     event = latestOf(open, ['request.opened']);
     if (event?.method === 'request.opened') key = `request:${event.requestId}`;
@@ -401,7 +410,10 @@ function phaseEntryFromEvents(
         ),
         ['session.state-changed'],
       );
-      if (event) key = `event:${event.eventId}`;
+      if (event) {
+        key = `event:${event.eventId}`;
+        if (cutOffWhileWaiting(events).has(event.createdAt)) waited = true;
+      }
     }
   } else if (phase === 'running' || phase === 'starting') {
     event = latestOf(events, ['turn.started']);
@@ -442,6 +454,7 @@ function phaseEntryFromEvents(
         key,
         at,
         ...(allowedDecisions ? { allowedDecisions } : {}),
+        ...(waited ? { cutOffWaiting: true as const } : {}),
       }
     : undefined;
 }
@@ -829,7 +842,14 @@ export function wireAgentActivityPublisher(
           ? { quietFinish: true as const }
           : {}),
         ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
-          ? { interrupted: true as const }
+          ? {
+              interrupted: row.entry?.cutOffWaiting
+                ? ('waiting' as const)
+                : ('working' as const),
+            }
+          : {}),
+        ...(phase === 'waiting_for_input' && row.asksQuestion
+          ? { asksQuestion: true as const }
           : {}),
         ...(phase === 'completed' && row.cutOff === true
           ? { cutOff: true as const }
