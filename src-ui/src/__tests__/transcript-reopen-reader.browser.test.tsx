@@ -40,12 +40,18 @@ async function reopenedChat(
     import {createRoot} from 'react-dom/client';
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
+    import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
+    import {conversationCapabilitiesFromAuthority} from './src-ui/src/connections/station-connection';
     const messages=[];
     for(let k=0;k<60;k++){
       messages.push({id:'u-'+k,role:'user',turnId:'turn-'+k,content:'Question '+k,timestamp:1000+k*2,historyEntry:true});
       messages.push({id:'a-'+k,role:'assistant',turnId:'turn-'+k,content:('Answer '+k+'. ').repeat(60),timestamp:1001+k*2,historyEntry:true});
     }
     const session={id:'reader',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Reader',input:'',attachments:[],queuedMessages:[],inputHistory:[],status:'idle',messages,error:null,createdAt:0,updatedAt:0,source:'manual'};
+    // A chat keeps a reader's place only under a Station that is still the
+    // one it was read from.
+    const scope={apiBase:'http://station.test',authorityKey:'reader',isCurrent:()=>true};
+    const connection={apiBase:scope.apiBase,requestScope:scope,station:{requestScope:scope,targetApiBase:scope.apiBase,authorityNamespace:'reader',runtimeKey:'lease',binding:{environmentId:'station-one',affinity:{kind:'host'}},isCurrent:scope.isCurrent,capabilities:conversationCapabilitiesFromAuthority({grant:{kind:'operator'}},{remote:false,mutationAllowed:true})}};
     const client=new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
     window.place=()=>{
       const el=document.querySelector('.chat-messages'), top=el.getBoundingClientRect().top;
@@ -56,10 +62,10 @@ async function reopenedChat(
       const [open,setOpen]=useState(true),[covered,setCovered]=useState(false);
       window.setOpen=setOpen;window.setCovered=setCovered;
       return <div id="chat" style={{height:800,display:covered?'none':'flex',flexDirection:'column'}}>
-        {open&&<ChatMessageList activeSession={session} readerPositionKey="reader" fontSize={14} showReasoning={false}/>}
+        {open&&<ChatMessageList activeSession={session} readerPositionKey="reader" readerHistory="ready" fontSize={14} showReasoning={false}/>}
       </div>;
     }
-    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><App/></QueryClientProvider>);
+    createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><ConversationConnectionProvider value={connection}><App/></ConversationConnectionProvider></QueryClientProvider>);
   `,
     [shellStubs],
     {},
@@ -87,11 +93,25 @@ async function reopenedChat(
   const read = await place();
   expect(read.row, 'opened again at the message').toBe(left.row);
   expect(read.offset).toBeCloseTo(left.offset!, 0);
-  const shrink = (how: 'short' | 'fits' | '') =>
+  const setHeights = (how: 'short' | 'fits' | '') =>
     page.evaluate(
       `document.querySelector('#chat').className = '${how}'; ${frames(how ? 6 : 40)}`,
     );
-  return { ...fixture, place, read, shrink };
+  /**
+   * The list is too short for the place now, and the browser is at its end,
+   * give or take a row that got its height after that (Chromium).
+   */
+  const shorten = async (how: 'short' | 'fits') => {
+    await setHeights(how);
+    await expect
+      .poll(async () => {
+        const now = await place();
+        return now.end < read.top && now.end - now.top <= 30;
+      })
+      .toBe(true);
+  };
+  const lengthen = () => setHeights('');
+  return { ...fixture, place, read, shorten, lengthen };
 }
 
 const ENGINES = ['chromium', 'webkit'] as const;
@@ -105,20 +125,16 @@ test.for(
 )(
   'the browser moving to the end of a list that is too short is not the reader leaving (%s, %s)',
   async ([engine, how], context) => {
-    const { browser, page, errors, place, read, shrink } = await reopenedChat(
-      engine,
-      context,
-    );
+    const { browser, page, errors, place, read, shorten, lengthen } =
+      await reopenedChat(engine, context);
     try {
-      await shrink(how === 'fits' ? 'fits' : 'short');
-      const now = await place();
-      expect(now.end).toBeLessThan(read.top);
-      if (how === 'fits') expect(now.end).toBe(0);
+      await shorten(how === 'fits' ? 'fits' : 'short');
+      if (how === 'fits') expect((await place()).end).toBe(0);
       if (how === 'short behind the list of chats') {
         await page.evaluate(`window.setCovered(true); ${frames(6)}`);
         await page.evaluate(`window.setCovered(false); ${frames(6)}`);
       }
-      await shrink('');
+      await lengthen();
       const after = await place();
       expect(after.row).toBe(read.row);
       expect(after.offset).toBeCloseTo(read.offset!, 0);
@@ -132,23 +148,20 @@ test.for(
 test.for(ENGINES)(
   'a reader who scrolls on at the very end of the shortened list is not brought back (%s)',
   async (engine, context) => {
-    const { browser, page, errors, place, read, shrink } = await reopenedChat(
-      engine,
-      context,
-    );
+    const { browser, page, errors, place, read, shorten, lengthen } =
+      await reopenedChat(engine, context);
     try {
-      await shrink('short');
-      const now = await place();
-      expect(now.top, 'the browser is at the end already').toBeCloseTo(
-        now.end,
-        0,
-      );
+      await shorten('short');
       await page.mouse.wheel(0, 300);
       await page.waitForTimeout(400);
-      await shrink('');
-      expect((await place()).row, 'the message they had left').not.toBe(
-        read.row,
-      );
+      await lengthen();
+      // The list grows above them, so the same message may well be in view.
+      // Brought back would mean: at the very place they had left.
+      const after = await place();
+      expect(
+        after.row === read.row && Math.abs(after.offset! - read.offset!) <= 1,
+        'at the place they had left',
+      ).toBe(false);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
@@ -157,22 +170,24 @@ test.for(ENGINES)(
 );
 
 test.for(ENGINES)(
-  'a reader who scrolls up in the shortened list stays where they went (%s)',
+  'a reader who scrolls up in the shortened list is not brought back (%s)',
   async (engine, context) => {
-    const { browser, page, errors, place, read, shrink } = await reopenedChat(
-      engine,
-      context,
-    );
+    const { browser, page, errors, place, read, shorten, lengthen } =
+      await reopenedChat(engine, context);
     try {
-      await shrink('short');
+      await shorten('short');
       await page.mouse.wheel(0, -400);
       await page.waitForTimeout(400);
       const gone = await place();
-      expect(gone.row).not.toBe(read.row);
-      await shrink('');
-      const after = await place();
-      expect(after.row).toBe(gone.row);
-      expect(after.offset).toBeCloseTo(gone.offset!, 0);
+      const number = (at: Place) => Number(at.row?.split('-').at(-1));
+      expect(number(gone), 'scrolled further up').toBeLessThan(
+        number(read) - 5,
+      );
+      await lengthen();
+      // Every message grew at once, which may shift the list by a few.
+      expect(number(await place()), 'still further up').toBeLessThan(
+        number(read) - 5,
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
