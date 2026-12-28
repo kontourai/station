@@ -1,5 +1,12 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { load } from 'js-yaml';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { e2eManifest } from '../../tests/e2e-manifest.mjs';
@@ -404,3 +411,65 @@ it('gives the branch no secret, no write access and no cache', () => {
     /download-artifact[^\n]*\n[^\n]*\n {8}continue-on-error/,
   );
 });
+
+it.skipIf(process.platform === 'win32')(
+  'lab builds without HOME trust only the two browser container checkouts',
+  () => {
+    const workflow = load(
+      readFileSync('.github/workflows/browser-specs.yml', 'utf8'),
+    ) as {
+      jobs: {
+        run: { container: { image: string }; steps: { run?: string }[] };
+      };
+    };
+    const { container, steps } = workflow.jobs.run;
+    expect(container.image).toContain('playwright');
+    const trust = steps.findIndex((step) =>
+      step.run?.includes('safe.directory'),
+    );
+    expect(trust).toBeGreaterThan(-1);
+    expect(trust).toBeLessThan(
+      steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+    );
+    const commands = steps[trust].run?.trim() ?? '';
+    expect(commands).toBe(
+      [
+        'git config --system --add safe.directory "$GITHUB_WORKSPACE"',
+        'git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"',
+      ].join('\n'),
+    );
+
+    const root = realpathSync(makeTempDir('browser-git-'));
+    const workspace = join(root, 'mounted checkout');
+    // Redirect both config scopes to the fixture, even if the caller is root.
+    const env = {
+      PATH: process.env.PATH,
+      LC_ALL: 'C',
+      GIT_CONFIG_SYSTEM: join(root, 'gitconfig'),
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_TEST_ASSUME_DIFFERENT_OWNER: '1',
+    };
+    const git = (...args: string[]) =>
+      spawnSync('git', args, { cwd: root, env, encoding: 'utf8' });
+    const top = (dir: string) => git('-C', dir, 'rev-parse', '--show-toplevel');
+    const main = join(workspace, '.main');
+    const other = join(root, 'other');
+    for (const dir of [workspace, main, other]) {
+      const init = git('init', '--quiet', '--template=', dir);
+      expect(init.status, init.stderr).toBe(0);
+      expect(top(dir).stderr).toContain('dubious ownership');
+    }
+    const applied = spawnSync('bash', ['-ec', commands], {
+      cwd: workspace,
+      env: { ...env, GITHUB_WORKSPACE: workspace },
+      encoding: 'utf8',
+    });
+    expect(applied.status, applied.stderr).toBe(0);
+    for (const dir of [workspace, main]) {
+      const result = top(dir);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim()).toBe(dir);
+    }
+    expect(top(other).stderr).toContain('dubious ownership');
+  },
+);
