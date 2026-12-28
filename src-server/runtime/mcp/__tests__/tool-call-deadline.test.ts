@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/client';
 import { McpServer } from '@modelcontextprotocol/server';
 import { afterEach, expect, test, vi } from 'vitest';
-import { callAgentTool } from '../tool-call-deadline.js';
+import { callAgentTool, callAgentToolWithForm } from '../tool-call-deadline.js';
 
 const minute = 60_000;
 
@@ -139,3 +139,34 @@ test.each(['stop', 'disconnect'])(
     }
   },
 );
+
+test('Stop while a form is open bounds the time for the cancel to leave', async () => {
+  vi.useFakeTimers();
+  const turn = new AbortController();
+  let wire!: AbortSignal;
+  const call = callAgentToolWithForm(
+    () =>
+      new Promise<{ action: 'cancel' }>((resolve) => {
+        turn.signal.addEventListener(
+          'abort',
+          () => resolve({ action: 'cancel' }),
+          { once: true },
+        );
+      }),
+    turn.signal,
+    async (answer, signal) => {
+      wire = signal;
+      await answer({ serverId: 'fixture', params: {}, signal });
+      return new Promise((_, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        }),
+      );
+    },
+  );
+  turn.abort();
+  await expect(call).rejects.toMatchObject({ name: 'AbortError' });
+  expect(wire.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(wire.aborted).toBe(true);
+});
