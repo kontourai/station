@@ -933,15 +933,17 @@ export function HomeStartComposer({
   const problem = stationChoice.offers.length ? undefined : start.problem;
   // Still being found out. Away, or a read that failed and is made again, is
   // no answer yet either.
-  const checking =
+  const unknown =
     choosingAgent ||
     start.waiting ||
     loading ||
-    setupFetching ||
-    runtimeFetching ||
-    modelsFetching;
+    !reachable ||
+    Boolean(preparing) ||
+    Boolean(setupError);
+  // Read again, what is known may change: Start waits, but the box takes no
+  // sentence back meanwhile.
   const noAnswerYet =
-    checking || !reachable || Boolean(preparing) || Boolean(setupError);
+    unknown || setupFetching || runtimeFetching || modelsFetching;
   const mayStart =
     !worktreeBaseNote && !needsEngine && !addFirst && !fixedProjectMissing;
   const ready =
@@ -1256,7 +1258,7 @@ export function HomeStartComposer({
       ? `${signInEngine.name} needs a sign-in`
       : setupError && !setupInLine
         ? "Couldn't load your Projects"
-        : noAnswerYet || stationChoice.offers.length
+        : unknown || stationChoice.offers.length
           ? undefined
           : (problem?.replace(/( right now| any more)?\.$/, '') ??
             (setupAgent && `${setupAgent.name} isn't available`));
@@ -1463,7 +1465,7 @@ export function HomeStartComposer({
           signInNote ??
           signInLine ??
           // Nothing is unavailable while Station is still looking, or away.
-          (onShapeTask || noAnswerYet ? undefined : problem)
+          (onShapeTask || unknown ? undefined : problem)
         }
       >
         {fixedProjectMissing && (

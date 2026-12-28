@@ -5582,6 +5582,11 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     });
   });
 
+  /** After an outage Station reads its lists again. */
+  const listReadAgain = () => {
+    state.agentUpdatedAt = Date.now() + 1;
+  };
+
   test('the Agent it was pressed for is gone: no other one gets the message', async () => {
     const app = open();
     state.projectsLoading = false;
@@ -5589,6 +5594,7 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     act(() => publishStationReachability(false));
     press();
     state.agents = [CODEX];
+    listReadAgain();
     act(() => publishStationReachability(true));
     app.show({ home: true });
     // Back at once, so the list may still open by itself.
@@ -5611,6 +5617,7 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5_000);
     try {
       state.agents = [CODEX];
+      listReadAgain();
       act(() => publishStationReachability(true));
       app.show({ home: true });
       await screen.findByText(/^Claude isn't available any more/);
@@ -5636,6 +5643,7 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     act(() => publishStationReachability(false));
     press();
     state.agents = [];
+    listReadAgain();
     act(() => publishStationReachability(true));
     app.show({ home: true });
     const said = await screen.findAllByText(/^Claude isn't available any more/);
