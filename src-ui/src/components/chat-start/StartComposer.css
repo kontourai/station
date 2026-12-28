@@ -349,7 +349,6 @@
   border: 0;
   background: none;
   color: var(--st-warning-ink);
-  font-size: var(--k-text-sm);
   text-align: start;
   white-space: normal;
 }

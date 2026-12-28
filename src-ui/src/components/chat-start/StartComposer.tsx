@@ -1117,6 +1117,7 @@ export function StartComposer({
               ) : says ? (
                 <Button
                   variant="ghost"
+                  size="sm"
                   className="start-composer__trying start-composer__says"
                   title={says}
                   onClick={openFromWords}
