@@ -895,12 +895,9 @@ export class ActiveChatsStore {
       action?: {
         label: string;
         handler: () => void;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
       };
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-      queuedRetry?: boolean;
       childWorkKey?: string;
       extensionStatus?: 'compaction' | 'clear';
       backgroundTaskNotice?: BackgroundTaskNotice;

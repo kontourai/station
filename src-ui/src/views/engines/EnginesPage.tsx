@@ -24,6 +24,7 @@ import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
+  LastingState,
   Skeleton,
   SkeletonList,
 } from '../../components/state';
@@ -32,6 +33,7 @@ import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
+  type ACPConnectionInfo,
   useACPConnectionRegistry,
   useACPConnections,
   useUnregisteredACPConnections,
@@ -226,6 +228,7 @@ function triedAt(iso: string | undefined): string | undefined {
 
 function EngineRow({
   row,
+  failure,
   isDefault,
   scope,
   addingId,
@@ -233,6 +236,7 @@ function EngineRow({
   policyLocked,
 }: {
   row: EngineRowModel;
+  failure?: ACPConnectionInfo['lastChatStartFailure'];
   isDefault: boolean;
   scope: ApiScope | undefined;
   addingId: string | null;
@@ -372,6 +376,20 @@ function EngineRow({
         )
       }
     >
+      {failure && (
+        <LastingState>
+          <div className="engines-page__launch">
+            Last chat start failed{' '}
+            <time dateTime={failure.at}>{triedAt(failure.at)}</time>
+            {failure.detail && (
+              <details>
+                <summary>Details</summary>
+                {failure.detail}
+              </details>
+            )}
+          </div>
+        </LastingState>
+      )}
       {row.runsThrough && row.group !== 'attention' && (
         <p className="page-row__facts">
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
@@ -546,6 +564,10 @@ export function EnginesPage() {
                     <EngineRow
                       key={`${row.group}:${row.id}`}
                       row={row}
+                      failure={
+                        acp.find((item) => item.id === row.id)
+                          ?.lastChatStartFailure
+                      }
                       isDefault={row.id === defaultEngineId}
                       scope={scope}
                       addingId={addingId}

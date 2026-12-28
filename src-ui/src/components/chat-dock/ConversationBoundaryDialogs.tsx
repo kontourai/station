@@ -17,6 +17,7 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import type { useToast } from '../../contexts/ToastContext';
 import type { useChatInput } from '../../hooks/useChatInput';
 import type { ChatSession } from '../../types';
+import { continuationRecovery } from '../../utils/continuationRecovery';
 import { ConversationContextResetDialog } from './ConversationContextResetDialog';
 import {
   ConversationForkDialog,
@@ -138,11 +139,13 @@ export function ConversationBoundaryDialogs({
           title={
             forkSource.relation === 'side-chat'
               ? 'Open a side chat'
-              : forkSource.followUp?.mode === 'regenerate'
-                ? 'Regenerate'
-                : forkSource.followUp
-                  ? 'Edit and resend'
-                  : 'Fork from here'
+              : forkSource.followUp?.mode === 'continue'
+                ? 'Continue in a new chat'
+                : forkSource.followUp?.mode === 'regenerate'
+                  ? 'Regenerate'
+                  : forkSource.followUp
+                    ? 'Edit and resend'
+                    : 'Fork from here'
           }
           sourceAgentId={forkSource.agentSlug}
           sourceModel={forkSource.model}
@@ -200,12 +203,30 @@ export function ConversationBoundaryDialogs({
               }),
             );
           }}
-          onDefiniteFailure={(clientTurnId) => {
+          onDefiniteFailure={(
+            clientTurnId,
+            error,
+            targetAgent,
+            withMessage,
+          ) => {
             const state = activeChatsStore.getSnapshot()[handoffSession.id];
             updateChat(
               handoffSession.id,
               refuseConversationHandoffUiState(state, clientTurnId),
             );
+            const notice = continuationRecovery(
+              error,
+              targetAgent,
+              withMessage,
+            );
+            if (
+              notice &&
+              handoffIsActive &&
+              state?.pendingClientTurnId === clientTurnId
+            ) {
+              activeChatsStore.addEphemeralMessage(handoffSession.id, notice);
+              setHandoffSource(null);
+            }
           }}
           returnFocusTarget={handoffDraft}
           onClose={() => {
@@ -312,6 +333,10 @@ export function ConversationBoundaryDialogs({
             sessionRead={activeOrchestrationSessionRead}
             orchestrationSession={activeOrchestrationSession}
             hasLocalDeferredMessages={hasLocalDeferredMessages}
+            onContinuationRefused={(notice) => {
+              activeChatsStore.addEphemeralMessage(activeSession.id, notice);
+              setContextResetSource(null);
+            }}
             onStoppedSessionRefreshed={async () => {
               const refreshed = await refetchOrchestrationSessions();
               return (

@@ -556,6 +556,7 @@ export async function initializeRuntime(
   const getAcpConnections = async () =>
     ((await configLoader.loadACPConfig()) as ACPConfig).connections;
   const acpAdapterOptions = {
+    onChatStart: (id, failure) => acpBridge.recordChatStart(id, failure),
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),

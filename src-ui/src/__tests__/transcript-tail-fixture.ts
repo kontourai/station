@@ -72,7 +72,7 @@ const composerControls: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
     };
     for (const name of [
@@ -413,6 +413,8 @@ export async function tailFixture(
     // The composer's control families moved here from chat.css.
     '../components/control-surfaces.css',
     '../components/status/live-status.css',
+    // The empty notice above the box floats; without this it would take room.
+    '../components/state/AttachedNotice.css',
     '../components/chat/QueuedMessages.css',
     '../components/chat-dock/ConversationOpenRecoveryNotice.css',
   ])

@@ -1,6 +1,23 @@
+import { QUEUED_ATTACHMENT_UNAVAILABLE_CODE } from '@kontourai/station-contracts/chat-attachment';
 import { CONTINUATION_WORKSPACE_REFUSAL_CODES } from '@kontourai/station-contracts/execution-target';
-import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ConversationInboxEntry,
+  isBlockedContinuation,
+} from '@kontourai/station-contracts/orchestration';
+import {
+  ATTACHMENT_INPUT_UNSUPPORTED_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+} from '@kontourai/station-contracts/provider';
+import { nameOneModel } from '@kontourai/station-shared/model-names';
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import type { PendingMessageMetadata } from '../../contexts/active-chats-state';
 import {
@@ -10,6 +27,12 @@ import {
 import { useQueuedMessages } from '../../hooks/useQueuedMessages';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
+import { onShowUnsent, takeShowUnsent } from '../../lib/showUnsent';
+import type { ModelHold } from '../../utils/model-hold';
+import {
+  modelIdentityLabel,
+  type SelectableModel,
+} from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { recordedDeliveryPort } from '../conversation/DeliveryPort';
 import {
@@ -27,23 +50,60 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { LastingState } from '../state';
+import { needsEngineHelp } from './engineHelp';
+import { filesStayText } from './filesStayText';
+import {
+  HeldModelNotice,
+  modelsInsteadOf,
+  SilentConnectionNotice,
+} from './HeldModelNotice';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import { heldSendsInOrder, pendingMessageCount } from './pendingMessages';
+import { QueueMessageActions } from './QueueMessageActions';
 import './QueuedMessages.css';
+
+/** The queue's own parts that the chat shows elsewhere: not an overlay. */
+function InSlot({
+  at,
+  children,
+}: {
+  at: HTMLElement | null | undefined;
+  children: ReactNode;
+}) {
+  return at ? createPortal(children, at) : null;
+}
 
 interface QueuedMessagesProps {
   sessionId: string;
+  /** The conversation it belongs to, once it has one. */
+  conversationId?: string;
   messages: string[];
   nextFirst?: boolean;
   queueToolbar?: HTMLDivElement | null;
+  onContinueInNewChat?: (text: string) => void;
+  engine?: {
+    available?: boolean;
+    name?: string;
+    signedInAt?: number;
+    askOwner?: boolean;
+    open?: () => void;
+    signIn?: () => void;
+  };
   composerEdit?: {
     target: HTMLDivElement | null;
     text?: string;
     start: (text: string) => void;
+    /** Only available when the regular composer is empty and can take new files. */
+    copyToDraft?: (text: string) => boolean;
     finish: () => void;
     setSaving: (saving: boolean) => void;
   };
   pendingSteerTarget?: HTMLDivElement | null;
+  /** Opens the list, for the chat's status to call. */
+  openRef?: { current: (() => void) | null };
+  /** What the list waits for, or that a message in it wasn't sent. */
+  onModelHold?: (hold: ModelHold | undefined) => void;
   metadata?: PendingMessageMetadata[];
   sendNowPending?: boolean;
   waitingForTools?: boolean;
@@ -88,8 +148,8 @@ export interface OutboxRows {
   count: number;
   /** One of them needs the person (`outboxNeedsReview`). */
   needsReview: boolean;
-  /** One of them was not sent. */
-  notSent: boolean;
+  /** How many of them were not sent. */
+  notSent: number;
   node: ReactNode;
 }
 
@@ -101,18 +161,40 @@ export interface HeldMessages {
    * Station holds is unknown now, which is not the same as none.
    */
   unavailable: boolean;
+  /** Station's own messages are not read yet. */
+  reading?: boolean;
   removing: boolean;
   /** The last removal was not confirmed by Station. */
   removalError: boolean;
   onRemove: (clientTurnId: string) => void;
   updating?: boolean;
   updateError?: boolean;
+  resendError?: { key: string; message: string; missingFile?: boolean };
+  onSendAgain?: (
+    key: string,
+    previous: string,
+    message: string,
+  ) => Promise<void>;
   onMove?: (key: string, neighbor: string, direction: 'up' | 'down') => void;
   onSteer?: (key: string, message: string) => void;
   onEdit?: (key: string, previous: string, message: string) => Promise<void>;
   onRetry: () => void;
   onResend?: (entry: ConversationInboxEntry) => void;
+  /** Answer a message held because its engine no longer offers its model. */
+  onChooseModel?: (
+    entry: { key: string; held: string },
+    model: string,
+    all: boolean,
+  ) => void;
+  /** The models that answer can pick from. */
+  models?: readonly SelectableModel[];
+  /** The chat's own model; a waiting message names its model only when it differs. */
+  chatModel?: string;
 }
+
+/** Station turned it down and tries no more: its sender decides. */
+const isUnsentFollowUp = (entry: ConversationInboxEntry) =>
+  entry.kind === 'follow-up' && entry.state === 'refused';
 
 interface QueueRow {
   id: number;
@@ -219,7 +301,9 @@ function QueueSwipeRow({
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget
-          .querySelector<HTMLButtonElement>('.queue-more')
+          .querySelector<HTMLButtonElement>(
+            '.queue-more, .action-overflow__trigger',
+          )
           ?.focus();
         swipe.close();
       }}
@@ -295,13 +379,105 @@ function QueueMove({
   );
 }
 
+function unsupportedAttachmentHelp(entry: ConversationInboxEntry) {
+  const files = entry.attachments;
+  if (
+    entry.state !== 'refused' ||
+    entry.reasonCode !== ATTACHMENT_INPUT_UNSUPPORTED_CODE ||
+    !files?.length
+  )
+    return;
+  // Older entries don't identify which kind was refused in a mixed message.
+  const kinds = entry.unsupportedAttachmentKinds;
+  const rejected = kinds
+    ? files.filter((file) => kinds.includes(file.kind))
+    : files.every((file) => file.kind === files[0]?.kind)
+      ? files
+      : [];
+  if (!rejected.length)
+    return {
+      reason: "This agent can't take this kind of file.",
+      edit: 'Edit copies only the text to your draft.',
+    };
+  return {
+    reason: rejected.every((file) => file.kind === 'image')
+      ? "This agent can't take pictures."
+      : "This agent can't take files.",
+    edit: `Edit copies the text to your draft, without ${rejected.map((file) => file.name).join(', ')}.`,
+  };
+}
+
+function engineHelp(
+  entry: ConversationInboxEntry,
+  engine: QueuedMessagesProps['engine'],
+) {
+  if (!needsEngineHelp(entry)) return;
+  const name = engine?.name || 'This engine';
+  const signIn = entry.reasonCode === ENGINE_SIGN_IN_REQUIRED_CODE;
+  const restored =
+    signIn && (engine?.signedInAt ?? 0) > Date.parse(entry.updatedAt);
+  if (
+    engine?.available &&
+    [
+      'engine_disabled',
+      'engine_removed',
+      'engine_start_failed',
+      'engine_not_installed',
+      'engine_update_required',
+    ].includes(entry.reasonCode ?? '')
+  )
+    return { text: `${name} is ready. You can send this now.` };
+  if (restored) return { text: 'Signed in again. You can send this now.' };
+  const action = signIn ? engine?.signIn : engine?.open;
+  const explain = () => {
+    switch (entry.reasonCode) {
+      case 'engine_disabled':
+        return `${name} is off.`;
+      case 'engine_removed':
+        return `${name} was removed.`;
+      case 'engine_not_installed':
+        return `${name} isn’t installed.`;
+      case 'engine_update_required':
+        return `${name} needs an update.`;
+      case 'engine_starting':
+        return (
+          entry.reason?.replace(/ Check it in Engines\.$/, '') ??
+          `${name} still hasn’t started.`
+        );
+      case ENGINE_SIGN_IN_REQUIRED_CODE:
+        return action
+          ? `Sign in to ${engine?.name || 'the engine'}, then send this again.`
+          : `${name} needs a sign-in.`;
+      default:
+        return `${name} couldn’t start the chat.`;
+    }
+  };
+  const text = explain();
+  return {
+    text:
+      action || engine?.askOwner === false
+        ? text
+        : `${text} Ask the owner of this Station.`,
+    blocked:
+      entry.reasonCode === 'engine_disabled' ||
+      entry.reasonCode === 'engine_removed',
+    action,
+    signIn,
+  };
+}
+
 export function QueuedMessages({
   sessionId,
+  conversationId,
   messages,
   nextFirst = false,
   queueToolbar,
+  onContinueInNewChat,
+  engine,
   composerEdit,
   pendingSteerTarget,
+  openRef,
+  onModelHold,
   metadata,
   sendNowPending,
   waitingForTools,
@@ -345,7 +521,10 @@ export function QueuedMessages({
   const [heldEdit, setHeldEdit] = useState<{
     key: string;
     previous: string;
+    resend?: boolean;
+    files?: string;
   } | null>(null);
+  const saving = useRef(false);
   const editInputRef = useRef<HTMLInputElement>(null);
   const editText = composerEdit?.text;
   const editingInComposer =
@@ -387,9 +566,12 @@ export function QueuedMessages({
     held: heldEntries,
     outboxCount,
   });
+  /** The messages that need the person: nothing goes on with them by itself. */
+  const notSentCount =
+    (outbox?.notSent ?? 0) + heldEntries.filter(isUnsentFollowUp).length;
   const notSent = Boolean(
     failure ||
-      (outboxCount > 0 && outbox?.notSent) ||
+      notSentCount ||
       heldEntries.some((entry) => entry.state === 'refused'),
   );
   const needsReview = Boolean(
@@ -400,9 +582,118 @@ export function QueuedMessages({
       ) ||
       held?.removalError ||
       held?.unavailable ||
-      heldEntries.some((entry) => entry.state === 'unconfirmed'),
+      heldEntries.some(
+        (entry) =>
+          entry.state === 'unconfirmed' ||
+          Boolean(entry.heldModel || entry.heldConnection),
+      ),
   );
-  const attention = notSent ? 'Not sent' : 'Needs review';
+  const heldOnModel = heldEntries.find(
+    (entry): entry is ConversationInboxEntry & { heldModel: string } =>
+      entry.state === 'queued' && Boolean(entry.heldModel),
+  );
+  const silent = heldEntries.find(
+    (entry) => entry.state === 'queued' && Boolean(entry.heldConnection),
+  );
+  const heldEntry = heldOnModel ?? silent;
+  const modelWaiting = !heldEntry
+    ? 0
+    : heldEntry.ownedByCaller
+      ? heldEntries.filter(
+          (entry) =>
+            entry.kind === 'follow-up' &&
+            entry.state === 'queued' &&
+            entry.ownedByCaller,
+        ).length
+      : pendingCount;
+  const goneModel = heldOnModel && modelIdentityLabel(heldOnModel.heldModel);
+  const canChooseModel = Boolean(
+    heldOnModel?.ownedByCaller &&
+      held?.onChooseModel &&
+      modelsInsteadOf(heldOnModel.heldModel, held.models ?? []).length,
+  );
+  const silentConnection = heldOnModel ? undefined : silent?.heldConnection;
+  useEffect(() => {
+    onModelHold?.(
+      goneModel || silentConnection || notSentCount
+        ? {
+            waiting: modelWaiting,
+            ...(notSentCount ? { notSent: notSentCount } : {}),
+            ...(goneModel
+              ? { model: goneModel }
+              : silentConnection
+                ? { connection: silentConnection }
+                : {}),
+            canChoose: canChooseModel,
+          }
+        : undefined,
+    );
+  }, [
+    onModelHold,
+    goneModel,
+    silentConnection,
+    modelWaiting,
+    canChooseModel,
+    notSentCount,
+  ]);
+  useEffect(() => () => onModelHold?.(undefined), [onModelHold]);
+  useImperativeHandle(openRef, () => () => setExpanded(true), []);
+  // The question is answered, or the model came back: the list has done what
+  // it was opened for.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current && !goneModel) setExpanded(false);
+    asked.current = Boolean(goneModel);
+  }, [goneModel]);
+  const attention = heldOnModel
+    ? 'Choose a model'
+    : notSent
+      ? 'Not sent'
+      : 'Needs review';
+
+  // "Not sent" was pressed on a row elsewhere (`showUnsent`): the list opens and
+  // points at the reader's own message, once it is known here.
+  const [asksForUnsent, setAsksForUnsent] = useState(false);
+  const [pointed, setPointed] = useState(0);
+  const unsentList = useRef<HTMLElement>(null);
+  const unsentSteer = useRef<HTMLElement>(null);
+  const ownUnsent =
+    Boolean(outbox?.notSent) ||
+    heldEntries.some((entry) => entry.ownedByCaller && isUnsentFollowUp(entry));
+  const ownUnsentSteer = heldEntries.some(
+    (entry) =>
+      entry.ownedByCaller &&
+      entry.kind === 'steer' &&
+      entry.state === 'refused',
+  );
+  const lookForAsk = useEffectEvent(() => {
+    if (takeShowUnsent(sessionId, conversationId)) setAsksForUnsent(true);
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again when the chat gets its conversation.
+  useEffect(() => {
+    lookForAsk();
+    return onShowUnsent(lookForAsk);
+  }, [sessionId, conversationId]);
+  const reading = held?.reading === true;
+  useEffect(() => {
+    if (!asksForUnsent) return;
+    if (ownUnsent || ownUnsentSteer) {
+      if (ownUnsent) setExpanded(true);
+      setPointed((count) => count + 1);
+      setAsksForUnsent(false);
+      return;
+    }
+    if (reading) return;
+    // This device's own messages can be read a moment later than Station's.
+    const timer = setTimeout(() => setAsksForUnsent(false), 3_000);
+    return () => clearTimeout(timer);
+  }, [asksForUnsent, ownUnsent, ownUnsentSteer, reading]);
+  useEffect(() => {
+    if (!pointed) return;
+    const message = unsentList.current ?? unsentSteer.current;
+    message?.focus();
+    message?.scrollIntoView?.({ block: 'nearest' });
+  }, [pointed]);
 
   // One send order, numbered from 1 = next to send: Station sends what it
   // holds as the turn ends, then this window's own follow-ups go, one per
@@ -432,9 +723,9 @@ export function QueuedMessages({
   // Top to bottom: this browser's outbox (unnumbered, see above), then the
   // send order with its next at the very bottom: local follow-ups newest
   // first, then what Station holds, which it sends itself when the turn ends.
-  const displayRows: { key: string; node: ReactNode }[] = [
+  const displayRows: { key: string; node: ReactNode; unsent?: boolean }[] = [
     ...(outboxCount > 0 && outbox
-      ? [{ key: 'outbox', node: outbox.node }]
+      ? [{ key: 'outbox', node: outbox.node, unsent: outbox.notSent > 0 }]
       : []),
     ...[...localRows].reverse().map(({ row, idx }) => ({
       key: metadata?.[idx]?.id ? `turn:${metadata[idx].id}` : `local:${row.id}`,
@@ -456,6 +747,7 @@ export function QueuedMessages({
           ? `turn:${entry.clientTurnId}`
           : `held:${entry.createdAt}:${index}`,
         node: renderHeldRow(entry),
+        unsent: isUnsentFollowUp(entry),
       })),
   ];
   const queuedFollowUps = [...heldOrder.keys()].filter(
@@ -742,7 +1034,68 @@ export function QueuedMessages({
       entry.ownedByCaller &&
       entry.kind === 'follow-up' &&
       entry.state === 'queued';
+    const blocked = refused && isBlockedContinuation(entry.reasonCode);
+    const help = engineHelp(entry, engine);
     const busy = held?.removing || held?.updating;
+    const missingFile =
+      entry.reasonCode === QUEUED_ATTACHMENT_UNAVAILABLE_CODE ||
+      (key && held?.resendError?.key === key && held.resendError.missingFile);
+    const unsupported = unsupportedAttachmentHelp(entry);
+    const copyTextOnly = missingFile || Boolean(unsupported);
+    const ownRefusal =
+      nextFirst && refused && entry.kind === 'follow-up' && entry.ownedByCaller;
+    const fork =
+      ownRefusal &&
+      !missingFile &&
+      (blocked ||
+        help?.blocked ||
+        entry.reasonCode === 'engine_start_failed' ||
+        entry.reasonCode === 'start_retry_limit')
+        ? onContinueInNewChat
+        : undefined;
+    const retry =
+      !blocked && ownRefusal && key && entry.canResend
+        ? held?.onSendAgain
+        : undefined;
+    const closeAndRun = (run?: () => void) =>
+      run &&
+      (() => {
+        setExpanded(false);
+        run();
+      });
+    const openHelp = closeAndRun(help?.action);
+    const edit =
+      key && retry && composerEdit
+        ? () => {
+            if (copyTextOnly) {
+              if (!composerEdit.copyToDraft?.(entry.message)) return false;
+            } else {
+              setHeldEdit({
+                key,
+                previous: entry.message,
+                resend: true,
+                files: entry.attachments?.map((file) => file.name).join(', '),
+              });
+              composerEdit.start(entry.message);
+            }
+            setExpanded(false);
+            return true;
+          }
+        : undefined;
+    const sendAgain =
+      key && retry && !copyTextOnly && !help?.blocked
+        ? async () => {
+            if (saving.current) return;
+            saving.current = true;
+            try {
+              await retry(key, entry.message, entry.message);
+            } catch {
+              /* The row keeps its message and the response. */
+            } finally {
+              saving.current = false;
+            }
+          }
+        : undefined;
     const neighborAt = (offset: number) =>
       heldEntries.find(
         (item) =>
@@ -773,12 +1126,9 @@ export function QueuedMessages({
             down={next ? () => held.onMove?.(key, next, 'down') : undefined}
           />
         )}
-        <span
-          className="queued-message__order"
-          aria-hidden={order === undefined ? true : undefined}
-        >
-          {order}
-        </span>
+        {order !== undefined && (
+          <span className="queued-message__order">{order}</span>
+        )}
         <div className="queued-message__text" title={entry.message}>
           {actionable && held?.onEdit && composerEdit ? (
             <QueueCardText
@@ -803,7 +1153,7 @@ export function QueuedMessages({
                 : `${entry.attachments.length} files`}
             </span>
           ) : null}
-          {(!nextFirst || entry.state !== 'queued') && (
+          {(!nextFirst || (entry.state !== 'queued' && !refused)) && (
             <MessageDeliveryNote
               variant="inline"
               autoCheck={false}
@@ -826,7 +1176,8 @@ export function QueuedMessages({
                         await held.onRetry();
                         return undefined;
                       },
-                      canDiscardUnconfirmed: !!removable,
+                      // "Continue queue…" beside it does the same.
+                      canDiscardUnconfirmed: !nextFirst && !!removable,
                       discard: async () => {
                         if (key) await held.onRemove(key);
                         return null;
@@ -836,9 +1187,65 @@ export function QueuedMessages({
               }}
             />
           )}
-          {entry.reason && (
-            <span className="queued-message__status">{entry.reason}</span>
+          {(help || entry.reason || refused) && (
+            <LastingState>
+              <span
+                className="queued-message__status"
+                role={entry.state === 'queued' ? 'status' : undefined}
+              >
+                {unsupported?.reason ??
+                  help?.text ??
+                  entry.reason ??
+                  'Station couldn’t send this message.'}
+                {retry && copyTextOnly && composerEdit && (
+                  <span>
+                    {unsupported?.edit ??
+                      'Edit copies the text to your draft. Attach the files again.'}
+                  </span>
+                )}
+                {fork && entry.attachments?.length ? (
+                  <span>
+                    {filesStayText(entry.attachments.map((file) => file.name))}
+                  </span>
+                ) : null}
+              </span>
+            </LastingState>
           )}
+          {nextFirst && refused ? (
+            <QueueMessageActions
+              busy={busy}
+              signIn={!missingFile && help?.signIn ? openHelp : undefined}
+              openEngines={help?.signIn ? closeAndRun(engine?.open) : openHelp}
+              sendAgain={sendAgain}
+              continueChat={
+                fork ? closeAndRun(() => fork(entry.message)) : undefined
+              }
+              edit={edit}
+              draftBusy={Boolean(copyTextOnly && !composerEdit?.copyToDraft)}
+              error={
+                key && held?.resendError?.key === key
+                  ? held.resendError.message
+                  : undefined
+              }
+              remove={removable && held ? () => held.onRemove(key) : undefined}
+            />
+          ) : (
+            openHelp && (
+              <div className="queued-message__actions">
+                <Button type="button" variant="primary" onClick={openHelp}>
+                  {help?.signIn ? 'Sign in' : 'Engines'}
+                </Button>
+              </div>
+            )
+          )}
+          {entry.state === 'queued' &&
+            entry.model &&
+            held?.chatModel &&
+            !nameOneModel(entry.model, held.chatModel) && (
+              <span className="queued-message__status">
+                {modelIdentityLabel(entry.model)}
+              </span>
+            )}
         </div>
         {(restoreEndedSteer ||
           (entry.kind === 'steer' && entry.state === 'unconfirmed')) &&
@@ -859,7 +1266,7 @@ export function QueuedMessages({
 
         {removable &&
           held &&
-          (refused || (nextFirst && deliveryUnconfirmed)) && (
+          ((!nextFirst && refused) || (nextFirst && deliveryUnconfirmed)) && (
             <Button
               type="button"
               variant={refused ? 'ghost' : 'secondary'}
@@ -912,7 +1319,7 @@ export function QueuedMessages({
     );
     return nextFirst ? (
       <QueueSwipeRow
-        enabled={Boolean(removable && entry.state === 'queued')}
+        enabled={Boolean(removable && (entry.state === 'queued' || refused))}
         open={revealedAction === key}
         onOpenChange={reveal}
         disabled={busy}
@@ -934,6 +1341,8 @@ export function QueuedMessages({
     return (
       <article
         key={entry.clientTurnId ?? entry.createdAt}
+        ref={refused && entry.ownedByCaller ? unsentSteer : undefined}
+        tabIndex={refused ? -1 : undefined}
         className="chat-steer-bubble"
         data-delivery={entry.state}
         aria-label="Steer"
@@ -977,14 +1386,55 @@ export function QueuedMessages({
       </article>
     );
   });
+  const editingEntry = heldEdit?.resend
+    ? heldEntries.find((entry) => entry.clientTurnId === heldEdit.key)
+    : undefined;
+  const editHelp = editingEntry && engineHelp(editingEntry, engine);
+  const saveButton = editingInComposer && composerEdit && (
+    <Button
+      type="button"
+      variant={editHelp?.blocked ? 'secondary' : 'primary'}
+      className="queue-edit-submit"
+      disabled={held?.updating || editHelp?.blocked || !editText.trim()}
+      onClick={async () => {
+        if (saving.current) return;
+        if (heldEdit) {
+          const submit = heldEdit.resend ? held?.onSendAgain : held?.onEdit;
+          if (!submit) return;
+          saving.current = true;
+          composerEdit.setSaving(true);
+          try {
+            await submit(heldEdit.key, heldEdit.previous, editText);
+          } catch {
+            composerEdit.setSaving(false);
+            return;
+          } finally {
+            saving.current = false;
+          }
+          setHeldEdit(null);
+        } else saveEdit(editText);
+        composerEdit.finish();
+        setExpanded(true);
+      }}
+    >
+      {heldEdit?.resend ? 'Send again' : 'Save'}
+    </Button>
+  );
   const composerEditControls =
     editingInComposer && composerEdit?.target
       ? createPortal(
           <section className="queue-edit-bar" aria-label="Queue">
             <span role="status">
-              {held?.updateError
-                ? 'Couldn’t save. The queue changed.'
-                : 'Editing queued message'}
+              {heldEdit && held?.resendError?.key === heldEdit.key
+                ? held.resendError.message
+                : held?.updateError
+                  ? 'Couldn’t save. The queue changed.'
+                  : (editHelp?.text ?? editingEntry?.reason ?? 'Editing')}
+              {heldEdit?.files && (
+                <span className="queue-edit-files" title={heldEdit.files}>
+                  {heldEdit.files}
+                </span>
+              )}
             </span>
             <Button
               type="button"
@@ -999,37 +1449,61 @@ export function QueuedMessages({
             >
               Cancel
             </Button>
-            <Button
-              type="button"
-              disabled={held?.updating || !editText.trim()}
-              onClick={async () => {
-                if (heldEdit) {
-                  composerEdit.setSaving(true);
-                  try {
-                    await held?.onEdit?.(
-                      heldEdit.key,
-                      heldEdit.previous,
-                      editText,
-                    );
-                  } catch {
-                    composerEdit.setSaving(false);
-                    return;
-                  }
-                  setHeldEdit(null);
-                } else {
-                  saveEdit(editText);
-                }
-                composerEdit.finish();
-                setExpanded(true);
-              }}
-            >
-              Save
-            </Button>
+            {!queueToolbar && saveButton}
           </section>,
           composerEdit.target,
         )
       : null;
   const listedCount = Math.max(0, pendingCount - steerUpdates.length);
+  const heldModelNotice = heldOnModel && (
+    <HeldModelNotice
+      key={heldOnModel.clientTurnId}
+      entry={heldOnModel}
+      waiting={modelWaiting}
+      models={held?.models ?? []}
+      busy={held?.updating || held?.removing}
+      onChoose={
+        held?.onChooseModel && heldOnModel.clientTurnId
+          ? (model, all) =>
+              held.onChooseModel?.(
+                {
+                  key: heldOnModel.clientTurnId as string,
+                  held: heldOnModel.heldModel,
+                },
+                model,
+                all,
+              )
+          : undefined
+      }
+    />
+  );
+  const silentNotice = silentConnection && (
+    <SilentConnectionNotice
+      connection={silentConnection}
+      own={Boolean(silent?.ownedByCaller)}
+      waiting={modelWaiting}
+    />
+  );
+  const waitingFor = heldModelNotice || silentNotice;
+  const unsentRows = rowPresence.list.filter(({ item }) => item.unsent);
+  const renderPresence = ({
+    key,
+    item,
+    phase,
+  }: (typeof rowPresence.list)[number]) => (
+    <div
+      key={key}
+      className="queued-message-presence"
+      data-phase={phase}
+      aria-hidden={phase === 'exiting' || undefined}
+      inert={phase === 'exiting' || undefined}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) rowPresence.settle(key);
+      }}
+    >
+      <div className="queued-presence__clip">{item.node}</div>
+    </div>
+  );
   const panel = (
     <section
       className="queued-messages queued-messages--pending"
@@ -1083,9 +1557,11 @@ export function QueuedMessages({
       <PoliteAnnouncement
         text={
           needsReview
-            ? notSent
-              ? 'A pending message was not sent'
-              : 'A pending message needs review'
+            ? heldOnModel
+              ? ''
+              : notSent
+                ? 'A pending message was not sent'
+                : 'A pending message needs review'
             : ''
         }
       />
@@ -1111,6 +1587,7 @@ export function QueuedMessages({
         </div>
       )}
       <div id={queueId} className="queued-messages__content" hidden={!expanded}>
+        {!nextFirst && waitingFor}
         {steeringUnavailableReason && (
           <p role="status">{steeringUnavailableReason}</p>
         )}
@@ -1140,7 +1617,7 @@ export function QueuedMessages({
             )}
           </div>
         )}
-        {held?.updateError && (
+        {held?.updateError && !held.resendError && (
           <p className="queued-messages__failure" role="alert">
             Couldn’t update the queue.
           </p>
@@ -1150,23 +1627,32 @@ export function QueuedMessages({
             Removal not confirmed. Check the list, then try again.
           </p>
         )}
-        <div className="queued-messages__list">
-          {rowPresence.list.map(({ key, item, phase }) => (
-            <div
-              key={key}
-              className="queued-message-presence"
-              data-phase={phase}
-              aria-hidden={phase === 'exiting' || undefined}
-              inert={phase === 'exiting' || undefined}
-              onAnimationEnd={(event) => {
-                if (event.target === event.currentTarget)
-                  rowPresence.settle(key);
-              }}
-            >
-              <div className="queued-presence__clip">{item.node}</div>
+        {nextFirst ? (
+          // What needs the person comes first, then why the others wait.
+          <>
+            {unsentRows.length > 0 && (
+              <section
+                ref={unsentList}
+                tabIndex={-1}
+                aria-label="Not sent"
+                className="queued-messages__list"
+                data-unsent=""
+              >
+                {unsentRows.map(renderPresence)}
+              </section>
+            )}
+            {waitingFor}
+            <div className="queued-messages__list">
+              {rowPresence.list
+                .filter(({ item }) => !item.unsent)
+                .map(renderPresence)}
             </div>
-          ))}
-        </div>
+          </>
+        ) : (
+          <div className="queued-messages__list">
+            {rowPresence.list.map(renderPresence)}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -1187,12 +1673,11 @@ export function QueuedMessages({
     return (
       <>
         {composerEditControls}
-        {steerBubbles.length > 0 &&
-          pendingSteerTarget &&
-          createPortal(
-            <div className="chat-steer-bubbles">{steerBubbles}</div>,
-            pendingSteerTarget,
-          )}
+        {steerBubbles.length > 0 && (
+          <InSlot at={pendingSteerTarget}>
+            <div className="chat-steer-bubbles">{steerBubbles}</div>
+          </InSlot>
+        )}
         {reviewHeld?.clientTurnId &&
           heldEntries.some(
             (entry) =>
@@ -1228,6 +1713,7 @@ export function QueuedMessages({
         {queueToolbar
           ? createPortal(
               <>
+                {editingInComposer && saveButton}
                 {!editingInComposer &&
                   (listedCount > 0 ||
                     held?.unavailable ||
@@ -1237,10 +1723,17 @@ export function QueuedMessages({
                       type="button"
                       variant="ghost"
                       className="chat-queue-trigger"
-                      aria-label={`Queue · ${listedCount} pending`}
+                      aria-label={
+                        notSentCount === 0
+                          ? `Waiting · ${listedCount}`
+                          : notSentCount === listedCount
+                            ? `Not sent · ${listedCount}`
+                            : `${notSentCount} not sent, ${listedCount - notSentCount} waiting`
+                      }
+                      data-refused={notSentCount ? true : undefined}
                       aria-haspopup="dialog"
                       aria-expanded={expanded}
-                      title="Open queue"
+                      title="Waiting messages"
                       onClick={() => setExpanded(true)}
                     >
                       <OutboxGlyph />
@@ -1250,7 +1743,7 @@ export function QueuedMessages({
                 {expanded && (
                   <ResponsiveDialogSurface
                     layer="popover"
-                    ariaLabel="Queue"
+                    ariaLabel="Waiting messages"
                     onClose={() => setExpanded(false)}
                     anchorRef={queueTrigger}
                     overlayClassName="composer-popover-overlay composer-popover-overlay--end"
@@ -1260,10 +1753,21 @@ export function QueuedMessages({
                       title={
                         <span className="chat-queue-heading">
                           <OutboxGlyph />
-                          Queue <span>{listedCount}</span>
+                          {notSentCount === 0 ? (
+                            <>
+                              Waiting <span>· {listedCount}</span>
+                            </>
+                          ) : notSentCount === listedCount ? (
+                            'Not sent'
+                          ) : (
+                            <>
+                              <strong>{notSentCount} not sent</strong> ·{' '}
+                              <span>{listedCount - notSentCount}</span> waiting
+                            </>
+                          )}
                         </span>
                       }
-                      closeLabel="Close queue"
+                      closeLabel="Close waiting messages"
                       onClose={() => setExpanded(false)}
                     />
                     {listedCount > 0 ||
@@ -1272,7 +1776,7 @@ export function QueuedMessages({
                     heldByUsageLimit ? (
                       panel
                     ) : (
-                      <p className="chat-queue-empty">Queue is empty</p>
+                      <p className="chat-queue-empty">Nothing is waiting</p>
                     )}
                   </ResponsiveDialogSurface>
                 )}

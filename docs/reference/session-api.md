@@ -753,10 +753,58 @@ minutes). Sending or accepting a message resets the limit of 30 scheduled
 checks. Checks continue past the limit while the owner decides whether a
 device is theirs. The first time that wait ends, Station grants another 30
 checks. Further device waits do not renew that allowance until a message
-is sent or accepted. A message whose key another attempt holds, including a
+is sent or accepted. After a restart, a follow-up whose connected engine is still starting
+stays `queued`. Its sender can edit or withdraw it. The first waiting entry
+shows `reasonCode: "engine_starting"` and a `reason` naming the engine. Station
+checks the queue again when engines change or Station finishes loading its
+agents, even after the scheduled checks end. After about two minutes the
+message suggests checking the engine in Engines. It still goes out
+automatically when the engine connects. One slow engine does not hold up
+Station startup or other chats. A missed check deadline or an unreadable
+configuration alone leaves the message waiting.
+
+A start that failed before sending, without a known final reason, returns
+to `queued` with `start_waiting`. After two minutes the sender sees that
+they can edit or remove their message while Station keeps trying.
+Station spaces attempts by 2, 10, 30 and
+then 120 seconds. Events during an attempt respect that pause. A later
+engine change can shorten it to two seconds per failed attempt. After 30
+failed attempts, the entry is `refused`
+with `start_retry_limit`. Editing the message or restarting Station resets
+the count. Each attempt checks the original message key first. An uncertain
+delivery stays `unconfirmed` and is never replayed on an engine change.
+
+If the engine was removed, disabled or blocked by policy, Station keeps the
+text and reports `engine_removed`, `engine_disabled` or `engine_not_allowed`.
+A failed check can also report `engine-sign-in-required`, `engine_not_installed`,
+`engine_update_required` or `engine_start_failed`. These entries are `refused`
+and include a next step. A held message whose key another attempt still holds, including a
 claim that is only old (owner alive or unknown, which may still deliver),
 stays `queued` and is never sent twice. It holds the messages behind it until
 that attempt resolves or its sender withdraws it.
+
+A message a person queued is held when its model is gone. After accepting it,
+Station notes whether the engine's own live, complete list offers that model.
+Just before sending, and again if the engine refuses the start with
+`model_not_advertised`, Station checks the list (one read serves every message
+for 30 seconds, or two for Station's own agent). If the model was offered then and is missing now, the entry
+stays `queued` with `heldModel`, nothing is sent, and the messages behind it
+wait. Everything less clear is sent or refused as usual: a name the list never
+had, a failed, partial or older list, a rate limit, or any other sender (an
+automation, a delegated result, a wake). Station's own agent
+takes only models its connection lists, so there the list alone decides, also for
+a message that names no model. If nobody answers at that connection, the entry
+waits with `heldConnection` instead. The hold is part of the stored entry, so
+it survives a restart. While it lasts, Station looks at the list again every two
+minutes, and for Station's own agent every 15 seconds during the first five; once the list names the model, the message goes in its order without an
+answer. The conversation's current Session carries
+`heldQueue: { model }`, which chat lists show as needing the person.
+
+A different message can be blocked by an earlier start in the same chat.
+With `conversation_start_unconfirmed` or `conversation_continuation_unstarted`,
+the new entry is `refused` and has no `canResend`. Station keeps its text and
+files and offers its sender **Continue in a new chat**. The earlier start
+keeps its own status.
 
 ```
 GET    /api/orchestration/conversations/<conversationId>/inbox
@@ -765,11 +813,12 @@ DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
 
 `GET` lists the conversation's held messages (`ConversationInboxEntry`:
 `state` is `queued`, `sending`, `sent`, `unconfirmed`, `refused` or
-`cancelled`, with `position` among the follow-ups still waiting, and for a `refused`
-or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
-own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
+`cancelled`, with `position` among the follow-ups still waiting). A message
+waiting for its engine, a `refused` message or an `unconfirmed` one can carry
+a `reasonCode` and Station's `reason`. Besides the engine codes above,
+`reasonCode` can be `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
-`execution_engine_changed`, `execution_credential_changed`, `provider_session_start_failed`,
+`execution_engine_changed`, `execution_credential_changed`,
 `model_not_advertised`, `continuation_workspace_unbound`,
 `continuation_workspace_direct_mismatch`,
 `continuation_workspace_project_context_missing`,
@@ -778,10 +827,19 @@ own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `continuation_workspace_different_project`,
 `continuation_workspace_worktree_moved`, `attachment_unavailable` (a held
 file was no longer stored when it was due to be sent; nothing was sent),
-`attachment_input_unsupported` (the engine takes no files), `attachment_disk_low`
+`attachment_input_unsupported` (the engine cannot take a file or image), `attachment_disk_low`
 (the computer Station runs on is almost full), `attachment_limit_reached` (the
-Station's own limit for files is reached), or `start_refused`
-for any other refusal. Every client of the conversation sees the same list, except that
+Station's own limit for files is reached), `client_turn_input_conflict`,
+`client_turn_input_unsupported`, `inbox_key_conflict`, or `start_refused`
+for another known final refusal. Older entries can also have
+`provider_session_start_failed` or a generic `start_refused`.
+
+For `attachment_input_unsupported`, `unsupportedAttachmentKinds` lists the
+kinds Station knows the agent refused (`image`, `file` or both). Older entries
+and refusals that don't identify a kind omit this field. The original message
+keeps all its files.
+
+Every client of the conversation sees the same list, except that
 someone else's message that may still be sent (`queued`, `sending`,
 `unconfirmed`) is shown without its `clientTurnId`. A
 conversation you may not read, or a Station without an inbox, answers `404`.
@@ -871,13 +929,31 @@ keeps that limit through delivery, even after another edit from a device
 with more access.
 
 When the inbox read includes `data.queueControls: true`, the same POST
-supports these actions on the caller's still-waiting follow-ups:
+supports these actions on the caller's follow-ups:
+
+- `{kind: 'resend', key, previous, message}` explicitly sends a refused follow-up
+  again when the entry reports `canResend: true`. Station checks the sender's
+  current rights, the original text and the saved files. It retires the old
+  key and queues the new text at the tail in one transaction, keeping the
+  original files and `ambientContext`. The new send uses the chat's current
+  settings. A matching repeat returns
+  the same `data.clientTurnId` (HTTP 200), even if that send was refused too.
+  Only for this action, a definitive refusal of the original key counts
+  as unsent. A started, pending or uncertain delivery in any Session blocks
+  replacement, as does a cancelled claim or an unreadable ledger (HTTP 409).
+  A missing file, changed text or full queue leaves the notice in place.
+  For unsupported attachments, Edit copies the text alone into an empty
+  draft. The refused message keeps its files.
 
 - `{kind: 'edit', key, previous, message}` replaces the text if the previously
   read text still matches. It preserves the key, attachments and position.
 - `{kind: 'move', key, neighbor, direction}` swaps two adjacent entries from
   the same sender if the observed order still matches. Direction is `up` or
   `down`.
+- `{kind: 'choose-model', key, held, model, all?}` answers a held entry: `held`
+  is its `heldModel` and `model` the replacement. With `all`, every message the
+  caller has waiting moves to `model`. Options chosen for the old model are
+  dropped. Of two answers one applies and the other gets 409.
 - `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
   `key`, the waiting entry's key for `source`, and the inbox read's opaque
   `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the
@@ -886,7 +962,7 @@ supports these actions on the caller's still-waiting follow-ups:
   client retry cannot restore the follow-up. A changed turn or unavailable
   steering leaves the source queued.
 
-Edit and move return 200, while accepted promotion returns 202 with the steer
+Edit, move and choose-model return 200, while accepted promotion returns 202 with the steer
 entry. An entry already claimed for placement cannot be edited or moved.
 
 A handoff occurs at most once per durable claim. A crash between claim and
@@ -1092,8 +1168,10 @@ non-image file) is refused before any engine effect with
 is not a retry candidate. Staged uploads the refused send had bound are released
 from that turn, so the same references can be sent on another turn. The same holds
 for a send refused with `attachment_disk_low` or `attachment_limit_reached` (see
-[chat attachments](config.md#chat-attachments)). Codex and Muse refuse a non-image file with a plain
-error that carries no code.
+[chat attachments](config.md#chat-attachments)). Station also returns
+`attachment_input_unsupported` when an engine does not declare support for
+the attachment type, including a non-image file sent to Codex or Muse.
+A waiting message stops at that refusal and the next message can go through.
 
 A start or send to an engine that takes only a person's own chat (the
 remote task engine, behind its Feature Preview) answers 400 with
@@ -2221,6 +2299,19 @@ process first; until it has stopped, a continuation or an Agent handoff is
 refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
+
+An empty continuation can leave the last answer readable even though a new
+start cannot proceed. A fresh send, context reset or Agent change can return
+`conversation_start_unconfirmed` when Station cannot confirm how the earlier
+start ended. A reset or Agent change can also return
+`conversation_continuation_unstarted` while the last Session is still an
+empty reservation. These refusals concern only the new request. They do not
+settle the earlier start or authorize resending it. **Continue in a new chat**
+forks from the last finished answer and puts the current text in the new
+composer. Files still held in the composer travel with the text. For files
+bound to the original chat, including queued files, Station asks the person
+to attach them again. The person decides when to send it.
+
 A transport failure after dispatch can also leave the outcome uncertain.
 An intermediary's error page during a
 [queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)

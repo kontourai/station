@@ -97,8 +97,29 @@
   font-weight: var(--st-w-strong);
 }
 
+/* The text and its action share a line when both fit. Keep the icon
+   beside the text when the action wraps underneath. */
+.attached-notice__strip[data-action="primary"] {
+  flex-wrap: wrap;
+  padding: var(--k-space-2);
+  gap: var(--k-space-2);
+}
+.attached-notice__strip[data-action="primary"] .attached-notice__icon {
+  align-self: flex-start;
+  align-items: center;
+  min-block-size: 1.3em;
+}
+.attached-notice__strip[data-action="primary"] .attached-notice__text {
+  flex: 1 1 min(16rem, 80%);
+  padding-block: 0;
+}
+.attached-notice__strip[data-action="primary"] .button--primary {
+  min-block-size: 44px;
+  margin-inline-start: calc(var(--st-icon) + var(--k-space-2));
+}
+
 /* The press area is the whole height of the line. */
-.attached-notice__strip .button {
+.attached-notice__strip .button:not(.button--primary) {
   flex: none;
   min-block-size: var(--attached-notice-line);
   /* Over the strip's own border, so the full height does not make it grow. */
@@ -111,7 +132,7 @@
 }
 /* The notice's own ink on its own tint, also under the pointer: the general
    hover colors are made for the page, not for a tinted strip. */
-.attached-notice__strip .button:hover:not(:disabled) {
+.attached-notice__strip .button:hover:not(:disabled, .button--primary) {
   border-color: transparent;
   background: transparent;
   color: var(--st-on-soft);

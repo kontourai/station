@@ -103,7 +103,12 @@ import {
   useRoomDraftValue,
 } from '../../components/room/useRoomDraft';
 import { useUnsentChannelMessages } from '../../components/room/useUnsentChannelMessages';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  LastingState,
+  SkeletonBlock,
+} from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
@@ -2262,11 +2267,13 @@ function ProjectRoomSession({
           )}
           {/* The page is covered while Station finds out; this is for after. */}
           {somebodyElse && (
-            <p className="project-room__notice" role="status">
-              Station can’t tell if you’re still the person who opened this
-              page, so your drafts and unsent messages are hidden. Reload to see
-              them.
-            </p>
+            <LastingState>
+              <p className="project-room__notice" role="status">
+                Station can’t tell if you’re still the person who opened this
+                page, so your drafts and unsent messages are hidden. Reload to
+                see them.
+              </p>
+            </LastingState>
           )}
           {!threadRoot && unsentNotes(unsentElsewhere)}
           {threadRoot && !openThread ? null : view.capabilities.discuss ? (

@@ -75,3 +75,71 @@ describe('who may read a conversation (linked pull requests)', () => {
     store.close();
   });
 });
+
+test('an empty continuation keeps the original readers and rename owner until a child starts', () => {
+  const { service, store } = fixture('owner');
+  try {
+    const childId = `root:session:${crypto.randomUUID()}`;
+    const owner = as('owner');
+    const other = as('stranger');
+    const usage = service.readThreadUsageTree('root', owner);
+    expect(usage.status).toBe('found');
+    expect(service.canUserRenameConversation('root', owner)).toBe(true);
+    store.reserveNextConversationSession({
+      conversationId: 'root',
+      predecessorSessionId: 'root:child',
+      proposedSessionId: childId,
+      createdAt: '2026-09-24T00:00:03.000Z',
+    });
+    expect(service.canUserReadConversation('root', owner)).toBe(true);
+    expect(service.canUserReadConversation('root', other)).toBe(false);
+    expect(service.canUserReadConversation(childId, owner)).toBe(false);
+    expect(service.readThreadUsageTree('root', owner)).toEqual(usage);
+    expect(service.renameConversation('root', 'Harbor', other)).toBeUndefined();
+    expect(service.renameConversation('root', 'Harbor', owner)).toEqual({
+      title: 'Harbor',
+    });
+    session(store, childId, 'stranger');
+    expect(service.canUserReadConversation('root', owner)).toBe(false);
+    expect(service.canUserReadConversation('root', other)).toBe(false);
+    expect(service.canUserRenameConversation('root', owner)).toBe(false);
+  } finally {
+    store.close();
+  }
+});
+
+test('an empty last Session cannot hide a denied Session earlier in the conversation', async () => {
+  const { service, store } = fixture('second-reader');
+  try {
+    const childId = `root:session:${crypto.randomUUID()}`;
+    store.reserveNextConversationSession({
+      conversationId: 'root',
+      predecessorSessionId: 'root:child',
+      proposedSessionId: childId,
+      createdAt: '2026-09-24T00:00:03.000Z',
+    });
+    for (const [user, allowed, denied] of [
+      ['owner', 'root', 'root:child'],
+      ['second-reader', 'root:child', 'root'],
+    ] as const) {
+      const authority = as(user);
+      expect(service.canUserReadSession(allowed, authority)).toBe(true);
+      expect(service.canUserReadSession(denied, authority)).toBe(false);
+      expect(service.canUserReadConversation('root', authority)).toBe(false);
+      expect(
+        await service.readConversationEventWindow('root', {
+          authority,
+          turnLimit: 10,
+        }),
+      ).toBeNull();
+      expect(service.readThreadUsageTree('root', authority)).toEqual({
+        status: 'not-found',
+      });
+      expect(
+        service.renameConversation('root', 'Harbor', authority),
+      ).toBeUndefined();
+    }
+  } finally {
+    store.close();
+  }
+});

@@ -256,6 +256,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -602,7 +603,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       });
       fireEvent.click(
         await screen.findByRole('button', {
-          name: 'Queue · 1 pending',
+          name: 'Waiting · 1',
         }),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry steering' }));
@@ -674,9 +675,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     const write = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -726,9 +725,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send as steer' }));
     });
@@ -857,9 +854,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         orchestrationProvider: 'claude',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 2 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 2' }));
     ensureOrchestrationEventStream('http://localhost:3242');
     expect(nativeRaceTransport.onMessage).not.toBeNull();
     vi.useFakeTimers();
@@ -900,7 +895,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     try {
       await act(async () => {
         const queuedSteer = within(
-          screen.getByRole('dialog', { name: 'Queue' }),
+          screen.getByRole('dialog', { name: 'Waiting messages' }),
         )
           .getByRole('button', { name: 'Edit message: confirmed B' })
           .closest('fieldset');

@@ -1934,7 +1934,8 @@ recorded sits at that prompt and appears once; one it has not recorded yet
 follows the latest messages. An instruction sent by someone else, or from
 another app, names its sender or app. **Show later instructions** at the end of
 the transcript reads instructions beyond the first ten. An unconfirmed
-instruction you sent is the last message, with **Check** and **Discard**.
+instruction you sent is the last message, with **Check if it arrived**, and
+**Discard** in its **⋯** menu.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap
@@ -1944,7 +1945,8 @@ next safe boundary. An ACP engine with interrupting steering stops the running
 step before continuing with your instruction. A steer appears with an outline
 while waiting for acknowledgement.
 
-Open the Queue count to review waiting messages. Use the grip to move a
+Select the count in the message box to open **Waiting**, the list of messages
+that have not gone yet. Use the grip to move a
 message, tap its text to edit it, or swipe left to reveal the trash icon. The
 More button reveals the same action. On a supported running turn, the green
 arrow on a queued text message steers with that message. **Stop** remains
@@ -1954,6 +1956,23 @@ message with files is queued: Station keeps the files with it and sends them
 when the turn ends, and the pending row names them. On a Station that cannot
 hold files yet, they wait in the draft, which says why, until you send it after
 the turn ends.
+
+If the engine stops offering the model a waiting message asked for, Station does
+not send it on another one. The chat's status says how many messages are waiting
+and leads to **Choose a model**, above the same list. The nearest model is
+selected there. Use it for all waiting messages or only the first. New messages
+wait behind it. To drop a message instead, cancel it. If the model comes back,
+the messages go by themselves. With Station's own engine they also wait while
+the model's provider can't be reached, for example when Ollama isn't running.
+Nothing is sent meanwhile, and they go by themselves once it answers.
+
+If Station can't send a message at all, the status says **1 message wasn't sent**
+instead, and the list shows it first, with the reason and what you can do.
+Pressing **Not sent** in a list of chats, on Home or in the Inbox leads straight
+to that message.
+**Send again** puts it at the end of the messages that wait. A message whose
+engine needs a new chat goes there without its files: the list names the ones
+that stay, so you can attach them again.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the
@@ -1972,10 +1991,12 @@ page never loaded, such as one with a quote, returns to the box and says so. If 
 replaced the page itself, the words stay in the box and the notice offers **Reload**.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
-**May have reached the agent** and pauses those checks. **Check** asks what
+**May have reached the agent** and pauses those checks. **Check if it arrived**
+asks what
 happened and shows the result without resending. If Station confirms it never
 received the message, **Retry** sends it with the same identity. **Copy message**
-is in **More delivery actions**; **Discard…** removes the saved row after confirmation.
+and **Discard…** are in **More delivery actions**; Discard removes the saved row
+after confirmation.
 
 Once Station confirms a turn started, a late network error does not queue that
 message again.
@@ -1999,25 +2020,23 @@ When something needs your attention instead, the bubble opens one short line:
   says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
-  sent once only if it never arrived
+  sent once only if it never arrived. There is nothing to press
 - **Waits for the unsent message above**: messages in a chat go in order, so a
   message waits until an earlier one that was not sent is retried or discarded
 - **Waits for its own Station**, for a message written for another Station
 - **Not sent**, with **Retry** (the same message again, never a second copy) and
   **Edit** (the text goes back to the composer); **Discard unsent message** is in
   the message's **⋯** menu (on a phone, listed in its sheet)
-- **May have reached the agent**, with **Check**, which asks Station again and
-  never resends
+- **May have reached the agent**, with **Check if it arrived**, which asks
+  Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station
   (for example a send that was stopped)
 
 A message that may have reached the agent, or got no answer, is never discarded
 automatically:
-**Discard…**, on the message, in the queued-message notice or in **Queue**,
-states the risk and removes it from every open window only after **I checked,
-discard it**. In a short chat dock, look for **Discard…** by the composer
-controls if the transcript has too little room. The unconfirmed message does
-not hold back later messages.
+**Discard…**, in the **⋯** menu on the message or in **Waiting**, states the
+risk and removes it from every open window only after **I checked, discard it**.
+The unconfirmed message does not hold back later messages.
 
 The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses

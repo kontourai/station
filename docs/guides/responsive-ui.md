@@ -188,8 +188,7 @@ matching direct-child controls a 44px minimum, under the phone-width query
 only. A wide touch tablet does not match that query; a control that needs the
 floor there declares it itself under `(hover: none)`. Use the existing block in
 `index.css` for a control styled by the entry sheet (today the send-blocked
-line's Remove attachments and the queued-retry Discard the composer repeats in
-a short dock). The transcript notice actions such as Retry and Discard take
+line's Remove attachments). The transcript notice actions such as Retry and Discard take
 their 44px width from the same block: their look loads later with chat.css and
 sets no width. Use the feature's own sheet for a control styled by a lazily
 loaded chunk, which lands later in the cascade (today the Diff tools in the

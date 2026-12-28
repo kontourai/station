@@ -190,6 +190,7 @@ vi.mock('../hooks/useChatInput', () => ({
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,

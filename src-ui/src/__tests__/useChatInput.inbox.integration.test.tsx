@@ -589,7 +589,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       await waitFor(() => expect(heldRead).toBeDefined());
       fireEvent.keyDown(textbox, { key: 'Enter', ctrlKey: true });
       fireEvent.click(
-        await screen.findByRole('button', { name: 'Queue · 1 pending' }),
+        await screen.findByRole('button', { name: 'Waiting · 1' }),
       );
       expect(screen.getByText('then summarize')).toBeTruthy();
       expect(textbox).toHaveProperty('value', '');
@@ -613,7 +613,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
     refuseInboxReads = false;
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
+      await screen.findByRole('button', { name: 'Waiting · 1' }),
     ).toBeTruthy();
     await waitFor(async () => {
       const response = await world.listInbox(READER);

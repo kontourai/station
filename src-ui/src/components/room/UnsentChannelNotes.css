@@ -9,7 +9,7 @@
 
 .unsent-channel-notes > li {
   padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--border-primary);
+  border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-sm);
 }
 

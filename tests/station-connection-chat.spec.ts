@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PEER_CHAT_UPLOAD_GRANT_HEADER } from '@kontourai/station-contracts/peer-chat';
 import type { DelegatedTaskHandle } from '@kontourai/station-sdk/client';
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { ensureChatDockOpen } from './helpers/agents-journey';
 import {
   captureConnectionState,
@@ -12,6 +12,12 @@ import {
   test,
 } from './helpers/peer-chat-stations';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+
+/** The line on a message whose send got no answer. */
+const noAnswerYet = (page: Page) =>
+  page.locator('.chat-messages .message-delivery__label').filter({
+    hasText: /^No answer yet\. Resends only if it never arrived\.$/,
+  });
 
 test.setTimeout(600_000);
 
@@ -175,9 +181,9 @@ test('owner Device chats through a real Station delegation and keeps target refu
   );
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => streams.length).toBe(5);
-  await expect(
-    page.getByRole('button', { name: 'Check', exact: true }),
-  ).toBeVisible();
+  // Station looks by itself, so the message says that and offers no Check.
+  await expect(noAnswerYet(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Check/ })).toHaveCount(0);
   await captureConnectionState(page, testInfo, 'relay-uncertain');
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(true),
@@ -185,10 +191,11 @@ test('owner Device chats through a real Station delegation and keeps target refu
   streams[4]!.stream.text('The uncertain send ran exactly once.');
   streams[4]!.stream.finish();
   await page.reload();
-  await page
-    .getByRole('button', { name: 'Queue · 1 pending', exact: true })
-    .click();
-  const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+  await page.getByRole('button', { name: 'Waiting · 1', exact: true }).click();
+  const queue = page.getByRole('dialog', {
+    name: 'Waiting messages',
+    exact: true,
+  });
   const pendingMessages = queue.getByRole('region', {
     name: 'Pending messages',
     exact: true,
@@ -198,13 +205,12 @@ test('owner Device chats through a real Station delegation and keeps target refu
       exact: true,
     }),
   ).toBeAttached();
-  await pendingMessages
-    .getByRole('button', { name: 'Check', exact: true })
-    .click();
   await expect(
-    page.getByRole('button', { name: 'Check', exact: true }),
+    pendingMessages.getByRole('button', { name: /^Check/ }),
   ).toHaveCount(0);
-  await queue.getByRole('button', { name: 'Close queue', exact: true }).click();
+  await queue
+    .getByRole('button', { name: 'Close waiting messages', exact: true })
+    .click();
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(false),
   );
@@ -268,9 +274,7 @@ test('owner Device chats through a real Station delegation and keeps target refu
   );
   await expect(transcript).not.toContainText('could not confirm');
   await expect(page.getByText(/insufficient_scope/)).toBeHidden();
-  await expect(
-    page.getByRole('button', { name: 'Check', exact: true }),
-  ).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Check/ })).toHaveCount(0);
   await expect(composer).toBeEditable();
   await captureConnectionState(page, testInfo, 'relay-refused');
   const sourceAuthority = await page.request.get(

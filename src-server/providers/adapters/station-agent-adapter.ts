@@ -10,8 +10,8 @@ import type {
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
 import {
-  MODEL_PROVIDER_AMBIGUOUS_CODE,
-  RELAY_PRE_EFFECT_REFUSAL_CODES,
+  isRelayPreEffectRefusalCode,
+  type RelayPreEffectRefusalCode,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ENGINE_APPROVAL_DECISIONS,
@@ -117,6 +117,7 @@ import {
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
 import {
   MODEL_PROVIDER_CREDENTIALS_REJECTED,
+  MODEL_PROVIDER_STOPPED_ANSWERING,
   modelProviderFailureMessage,
   modelProviderHttpStatus,
 } from '../model-provider-failure.js';
@@ -508,7 +509,9 @@ interface RelayRejectionReadOptions {
 export async function readChatRejectionReason(
   response: Response,
   options: RelayRejectionReadOptions = {},
-): Promise<{ reason: string; preEffectRefusal: boolean } | undefined> {
+): Promise<
+  { reason: string; preEffectRefusal?: RelayPreEffectRefusalCode } | undefined
+> {
   const body = response.body;
   if (!body || options.signal?.aborted) return undefined;
   const reader = body.getReader();
@@ -560,7 +563,9 @@ export async function readChatRejectionReason(
         body.success === false &&
         typeof body.error === 'string' &&
         body.failurePhase === 'refused' &&
-        RELAY_PRE_EFFECT_REFUSAL_CODES.some((code) => code === body.code);
+        isRelayPreEffectRefusalCode(body.code)
+          ? body.code
+          : undefined;
       return { reason: normalized, preEffectRefusal };
     }
   } catch {
@@ -918,17 +923,19 @@ export function mapStationAgentStreamEvent(options: {
       severity: 'error',
       message: inferredCredentials
         ? MODEL_PROVIDER_CREDENTIALS_REJECTED
-        : httpStatus === undefined
-          ? // The same text the route persists in its failed-turn marker
-            // (`outwardTurnFailureText`), so a reloaded chat's projected
-            // runtime error and marker de-duplicate to one card.
-            outwardTransportError('sse')
-          : modelProviderFailureMessage(
-              httpStatus,
-              event.failureKind === 'quota_exhausted'
-                ? 'quota_exhausted'
-                : undefined,
-            ),
+        : event.stoppedAnswering === true && httpStatus === undefined
+          ? MODEL_PROVIDER_STOPPED_ANSWERING
+          : httpStatus === undefined
+            ? // The same text the route persists in its failed-turn marker
+              // (`outwardTurnFailureText`), so a reloaded chat's projected
+              // runtime error and marker de-duplicate to one card.
+              outwardTransportError('sse')
+            : modelProviderFailureMessage(
+                httpStatus,
+                event.failureKind === 'quota_exhausted'
+                  ? 'quota_exhausted'
+                  : undefined,
+              ),
       code: 'station_agent_turn_failed',
       retriable: true,
       ...(httpStatus !== undefined ? { details: { httpStatus } } : {}),
@@ -1647,8 +1654,10 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           rejection?.preEffectRefusal &&
           !controller.signal.aborted
         ) {
+          const { preEffectRefusal } = rejection;
           throw new RelayedTurnRefusedError(
             turnRejectionMessage(rejection.reason),
+            preEffectRefusal,
             (settled) => {
               if (settled)
                 this.failTurn(
@@ -1657,7 +1666,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
                   controller,
                   origin,
                   rejection.reason,
-                  true,
+                  preEffectRefusal,
                 );
               else if (record.activeController === controller) {
                 finishNativeKnowledgeTurn(record.session.threadId, turnId);
@@ -2206,7 +2215,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     controller: AbortController,
     origin: TurnOrigin,
     reason?: string,
-    preEffectRefusal = false,
+    preEffectRefusal?: RelayPreEffectRefusalCode,
   ): void {
     if (
       controller?.signal.aborted ||
@@ -2228,9 +2237,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         : providerFailure('provider_error')),
       severity: 'error',
       message: turnRejectionMessage(reason),
-      code: preEffectRefusal
-        ? MODEL_PROVIDER_AMBIGUOUS_CODE
-        : 'station_agent_turn_unavailable',
+      code: preEffectRefusal ?? 'station_agent_turn_unavailable',
       retriable: !preEffectRefusal,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(record, 'error');

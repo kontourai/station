@@ -71,7 +71,12 @@ interface ConversationHandoffDialogProps {
    */
   onContinuedOnStation?: (result: ContinuedOnStation) => void;
   onDispatchStarted: (input: { message: string; clientTurnId: string }) => void;
-  onDefiniteFailure: (clientTurnId: string) => void;
+  onDefiniteFailure: (
+    clientTurnId: string,
+    error: unknown,
+    targetAgent: string,
+    withMessage: boolean,
+  ) => void;
   onStage?: (
     agent: AgentData,
     executionAgent?: AgentData,

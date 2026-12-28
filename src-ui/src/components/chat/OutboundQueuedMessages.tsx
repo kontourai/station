@@ -10,9 +10,10 @@ import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
 import type { FileAttachment } from '../../types';
 import { outboxTurnDeliveryState } from '../../utils/messageDeliveryState';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { EditGlyph } from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import './QueuedMessages.css';
@@ -53,11 +54,6 @@ interface OutboundQueuedMessagesProps {
     timestamp?: number;
   }[];
   onError: (message: string) => void;
-  /**
-   * After a queued turn was discarded, with how many remain. The caller drops
-   * what only that turn explained (the "queued to retry" notice).
-   */
-  onDiscarded?: (remaining: number) => void;
   onRetry: (clientTurnId: string) => Promise<void>;
   /** Absent when this caller may not start a chat: the refused row then
    * offers no "New chat". */
@@ -85,7 +81,6 @@ export function OutboundQueuedMessages({
   turns,
   messages = [],
   onError,
-  onDiscarded,
   onRetry,
   onStartNewChat,
   onSendHeld,
@@ -154,6 +149,74 @@ export function OutboundQueuedMessages({
       saveInFlight.current = false;
       setSavingId(null);
     }
+  };
+
+  const discard = (clientTurnId: string) =>
+    void import('../../lib/outboundQueue')
+      .then(({ outboundDispatch }) =>
+        outboundDispatch.discard(clientTurnId, ...queueScope()),
+      )
+      .catch((error) =>
+        onError(
+          `Couldn't discard the offline message: ${describeStationFailure(error).body}`,
+        ),
+      );
+
+  /** It goes by itself, so nothing here asks to be pressed. */
+  const rowActions = (
+    turn: OutboundQueuedTurn,
+    index: number,
+    canMergeWithNext: boolean,
+  ): OverflowAction[] => {
+    const movable = turn.status === 'pending' && !turn.heldElsewhere;
+    const actions: OverflowAction[] = [];
+    if (movable)
+      actions.push({
+        key: 'edit',
+        label: 'Edit',
+        onSelect: () =>
+          setEditing({ id: turn.clientTurnId, value: turn.content }),
+      });
+    if (movable && index > 0)
+      actions.push({
+        key: 'up',
+        label: 'Move up',
+        onSelect: () => void reorder(turn.clientTurnId, 'up'),
+      });
+    if (movable && index < turns.length - 1)
+      actions.push({
+        key: 'down',
+        label: 'Move down',
+        onSelect: () => void reorder(turn.clientTurnId, 'down'),
+      });
+    if (canMergeWithNext)
+      actions.push({
+        key: 'merge',
+        label: 'Merge with the next one…',
+        onSelect: () => setMergePreviewId(turn.clientTurnId),
+      });
+    if (turn.mergedTurns?.length)
+      actions.push({
+        key: 'unmerge',
+        label: 'Undo merge',
+        onSelect: () =>
+          void import('../../lib/outboundQueue')
+            .then(({ outboundDispatch }) =>
+              outboundDispatch.unmerge(turn.clientTurnId, ...queueScope()),
+            )
+            .catch((error) =>
+              onError(
+                `Could not undo queued-message merge: ${describeStationFailure(error).body}`,
+              ),
+            ),
+      });
+    actions.push({
+      key: 'discard',
+      label: 'Discard',
+      tone: 'danger',
+      onSelect: () => discard(turn.clientTurnId),
+    });
+    return actions;
   };
 
   const rows = (
@@ -261,7 +324,6 @@ export function OutboundQueuedMessages({
               onEdit={() =>
                 setEditing({ id: turn.clientTurnId, value: turn.content })
               }
-              onDiscarded={() => onDiscarded?.(turns.length - 1)}
             />
             {workspaceRefused && (
               <span className="queued-messages__label">
@@ -300,105 +362,23 @@ export function OutboundQueuedMessages({
                 ) : null}
               </span>
             )}
-            {turn.status !== 'accepted' &&
-            turn.status !== 'invoking' &&
-            turn.status !== 'may-have-started' &&
-            editingId !== turn.clientTurnId ? (
-              <>
-                {turn.status === 'pending' && !turn.heldElsewhere ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => reorder(turn.clientTurnId, 'up')}
-                      disabled={index === 0}
-                      className="queued-message__btn"
-                      aria-label="Move message up"
-                    >
-                      ▲
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => reorder(turn.clientTurnId, 'down')}
-                      disabled={index === turns.length - 1}
-                      className="queued-message__btn"
-                      aria-label="Move message down"
-                    >
-                      ▼
-                    </button>
-                    {canMergeWithNext ? (
-                      <button
-                        type="button"
-                        onClick={() => setMergePreviewId(turn.clientTurnId)}
-                        className="queued-message__btn"
-                        aria-label="Preview merge"
-                      >
-                        Merge
-                      </button>
-                    ) : null}
-                  </>
-                ) : null}
-                {turn.mergedTurns?.length ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void import('../../lib/outboundQueue')
-                        .then(({ outboundDispatch }) =>
-                          outboundDispatch.unmerge(
-                            turn.clientTurnId,
-                            ...queueScope(),
-                          ),
-                        )
-                        .catch((error) =>
-                          onError(
-                            `Could not undo queued-message merge: ${describeStationFailure(error).body}`,
-                          ),
-                        )
-                    }
-                    className="queued-message__btn"
-                  >
-                    Undo merge
-                  </button>
-                ) : null}
-                {turn.heldElsewhere || turn.status === 'failed' ? null : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditing({
-                        id: turn.clientTurnId,
-                        value: turn.content,
-                      });
-                    }}
-                    className="queued-message__btn"
-                    title="Edit"
-                    aria-label="Edit message"
-                  >
-                    <EditGlyph />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    void import('../../lib/outboundQueue')
-                      .then(async ({ outboundDispatch }) => {
-                        await outboundDispatch.discard(
-                          turn.clientTurnId,
-                          ...queueScope(),
-                        );
-                        onDiscarded?.(turns.length - 1);
-                      })
-                      .catch((error) =>
-                        onError(
-                          `Couldn't discard the offline message: ${describeStationFailure(error).body}`,
-                        ),
-                      )
-                  }
-                  className="queued-message__btn queued-message__btn--danger"
-                  title={workspaceRefused ? 'Dismiss' : 'Discard'}
-                  aria-label={workspaceRefused ? 'Dismiss' : 'Discard message'}
-                >
-                  {workspaceRefused ? 'Dismiss' : '×'}
-                </button>
-              </>
+            {workspaceRefused ? (
+              // It can't be sent from here: New chat, or away with it.
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => discard(turn.clientTurnId)}
+              >
+                Dismiss
+              </Button>
+            ) : turn.status !== 'accepted' &&
+              turn.status !== 'invoking' &&
+              turn.status !== 'may-have-started' &&
+              editingId !== turn.clientTurnId ? (
+              <ActionOverflowMenu
+                label="More message actions"
+                actions={rowActions(turn, index, canMergeWithNext)}
+              />
             ) : null}
           </div>
         );
@@ -442,14 +422,12 @@ function OutboundDeliveryNote({
   turn,
   onRetry,
   onEdit,
-  onDiscarded,
   onSendHeld,
 }: {
   sessionId: string;
   turn: OutboundQueuedTurn;
   onRetry: (key: string) => Promise<void>;
   onEdit: () => void;
-  onDiscarded: () => void;
   onSendHeld?: (turn: OutboundQueuedTurn) => Promise<void>;
 }) {
   const target = useOptionalConversationConnection();
@@ -520,13 +498,6 @@ function OutboundDeliveryNote({
               ? port.check
               : undefined,
           canDiscardUnconfirmed: uncertain,
-          discard: port.discard
-            ? async () => {
-                const outcome = await port.discard!();
-                onDiscarded();
-                return outcome;
-              }
-            : undefined,
         }}
       />
       {ambiguous && (

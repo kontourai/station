@@ -16,6 +16,7 @@ import type { ChatStreamStatus } from '../../hooks/orchestration/useChatStreamSt
 import { useStationOutlivesApp } from '../../hooks/useStationOutlivesApp';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { ChatSession } from '../../types';
+import type { ModelHold } from '../../utils/model-hold';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import {
   namedBackgroundWork,
@@ -67,6 +68,8 @@ export function useChatStatusPill({
   onRecoveryFocus,
   catchingUp = false,
   apiBase,
+  modelHold,
+  onShowWaiting,
   onOpenAgents,
 }: {
   activeSession: ChatSession;
@@ -89,6 +92,9 @@ export function useChatStatusPill({
   onResync?: () => void;
   /** Focus the recovered composer without changing its write permission. */
   onRecoveryFocus?: () => boolean;
+  /** Messages wait or weren't sent, and what opens their list. */
+  modelHold?: ModelHold;
+  onShowWaiting?: () => void;
   /** Opens this chat's Agents list (pane or phone sheet). */
   onOpenAgents?: () => void;
 }): {
@@ -180,6 +186,7 @@ export function useChatStatusPill({
     stationOutlivesApp,
     // The same work the chat's background strip counts.
     ...(backgroundWork ? { backgroundWork } : {}),
+    ...(modelHold ? { modelHold } : {}),
   };
   useEffect(() => {
     if (enabled) void loadChatStatusPillView().catch(() => undefined);
@@ -269,6 +276,7 @@ export function useChatStatusPill({
           sessionSummary,
           stopControl: inputCount === 0 ? stopControl : undefined,
           onRevealApproval,
+          onShowWaiting,
           onRepair: () => openConnectionsModal({ mode: 'request-access' }),
           onResync,
           onRecoveryFocus,

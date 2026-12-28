@@ -19,6 +19,8 @@ import {
 export type { ACPConnectionRegistryEntry, ACPPublicRegistrySourceStatus };
 
 export interface ACPConnectionInfo {
+  /** Independent of the availability check. The operator can read the diagnosis. */
+  lastChatStartFailure?: { at: string; detail?: string };
   id: string;
   registryId?: string;
   installerId?: string;

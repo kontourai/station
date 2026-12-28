@@ -589,10 +589,15 @@ test.each(['queued', 'unconfirmed', 'refused'] as const)(
     if (status === 'refused')
       expect(screen.getAllByText('Not sent').length).toBeGreaterThan(0);
     if (status === 'unconfirmed') {
-      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Check if it arrived' }),
+      );
       await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
       expect(resend).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Discard…' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More delivery actions' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Discard…' }));
       expect(remove).not.toHaveBeenCalled();
       fireEvent.click(
         screen.getByRole('button', { name: 'I checked, discard it' }),

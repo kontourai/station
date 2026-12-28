@@ -101,7 +101,7 @@ function Notices() {
     <EphemeralMessage idx={1} fontSize={14} isRemoving={false} onDismiss={noop} onAction={noop}
       msg={{id:'action', content:'The message was not sent. Retry when the connection returns.', action:{label:'Retry', handler:noop}}} />
     <EphemeralMessage idx={2} fontSize={14} isRemoving={false} onDismiss={noop} onAction={noop}
-      msg={{id:'confirm', content:'One queued message is waiting.', action:{label:'Discard…', handler:noop, confirm:'unconfirmed-discard'}}} />
+      msg={{id:'confirm', content:'One queued message is waiting.', action:{label:'Discard', handler:noop}}} />
   </div>;
 }
 function Markers() {

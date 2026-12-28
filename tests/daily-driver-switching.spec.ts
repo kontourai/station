@@ -6,6 +6,7 @@ import {
   CONVERSATION_HANDOFF_CARRIED_FIELDS,
   CONVERSATION_HANDOFF_DISCLOSURE_LABELS,
   CONVERSATION_HANDOFF_RESET_FIELDS,
+  type ConversationInboxEntry,
 } from '@kontourai/station-contracts/orchestration';
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -651,6 +652,140 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await page.reload();
       await expect(gone).toBeVisible({ timeout: 15_000 });
     });
+  });
+
+  test('a queue held on a gone model says so, keeps new messages behind it, and goes on with one pick', async ({
+    page,
+  }, testInfo) => {
+    const entry = (
+      key: string,
+      message: string,
+      patch: Partial<ConversationInboxEntry>,
+    ): ConversationInboxEntry => ({
+      conversationId: SWITCH_CONVERSATION,
+      clientTurnId: key,
+      kind: 'follow-up',
+      ownedByCaller: true,
+      state: 'queued',
+      message,
+      createdAt: '2026-08-18T12:00:02.000Z',
+      updatedAt: '2026-08-18T12:00:02.000Z',
+      ...patch,
+    });
+    const gone = 'claude-opus-4-1';
+    let queue = [
+      entry('one', 'List the tide times for Friday.', {
+        position: 1,
+        model: gone,
+        heldModel: gone,
+      }),
+      entry('two', 'Then compare them with Saturday.', {
+        position: 2,
+        model: gone,
+      }),
+      entry('three', 'Write both up for the harbour notice.', {
+        position: 3,
+        model: 'claude-haiku-5-5',
+      }),
+    ];
+    const answers: unknown[] = [];
+    await seedDailyDriverShell(page, {
+      agents: [
+        {
+          ...SHELL_AGENTS[0]!,
+          defaultModel: 'claude-sonnet-5-6',
+          models: [
+            { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+            { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+          ],
+        },
+        SHELL_AGENTS[1]!,
+      ],
+      conversations: SHELL_CONVERSATIONS,
+      queued: (id) => (id === SWITCH_CONVERSATION ? queue : []),
+      extraRoutes: async (path, route) => {
+        if (
+          route.request().method() !== 'POST' ||
+          !path.endsWith(`/conversations/${SWITCH_CONVERSATION}/inbox`)
+        )
+          return false;
+        answers.push(route.request().postDataJSON());
+        queue = [];
+        await route.fulfill({ json: { success: true } });
+        return true;
+      },
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Harbour tides',
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    // The chat's status says it, and leads to the same list as the count in
+    // the message box.
+    const status = page.getByRole('button', {
+      name: '3 messages waiting. Opus 4.1 is no longer offered. Choose a model',
+    });
+    const count = page.getByRole('button', { name: 'Waiting · 3' });
+    const list = page.getByRole('dialog', { name: 'Waiting messages' });
+    const question = list.getByRole('group', {
+      name: 'Opus 4.1 is no longer offered. Which model should answer?',
+    });
+    const all = list.getByRole('button', { name: 'Use for all 3' });
+    await expect(status).toBeVisible({ timeout: 15_000 });
+    const directory = process.env.STATION_UI_EVIDENCE_DIR;
+    if (directory) mkdirSync(directory, { recursive: true });
+    const shot = async (file: string) => {
+      const image = await page.screenshot({
+        path: testInfo.outputPath(file),
+        animations: 'disabled',
+      });
+      if (directory) writeFileSync(join(directory, file), image);
+    };
+    for (const width of [1440, 390])
+      for (const theme of ['dark', 'light'] as const) {
+        await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: theme });
+        const box = page.locator('.chat-input__capsule').last();
+        const place = await box.boundingBox();
+        await expect(status).toBeInViewport({ ratio: 1 });
+        await shot(`held-${width}-${theme}.png`);
+        for (const way of [status, count]) {
+          await way.click();
+          await expect(question).toBeVisible();
+          await expect(all).toBeInViewport({ ratio: 1 });
+          await expect(list.getByRole('radio').first()).toBeChecked();
+          if (way === status) await shot(`held-list-${width}-${theme}.png`);
+          await page.keyboard.press('Escape');
+          await expect(list).toHaveCount(0);
+        }
+        // Looking changes nothing, and the box to write in never moved.
+        expect(await box.boundingBox()).toEqual(place);
+        expect(answers).toEqual([]);
+      }
+    await page.reload();
+    await status.click({ timeout: 15_000 });
+    for (const control of [
+      all,
+      list.getByRole('button', { name: 'Only the first' }),
+    ])
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await list.getByRole('radio', { name: 'Haiku 5.5' }).click();
+    await all.click();
+    await expect(list).toHaveCount(0);
+    await expect(status).toHaveCount(0);
+    expect(answers).toEqual([
+      {
+        kind: 'choose-model',
+        key: 'one',
+        held: gone,
+        model: 'claude-haiku-5-5',
+        all: true,
+      },
+    ]);
   });
 
   test.describe('first-use Fork', () => {

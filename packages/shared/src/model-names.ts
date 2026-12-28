@@ -65,3 +65,46 @@ export function answeredByAnotherModel(
     from.version.some((part, index) => part !== to.version[index])
   );
 }
+
+/**
+ * Whether a model list has `name`, under that name or another of the same
+ * model. A short name counts as what it stands for today, when the list says.
+ */
+export function listNamesModel(
+  models: readonly {
+    id: string;
+    originalId?: string;
+    resolvedModel?: string;
+  }[],
+  name: string,
+): boolean {
+  return models.some(
+    (model) =>
+      model.id === name ||
+      (model.resolvedModel
+        ? [model.resolvedModel]
+        : [model.id, model.originalId]
+      ).some((other) => other && nameOneModel(name, other)),
+  );
+}
+
+/**
+ * The model closest to one that is gone: the longest shared beginning of
+ * their names ("claude-opus-4-1", "claude-opus-5-6"). The first of equals, so
+ * the engine's own order decides between them.
+ */
+export function nearestModel<Model extends { id: string }>(
+  models: readonly Model[],
+  gone: string,
+): Model | undefined {
+  const shared = (id: string) => {
+    let length = 0;
+    while (length < id.length && id[length] === gone[length]) length += 1;
+    return length;
+  };
+  return models.reduce<Model | undefined>(
+    (best, model) =>
+      best && shared(best.id) >= shared(model.id) ? best : model,
+    undefined,
+  );
+}
