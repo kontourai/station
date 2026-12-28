@@ -3552,7 +3552,7 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  test('the Task header replaces an engine wait with Working when the start is admitted', () => {
+  test('the Overview says that the agent waits for another engine, until its start is admitted', () => {
     queryResult.data = graph();
     const running = {
       ...completed,
@@ -3566,14 +3566,16 @@ describe('TaskWorkspaceView', () => {
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
-    const status = (words: string) =>
-      screen.getByRole('button', { name: `Status: ${words}. Change status` });
-    expect(
-      status('In progress · waiting for another engine to start'),
-    ).toBeTruthy();
+    // The header leaves it to the Overview's box, which must not say "working".
+    const box = (title: string) =>
+      screen.queryByRole('region', { name: title });
+    const waits = 'Claude Code is waiting for another engine to start';
+    expect(box(waits)).not.toBeNull();
+    expect(box('Claude Code is working')).toBeNull();
     taskSessionSummaries = [running];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(status('In progress · Claude Code is working')).toBeTruthy();
+    expect(box('Claude Code is working')).not.toBeNull();
+    expect(box(waits)).toBeNull();
   });
 
   test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {

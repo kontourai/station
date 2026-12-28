@@ -1033,6 +1033,11 @@ describe('who is working on a Task now', () => {
     expect(
       line({ chatWork: { runs: [...runs, asked('b', RUNNING)], complete } }),
     ).toBe('2 agents are working');
+    // Its turn is open, but its engine has not begun: that is not "working".
+    const held = { ...RUNNING, engineStartWait: { since: OBSERVED } };
+    expect(
+      line({ chatWork: { runs: [asked('chat-a', held)], complete } }, 'Scout'),
+    ).toBe('Scout is waiting for another engine to start');
     expect(
       line({ chatWork: { runs: [asked('b', ASKING)], complete } }, 'Scout'),
     ).toBe('Scout needs your answer');
