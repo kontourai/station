@@ -133,6 +133,16 @@ const ATTENTION: Record<AttentionItem['kind'], Listed> = {
     data: { requestType: 'input', inputReference: reference },
   },
   review_pending: { press: /^Open chat/, to: CHAT, data: {} },
+  'message-delivery': {
+    press: /^Open chat/,
+    to: CHAT,
+    data: {
+      count: 1,
+      notSent: 1,
+      openHref: CHAT,
+      source: { threadId: 'chat', clientTurnIds: ['one'] },
+    },
+  },
   'session-failed': {
     press: /^See why/,
     to: CHAT,

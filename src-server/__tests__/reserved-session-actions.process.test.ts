@@ -224,8 +224,9 @@ const changeAgent = (currentSessionId: string) => ({
   },
 });
 
-test('after Start fresh the first message can go to another agent', async () => {
-  const { station, dirs, chat, opened, done } = await chatWithAnAnswer();
+test('after Start fresh a staged agent change waits for a first message, and the chat stays as it is', async () => {
+  const { station, conversationId, chat, opened, done } =
+    await chatWithAnAnswer();
   const reset = await station.api<{ successorSessionId: string }>(
     `${chat}/context-boundary`,
     {
@@ -240,16 +241,12 @@ test('after Start fresh the first message can go to another agent', async () => 
     changeAgent(reset.successorSessionId),
   );
   done('agent change answered');
-  expect(`${response.status} ${(await response.text()).slice(0, 400)}`).toMatch(
-    /^200 /,
-  );
-  await vi.waitFor(
-    () =>
-      expect(readFileSync(join(dirs.second, 'prompts'), 'utf8')).toContain(
-        'Review the map',
-      ),
-    { timeout: 20_000, interval: 250 },
-  );
+  // One change of context at a time (docs/reference/session-api.md).
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    code: 'conversation_handoff_context_change_pending',
+  });
+  expect(await ownerActions(station, conversationId, chat)).toEqual(allowed);
 }, 300_000);
 
 test('while a new agent has not started the owner can do everything as before', async () => {
@@ -269,5 +266,9 @@ test('while a new agent has not started the owner can do everything as before', 
   // The new agent's engine was started and ended before it was a Session.
   expect(existsSync(join(dirs.second, 'prompts'))).toBe(false);
   expect(readFileSync(exits, 'utf8')).not.toBe('');
-  expect(await ownerActions(station, conversationId, chat)).toEqual(allowed);
+  expect(await ownerActions(station, conversationId, chat)).toEqual({
+    ...allowed,
+    // True: Station closed the first agent's Session for the change.
+    'the Work map says': 'ended',
+  });
 }, 300_000);

@@ -898,7 +898,7 @@ describe('HomeView', () => {
       recheck.mockClear();
       if (!warm) {
         // What says it and goes on is loaded after the first view, once.
-        await renderHomeView({ continuation: null, onNavigate: vi.fn() });
+        await renderHomeView({ onNavigate: vi.fn() });
         act(() => publishStationReachability(false));
         fireEvent.change(box(), { target: { value: MESSAGE } });
         fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -927,10 +927,7 @@ describe('HomeView', () => {
       act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
     const back = () => act(() => publishStationReachability(true, recheck));
     const press = async () => {
-      const page = await renderHomeView({
-        continuation: null,
-        onNavigate: vi.fn(),
-      });
+      const page = await renderHomeView({ onNavigate: vi.fn() });
       act(() => publishStationReachability(false, recheck));
       fireEvent.change(box(), { target: { value: MESSAGE } });
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -1004,7 +1001,7 @@ describe('HomeView', () => {
       );
       onTestFinished(onBackgroundStart((detail) => void started.push(detail)));
       const view = render(app(true));
-      await settleRecentWork();
+      await settleBoard();
       act(() => publishStationReachability(false, recheck));
       fireEvent.change(box(), { target: { value: MESSAGE } });
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
