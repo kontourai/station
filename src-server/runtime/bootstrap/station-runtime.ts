@@ -585,6 +585,7 @@ import type { BrowserService } from '../../services/browser/browser-service.js';
 import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
 import type { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import { discordAnswers } from '../../services/discord/discord-answers.js';
 import { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import { LspPoolService } from '../../services/lsp/lsp-pool-service.js';
@@ -2670,6 +2671,10 @@ export class StationRuntime {
         readiness: new PeerReadinessService(),
         warn: (message) => this.logger.warn(message),
       });
+      const answers = () =>
+        this.orchestrationService &&
+        this.orchestrationEventStore &&
+        discordAnswers(this.orchestrationEventStore, this.orchestrationService);
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
@@ -2704,18 +2709,8 @@ export class StationRuntime {
             ),
           );
         },
-        readTranscript: ({ sessionId, turnId }) =>
-          this.orchestrationService
-            ?.readSessionMessages(sessionId, INTERNAL_SESSION_READ_SCOPE)
-            .filter(
-              (message) =>
-                message.role === 'assistant' &&
-                message.metadata?.turnId === turnId,
-            )
-            .flatMap((message) => message.parts)
-            .filter((part) => part.type === 'text')
-            .map((part) => part.text ?? '')
-            .join('') ?? '',
+        readTranscript: (turn) => answers()?.readTranscript(turn) ?? '',
+        turnEnd: (turn) => answers()?.turnEnd(turn) ?? { kind: 'open' },
       });
       this.resolveUnattendedGrant = makeUnattendedGrantResolver(
         this.unattendedGrantStore,
