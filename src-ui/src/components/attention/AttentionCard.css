@@ -335,6 +335,33 @@
   flex-basis: 100%;
 }
 
+/* These notices have one set of actions. Wrap the controls individually,
+   with the primary step first and Mark done last in both tab and visual order. */
+.attention-item__footer:is(
+  [data-kind="pull-request-feedback"],
+  [data-kind="access-tokens-waiting"]
+) {
+  justify-content: flex-start;
+
+  & > .notice-actions {
+    display: contents;
+  }
+
+  & > .attention-item__quiet {
+    order: 2;
+    margin-right: 0;
+  }
+
+  & .notice-action {
+    gap: var(--k-space-1);
+    white-space: normal;
+  }
+
+  & .notice-action > svg {
+    flex: none;
+  }
+}
+
 /* Style the paired Station's direct field. The nested Chat composer owns
    its own focus ring, type scale and phone text-size floor. */
 .attention-item .attention-answer {

@@ -24,6 +24,7 @@ const fixture = `
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {PreviewProvider} from './src-ui/src/contexts/PreviewContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
+  import {SessionDetailAttention} from './src-ui/src/components/session-detail/SessionDetailAttention';
   import {AttentionCard} from './src-ui/src/components/attention/AttentionCard';
   import {PluginProposalAttentionActions} from './src-ui/src/components/attention/PluginProposalAttentionActions';
   import './src-ui/src/pages/inbox/InboxPage.css';
@@ -41,15 +42,27 @@ const fixture = `
   function Card({ kind }) {
     const [receipt, setReceipt] = React.useState();
     window.answer = setReceipt;
+    if (kind === 'feedback') {
+      const feedback = {
+        ...base, kind: 'pull-request-feedback', title: '#42 still failing after 3 rounds',
+        body: 'The unit tests failed. Auto-fix is paused.', sessionId: 't', openHref: '/?chat=t',
+        source: { conversationId: 't', identity: { provider: 'github', host: 'github.com', repository: { owner: 'example', name: 'reports' }, ref: '42' } },
+        reason: 'round-limit', viewerMayChange: true,
+      };
+      return <SessionDetailAttention checkFailed={false} onRetry={() => {}} items={[
+        feedback,
+        { ...feedback, id: 'second', pullRequestUrl: 'https://github.com/example/reports/pull/42' },
+      ]}/>;
+    }
     return <AttentionCard item={ITEMS[kind]} context={[{ kind: 'chat', label: 'Chat', value: 'Check the invoices' }, { kind: 'project', label: 'Project', value: 'Docs site' }]} pendingPairingCount={0} menuItems={[]} confirmedDecision={receipt} proposalActions={PluginProposalAttentionActions} />;
   }
   window.mount = (kind) => createRoot(document.getElementById('root')).render(
     <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>
       <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><PreviewProvider><ToastProvider>
-        <div className="inbox-page" data-columns="1"><div className="inbox-page__card inbox-page__card--needs">
+        {kind === 'feedback' ? <Card kind={kind}/> : <div className="inbox-page" data-columns="1"><div className="inbox-page__card inbox-page__card--needs">
           <Card kind={kind} />
           <div data-testid="next" style={{padding: 16}}>The next entry</div>
-        </div></div>
+        </div></div>}
       </ToastProvider></PreviewProvider></NavigationProvider></ConnectionsProvider>
     </QueryClientProvider>);
 `;
@@ -389,3 +402,77 @@ for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
     }
   }, 60_000);
 }
+
+test('phone feedback actions wrap in tab order with Mark done last', async () => {
+  const { browser, page, errors } = await start(390);
+  try {
+    await mount(page, 'feedback');
+    await page.getByTestId('session-attention').waitFor();
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+    const footers = page.locator('.attention-item__footer');
+    expect(await footers.count()).toBe(2);
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const index of [0, 1]) {
+        const actions = footers.nth(index).locator('button, a[href]');
+        const boxes = await actions.evaluateAll((buttons) =>
+          buttons.map((button) => {
+            const { left, right, top, bottom, height } =
+              button.getBoundingClientRect();
+            return {
+              label: button.textContent,
+              left,
+              right,
+              top,
+              bottom,
+              height,
+            };
+          }),
+        );
+        expect(boxes.map(({ label }) => label)).toEqual([
+          'Send again',
+          ...(index ? ['Open pull request'] : []),
+          'Turn off agent feedback',
+          'Mark done',
+        ]);
+        for (const [i, box] of boxes.entries()) {
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.right).toBeLessThanOrEqual(width);
+          const previous = boxes[i - 1];
+          if (previous && box.top < previous.bottom)
+            expect(box.left).toBeGreaterThanOrEqual(previous.right);
+          else expect(box.left).toBe(boxes[0]!.left);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const controls = footers.locator('button, a[href]');
+    for (const control of await controls.all()) {
+      await page.keyboard.press('Tab');
+      expect(
+        await control.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const rect = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          );
+          return (
+            el.matches(':focus-visible') &&
+            style.outlineStyle !== 'none' &&
+            el.contains(hit)
+          );
+        }),
+      ).toBe(true);
+    }
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((mode) => {
+        document.documentElement.dataset.theme = mode;
+      }, theme);
+      await picture(page, 'feedback-' + theme);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

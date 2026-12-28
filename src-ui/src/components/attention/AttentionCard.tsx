@@ -105,6 +105,13 @@ import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
+import {
+  CheckGlyph,
+  CloseGlyph,
+  MessageGlyph,
+  PullRequestGlyph,
+  SendGlyph,
+} from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { DecisionError } from '../notifications/DecisionError';
@@ -369,6 +376,7 @@ export function AttentionCard({
       </header>
       <div
         className="attention-item__footer"
+        data-kind={item.kind}
         ref={footer}
         data-answered={confirmedDecision ? '' : undefined}
         style={confirmedDecision && room ? { minHeight: room } : undefined}
@@ -751,6 +759,7 @@ function PullRequestFeedbackActions({
             disabled={change.isPending}
             onClick={() => change.mutate('send-again')}
           >
+            <SendGlyph />
             Send again
           </NoticeAction>
         ) : (
@@ -758,6 +767,7 @@ function PullRequestFeedbackActions({
             className="button notice-action notice-action--primary"
             href={item.openHref}
           >
+            <MessageGlyph />
             Open chat
           </a>
         )}
@@ -768,6 +778,7 @@ function PullRequestFeedbackActions({
             target="_blank"
             rel="noopener noreferrer"
           >
+            <PullRequestGlyph />
             Open pull request
           </a>
         )}
@@ -777,6 +788,7 @@ function PullRequestFeedbackActions({
             disabled={change.isPending}
             onClick={() => change.mutate('turn-off')}
           >
+            <CloseGlyph />
             Turn off agent feedback
           </NoticeAction>
         )}
@@ -1572,6 +1584,7 @@ function DismissAttentionItem({ item }: { item: AttentionItem }) {
         disabled={mutation.isPending}
         onClick={() => mutation.mutate(item.id)}
       >
+        {item.kind === 'pull-request-feedback' && <CheckGlyph />}
         {ACKNOWLEDGE_ATTENTION_ACTION.label}
       </NoticeAction>
       <MutationError error={mutation.error} />
