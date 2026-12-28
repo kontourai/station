@@ -338,6 +338,9 @@ describe('EnginesPage', () => {
   test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {
     render(<EnginesPage />);
     const running = group('What can run now');
+    expect(
+      within(running).getByText('Checked and ready for chats'),
+    ).toBeTruthy();
     expect(within(running).getByText('Claude Code')).toBeTruthy();
     expect(within(running).queryByText('OpenCode')).toBeNull();
     const unchecked = group('Installed, sign-in not checked');
@@ -546,6 +549,14 @@ describe('EnginesPage', () => {
     const running = group('What can run now');
     expect(within(running).getByText('Nothing can run yet')).toBeTruthy();
     expect(
+      within(running).queryByText('Checked and ready for chats'),
+    ).toBeNull();
+    expect(
+      within(running)
+        .getByRole('link', { name: 'Add a provider' })
+        .getAttribute('href'),
+    ).toBe('/customize/providers/new');
+    expect(
       within(running).getByText(
         "Sign in to an engine, or add a provider so Station's own engine can run.",
       ),
@@ -666,6 +677,11 @@ describe('EnginesPage', () => {
         ),
       ).toBeTruthy();
       expect(document.body.textContent).not.toMatch(/add a provider/i);
+      expect(
+        within(running)
+          .getByRole('link', { name: 'Open Providers' })
+          .getAttribute('href'),
+      ).toBe('/customize/providers');
     });
 
     test('with failing providers it names them and opens Providers, with no Retry check', () => {

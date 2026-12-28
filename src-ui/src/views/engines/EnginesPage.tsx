@@ -511,6 +511,20 @@ export function EnginesPage() {
       pending={null}
     />
   ) : null;
+
+  const everyOff = everyAddedEngineOff(
+    connections.data ?? [],
+    (connection) => managedStateFor(connection)?.disallowed === true,
+  );
+  const { sentence, providerLink } = nothingCanStartWords({
+    everyEngineOff: everyOff,
+    providersAdded: (providers.data?.length ?? 0) > 0,
+  });
+  const providerAction = providers.data && (
+    <InlineLink className="engines-page__why" to={providerLink.to}>
+      {providerLink.label}
+    </InlineLink>
+  );
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -518,15 +532,12 @@ export function EnginesPage() {
           variant="compact"
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
+          action={providerAction}
         />
         {tools}
       </div>
     );
 
-  const everyOff = everyAddedEngineOff(
-    connections.data ?? [],
-    (connection) => managedStateFor(connection)?.disallowed === true,
-  );
   return (
     <div className="engines-page">
       {ENGINE_GROUP_ORDER.map((group) => {
@@ -543,7 +554,9 @@ export function EnginesPage() {
           <div key={group} className="engines-page__group">
             <PageGroup
               label={words.label}
-              description={description || undefined}
+              description={
+                inGroup.length ? description || undefined : undefined
+              }
             >
               {inGroup.length === 0 ? (
                 <Empty
@@ -551,12 +564,8 @@ export function EnginesPage() {
                   label={
                     everyOff ? 'Every engine is off' : 'Nothing can run yet'
                   }
-                  description={
-                    nothingCanStartWords({
-                      everyEngineOff: everyOff,
-                      providersAdded: (providers.data?.length ?? 0) > 0,
-                    }).sentence
-                  }
+                  description={sentence}
+                  action={providerAction}
                 />
               ) : (
                 <PageGroupList>

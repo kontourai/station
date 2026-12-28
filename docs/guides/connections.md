@@ -168,8 +168,8 @@ your providers now. Open it to check it." and links to it, and nothing about thi
 check is reused for it. The key you typed is cleared from the page once
 the check has finished, whatever it found, so a retry means pasting it again. Ollama with more than one model asks which to use; Amazon Bedrock asks for
 a region and one of default AWS credentials, a named AWS profile or a Bedrock API key. A
-provider added as **Proxy or gateway** is stored as a proxy, so it is tagged **Proxy** before
-anything uses it. A proxy or **Custom endpoint** asks for its name, then its address (an empty one is refused under the field, with what goes there, and the button waits with the reason beside it), then a key that may be left out because a local server may want none; the page says, before the check, that engines can only be routed through a proxy that has a key. Behind **Advanced**, "What the server speaks" is "Detect when I check" (the default), "OpenAI format" or "Anthropic format", saved as `apiFormat`. Detecting asks the server's chat, Responses and Messages routes one empty request each (and a path that cannot exist, to tell a served route from an address that answers everything alike), so no model runs, and the saved-provider step then lists Claude Code, Codex and OpenCode with whether each can use it, and offers the route where it can. The detected answers are kept with the provider, for the address, format and key they were asked of. Choosing "Anthropic format" checks Anthropic's own model list and Messages route, so an endpoint that serves only Messages can be added. The check is the `POST /api/connections/check` route: only the Station
+provider added as **Hub or proxy** is stored as a proxy, so it is tagged **Proxy** before
+anything uses it. It comes first on the page, a search for hub, proxy, gateway, CLIProxy, CLIProxyAPI, LiteLLM or LM Studio finds it, and it wears a plug, as every address you added does in the list and on its page. Each one is a provider of its own, so you can add several; one you don't name is called "Hub", then "Hub 2". A hub or **Custom endpoint** asks for its name, then its address (an empty one is refused under the field, with what goes there, and the button waits with the reason beside it), then a key that may be left out because a local server may want none; the page says, before the check, that the computer Station runs on opens the address (so `localhost` means that computer, not the device in front of you) and that Claude Code and Codex can only be routed through an address that has a key. Behind **Advanced**, "What the server speaks" is "Detect when I check" (the default), "OpenAI format" or "Anthropic format", saved as `apiFormat`. Detecting asks the server's chat, Responses and Messages routes one empty request each (and a path that cannot exist, to tell a served route from an address that answers everything alike), so no model runs, and the saved-provider step then lists Claude Code, Codex and OpenCode with whether each can use it, and offers the route where it can. The detected answers are kept with the provider, for the address, format and key they were asked of. Choosing "Anthropic format" checks Anthropic's own model list and Messages route, so an endpoint that serves only Messages can be added. The check is the `POST /api/connections/check` route: only the Station
 operator can run it, it uses only the key you typed (never a saved one), it refuses link-local
 and cloud metadata addresses, connects only to the address it checked (so a name that changes after the check cannot reach a refused one), and does not follow a redirect, and it stores nothing. When it does not pass, the reason it gives is one of Station's own sentences for that kind of failure (the key refused, the address not found, no answer in time, and so on), never the error's own text, so a host name, a file path or a token in a network error is not shown. If the provider's model list only repeats the key you typed, Station hides the list, does not call the check passed, and asks for a default model to finish. A save that fails after the check says "nothing was saved" only when the Station itself said it stored nothing, and it says so as the Station refusing the save with the reason it gave ("Station refused to save …"), never as the provider refusing the key; that answer is final, and the saved list is not read to second-guess it. Any other failure leaves the outcome unknown, and a provider found afterwards never completes the add. Deleting a provider from its header menu says the result on the provider's page, not under Advanced. When the Station refused ("persisted: false") it still reads the provider by its id before saying anything is still set up: a 200 reads "Station didn't delete {name}. It said: \"…\". The provider is still set up.", quoting only that refusal's short reason after credentials, addresses and paths are scrubbed; a 404 means another client already deleted it, so the page returns to Providers with no message; anything else reads "Station didn't delete {name}, and couldn't confirm whether it's still set up. Refresh to check." with a **Refresh** button and no quoted reason. After any other failure Station reads the provider by its id the same way: a 404 means it was deleted, a 200 reads "Station didn't delete {name}. The provider is still set up.", and anything else reads "Station couldn't confirm whether {name} was deleted. Refresh to check." with a **Refresh** button. **Refresh** repeats that read by id, so a delete that could not be confirmed stays on the page until a read settles it. A provider's absence from the model list is never taken as proof of a delete, as a partial read leaves out the rows it could not read: the page keeps the provider's last-known row and says "This provider isn't here" only when a read by its id answers 404. An address that names an engine, or any connection that cannot serve a model, reads "This provider isn't here" too (with **Open it in Engines**, a link to that engine's own page, for an engine) and offers no provider action, so a deep link cannot delete one. A read by its id that fails otherwise reads "Couldn't read this provider" with the failure's own sentence (on this page only, a refused read says "Station refused this device access.", not that a message was not accepted; every other screen keeps the shared sentence), and **Retry** only when asking again could help; a saved provider whose record could not be read answers 503 from the Station, never 404. Settling a delete never reuses a read that began before the delete was answered, even one begun while the delete was pending, and a 404 found after a refusal takes the provider out of the saved list before the page returns to Providers. The text of a 500 or a failed request is never shown. A Station
 too old to have the route says it needs updating; it does not save the provider unchecked.
@@ -1775,10 +1775,36 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 ## Route an engine through a model proxy
 
-In **Providers**, save an OpenAI-compatible connection with the proxy address and key.
-Then open **Engines → Claude Code** or **Engines → Codex**, select that connection
-as the **Provider** under **Runs through**. Selecting it saves the route. Choose
-a **Default model** in **Models**. **Check connection** sends one short message
+A hub or proxy such as CLIProxyAPI or LiteLLM can serve several models at one
+address. You can save more than one hub.
+
+1. In **Engines**, open Claude Code or Codex. Under **Runs through**, choose
+   **Add a hub or proxy**. This link is available to the Station operator when
+   the engine is on and its route is unmanaged. You can also open **Providers →
+   Add provider → Hub or proxy**.
+2. Give the hub a name, address and key. Station opens the address, so
+   `localhost` means Station’s computer. Choose **Check and add**. Station
+   detects the supported formats unless you specify one under **Advanced**.
+3. Under **What can use it**, the engine you started from comes first.
+   **Format supported** means the address answered that engine's format check.
+   Choose **Route Claude Code here** or **Route Codex here**. Review the
+   effect on every chat for that engine, including open chats. Confirming
+   clears the engine's saved environment variables, config folder setting
+   and default model. **Cancel** keeps the current route and settings.
+4. Look for **In use**. Choose **Back to Claude Code** or **Back to Codex**
+   to see the hub's name and address. **Providers** also shows each hub's
+   address and port.
+
+If Station saves the hub but cannot confirm the connection, choose **Open
+provider** and **Retry check**. Routing stays unavailable until the check
+passes. If the address or key changes, Station discards the previous format
+answers. A configured key alone cannot confirm support for an engine.
+An engine also needs a saved key, a supported format and permission
+to change its route. Check that both the engine and the hub are turned on.
+
+A saved hub is also in the **Provider** list under **Runs through** on the engine's page.
+Choosing it there, or going back to the engine's own sign-in, asks the same question
+first. Afterwards choose a **Default model** in **Models**. **Check connection** sends one short message
 and reports whether the engine answered. **Check failed** stays visible even
 when a model catalog is available. Use **Refresh** in **Models** to update
 the catalog.
@@ -2311,10 +2337,14 @@ anything there that should stay private.
 
 Many hosted and self-hosted inference servers expose an OpenAI-compatible API (`/v1/chat/completions`, `/v1/models`). Station connects to these as an **OpenAI-compatible** Provider.
 
-1. On **Customize → Providers**, select **Add provider** and choose a named service such as **LiteLLM** or **OpenRouter**, or choose **Other OpenAI-compatible**.
-2. Confirm the **server URL** for the service's API root (for example, the URL that serves `/chat/completions` and `/models`). The server URL is required: **Create** and **Save** stay unavailable while it is blank, and the server refuses such a save, so a connection with no address is never created. The one exception is a saved connection that is turned off: with **Enabled** cleared, **Save** works without a server URL, so a connection saved before this rule can be turned off. Turning it on again needs the server URL.
-3. Provide an **API key** if the endpoint requires one. Endpoints that need no auth can leave it blank.
-4. Verify the connection, then pick a model when editing a Station agent.
+1. On **Customize → Providers**, select **Add provider** and choose a named service such as **OpenRouter**, **Hub or proxy** for one you run (CLIProxyAPI, LiteLLM), or **Add a custom endpoint** for any other server.
+2. For a hub or custom endpoint, enter the **Address** of the service's API root.
+   Station needs this address before **Check and add** is available.
+3. Enter the **Key** if the server requires one. Claude Code and Codex need a
+   saved key even when the server allows requests without one.
+4. Choose **Check and add**. To use the endpoint with an external engine,
+   [review and confirm its route](#route-an-engine-through-a-model-proxy).
+   For Station's own engine, choose the provider's model in a chat.
 
 ---
 

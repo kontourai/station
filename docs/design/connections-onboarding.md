@@ -122,11 +122,16 @@ Consequences:
 
 ## Connect an engine through a saved proxy
 
-In **Customize → Engines**, Claude Code and Codex offer **Runs through**. Choose
-the engine's own sign-in or an enabled OpenAI-compatible connection already saved under **Providers**.
-The saved model connection owns the address and key; the engine stores only its connection
-reference. Choosing a route explicitly replaces custom connection environment/config-home
-overrides. Station does no translation between request formats, so a proxy is offered
+In **Customize → Engines**, Claude Code and Codex offer **Runs through**.
+The operator can choose **Add a hub or proxy** on an enabled, unmanaged engine
+or select a saved provider. Station opens the address from its own computer.
+Each hub has its own name and address. Routing requires a key. The engine
+stores a reference to the selected provider. After adding a hub, the
+originating engine appears first. A failed or inconclusive check after saving offers **Open provider**
+for recovery. Changing the address, format or key retires the old format
+answers. Only current saved evidence can offer a route from the add page.
+
+Station does no translation between request formats, so a proxy is offered
 only when it answers the engine's own (Claude Code: Anthropic Messages; Codex: OpenAI
 Responses): the server asks (`POST /api/connections/:id/formats`, the operator's own
 check) and keeps the answer with the provider, the engine's **Provider** list reads the
@@ -137,9 +142,13 @@ proxy address"), and every write that routes an engine (the connection route,
 prerequisites in the config writer (an enabled provider with a valid address and a key),
 asks again, and refuses before writing. A route that arrives any other way is asked once
 before the engine's first launch, and `station config set --offline` refuses to set one. Station never edits the user's global CLI configuration. A managed policy that
-locks the engine's environment (#4520) makes the route and those overrides inert.
+locks the engine's environment (#4520) makes the route and custom launch settings inert.
 
-Choose the route to save it and discover its models. Choose a **Default model** in
+Confirm the route change to save it and discover its models. This applies to
+every chat on that engine and clears saved environment variables, the config
+folder setting and the default model. Returning to the engine's own sign-in
+also asks for confirmation. **Cancel** keeps the existing route and settings.
+Choose a **Default model** in
 **Models** and use **Check connection**. The check sends one short, potentially billable message. It can retry an old
 authentication failure, but cannot bypass missing binaries or other prerequisites. A failed
 or timed-out check leaves failure evidence; only a proven successful turn restores runtime
@@ -523,12 +532,10 @@ The registered connection *types* stay few and primitive (`bedrock`, `ollama`,
 Onboarding breadth comes from a **preset layer**: named entries that resolve to a primitive
 type with prefilled config.
 
-- Shipped slice: OpenAI, OpenRouter, Groq, Fireworks AI, Meta (Muse Spark),
-  xAI (Grok), Mistral, DeepSeek, Together AI, Cerebras, Vercel AI Gateway,
-  Azure AI Foundry (the v1 `/openai/v1` surface is OpenAI-compatible with
-  Bearer-header keys, so it presets; the base URL stays per-resource and is
-  left for the user to paste), LM Studio, and LiteLLM presets over
-  `openai-compat` in the add-connection flow. Add provider is its own page at
+- **Add provider** includes OpenAI, OpenRouter, Groq, Fireworks AI, Meta,
+  xAI, Mistral, DeepSeek, Together AI, Cerebras, Vercel AI Gateway and Z.AI
+  presets over `openai-compat`. Searching for CLIProxyAPI, LiteLLM or LM Studio
+  finds **Hub or proxy**, where the operator supplies the address. The page is at
   `/customize/providers/new` (`provider-catalogue.ts` ways → key step → check →
   verified step), not a pane beside the list: pick a service's way in, add its
   key, address or region, and the key is checked before anything is saved
@@ -836,7 +843,7 @@ gates, live receipts (partially reachable for Claude Code via hooks; out of scop
 | Command-backed engine detection (suggestion data only) | Shipped upstream |
 | Hub: configured command-backed providers first; catalog behind Add | Shipped in #44 |
 | One Add → Checking → honest readiness result; Advanced command details | Shipping in #44 |
-| Provider presets (OpenAI, OpenRouter, Groq, Fireworks AI, Meta, xAI, Mistral, DeepSeek, Together AI, Cerebras, Vercel AI Gateway, Azure AI Foundry, LM Studio, LiteLLM) + add modal | Shipped |
+| Add provider page with named presets and custom endpoints | Shipped |
 | Unified Providers overview, finite readiness, exact-ID deduplication | Shipped in archive#1349 |
 | Detection cards (Ollama, Bedrock chain, local provider CLIs) | Shipped in archive#1349 |
 | Bedrock auth modes (profile picker, API key) | Shipped in archive#1350 |

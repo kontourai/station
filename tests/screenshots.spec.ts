@@ -110,6 +110,7 @@ import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
+import { hubSetupScreens } from './helpers/hub-setup-gallery';
 import {
   emulateKeyboard,
   installKeyboardEmulation,
@@ -10577,6 +10578,7 @@ const SCREENS: Screen[] = [
   ...projectRepositorySourceScreens(),
   ...projectOverviewScreens(),
   ...privacyScreens(),
+  ...hubSetupScreens(),
   ...[DESKTOP, MOBILE].map((viewport): Screen => {
     const slug = 'gallery-project-retry-board';
     const layout = {
