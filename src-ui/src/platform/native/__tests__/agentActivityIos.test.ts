@@ -19,6 +19,7 @@ const PAYLOAD_KEY = 'p'.repeat(43);
 // A push-to-start token as the Swift plugin writes it: lowercase hex.
 const TOKEN_1 = 'ab'.repeat(32);
 const TOKEN_2 = 'cd'.repeat(40);
+const ALERT_TOKEN = 'e5'.repeat(32);
 
 type Call = { command: string; args?: Record<string, unknown> };
 
@@ -51,6 +52,7 @@ function iosHarness(
   options: {
     status?: Record<string, unknown>;
     pushToken?: Record<string, unknown>;
+    alertToken?: Record<string, unknown> | Error;
     response?: Partial<NativePushRegistrationResponse>;
   } = {},
 ) {
@@ -60,6 +62,11 @@ function iosHarness(
   let pushToken: Record<string, unknown> = options.pushToken ?? {
     state: 'available',
     token: TOKEN_1,
+    apnsEnvironment: 'sandbox',
+  };
+  let alertToken: Record<string, unknown> | Error = options.alertToken ?? {
+    state: 'available',
+    token: ALERT_TOKEN,
     apnsEnvironment: 'sandbox',
   };
   const adapter = new TauriNativePlatformAdapter({
@@ -77,6 +84,9 @@ function iosHarness(
           return iosStatus(status) as T;
         case 'push_token':
           return pushToken as T;
+        case 'alert_token':
+          if (alertToken instanceof Error) throw alertToken;
+          return alertToken as T;
         case 'configure':
         case 'clear':
           return null as T;
@@ -133,6 +143,9 @@ function iosHarness(
     setPushToken: (next: Record<string, unknown>) => {
       pushToken = next;
     },
+    setAlertToken: (next: Record<string, unknown> | Error) => {
+      alertToken = next;
+    },
     advance: (ms: number) => {
       now += ms;
     },
@@ -149,11 +162,17 @@ describe('agent activity controller on iOS', () => {
     await h.ready();
   });
 
-  it('enables with status → push_token → register as ios → configure with exactly what the Station returned', async () => {
+  it('enables with status → push_token → alert_token → register as ios → configure with exactly what the Station returned', async () => {
     const outcome = await h.controller.enable(target);
 
-    // No notification permission prompt: a Live Activity does not need one.
-    expect(h.events).toEqual(['status', 'push_token', 'register', 'configure']);
+    // `alert_token` asks for the permission itself; the web layer never does.
+    expect(h.events).toEqual([
+      'status',
+      'push_token',
+      'alert_token',
+      'register',
+      'configure',
+    ]);
     expect(h.registered).toEqual([
       {
         request: {
@@ -161,6 +180,7 @@ describe('agent activity controller on iOS', () => {
           packageName: 'io.kontourai.station.nightly',
           platform: 'ios',
           apnsEnvironment: 'sandbox',
+          alertToken: ALERT_TOKEN,
         },
         apiBase: API_BASE,
       },
@@ -182,6 +202,7 @@ describe('agent activity controller on iOS', () => {
       stationId: STATION,
       stationKey: STATION_KEY,
       token: TOKEN_1,
+      alertToken: ALERT_TOKEN,
       packageName: 'io.kontourai.station.nightly',
       registeredAt: 1_000_000,
       platform: 'ios',
@@ -241,27 +262,90 @@ describe('agent activity controller on iOS', () => {
     expect(h.events).toEqual(['status']);
   });
 
-  it('registers nothing below iOS 18', async () => {
+  it.each([
+    ['Live Activities are off', { liveActivitiesEnabled: false }],
+    ['the phone is below iOS 18', { liveActivitiesSupported: false }],
+  ])('registers for alerts alone while %s', async (_label, status) => {
+    h = iosHarness({ status });
+    await h.ready();
+
+    const outcome = await h.controller.enable(target);
+    expect(outcome.status).toBe('enabled');
+    // No card's token is asked for, and none is made up.
+    expect(h.events).toEqual([
+      'status',
+      'alert_token',
+      'register',
+      'configure',
+    ]);
+    expect(h.registered[0]?.request).toEqual({
+      packageName: 'io.kontourai.station.nightly',
+      platform: 'ios',
+      apnsEnvironment: 'sandbox',
+      alertToken: ALERT_TOKEN,
+    });
+    expect(h.controller.registration(STATION)).toMatchObject({
+      alertToken: ALERT_TOKEN,
+    });
+    expect(h.controller.registration(STATION)).not.toHaveProperty('token');
+  });
+
+  it.each([
+    ['are not allowed', { state: 'denied' }],
+    ['cannot be set up', new Error('APNs device token unavailable')],
+  ])('keeps the card when alerts %s', async (_label, alertToken) => {
+    h = iosHarness({ alertToken });
+    await h.ready();
+
+    await expect(h.controller.enable(target)).resolves.toMatchObject({
+      status: 'enabled',
+    });
+    expect(h.registered[0]?.request).toMatchObject({ token: TOKEN_1 });
+    expect(h.registered[0]?.request).not.toHaveProperty('alertToken');
+  });
+
+  it('registers nothing when neither the card nor alerts are allowed', async () => {
     h = iosHarness({
-      status: { liveActivitiesSupported: false },
-      pushToken: { state: 'unsupported' },
+      status: { liveActivitiesEnabled: false },
+      alertToken: { state: 'denied' },
     });
     await h.ready();
 
     await expect(h.controller.enable(target)).resolves.toEqual({
-      status: 'unsupported',
+      status: 'notifications-disabled',
     });
     expect(h.registered).toEqual([]);
   });
 
-  it('registers nothing while Live Activities are off for Station, without a notification prompt', async () => {
-    h = iosHarness({ status: { liveActivitiesEnabled: false } });
-    await h.ready();
+  it('a refresh follows what the phone allows now, and never asks a person who was not asked', async () => {
+    await h.controller.enable(target);
+    h.setStatus({ liveActivitiesEnabled: false });
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).not.toHaveProperty('token');
+    h.setStatus({});
+    h.setAlertToken({ state: 'denied' });
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).toMatchObject({ token: TOKEN_1 });
+    expect(h.registered.at(-1)?.request).not.toHaveProperty('alertToken');
+    // From now on this record has no alerts: only a press may ask again.
+    h.events.length = 0;
+    await expect(h.controller.refresh(target)).resolves.toBe('current');
+    expect(h.events).toEqual(['status', 'push_token']);
+    // Both off: there is nothing to register, and nothing is lost.
+    h.setStatus({ liveActivitiesEnabled: false });
+    await expect(h.controller.refresh(target)).resolves.toBe('current');
+    expect(h.controller.registration(STATION)).not.toBeNull();
+  });
 
-    await expect(h.controller.enable(target)).resolves.toEqual({
-      status: 'live-activities-disabled',
+  it('a refresh that cannot read the alert token keeps the one Station has', async () => {
+    await h.controller.enable(target);
+    h.setAlertToken(new Error('APNs device token unavailable'));
+    await expect(h.controller.refresh(target)).resolves.toBe('current');
+    h.advance(AGENT_ACTIVITY_REFRESH_AFTER_MS);
+    await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
+    expect(h.registered.at(-1)?.request).toMatchObject({
+      alertToken: ALERT_TOKEN,
     });
-    expect(h.events).toEqual(['status']);
   });
 
   it('disables by unregistering and clearing that registration', async () => {
@@ -288,7 +372,7 @@ describe('agent activity controller on iOS', () => {
     h.advance(60_000);
 
     await expect(h.controller.refresh(target)).resolves.toBe('current');
-    expect(h.events).toEqual(['push_token']);
+    expect(h.events).toEqual(['status', 'push_token', 'alert_token']);
   });
 
   it('refresh re-registers as ios when the push-to-start token rotated', async () => {
@@ -301,12 +385,19 @@ describe('agent activity controller on iOS', () => {
     });
 
     await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
-    expect(h.events).toEqual(['push_token', 'register', 'configure']);
+    expect(h.events).toEqual([
+      'status',
+      'push_token',
+      'alert_token',
+      'register',
+      'configure',
+    ]);
     expect(h.registered.at(-1)?.request).toEqual({
       token: TOKEN_2,
       packageName: 'io.kontourai.station.nightly',
       platform: 'ios',
       apnsEnvironment: 'sandbox',
+      alertToken: ALERT_TOKEN,
     });
     expect(h.controller.registration(STATION)?.token).toBe(TOKEN_2);
   });
@@ -335,7 +426,13 @@ describe('agent activity controller on iOS', () => {
     h.advance(AGENT_ACTIVITY_REFRESH_AFTER_MS);
 
     await expect(h.controller.refresh(target)).resolves.toBe('refreshed');
-    expect(h.events).toEqual(['push_token', 'register', 'configure']);
+    expect(h.events).toEqual([
+      'status',
+      'push_token',
+      'alert_token',
+      'register',
+      'configure',
+    ]);
     expect(h.registered.at(-1)?.request.platform).toBe('ios');
   });
 

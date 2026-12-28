@@ -14,15 +14,16 @@ import { describeStationFailure } from '../../utils/stationFailure';
  * and every step's input is the previous step's output, never a guess:
  *
  * - enable: `status` (package name or bundle id) → `push_token` (FCM token,
- *   or the ActivityKit push-to-start token and its APNs environment) →
- *   `registerNativePush` → `configure` with exactly what the Station
+ *   or the ActivityKit push-to-start token and its APNs environment, while
+ *   Live Activities are on) → on iOS `alert_token` (asks for permission; the
+ *   app's own APNs token) → `registerNativePush` → `configure` with exactly what the Station
  *   returned (on iOS the plugin keeps it in the keychain group it shares
  *   with the widget extension).
  * - disable: `unregisterNativePush` → `clear` of that one registration.
  * - refresh (app start, return to foreground): tokens rotate while the app
  *   is closed (FCM with no `onNewToken` hook; push-to-start tokens are only
- *   read when the app asks), so a stored registration re-registers when the
- *   token (or, on iOS, its APNs environment) changed or the last
+ *   read when the app asks), so a stored registration re-registers when a
+ *   token (or, on iOS, the APNs environment) changed or the last
  *   registration is more than a day old. Otherwise it asks the Station
  *   (`nativePushRegistrationStatus`) and re-registers when the Station no
  *   longer holds this registration (it dropped it after the gateway said the
@@ -48,6 +49,7 @@ import type {
   NativeAgentActivityPhoneStatus,
   NativeApnsEnvironment,
   NativeCommandResult,
+  NativeIosAgentActivityStatus,
   NativePlatformAdapter,
 } from './types';
 
@@ -58,8 +60,6 @@ interface AgentActivityRegistrationFields {
   registrationId: string;
   stationId: string;
   stationKey: string;
-  /** The push token the Station last accepted for this registration. */
-  token: string;
   /** Epoch ms of the last successful registration with the Station. */
   registeredAt: number;
 }
@@ -68,19 +68,25 @@ interface AgentActivityRegistrationFields {
 export interface AgentActivityAndroidRegistrationRecord
   extends AgentActivityRegistrationFields {
   platform?: undefined;
+  /** The push token the Station last accepted for this registration. */
+  token: string;
   packageName: NativePushAndroidPackage;
 }
 
 export interface AgentActivityIosRegistrationRecord
   extends AgentActivityRegistrationFields {
   platform: 'ios';
+  /** For the lock-screen card; absent while Live Activities are off. */
+  token?: string;
+  /** For alerts; absent while Station's notifications are not allowed. */
+  alertToken?: string;
   /**
    * The bundle id registered. Not narrowed to NATIVE_PUSH_IOS_BUNDLES: a
    * record whose bundle the gateway no longer lists stays readable so it can
    * still be turned off; only registering it again is refused.
    */
   packageName: string;
-  /** The APNs environment the Station last accepted `token` for. */
+  /** The APNs environment the Station last accepted the tokens for. */
   apnsEnvironment: NativeApnsEnvironment;
 }
 
@@ -101,14 +107,12 @@ type AgentActivityIdentity =
       apnsEnvironment: NativeApnsEnvironment;
     };
 
-/** A stored record's identity, before it is checked for registering again. */
-type AgentActivityStoredIdentity =
-  | { platform: 'android'; packageName: NativePushAndroidPackage }
-  | {
-      platform: 'ios';
-      packageName: string;
-      apnsEnvironment: NativeApnsEnvironment;
-    };
+/** What an iPhone can be reached by now; at least one of the two. */
+interface IosTokens {
+  token?: string;
+  alertToken?: string;
+  apnsEnvironment: NativeApnsEnvironment;
+}
 
 export interface AgentActivityRegistrationStore {
   get(environmentId: string): AgentActivityRegistrationRecord | null;
@@ -126,6 +130,7 @@ export type AgentActivityAdapter = Pick<
   NativePlatformAdapter,
   | 'agentActivityStatus'
   | 'agentActivityPushToken'
+  | 'agentActivityAlertToken'
   | 'configureAgentActivity'
   | 'clearAgentActivity'
   | 'openLiveUpdateSettings'
@@ -159,9 +164,7 @@ export type AgentActivityEnableOutcome =
   /** This OS is below the feature floor (iOS 18); nothing was registered. */
   | { status: 'unsupported' }
   /** The OS will not show Station's notifications; nothing was registered. */
-  | { status: 'notifications-disabled' }
-  /** iOS: the person turned Live Activities off for Station; nothing was registered. */
-  | { status: 'live-activities-disabled' };
+  | { status: 'notifications-disabled' };
 
 export type AgentActivityRefreshOutcome =
   | 'off'
@@ -225,52 +228,50 @@ function deliverable<T extends string>(
   return match;
 }
 
-/**
- * The one place a registration request is built. A future iOS field (the
- * #2589 alert token) is one more property on the `ios` branch, read from
- * the same `push_token` answer as the token.
- */
+/** The one place a registration request is built. */
 function registrationRequest(
   identity: AgentActivityIdentity,
-  token: string,
+  tokens: { token?: string; alertToken?: string },
 ): NativePushRegistrationRequest {
-  return identity.platform === 'ios'
-    ? {
-        token,
-        packageName: identity.packageName,
-        platform: 'ios',
-        apnsEnvironment: identity.apnsEnvironment,
-      }
-    : { token, packageName: identity.packageName, platform: 'android' };
+  if (identity.platform === 'ios')
+    return {
+      ...(tokens.token ? { token: tokens.token } : {}),
+      packageName: identity.packageName,
+      platform: 'ios',
+      apnsEnvironment: identity.apnsEnvironment,
+      ...(tokens.alertToken ? { alertToken: tokens.alertToken } : {}),
+    };
+  return {
+    token: tokens.token ?? '',
+    packageName: identity.packageName,
+    platform: 'android',
+  };
 }
 
 /**
  * A record from exactly the known fields, in the order an Android record has
  * always been stored in; an iOS record adds its platform and environment.
  */
-function recordFor(
-  identity: AgentActivityStoredIdentity,
-  fields: AgentActivityRegistrationFields,
+function knownFields(
+  record: AgentActivityRegistrationRecord,
 ): AgentActivityRegistrationRecord {
-  const { registrationId, stationId, stationKey, token, registeredAt } = fields;
-  if (identity.platform !== 'ios')
+  const { registrationId, stationId, stationKey, registeredAt } = record;
+  const base = { registrationId, stationId, stationKey };
+  if (record.platform !== 'ios')
     return {
-      registrationId,
-      stationId,
-      stationKey,
-      token,
-      packageName: identity.packageName,
+      ...base,
+      token: record.token,
+      packageName: record.packageName,
       registeredAt,
     };
   return {
-    registrationId,
-    stationId,
-    stationKey,
-    token,
-    packageName: identity.packageName,
+    ...base,
+    ...(record.token ? { token: record.token } : {}),
+    ...(record.alertToken ? { alertToken: record.alertToken } : {}),
+    packageName: record.packageName,
     registeredAt,
     platform: 'ios',
-    apnsEnvironment: identity.apnsEnvironment,
+    apnsEnvironment: record.apnsEnvironment,
   };
 }
 
@@ -310,14 +311,25 @@ export function createAgentActivityController(
 
   async function registerAndConfigure(
     target: AgentActivityTarget,
-    token: string,
+    tokens: { token?: string; alertToken?: string },
     identity: AgentActivityIdentity,
     previous: AgentActivityRegistrationRecord | null,
   ): Promise<AgentActivityRegistrationRecord> {
-    const response = await deps.register(
-      registrationRequest(identity, token),
-      target.apiBase,
-    );
+    const response = await deps
+      .register(registrationRequest(identity, tokens), target.apiBase)
+      .catch((error: unknown) => {
+        // A Station from before this refuses a phone without a card token.
+        if (
+          identity.platform === 'ios' &&
+          !tokens.token &&
+          error instanceof Error &&
+          / 400$/.test(error.message)
+        )
+          throw new AgentActivityError(
+            'This Station can only alert an iPhone that shows the lock-screen card. Update the Station, or turn Live Activities on.',
+          );
+        throw error;
+      });
     let payloadKey: string;
     try {
       if (response.stationId !== target.environmentId) {
@@ -342,13 +354,21 @@ export function createAgentActivityController(
       if (!previous) await deps.unregister(target.apiBase).catch(() => {});
       throw error;
     }
-    const record = recordFor(identity, {
+    const fields = {
       registrationId: response.registrationId,
       stationId: response.stationId,
       stationKey: response.stationKey,
-      token,
       registeredAt: deps.now(),
-    });
+    };
+    const record = knownFields(
+      identity.platform === 'ios'
+        ? { ...fields, ...tokens, ...identity }
+        : {
+            ...fields,
+            token: tokens.token ?? '',
+            packageName: identity.packageName,
+          },
+    );
     deps.store.set(target.environmentId, record);
     // The Station keeps registrationId across token rotation; a new one means
     // it lost the old registration (the device was unpaired and paired
@@ -382,6 +402,46 @@ export function createAgentActivityController(
     );
   }
 
+  /**
+   * The card's token while Live Activities can show, and the alerts' token
+   * while notifications are allowed. Either alone is enough. `ask`: a press,
+   * the only thing that may bring the system's permission prompt.
+   */
+  async function iosTokens(
+    status: NativeIosAgentActivityStatus,
+    ask: boolean,
+    known?: string,
+  ): Promise<IosTokens | undefined> {
+    let apnsEnvironment: NativeApnsEnvironment | undefined;
+    let token: string | undefined;
+    if (status.liveActivitiesSupported && status.liveActivitiesEnabled) {
+      const card = unwrap(await deps.adapter.agentActivityPushToken());
+      if (card.state === 'available') {
+        token = card.token;
+        apnsEnvironment = tokenApnsEnvironment(card);
+      }
+    }
+    let alertToken: string | undefined;
+    if (ask || known !== undefined) {
+      const answer = await deps.adapter.agentActivityAlertToken();
+      if (answer.status === 'ok') {
+        if (answer.value.state === 'available') {
+          alertToken = answer.value.token;
+          apnsEnvironment ??= answer.value.apnsEnvironment;
+        }
+        // The card works without it, and then rings itself.
+      } else if (token === undefined) unwrap(answer);
+      else alertToken = known;
+    }
+    return apnsEnvironment && (token || alertToken)
+      ? {
+          ...(token ? { token } : {}),
+          ...(alertToken ? { alertToken } : {}),
+          apnsEnvironment,
+        }
+      : undefined;
+  }
+
   return {
     registration: (environmentId) => deps.store.get(environmentId),
 
@@ -395,26 +455,18 @@ export function createAgentActivityController(
         let status = unwrap(await deps.adapter.agentActivityStatus());
         if (!status.pushConfigured) return { status: 'unconfigured' };
         if (status.platform === 'ios') {
-          // A Live Activity needs no notification permission; the person's
-          // switch for it is the Live Activities one.
-          if (!status.liveActivitiesSupported) return { status: 'unsupported' };
-          if (!status.liveActivitiesEnabled) {
-            return { status: 'live-activities-disabled' };
-          }
           const packageName = deliverable(
             NATIVE_PUSH_IOS_BUNDLES,
             status.packageName,
           );
-          const token = unwrap(await deps.adapter.agentActivityPushToken());
-          if (token.state !== 'available') return { status: token.state };
+          const tokens = await iosTokens(status, true);
+          // Neither alerts nor the card: nothing could reach this phone.
+          if (!tokens) return { status: 'notifications-disabled' };
+          const { apnsEnvironment, ...reached } = tokens;
           const record = await registerAndConfigure(
             target,
-            token.token,
-            {
-              platform: 'ios',
-              packageName,
-              apnsEnvironment: tokenApnsEnvironment(token),
-            },
+            reached,
+            { platform: 'ios', packageName, apnsEnvironment },
             deps.store.get(target.environmentId),
           );
           return { status: 'enabled', record };
@@ -434,7 +486,7 @@ export function createAgentActivityController(
         if (token.state !== 'available') return { status: token.state };
         const record = await registerAndConfigure(
           target,
-          token.token,
+          { token: token.token },
           { platform: 'android', packageName },
           deps.store.get(target.environmentId),
         );
@@ -469,35 +521,56 @@ export function createAgentActivityController(
       serialize(async () => {
         const record = deps.store.get(target.environmentId);
         if (!record) return 'off';
-        const token = unwrap(await deps.adapter.agentActivityPushToken());
-        if (token.state !== 'available') return token.state;
-        const identity: AgentActivityIdentity =
-          record.platform === 'ios'
-            ? {
-                platform: 'ios',
-                // Refused, not dropped: the record stays so disable can
-                // still withdraw it from the Station and the phone.
-                packageName: deliverable(
-                  NATIVE_PUSH_IOS_BUNDLES,
-                  record.packageName,
-                ),
-                apnsEnvironment: tokenApnsEnvironment(token),
-              }
-            : { platform: 'android', packageName: record.packageName };
         const fresh =
           deps.now() - record.registeredAt < AGENT_ACTIVITY_REFRESH_AFTER_MS;
-        const unchanged =
-          token.token === record.token &&
-          (record.platform !== 'ios' ||
-            (identity.platform === 'ios' &&
-              identity.apnsEnvironment === record.apnsEnvironment));
+        if (record.platform === 'ios') {
+          const status = unwrap(await deps.adapter.agentActivityStatus());
+          if (status.platform !== 'ios') return 'unsupported';
+          if (!status.pushConfigured) return 'unconfigured';
+          const tokens = await iosTokens(status, false, record.alertToken);
+          // Both switched off on the phone: there is nothing to send, and the
+          // registration stands for when one of them is on again.
+          if (!tokens) return 'current';
+          const { apnsEnvironment, ...reached } = tokens;
+          if (
+            fresh &&
+            reached.token === record.token &&
+            reached.alertToken === record.alertToken &&
+            apnsEnvironment === record.apnsEnvironment &&
+            !(await stationLostRegistration(target, record))
+          )
+            return 'current';
+          await registerAndConfigure(
+            target,
+            reached,
+            {
+              platform: 'ios',
+              // Refused, not dropped: the record stays so disable can still
+              // withdraw it from the Station and the phone.
+              packageName: deliverable(
+                NATIVE_PUSH_IOS_BUNDLES,
+                record.packageName,
+              ),
+              apnsEnvironment,
+            },
+            record,
+          );
+          return 'refreshed';
+        }
+        const token = unwrap(await deps.adapter.agentActivityPushToken());
+        if (token.state !== 'available') return token.state;
         if (
-          unchanged &&
+          token.token === record.token &&
           fresh &&
           !(await stationLostRegistration(target, record))
         )
           return 'current';
-        await registerAndConfigure(target, token.token, identity, record);
+        await registerAndConfigure(
+          target,
+          { token: token.token },
+          { platform: 'android', packageName: record.packageName },
+          record,
+        );
         return 'refreshed';
       }),
   };
@@ -510,7 +583,6 @@ function isRecord(value: unknown): value is AgentActivityRegistrationRecord {
     typeof candidate.registrationId !== 'string' ||
     typeof candidate.stationId !== 'string' ||
     typeof candidate.stationKey !== 'string' ||
-    typeof candidate.token !== 'string' ||
     typeof candidate.packageName !== 'string' ||
     typeof candidate.registeredAt !== 'number'
   )
@@ -521,11 +593,15 @@ function isRecord(value: unknown): value is AgentActivityRegistrationRecord {
   if (candidate.platform === 'ios')
     return (
       candidate.packageName.length > 0 &&
+      [candidate.token, candidate.alertToken].every(
+        (token) => token === undefined || typeof token === 'string',
+      ) &&
       (candidate.apnsEnvironment === 'production' ||
         candidate.apnsEnvironment === 'sandbox')
     );
   return (
     candidate.platform === undefined &&
+    typeof candidate.token === 'string' &&
     (NATIVE_PUSH_ANDROID_PACKAGES as readonly string[]).includes(
       candidate.packageName,
     )
@@ -554,19 +630,7 @@ export function localAgentActivityRegistrationStore(
           )
           // Rebuild from known fields so anything else stored by an earlier
           // version (an old payloadKey) is dropped on the next write.
-          .map(([id, record]) => [
-            id,
-            recordFor(
-              record.platform === 'ios'
-                ? {
-                    platform: 'ios',
-                    packageName: record.packageName,
-                    apnsEnvironment: record.apnsEnvironment,
-                  }
-                : { platform: 'android', packageName: record.packageName },
-              record,
-            ),
-          ]),
+          .map(([id, record]) => [id, knownFields(record)]),
       );
     } catch {
       return {};

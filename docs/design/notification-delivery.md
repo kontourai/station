@@ -1037,8 +1037,8 @@ status).
 
 Issue #2589. A notification the delivery router decides to send to an
 iPhone goes out as a regular APNs alert push through the gateway, beside the
-Live Activity card. The Station side is built and dormant: nothing is sent
-until a phone registers an alert token, and the app half is inside the same
+Live Activity card. Switching "Agent activity on this phone" on asks for the
+permission and registers the phone's alert token; it is inside the same
 off-by-default plugin build as the Live Activity. The gateway route is not
 dormant: a gateway deployed with its APNs secrets set and the route's own
 `ALERT_PER_TOKEN_LIMITER` binding (declared in `wrangler.jsonc`) serves
@@ -1080,10 +1080,17 @@ the route answers 503. The gateway is deployed by hand
   - every registration and re-registration of an iPhone that should get
     alerts must restate `alertToken`; one that omits it turns alerts off for
     that phone (the stored token is dropped);
-  - alerts ride on a Live Activity registration: the route requires the
-    push-to-start `token` (iOS 18+), so there is no alerts-only
-    registration, and an iPhone below iOS 18 gets no alerts;
-  - call `alert_token` only from an explicit user action (see Token).
+  - the card and alerts are independent. A phone with Live Activities off, or
+    below iOS 18, registers with `alertToken` and without `token`: it gets
+    alerts and no card, and the publisher sends it no Live Activity. One whose
+    owner refused notifications registers with `token` alone, and its card
+    alerts itself. A registration with neither is refused. A file with a record
+    without `token` is unreadable to an older Station, the same trade as
+    `alertToken`; an older Station refuses such a registration with 400;
+  - call `alert_token` only from an explicit user action (see Token). A
+    refresh calls it only for a phone that already has alerts, where the
+    question was answered before, and follows what the phone allows by then.
+    When it cannot be read, the token Station has stays.
 - **Request.** `POST /v1/apns/alert`, `{ bundleId, environment, deviceToken,
   registrationId, kind, collapseId, sealed }`, signed like every gateway
   request. The gateway builds the whole APNs body: topic the bundle id, push
@@ -1189,10 +1196,13 @@ the route answers 503. The gateway is deployed by hand
   route has no freshness bound; it only navigates and reads. The hook and the take command are unit-tested on macOS
   and compile for the iOS simulator; cold- and warm-start taps on a device
   are not verified.
-- **Remaining alert-specific work.** Foreground alert presentation and
-  web-layer alert-token registration are separate from the implemented iOS
-  Live Activity registration. A push-to-start registration does not by
-  itself enable regular alert pushes.
+- **Tried again.** An attention or failed alert the gateway could not take is
+  sent again up to five times over some minutes, each time only while the
+  record is still unread and unanswered. All tries carry one
+  `apns-collapse-id`, so the phone shows one notification.
+- **Remaining alert-specific work.** Foreground alert presentation. On a real
+  iPhone nothing of this section has been verified: neither the token, nor the
+  opened text, nor a tap, nor that Apple accepts the gateway's key.
 - **Enablement checklist** (in addition to the Live Activity slice D steps):
   1. Push on the App ID (alerts need no broadcast capability or extension),
      and the `ALERT_PER_TOKEN_LIMITER` binding deployed with the gateway.

@@ -100,7 +100,12 @@ function open(sealed: string, payloadKey: string, aad: string): unknown {
 }
 
 async function harness(
-  options: { alertToken?: string | null; appleReply?: () => Response } = {},
+  options: {
+    alertToken?: string | null;
+    appleReply?: (nth: number) => Response;
+    /** What Station holds of the record when an alert is tried again. */
+    current?: () => Notification | undefined;
+  } = {},
 ) {
   const homeDir = tempDir('station-apns-alert-');
   mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
@@ -160,7 +165,10 @@ async function harness(
           ? new TextDecoder().decode(init.body)
           : String(init?.body ?? ''),
     });
-    return options.appleReply?.() ?? new Response(null, { status: 200 });
+    return (
+      options.appleReply?.(appleCalls.length) ??
+      new Response(null, { status: 200 })
+    );
   }) as typeof fetch;
   const apnsKey = await fakeApnsKey();
   const gatewayConfig: GatewayConfig = {
@@ -195,6 +203,7 @@ async function harness(
     });
     return response;
   });
+  const slept: number[] = [];
   const webPushSend = vi.fn().mockResolvedValue('sent');
   const eventBus = new EventBus();
   const warn = vi.fn();
@@ -206,8 +215,11 @@ async function harness(
     devicePairing: pairing,
     webPushService: { send: webPushSend },
     canUserReadSession: () => true,
-    getNotification: async () => undefined,
+    getNotification: async () => options.current?.(),
     apnsAlert: {
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
       devicePairing: pairing,
       signingKey: keys,
       gateway: GATEWAY,
@@ -232,6 +244,7 @@ async function harness(
     eventBus,
     wiring,
     appleCalls,
+    slept,
     exchanges,
     stationFetch,
     webPushSend,
@@ -580,6 +593,35 @@ describe('ApnsAlertChannel through the delivery router and the real gateway', ()
       '10',
       '5',
     ]);
+  });
+
+  test('an urgent alert the gateway could not take is tried again until it was taken', async () => {
+    const h = await harness({
+      appleReply: (nth) => new Response(null, { status: nth < 3 ? 503 : 200 }),
+      current: () => approval(),
+    });
+    await h.emit(approval(), 3);
+    await settle();
+    expect(h.appleCalls).toHaveLength(3);
+    expect(h.slept).toEqual([5_000, 15_000]);
+    // One notification to the phone, however often it was sent.
+    expect(
+      new Set(h.appleCalls.map((call) => call.headers['apns-collapse-id']))
+        .size,
+    ).toBe(1);
+  });
+
+  test.each([
+    ['was answered meanwhile', { status: 'actioned' as const }],
+    ['is gone', undefined],
+  ])('it is not tried again when the request %s', async (_label, change) => {
+    const h = await harness({
+      appleReply: () => new Response(null, { status: 503 }),
+      current: () => change && approval(change),
+    });
+    await h.emit(approval(), 1);
+    await settle();
+    expect(h.appleCalls).toHaveLength(1);
   });
 
   test('a dead alert token (410 unregistered) is dropped; the registration and its ids stay', async () => {
