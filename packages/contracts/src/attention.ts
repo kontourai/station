@@ -148,6 +148,12 @@ export interface AttentionItemBase {
    */
   snoozedUntil?: string;
   /**
+   * `false`: the reader sees what stands open and can do nothing about it, so
+   * it waits for somebody else. The Station decides it for each reader. Absent
+   * when they can, or when the Station is older and doesn't say.
+   */
+  viewerCanAct?: false;
+  /**
    * The agent asks a question that is answered with a form, however the
    * request arrived. `title` is then the question itself.
    */
@@ -1052,15 +1058,20 @@ export function isAttentionRequest(
  * Project's badge and the app icon's. It counts requests and also what failed
  * or stopped, and a chat only once (`needsYouKey`).
  *
+ * Something counts only for whoever can do what it asks for: answer, allow,
+ * continue or repair it (`viewerCanAct`).
+ *
  * An entry leaves once it is answered, opened, continued, marked done or
  * snoozed. Two kinds never count: a standing notice, which nobody can finish
  * from here, and a failure from before this Station counted them (`earlier`).
  */
 export function isNeedsYouAttentionItem(
-  item: AttentionPendingFields & Pick<AttentionItem, 'kind' | 'earlier'>,
+  item: AttentionPendingFields &
+    Pick<AttentionItem, 'kind' | 'earlier' | 'viewerCanAct'>,
 ): boolean {
   return (
     isPendingAttentionItem(item) &&
+    item.viewerCanAct !== false &&
     !item.earlier &&
     !isStandingAttentionKind(item.kind)
   );

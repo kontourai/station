@@ -39,6 +39,8 @@ export default function InboxRowApproval({
   );
   const approval = approvals?.length === 1 ? approvals[0] : undefined;
   if (approval?.kind !== 'approval' || !approval.requestReference) return null;
+  // It waits for somebody else: the row says so, and offers nothing to press.
+  if (approval.viewerCanAct === false) return null;
   return (
     // #5869: the row's decision carries the held chat's marker.
     <ExactRequestInline
