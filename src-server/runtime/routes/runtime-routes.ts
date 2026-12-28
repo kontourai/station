@@ -436,6 +436,7 @@ import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
 import {
   createRequestChangeAuthor,
+  forgetDeletedDevices,
   pairedDeviceOf,
 } from './request-change-author.js';
 import { bindWorkFollowUp } from './runtime-work-follow-up.js';
@@ -4814,7 +4815,8 @@ export function configureRuntimeRoutes(
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
   // The person's paired device, as Station verified it. Kept with a Task's
-  // history and answered nowhere.
+  // history and named in no answer. Changes to a Plan from two devices stay two
+  // lines there, which tells that the device changed, not which one it was.
   const deviceCameFrom = (request: Request): string | undefined =>
     // At the computer Station runs on, there is no other device.
     isOperatorAtHostNotAgent(request)
@@ -4823,15 +4825,14 @@ export function configureRuntimeRoutes(
           getRuntimeAuthenticatedRequestPrincipal(request),
           context.environmentSecurityService.devicePairing.listDevices(),
         );
-  /** Once the record of a device is deleted, nothing names it any more. */
-  const forgetMissingDevices = () => {
+  const forgetDevices = (deleted?: string) => {
     try {
-      context.orchestrationEventStore
-        ?.recordedChangesStore()
-        .keepDevices(
-          context.environmentSecurityService.devicePairing
-            .listDevices()
-            .map(({ id }) => id),
+      const record = context.orchestrationEventStore?.recordedChangesStore();
+      if (record)
+        forgetDeletedDevices(
+          record,
+          context.environmentSecurityService.devicePairing,
+          deleted,
         );
     } catch (error) {
       // The next start does it.
@@ -5154,7 +5155,7 @@ export function configureRuntimeRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
     {
-      deviceRecordRemoved: forgetMissingDevices,
+      deviceRecordRemoved: forgetDevices,
       grantStillActive: (grant) => grantStillActive?.(grant) ?? true,
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
@@ -18981,7 +18982,7 @@ export function configureRuntimeRoutes(
       idle: async () => {},
     });
   }
-  forgetMissingDevices();
+  forgetDevices();
   // A deletion that Station didn't finish before it stopped.
   void projectDeletion.cleanup.finishAll().catch((error: unknown) =>
     context.logger.warn('Finishing earlier Project deletions failed', {
@@ -21963,7 +21964,7 @@ export function configureDevicePairingHostRoutes(
   pairing: DevicePairingService,
   options: {
     /** After the record of a device was deleted. */
-    deviceRecordRemoved?: () => void;
+    deviceRecordRemoved?: (deviceId: string) => void;
     /**
      * The operator CLI command on this Station's host (`npx
      * @kontourai/station-cli@nightly` on a nightly), named in every remedy
@@ -22478,7 +22479,7 @@ export function configureDevicePairingHostRoutes(
     if (input.op === 'remove-record') {
       const device = pairing.removeRevokedDevice(input.deviceId, actor);
       auditDeviceAccess(request, approval, 'remove', device);
-      options.deviceRecordRemoved?.();
+      options.deviceRecordRemoved?.(device.id);
       return { ...device };
     }
     if (input.op === 'owner') {

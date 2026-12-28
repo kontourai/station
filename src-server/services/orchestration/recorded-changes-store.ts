@@ -190,10 +190,11 @@ export interface RecordedChangesStore {
       | { task: ChangedTask }
       | { project: string },
   ): void;
+  /** Takes away which changes came from this device: its record was deleted. */
+  forgetDevice(id: string): void;
   /**
-   * Takes away which device a change came from, for every device that is not
-   * among `known`: its record was deleted. Harmless to repeat, so a start of
-   * Station finishes what was cut off.
+   * The same for every device that is not among `known`. Harmless to repeat, so
+   * a start of Station finishes what was cut off.
    */
   keepDevices(known: readonly string[]): void;
 }
@@ -297,6 +298,20 @@ export function createSqliteRecordedChangesStore(
     // hold that up; then the next checkpoint does it.
     db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').all();
     return result;
+  };
+
+  /** Usually there is nothing, and then no file has to be emptied. */
+  const forgetDevices = (which: string, value: string) => {
+    if (
+      db
+        .prepare(`SELECT 1 FROM recorded_change_devices WHERE ${which} LIMIT 1`)
+        .get(value)
+    )
+      forGood(() => {
+        db.prepare(`DELETE FROM recorded_change_devices WHERE ${which}`).run(
+          value,
+        );
+      });
   };
 
   /** Without an `id` no names are saved: the change has its own already. */
@@ -809,23 +824,12 @@ export function createSqliteRecordedChangesStore(
           ).run(instant(), known.number);
       });
     },
-    keepDevices(known) {
-      const gone = `device_id NOT IN (SELECT value FROM json_each(?))`;
-      const ids = JSON.stringify(known);
-      // Usually there is nothing, and then no file has to be emptied.
-      if (
-        db
-          .prepare(
-            `SELECT 1 FROM recorded_change_devices WHERE ${gone} LIMIT 1`,
-          )
-          .get(ids)
-      )
-        forGood(() => {
-          db.prepare(`DELETE FROM recorded_change_devices WHERE ${gone}`).run(
-            ids,
-          );
-        });
-    },
+    forgetDevice: (id) => forgetDevices('device_id = ?', id),
+    keepDevices: (known) =>
+      forgetDevices(
+        'device_id NOT IN (SELECT value FROM json_each(?))',
+        JSON.stringify(known),
+      ),
     planKeptForReview: (task) =>
       db
         .prepare(

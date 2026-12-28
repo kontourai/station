@@ -2,6 +2,7 @@ import type { PairedDevice } from '@kontourai/station-contracts/environment-secu
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { agentAttributableRequest } from '../../security/person-authorship.js';
 import type { RuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
 import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
 
@@ -23,6 +24,28 @@ export function pairedDeviceOf(
   return device?.kind === 'device' && !device.credentialKind
     ? device.id
     : undefined;
+}
+
+/**
+ * Once the record of a device is deleted, no change names that device any more.
+ * Without `deleted` this is a start of Station, finishing what was cut off.
+ */
+export function forgetDeletedDevices(
+  record: Pick<RecordedChangesStore, 'forgetDevice' | 'keepDevices'>,
+  pairing: {
+    listDevices(): readonly Pick<PairedDevice, 'id'>[];
+    earlierDevicesKnown(): boolean;
+  },
+  deleted?: string,
+): void {
+  if (deleted !== undefined) {
+    record.forgetDevice(deleted);
+    return;
+  }
+  const known = pairing.listDevices().map(({ id }) => id);
+  // A list that was lost can come back from a backup, and its devices with it.
+  if (known.length === 0 && !pairing.earlierDevicesKnown()) return;
+  record.keepDevices(known);
 }
 
 /**
