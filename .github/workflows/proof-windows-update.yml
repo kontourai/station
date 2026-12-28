@@ -116,7 +116,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'staging failed' }
           New-Item -ItemType Directory -Force dist-ui | Out-Null
           if (-not (Test-Path dist-ui/index.html)) { Set-Content dist-ui/index.html '<!doctype html><title>stub</title>' }
-          $tests = 'cancelled_silent_sse_body_releases_stream_slot', 'native_http_silent_reused_connection_fails_on_epoch_change_without_replay', 'native_browser_preview_discovery_observes_only_bounded_loopback_tcp'
+          $tests = 'cancelled_streams_to_a_silent_station_leave_room_for_the_next', 'cancelled_silent_sse_body_releases_stream_slot', 'native_http_silent_reused_connection_fails_on_epoch_change_without_replay', 'native_browser_preview_discovery_observes_only_bounded_loopback_tcp'
           $file = 'src-desktop/src/native_http_transport.rs'; $with = Get-Content $file -Raw
           $without = $with.Replace('#[cfg(windows)]' + "`n    {`n        use std::os::windows::io::AsRawSocket;", '#[cfg(any())]' + "`n    {`n        use std::os::windows::io::AsRawSocket;")
           if ($without -eq $with) { throw 'the repair was not found' }
