@@ -29,7 +29,6 @@ import {
 import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import { listProviders } from '../../providers/registries/registry.js';
 import type { RuntimeContext } from '../../runtime/types.js';
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   managedCapabilityRefusalBody,
   managedRegistryLimits,
@@ -38,6 +37,7 @@ import {
   assertEngineAllowedByManagedPolicy,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { listValidatedACPRegistryEntries } from '../../services/acp/acp-engine-descriptors.js';
 import { ACPProviderRouteValidationError } from '../../services/acp/acp-process.js';
@@ -930,7 +930,7 @@ export function createACPRoutes(
       authority?.kind === 'caller' &&
       authority.caller.principal?.elevationEligible === true &&
       authority.caller.principal.id === LOCAL_OPERATOR_PRINCIPAL_ID;
-    if (!ownerAgent && !isOperatorInPersonNotAgent(c.req.raw))
+    if (!ownerAgent && !isOperatorActingInPerson(c.req.raw))
       return c.json(
         {
           success: false,
@@ -964,7 +964,7 @@ export function createACPRoutes(
     const status = ctx.acpBridge.getStatus();
     const builtIns = builtInAcpEntries();
     const operator =
-      isOperatorInPersonNotAgent(c.req.raw) &&
+      isOperatorActingInPerson(c.req.raw) &&
       stationControlRequestAuthority(c.req.raw)?.kind !== 'caller';
     const connections = allConnections.map((cfg) => {
       const failure = ctx.acpBridge.lastChatStartFailure?.(cfg.id);

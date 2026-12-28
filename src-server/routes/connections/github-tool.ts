@@ -2,10 +2,8 @@ import type { GitHubToolView } from '@kontourai/station-contracts/github-tool';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { findCliBinaryAsync } from '../../providers/auth/cli-auth.js';
-import {
-  isOperatorInPersonNotAgent,
-  mayRunCommandsOnHost,
-} from '../../security/coding-authority.js';
+import { mayRunCommandsOnHost } from '../../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { Installations } from '../../services/engines/installations.js';
@@ -37,7 +35,7 @@ export function createGitHubToolRoutes({
   const allowed = (c: Context) =>
     current(c.req.raw) &&
     stationControlRequestAuthority(c.req.raw)?.kind !== 'caller' &&
-    isOperatorInPersonNotAgent(c.req.raw) &&
+    isOperatorActingInPerson(c.req.raw) &&
     mayRunCommandsOnHost(c.req.raw, grantedPairingScope(c));
   const refused = (c: Context) =>
     c.json(
