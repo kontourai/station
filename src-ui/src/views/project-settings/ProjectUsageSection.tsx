@@ -8,6 +8,7 @@ import {
   formatMeasuredTokens,
   UNREPORTED_MEASUREMENT_TEXT,
 } from '@kontourai/station-shared/usage-measurement';
+import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import {
   describeReadFailureDetail,
@@ -25,6 +26,7 @@ import {
   MODEL_NOT_REPORTED,
   modelIdLabels,
 } from '../../utils/modelCapabilities';
+import { settingsDeepLinkUrl } from '../settings/settings-deep-link';
 
 const DAYS = 30;
 
@@ -93,7 +95,7 @@ function useProjectUsage(slug: string, groupBy: 'task' | 'model') {
   );
 }
 
-function UsageNote({ children }: { children: string }) {
+function UsageNote({ children }: { children: React.ReactNode }) {
   return <p className="project-settings__usage-note">{children}</p>;
 }
 
@@ -117,7 +119,16 @@ function UsageNotes({
       )}
       {!showEstimates && estimated.length > 0 && (
         <UsageNote>
-          Estimated costs are hidden. Change this in Settings › Chat and voice.
+          Estimated costs are hidden. Change this in{' '}
+          <InlineLink
+            to={settingsDeepLinkUrl({
+              view: 'chat',
+              highlight: 'under-each-answer',
+            })}
+          >
+            Settings › Chat › Under each answer
+          </InlineLink>
+          .
         </UsageNote>
       )}
       {showEstimates &&
