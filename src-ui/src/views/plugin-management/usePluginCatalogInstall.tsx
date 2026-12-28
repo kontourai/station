@@ -6,7 +6,14 @@ import {
   usePluginsQuery,
   useReloadPluginsMutation,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useState } from 'react';
+import { randomCorrelationId } from '@kontourai/station-shared/random-id';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import type { RegistryItem } from '../../components/registry/RegistryCatalog';
@@ -20,7 +27,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useToast } from '../../contexts/ToastContext';
 import { usePermissions } from '../../core/PermissionManager';
 import { pluginRegistry } from '../../core/PluginRegistry';
-import { useSettledWrite } from '../../hooks/useSettledWrite';
+import { useSettledWrite, type WriteState } from '../../hooks/useSettledWrite';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
@@ -48,6 +55,73 @@ export type PluginCatalogActionCallbacks = (
   isInstalled: boolean,
   reportSuccess?: () => void,
 ) => { onError: (error: Error) => void; onSuccess: () => void };
+
+/** One person's decision about one app. Several can be under way. */
+interface PluginRun {
+  key: string;
+  id: string;
+  removing: boolean;
+  input: {
+    variables: Parameters<
+      ReturnType<typeof usePluginRegistryInstallMutation>['mutate']
+    >[0];
+    name?: string;
+    present?: boolean;
+    onSuccess: (result: unknown) => unknown;
+  };
+  state: WriteState;
+}
+
+/** Carries out one run and finds out how it ended, beside all others. */
+function PluginRunner({
+  run,
+  onState,
+}: {
+  run: PluginRun;
+  onState: (run: PluginRun, state: WriteState) => void;
+}) {
+  const scope = useHostRequestAuthorityScope();
+  const pluginMutation = usePluginRegistryInstallMutation();
+  const pluginsQuery = usePluginsQuery();
+  // A catalog id need not be the installed name. Only a change from a
+  // known starting state can settle this operation, never presence alone.
+  const write = useSettledWrite<PluginRun['input'], unknown>({
+    write: ({ variables }) => pluginMutation.mutateAsync(variables),
+    isCurrent: scope?.isCurrent,
+    readBack: async ({ name, present, variables }) => {
+      const wanted = variables.action === 'install';
+      if (!name || present === undefined || present === wanted)
+        return 'untellable';
+      const answer = await pluginsQuery.refetch();
+      if (answer.isError || !answer.data) return 'unknown';
+      const row = answer.data.find((row) => row.name === name);
+      if (row && 'status' in row && row.status === 'rejected')
+        return 'untellable';
+      return Boolean(row) === wanted ? 'applied' : 'absent';
+    },
+    what: ({ name }) => name ?? 'The app',
+    verb: 'changed',
+    onSaved: (result, input) => {
+      if (scope?.isCurrent()) void input.onSuccess(result);
+    },
+  });
+  const { run: send, state } = write;
+  const first = useRef(run);
+  useEffect(() => {
+    let gone = false;
+    // After the commit, so that a mount tried twice sends it once.
+    queueMicrotask(() => {
+      if (!gone) void send(first.current.input);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [send]);
+  useEffect(() => {
+    if (state.kind !== 'idle') onState(first.current, state);
+  }, [onState, state]);
+  return null;
+}
 
 /**
  * The one way a catalog entry that resolves as a plugin is installed, shared
@@ -84,44 +158,31 @@ export function usePluginCatalogInstall({
   const previewMutation = usePluginRegistryPreviewMutation();
   const reloadPluginsMutation = useReloadPluginsMutation();
   const { requestConsent, requestInstallConsent } = usePermissions();
-  const pluginMutation = usePluginRegistryInstallMutation();
   const placeInstalledApp = usePlaceInstalledApp();
-  const [operation, setOperation] = useState<{
-    id: string;
-    removing: boolean;
-  }>();
+  const [runs, setRuns] = useState<PluginRun[]>([]);
+  const settle = useCallback(
+    (ended: PluginRun, state: WriteState) =>
+      setRuns((all) =>
+        all.map((run) => (run.key === ended.key ? { ...run, state } : run)),
+      ),
+    [],
+  );
+  /** A new decision about an app replaces what its last one left behind. */
+  const begin = (id: string, removing: boolean, input: PluginRun['input']) =>
+    setRuns((all) => [
+      ...all.filter((run) => run.id !== id),
+      {
+        key: randomCorrelationId(),
+        id,
+        removing,
+        input,
+        state: { kind: 'saving' },
+      },
+    ]);
+  const isRunning = (id?: string | null) =>
+    runs.some((run) => run.id === id && run.state.kind === 'saving');
   const pluginsQuery = usePluginsQuery();
   const { data: installedPluginRows } = pluginsQuery;
-  // A catalog id need not be the installed name. Only a change from a
-  // known starting state can settle this operation, never presence alone.
-  const install = useSettledWrite<
-    {
-      variables: Parameters<typeof pluginMutation.mutate>[0];
-      name?: string;
-      present?: boolean;
-      onSuccess: (result: unknown) => unknown;
-    },
-    unknown
-  >({
-    write: ({ variables }) => pluginMutation.mutateAsync(variables),
-    isCurrent: scope?.isCurrent,
-    readBack: async ({ name, present, variables }) => {
-      const wanted = variables.action === 'install';
-      if (!name || present === undefined || present === wanted)
-        return 'untellable';
-      const answer = await pluginsQuery.refetch();
-      if (answer.isError || !answer.data) return 'unknown';
-      const row = answer.data.find((row) => row.name === name);
-      if (row && 'status' in row && row.status === 'rejected')
-        return 'untellable';
-      return Boolean(row) === wanted ? 'applied' : 'absent';
-    },
-    what: ({ name }) => name ?? 'The app',
-    verb: 'changed',
-    onSaved: (result, input) => {
-      if (scope?.isCurrent()) void input.onSuccess(result);
-    },
-  });
   function present(name?: string) {
     if (!name || !installedPluginRows || pluginsQuery.isError) return undefined;
     return installedPluginRows.some((row) => row.name === name);
@@ -131,8 +192,7 @@ export function usePluginCatalogInstall({
     name: string,
     onSuccess: (result: unknown) => void,
   ) {
-    setOperation({ id: itemId, removing: true });
-    void install.run({
+    begin(itemId, true, {
       variables: { id: name, action: 'uninstall' },
       name,
       present: present(name),
@@ -140,18 +200,14 @@ export function usePluginCatalogInstall({
     });
   }
   function outcomeFor(itemId?: string | null) {
-    if (
-      !operation ||
-      operation.id !== itemId ||
-      install.state.kind === 'idle' ||
-      install.state.kind === 'saved'
-    )
+    const run = runs.find((one) => one.id === itemId);
+    if (!run || run.state.kind === 'idle' || run.state.kind === 'saved')
       return null;
     return (
       <SettledOutcome
         dismissible
-        state={install.state}
-        words={operation.removing ? REMOVE_WORDS : INSTALL_WORDS}
+        state={run.state}
+        words={run.removing ? REMOVE_WORDS : INSTALL_WORDS}
       />
     );
   }
@@ -419,8 +475,7 @@ export function usePluginCatalogInstall({
       // #6085: the engine picked for each contributed Agent in the preview.
       ...(agentEngines ? { agentEngines } : {}),
     };
-    setOperation({ id: itemId, removing: false });
-    void install.run({
+    begin(itemId, false, {
       variables,
       name: installedPluginName,
       present: present(installedPluginName),
@@ -495,7 +550,7 @@ export function usePluginCatalogInstall({
           <InstallPreviewExtensionAccess preview={pluginInstallPreview.data} />
         }
         previewSkips={previewSkips}
-        installPending={pluginMutation.isPending}
+        installPending={isRunning(pluginInstallPreview.itemId)}
         onClose={closePreview}
         onToggleSkip={(key) =>
           setPreviewSkips((current) => {
@@ -519,10 +574,17 @@ export function usePluginCatalogInstall({
     pluginsQuery,
     startInstall,
     previewMutation,
-    pluginMutation,
-    modal,
+    modal: (
+      <>
+        {runs.map((run) => (
+          <PluginRunner key={run.key} run={run} onState={settle} />
+        ))}
+        {modal}
+      </>
+    ),
     outcomeFor,
-    pendingItem: install.pending ? operation?.id : undefined,
+    isRunning,
+    anyRunning: runs.some((run) => run.state.kind === 'saving'),
     remove,
   };
 }

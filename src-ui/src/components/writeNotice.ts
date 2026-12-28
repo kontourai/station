@@ -5,6 +5,7 @@ import type { AttachedNoticeMessage } from './state/AttachedNotice';
 /** What Station does meanwhile, in a sentence. */
 const WRITE_NEWS = {
   away: 'Station isn’t answering right now. This goes on when it does.',
+  finding: 'Station is finding out how it ended.',
   looking: 'Station keeps looking and shows it here when it’s done.',
 };
 
@@ -14,7 +15,7 @@ export interface WriteWords {
   done: string;
   /** While the write is on its way: Saving…, Deleting…. */
   pending: string;
-  /** While Station finds out how it ended: Still saving…. */
+  /** While the write takes long: Still saving…. */
   still: string;
   /** A write that did not happen: Not saved, Not deleted. */
   notDone: string;
@@ -38,8 +39,16 @@ function writeNotice(
   if (state.kind === 'saving')
     return {
       tone: 'info',
-      text: state.slow ? words.still : words.pending,
-      detail: state.stationAway ? WRITE_NEWS.away : undefined,
+      text: state.lost
+        ? 'No answer yet'
+        : state.slow
+          ? words.still
+          : words.pending,
+      detail: state.stationAway
+        ? WRITE_NEWS.away
+        : state.lost
+          ? WRITE_NEWS.finding
+          : undefined,
     };
   if (state.kind === 'waited')
     return {

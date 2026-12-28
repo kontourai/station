@@ -57,6 +57,8 @@ const state = vi.hoisted(() => ({
   sources: [] as unknown[],
   /** An install answers with this refusal instead of success. */
   installError: null as Error | null,
+  /** How one app's install answers, by id. */
+  installs: {} as Record<string, () => Promise<unknown>>,
   /** The plugin list a fresh read answers with, and whether it can be read. */
   pluginRows: [] as Array<{ name: string }>,
   pluginsReadable: true,
@@ -165,6 +167,8 @@ vi.mock('@kontourai/station-sdk', async () => ({
       state.pluginCalls.push(variables);
       state.calls.push(`plugin:${String(variables.action)}`);
       if (state.installError) throw state.installError;
+      const own = state.installs[String(variables.id)];
+      if (own) return own();
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
         state.library = state.library.filter(
@@ -317,6 +321,7 @@ afterEach(() => {
   state.retryLibrary.mockReset();
   state.previewName = undefined;
   state.installError = null;
+  state.installs = {};
   state.error = null;
   state.loading = false;
   state.refetch.mockReset();
@@ -957,7 +962,7 @@ describe('Apps › Discover', () => {
     );
   });
 
-  test('Review installs through the preview with the decision attached, then points at Library', () => {
+  test('Review installs through the preview with the decision attached, then points at Library', async () => {
     render(<DiscoverView />);
     fireEvent.click(
       screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
@@ -966,6 +971,7 @@ describe('Apps › Discover', () => {
     expect(state.pluginCalls).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    await waitFor(() => expect(state.pluginCalls).toHaveLength(1));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -978,7 +984,7 @@ describe('Apps › Discover', () => {
     ]);
   });
 
-  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
+  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', async () => {
     state.previewAgents = [
       { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
     ];
@@ -992,6 +998,7 @@ describe('Apps › Discover', () => {
     expect(engine.value).toBe('claude');
     fireEvent.change(engine, { target: { value: 'codex' } });
     fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    await waitFor(() => expect(state.pluginCalls).toHaveLength(1));
     expect(state.pluginCalls).toEqual([
       expect.objectContaining({
         id: 'knowledge-docs-starter',
@@ -1001,7 +1008,7 @@ describe('Apps › Discover', () => {
     ]);
   });
 
-  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
+  test('a host whose registry install ignores the engine shows no Engine row and is sent none', async () => {
     state.previewAgents = [
       { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
     ];
@@ -1012,6 +1019,7 @@ describe('Apps › Discover', () => {
     );
     expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    await waitFor(() => expect(state.pluginCalls).toHaveLength(1));
     expect(state.pluginCalls).toHaveLength(1);
     expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
@@ -1054,7 +1062,7 @@ describe('Apps › Discover', () => {
       state.pluginsReadable = false;
       install();
       expect(
-        await screen.findByText(/^Still installing…/, undefined, {
+        await screen.findByText(/^No answer yet/, undefined, {
           timeout: 6000,
         }),
       ).toBeTruthy();
@@ -1079,6 +1087,98 @@ describe('Apps › Discover', () => {
     }, 15000);
   });
 
+  describe('two apps are installed side by side', () => {
+    const FIRST = 'Knowledge Docs Starter';
+    const SECOND = 'Coding Starter';
+    const card = (name: string) =>
+      screen.getByRole('heading', { name }).closest('li')!;
+    const review = (name: string) =>
+      screen.getByRole('button', { name: `Review ${name}` });
+    const idOf = (name: string) =>
+      (state.rows as RegistryItem[]).find((row) => row.displayName === name)!
+        .id;
+    const install = (name: string) => {
+      fireEvent.click(review(name));
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    };
+    const refusal = () =>
+      Promise.reject(
+        new StationHttpError(409, 'Another device changed it', {
+          persisted: false,
+        }),
+      );
+    const usable = (name: string) =>
+      expect((review(name) as HTMLButtonElement).disabled, name).toBe(false);
+    afterEach(() => {
+      state.pluginRows = [];
+      state.pluginsReadable = true;
+    });
+
+    test('refused: it says why at once, and both can be reviewed again', async () => {
+      state.installs[idOf(FIRST)] = refusal;
+      render(<DiscoverView />);
+      install(FIRST);
+      await waitFor(() =>
+        expect(card(FIRST).textContent).toContain(
+          'Not installed: Another device changed it.',
+        ),
+      );
+      usable(FIRST);
+      usable(SECOND);
+      expect(state.pluginCalls).toHaveLength(1);
+    });
+
+    test('lost: only that one says so, and the other installs meanwhile', async () => {
+      state.pluginsReadable = false;
+      state.installs[idOf(FIRST)] = () =>
+        Promise.reject(new TypeError('Failed to fetch'));
+      render(<DiscoverView />);
+      install(FIRST);
+      await waitFor(
+        () => expect(card(FIRST).textContent).toContain('No answer yet'),
+        { timeout: 6000 },
+      );
+      expect((review(FIRST) as HTMLButtonElement).disabled).toBe(true);
+      usable(SECOND);
+      install(SECOND);
+      await waitFor(() => expect(state.showToast).toHaveBeenCalled());
+      expect(state.pluginCalls.map((call) => call.id)).toEqual([
+        idOf(FIRST),
+        idOf(SECOND),
+      ]);
+      expect(card(FIRST).textContent).toContain('No answer yet');
+      expect(card(SECOND).textContent).not.toContain('No answer yet');
+    }, 15000);
+
+    test('slow: it is still installing while the other is refused, and then done', async () => {
+      let answer = (_result: unknown) => {};
+      state.installs[idOf(FIRST)] = () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        });
+      state.installs[idOf(SECOND)] = refusal;
+      render(<DiscoverView />);
+      install(FIRST);
+      usable(SECOND);
+      await waitFor(
+        () => expect(card(FIRST).textContent).toContain('Still installing…'),
+        { timeout: 6000 },
+      );
+      install(SECOND);
+      await waitFor(() =>
+        expect(card(SECOND).textContent).toContain('Not installed:'),
+      );
+      expect(card(FIRST).textContent).toContain('Still installing…');
+      expect(card(FIRST).textContent).not.toContain('No answer');
+      expect(state.showToast).not.toHaveBeenCalled();
+      await act(async () => answer({ success: true }));
+      await waitFor(() => expect(state.showToast).toHaveBeenCalledOnce());
+      expect(card(FIRST).textContent).not.toContain('installing');
+      // What the other one said stays.
+      expect(card(SECOND).textContent).toContain('Not installed:');
+    }, 15000);
+  });
+
   describe('the install chip sits on its own card', () => {
     afterEach(() => {
       state.installError = null;
@@ -1097,7 +1197,7 @@ describe('Apps › Discover', () => {
       state.installError = new StationHttpError(504, 'Gateway Timeout');
       state.pluginsReadable = false;
       review();
-      const chip = await screen.findByText(/^Still installing…/, undefined, {
+      const chip = await screen.findByText(/^No answer yet/, undefined, {
         timeout: 6000,
       });
       const card = chip.closest('li.discover__card')!;
@@ -1107,7 +1207,7 @@ describe('Apps › Discover', () => {
       expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
         true,
       );
-      expect(screen.getAllByText(/^Still installing…/)).toHaveLength(1);
+      expect(screen.getAllByText(/^No answer yet/)).toHaveLength(1);
       expect(document.querySelector('.discover__notice')).toBeNull();
       state.pluginsReadable = true;
       state.pluginRows = [{ name: 'knowledge-docs-starter' }];

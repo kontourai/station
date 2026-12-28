@@ -347,7 +347,7 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText(/^Still saving…/, undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
       expect(screen.queryByText(/^Not saved/)).toBeNull();
       expect(screen.queryByRole('button', { name: /Check|again/ })).toBeNull();
@@ -366,7 +366,7 @@ describe('FeaturePreviewsSection', () => {
       render(<FeaturePreviewsSection />);
       flip();
       expect(
-        await screen.findByText(/^Still saving…/, undefined, { timeout: 6000 }),
+        await screen.findByText(/^No answer yet/, undefined, { timeout: 6000 }),
       ).toBeTruthy();
       state.query.refetch.mockImplementation(async () => {
         state.query.data = [memberPasskeys(true)];

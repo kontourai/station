@@ -156,7 +156,7 @@ describe('useSettledWrite', () => {
     expect(onSaved).toHaveBeenCalledWith(undefined, 'Daily');
   });
 
-  it('goes on saying Saving…, then Still saving…, and ends Saved by itself', async () => {
+  it('says Saving…, then that no answer came, and ends Saved by itself', async () => {
     const readBack = vi
       .fn<(name: string) => Promise<Read>>()
       .mockResolvedValue('absent');
@@ -172,7 +172,11 @@ describe('useSettledWrite', () => {
     // A quick answer shows no message in between.
     expect(screen.queryByText('Saving…')).toBeNull();
     expect(await screen.findByText('Saving…')).toBeTruthy();
-    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'No answer yet. Station is finding out how it ended.',
+      ),
+    ).toBeTruthy();
     // Nothing to press while Station finds out.
     expect(within(strip()).queryByRole('button')).toBeNull();
     readBack.mockResolvedValue('applied');
@@ -190,7 +194,7 @@ describe('useSettledWrite', () => {
     await press('Save');
     expect(
       await screen.findByText(
-        'Still saving… Station isn’t answering right now. This goes on when it does.',
+        'No answer yet. Station isn’t answering right now. This goes on when it does.',
       ),
     ).toBeTruthy();
   });
@@ -252,6 +256,45 @@ describe('useSettledWrite', () => {
     expect(onSaved).toHaveBeenCalledWith('first one', 'Daily');
   });
 
+  it('a write that only takes long is still saving, and nobody is asked', async () => {
+    let answer = (_result: unknown) => {};
+    render(
+      <Harness
+        write={() =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+        }
+        readBack={vi.fn().mockResolvedValue('absent')}
+      />,
+    );
+    await press('Save');
+    expect(await screen.findByText('Still saving…')).toBeTruthy();
+    expect(within(strip()).queryByRole('button')).toBeNull();
+    await act(async () => answer('done'));
+    expect(await screen.findByText('Saved')).toBeTruthy();
+  });
+
+  it('sent again and refused: the record tells, because the first one may have landed', async () => {
+    const write = vi
+      .fn()
+      .mockRejectedValueOnce(timeout())
+      .mockRejectedValue(
+        new StationHttpError(409, 'The revision moved on', {
+          persisted: false,
+        }),
+      );
+    const readBack = vi
+      .fn<(name: string) => Promise<Read>>()
+      .mockResolvedValueOnce('absent')
+      .mockResolvedValue('applied');
+    render(<Harness write={write} readBack={readBack} replayable />);
+    await press('Save');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.queryByText(/^Not saved/)).toBeNull();
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
   it('a write that nothing can look up asks at once, and is sent again only by the person', async () => {
     const write = vi.fn().mockRejectedValue(timeout());
     render(<Harness write={write} />);
@@ -291,7 +334,7 @@ describe('useSettledWrite', () => {
       />,
     );
     await press('Save');
-    expect(await screen.findByText(/^Still saving…/)).toBeTruthy();
+    expect(await screen.findByText(/^No answer yet/)).toBeTruthy();
     expect(screen.queryByText(/^Not saved/)).toBeNull();
   });
 
@@ -455,9 +498,9 @@ describe('useSettledWrite', () => {
       />,
     );
     await press('Save');
-    await screen.findByText('Still saving…');
+    await screen.findByText(/^No answer yet/);
     await press('Close');
-    expect(screen.queryByText('Still saving…')).toBeNull();
+    expect(screen.queryByText(/^No answer yet/)).toBeNull();
     readBack.mockResolvedValue('applied');
     await vi.waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(screen.queryByText('Saved')).toBeNull();

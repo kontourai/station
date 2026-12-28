@@ -4,8 +4,8 @@
  * A write may say **Saved** only when Station proves this write landed, and
  * **Not saved** only when Station proves it did not. An answer can get lost
  * on the way (a timeout, a gateway error, a lost connection). Then the control
- * goes on saying **Saving…**, later **Still saving…**, while `settleWrite`
- * looks until it knows. So does a write that takes long. The person never has to press anything to learn it.
+ * says **No answer yet** while `settleWrite` looks until it knows. A write that
+ * only takes long says **Still saving…**. The person never has to press anything to learn it.
  *
  * - Proof it landed: the write answered, or a read named this write's own
  *   effect (`readBack` answers `applied`).
@@ -50,8 +50,10 @@ export type WriteState =
   | { kind: 'idle' }
   | {
       kind: 'saving';
-      /** Its answer got lost and Station is finding out. */
+      /** It takes longer than the first moments. */
       slow?: boolean;
+      /** Its answer got lost and Station is finding out. */
+      lost?: boolean;
       /** The Station does not answer at the moment. */
       stationAway?: boolean;
     }
@@ -339,7 +341,9 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
           return promised() ? options().write(input) : undefined;
         },
         resends: promised,
-        isRefusal: (error) => refusedAs(error) !== undefined,
+        // Refusing it the second time says nothing about the first: that one
+        // may be why (a revision that has moved on). The reads tell.
+        isRefusal: (error, resent) => !resent && refusedAs(error) !== undefined,
         restarted: watchForRestart(),
         onReturn: onStationReturn,
         onProgress: (progress) => {
@@ -347,6 +351,7 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
             show({
               kind: 'saving',
               slow: true,
+              ...(progress.lost ? { lost: true } : {}),
               ...(progress.stationAway ? { stationAway: true } : {}),
             });
           else if (here()) {

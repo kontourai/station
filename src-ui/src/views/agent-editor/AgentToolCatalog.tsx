@@ -24,6 +24,7 @@ export function AgentToolCatalog({
   installed,
   pendingId,
   pending,
+  isRunning,
   onInstall,
   outcomeFor,
 }: {
@@ -40,6 +41,8 @@ export function AgentToolCatalog({
   installed: (item: RegistryItem, id: string) => boolean;
   pendingId?: string;
   pending: boolean;
+  /** Whether this one is being installed; the others stay usable. */
+  isRunning: (id: string) => boolean;
   outcomeFor?: (id: string) => ReactNode;
   onInstall: (item: RegistryItem, id: string, installed: boolean) => void;
 }) {
@@ -114,7 +117,7 @@ export function AgentToolCatalog({
                   variant="secondary"
                   pending={!outcomeFor && pending && pendingId === id}
                   pendingLabel="Installing…"
-                  disabled={pending}
+                  disabled={pending || isRunning(id)}
                   onClick={() => onInstall(item, id, false)}
                 >
                   {tab === 'plugins' ? 'Review install' : 'Install'}

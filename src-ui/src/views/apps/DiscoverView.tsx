@@ -174,10 +174,10 @@ export function DiscoverView() {
   const {
     startInstall,
     previewMutation,
-    pluginMutation,
     modal,
     outcomeFor,
-    pendingItem,
+    isRunning,
+    anyRunning,
     remove,
     pluginsQuery,
   } = usePluginCatalogInstall({
@@ -202,7 +202,7 @@ export function DiscoverView() {
     [pluginsQuery.data],
   );
   const inventoryFailed =
-    installedQuery.isError || (pluginsQuery.isError && !pendingItem);
+    installedQuery.isError || (pluginsQuery.isError && !anyRunning);
   const inventoryStatus = inventoryFailed
     ? 'failed'
     : installedQuery.isLoading || pluginsQuery.isLoading
@@ -253,11 +253,9 @@ export function DiscoverView() {
           ?.catalogSourceName ?? 'one source'),
   ].filter((label): label is string => label !== undefined);
   const stale = fromSource.some((item) => item.catalogFreshness === 'stale');
-  const pendingId = previewMutation.isPending
+  const previewing = previewMutation.isPending
     ? previewMutation.variables
-    : pluginMutation.isPending
-      ? pluginMutation.variables?.id
-      : undefined;
+    : undefined;
   const clearFilter = () =>
     setFilter({ worksWith: null, opensAs: null, query: '' });
 
@@ -440,11 +438,7 @@ export function DiscoverView() {
                       }
                     }
                     inventoryStatus={inventoryStatus}
-                    pending={
-                      pendingItem !== undefined ||
-                      pendingId === id ||
-                      (pendingId !== undefined && pendingId === plugin)
-                    }
+                    pending={previewing === id || isRunning(id)}
                     outcome={outcomeFor(id)}
                     onReview={() => {
                       setMessage(null);

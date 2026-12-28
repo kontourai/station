@@ -95,8 +95,7 @@ export function RegistryView({
   const {
     startInstall,
     previewMutation,
-    pluginMutation,
-    pendingItem,
+    isRunning,
     outcomeFor,
     remove,
     modal: pluginInstallModal,
@@ -168,13 +167,13 @@ export function RegistryView({
       ? integrationMutation.variables?.id
       : activeTab === 'layouts'
         ? layoutMutation.variables?.id
-        : (pendingItem ?? pluginMutation.variables?.id);
+        : undefined;
   const mutationPending =
     activeTab === 'integrations'
       ? integrationMutation.isPending
       : activeTab === 'layouts'
         ? layoutMutation.isPending
-        : !!pendingItem || pluginMutation.isPending;
+        : false;
 
   const runLayoutAction = (
     item: RegistryItem,
@@ -257,16 +256,8 @@ export function RegistryView({
     const callbacks = actionCallbacks(activeTab, item, itemId, isInstalled);
     if (activeTab === 'integrations') {
       integrationMutation.mutate({ id: itemId, action }, callbacks);
-    } else if (activeTab === 'plugins' && isInstalled) {
-      remove(itemId, item.installedPluginName ?? itemId, callbacks.onSuccess);
     } else {
-      pluginMutation.mutate(
-        {
-          id: isInstalled ? (item.installedPluginName ?? itemId) : itemId,
-          action,
-        },
-        callbacks,
-      );
+      remove(itemId, item.installedPluginName ?? itemId, callbacks.onSuccess);
     }
   };
 
@@ -281,7 +272,10 @@ export function RegistryView({
             <Button
               variant="primary"
               disabled={
-                previewMutation.isPending || mutationPending || !selectedItem
+                previewMutation.isPending ||
+                mutationPending ||
+                isRunning(selectedItemId) ||
+                !selectedItem
               }
               onClick={() => {
                 if (selectedItem)
@@ -315,6 +309,7 @@ export function RegistryView({
             previewMutation.isPending ? previewMutation.variables : pendingId
           }
           pending={mutationPending || previewMutation.isPending}
+          isRunning={isRunning}
           outcomeFor={activeTab === 'plugins' ? outcomeFor : undefined}
           onInstall={runAction}
         />
@@ -338,6 +333,7 @@ export function RegistryView({
             selectedItemId,
             selectedInstalled,
             selectedActionPending:
+              isRunning(selectedItemId) ||
               (mutationPending && pendingId === selectedItemId) ||
               (previewMutation.isPending &&
                 previewMutation.variables === selectedItemId),
