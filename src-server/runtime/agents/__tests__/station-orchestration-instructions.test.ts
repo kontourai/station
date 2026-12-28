@@ -631,7 +631,8 @@ describe('digest and wrapper', () => {
 // below are the base commit's own output: `composeStationInstructions` of
 // `54be624b39` (`git show 54be624b39:` this module, run on 2026-12-18 against
 // these exact inputs), recorded as `sha256[0..16]:bytes` of the text. They
-// are not this tree's output read back. The guidance on when to delegate came
+// include a later update to the engine setup button name and return prompt
+// in the whole-catalog case. The guidance on when to delegate came
 // later and is said to every session that can delegate, so it is set aside
 // here, by its exact lines; anything else that changes still fails.
 describe('a session without the default set is told what the base commit told it', () => {
@@ -687,7 +688,7 @@ describe('a session without the default set is told what the base commit told it
         toolSearch: true,
         controlTools: new Set(CATALOG),
       },
-      'e8a9875e6a8d17f3:5240',
+      '2c21857e23e95d4e:5240',
     ],
   };
 

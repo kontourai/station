@@ -42,7 +42,10 @@ import {
   toolRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
 import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
-import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
+import {
+  type DevicePairingRequest,
+  unchosenApprovalScope,
+} from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
@@ -329,6 +332,7 @@ type PairingDecisionFor = (request: {
   numberEntry?: 'here' | 'passkey-page';
   mayShareLoad?: true;
   deviceOwner?: DevicePairingRequest['deviceOwner'];
+  ownDeviceActsAsOwner?: true;
   ownerHostLogin?: true;
 };
 
@@ -2252,7 +2256,10 @@ export class AttentionProjectionService {
                           ? { offersLoadSharing: true as const }
                           : {}),
                       }
-                    : { requestedScope: request.scope }),
+                    : {
+                        requestedScope: request.scope,
+                        unchosenScope: unchosenApprovalScope(request),
+                      }),
                   requestKind: request.kind ?? 'device',
                 }
               : {}),
@@ -2262,7 +2269,12 @@ export class AttentionProjectionService {
             // flag is true; a viewer who can do neither gets the remedy
             // instead of dead buttons.
             ...(decidable && decision.deviceOwner
-              ? { deviceOwner: decision.deviceOwner }
+              ? {
+                  deviceOwner: decision.deviceOwner,
+                  ...(decision.ownDeviceActsAsOwner
+                    ? { ownDeviceActsAsOwner: true as const }
+                    : {}),
+                }
               : {}),
             ...(decidable && decision.deviceOwner && request.requester
               ? {

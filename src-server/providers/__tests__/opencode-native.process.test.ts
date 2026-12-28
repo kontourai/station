@@ -5,9 +5,10 @@
  * text or one scripted shell call. A governed (Ask) session must ask before
  * the shell runs, take a decline, and keep working.
  *
- * Optional: it needs a 2.x binary whose API Station verified, from
- * `STATION_TEST_OPENCODE_2_BINARY` or PATH. Without one it skips loudly,
- * with the reason in its title; it never passes without running.
+ * Optional: it needs a verified 2.x binary, which
+ * `STATION_TEST_OPENCODE_2_BINARY` names (one that is only installed is never
+ * used). Without it the test skips loudly, with the reason in its title; it
+ * never passes without running.
  */
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -16,6 +17,10 @@ import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  realOpenCode2,
+  warnSkipped,
+} from '../../__test-utils__/real-engine-program.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ACPProcess } from '../../services/acp/acp-process.js';
 import type {
@@ -24,7 +29,6 @@ import type {
 } from '../adapter-shape.js';
 import { AcpAdapter } from '../adapters/acp-adapter.js';
 import { OpenCodeAdapter } from '../adapters/opencode-adapter.js';
-import { realOpenCode2, warnSkipped } from './opencode-real-binary.js';
 
 const real = await realOpenCode2();
 warnSkipped('OpenCode native transport', real);

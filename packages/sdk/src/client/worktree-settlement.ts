@@ -1,6 +1,7 @@
 import {
   type SessionWorktreeFacts,
   WORKTREE_DISCARD_REFUSAL_DETAIL,
+  type WorktreeCleanupPreservation,
   type WorktreeDiscardInspection,
   type WorktreeOutputSettlement,
   type WorktreeOutputSettlementRequest,
@@ -37,8 +38,16 @@ export interface SessionWorktreeSettlementRead {
   settlement: WorktreeOutputSettlement | null;
   /** `null` when the chat has no worktree of its own. */
   worktree: SessionWorktreeFacts | null;
+  /** Why the Session's end left the worktree there, when Station chose to. */
+  preserved?: WorktreeCleanupPreservation;
   /** Present when asked for and the worktree is open to a decision. */
   inspection?: WorktreeDiscardInspection;
+}
+
+/** What a branch of a removed worktree has over its base branch. */
+export interface WorktreeBranchChanges {
+  baseBranch: string;
+  diff: string;
 }
 
 const read = <T>(response: Response) =>
@@ -62,6 +71,21 @@ export async function getSessionWorktreeSettlement(
     await getJson(
       `${path(apiBase, sessionId)}${inspect ? '?inspect=1' : ''}`,
       request,
+    ),
+  );
+}
+
+/** One of the settlement's `branchesLeft` against the base branch. */
+export async function getWorktreeBranchChanges(
+  apiBase: string,
+  sessionId: string,
+  branch: string,
+  options?: ClientRequestOptions,
+): Promise<WorktreeBranchChanges> {
+  return read<WorktreeBranchChanges>(
+    await getJson(
+      `${path(apiBase, sessionId)}?changes=${encodeURIComponent(branch)}`,
+      options,
     ),
   );
 }

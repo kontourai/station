@@ -251,7 +251,8 @@ describe('remote Project sharing enable with operator passkey step-up (#4306)', 
         pending.requestId,
         { kind: 'presented-credential' },
         { principalId: person.id, kind: 'verified-ingress' },
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return {
         person,

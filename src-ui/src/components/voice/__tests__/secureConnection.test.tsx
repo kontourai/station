@@ -73,7 +73,7 @@ import { VoiceOrb } from '../VoiceOrb';
 const NEEDS_HTTPS =
   'Microphone input needs a secure connection. Open Station over HTTPS.';
 const LAN = 'http://192.168.50.16:3774';
-const HTTPS = 'https://kontour.python-smelt.ts.net';
+const HTTPS = 'https://kontour.example.ts.net';
 
 const connection = {
   id: 'home',
@@ -189,7 +189,7 @@ test.each([
   ['a path, a query and a fragment', `${HTTPS}/x/y?next=/z#token`, HTTPS],
   ['an explicit default port', `${HTTPS}:443`, HTTPS],
   ['another port', `${HTTPS}:8443`, `${HTTPS}:8443`],
-  ['upper-case scheme and host', 'HTTPS://KONTOUR.python-smelt.ts.net', HTTPS],
+  ['upper-case scheme and host', 'HTTPS://KONTOUR.example.ts.net', HTTPS],
   // Reads as the Station's host and names another one.
   ['credentials before another host', `${HTTPS}@evil.example`, null],
   ['a user name and password', 'https://station:secret@evil.example/', null],

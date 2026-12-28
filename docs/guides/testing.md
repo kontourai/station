@@ -220,14 +220,25 @@ captured document
 ([`opencode-serve-fingerprint.test.ts`](../../src-server/providers/__tests__/opencode-serve-fingerprint.test.ts)).
 Re-capture when a new OpenCode version is to be allowlisted.
 
-Real-binary process tests ask for the OpenCode major version they cover
-([`opencode-real-binary.ts`](../../src-server/providers/__tests__/opencode-real-binary.ts)).
-The 1.x ACP probes (`opencode-client-write`, `opencode-project-config`) skip on
-a 2.x `opencode`. `opencode-native.process.test.ts` drives a real 2.x server
-through the real pool. It uses `STATION_TEST_OPENCODE_2_BINARY` when set,
-otherwise `opencode` on `PATH`, and only a version on the allowlist. Each
-skips loudly, with the reason in its title, when no matching binary resolves.
-CI has none, so a skip there is not native evidence.
+A test never runs an engine program because one is installed: that program
+belongs to a person, with their settings and sign-in. Every Vitest run starts
+with a `PATH` that hides them and tells Station's own search to look nowhere
+else (`hideInstalledEngines` in [`vitest.global-setup.ts`](../../vitest.global-setup.ts)),
+so a computer with engines behaves like one without. A test that means a real
+program uses [`real-engine-program.ts`](../../src-server/__test-utils__/real-engine-program.ts),
+which runs only the one a setting names by its full path, with an empty home:
+
+| Setting | Tests |
+| --- | --- |
+| `STATION_TEST_CODEX_BINARY` | `codex-project-config` |
+| `STATION_TEST_OPENCODE_1_BINARY` | `opencode-client-write`, `opencode-project-config` (over ACP) |
+| `STATION_TEST_OPENCODE_2_BINARY` | `opencode-native`, a real 2.x server through the real pool |
+
+Without the setting each skips loudly, with the reason in its title. A setting
+that names an unusable program or another version is an error. CI sets none, so
+a skip there is no evidence about the real engine.
+[`no-installed-engines.test.ts`](../../scripts/__tests__/no-installed-engines.test.ts)
+fails when a test looks for an engine another way.
 
 Use the shared typed factory and assert the rendered engine/model/approval state before exercising that path. A chat titled “Claude” is not evidence that it runs in the external-engine mode. For restored chats, supply the authoritative conversation-open response and the conversation-scoped transcript endpoint; sessionStorage is only a client seed. In a mock API router, declare optional reads with their actual envelopes or a deliberate unavailable response. End an unknown branch with `rejectUnexpectedFixtureRequest` and use the audited `test` fixture so those failures cannot disappear at teardown.
 
@@ -1462,38 +1473,28 @@ producer is skipped. Ambiguous metadata remains non-passing. Missing or incomple
 source proof remains pending; failed or cancelled source proof remains non-passing. The required-context
 rollout is described in [releasing](releasing.md#qualification-cadence-and-evidence-reuse).
 
-While PR checks run on GitHub's runners, PR source computation has
-repository-wide FIFO ceilings (a
-[paid provider](private-runner-partition.md#choosing-who-runs-ci) has none; each
-run there has its own groups): at most three statics
-jobs and five affected-test shard jobs run across all PRs. Statics use three
-buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
-7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
-last digit mod 5 plus the shard index, mod 5 (the table is in `ci.yml`), so one
-PR's shards 1 to 4 never share a bucket and every plan's first shard spreads across all
-five; a larger plan's legs 5 to 16 continue the same ring through those five
-buckets, so PR source shard work stays within five running shared slots whatever
-the plan size. A train, a combined PR on a `train/…` branch of this repository,
-uses none of these. Trains have eight shard buckets, four for even and four for
-odd PR numbers (`ci-pr-train-even-a` to `ci-pr-train-odd-d`), and one statics
-bucket for each, so two trains run side by side. Forks and merge groups never
-get them. A queued leg waits as pending (`queue: max`), but GitHub bounds
-that queue at 100 pending jobs per concurrency group and cancels any additional
-job once it is full; legs 5 and up can share a bucket with an earlier leg of
-the same PR. The
+On GitHub's runners, ordinary PRs and trains share ten FIFO slots for
+affected tests. The PR number rotates shards 1–5 through five slots. Shards
+6–10 use the same rotation in a second set, and 11–16 reuse the slots for
+1–6. Each of the two jobs for static checks and browser journeys has its
+own slots. For ordinary PRs each uses three by the PR number's last digit
+(0, 2, 4 and 6 `even`, 1, 3 and 5 `odd`, 7, 8 and 9 `third`). For a train
+(a `train/…` branch in this repository), each uses two by PR number parity.
+Merge groups have independent slots. A
+[paid provider](private-runner-partition.md#choosing-who-runs-ci) gives each
+PR run its own groups. GitHub queues up to 100 pending jobs per group
+(`queue: max`) and cancels additional jobs. The
 release-bot PR (head
 `changeset-release/main` from this repository, opened by
 `station-automation[bot]`) is re-pushed whenever a main push changes what it
 releases, and also on a conflict, unreadable state, a dirty checkout or a probe
-timeout, where it fails open ([releasing](releasing.md#release-procedure)), so its shard and
-statics jobs share one dedicated `ci-pr-release-bot` slot and never enter the
+timeout, where it fails open ([releasing](releasing.md#release-procedure)), so its shards and
+both matrix jobs share one dedicated `ci-pr-release-bot` slot and never enter the
 shared buckets; supersession cancels its older heads as for any PR. A job holds
 its bucket while it waits for a runner. Waiting jobs consume no runner. `pull_request_target` reads these
 groups from the base branch, so a bucket change applies to PR runs created
-after it lands. The three-bucket statics change kept the `odd` and `even`
-names, so runs created before it share those buckets and the ceiling stays
-three; until such a run finishes or is superseded, a PR ending in 7, 8 or 9 can
-hold its old bucket and `third` at once. Different-head
+after it lands. Let older trains finish before admitting a full-width train,
+as the older workflow used separate shard slots. Different-head
 supersession still cancels obsolete source runs, including native FIFO
 `pending` waiters, after rechecking the live PR head and run attempt. A normal
 cancellation request is followed to its observed state. If the same obsolete
@@ -1521,14 +1522,15 @@ A manual `workflow_dispatch` of `PR: CI` remains the explicit diagnostic escape 
 Nightly runs independently. Its hourly decision checks the default six-hour
 minimum publication interval before running lint, all typecheck lanes, native
 boundary checks and deterministic browser smoke against one exact source SHA.
-Those checks are a subset of `fast-checks statics`, which `ci.yml` runs on the
+Those checks span `fast-checks statics` and `fast-checks journeys` in `ci.yml` on the
 exact commit in a `merge_group` run or on a heavy `push` to `main`. The gate
 first looks for that receipt ([`nightly-source-gate-receipt.mjs`](../../scripts/nightly-source-gate-receipt.mjs)):
 either exactly one successful `merge_group` run of `ci.yml` from a
 `gh-readonly-queue/main/` branch at the Nightly source SHA, or—when no
 `merge_group` run exists—exactly one successful `push` run of `ci.yml` on
-`main` at that exact SHA, whose `fast-checks statics` job passed with its
-`ci:fast` and browser-journey steps executed. It then records
+`main` at that exact SHA, with both jobs and their respective `ci:fast`
+and browser steps successful in the same attempt. For older runs both steps
+must have passed in the single statics job. It then records
 that run in a notice and the job summary and skips its own checks; the job,
 its name and its `source_sha` output are unchanged for everything downstream.
 Anything else, including a deploy-ledger or docs-only commit (where
@@ -4641,30 +4643,12 @@ After five minutes the runner names the file in a warning and lets it continue.
 A start without an end locates unfinished work. Only the shard receipt records
 the verdict. The existing twenty-minute budget still applies to the shard.
 
-On GitHub's runners every shard of an ordinary PR still takes one of the five
-shared PR slots, a train's one of its own, and
-one run has at most four shard legs in flight (`max-parallel: 4`) on every
-event, so a larger plan runs in waves: sixteen legs are four waves, each a
-twenty-minute budget plus setup. Four waves are estimated to fit the merge
-queue's 120-minute response window; this is an estimate, not a measured
-result, and it assumes three things: setup of about 1.5 to 1.7 minutes per leg
-(measured 1.3 to 1.7 across recent hosted runs, plan job at most 2.9 minutes),
-hosted runners available promptly, and the twenty-minute budget timer, which
-starts inside the test runner, beginning after checkout, provisioning and
-install. On those assumptions sixteen legs reach receipt upload in about
-2.9 + 4 x (20 + 1.7 + 0.1) = 90 minutes, and five minutes of setup per wave
-gives 103. The response also includes the downstream tail: the 10-minute
-`fast-checks` aggregate, then the 6-minute job that checks final regression
-and publishes source status. Charging those fences gives about 106 minutes
-with measured setup and 119 with five minutes of setup, assuming the other prerequisites
-finish in time. Runner queueing is excluded from every figure, and the
-eight-minute actionlint producer, which runs alongside the planner, can become
-the longer prerequisite. Shard jobs have a 75-minute limit. The test run of
-each wave has a twenty-minute budget, but setup can exceed five
-minutes under the existing install and Chromium step limits, and waiting for a
-hosted runner is the one term the arithmetic cannot bound. The 2,758-file plan
-takes two waves. Hosted runs must establish the actual timing and savings; an
-exact-head 16-leg hosted result is still outstanding. The matrix creates
+A run can execute up to ten shards concurrently (`max-parallel: 10`).
+With enough runners, ten legs fit in one wave and sixteen in two. The
+[shared slots](releasing.md) can delay PRs. Admit only one full-width train
+at a time. Each shard still has a 75-minute job limit and a twenty-minute
+test budget. Checkout, setup, waiting for runners and downstream aggregation
+also count toward the merge queue's 120-minute response window. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
 pending. The workflow opts in with `STATION_FAST_CHECKS_ADAPTIVE_SHARDS=true`.
 Without that handshake, a new planner retains four shards for the old base
@@ -4676,12 +4660,13 @@ still run, so one run names every failure. A killed or unstarted Vitest child
 and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
 the files of groups with a complete result, and `groupsNotRun` and the summary
 line name the others. (`npm run test:changed` on a developer's machine still
-stops at the first failing group.) Meanwhile, `fast-checks-statics` runs `ci:fast` with
-`STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
-entry CSS budget, enforced by the fresh browser startup build. The separate
+stops at the first failing group.) Meanwhile, the `fast-checks-statics` matrix runs
+`ci:fast` with `STATION_CI_FAST_SCOPE=statics` and performance smoke in one
+job. Its sibling runs browser smoke and enforces the entry CSS budget on
+the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures
 pre-paint JavaScript on the exact merge-group pair. On full runs,
-`fast-checks` requires successful plan and statics jobs. A
+`fast-checks` requires the plan and both matrix jobs to succeed. A
 [deferred run](#heavy-checks-when-armed) requires a successful plan and
 skipped statics and shards. It supplies no execution proof.
 The `aggregate` command independently validates empty-plan omission or proves

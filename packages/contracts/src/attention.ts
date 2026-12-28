@@ -507,6 +507,8 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
   /** Verified Tailscale login and choice for a caller allowed to review it. */
   requesterLogin?: string;
   deviceOwner?: DevicePairingOwnerChoice;
+  /** As on the pairing request: its own device would act as the owner. */
+  ownDeviceActsAsOwner?: true;
   ownerHostLogin?: true;
   kind: 'device-pairing';
   source: {
@@ -532,6 +534,12 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * can only fail.
    */
   requestedScope?: string;
+  /**
+   * With {@link requestedScope}: what Approve grants while the approver has
+   * changed nothing. Optional because an older Station does not send it; a
+   * client then leaves the elevated extras off itself.
+   */
+  unchosenScope?: string;
   /**
    * A delegation only: the scope Approve would grant, to be described and
    * never edited. It is a separate field from {@link requestedScope} because an

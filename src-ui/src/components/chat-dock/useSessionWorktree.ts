@@ -16,7 +16,18 @@ export function useWorktreeRequest(conversationId: string | undefined) {
   };
 }
 
-export function useSessionWorktreeFacts(conversationId: string | undefined) {
+const CLEANUP_POLL_MS = 5_000;
+/** How long after a Session's end Station may still be looking at its copy. */
+const CLEANUP_WINDOW_MS = 2 * 60_000;
+
+/**
+ * `endedAt`: when the chat's Session ended. What became of its copy is known
+ * a moment later, so it is asked again for a while, and only then.
+ */
+export function useSessionWorktreeFacts(
+  conversationId: string | undefined,
+  { endedAt }: { endedAt?: string } = {},
+) {
   const { scope, key, enabled } = useWorktreeRequest(conversationId);
   return useQuery({
     queryKey: key,
@@ -28,5 +39,12 @@ export function useSessionWorktreeFacts(conversationId: string | undefined) {
     enabled,
     retry: false,
     retryOnMount: false,
+    ...(endedAt ? { refetchOnMount: 'always' as const } : {}),
+    refetchInterval: ({ state: { data } }) =>
+      endedAt &&
+      Date.now() - Date.parse(endedAt) < CLEANUP_WINDOW_MS &&
+      (!data || (data.worktree && !data.settlement && !data.preserved))
+        ? CLEANUP_POLL_MS
+        : false,
   });
 }

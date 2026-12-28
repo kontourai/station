@@ -75,7 +75,8 @@ independently of Draft references. Clickable prototypes require publishing tools
 
 With **Chat images from the host** on (**Settings → Agent runs**, on by
 default), a Markdown image in a reply whose address is an absolute path on the
-Station host, or a `file:` URL, is shown on every device, including the phone
+Station host (`/work/chart.png`, or one that starts with a drive letter on
+Windows), or a `file:` URL, is shown on every device, including the phone
 app, without a Project. When the reply finishes, Station reads each named image
 once and keeps a copy as a chat attachment, so it is served like an image you
 attached: only to people who can read that chat.

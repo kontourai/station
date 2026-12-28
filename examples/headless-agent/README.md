@@ -129,8 +129,9 @@ It transfers no repository or private transcript and grants no access to a
 different Station's working directory. Neither path requires Buzz.
 
 [The live exercise](../../tests/helpers/independent-task-review.ts) shows the
-calls in order. From the checkout root with Muse available, run
-`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`.
+calls in order. From the checkout root, run
+`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`,
+with `STATION_TEST_MUSE_BINARY` naming the `muse` program by its full path.
 After the paired Git checks revoke the peer grant, two isolated Stations
 use distinct local credentials and a direct test callback for packet delivery.
 One operator controls both. Muse echo exercises transport without paid work.

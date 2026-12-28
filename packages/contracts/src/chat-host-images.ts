@@ -96,7 +96,9 @@ export interface ChatHostImageMap {
 export const CHAT_HOST_IMAGE_MAX_PATH_LENGTH = 1024;
 
 const RASTER_EXTENSION = /\.(?:png|jpe?g|gif|webp)$/i;
-const WINDOWS_ABSOLUTE = /^[A-Za-z]:[\\/]/;
+/** The renderer percent-encodes a backslash. */
+const WINDOWS_ABSOLUTE = /^[A-Za-z]:(?:[\\/]|%5C)/i;
+const MARKDOWN_ESCAPE = /\\([!-/:-@[-`{-~])/g;
 
 function decoded(value: string): string {
   try {
@@ -104,6 +106,41 @@ function decoded(value: string): string {
   } catch {
     return value;
   }
+}
+
+/**
+ * A markdown destination without its escapes. In a Windows drive path a
+ * backslash is a separator, not an escape: `C:\dev\.shots\a.png` keeps every
+ * one, and only a doubled backslash means one.
+ */
+export function unescapeHostImageDestination(raw: string): string {
+  return /^[A-Za-z]:\\/.test(raw)
+    ? raw.replace(/\\\\/g, '\\')
+    : raw.replace(MARKDOWN_ESCAPE, '$1');
+}
+
+/**
+ * The Windows drive path `source` spells where a markdown parser read
+ * `parsed`, which lost the backslashes it took for escapes; or undefined when
+ * `source` spells none that parses to it.
+ */
+export function windowsPathAsWritten(
+  source: string,
+  parsed: string,
+): string | undefined {
+  if (!/^[A-Za-z]:/.test(parsed)) return undefined;
+  for (const { index } of source.matchAll(/[A-Za-z]:\\/g)) {
+    let read = '';
+    let end = index;
+    while (end < source.length && read.length < parsed.length) {
+      const escaped = /^\\[!-/:-@[-`{-~]/.test(source.slice(end, end + 2));
+      read += source[escaped ? end + 1 : end];
+      end += escaped ? 2 : 1;
+    }
+    if (read === parsed)
+      return unescapeHostImageDestination(source.slice(index, end));
+  }
+  return undefined;
 }
 
 /**

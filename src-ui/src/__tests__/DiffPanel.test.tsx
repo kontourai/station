@@ -117,12 +117,14 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost:0' }),
 }));
 
+import { ConfirmedPerson } from '../components/coding-layout/__tests__/confirmed-person';
 import {
   DiffPanel,
   LARGE_DIFF_COLLAPSE_THRESHOLD,
   ObservedDiffPanel,
 } from '../components/coding-layout/DiffPanel';
 import { parseDiffFiles } from '../components/coding-layout/diff-files';
+import { forgetKeptTexts } from '../components/coding-layout/kept-text';
 import { subscribeInteractiveWorkspacePerformanceMarks } from '../performance/interactive-workspace-performance-hooks';
 import { PaneHeadSlotsContext } from '../workspace-panes/PaneHeadSlots';
 
@@ -219,6 +221,7 @@ ${additions}
 
 afterEach(() => {
   cleanup();
+  forgetKeptTexts();
   refetchCalls = 0;
   deviceSettingCalls = [];
   diffQueryResult = { data: '', isLoading: false, error: null };
@@ -1072,6 +1075,53 @@ describe('DiffPanel inline comments after first render (station#3159)', () => {
       expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy(),
     );
     expect(textarea.isConnected).toBe(false);
+  });
+
+  test('an unfinished comment waits at its line while the panel is away, for its own folder only', async () => {
+    diffQueryResult = { data: SAMPLE_PATCH, isLoading: false, error: null };
+    commentsQueryData = [
+      {
+        id: 'c1',
+        filePath: 'foo.ts',
+        side: 'additions',
+        lineNumber: 2,
+        body: 'Existing comment',
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const first = render(<DiffPanel workingDir="/repo" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Half a thought' },
+    });
+    first.unmount();
+
+    const copy = render(<DiffPanel workingDir="/copy" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    await screen.findByRole('button', { name: 'Reply' });
+    expect(screen.queryByRole('textbox', { name: 'Comment' })).toBeNull();
+    copy.unmount();
+
+    render(<DiffPanel workingDir="/repo" projectSlug="proj" />, {
+      wrapper: ConfirmedPerson,
+    });
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Comment',
+    });
+    expect(field.value).toBe('Half a thought');
+    // Cancel is the person's own no: nothing comes back after it.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply' }));
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('');
   });
 
   test('posting a comment closes the composer, and the synced comment renders once the query updates', async () => {

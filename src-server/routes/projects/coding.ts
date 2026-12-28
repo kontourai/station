@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
@@ -328,7 +328,7 @@ async function scanWorkspaceRepos(
   const describeRepo = async (root: string, branch: string) => ({
     root,
     name: basename(root),
-    relativePath: relative(workspace, root) || '.',
+    relativePath: relative(workspace, root).split(sep).join('/') || '.',
     branch,
     ...(await versionControlFact(root)),
   });

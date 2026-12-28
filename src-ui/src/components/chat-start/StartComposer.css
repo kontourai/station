@@ -417,6 +417,10 @@
   width: 14ch;
   height: 1lh;
 }
+/* The message field has its own inset inside the frame. */
+.start-composer__box > .start-composer__alert[role="status"] {
+  padding-inline: var(--k-space-3);
+}
 /* Keep the next action beside its message when both fit. */
 .start-composer__alert:is([role="alert"], [role="status"]) {
   display: flex;

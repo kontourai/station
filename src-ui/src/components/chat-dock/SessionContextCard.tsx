@@ -42,11 +42,13 @@ import {
 } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { Empty } from '../state';
+import { BranchesLeft } from './BranchesLeft';
 import type { ChatDetailsIntent } from './chatDetailsIntent';
 import { SessionScheduledSection } from './SessionScheduledSection';
 import { WorktreeDiscardControl } from './WorktreeDiscardControl';
 import './SessionContextCard.css';
 import { branchHeading, branchLabel } from '../../utils/branchLabel';
+import { worktreePreservationLabel } from '../../utils/worktree-preservation';
 import type { WorkStatusTone } from '../../views/home/work-status';
 
 /**
@@ -384,7 +386,7 @@ function WorktreeRow({
   facts: SessionWorktreeSettlementRead;
   now: number;
 }) {
-  const { worktree, settlement } = facts;
+  const { worktree, settlement, preserved } = facts;
   const settled = settlement?.state === 'settled' ? settlement : undefined;
   if (!worktree || settled?.outcome === 'discarded') return null;
   const unfinished = settlement?.state === 'pending';
@@ -392,14 +394,27 @@ function WorktreeRow({
   return (
     <Row label="Worktree">
       {settled ? (
-        <span className="session-context-card__secondary">
-          {WORKTREE_OUTCOME[settled.outcome]}
-          {settledAgo ? ` · ${settledAgo}` : ''}
+        <span className="session-context-card__worktree">
+          <span className="session-context-card__secondary">
+            {WORKTREE_OUTCOME[settled.outcome]}
+            {settledAgo ? ` · ${settledAgo}` : ''}
+          </span>
+          {settled.evidence.branchesLeft && (
+            <BranchesLeft
+              conversationId={conversationId}
+              branches={settled.evidence.branchesLeft}
+              more={settled.evidence.moreBranchesLeft}
+            />
+          )}
         </span>
       ) : (
         <span className="session-context-card__worktree">
           <span className="session-context-card__secondary">
-            {unfinished ? 'Discard did not finish' : 'Kept for this chat'}
+            {unfinished
+              ? 'Discard did not finish'
+              : preserved
+                ? worktreePreservationLabel(preserved)
+                : 'Kept for this chat'}
           </span>
           <WorktreeDiscardControl
             conversationId={conversationId}
