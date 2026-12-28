@@ -261,7 +261,12 @@ export function ChildWorkRow({
     const engine = engineId ? engineDisplayLabel(engineId) : undefined;
     const kind = isDelegate ? 'Delegated chat' : 'Sub-agent';
     const state = row.attention ?? childWorkStatusLabel(item);
-    const detail = [engine, branch, model && modelName(model.id), agent?.name]
+    const detail = [
+      engine,
+      branch,
+      model && modelName(model.id),
+      agent?.name !== engine && agent?.name,
+    ]
       .filter(Boolean)
       .join(' · ');
     return (
@@ -311,7 +316,7 @@ export function ChildWorkRow({
             {unavailable && <span>{unavailableHint('view this work')}</span>}
             {!openable && !unavailable && <span>Transcript unavailable</span>}
           </span>
-          {openable && <ArrowRightGlyph />}
+          {openable && !stopControl && <ArrowRightGlyph />}
         </button>
         {stopControl}
         {stopHint}

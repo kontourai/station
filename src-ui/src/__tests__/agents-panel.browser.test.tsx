@@ -146,6 +146,14 @@ test.each([390, 1440])(
           .getByRole('button', { name: /Stop Check tile retries/ })
           .count(),
       ).toBe(0);
+      const delegate = panel.getByRole('button', {
+        name: /Open Save map tiles/,
+      });
+      const engine = delegate.locator('.agent-line__engine');
+      expect((await engine.textContent())?.trim()).toBe('· Codex');
+      expect(
+        await engine.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
       const last = panel.getByText('Check route imports', { exact: true });
       expect((await last.boundingBox())!.y).toBeLessThan(mobile ? 820 : 870);
       const target = panel.getByText('Set download limit', { exact: true });
