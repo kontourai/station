@@ -12,9 +12,18 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 
 const host = vi.hoisted(() => ({
   /** What the installer view answers for each engine id. */
@@ -161,6 +170,13 @@ function installerWith(
   };
 }
 
+// What knows the installer loads once; from then on a card has it at once.
+// The moment before is `EngineChoice.loading.test.tsx`.
+beforeAll(async () => {
+  mount();
+  await waitFor(() => expect(host.asked).toContain('codex'));
+  cleanup();
+});
 beforeEach(() => {
   host.installer = {};
   host.refetch = vi.fn();

@@ -17,7 +17,6 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from './client/http';
-import { refreshAllFolderReads } from './query-domains/folderReads';
 
 export type { GitInstallPlan, InstallationView };
 
@@ -231,7 +230,15 @@ export function useGitReadiness(scope: ApiRequestScope) {
   return {
     query,
     /** Git is there now: every read of a folder has another answer. */
-    arrived: useCallback(() => void refreshAllFolderReads(client), [client]),
+    arrived: useCallback(
+      // Loaded when it is needed: a page that asks for Git shows no folder.
+      () =>
+        void import('./query-domains/folderReads').then(
+          (reads) => reads.refreshAllFolderReads(client),
+          () => client.invalidateQueries(),
+        ),
+      [client],
+    ),
   };
 }
 

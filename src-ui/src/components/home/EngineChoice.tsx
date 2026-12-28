@@ -1,5 +1,5 @@
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';
-import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
+import { useEffect, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
@@ -8,13 +8,21 @@ import {
   LookingForEngine,
   SETTINGS_UNREADABLE_LINE,
 } from '../engine-install/LookingForEngine';
-import { useOneInstallation } from '../engine-install/useOneInstallation';
 import { AgentIcon } from '../icons/AgentIcon';
 import { DownloadGlyph, LockGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import './EngineChoice.css';
 import './HomeSlotNarrow.css';
-import { type InstallCheckState, useWatchInstall } from './install-check';
+import type { InstallCheckState } from './install-check';
+
+/**
+ * What knows the installer. Home is there without it: until it has loaded the
+ * card is the same one, before the host has answered.
+ */
+const loadInstallerCard = () =>
+  import('./InstallerCard').then((module) => ({
+    default: module.InstallerCard,
+  }));
 
 /** Only for a device that may not install: it shows what to run instead. */
 const loadEngineInstallHint = () =>
@@ -50,7 +58,6 @@ const NATIVE_ENGINES = [
 ] as const;
 
 type NativeEngine = (typeof NATIVE_ENGINES)[number];
-type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 interface InstallState {
   /**
@@ -79,50 +86,27 @@ interface ReadRetry {
   retryPending: boolean;
 }
 
-function ScopedNativeCard({
-  scope,
-  installCheck,
-  ...props
-}: {
+export interface NativeCardProps {
   engine: NativeEngine;
-  scope: Scope;
   recipe: ACPEngineInstallRecipe | undefined;
   statusLoaded: boolean;
   hostName: string;
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
-}) {
-  const { running, record } = useOneInstallation(props.engine.id, scope);
-  const query = useEngineInstallTerminal(props.engine.id, scope, record);
-  const terminal = query.data?.terminal;
-  const status = terminal?.status;
-  // Home watches the install, so a finish is looked for once whether or not
-  // the dialog that shows it is still open.
-  useWatchInstall(
-    { loaded: query.isSuccess && query.data !== null, terminal },
-    () => installCheck.look(props.engine.id),
-  );
-  return (
-    <NativeCard
-      {...props}
-      installCheck={installCheck}
-      state={{
-        access: !query.isSuccess
-          ? 'unknown'
-          : query.data === null
-            ? 'viewer'
-            : 'operator',
-        running,
-        finishedWell: status === 'exited' && terminal?.exitCode === 0,
-        readError: query.isError,
-      }}
-      onRetryRead={() => void query.refetch()}
-      retryPending={query.isFetching}
-    />
-  );
+  /** The choice has stood there longer than a moment. */
+  late: boolean;
 }
 
-function NativeCard({
+const UNKNOWN: InstallState = {
+  access: 'unknown',
+  running: false,
+  finishedWell: false,
+  readError: false,
+};
+/** After this, a button that is still inert says why. */
+const SAYS_SO_AFTER_MS = 1_000;
+
+export function NativeCard({
   engine,
   state,
   recipe,
@@ -130,17 +114,12 @@ function NativeCard({
   hostName,
   installCheck,
   onInstall,
+  late,
   onRetryRead,
   retryPending,
-}: {
-  engine: NativeEngine;
-  state: InstallState;
-  recipe: ACPEngineInstallRecipe | undefined;
-  statusLoaded: boolean;
-  hostName: string;
-  installCheck: InstallCheckState;
-  onInstall: (engine: NativeInstallEngine) => void;
-} & Partial<ReadRetry>) {
+}: NativeCardProps & { state: InstallState } & Partial<ReadRetry>) {
+  // Whose install this is takes longer than a moment: the button says so.
+  const checking = late && state.access === 'unknown' && !state.readError;
   const devicePresentation = useDevicePresentation();
   const viewer = state.access === 'viewer';
   const headingId = `engine-choice-${engine.id}`;
@@ -259,12 +238,15 @@ function NativeCard({
           <Button
             variant={engine.id === 'claude' ? 'primary' : 'secondary'}
             disabled={!offered || state.access === 'unknown'}
+            pending={offered && checking}
             aria-describedby={unavailable ? noInstallId : undefined}
             onClick={() => onInstall({ id: engine.id, name: engine.name })}
           >
             {state.running
               ? `Installing ${engine.name}…`
-              : `Install ${engine.name}`}
+              : offered && checking
+                ? 'Checking…'
+                : `Install ${engine.name}`}
           </Button>
           {unavailable ? (
             <p id={noInstallId} className="engine-choice__line">
@@ -296,6 +278,11 @@ export function EngineChoice({
 }) {
   const scope = useHostRequestAuthorityScope();
   const status = useSystemStatus();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), SAYS_SO_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
   return (
     <section
       className="engine-choice"
@@ -320,20 +307,25 @@ export function EngineChoice({
             hostName,
             installCheck,
             onInstall,
+            late,
           };
           return scope ? (
-            <ScopedNativeCard key={engine.id} scope={scope} {...props} />
-          ) : (
-            <NativeCard
+            <LazyBoundary
               key={engine.id}
-              state={{
-                access: 'unknown',
-                running: false,
-                finishedWell: false,
-                readError: false,
-              }}
-              {...props}
+              load={loadInstallerCard}
+              shareAcrossMounts
+              pending={<NativeCard state={UNKNOWN} {...props} />}
+              unavailable={(retry) => (
+                <NativeCard
+                  state={{ ...UNKNOWN, readError: true }}
+                  onRetryRead={retry}
+                  {...props}
+                />
+              )}
+              componentProps={{ scope, ...props }}
             />
+          ) : (
+            <NativeCard key={engine.id} state={UNKNOWN} {...props} />
           );
         })}
         <li
