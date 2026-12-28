@@ -266,6 +266,7 @@
 
 .notification-history__action {
   display: inline-flex;
+  gap: var(--k-space-1);
   min-width: var(--touch-target-min, 32px);
   min-height: var(--touch-target-min, 32px);
   align-items: center;

@@ -33,11 +33,13 @@ import { useNotificationOpen } from './useNotificationOpen';
 type Scope = NonNullable<AttentionInboxController['authority']>;
 
 export function UpdateLink({
+  icon,
   href,
   label,
   authority,
   onOpen,
 }: {
+  icon?: ReactNode;
   href: string;
   label: string;
   authority: Scope;
@@ -55,6 +57,7 @@ export function UpdateLink({
         onOpen?.();
       }}
     >
+      {icon}
       {label}
     </a>
   );

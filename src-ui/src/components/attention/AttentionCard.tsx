@@ -107,10 +107,10 @@ import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
 import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
 import {
   CheckGlyph,
-  CloseGlyph,
   MessageGlyph,
   PullRequestGlyph,
   SendGlyph,
+  ToggleOffGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -788,7 +788,7 @@ function PullRequestFeedbackActions({
             disabled={change.isPending}
             onClick={() => change.mutate('turn-off')}
           >
-            <CloseGlyph />
+            <ToggleOffGlyph />
             Turn off agent feedback
           </NoticeAction>
         )}

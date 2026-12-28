@@ -20,10 +20,10 @@ import {
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import {
   CheckGlyph,
-  CloseGlyph,
   MessageGlyph,
   PullRequestGlyph,
   SendGlyph,
+  ToggleOffGlyph,
 } from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
@@ -281,7 +281,7 @@ function PullRequestFeedbackUpdate({
   if (item.viewerMayChange) {
     items.push({
       id: 'turn-off-feedback',
-      icon: <CloseGlyph />,
+      icon: <ToggleOffGlyph />,
       label: 'Turn off agent feedback',
       disabled: change.isPending,
       onSelect: () => change.mutate('turn-off'),
@@ -310,6 +310,7 @@ function PullRequestFeedbackUpdate({
           <UpdateLink
             href={item.openHref}
             label="Open chat"
+            icon={<MessageGlyph />}
             authority={authority}
             onOpen={onOpen}
           />
