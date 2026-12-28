@@ -1,0 +1,7 @@
+{
+  "revision": "32da71175dc531bf70a4a41aab6520e0bcc996a0",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"The parity matrix's rows on services and uninstall still hold: install.ps1 refuses as install.sh does, now also for a running launcher whose service is not in the recorded data folder.","inputs":["packages/shared/src/installer/full-install.ts"]}
+  ]
+}

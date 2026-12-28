@@ -3195,7 +3195,10 @@ The unit keeps the ports it was installed with: an installer run that names
 another port explicitly refuses rather than ignoring it. A registered unit
 that is not running (stopped, or waiting to be restarted after a crash) is
 stopped for the switch and left stopped, and the installer starts no separate
-Station beside it; `service start` starts it on the new version. Every unit
+Station beside it; `service start` starts it on the new version. The installer
+looks for services in the data folder it recorded. If the service launcher runs
+from this install root for another data folder, `station upgrade`, the installer
+and its `uninstall` change nothing and say how to go on. Every unit
 sets `STATION_SERVICE_MANAGED=1`, and systemd waits 165 seconds
 (`TimeoutStopSec`) before it kills the unit: the launcher gives `service run`
 65 seconds to stop, then kills it and runs that version's own `station stop`.
