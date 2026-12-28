@@ -5,6 +5,7 @@ import {
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
 import { log } from '@/utils/logger';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 import type { AppConfig } from '../types';
 
 type ConfigData = AppConfig & {
@@ -53,10 +54,10 @@ export interface ConfigSnapshot {
   dataUpdatedAt: number;
 }
 
-export function useConfigSnapshot(): ConfigSnapshot {
-  const { data, error, dataUpdatedAt, refetch } = useConfigQuery();
+export function useConfigSnapshot(enabled = true): ConfigSnapshot {
+  const { data, error, dataUpdatedAt, refetch } = useConfigQuery({ enabled });
 
-  if (error) log.api('Failed to fetch config:', error);
+  if (enabled && error) log.api('Failed to fetch config:', error);
 
   return {
     config: (data as ConfigData) || null,
@@ -67,7 +68,9 @@ export function useConfigSnapshot(): ConfigSnapshot {
 }
 
 export function useConfig(): ConfigData | null {
-  return useConfigSnapshot().config;
+  const member = useIsStationMember();
+  const { config } = useConfigSnapshot(!member);
+  return member ? null : config;
 }
 
 /**
@@ -86,7 +89,7 @@ export function useConfig(): ConfigData | null {
  * "loading", and `isLoading` would report a stale read as settled.
  */
 export function useConfigSettled(): boolean {
-  return !useConfigQuery().isFetching;
+  return !useConfigQuery({ enabled: !useIsStationMember() }).isFetching;
 }
 
 export function useConfigActions() {

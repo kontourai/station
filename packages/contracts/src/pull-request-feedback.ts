@@ -149,6 +149,8 @@ export interface PullRequestReviewThreadComment {
   id: string;
   /** Forge login; empty for a deleted account. */
   author: string;
+  /** A person who belongs to the repository. Absent: a bot, others, unknown. */
+  authorIsMember?: true;
   body: string;
   url?: string;
   createdAt: string;
@@ -171,6 +173,8 @@ export interface PullRequestReviewThread {
 export interface PullRequestFeedbackReview {
   id: string;
   author: string;
+  /** As on a thread's comment. */
+  authorIsMember?: true;
   /** Upper-case: APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED. */
   state: string;
   body: string;
@@ -192,6 +196,8 @@ export interface PullRequestFeedbackObservation {
   baseRefName: string;
   /** The owner of the repository the head branch lives in. */
   headOwner?: string;
+  /** The head branch lives in another repository. Absent: not known. */
+  crossRepository?: boolean;
   mergeable: 'mergeable' | 'conflicting' | 'unknown';
   reviewDecision?: string;
   checks: PullRequestFeedbackCheck[];

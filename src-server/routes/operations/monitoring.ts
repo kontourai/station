@@ -66,6 +66,17 @@ export interface MonitoringDeps {
    * is left out for such a request. Absent: no such row is left out.
    */
   holdAppliesToRequest?: (request: Request) => boolean;
+  /**
+   * For the live stream: whether the connection is still allowed and still
+   * the principal, with the standing, it opened as. Asked before each row;
+   * a change ends the stream. Absent: never asked.
+   */
+  isStreamCurrent?: (request: Request) => boolean;
+  /**
+   * Waits out "cannot tell" (a sign-in being asked again) before a row:
+   * true to send it, false to end the stream. Absent: never waits.
+   */
+  whenStreamDecided?: (request: Request) => Promise<boolean>;
   activeAgents: Map<string, MonitoringAgent>;
   agentStats: Map<
     string,
@@ -105,6 +116,14 @@ export interface MonitoringDeps {
    * Absent only in personal-mode compatibility wiring.
    */
   readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
+  /**
+   * Authority model v2 (RD-7): whether the request is held to Project roles,
+   * that is, anyone but the operator. The agent roster, their conversation
+   * counts and the process-wide metrics are the operator's, kept outside
+   * every Project, so such a caller gets the empty projection a hosted
+   * Station gives.
+   */
+  heldToProjects?: (request: Request) => Promise<boolean> | boolean;
   canReadMonitoringEvent?: (
     event: unknown,
     authority: SessionReadAuthority,
@@ -117,6 +136,13 @@ export interface MonitoringDeps {
    * for no one and reads no rows.
    */
   eventOwnerForRequest?: (request: Request) => string | null | undefined;
+  /**
+   * Whether this request may name whose rows it reads (`userId`, or the
+   * `x-user-id` header): only the operator in person with full standing.
+   * For everybody else a named owner is ignored and the read is about
+   * whoever is asking. Absent: nobody may.
+   */
+  mayNameRowOwner?: (request: Request) => boolean;
   /**
    * Every row owner the request's principal may read: itself plus, in a
    * personal Station, the rest of its personal conversation account (the
@@ -135,6 +161,22 @@ export interface MonitoringDeps {
  * so the host's OS username never matched them and every reader came back
  * empty. The alias is only a fallback for compositions with no authority.
  */
+/**
+ * The owner a monitoring read names, if the request may name one at all
+ * ({@link MonitoringDeps.mayNameRowOwner}); `undefined` reads as the caller.
+ */
+export function namedRowOwner(
+  request: Request,
+  query: (name: string) => string | undefined,
+  deps: Pick<MonitoringDeps, 'mayNameRowOwner'>,
+): string | undefined {
+  const named =
+    query('userId') || request.headers.get('x-user-id') || undefined;
+  return named !== undefined && deps.mayNameRowOwner?.(request) === true
+    ? named
+    : undefined;
+}
+
 export function monitoringReadOwnerIds(
   requestedUserId: string | undefined,
   authority: SessionReadAuthority | undefined,
@@ -224,6 +266,14 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
   // Get agent stats
   app.get('/stats', async (c) => {
     try {
+      if ((await deps.heldToProjects?.(c.req.raw)) === true)
+        return c.json({
+          success: true,
+          data: {
+            agents: [],
+            summary: { totalAgents: 0, activeAgents: 0, runningAgents: 0 },
+          },
+        });
       const authority = deps.readAuthorityForRequest?.(c.req.raw);
       const hosted = authority && isHostedSessionReadAuthority(authority);
       const agents = await Promise.all(
@@ -316,7 +366,10 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
   app.get('/metrics', async (c) => {
     try {
       const authority = deps.readAuthorityForRequest?.(c.req.raw);
-      if (authority && isHostedSessionReadAuthority(authority)) {
+      if (
+        (await deps.heldToProjects?.(c.req.raw)) === true ||
+        (authority && isHostedSessionReadAuthority(authority))
+      ) {
         // metricsLog is an unbound process-wide aggregate. Returning an empty
         // projection avoids both population counts and content-derived cost.
         return c.json({
@@ -407,7 +460,11 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
     const authority = deps.readAuthorityForRequest?.(c.req.raw);
     const startTime = c.req.query('start');
     const endTime = c.req.query('end');
-    const requestedUserId = c.req.query('userId') || c.req.header('x-user-id');
+    const requestedUserId = namedRowOwner(
+      c.req.raw,
+      (name) => c.req.query(name),
+      deps,
+    );
     const fixedOwner = deps.eventOwnerForRequest?.(c.req.raw);
     if (
       fixedOwner === null ||
@@ -666,7 +723,12 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       };
       await stream.writeSSE({ data: JSON.stringify(connectedEvent) });
 
+      let writes: Promise<void> = Promise.resolve();
       const eventHandler = (event: any) => {
+        if (deps.isStreamCurrent?.(request) === false) {
+          stream.abort();
+          return;
+        }
         // History's owner rule, on either owner field. Writers stamp
         // `station.user.id`, so checking `userId` alone admitted every
         // principal's rows. An unowned live row still streams, as before.
@@ -687,13 +749,22 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
           return;
         if (!canReadMonitoringEvent(event, authority, deps)) return;
         if (heldRow(event)) return;
-        stream
-          .writeSSE({
-            data: JSON.stringify(
-              redactMonitoringContent(event as MonitoringEvent),
-            ),
-          })
-          .catch(() => {});
+        const data = JSON.stringify(
+          redactMonitoringContent(event as MonitoringEvent),
+        );
+        // In order, and only once it is known the caller is still who it
+        // was: "cannot tell" holds the row back, a change ends the stream.
+        writes = writes.then(async () => {
+          if (stream.aborted) return;
+          if (
+            deps.whenStreamDecided &&
+            !(await deps.whenStreamDecided(request))
+          ) {
+            stream.abort();
+            return;
+          }
+          await stream.writeSSE({ data }).catch(() => {});
+        });
       };
 
       deps.monitoringEvents.on('event', eventHandler);

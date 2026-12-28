@@ -1535,6 +1535,25 @@ describe('projectRuntimeEventsToMessages', () => {
       expect(messages[2]?.metadata?.steerInterruptedRun).toBe(true);
     });
 
+    it('a turn that ran without the chat’s full access keeps why on its message', () => {
+      const messages = projectRuntimeEventsToMessages([
+        ev({ method: 'turn.started', turnId: 'r1', prompt: 'one' }),
+        ev({ method: 'turn.completed', turnId: 'r1', finishReason: 'stop' }),
+        ev({
+          method: 'turn.started',
+          turnId: 'r2',
+          prompt: 'two',
+          fullAccessRefused: 'device',
+        }),
+        ev({ method: 'turn.completed', turnId: 'r2', finishReason: 'stop' }),
+      ]);
+      expect(
+        messages
+          .filter((message) => message.role === 'user')
+          .map((message) => message.metadata?.fullAccessRefused),
+      ).toEqual([undefined, 'device']);
+    });
+
     it('correlates each assistant message to its own turn across turns', () => {
       const messages = projectRuntimeEventsToMessages([
         ev({ method: 'turn.started', turnId: 'r1', prompt: 'one' }),

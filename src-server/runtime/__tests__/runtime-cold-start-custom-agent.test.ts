@@ -78,6 +78,10 @@ import { listProviders } from '../../providers/registries/registry.js';
 import * as chatTitleGeneration from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import {
+  credentialAuthorizedForScope,
+  PAIRING_WS_SCOPES,
+} from '../../security/pairing-route-scopes.js';
+import {
   principalKey,
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
@@ -1480,12 +1484,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as unknown as {
       appConfig: { titleModel?: string };
       orchestrationEventStore: EventStore;
+      orchestrationService: {
+        sessionRecordedOwnerId(threadId: string): string | undefined;
+        shutdown(): Promise<void>;
+      };
     };
     subject.appConfig = {
       ...subject.appConfig,
       titleModel: 'test-title-model',
     };
     const store = subject.orchestrationEventStore;
+    // Orchestration events come from the orchestration service, which the
+    // runtime holds before any event is published. This runtime is not
+    // initialized, so it holds one that answers the chat's recorded owner
+    // from the same store, as the service does.
+    subject.orchestrationService = {
+      sessionRecordedOwnerId: (id) => store.findSessionOwnerUserId(id),
+      shutdown: async () => {},
+    };
     const candidate = vi.spyOn(store, 'conversationTitleGenerationCandidate');
     const write = vi.spyOn(store, 'recordGeneratedConversationTitle');
     const threadId = 'claude:title-shutdown';
@@ -2214,7 +2230,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         limiter: expect.anything(),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
@@ -2576,8 +2592,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   });
 
   // #3586 security review: through the real runtime composition, (1) the
-  // voice listener's credential check refuses account-bound devices and
-  // personal tokens, and (2) loading local accounts installs the account
+  // voice scope check refuses account-bound devices and personal tokens, and (2) loading local accounts installs the account
   // directory on device pairing, and shutdown removes it.
   it('voice refuses account-bound devices and tokens; local accounts install and remove the account directory', async () => {
     home = await createSchemaHome('station-coldstart-account-tokens-');
@@ -2648,10 +2663,15 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         requestId: request.requestId,
       }).credential;
     };
-    const voice = vi.mocked(attachVoiceWebSocket).mock.calls.at(-1)?.[3];
-    expect(voice).toBeDefined();
-    await expect(voice!.verifyCredential(pair(false))).resolves.toBe(true);
-    await expect(voice!.verifyCredential(pair(true))).resolves.toBe(false);
+    // What a voice session's request asks before it hands out a ticket.
+    const mayUseVoice = (credential: string) =>
+      credentialAuthorizedForScope(
+        security,
+        PAIRING_WS_SCOPES.voice,
+        credential,
+      );
+    await expect(mayUseVoice(pair(false))).resolves.toBe(true);
+    await expect(mayUseVoice(pair(true))).resolves.toBe(false);
 
     await runtime.shutdown();
     runtime = undefined;
@@ -3072,7 +3092,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
     );

@@ -41,9 +41,11 @@ in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
 With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
-and its items, the Station by name, Discover apps and Settings. It uses two
-columns on a wide screen and one on a phone. **Actions** starts with New chat,
-New project, Connect a device and Add a provider. **Chats** follows.
+and its items, the Station by name, Devices with access, Discover apps and
+Settings. Search for `phone` to find **Devices with access**. The list uses
+two columns on a wide screen and one on a phone. **Actions** includes New
+chat, New project, Add a provider and, where available, Connect a device.
+Members do not get commands that run apps. **Chats** follows.
 
 Type to search a ranked list of places, actions and chats. When an unfiltered
 search has no matches, **Ask Station about …** opens a new chat with your text

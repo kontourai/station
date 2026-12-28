@@ -208,6 +208,11 @@ field; see [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 
 ### Turn admission policy
 
+`chat-part-somebody-elses` refuses a write or approval by the Station owner
+when someone else owns part of the chat. Retrying cannot change that result.
+A turn that runs without the requested full access can carry `fullAccessRefused`
+into the transcript.
+
 `TurnStartedEvent.resourceAdmissionIntent` records an explicit Station engine-start policy
 separately from `dispatchOrigin` source attribution. Station replaces an
 adapter-supplied policy when correlating the accepted send. Recovery reads the
@@ -1313,7 +1318,14 @@ untargeted run; absent for older records),
 `AUTOMATION_RUN_POLICY` (fatigue threshold, lateness cutoff, turn deadline),
 `automationRunClientTurnId`, and `SCHEDULER_EXECUTION_LIMITS.maxConcurrentConversationHandoffs`
 (the separate pool a targeted run holds only until its turn is queued).
-It also owns a job's name: `SchedulerJob.name` is the internal slug, and the
+`SchedulerJob.wontRun` identifies an automation attributed to another person
+(`another-person`) or one whose creator Station cannot establish (`no-creator`).
+`ownerSince` records when and how it became the Station owner's. The scheduler
+refuses to run a held job with `automation_wont_run`. Separately,
+`AutomationRuleList.chatRefusals` gives each affected rule's reason for
+leaving its target chat alone.
+
+The scheduler contract uses `SchedulerJob.name` for the internal slug. The
 optional `displayName` (at most `SCHEDULER_JOB_DISPLAY_NAME_MAX_CHARS`,
 checked by `isSchedulerJobDisplayName`) is what people read and rename.
 `schedulerJobSlug` and `schedulerJobSlugCandidates` derive the slugs a
@@ -1589,6 +1601,7 @@ non-retryable.
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
+| `engine_owner_only` | `permission_denied` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1663,6 +1676,7 @@ non-retryable.
 | `workload-memory-pressure-cleared` | `warning` | `false` |
 | `sandbox_unavailable` | `permission_denied` | `false` |
 | `provider_model_unavailable` | `model_unavailable` | `false` |
+| `recipient_source_private_address` | `permission_denied` | `false` |
 | `step_engine_unsupported` | `input_unsupported` | `false` |
 
 The [source inventory guard](../../scripts/__tests__/provider-failure-inventory.test.ts)
@@ -3500,11 +3514,11 @@ three rules:
 
 - The marker belongs to the request's person
   ([`readMarkerPersonKey`](../../src-server/services/read-markers/read-marker-service.ts)).
-  On a personal Station the local operator and each paired device that holds
-  owner standing (`DevicePairingService.deviceHasOwnerStanding`) are one
-  person, so reading on one clears unread on the others. Any other device,
-  such as a read-only visitor, is its own person and never receives the
-  owner's changes. On a hosted Station it is the verified
+  On a personal Station the local operator and every live paired device with
+  no person binding (`ownerDevicePredicate`) are one person, so reading on one
+  clears unread on the others. A device bound to another person and a remote
+  Station have their own read state, or none, and never receive the owner's
+  changes. On a hosted Station it is the verified
   person inside the tenant, so one member reading never clears another's; a
   request that carries only the tenant has no read state and is refused. No
   body field names a person.
@@ -3549,8 +3563,8 @@ owner reads every runtime conversation's content up to the cutoff, and every
 file-backed conversation's up to the moment read state began, as seen, as
 before upgrading. The owner is exactly one key, `personal:owner`, fixed by
 Station's own rules: the local operator, a bare personal principal, and a
-paired device with owner standing all resolve to it. Every other key,
-including a visitor device, has no baseline, so its history reads unread. A
+paired device with no person binding all resolve to it. Every other key,
+including a device bound to another person, has no baseline, so its history reads unread. A
 hosted Station gives nobody a baseline: all history from before the upgrade
 reads unread there. Who had a record before the upgrade is never sampled.
 Anything appended after the cutoff reads unread until rendered, for

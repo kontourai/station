@@ -360,6 +360,21 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
  */
 export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
 
+/** Refused: only the Station's owner may set up or start a job. */
+export const SCHEDULER_JOB_OWNER_ONLY = 'automation_owner_only';
+/** Refused: the job won't run until the owner takes it over. */
+export const SCHEDULER_JOB_WONT_RUN = 'automation_wont_run';
+/** Taking a job over refused: a run of it is still going. */
+export const SCHEDULER_JOB_RUNNING = 'automation_running';
+/** Taking a job over refused: which Agent answers in its chat is not known. */
+export const SCHEDULER_JOB_AGENT_UNKNOWN = 'automation_agent_unknown';
+
+/**
+ * Why a job won't run although nothing is wrong with it: somebody other than
+ * the Station's owner set it up, or Station can't tell whether the owner did.
+ */
+export type SchedulerJobWontRun = 'another-person' | 'no-creator';
+
 export interface SchedulerJob {
   /** Internal slug: the identity routes, runs and stats are keyed by. */
   name: string;
@@ -383,6 +398,21 @@ export interface SchedulerJob {
   projectId?: string;
   /** Read-only on list results. A Project hold prevents runs without changing `enabled`. */
   projectHold?: 'unavailable' | 'paused-or-archived' | 'preview-off';
+  /**
+   * Read-only on list results: no run starts, whatever `enabled` says, until
+   * the Station's owner takes the job over.
+   */
+  wontRun?: SchedulerJobWontRun;
+  /**
+   * Read-only: how a job somebody else, or nobody, was recorded for became the
+   * owner's. `taken-over`: they did it. `alone`: Station did, because nobody
+   * else was here. `from` is who was recorded before, if anybody.
+   */
+  ownerSince?: Readonly<{
+    at: string;
+    how: 'taken-over' | 'alone';
+    from?: string;
+  }>;
   /**
    * Server-recorded creator every run acts as (#2377 slice D: untargeted
    * jobs too; #5126: a Project job's Task too). Who may change or run a job
@@ -536,7 +566,16 @@ export interface AddJobOpts {
 export type SchedulerAutomationCreator = Readonly<{
   userId: string;
   principal?: import('./principal').PrincipalRef;
-  ownerAttribution?: 'verified-bound' | 'unattributed-agent';
+  ownerAttribution?:
+    | 'verified-bound'
+    | 'verified-narrowed'
+    | 'unattributed-agent';
+  /**
+   * Owner decision RD-1: created from a paired device without owner
+   * standing, so each run is sent with that standing and never runs with the
+   * operator's elevated agent powers.
+   */
+  standing?: 'narrowed';
 }>;
 
 export interface UpdateJobOpts {
@@ -603,6 +642,13 @@ export interface SchedulerStats {
 }
 
 export interface SchedulerStatus {
+  /**
+   * Whether a job this person sets up would run. Absent: an older Station,
+   * which takes one from anybody.
+   */
+  maySetUp?: boolean;
+  /** Offer take-over only on true. The write checks the caller and job again. */
+  mayTakeOver?: boolean;
   providers: Record<
     string,
     SchedulerProviderStatus & { id: string; displayName: string }

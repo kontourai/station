@@ -52,18 +52,21 @@ function setup() {
     'chat-b': [{ ...PR, repository: { owner: 'ACME', name: 'Widgets' } }],
     'review-123': [PR],
   };
+  /** Chats the owner may only switch things off in. */
+  const endOnly = new Set<string>();
   const ownership = new PullRequestFeedbackOwnership({
     store: () => store,
     readStore: () => store,
     linkedIdentities: async (id) => linked[id] ?? [],
     session: () => ({ state: 'idle', ownerUserId: 'owner' }),
-    mayContinue: (_id, userId) => userId === 'owner',
+    mayContinue: (id, userId) => userId === 'owner' && !endOnly.has(id),
+    mayEnd: (_id, userId) => userId === 'owner',
     title: (id) => (id === 'chat-a' ? 'Fix the parser' : undefined),
   });
   const viewer = (
     canRead: (id: string) => boolean = () => true,
   ): PullRequestFeedbackViewer => ({ userId: 'owner', canRead });
-  return { store, ownership, viewer };
+  return { store, ownership, viewer, endOnly };
 }
 
 describe('pull request feedback ownership', () => {
@@ -306,6 +309,39 @@ describe('pull request feedback ownership', () => {
       }),
     ).toEqual({ kind: 'not-linked' });
   });
+});
+
+it('where the owner may only end things, feedback goes off by its switches or as a whole, and never on', async () => {
+  const { ownership, viewer, endOnly } = setup();
+  const write = (settings: typeof ON) =>
+    ownership.write({
+      conversationId: 'chat-a',
+      identity: PR,
+      settings,
+      viewer: viewer(),
+    });
+  const OFF = { ...ON, fixFailingChecks: false };
+  for (const off of [
+    () => write(OFF),
+    () =>
+      ownership.off({
+        conversationId: 'chat-a',
+        identity: PR,
+        viewer: viewer(),
+      }),
+  ]) {
+    endOnly.clear();
+    expect(await write(ON)).toMatchObject({ kind: 'ok' });
+    endOnly.add('chat-a');
+    expect(await write({ ...ON, addressReviewComments: true })).toEqual({
+      kind: 'not-permitted',
+    });
+    expect(await off()).toMatchObject({
+      kind: 'ok',
+      view: { status: { state: 'off' } },
+    });
+    expect(await write(ON)).toEqual({ kind: 'not-permitted' });
+  }
 });
 
 describe('a held-for-checks status', () => {

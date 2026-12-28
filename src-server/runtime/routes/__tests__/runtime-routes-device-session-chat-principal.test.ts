@@ -48,6 +48,7 @@ import { ConsentChannelService } from '../../../services/consent/consent-channel
  */
 
 import { randomUUID } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -58,9 +59,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { serve } from '@hono/node-server';
 import { PUBLIC_ANSWER_SHARE_VIEW_PATH } from '@kontourai/station-contracts/answer-share';
 import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import {
@@ -72,6 +77,8 @@ import {
   PAIRING_SCOPE_PRESETS,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   pairingScopePresetString,
+  STATION_CALLER_HEADER,
+  STATION_CALLER_HEADER_VALUE,
   STATION_CONNECTION_REFUSED_CODE,
 } from '@kontourai/station-contracts/environment-security';
 import { INPUT_REQUEST_SCHEMA } from '@kontourai/station-contracts/input-request';
@@ -95,6 +102,7 @@ import {
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { createChatRuntimeFixture } from '../../../__test-utils__/chat-runtime-fixture.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -110,6 +118,11 @@ import {
 } from '../../../knowledge-store/neo4j-connection.js';
 import { NEO4J_SYNC_QUERIES } from '../../../knowledge-store/neo4j-graph-sync.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
+import {
+  matchPairingScopeRule,
+  PAIRING_SCOPE_ROUTE_TABLE,
+  requiredExternalSurfaceCapability,
+} from '../../../security/pairing-route-scopes.js';
 import { SecurityAuditLog } from '../../../security/security-audit-log.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
@@ -120,6 +133,7 @@ import {
   deploymentAccountPrincipal,
 } from '../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
+import { OPERATOR_SESSION_COOKIE } from '../../../services/identity/operator-sessions.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import {
   ActionOperationService,
@@ -128,6 +142,7 @@ import {
 import { attachmentBlobRefFor } from '../../../services/orchestration/attachment-blob-store.js';
 import { AttachmentStagingService } from '../../../services/orchestration/attachment-staging-service.js';
 import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -153,12 +168,23 @@ import {
   INTERNAL_INGRESS_IDENTITY_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import {
+  accountBoundProjectRouteMayPass,
+  installPersonGate,
+  PERSON_ADDRESSES,
+  PERSON_SCOPE_LEAF_REASONS,
+  personRouteAllowed,
+  SIGN_IN_NO_LONGER_CURRENT,
+  STATION_OWNER_ONLY,
+} from '../../bootstrap/account-bound-device-gate.js';
+import * as memberCaller from '../../bootstrap/account-member-caller.js';
 import { orchestrationUsageRefFor } from '../../bootstrap/orchestration-usage-ref.js';
 import {
   RuntimeEventLog,
   type RuntimeEventQueryOptions,
 } from '../../conversation/runtime-event-log.js';
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
+import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
@@ -180,7 +206,33 @@ vi.mock('../../../security/station-connection-calls.js', async (original) => {
 });
 afterEach(() => {
   stationGate.open = false;
+  personGate.open = false;
 });
+
+// The gate for other people. Held open for an address a test adds itself,
+// which no list can name.
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
 // suite's entire point is exercising the REAL credential pipeline
@@ -253,6 +305,244 @@ const task: TaskRecord = {
 } as unknown as TaskRecord;
 
 const operatorApproval: PairingApproval = { kind: 'presented-credential' };
+
+/**
+ * Every mounted address a person may reach outside Projects, as reviewed by
+ * hand against its reason (`PERSON_ADDRESSES`, `PERSON_SCOPE_LEAF_REASONS`).
+ * Filled from the coverage test's printed table after review, never by a
+ * run. First reviewed 2026-12-23 (182 addresses); Agent management and
+ * private memory closed, own staged attachments and running turns opened
+ * on 2026-12-24, and a person's own conversations under an Agent reopened,
+ * not what runs a model for them, and files in their own chats; standing
+ * permission and what changes an Agent's tools closed (183).
+ */
+const PERSON_REACHABLE_REVIEWED: readonly string[] = [
+  'DELETE /agents/x/conversations/x',
+  'DELETE /agents/x/conversations/x/owned',
+  'DELETE /agents/x/conversations/x/summary',
+  'DELETE /api/access/tokens/x',
+  'DELETE /api/analytics/recipient-candidates/x',
+  'DELETE /api/analytics/saved-views/x',
+  'DELETE /api/analytics/source-enrollments/x',
+  'DELETE /api/analytics/source-grant-approvals/x',
+  'DELETE /api/me/layouts/x',
+  'DELETE /api/me/notifications/x',
+  'DELETE /api/orchestration/attachment-staging/x',
+  'DELETE /api/tasks/x/room/agent-requests/shared/x',
+  'DELETE /api/tasks/x/work-chats',
+  'DELETE /api/tool-library/projects/x/teams/x',
+  'GET /agents',
+  'GET /agents/x/conversations',
+  'GET /agents/x/conversations/x/export',
+  'GET /agents/x/conversations/x/messages',
+  'GET /agents/x/conversations/x/stats',
+  'GET /agents/x/conversations/x/summary',
+  'GET /agents/x/health',
+  'GET /agents/x/mcp-prompts',
+  'GET /agents/x/station-tools',
+  'GET /agents/x/tools',
+  'GET /agents/x/workflows/files',
+  'GET /agents/x/workflows/x',
+  'GET /api/access/tokens',
+  'GET /api/account-auth',
+  'GET /api/account-auth/continuations',
+  'GET /api/account-auth/session',
+  'GET /api/account-auth/x',
+  'GET /api/action-operations',
+  'GET /api/agents',
+  'GET /api/agents/x',
+  'GET /api/agents/x/binding',
+  'GET /api/analytics/recipient-candidates',
+  'GET /api/analytics/recipient-candidates/x',
+  'GET /api/analytics/recipient-candidates/x/source-confirmation/requests/x',
+  'GET /api/analytics/saved-views',
+  'GET /api/analytics/saved-views/x',
+  'GET /api/analytics/saved-views/x/export',
+  'GET /api/analytics/source-enrollments',
+  'GET /api/analytics/source-enrollments/x',
+  'GET /api/analytics/source-grant-approvals/requests/x',
+  'GET /api/analytics/source-grant-approvals/x',
+  'GET /api/analytics/usage-export',
+  'GET /api/attachments/x',
+  'GET /api/auth/authority',
+  'GET /api/feature-previews',
+  'GET /api/insights',
+  'GET /api/knowledge/adapters',
+  'GET /api/knowledge/capabilities',
+  'GET /api/knowledge/roots',
+  'GET /api/knowledge/roots/x/graph',
+  'GET /api/knowledge/roots/x/records',
+  'GET /api/knowledge/roots/x/records/x',
+  'GET /api/knowledge/s3-sources/capabilities',
+  'GET /api/knowledge/s3-sources/projects/x',
+  'GET /api/knowledge/s3-sources/projects/x/x/object',
+  'GET /api/knowledge/s3-sources/projects/x/x/objects',
+  'GET /api/me/appearance',
+  'GET /api/me/layouts',
+  'GET /api/me/layouts/x',
+  'GET /api/me/layouts/x/open',
+  'GET /api/me/notifications',
+  'GET /api/me/preferences',
+  'GET /api/orchestration/attachment-staging/capability',
+  'GET /api/orchestration/events',
+  'GET /api/orchestration/sessions',
+  'GET /api/orchestration/sessions/read-model',
+  'GET /api/orchestration/sessions/x/event-window',
+  'GET /api/orchestration/sessions/x/input-requests/x',
+  'GET /api/orchestration/sessions/x/requests/x',
+  'GET /api/orchestration/work-claims',
+  'GET /api/plugins',
+  'GET /api/plugins/safe-mode',
+  'GET /api/plugins/x/bundle.css',
+  'GET /api/plugins/x/bundle.js',
+  'GET /api/runs',
+  'GET /api/system/core-update/running-turns',
+  'GET /api/system/identity',
+  'GET /api/tasks',
+  'GET /api/tasks/x/children',
+  'GET /api/tasks/x/room',
+  'GET /api/tasks/x/room/agent-decisions/shared',
+  'GET /api/tasks/x/room/agent-requests/shared',
+  'GET /api/tasks/x/room/agent-requests/shared-capabilities',
+  'GET /api/tasks/x/room/agent-results/shared',
+  'GET /api/tasks/x/room/agent-results/x/x',
+  'GET /api/tasks/x/room/agent-results/x/x/review',
+  'GET /api/tasks/x/room/document',
+  'GET /api/tasks/x/room/events',
+  'GET /api/tasks/x/room/history',
+  'GET /api/tasks/x/work-chats',
+  'GET /api/tasks/x/work-chats/x',
+  'GET /api/tool-library/access',
+  'GET /api/tool-library/accounts/x',
+  'GET /api/tool-library/catalog',
+  'GET /api/tool-library/projects/x/agents',
+  'GET /api/tool-library/projects/x/stewardship',
+  'GET /api/tool-library/projects/x/teams',
+  'GET /api/tool-library/requests',
+  'GET /events',
+  'GET /monitoring/events',
+  'GET /monitoring/metrics',
+  'GET /monitoring/stats',
+  'PATCH /agents/x/conversations/x',
+  'PATCH /api/me/preferences',
+  // Public: anyone without a session reaches it too, so a signed-in person
+  // asking for a device of their own gets nothing more from it.
+  'POST /.well-known/station/v1/pairing/access-request',
+  'POST /.well-known/station/v1/pairing/exchange',
+  'POST /.well-known/station/v1/pairing/request',
+  'POST /agents/x/conversations/x/context',
+  'POST /agents/x/conversations/x/fork',
+  'POST /agents/x/conversations/x/summary/dismiss',
+  'POST /agents/x/conversations/x/summary/show',
+  'POST /agents/x/invoke',
+  'POST /agents/x/invoke/stream',
+  'POST /agents/x/mcp-prompts/run',
+  'POST /agents/x/tools/x',
+  'POST /api/access/tokens',
+  'POST /api/account-auth/accept-invitation',
+  'POST /api/account-auth/continuations/adopt-cookie/challenge',
+  'POST /api/account-auth/continuations/adopt-cookie/complete',
+  'POST /api/account-auth/continuations/adopt-cookie/revoke-alias',
+  'POST /api/account-auth/continuations/challenge',
+  'POST /api/account-auth/continuations/exchange',
+  'POST /api/account-auth/continuations/login',
+  'POST /api/account-auth/continuations/native/challenge',
+  'POST /api/account-auth/continuations/native/exchange',
+  'POST /api/account-auth/continuations/native/revoke',
+  'POST /api/account-auth/continuations/renew',
+  'POST /api/account-auth/continuations/revoke',
+  'POST /api/account-auth/invitation-preview',
+  'POST /api/account-auth/x',
+  'POST /api/agents/x/chat',
+  'POST /api/analytics/recipient-candidates',
+  'POST /api/analytics/recipient-candidates/x/credentials',
+  'POST /api/analytics/recipient-candidates/x/outcomes',
+  'POST /api/analytics/recipient-candidates/x/query',
+  'POST /api/analytics/recipient-candidates/x/read',
+  'POST /api/analytics/recipient-candidates/x/source-confirmation',
+  'POST /api/analytics/recipient-candidates/x/storage-preparation',
+  'POST /api/analytics/recipient-candidates/x/sync',
+  'POST /api/analytics/saved-views',
+  'POST /api/analytics/source-enrollments',
+  'POST /api/analytics/source-grant-approvals',
+  'POST /api/analytics/source-grant-approvals/x/delivery',
+  'POST /api/analytics/source-grant-approvals/x/rotate',
+  'POST /api/me/layouts',
+  'POST /api/me/layouts/clone-project',
+  'POST /api/me/layouts/x/clone',
+  'POST /api/me/layouts/x/promote',
+  'POST /api/me/notifications/x/read',
+  'POST /api/orchestration/attachment-staging/prepare',
+  'POST /api/orchestration/attachment-staging/reconcile',
+  'POST /api/orchestration/chat',
+  'POST /api/orchestration/chat/background',
+  'POST /api/orchestration/chat/delegated',
+  'POST /api/orchestration/chat/x/continue',
+  'POST /api/orchestration/commands',
+  'POST /api/orchestration/delegations',
+  'POST /api/orchestration/delegations/x/continue',
+  'POST /api/presence/focus',
+  'POST /api/read-markers/mark',
+  'POST /api/read-markers/summary',
+  'POST /api/search',
+  'POST /api/search/resolve-open',
+  'POST /api/tasks/x/children',
+  'POST /api/tasks/x/room/agent-decisions/shared',
+  'POST /api/tasks/x/room/agent-requests/shared',
+  'POST /api/tasks/x/room/agent-results/x/x/review',
+  'POST /api/tasks/x/room/agent-results/x/x/review/x',
+  'POST /api/tasks/x/room/edit-plan',
+  'POST /api/tasks/x/room/live',
+  'POST /api/tasks/x/room/messages',
+  'POST /api/tasks/x/work-chats',
+  'POST /api/tool-library/projects/x/agents/x/stewardship',
+  'POST /api/tool-library/projects/x/teams',
+  'POST /api/tool-library/requests',
+  'POST /tool-approval/x',
+  'PUT /api/analytics/saved-views/x',
+  'PUT /api/me/layouts/x',
+  'PUT /api/orchestration/attachment-staging/x',
+  'PUT /api/tasks/x/parent',
+];
+
+/** The outsiders the operator's records are proved closed to. */
+const OUTSIDERS = ['a connected Station', 'another person'] as const;
+type Outsider = (typeof OUTSIDERS)[number];
+
+/**
+ * RD-2: a device the operator bound to a person (their Tailscale identity).
+ * A device approved without naming a person is the operator's, so a fixture
+ * that needs "someone else" pairs one of these.
+ */
+function pairPersonDevice(
+  pairing: DevicePairingService,
+  login: string,
+  scope = pairingScopePresetString('standard'),
+) {
+  const offer = pairing.createOffer({
+    endpoint: 'https://station.example.test',
+    scope,
+  });
+  const request = pairing.requestPairing({
+    requesterPosition: 'off-box',
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    deviceName: `${login} phone`,
+    source: 'tailnet',
+    requester: { provider: 'tailscale-serve', login },
+  });
+  pairing.confirmRequest(
+    request.requestId,
+    operatorApproval,
+    { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' },
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
+  return pairing.exchange({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    requestId: request.requestId,
+  });
+}
 /** A tailnet-shaped remote peer address — never loopback — matching the
  * owner's real repro (a phone reaching this host over tailscale-served
  * HTTPS), same address shape `pairing-scope-enforcement.test.ts` uses. */
@@ -343,7 +633,11 @@ describe('device-session chat principal resolution over the REAL auth path (stat
    * pairing-code/tailnet device — which is exactly the fact this regression
    * turns on.
    */
-  function pairRealDevice(homePossession = false, ownerDeviceStanding = false) {
+  function pairRealDevice(
+    answer: 'mine' | 'theirs',
+    homePossession: boolean,
+    ownerDeviceStanding: boolean | undefined,
+  ) {
     const homeDir = mkdtempSync(join(tmpdir(), 'station-device-chat-'));
     directories.push(homeDir);
     mkdirSync(join(homeDir, 'security'), { mode: 0o700 });
@@ -371,10 +665,18 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'owner@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
-      matchNumber: request.matchNumber,
-      mayDeny: true,
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      operatorApproval,
+      answer === 'theirs'
+        ? { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' }
+        : undefined,
+      {
+        matchNumber: request.matchNumber,
+        mayDeny: true,
+        loginAnswer: answer === 'theirs' ? 'anothers' : 'owners',
+      },
+    );
     const paired = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -467,6 +769,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       // (`runtime-initialize.ts` wires it through EnvironmentSecurityService,
       // which delegates 1:1 to this same DevicePairingService).
       personalSharing?: boolean;
+      /** The Agents' chat files, and an Agent that every Project offers. */
+      chatFiles?: (home: string) => Promise<Map<string, FileMemoryAdapter>>;
+      /** Run a turn through the streaming route with this Agent's file store. */
+      chatAgent?: IAgent;
       // Extra sessions (thread id, owner) seeded like the fixed ones above.
       extraSessions?: ReadonlyArray<readonly [string, string]>;
       /**
@@ -492,9 +798,14 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       flowReads?: Array<{ threadId: string; readable: boolean }>;
       /** LOW-1: the Task dispatcher behind the production task routes. */
       taskDispatcher?: unknown;
+      /** Managed Agents `/monitoring/stats` lists. */
+      activeAgents?: Map<string, unknown>;
+      /** What the live `/monitoring/events` stream listens to. */
+      monitoringEvents?: EventEmitter;
     } = {},
   ) {
     const { pairing, paired } = pairRealDevice(
+      searchMode === 'whois' ? 'theirs' : 'mine',
       searchMode === 'home',
       orchestrationExtras.ownerDeviceStanding,
     );
@@ -702,9 +1013,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       app,
       port: 4321,
       appConfig: {},
+      // Monitoring stats name the default Agent's model from these.
+      providerService: deepStub({ listProviderConnections: () => [] }),
       configLoader: {
         getProjectHomeDir: () => roomHomeDir,
         loadAppConfig: () => ({}),
+        ...(orchestrationExtras.chatFiles
+          ? {
+              loadAgent: async (slug: string) => ({
+                slug,
+                name: slug,
+                prompt: 'Help.',
+                model: 'claude-sonnet-5-6',
+              }),
+            }
+          : {}),
       },
       logger: orchestrationExtras.onLog
         ? Object.fromEntries(
@@ -715,8 +1038,16 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             ]),
           )
         : { debug() {}, info() {}, warn() {}, error() {} },
-      activeAgents: new Map(),
+      activeAgents: orchestrationExtras.activeAgents ?? new Map(),
       agentService: { listAgents: () => [] },
+      // The size of a chat's context is looked up among the known models.
+      ...(orchestrationExtras.chatFiles
+        ? {
+            connectionService: deepStub({
+              getCachedLaunchableModelInventory: () => ({ models: [] }),
+            }),
+          }
+        : {}),
       ...(orchestrationExtras.providers
         ? {
             connectionService: deepStub({
@@ -732,9 +1063,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       agentTools: new Map(),
       agentStats: new Map(),
       agentStatus: new Map(),
-      memoryAdapters: new Map(),
+      memoryAdapters:
+        (await orchestrationExtras.chatFiles?.(roomHomeDir)) ?? new Map(),
       metricsLog: [],
-      monitoringEvents: [],
+      monitoringEvents: orchestrationExtras.monitoringEvents ?? [],
       orchestrationEventStore: store,
       eventBus: orchestrationExtras.eventBus ?? new EventBus(),
       ...(orchestrationExtras.actionOperations
@@ -762,9 +1094,11 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           })()
         : {}),
       ...(orchestrationExtras.eventLogPath
+        ? { eventLogPath: orchestrationExtras.eventLogPath }
+        : {}),
+      // The live relay's first frame to the owner reports ACP status.
+      ...(orchestrationExtras.eventLogPath || orchestrationExtras.eventBus
         ? {
-            eventLogPath: orchestrationExtras.eventLogPath,
-            // The live relay's first frame reports ACP status.
             acpBridge: deepStub({ getStatus: () => ({ connections: [] }) }),
           }
         : {}),
@@ -833,6 +1167,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 orchestration!.canUserReadSession.bind(orchestration),
               canUserMutateSession:
                 orchestration!.canUserMutateSession.bind(orchestration),
+              canUserEndSession:
+                orchestration!.canUserEndSession.bind(orchestration),
+              ownerWritesInSomebodyElses:
+                orchestration!.ownerWritesInSomebodyElses.bind(orchestration),
+              // The agent chat route's write check (the change rule).
+              conversationWriteAccess:
+                orchestration!.conversationWriteAccess.bind(orchestration),
               isReadOnlyAttachedSession:
                 orchestration!.isReadOnlyAttachedSession.bind(orchestration),
               readSessionEventWindow:
@@ -916,7 +1257,19 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         ? { taskDispatcher: orchestrationExtras.taskDispatcher }
         : {}),
     });
-    Reflect.set(context as object, 'buildRuntimeContext', () => context);
+    const agent = orchestrationExtras.chatAgent;
+    if (agent) {
+      const files = context.memoryAdapters.get(agent.id);
+      if (!files) throw new Error('The chat Agent needs a file store');
+      const runtime = createChatRuntimeFixture(roomHomeDir, files, {
+        activeAgents: new Map([[agent.id, agent]]),
+        memoryAdapters: context.memoryAdapters,
+      });
+      const chatContext = deepStub({ ...context, ...runtime });
+      Reflect.set(context, 'buildRuntimeContext', () => chatContext);
+    } else {
+      Reflect.set(context, 'buildRuntimeContext', () => context);
+    }
     const result = await configureRuntimeRoutes(
       context as unknown as Parameters<
         typeof configureRuntimeRoutesProduction
@@ -926,6 +1279,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     return {
       app,
       store,
+      memoryAdapters: context.memoryAdapters,
       membership,
       membershipProjects,
       membershipStorage,
@@ -941,6 +1295,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       taskGraph,
       knowledgeProvider,
       featurePreviews,
+      orchestration,
     };
   }
 
@@ -990,10 +1345,17 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(key).toHaveBeenCalledTimes(2);
   });
 
+  // RD-2: the phone is the operator's, so it reads the operator's personal
+  // account: its own device-era history and its requester's, never the OS
+  // alias's row.
   test('Task answer pins use the same verified device owner as exact answer reads', async () => {
     const { app, roomRuntime, paired, referenceTask } = await setup(
       'device',
       true,
+      undefined,
+      false,
+      false,
+      { personalSharing: true },
     );
     searchCleanup.unshift(async () => {
       await roomRuntime.close();
@@ -1005,7 +1367,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     for (const [sessionId, expected] of [
       ['device-owned', 201],
       ['alias-owned', 404],
-      ['whois-owned', 404],
+      ['whois-owned', 201],
     ] as const) {
       const answer = await app.request(
         `/api/orchestration/sessions/${sessionId}/turns/${sessionId}:turn`,
@@ -1077,11 +1439,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const body = (await response.json()) as any;
       expect(response.status, JSON.stringify(body)).toBe(200);
       // The operator's principal owns `operator-owned` whether or not the
-      // request also holds the Station home; nobody reads `alias-owned`.
-      const expected =
-        mode === 'home' || mode === 'operator'
-          ? 'operator-owned'
-          : `${mode}-owned`;
+      // request also holds the Station home, and (RD-2) from the operator's
+      // own paired phone too; the `whois` phone belongs to `owner@github`,
+      // who owns `whois-owned`. Nobody reads `alias-owned`.
+      const expected = mode === 'whois' ? 'whois-owned' : 'operator-owned';
       // The source states ride in the failure message: a provider that timed
       // out or a read the attachment gate refused answers 200 with an empty
       // list, which reads exactly like a wrong owner filter (station#1707).
@@ -1197,6 +1558,18 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         projectId: shared.id,
         title: 'cobalt release shared',
       });
+      h.membership!.sharedTasks.share({
+        scope: admission.scope,
+        taskId: sharedTask.id,
+        taskCreatedAt: sharedTask.createdAt,
+        sharedBy: 'operator',
+      });
+      // In the Project they share, and never shared with anybody.
+      const unsharedTask = await h.taskGraph!.createTask({
+        projectId: shared.id,
+        title: 'cobalt release draft',
+        description: 'cobalt release notes',
+      });
       const hiddenTask = await h.taskGraph!.createTask({
         projectId: hidden.slug,
         title: 'cobalt release private',
@@ -1251,7 +1624,11 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         call({ kind: 'task', projectId, taskId }, '/resolve-open');
       const missing = await locate(shared.id, 'missing-task');
       const privateTask = await locate(hidden.slug, hiddenTask.id);
-      expect(await privateTask.text()).toBe(await missing.text());
+      const refusal = await missing.text();
+      expect(await privateTask.text()).toBe(refusal);
+      expect(await (await locate(shared.id, unsharedTask.id)).text()).toBe(
+        refusal,
+      );
       expect(
         await (await locate(shared.id, sharedTask.id)).json(),
       ).toMatchObject({ data: { state: 'resolved' } });
@@ -1400,7 +1777,15 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   });
 
   test('bounded chunked search and open preserve the authenticated Request and cancel over-limit input', async () => {
-    const { app, roomRuntime, paired } = await setup('device');
+    // RD-2: the phone is the operator's and finds the operator's chat.
+    const { app, roomRuntime, paired } = await setup(
+      'device',
+      false,
+      undefined,
+      false,
+      false,
+      { extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]] },
+    );
     searchCleanup.unshift(async () => {
       await roomRuntime.close();
     });
@@ -1414,8 +1799,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         '/api/search/resolve-open',
         {
           kind: 'session-message',
-          sessionId: 'device-owned',
-          matchedEventId: 'device-owned:exact',
+          sessionId: 'operator-owned',
+          matchedEventId: 'operator-owned:exact',
         },
       ],
     ] as const) {
@@ -1443,7 +1828,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         path.endsWith('resolve-open')
           ? wire.data.state
           : wire.data.results[0].scope.sessionId,
-      ).toBe(path.endsWith('resolve-open') ? 'resolved' : 'device-owned');
+      ).toBe(path.endsWith('resolve-open') ? 'resolved' : 'operator-owned');
       const cancel = vi.fn();
       const oversized = new ReadableStream({
         pull(controller) {
@@ -1605,6 +1990,124 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       await roomRuntime.close();
       store.close();
     }
+  });
+
+  // The owner at the computer is the operator, whatever account cookie the
+  // browser also sends: none, a valid one of someone's, one that expired or
+  // was signed out elsewhere, or one its provider can't be asked about. One
+  // address from each place that asked the
+  // account by itself.
+  test('the owner at the computer gets the same answer with no account, a valid one, an ended one, or one nobody can check alongside', async () => {
+    const issuer = 'urn:station:owner-account-test';
+    const service = new DeploymentAuthenticationService({
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer,
+      displayName: 'Fixture accounts',
+      sessionCookies: ['test_account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      authenticate: async (request) => {
+        const cookie = request.headers.get('cookie') ?? '';
+        if (cookie.includes('test_account=expired'))
+          return { kind: 'invalid', reason: 'expired' };
+        if (cookie.includes('test_account=revoked'))
+          return { kind: 'invalid', reason: 'revoked' };
+        if (cookie.includes('test_account=silent'))
+          throw new Error('The sign-in service does not answer.');
+        return {
+          kind: 'authenticated',
+          session: {
+            subject: 'someone-signed-in',
+            displayName: 'Someone',
+            sessionId: 'session-one',
+            authenticatedAt: new Date(Date.now() - 1000).toISOString(),
+            expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            contacts: [],
+          },
+        };
+      },
+      handle: async () => new Response(null, { status: 204 }),
+    });
+    const h = await setup(
+      'operator',
+      true,
+      { service, publicOrigin: 'https://station.example.test' },
+      true,
+    );
+    const addresses = [
+      '/api/auth/authority',
+      `/api/tasks/${task.id}/children`,
+      '/api/operator/telemetry-companion/product-incidents/group-1/links',
+      '/api/projects',
+    ];
+    const answer = async (path: string, cookie?: string) => {
+      const response = await h.app.request(
+        path,
+        {
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            ...(cookie ? { Cookie: `test_account=${cookie}` } : {}),
+          },
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      const text = await response.text();
+      return {
+        status: response.status,
+        principal:
+          path === '/api/auth/authority'
+            ? (JSON.parse(text) as { principal?: { id?: string } }).principal
+                ?.id
+            : undefined,
+      };
+    };
+    for (const path of addresses) {
+      const without = await answer(path);
+      expect([path, without.status]).not.toEqual([path, 401]);
+      for (const cookie of ['valid', 'expired', 'revoked', 'silent']) {
+        expect([path, cookie, await answer(path, cookie)]).toEqual([
+          path,
+          cookie,
+          without,
+        ]);
+      }
+    }
+    expect((await answer('/api/auth/authority', 'valid')).principal).toBe(
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+    );
+    // Anybody else waits for the sign-in service, also when they send
+    // something that only looks like the operator's session.
+    for (const cookie of [
+      'test_account=silent',
+      `test_account=silent; ${OPERATOR_SESSION_COOKIE}=made-up`,
+    ]) {
+      const refused = await h.app.request(
+        '/api/projects',
+        {
+          headers: {
+            Authorization: `Bearer ${h.paired.credential}`,
+            Cookie: cookie,
+          },
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect([cookie, refused.status]).toEqual([cookie, 503]);
+    }
+    // The account's own page still reads the account, so the owner sees it
+    // and can sign it out.
+    const page = await h.app.request(
+      '/api/account-auth/session',
+      {
+        headers: {
+          Authorization: `Bearer ${OPERATOR_SECRET}`,
+          Cookie: 'test_account=valid',
+        },
+      },
+      REMOTE_TAILNET_ENV,
+    );
+    expect(page.status).toBe(200);
+    expect(
+      ((await page.json()) as { data: { issuer: string } }).data.issuer,
+    ).toBe(issuer);
   });
 
   async function responseData<T>(response: Response): Promise<T> {
@@ -2285,6 +2788,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       const renewed = await client.renew(session);
       expect(renewed.authorityKey).toBe(session.authorityKey);
       expect(renewed.credential).not.toBe(session.credential);
+      personGate.open = true;
       const stream = await request(streamPath, undefined, {
         ...(await client.headers(renewed, {
           method: 'GET',
@@ -2296,6 +2800,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         stream.status,
         stream.status === 200 ? '' : await stream.text(),
       ).toBe(200);
+      personGate.open = false;
       const reader = stream.body!.getReader();
       expect(new TextDecoder().decode((await reader.read()).value)).toBe(
         'first',
@@ -2322,6 +2827,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(onDeviceUnauthorized).not.toHaveBeenCalled();
       expect(onAccountUnauthorized).toHaveBeenCalledOnce();
       const fresh = await client.establish(user);
+      personGate.open = true;
       const expiredResult = await request(expiryPath, undefined, {
         ...(await client.headers(fresh, {
           method: 'GET',
@@ -2687,8 +3193,19 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   );
 
   test('operator Project administration uses real credentials and membership rather than admitting every paired device', async () => {
-    const { app, store, roomRuntime, paired, membership, sharedProject } =
-      await setup(undefined, false, undefined, true);
+    const {
+      app,
+      store,
+      roomRuntime,
+      paired,
+      pairing,
+      membership,
+      sharedProject,
+    } = await setup(undefined, false, undefined, true);
+    // RD-2: a person's own device (not a member) is refused; the operator's
+    // own phone reads as the operator but, without owner standing, cannot
+    // turn sharing on.
+    const person = pairPersonDevice(pairing, 'person@example.test');
     try {
       const base = '/api/projects/example/access';
       const invoke = (credential: string, path: string, body?: unknown) =>
@@ -2718,7 +3235,15 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(view.data.members).toMatchObject([
         { principal: { id: LOCAL_OPERATOR_PRINCIPAL_ID }, role: 'owner' },
       ]);
-      expect((await invoke(paired.credential, base)).status).toBe(403);
+      expect((await invoke(person.credential, base)).status).toBe(403);
+      expect(
+        (
+          await invoke(person.credential, `${base}/enable`, {
+            localProjectId: sharedProject!.id,
+          })
+        ).status,
+      ).toBe(403);
+      expect((await invoke(paired.credential, base)).status).toBe(200);
       expect(
         (
           await invoke(paired.credential, `${base}/enable`, {
@@ -2861,15 +3386,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(response.status, JSON.stringify(body)).toBe(200);
     expect(prepareSpy).toHaveBeenCalledOnce();
     const [owner] = prepareSpy.mock.calls[0]!;
-    // station#4518 fix: the device's OWN identity, derived from the
-    // already-verified `RuntimeAuthenticatedRequestPrincipal` — never the
-    // shared `human:local:operator` literal (that stays gated on the
-    // home-possession fact this device credential never carries) and never
+    // RD-2 (inverted from station#4518's per-device identity): every device
+    // belongs to a principal, and a device the operator approved without
+    // naming a person is the operator's, narrowed by its scope. It is never
     // this process's own OS-account alias (the pre-station#4075 defect the
-    // room-principal test guards separately).
-    expect(owner).toMatchObject({
-      principalId: `human:device:${paired.device.id}`,
-    });
+    // room-principal test guards separately), and it carries no owner
+    // standing, so the operator-in-person checks still refuse it.
+    expect(owner).toMatchObject({ principalId: LOCAL_OPERATOR_PRINCIPAL_ID });
 
     await roomRuntime.close();
     store.close();
@@ -2882,7 +3405,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
    * .deviceHasOwnerStanding`); a read-only visitor device is its own person.
    * Real credentials, real pairing store, the runtime's own `/events` route.
    */
-  test('#3075 review: a read-only visitor device never receives the owner’s read-marker changes; an owner-standing device does', async () => {
+  // RD-2: every device belongs to a principal. A visitor's phone is the one
+  // the operator bound to the visitor; a phone approved without naming a
+  // person is the operator's own and shares the owner's key.
+  test('#3075 review: a visitor’s device never receives the owner’s read-marker changes; an owner-standing device does', async () => {
     const eventBus = new EventBus();
     const { app, pairing, paired } = await setup(
       'device',
@@ -2904,10 +3430,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       source: 'tailnet',
       requester: { provider: 'tailscale-serve', login: 'visitor@github' },
     });
-    pairing.confirmRequest(request.requestId, operatorApproval, undefined, {
-      matchNumber: request.matchNumber,
-      mayDeny: true,
-    });
+    pairing.confirmRequest(
+      request.requestId,
+      operatorApproval,
+      { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' },
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
     const visitor = pairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -2983,7 +3511,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
       // The visitor's own marker still reaches it: its stream is not deaf.
       eventBus.emit(SERVER_EVENTS.READ_MARKERS_CHANGED, {
-        personKey: `human:device:${visitor.device.id}`,
+        personKey: 'human:tailscale-serve:visitor@github',
       });
       liveness('after-visitor-change');
       expect(await guest.until(FENCE), 'visitor, own change').toContain(
@@ -2996,6 +3524,253 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     } finally {
       for (const abort of aborts) abort.abort();
       await owner.cancel();
+      await guest.cancel();
+    }
+  });
+
+  /**
+   * Authority model v2 (RD-7): the live Session stream carries a change only
+   * to readers of that Session. The person's phone, tied to them through
+   * Tailscale with read and operate access, connects first; the operator's
+   * Session then changes.
+   */
+  /**
+   * Authority model v2 (RD-7): on `/events`, a person's phone carries only
+   * the kinds on the person list. Notifications, approvals and navigation are
+   * the operator's alone for now, the person's own notification included.
+   * The operator's phone keeps every frame it gets today.
+   */
+  test('the live event stream gives another person’s phone no notification, approval or navigation frame; the operator’s phone keeps them', async () => {
+    const eventBus = new EventBus();
+    const login = 'someone@example.test';
+    const person = `human:tailscale-serve:${login}`;
+    const h = await setup('device', true, undefined, false, false, {
+      eventBus,
+      ownerDeviceStanding: true,
+      extraOwners: [
+        ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
+        ['person-owned', person],
+      ],
+    });
+    searchCleanup.unshift(async () => {
+      await h.roomRuntime.close();
+    });
+    const phone = pairPersonDevice(
+      h.pairing,
+      login,
+      pairingScopePresetString('delegation'),
+    );
+    const aborts: AbortController[] = [];
+    const open = async (credential: string) => {
+      const abort = new AbortController();
+      aborts.push(abort);
+      const response = await h.app.request(
+        '/events',
+        {
+          headers: { Authorization: `Bearer ${credential}` },
+          signal: abort.signal,
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(response.status).toBe(200);
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      const until = async (marker: string) => {
+        const deadline = Date.now() + 8_000;
+        while (!text.includes(marker)) {
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise<'timeout'>((resolve) =>
+              setTimeout(
+                () => resolve('timeout'),
+                Math.max(0, deadline - Date.now()),
+              ),
+            ),
+          ]);
+          if (chunk === 'timeout')
+            throw new Error(
+              `Missing stream marker ${marker}; received ${JSON.stringify(text.slice(0, 400))}`,
+            );
+          if (chunk.done) throw new Error(`Stream ended before ${marker}`);
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        return text;
+      };
+      await until('data:');
+      return { until, cancel: () => reader.cancel().catch(() => undefined) };
+    };
+    const owner = await open(h.paired.credential);
+    const guest = await open(phone.credential);
+    const notify = (id: string, sessionId?: string) =>
+      eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
+        id,
+        title: id,
+        status: 'delivered',
+        ...(sessionId ? { metadata: { sessionId } } : {}),
+      });
+    try {
+      notify('owner-session-note', 'operator-owned');
+      notify('station-note');
+      eventBus.emit(SERVER_EVENTS.APPROVAL_OPENED, {
+        approvalId: 'owner-approval',
+        sessionId: 'operator-owned',
+      });
+      eventBus.emit(SERVER_EVENTS.UI_NAVIGATE, { path: '/owner-path' });
+      notify('person-session-note', 'person-owned');
+      // The owner's own facts: their engines' health and their Agents.
+      eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
+        provider: 'owner-engine',
+        status: 'authentication_failed',
+      });
+      eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED, { count: 7_777 });
+      // Last: an ambient frame every stream carries, which bounds each read
+      // below, so "nothing arrived" is observed, not assumed.
+      eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+        source: 'config',
+        marker: 'fence-after',
+      });
+      const guestSaw = await guest.until('fence-after');
+      for (const absent of [
+        'owner-session-note',
+        'station-note',
+        'owner-approval',
+        '/owner-path',
+        'person-session-note',
+        'owner-engine',
+        '7777',
+      ])
+        expect(guestSaw, absent).not.toContain(absent);
+      const ownerSaw = await owner.until('fence-after');
+      for (const present of [
+        'owner-session-note',
+        'station-note',
+        'owner-engine',
+        '7777',
+      ])
+        expect(ownerSaw, present).toContain(present);
+    } finally {
+      for (const abort of aborts) abort.abort();
+      await owner.cancel();
+      await guest.cancel();
+    }
+  });
+
+  test('the live Session stream never carries the operator’s Session to another person’s phone; their own reaches them', async () => {
+    const eventBus = new EventBus();
+    const login = 'someone@example.test';
+    const person = `human:tailscale-serve:${login}`;
+    const h = await setup('device', true, undefined, false, false, {
+      eventBus,
+      ownerDeviceStanding: true,
+      extraOwners: [
+        ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
+        ['person-owned', person],
+      ],
+    });
+    searchCleanup.unshift(async () => {
+      await h.roomRuntime.close();
+    });
+    const phone = pairPersonDevice(
+      h.pairing,
+      login,
+      pairingScopePresetString('delegation'),
+    );
+    const aborts: AbortController[] = [];
+    const open = async (headers: Record<string, string>, env: never) => {
+      const abort = new AbortController();
+      aborts.push(abort);
+      const response = await h.app.request(
+        '/api/orchestration/events',
+        { headers, signal: abort.signal },
+        env,
+      );
+      expect(response.status).toBe(200);
+      const reader = response.body!.getReader();
+      const decoder = new TextDecoder();
+      let text = '';
+      const until = async (marker: string) => {
+        const deadline = Date.now() + 8_000;
+        while (!text.includes(marker)) {
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise<'timeout'>((resolve) =>
+              setTimeout(
+                () => resolve('timeout'),
+                Math.max(0, deadline - Date.now()),
+              ),
+            ),
+          ]);
+          if (chunk === 'timeout')
+            throw new Error(
+              `Missing stream marker ${marker}; received ${JSON.stringify(text.slice(0, 400))}`,
+            );
+          if (chunk.done) throw new Error(`Stream ended before ${marker}`);
+          text += decoder.decode(chunk.value, { stream: true });
+        }
+        const seen = text;
+        text = '';
+        return seen;
+      };
+      await until('orchestration:caughtUp');
+      return { until, cancel: () => reader.cancel().catch(() => undefined) };
+    };
+    const changed = (threadId: string) =>
+      eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+        threadId,
+        canRead: (authority: never) =>
+          h.orchestration!.canUserReadSession(threadId, authority),
+      });
+    // Every stream reads this frame; it bounds each read below, so "nothing
+    // arrived" is observed, not assumed.
+    const FENCE = '"threadId":"fence"';
+    const fence = () =>
+      eventBus.emit(SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED, {
+        frame: { threadId: 'fence' },
+        canRead: () => true,
+      });
+    const owner = await open(
+      { Authorization: `Bearer ${h.paired.credential}` },
+      REMOTE_TAILNET_ENV,
+    );
+    const ownerOnTailscale = await open(
+      {
+        Authorization: `Bearer ${h.paired.credential}`,
+        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+          JSON.stringify({
+            provider: 'tailscale-serve',
+            login: 'owner@github',
+          }),
+        ).toString('base64url'),
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+      },
+      LOOPBACK_SERVE_PROXY_ENV,
+    );
+    const guest = await open(
+      { Authorization: `Bearer ${phone.credential}` },
+      REMOTE_TAILNET_ENV,
+    );
+    const SESSIONS = `event: ${SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED}`;
+    try {
+      changed('operator-owned');
+      fence();
+      expect(await owner.until(FENCE), 'operator phone').toContain(SESSIONS);
+      expect(
+        await ownerOnTailscale.until(FENCE),
+        'operator phone on Tailscale',
+      ).toContain(SESSIONS);
+      expect(await guest.until(FENCE), 'person, owner change').not.toContain(
+        SESSIONS,
+      );
+      changed('person-owned');
+      fence();
+      expect(await guest.until(FENCE), 'person, own change').toContain(
+        SESSIONS,
+      );
+    } finally {
+      for (const abort of aborts) abort.abort();
+      await owner.cancel();
+      await ownerOnTailscale.cancel();
       await guest.cancel();
     }
   });
@@ -3081,6 +3856,502 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       await reader.cancel().catch(() => undefined);
     }
   });
+
+  // An open stream is decided as it opens: who asks, with what standing.
+  // Each frame asks again whether that is still who the connection is, so
+  // the first record published after a change never reaches it; the client
+  // reconnects and is decided afresh. Every stream the owner's phone holds
+  // open is checked: the general stream, the Session stream and monitoring.
+  test.each([
+    'removed',
+    'narrowed',
+    'answered as someone else’s',
+    'a Station',
+  ] as const)(
+    'an open stream of the owner’s phone ends at the first record after the phone is %s',
+    async (change) => {
+      const eventBus = new EventBus();
+      const monitoringEvents = new EventEmitter();
+      const login = 'someone@example.test';
+      const h = await setup('device', true, undefined, false, false, {
+        eventBus,
+        monitoringEvents,
+        ownerDeviceStanding: true,
+        extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]],
+      });
+      searchCleanup.unshift(async () => {
+        await h.roomRuntime.close();
+      });
+      const someoneElse = h.pairing.identifyDevice(
+        pairPersonDevice(h.pairing, login).credential,
+      )!.principalBinding;
+      expect(someoneElse, 'the other person’s binding').toBeDefined();
+      const aborts: AbortController[] = [];
+      const open = async (path: string, first: string) => {
+        const abort = new AbortController();
+        aborts.push(abort);
+        const response = await h.app.request(
+          path,
+          {
+            headers: { Authorization: `Bearer ${h.paired.credential}` },
+            signal: abort.signal,
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(response.status, path).toBe(200);
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        /** Reads to `marker`; `undefined` when the stream ended first. */
+        const until = async (marker: string) => {
+          const deadline = Date.now() + 8_000;
+          while (!text.includes(marker)) {
+            const chunk = await Promise.race([
+              reader.read().catch(() => ({ done: true as const })),
+              new Promise<'timeout'>((resolve) =>
+                setTimeout(
+                  () => resolve('timeout'),
+                  Math.max(0, deadline - Date.now()),
+                ),
+              ),
+            ]);
+            if (chunk === 'timeout')
+              throw new Error(
+                `${path}: neither ${marker} nor an end; received ${JSON.stringify(text.slice(-400))}`,
+              );
+            if (chunk.done) {
+              const seen = text;
+              text = '';
+              return { ended: true, seen };
+            }
+            text += decoder.decode(chunk.value, { stream: true });
+          }
+          const seen = text;
+          text = '';
+          return { ended: false, seen };
+        };
+        await until(first);
+        return { until, cancel: () => reader.cancel().catch(() => undefined) };
+      };
+      const general = await open('/events', 'data:');
+      const sessions = await open(
+        '/api/orchestration/events',
+        'orchestration:caughtUp',
+      );
+      const monitoring = await open('/monitoring/events', 'connected');
+      // The owner's records on each stream, then a frame every reader gets,
+      // which bounds each read: "nothing arrived" is observed, not assumed.
+      const publish = (round: string) => {
+        eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED, {
+          marker: `agents-${round}`,
+        });
+        eventBus.emit(SERVER_EVENTS.CONFIG_CHANGED, {
+          source: 'config',
+          marker: `fence-${round}`,
+        });
+        eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+          threadId: 'operator-owned',
+          canRead: (authority: never) =>
+            h.orchestration!.canUserReadSession('operator-owned', authority),
+        });
+        eventBus.emit(SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED, {
+          frame: { threadId: `fence-${round}` },
+          canRead: () => true,
+        });
+        monitoringEvents.emit('event', {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          'station.system.type': `owner-row-${round}`,
+        });
+        monitoringEvents.emit('event', {
+          'station.system.type': `fence-${round}`,
+        });
+      };
+      const OWNER_SESSIONS = `event: ${SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED}`;
+      const restore: Array<() => void> = [];
+      try {
+        publish('before');
+        const generalBefore = await general.until('fence-before');
+        expect(generalBefore.seen, 'control: the owner’s own').toContain(
+          'agents-before',
+        );
+        const sessionsBefore = await sessions.until(
+          '"threadId":"fence-before"',
+        );
+        expect(sessionsBefore.seen, 'control: the owner’s Session').toContain(
+          OWNER_SESSIONS,
+        );
+        const monitoringBefore = await monitoring.until('fence-before');
+        expect(monitoringBefore.seen, 'control: the owner’s row').toContain(
+          'owner-row-before',
+        );
+
+        const deviceId = h.paired.device.id;
+        if (change === 'removed')
+          h.pairing.revokeDevice(deviceId, 'operator-credential');
+        else if (change === 'narrowed') {
+          h.pairing.setDeviceScope(
+            deviceId,
+            PAIRING_SCOPE_PRESETS['read-only'],
+            {
+              kind: 'presented-credential',
+            },
+          );
+          expect(h.pairing.deviceHasOwnerStanding(deviceId)).toBe(false);
+        } else {
+          // No answer moves a phone of the owner's to another person or makes
+          // it a Station yet, so the record says it directly: the device the
+          // credential names is now another person's, or a Station's.
+          const identify = h.pairing.identifyDevice.bind(h.pairing);
+          const spy = vi
+            .spyOn(h.pairing, 'identifyDevice')
+            .mockImplementation((credential) => {
+              const device = identify(credential);
+              if (!device || device.id !== deviceId) return device;
+              return change === 'a Station'
+                ? { ...device, kind: 'delegation' as const }
+                : { ...device, principalBinding: someoneElse };
+            });
+          restore.push(() => spy.mockRestore());
+        }
+        publish('after');
+        for (const [name, stream, fence] of [
+          ['general', general, 'fence-after'],
+          ['sessions', sessions, '"threadId":"fence-after"'],
+          ['monitoring', monitoring, 'fence-after'],
+        ] as const) {
+          const after = await stream.until(fence);
+          expect(after.ended, `${name}: ended`).toBe(true);
+          for (const owner of [
+            'agents-after',
+            OWNER_SESSIONS,
+            'owner-row-after',
+          ])
+            expect(after.seen, `${name}: ${owner}`).not.toContain(owner);
+        }
+      } finally {
+        for (const undo of restore) undo();
+        for (const abort of aborts) abort.abort();
+        await general.cancel();
+        await sessions.cancel();
+        await monitoring.cancel();
+      }
+    },
+  );
+
+  // A stream that ends without need would be a new nuisance for somebody
+  // working alone. What changes nothing about who is asking leaves every
+  // open stream of the owner's phone as it was.
+  test.each([
+    'renamed',
+    'used again by another request',
+    'given a push subscription',
+    'saved with the access it already has',
+  ] as const)(
+    'the owner’s open streams stay when the phone is %s',
+    async (change) => {
+      const eventBus = new EventBus();
+      const monitoringEvents = new EventEmitter();
+      const h = await setup('device', true, undefined, false, false, {
+        eventBus,
+        monitoringEvents,
+        ownerDeviceStanding: true,
+        extraOwners: [['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID]],
+      });
+      searchCleanup.unshift(async () => {
+        await h.roomRuntime.close();
+      });
+      const aborts: AbortController[] = [];
+      const open = async (path: string, first: string) => {
+        const abort = new AbortController();
+        aborts.push(abort);
+        const response = await h.app.request(
+          path,
+          {
+            headers: { Authorization: `Bearer ${h.paired.credential}` },
+            signal: abort.signal,
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(response.status, path).toBe(200);
+        const reader = response.body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        const until = async (marker: string) => {
+          const deadline = Date.now() + 8_000;
+          while (!text.includes(marker)) {
+            const chunk = await Promise.race([
+              reader.read().catch(() => ({ done: true as const })),
+              new Promise<'timeout'>((resolve) =>
+                setTimeout(
+                  () => resolve('timeout'),
+                  Math.max(0, deadline - Date.now()),
+                ),
+              ),
+            ]);
+            if (chunk === 'timeout')
+              throw new Error(`${path}: missing ${marker}`);
+            if (chunk.done) throw new Error(`${path}: ended before ${marker}`);
+            text += decoder.decode(chunk.value, { stream: true });
+          }
+          const seen = text;
+          text = '';
+          return seen;
+        };
+        await until(first);
+        return { until, cancel: () => reader.cancel().catch(() => undefined) };
+      };
+      const general = await open('/events', 'data:');
+      const sessions = await open(
+        '/api/orchestration/events',
+        'orchestration:caughtUp',
+      );
+      const monitoring = await open('/monitoring/events', 'connected');
+      const publish = (round: string) => {
+        eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED, {
+          marker: `agents-${round}`,
+        });
+        eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+          threadId: 'operator-owned',
+          canRead: (authority: never) =>
+            h.orchestration!.canUserReadSession('operator-owned', authority),
+        });
+        eventBus.emit(SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED, {
+          frame: { threadId: `fence-${round}` },
+          canRead: () => true,
+        });
+        monitoringEvents.emit('event', {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          'station.system.type': `owner-row-${round}`,
+        });
+      };
+      try {
+        const deviceId = h.paired.device.id;
+        if (change === 'renamed')
+          h.pairing.renameDevice(deviceId, 'Owner phone, renamed', {
+            kind: 'presented-credential',
+          });
+        else if (change === 'used again by another request') {
+          const again = await h.app.request(
+            '/api/orchestration/sessions',
+            { headers: { Authorization: `Bearer ${h.paired.credential}` } },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(again.status, await again.text()).toBe(200);
+        } else if (change === 'given a push subscription')
+          h.pairing.setPushSubscription(deviceId, {
+            endpoint: 'https://push.example.test/owner-phone',
+            keys: { p256dh: 'p-owner', auth: 'a-owner' },
+          });
+        else
+          h.pairing.setDeviceScope(
+            deviceId,
+            h.pairing
+              .identifyDevice(h.paired.credential)!
+              .scope.split(' ') as never[],
+            { kind: 'presented-credential' },
+          );
+        expect(h.pairing.deviceHasOwnerStanding(deviceId)).toBe(true);
+        publish('after');
+        expect(await general.until('agents-after')).toContain('agents-after');
+        expect(await sessions.until('"threadId":"fence-after"')).toContain(
+          `event: ${SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED}`,
+        );
+        expect(await monitoring.until('owner-row-after')).toContain(
+          'owner-row-after',
+        );
+      } finally {
+        for (const abort of aborts) abort.abort();
+        await general.cancel();
+        await sessions.cancel();
+        await monitoring.cancel();
+      }
+    },
+  );
+
+  // POST /api/agents/:slug/chat writes under a conversation id only for a
+  // caller who may change that chat (the change rule). A person's own
+  // Session is theirs: the owner, who cannot read it, may not write into it
+  // either, with or without owner standing. A refusal is the not-found of a
+  // missing chat; the owner's own Session and a new id go on.
+  test('the agent chat route writes under a named Session only for a caller who may change it', async () => {
+    const person = 'human:tailscale-serve:someone@example.test';
+    const h = await setup('device', true, undefined, false, false, {
+      ownerDeviceStanding: true,
+      extraOwners: [
+        ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
+        ['person-owned', person],
+      ],
+    });
+    searchCleanup.unshift(async () => {
+      await h.roomRuntime.close();
+    });
+    const chat = async (conversationId: string) => {
+      const response = await h.app.request(
+        '/api/agents/no-such-agent/chat',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${h.paired.credential}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ input: 'ping', options: { conversationId } }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      return { status: response.status, body: await response.text() };
+    };
+    const refused = { success: false, error: 'Conversation not found' };
+    const check = async () => {
+      for (const id of ['operator-owned', 'a-brand-new-chat']) {
+        const answer = await chat(id);
+        expect(JSON.parse(answer.body), id).not.toEqual(refused);
+      }
+      const theirs = await chat('person-owned');
+      expect(theirs.status, theirs.body).toBe(404);
+      expect(JSON.parse(theirs.body)).toEqual(refused);
+    };
+    await check();
+    h.pairing.setDeviceScope(
+      h.paired.device.id,
+      PAIRING_SCOPE_PRESETS.delegation,
+      { kind: 'presented-credential' },
+    );
+    expect(h.pairing.deviceHasOwnerStanding(h.paired.device.id)).toBe(false);
+    await check();
+  });
+
+  test.each([
+    ['the operator', 'can'],
+    ['another person’s phone', 'cannot'],
+    ['the operator’s phone with delegation access', 'can'],
+  ] as const)(
+    '%s %s continue a file chat saved under the computer user name',
+    async (caller, permission) => {
+      const conversationId = 'old-file-chat';
+      const userId = getCachedUser().alias;
+      expect(userId).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+      const streamText = vi.fn<IAgent['streamText']>(async () => ({
+        fullStream: (async function* () {
+          yield { type: 'text-start', id: 'reply' };
+          yield { type: 'text-delta', id: 'reply', text: 'Continuing' };
+          yield { type: 'text-end', id: 'reply' };
+          yield { type: 'finish', finishReason: 'stop' };
+        })(),
+      }));
+      const h = await setup('device', true, undefined, false, false, {
+        ownerDeviceStanding: true,
+        chatAgent: {
+          id: 'assistant',
+          name: 'Assistant',
+          getMemory: () => null,
+          generateText: vi.fn(),
+          streamText,
+        },
+        chatFiles: async (home) => {
+          const files = new FileMemoryAdapter({ projectHomeDir: home });
+          await files.createConversation({
+            id: conversationId,
+            resourceId: 'assistant',
+            userId,
+            title: 'Earlier chat',
+            metadata: {},
+          });
+          await files.addMessage(
+            {
+              id: 'earlier',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Earlier message' }],
+            },
+            userId,
+            conversationId,
+          );
+          return new Map([['assistant', files]]);
+        },
+      });
+      searchCleanup.unshift(async () => {
+        await h.roomRuntime.close();
+      });
+      const chat = async (credential: string, id: string) => {
+        const response = await h.app.request(
+          '/api/agents/assistant/chat',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              input: 'Continue here',
+              options: { conversationId: id },
+            }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        return { status: response.status, body: await response.text() };
+      };
+      if (permission === 'can') {
+        let credential = OPERATOR_SECRET;
+        if (caller === 'the operator’s phone with delegation access') {
+          h.pairing.setDeviceScope(
+            h.paired.device.id,
+            PAIRING_SCOPE_PRESETS.delegation,
+            operatorApproval,
+          );
+          expect(h.pairing.deviceHasOwnerStanding(h.paired.device.id)).toBe(
+            false,
+          );
+          credential = h.paired.credential;
+        }
+        const answer = await chat(credential, conversationId);
+        expect(answer.status, answer.body).toBe(200);
+        expect(streamText, answer.body).toHaveBeenCalledExactlyOnceWith(
+          'Continue here',
+          expect.objectContaining({ conversationId }),
+        );
+        expect(answer.body).toContain('Continuing');
+        expect(answer.body).toContain('data: [DONE]');
+        return;
+      }
+
+      // A never-used id starts a new chat. Delete a chat while its first
+      // caller still holds the id to exercise a missing chat on the same POST.
+      const files = h.memoryAdapters.get('assistant')!;
+      const visitor = pairPersonDevice(h.pairing, 'visitor@example.test');
+      const created = await chat(OPERATOR_SECRET, 'missing');
+      expect(created.status, created.body).toBe(200);
+      expect(await files.getConversation('missing')).not.toBeNull();
+      await files.deleteConversation('missing');
+      expect(await files.getConversation('missing')).toBeNull();
+      streamText.mockClear();
+      const before = await files.getMessages(userId, conversationId);
+      expect(before).toMatchObject([{ id: 'earlier' }]);
+      // The Agent audience gate answers first for another person.
+      const hidden = await chat(visitor.credential, conversationId);
+      expect(hidden.status, hidden.body).toBe(404);
+      expect(JSON.parse(hidden.body)).toEqual({
+        success: false,
+        error: 'Agent not found',
+      });
+      expect(streamText).not.toHaveBeenCalled();
+      expect(await files.getMessages(userId, conversationId)).toEqual(before);
+      expect(await chat(visitor.credential, 'missing')).toEqual(hidden);
+
+      // Hold only that gate open. The chat route still resolves the same
+      // paired person and must independently refuse the stored conversation.
+      vi.spyOn(memberCaller, 'agentAudienceForMemberCaller').mockResolvedValue({
+        kind: 'operator',
+      });
+      const missing = await chat(visitor.credential, 'missing');
+      expect(missing.status, missing.body).toBe(404);
+      expect(JSON.parse(missing.body)).toEqual({
+        success: false,
+        error: 'Conversation not found',
+      });
+      expect(await chat(visitor.credential, conversationId)).toEqual(missing);
+      expect(streamText).not.toHaveBeenCalled();
+      expect(await files.getMessages(userId, conversationId)).toEqual(before);
+    },
+  );
 
   // station#4529, found building #4537's paired-device journey coverage: the
   // STANDARD E2E fixture authenticates as a verified operator credential
@@ -3175,15 +4446,19 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           { headers },
           environment,
         );
+      // A person (the WhoIs caller) is told the address is the owner's,
+      // the same answer whether the conversation exists or not.
       for (const conversationId of [
         'made-up-conversation',
         'ownerless-session',
       ]) {
         const refused = await read(conversationId);
-        expect(
-          refused.status,
-          `${conversationId}: ${await refused.text()}`,
-        ).toBe(404);
+        const text = await refused.text();
+        expect(refused.status, `${conversationId}: ${text}`).toBe(
+          mode === 'whois' ? 403 : 404,
+        );
+        if (mode === 'whois')
+          expect(JSON.parse(text), conversationId).toEqual(STATION_OWNER_ONLY);
       }
       // The same caller still reaches a conversation it owns (the operator,
       // with or without home possession) — the refusal is ownership, not the
@@ -3379,15 +4654,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     store.close();
   });
 
-  // station#4518 fix round (HIGH-1): pins the DECIDED precedence — a device
-  // session and a Tailscale Serve WhoIs identity are NOT mutually exclusive
-  // (the serve→proxy topology can present both on the SAME request; see the
-  // rewritten comment at `resolveOrchestrationRequestPrincipal`'s
-  // `identifyIngress(c) ?? …` line in runtime-routes.ts) — WhoIs wins by
-  // construction. A future edit that silently flips this precedence (or
-  // drops the WhoIs read) reds here, even though neither existing scenario
-  // test (device-only, WhoIs-absent) would catch it.
-  test('a Tailscale Serve WhoIs identity wins over a device session when both are present on the same request', async () => {
+  // Authority model v2, RD-2 (inverts station#4518 HIGH-1): a device
+  // session and a Tailscale Serve WhoIs identity can arrive on the SAME
+  // request (the serve→proxy topology re-dials from loopback). The device's
+  // bound principal wins and WhoIs is only a proof: a device the operator
+  // approved without naming a person stays the operator. A future edit that
+  // let WhoIs re-identify it again reds here.
+  test('a device bound to the operator stays the operator when a Tailscale Serve WhoIs identity rides along', async () => {
     const { app, store, roomRuntime, paired } = await setup();
     const prepareSpy = vi.spyOn(AttachmentStagingService.prototype, 'prepare');
     const identityHeader = Buffer.from(
@@ -3415,29 +4688,18 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(response.status, JSON.stringify(body)).toBe(200);
     expect(prepareSpy).toHaveBeenCalledOnce();
     const [owner] = prepareSpy.mock.calls[0]!;
-    // WhoIs wins: the finer-grained individually-attributable identity, NOT
-    // the coarser per-device `human:device:<id>` the credential alone would
-    // have resolved to (see the positive device-session test above).
-    expect(owner).toMatchObject({
-      principalId: 'human:tailscale-serve:owner@github',
-    });
+    // The bound principal wins; the tailnet login is only a proof.
+    expect(owner).toMatchObject({ principalId: LOCAL_OPERATOR_PRINCIPAL_ID });
 
     await roomRuntime.close();
     store.close();
   });
 
-  // station#4529: mirrors the HIGH-1 pin immediately above for the NEW
-  // operator-credential branch — a verified operator credential and a
-  // Tailscale Serve WhoIs identity are equally NOT mutually exclusive (the
-  // same serve→proxy topology re-dial applies regardless of which
-  // credential kind rides along), and `identifyIngress(c) ?? …` already
-  // gives WhoIs unconditional priority (unchanged by this fix — see
-  // `resolveOrchestrationRequestPrincipal`'s comment in runtime-routes.ts).
-  // Pinned explicitly rather than left to fall out of the `??` chain's
-  // general shape: a future edit that special-cased `operatorAuthority`
-  // ahead of `identifyIngress` would red here even though neither the
-  // operator-only nor the WhoIs-only scenario tests would catch it.
-  test('a Tailscale Serve WhoIs identity wins over an operator credential when both are present on the same request', async () => {
+  // Authority model v2, RD-1 (inverts station#4529's WhoIs priority): the
+  // operator credential is the operator, whatever Tailscale Serve WhoIs
+  // identity the serve→proxy re-dial attaches. A future edit that let the
+  // login re-identify the operator reds here.
+  test('the operator credential stays the operator when a Tailscale Serve WhoIs identity rides along', async () => {
     const { app, store, roomRuntime } = await setup();
     const prepareSpy = vi.spyOn(AttachmentStagingService.prototype, 'prepare');
     const identityHeader = Buffer.from(
@@ -3465,12 +4727,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     expect(response.status, JSON.stringify(body)).toBe(200);
     expect(prepareSpy).toHaveBeenCalledOnce();
     const [owner] = prepareSpy.mock.calls[0]!;
-    // WhoIs wins: the finer-grained individually-attributable identity, NOT
-    // the shared `human:local:operator` literal the credential alone would
-    // have resolved to (see the operator-credential positive test above).
-    expect(owner).toMatchObject({
-      principalId: 'human:tailscale-serve:owner@github',
-    });
+    // The operator credential is the operator; the login is only a proof.
+    expect(owner).toMatchObject({ principalId: LOCAL_OPERATOR_PRINCIPAL_ID });
 
     await roomRuntime.close();
     store.close();
@@ -3511,6 +4769,288 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       Authorization: `Bearer ${OPERATOR_SECRET}`,
       'Content-Type': 'application/json',
     };
+
+    // Review E: an address that finds no record of a chat must not take that
+    // for the caller's own.
+    describe('a chat id that is not the caller’s', () => {
+      const PERSON = 'visitor@example.test';
+      const NEIGHBOR = 'neighbor@example.test';
+      const world = async () => {
+        const adapters = new Map<string, FileMemoryAdapter>();
+        const h = await principalSetup({
+          knowledge: true,
+          chatFiles: async (home) => {
+            const files = new FileMemoryAdapter({ projectHomeDir: home });
+            const chat = async (id: string, userId: string) => {
+              await files.createConversation({
+                id,
+                resourceId: 'claude',
+                userId,
+                title: id,
+                metadata: {},
+              });
+              await files.addMessage(
+                {
+                  id: `m-${id}`,
+                  role: 'user',
+                  parts: [{ type: 'text', text: `words of ${id}` }],
+                } as never,
+                userId,
+                id,
+              );
+            };
+            await chat('nobodys-chat', 'agent:claude');
+            await chat('visitors-chat', `human:tailscale-serve:${PERSON}`);
+            await chat('neighbors-chat', `human:tailscale-serve:${NEIGHBOR}`);
+            await chat('owners-chat', LOCAL_OPERATOR_PRINCIPAL_ID);
+            // Its messages are there; who it belongs to was never written.
+            rmSync(
+              join(
+                home,
+                'agents',
+                'claude',
+                'memory',
+                'conversations',
+                'nobodys-chat.json',
+              ),
+              { force: true },
+            );
+            return adapters.set('claude', files);
+          },
+        });
+        const visitor = pairPersonDevice(h.pairing, PERSON).credential;
+        const neighbor = pairPersonDevice(h.pairing, NEIGHBOR).credential;
+        const call = async (
+          credential: string,
+          path: string,
+          method = 'GET',
+          body?: object,
+        ) => {
+          const response = await h.app.request(
+            `/agents/claude/conversations/${path}`,
+            {
+              method,
+              headers: {
+                Authorization: `Bearer ${credential}`,
+                ...(body ? { 'Content-Type': 'application/json' } : {}),
+              },
+              ...(body ? { body: JSON.stringify(body) } : {}),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          return { status: response.status, text: await response.text() };
+        };
+        /** The store remembers records; after a start it has only the files. */
+        const restartStore = () =>
+          adapters.set(
+            'claude',
+            new FileMemoryAdapter({ projectHomeDir: h.roomHomeDir }),
+          );
+        return { ...h, visitor, neighbor, call, restartStore };
+      };
+
+      test('messages without an owner on record are the operator’s alone', async () => {
+        const { call, visitor, paired } = await world();
+        for (const path of ['nobodys-chat/messages', 'nobodys-chat/export']) {
+          expect((await call(visitor, path)).text, path).not.toContain(
+            'words of nobodys-chat',
+          );
+          expect((await call(paired.credential, path)).text, path).toContain(
+            'words of nobodys-chat',
+          );
+        }
+        expect((await call(visitor, 'visitors-chat/messages')).text).toContain(
+          'words of visitors-chat',
+        );
+      });
+
+      test('an invented id tells nothing about the Agent', async () => {
+        const { call, visitor, paired } = await world();
+        expect((await call(visitor, 'invented/stats')).status).toBe(404);
+        expect((await call(visitor, 'operator-owned/stats')).status).toBe(404);
+        for (const [credential, path] of [
+          [visitor, 'visitors-chat/stats'],
+          [paired.credential, 'invented/stats'],
+        ] as const) {
+          const { status, text } = await call(credential, path);
+          expect(status, text).toBe(200);
+        }
+      });
+
+      test.each([
+        ['the number of another person’s chat', { id: 'neighbors-chat' }],
+        ['the number of the owner’s chat', { id: 'owners-chat' }],
+        ['a number that is a path', { id: 'under/neighbors-chat' }],
+        [
+          'both of another person',
+          {
+            id: 'neighbors-chat',
+            userId: `human:tailscale-serve:${NEIGHBOR}`,
+          },
+        ],
+        ['another person', { userId: `human:tailscale-serve:${NEIGHBOR}` }],
+        ['the Station’s owner', { userId: LOCAL_OPERATOR_PRINCIPAL_ID }],
+        [
+          'an Agent, a date and messages',
+          {
+            resourceId: 'other',
+            createdAt: '2020-01-01T00:00:00.000Z',
+            messages: [],
+          },
+        ],
+        [
+          'a Project and marks of Station’s own',
+          {
+            metadata: {
+              projectSlug: 'theirs',
+              acpSessionId: 'x',
+              titleSource: 'prompt',
+            },
+          },
+        ],
+      ])(
+        'renaming a chat changes its name alone, whatever else is sent: %s',
+        async (_what, more) => {
+          const { call, visitor, neighbor, paired, roomHomeDir, restartStore } =
+            await world();
+          const memory = join(roomHomeDir, 'agents', 'claude', 'memory');
+          /** Every record and message there is, by its file. */
+          const stored = async () => {
+            const files: Record<string, string> = {};
+            for (const name of (
+              (await readdir(memory, { recursive: true })) as string[]
+            ).sort())
+              if (/\.(?:nd)?json$/.test(name))
+                files[name] = await readFile(join(memory, name), 'utf8');
+            return files;
+          };
+          const own = join('conversations', 'visitors-chat.json');
+          const before = await stored();
+
+          const renamed = await call(visitor, 'visitors-chat', 'PATCH', {
+            title: 'Moorings',
+            ...more,
+          });
+          expect(renamed.status, renamed.text).toBe(200);
+
+          const { [own]: record, ...others } = await stored();
+          const { [own]: old, ...othersBefore } = before;
+          expect(others).toEqual(othersBefore);
+          expect(JSON.parse(record!)).toEqual({
+            ...JSON.parse(old!),
+            title: 'Moorings',
+            metadata: { titleSource: 'user' },
+            updatedAt: expect.any(String),
+          });
+          // Each still reads their own, and the sender nobody else's; also
+          // after a restart.
+          for (const start of [() => {}, restartStore]) {
+            start();
+            for (const [credential, id] of [
+              [visitor, 'visitors-chat'],
+              [neighbor, 'neighbors-chat'],
+              [paired.credential, 'owners-chat'],
+            ] as const)
+              expect(
+                (await call(credential, `${id}/messages`)).text,
+                id,
+              ).toContain(`words of ${id}`);
+            for (const id of ['neighbors-chat', 'owners-chat'])
+              expect(
+                (await call(visitor, `${id}/messages`)).text,
+                id,
+              ).not.toContain('words of');
+          }
+        },
+      );
+
+      test('a rename without a name changes nothing', async () => {
+        const { call, visitor } = await world();
+        const refused = await call(visitor, 'visitors-chat', 'PATCH', {
+          metadata: { color: 'blue' },
+        });
+        expect(refused.status).toBe(409);
+        expect(refused.text).toContain('Only the name of this chat');
+      });
+
+      test('deleting it clears nobody’s inbox marks', async () => {
+        const { call, visitor, roomHomeDir } = await world();
+        const marks = new ConversationWorkStateStore(roomHomeDir);
+        const kept = () =>
+          marks.readHidden(LOCAL_OPERATOR_PRINCIPAL_ID)['operator-owned'];
+        const before = '2026-12-01T00:00:00.000Z';
+        marks.setHidden(
+          LOCAL_OPERATOR_PRINCIPAL_ID,
+          'operator-owned',
+          true,
+          before,
+        );
+        expect((await call(visitor, 'operator-owned', 'DELETE')).status).toBe(
+          404,
+        );
+        expect(kept()).toBe(before);
+        // Their own goes as before.
+        expect((await call(visitor, 'visitors-chat', 'DELETE')).status).toBe(
+          200,
+        );
+      });
+    });
+
+    /**
+     * Authority model v2 (RD-2, E-29): the operator's personal conversations
+     * are shared with the operator's own devices only. A person, including
+     * one whose device the operator bound to them, reads their own
+     * conversations and never the operator's. Before the fix a person who
+     * had requested a pairing over the tailnet joined the operator's
+     * personal account and read every operator conversation.
+     */
+    test('a person-bound device never reads the operator’s conversations; the operator’s own device does', async () => {
+      const { app, pairing, paired } = await principalSetup();
+      const offer = pairing.createOffer({
+        endpoint: 'https://station.example.test',
+        scope: pairingScopePresetString('standard'),
+      });
+      const request = pairing.requestPairing({
+        requesterPosition: 'off-box',
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Stranger phone',
+        source: 'tailnet',
+        requester: {
+          provider: 'tailscale-serve',
+          login: 'stranger@example',
+        },
+      });
+      pairing.confirmRequest(
+        request.requestId,
+        operatorApproval,
+        { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' },
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
+      const stranger = pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: request.requestId,
+      });
+      const read = (credential: string, threadId: string) =>
+        app.request(
+          `/api/orchestration/sessions/${threadId}/event-window`,
+          { headers: { Authorization: `Bearer ${credential}` } },
+          REMOTE_TAILNET_ENV,
+        );
+      expect((await read(stranger.credential, 'operator-owned')).status).toBe(
+        404,
+      );
+      expect((await read(stranger.credential, 'stranger-owned')).status).toBe(
+        200,
+      );
+      expect((await read(paired.credential, 'operator-owned')).status).toBe(
+        200,
+      );
+      // The operator passes every check, so their device reads the
+      // person's conversation too.
+      expect((await read(OPERATOR_SECRET, 'stranger-owned')).status).toBe(200);
+    });
 
     test('the mounted Session window gives the operator the sign-in link', async () => {
       const url = 'https://sign-in.example.test/consent';
@@ -3676,8 +5216,12 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           REMOTE_TAILNET_ENV,
         );
         expect(unbound.status, await unbound.text()).toBe(403);
+        // RD-1: the operator credential is the operator whatever WhoIs rides
+        // along, so the verified person reaches the export from the device
+        // the operator bound to them.
+        const ownerPhone = pairPersonDevice(h.pairing, 'owner@github');
         const headers = {
-          Authorization: `Bearer ${OPERATOR_SECRET}`,
+          Authorization: `Bearer ${ownerPhone.credential}`,
           [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
           [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
             JSON.stringify({
@@ -4045,283 +5589,314 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     // M1 (round 3): the Neo4j projection is Station-wide; every read re-checks
     // each conversation node as the caller, and a path never crosses one the
     // caller cannot read.
-    test('the Neo4j graph and shortest path show a caller only the conversation nodes it may read', async () => {
-      const driver = new FakeNeo4jDriver();
-      neo4jFake.driver = driver;
-      registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
-      try {
-        const { app, pairing } = await principalSetup({
-          knowledge: true,
-          seed: (seedStore) =>
-            seedConversations(seedStore, [
-              ['op-a', LOCAL_OPERATOR_PRINCIPAL_ID],
-              ['op-b', LOCAL_OPERATOR_PRINCIPAL_ID],
-              ['op-c', LOCAL_OPERATOR_PRINCIPAL_ID],
-              ['str', STRANGER],
-            ]),
-        });
-        // The projection as the Station indexer's sync leaves it: built from
-        // ALL sessions (the stranger's included), with op-a and op-b linked
-        // only through the stranger's node. Every read re-checks the caller.
-        const session = driver.session();
-        for (const id of ['op-a', 'op-b', 'op-c', 'str'])
-          await session.run(NEO4J_SYNC_QUERIES.mergeNode, {
-            rootId: 'root:conversations',
-            id,
-            type: 'raw',
-            title: `title of ${id}`,
-            category: 'conversation',
-            contentHash: id,
-            syncedAt: '2026-09-04T00:00:00Z',
+    test.each(OUTSIDERS)(
+      'the Neo4j graph and shortest path show a caller only the conversation nodes it may read (outsider: %s)',
+      async (outsider) => {
+        const driver = new FakeNeo4jDriver();
+        neo4jFake.driver = driver;
+        registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
+        try {
+          const { app, pairing } = await principalSetup({
+            knowledge: true,
+            seed: (seedStore) =>
+              seedConversations(seedStore, [
+                ['op-a', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['op-b', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['op-c', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['str', STRANGER],
+              ]),
           });
-        for (const [sourceId, targetId] of [
-          ['op-a', 'str'],
-          ['str', 'op-b'],
-          ['op-b', 'op-c'],
-        ])
-          await session.run(NEO4J_SYNC_QUERIES.mergeEdge, {
-            rootId: 'root:conversations',
-            sourceId,
-            targetId,
-            kind: 'related',
-            label: null,
-            contentHash: `${sourceId}-${targetId}`,
-          });
-        const get = async (credential: string, path: string) => {
-          const response = await app.request(
-            `/api/knowledge/roots/root:conversations/graph/neo4j${path}`,
-            { headers: { Authorization: `Bearer ${credential}` } },
-            REMOTE_TAILNET_ENV,
-          );
-          const body = (await response.json()) as any;
-          expect(response.status, JSON.stringify(body)).toBe(200);
-          return body.data;
-        };
-        const operatorGraph = await get(OPERATOR_SECRET, '');
-        expect(
-          operatorGraph.nodes.map((node: { id: string }) => node.id).sort(),
-        ).toEqual(['op-a', 'op-b', 'op-c']);
-        expect(operatorGraph.edges).toEqual([
-          expect.objectContaining({ source: 'op-b', target: 'op-c' }),
-        ]);
-        expect(JSON.stringify(operatorGraph)).not.toContain('title of str');
-        // The only op-a..op-b route crosses the stranger's node: no path.
-        expect(
-          await get(OPERATOR_SECRET, '/shortest-path?fromId=op-a&toId=op-b'),
-        ).toBeNull();
-        expect(
-          await get(OPERATOR_SECRET, '/shortest-path?fromId=op-b&toId=op-c'),
-        ).toEqual({ nodeIds: ['op-b', 'op-c'], length: 1 });
+          // The projection as the Station indexer's sync leaves it: built from
+          // ALL sessions (the stranger's included), with op-a and op-b linked
+          // only through the stranger's node. Every read re-checks the caller.
+          const session = driver.session();
+          for (const id of ['op-a', 'op-b', 'op-c', 'str'])
+            await session.run(NEO4J_SYNC_QUERIES.mergeNode, {
+              rootId: 'root:conversations',
+              id,
+              type: 'raw',
+              title: `title of ${id}`,
+              category: 'conversation',
+              contentHash: id,
+              syncedAt: '2026-09-04T00:00:00Z',
+            });
+          for (const [sourceId, targetId] of [
+            ['op-a', 'str'],
+            ['str', 'op-b'],
+            ['op-b', 'op-c'],
+          ])
+            await session.run(NEO4J_SYNC_QUERIES.mergeEdge, {
+              rootId: 'root:conversations',
+              sourceId,
+              targetId,
+              kind: 'related',
+              label: null,
+              contentHash: `${sourceId}-${targetId}`,
+            });
+          const get = async (credential: string, path: string) => {
+            const response = await app.request(
+              `/api/knowledge/roots/root:conversations/graph/neo4j${path}`,
+              { headers: { Authorization: `Bearer ${credential}` } },
+              REMOTE_TAILNET_ENV,
+            );
+            const body = (await response.json()) as any;
+            expect(response.status, JSON.stringify(body)).toBe(200);
+            return body.data;
+          };
+          const operatorGraph = await get(OPERATOR_SECRET, '');
+          expect(
+            operatorGraph.nodes.map((node: { id: string }) => node.id).sort(),
+          ).toEqual(['op-a', 'op-b', 'op-c']);
+          expect(operatorGraph.edges).toEqual([
+            expect.objectContaining({ source: 'op-b', target: 'op-c' }),
+          ]);
+          expect(JSON.stringify(operatorGraph)).not.toContain('title of str');
+          // The only op-a..op-b route crosses the stranger's node: no path.
+          expect(
+            await get(OPERATOR_SECRET, '/shortest-path?fromId=op-a&toId=op-b'),
+          ).toBeNull();
+          expect(
+            await get(OPERATOR_SECRET, '/shortest-path?fromId=op-b&toId=op-c'),
+          ).toEqual({ nodeIds: ['op-b', 'op-c'], length: 1 });
 
-        const peer = pairDelegationPeer(pairing);
-        expect(await get(peer.credential, '')).toEqual({
-          nodes: [],
-          edges: [],
-        });
-        expect(
-          await get(peer.credential, '/shortest-path?fromId=op-b&toId=op-c'),
-        ).toBeNull();
-      } finally {
-        clearNeo4jGraphViewConnection();
-        neo4jFake.driver = undefined;
-      }
-    });
+          // RD-10: a remote Station gets no conversation rules at all.
+          const peer = pairOutsider(pairing, outsider);
+          for (const path of ['', '/shortest-path?fromId=op-b&toId=op-c']) {
+            const refused = await app.request(
+              `/api/knowledge/roots/root:conversations/graph/neo4j${path}`,
+              { headers: { Authorization: `Bearer ${peer.credential}` } },
+              REMOTE_TAILNET_ENV,
+            );
+            expect(refused.status).toBe(403);
+            expect(await refused.text()).not.toMatch(/title of|op-[abc]/);
+          }
+        } finally {
+          clearNeo4jGraphViewConnection();
+          neo4jFake.driver = undefined;
+        }
+      },
+    );
 
     // Building a conversation-backed root's graph is the operator's alone
     // (a peer's sync would disclose counts); the Station indexer builds it
     // from all sessions and every read re-checks the caller.
-    test('only the operator may sync the conversation graph, and each caller then reads only its own nodes', async () => {
-      const driver = new FakeNeo4jDriver();
-      neo4jFake.driver = driver;
-      registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
-      try {
-        const { app, pairing } = await principalSetup({
-          knowledge: true,
-          seed: (seedStore) =>
-            seedConversations(seedStore, [
-              ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
-              ['stranger-note', STRANGER],
-            ]),
-        });
-        const peer = pairDelegationPeer(pairing);
-        const sync = (credential: string) =>
-          app.request(
-            '/api/knowledge/roots/root:conversations/graph/neo4j-sync',
-            {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${credential}` },
-            },
-            REMOTE_TAILNET_ENV,
-          );
-        const refused = await sync(peer.credential);
-        expect(refused.status).toBe(403);
-        expect(await refused.text()).not.toMatch(/nodesWritten|records/);
-        const synced = await sync(OPERATOR_SECRET);
-        const syncedBody = (await synced.json()) as any;
-        expect(synced.status, JSON.stringify(syncedBody)).toBe(200);
-        // All sessions, not only the operator's account.
-        expect(syncedBody.data.nodesWritten).toBe(2);
-        const nodes = async (credential: string) => {
-          const response = await app.request(
-            '/api/knowledge/roots/root:conversations/graph/neo4j',
-            { headers: { Authorization: `Bearer ${credential}` } },
-            REMOTE_TAILNET_ENV,
-          );
-          return ((await response.json()) as any).data.nodes.map(
-            (node: { id: string }) => node.id,
-          );
-        };
-        expect(await nodes(OPERATOR_SECRET)).toEqual(['operator-note']);
-        expect(await nodes(peer.credential)).toEqual([]);
-      } finally {
-        clearNeo4jGraphViewConnection();
-        neo4jFake.driver = undefined;
-      }
-    });
+    test.each(OUTSIDERS)(
+      'only the operator may sync the conversation graph, and each caller then reads only its own nodes (outsider: %s)',
+      async (outsider) => {
+        const driver = new FakeNeo4jDriver();
+        neo4jFake.driver = driver;
+        registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
+        try {
+          const { app, pairing } = await principalSetup({
+            knowledge: true,
+            seed: (seedStore) =>
+              seedConversations(seedStore, [
+                ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['stranger-note', STRANGER],
+              ]),
+          });
+          const peer = pairOutsider(pairing, outsider);
+          const sync = (credential: string) =>
+            app.request(
+              '/api/knowledge/roots/root:conversations/graph/neo4j-sync',
+              {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${credential}` },
+              },
+              REMOTE_TAILNET_ENV,
+            );
+          const refused = await sync(peer.credential);
+          expect(refused.status).toBe(403);
+          expect(await refused.text()).not.toMatch(/nodesWritten|records/);
+          const synced = await sync(OPERATOR_SECRET);
+          const syncedBody = (await synced.json()) as any;
+          expect(synced.status, JSON.stringify(syncedBody)).toBe(200);
+          // All sessions, not only the operator's account.
+          expect(syncedBody.data.nodesWritten).toBe(2);
+          const nodes = async (credential: string) => {
+            const response = await app.request(
+              '/api/knowledge/roots/root:conversations/graph/neo4j',
+              { headers: { Authorization: `Bearer ${credential}` } },
+              REMOTE_TAILNET_ENV,
+            );
+            return ((await response.json()) as any).data.nodes.map(
+              (node: { id: string }) => node.id,
+            );
+          };
+          expect(await nodes(OPERATOR_SECRET)).toEqual(['operator-note']);
+          // RD-10: a remote Station reads no conversation graph.
+          expect(
+            (
+              await app.request(
+                '/api/knowledge/roots/root:conversations/graph/neo4j',
+                { headers: { Authorization: `Bearer ${peer.credential}` } },
+                REMOTE_TAILNET_ENV,
+              )
+            ).status,
+          ).toBe(403);
+        } finally {
+          clearNeo4jGraphViewConnection();
+          neo4jFake.driver = undefined;
+        }
+      },
+    );
 
     // (a)+(b): a caller cannot create another conversation-backed root, and
     // a conversation-backed root under ANY id is filtered and build-gated by
     // its adapter, not by its id.
-    test('conversation-store roots are neither creatable nor exploitable under another id', async () => {
-      const driver = new FakeNeo4jDriver();
-      neo4jFake.driver = driver;
-      registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
-      try {
-        const { app, pairing, knowledgeProvider } = await principalSetup({
-          knowledge: true,
-          seed: (seedStore) =>
-            seedConversations(seedStore, [
-              ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
-            ]),
-        });
-        const peer = pairDelegationPeer(pairing);
-        const peerHeaders = {
-          Authorization: `Bearer ${peer.credential}`,
-          'Content-Type': 'application/json',
-        };
-        const adapters = await app.request(
-          '/api/knowledge/adapters',
-          { headers: peerHeaders },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(
-          ((await adapters.json()) as any).data.map(
-            (a: { id: string }) => a.id,
-          ),
-        ).not.toContain('conversation-store');
-        const created = await app.request(
-          '/api/knowledge/roots',
-          {
-            method: 'POST',
-            headers: peerHeaders,
-            body: JSON.stringify({
-              scope: { kind: 'personal' },
-              adapterId: 'conversation-store',
-            }),
-          },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(created.status, await created.clone().text()).toBe(403);
+    test.each(OUTSIDERS)(
+      'conversation-store roots are neither creatable nor exploitable under another id (outsider: %s)',
+      async (outsider) => {
+        const driver = new FakeNeo4jDriver();
+        neo4jFake.driver = driver;
+        registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
+        try {
+          const { app, pairing, knowledgeProvider } = await principalSetup({
+            knowledge: true,
+            seed: (seedStore) =>
+              seedConversations(seedStore, [
+                ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
+              ]),
+          });
+          const peer = pairOutsider(pairing, outsider);
+          const peerHeaders = {
+            Authorization: `Bearer ${peer.credential}`,
+            'Content-Type': 'application/json',
+          };
+          const adapters = await app.request(
+            '/api/knowledge/adapters',
+            { headers: peerHeaders },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(
+            ((await adapters.json()) as any).data.map(
+              (a: { id: string }) => a.id,
+            ),
+          ).not.toContain('conversation-store');
+          const created = await app.request(
+            '/api/knowledge/roots',
+            {
+              method: 'POST',
+              headers: peerHeaders,
+              body: JSON.stringify({
+                scope: { kind: 'personal' },
+                adapterId: 'conversation-store',
+              }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(created.status, await created.clone().text()).toBe(403);
 
-        // Such a root existing anyway (not through the API).
-        const other = await knowledgeProvider!.createRoot({
-          scope: { kind: 'personal' },
-          adapterId: 'conversation-store',
-          storeRoot: '/unused',
-          displayName: 'Other',
-        });
-        const session = driver.session();
-        await session.run(NEO4J_SYNC_QUERIES.mergeNode, {
-          rootId: other.id,
-          id: 'operator-note',
-          type: 'raw',
-          title: 'operator secret title',
-          category: 'conversation',
-          contentHash: 'x',
-          syncedAt: '2026-09-04T00:00:00Z',
-        });
-        const read = await app.request(
-          `/api/knowledge/roots/${encodeURIComponent(other.id)}/graph/neo4j`,
-          { headers: peerHeaders },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(await read.text()).not.toContain('operator secret title');
-        const sync = await app.request(
-          `/api/knowledge/roots/${encodeURIComponent(other.id)}/graph/neo4j-sync`,
-          { method: 'POST', headers: peerHeaders },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(sync.status).toBe(403);
-        const rebuild = await app.request(
-          '/api/knowledge/index/rebuild',
-          {
-            method: 'POST',
-            headers: peerHeaders,
-            body: JSON.stringify({ rootId: other.id }),
-          },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(rebuild.status).toBe(403);
-      } finally {
-        clearNeo4jGraphViewConnection();
-        neo4jFake.driver = undefined;
-      }
-    });
+          // Such a root existing anyway (not through the API).
+          const other = await knowledgeProvider!.createRoot({
+            scope: { kind: 'personal' },
+            adapterId: 'conversation-store',
+            storeRoot: '/unused',
+            displayName: 'Other',
+          });
+          const session = driver.session();
+          await session.run(NEO4J_SYNC_QUERIES.mergeNode, {
+            rootId: other.id,
+            id: 'operator-note',
+            type: 'raw',
+            title: 'operator secret title',
+            category: 'conversation',
+            contentHash: 'x',
+            syncedAt: '2026-09-04T00:00:00Z',
+          });
+          const read = await app.request(
+            `/api/knowledge/roots/${encodeURIComponent(other.id)}/graph/neo4j`,
+            { headers: peerHeaders },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(await read.text()).not.toContain('operator secret title');
+          const sync = await app.request(
+            `/api/knowledge/roots/${encodeURIComponent(other.id)}/graph/neo4j-sync`,
+            { method: 'POST', headers: peerHeaders },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(sync.status).toBe(403);
+          const rebuild = await app.request(
+            '/api/knowledge/index/rebuild',
+            {
+              method: 'POST',
+              headers: peerHeaders,
+              body: JSON.stringify({ rootId: other.id }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(rebuild.status).toBe(403);
+        } finally {
+          clearNeo4jGraphViewConnection();
+          neo4jFake.driver = undefined;
+        }
+      },
+    );
 
     // Round 5: the reviewer's scenario. A deregistered root's projection
     // survives in Neo4j; nothing could then check it per caller, so its
     // reads fail closed, and the built-in root cannot be deregistered.
-    test('the conversation root cannot be removed, and a deregistered root’s projection is never returned', async () => {
-      const driver = new FakeNeo4jDriver();
-      neo4jFake.driver = driver;
-      registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
-      try {
-        const { app, pairing, knowledgeProvider } = await principalSetup({
-          knowledge: true,
-          seed: (seedStore) =>
-            seedConversations(seedStore, [
-              ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
-              ['stranger-note', STRANGER],
-            ]),
-        });
-        const synced = await app.request(
-          '/api/knowledge/roots/root:conversations/graph/neo4j-sync',
-          { method: 'POST', headers: operatorHeaders },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(synced.status, await synced.clone().text()).toBe(200);
-        const peer = pairDelegationPeer(pairing);
-        const peerHeaders = { Authorization: `Bearer ${peer.credential}` };
-        const removed = await app.request(
-          '/api/knowledge/roots/root:conversations',
-          { method: 'DELETE', headers: peerHeaders },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(removed.status, await removed.clone().text()).toBe(404);
-        expect(await knowledgeProvider!.getRoot('root:conversations')).not.toBe(
-          null,
-        );
-
-        // Deregistered some other way: the projection is still in Neo4j.
-        await knowledgeProvider!.removeRoot('root:conversations');
-        for (const path of [
-          '',
-          '/shortest-path?fromId=operator-note&toId=stranger-note',
-        ]) {
-          const response = await app.request(
-            `/api/knowledge/roots/root:conversations/graph/neo4j${path}`,
-            { headers: peerHeaders },
+    test.each(OUTSIDERS)(
+      'the conversation root cannot be removed, and a deregistered root’s projection is never returned (outsider: %s)',
+      async (outsider) => {
+        const driver = new FakeNeo4jDriver();
+        neo4jFake.driver = driver;
+        registerNeo4jGraphViewConnection({ uri: 'neo4j://localhost:7687' });
+        try {
+          const { app, pairing, knowledgeProvider } = await principalSetup({
+            knowledge: true,
+            seed: (seedStore) =>
+              seedConversations(seedStore, [
+                ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['stranger-note', STRANGER],
+              ]),
+          });
+          const synced = await app.request(
+            '/api/knowledge/roots/root:conversations/graph/neo4j-sync',
+            { method: 'POST', headers: operatorHeaders },
             REMOTE_TAILNET_ENV,
           );
-          const text = await response.text();
-          expect(response.status, text).toBe(404);
-          expect(text).not.toContain('note');
+          expect(synced.status, await synced.clone().text()).toBe(200);
+          const peer = pairOutsider(pairing, outsider);
+          const peerHeaders = { Authorization: `Bearer ${peer.credential}` };
+          const removed = await app.request(
+            '/api/knowledge/roots/root:conversations',
+            { method: 'DELETE', headers: peerHeaders },
+            REMOTE_TAILNET_ENV,
+          );
+          // Another Station gets the not-found; a person is told the
+          // address is the Station owner's. Neither removes it.
+          expect(removed.status, await removed.clone().text()).toBe(
+            outsider === 'another person' ? 403 : 404,
+          );
+          expect(
+            await knowledgeProvider!.getRoot('root:conversations'),
+          ).not.toBe(null);
+
+          // Deregistered some other way: the projection is still in Neo4j.
+          await knowledgeProvider!.removeRoot('root:conversations');
+          for (const path of [
+            '',
+            '/shortest-path?fromId=operator-note&toId=stranger-note',
+          ]) {
+            const response = await app.request(
+              `/api/knowledge/roots/root:conversations/graph/neo4j${path}`,
+              { headers: peerHeaders },
+              REMOTE_TAILNET_ENV,
+            );
+            const text = await response.text();
+            // The graph is among the Station owner's addresses too.
+            expect(response.status, text).toBe(
+              outsider === 'another person' ? 403 : 404,
+            );
+            expect(text).not.toContain('note');
+          }
+        } finally {
+          clearNeo4jGraphViewConnection();
+          neo4jFake.driver = undefined;
         }
-      } finally {
-        clearNeo4jGraphViewConnection();
-        neo4jFake.driver = undefined;
-      }
-    });
+      },
+    );
 
     // #5869: a chat an automation rule started is held. Another chat's Agent
     // (a Station Control caller) finds it in no knowledge search, record
@@ -4443,86 +6018,106 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     // Only the operator rebuilds the conversation index; the Station indexer
     // builds it from ALL sessions, so after the operator's rebuild each caller
     // (a non-account WhoIs principal included) finds exactly its own set.
-    test('only the operator rebuilds the conversation index, and each caller then finds exactly what it may read', async () => {
-      const { app, pairing, paired } = await principalSetup({
-        knowledge: true,
-        seed: (seedStore) =>
-          seedConversations(seedStore, [
-            ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
-            ['stranger-note', STRANGER],
-          ]),
-      });
-      const peer = pairDelegationPeer(pairing);
-      const post = (
-        headers: Record<string, string>,
-        path: string,
-        body: unknown,
-        env = REMOTE_TAILNET_ENV,
-      ) =>
-        app.request(
-          `/api/knowledge${path}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...headers },
-            body: JSON.stringify(body),
-          },
-          env,
-        );
-      const bearer = (credential: string) => ({
-        Authorization: `Bearer ${credential}`,
-      });
-      const refused = await post(bearer(peer.credential), '/index/rebuild', {
-        rootId: 'root:conversations',
-      });
-      expect(refused.status).toBe(403);
-      expect(await refused.text()).not.toMatch(/records|chunks/);
-      const rebuilt = await post(bearer(OPERATOR_SECRET), '/index/rebuild', {
-        rootId: 'root:conversations',
-      });
-      const rebuiltBody = (await rebuilt.json()) as any;
-      expect(rebuilt.status, JSON.stringify(rebuiltBody)).toBe(200);
-      // All sessions, the stranger's included.
-      expect(rebuiltBody.data.roots[0]).toMatchObject({
-        status: 'ok',
-        records: 2,
-      });
-      const hits = async (
-        headers: Record<string, string>,
-        env = REMOTE_TAILNET_ENV,
-      ) => {
-        const response = await post(
-          headers,
-          '/index/search',
-          { query: 'knowledge note', rootIds: ['root:conversations'] },
-          env,
-        );
-        const body = (await response.json()) as any;
-        expect(response.status, JSON.stringify(body)).toBe(200);
-        return body.data
-          .map((hit: { recordId: string }) => hit.recordId)
-          .sort();
-      };
-      expect(await hits(bearer(OPERATOR_SECRET))).toEqual(['operator-note']);
-      expect(await hits(bearer(peer.credential))).toEqual([]);
-      // A Tailscale identity outside the personal account finds its own.
-      const strangerHeaders = {
-        ...bearer(paired.credential),
-        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
-          JSON.stringify({
-            provider: 'tailscale-serve',
-            login: 'stranger@example',
-          }),
-        ).toString('base64url'),
-        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
-      };
-      expect(await hits(strangerHeaders, LOOPBACK_SERVE_PROXY_ENV)).toEqual([
-        'stranger-note',
-      ]);
-    });
+    test.each(OUTSIDERS)(
+      'only the operator rebuilds the conversation index, and each caller then finds exactly what it may read (outsider: %s)',
+      async (outsider) => {
+        const { app, pairing } = await principalSetup({
+          knowledge: true,
+          seed: (seedStore) =>
+            seedConversations(seedStore, [
+              ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
+              ['stranger-note', STRANGER],
+            ]),
+        });
+        const peer = pairOutsider(pairing, outsider);
+        const post = (
+          headers: Record<string, string>,
+          path: string,
+          body: unknown,
+          env = REMOTE_TAILNET_ENV,
+        ) =>
+          app.request(
+            `/api/knowledge${path}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...headers },
+              body: JSON.stringify(body),
+            },
+            env,
+          );
+        const bearer = (credential: string) => ({
+          Authorization: `Bearer ${credential}`,
+        });
+        const refused = await post(bearer(peer.credential), '/index/rebuild', {
+          rootId: 'root:conversations',
+        });
+        expect(refused.status).toBe(403);
+        expect(await refused.text()).not.toMatch(/records|chunks/);
+        const rebuilt = await post(bearer(OPERATOR_SECRET), '/index/rebuild', {
+          rootId: 'root:conversations',
+        });
+        const rebuiltBody = (await rebuilt.json()) as any;
+        expect(rebuilt.status, JSON.stringify(rebuiltBody)).toBe(200);
+        // All sessions, the stranger's included.
+        expect(rebuiltBody.data.roots[0]).toMatchObject({
+          status: 'ok',
+          records: 2,
+        });
+        const hits = async (
+          headers: Record<string, string>,
+          env = REMOTE_TAILNET_ENV,
+        ) => {
+          const response = await post(
+            headers,
+            '/index/search',
+            { query: 'knowledge note', rootIds: ['root:conversations'] },
+            env,
+          );
+          const body = (await response.json()) as any;
+          expect(response.status, JSON.stringify(body)).toBe(200);
+          return body.data
+            .map((hit: { recordId: string }) => hit.recordId)
+            .sort();
+        };
+        // Knowledge search is the Station owner's: a person is told so,
+        // the same answer whatever they search for.
+        const refusedSearch = async (
+          headers: Record<string, string>,
+          env = REMOTE_TAILNET_ENV,
+        ) => {
+          const response = await post(
+            headers,
+            '/index/search',
+            { query: 'knowledge note', rootIds: ['root:conversations'] },
+            env,
+          );
+          expect(response.status).toBe(403);
+          expect(await response.json()).toEqual(STATION_OWNER_ONLY);
+        };
+        expect(await hits(bearer(OPERATOR_SECRET))).toEqual(['operator-note']);
+        if (outsider === 'another person')
+          await refusedSearch(bearer(peer.credential));
+        else expect(await hits(bearer(peer.credential))).toEqual([]);
+        // A Tailscale identity outside the personal account, through the
+        // device the operator bound to them (RD-2), is a person too.
+        const strangerHeaders = {
+          ...bearer(pairPersonDevice(pairing, 'stranger@example').credential),
+          [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+            JSON.stringify({
+              provider: 'tailscale-serve',
+              login: 'stranger@example',
+            }),
+          ).toString('base64url'),
+          [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        };
+        await refusedSearch(strangerHeaders, LOOPBACK_SERVE_PROXY_ENV);
+      },
+    );
 
-    // LOW-3: the evidence attach is best-effort; a caller whose principal
-    // cannot be resolved still gets its tool result, and no attach happens.
-    test('an MCP-UI call whose principal cannot be resolved succeeds and attaches nothing', async () => {
+    // LOW-3, closed by default since: a caller whose principal cannot be
+    // resolved acts for nobody, so it is refused like a person on an
+    // address that is the owner's, and no attach happens.
+    test('an MCP-UI call whose principal cannot be resolved is refused and attaches nothing', async () => {
       const flowReads: Array<{ threadId: string; readable: boolean }> = [];
       const { app, pairing, paired } = await principalSetup({ flowReads });
       // The device is bound to one person while the request's ingress names
@@ -4564,7 +6159,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         },
         LOOPBACK_SERVE_PROXY_ENV,
       );
-      expect(response.status, await response.text()).toBe(200);
+      expect(response.status, await response.clone().text()).toBe(403);
+      expect(await response.json()).toEqual(STATION_OWNER_ONLY);
       expect(flowReads).toEqual([]);
     });
 
@@ -4638,6 +6234,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         },
       ]);
     });
+
+    /**
+     * Who must not read the operator's records here: a connected Station
+     * (RD-10) and another person's phone, paired through Tailscale and tied
+     * to them, with the same read and operate access (RD-7).
+     */
+    function pairOutsider(pairing: DevicePairingService, outsider: Outsider) {
+      return outsider === 'another person'
+        ? pairPersonDevice(
+            pairing,
+            'someone-else@example.test',
+            pairingScopePresetString('delegation'),
+          )
+        : pairDelegationPeer(pairing);
+    }
 
     function pairDelegationPeer(pairing: DevicePairingService) {
       stationGate.open = true;
@@ -4794,8 +6405,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           office = pairDelegationPeer(pairing);
           workshop = pairDelegationPeer(pairing);
           seedConversations(store, [
-            ['office-chat', `human:device:${office.device.id}`],
-            ['workshop-chat', `human:device:${workshop.device.id}`],
+            ['office-chat', `station:${office.device.id}`],
+            ['workshop-chat', `station:${workshop.device.id}`],
           ]);
           for (const threadId of [
             'office-chat',
@@ -4859,633 +6470,746 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     // M1: the spatial board resolves pinned sessions as the requesting
     // principal, never as a fixed operator authority.
-    test('the spatial board resolves an operator session for the operator and as missing for a non-member', async () => {
-      const { app, pairing } = await principalSetup({ flowReads: [] });
-      const pin = await app.request(
-        '/api/spatial-board/pins',
-        {
-          method: 'POST',
-          headers: operatorHeaders,
-          body: JSON.stringify({
-            expectedRevision: 0,
-            pin: {
-              id: 'pin-operator',
-              reference: { kind: 'session', id: 'operator-owned' },
-              x: 0,
-              y: 0,
-              width: 320,
-              height: 180,
-              order: 0,
-            },
-          }),
-        },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(pin.status, await pin.clone().text()).toBe(200);
-      const stateFor = async (credential: string) => {
-        const response = await app.request(
-          '/api/spatial-board/resolved',
-          { headers: { Authorization: `Bearer ${credential}` } },
-          REMOTE_TAILNET_ENV,
-        );
-        const body = (await response.json()) as any;
-        expect(response.status, JSON.stringify(body)).toBe(200);
-        return JSON.stringify(body.data);
-      };
-      expect(await stateFor(OPERATOR_SECRET)).toContain('"state":"current"');
-      const peer = pairDelegationPeer(pairing);
-      const peerView = await stateFor(peer.credential);
-      expect(peerView).toContain('"state":"missing"');
-      expect(peerView).not.toContain('"state":"current"');
-    });
-
-    // M1: an MCP-UI call names its thread; the Flow-run read that decides
-    // whether evidence attaches must be the caller's.
-    test('MCP-UI evidence attach reads the named thread as the calling principal', async () => {
-      const flowReads: Array<{ threadId: string; readable: boolean }> = [];
-      const { app, pairing } = await principalSetup({ flowReads });
-      const call = (credential: string) =>
-        app.request(
-          '/integrations/example-server/ui/call',
+    test.each(OUTSIDERS)(
+      'the spatial board resolves an operator session for the operator and as missing for a non-member (outsider: %s)',
+      async (outsider) => {
+        const { app, pairing } = await principalSetup({ flowReads: [] });
+        const pin = await app.request(
+          '/api/spatial-board/pins',
           {
             method: 'POST',
-            headers: {
-              Authorization: `Bearer ${credential}`,
-              'Content-Type': 'application/json',
-            },
+            headers: operatorHeaders,
             body: JSON.stringify({
-              tool: 'example-tool',
-              arguments: {},
-              threadId: 'operator-owned',
+              expectedRevision: 0,
+              pin: {
+                id: 'pin-operator',
+                reference: { kind: 'session', id: 'operator-owned' },
+                x: 0,
+                y: 0,
+                width: 320,
+                height: 180,
+                order: 0,
+              },
             }),
           },
           REMOTE_TAILNET_ENV,
         );
-      const operatorCall = await call(OPERATOR_SECRET);
-      const peer = pairDelegationPeer(pairing);
-      const peerCall = await call(peer.credential);
-      expect(
-        flowReads,
-        `${operatorCall.status} ${await operatorCall.text()} / ${peerCall.status} ${await peerCall.text()}`,
-      ).toEqual([
-        { threadId: 'operator-owned', readable: true },
-        { threadId: 'operator-owned', readable: false },
-      ]);
-    });
+        expect(pin.status, await pin.clone().text()).toBe(200);
+        const boardFor = (credential: string) =>
+          app.request(
+            '/api/spatial-board/resolved',
+            { headers: { Authorization: `Bearer ${credential}` } },
+            REMOTE_TAILNET_ENV,
+          );
+        const stateFor = async (credential: string) => {
+          const response = await boardFor(credential);
+          const body = (await response.json()) as any;
+          expect(response.status, JSON.stringify(body)).toBe(200);
+          return JSON.stringify(body.data);
+        };
+        expect(await stateFor(OPERATOR_SECRET)).toContain('"state":"current"');
+        const peer = pairOutsider(pairing, outsider);
+        if (outsider === 'another person') {
+          // The board is the Station owner's: a person is told so, and sees
+          // nothing of the operator's Session.
+          const refused = await boardFor(peer.credential);
+          expect(refused.status).toBe(403);
+          expect(await refused.json()).toEqual(STATION_OWNER_ONLY);
+          return;
+        }
+        const peerView = await stateFor(peer.credential);
+        expect(peerView).toContain('"state":"missing"');
+        expect(peerView).not.toContain('"state":"current"');
+      },
+    );
+
+    // M1: an MCP-UI call names its thread; the Flow-run read that decides
+    // whether evidence attaches must be the caller's.
+    test.each(OUTSIDERS)(
+      'MCP-UI evidence attach reads the named thread as the calling principal (outsider: %s)',
+      async (outsider) => {
+        const flowReads: Array<{ threadId: string; readable: boolean }> = [];
+        const { app, pairing } = await principalSetup({ flowReads });
+        const call = (credential: string) =>
+          app.request(
+            '/integrations/example-server/ui/call',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${credential}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                tool: 'example-tool',
+                arguments: {},
+                threadId: 'operator-owned',
+              }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+        const operatorCall = await call(OPERATOR_SECRET);
+        const peer = pairOutsider(pairing, outsider);
+        const peerCall = await call(peer.credential);
+        // A person is refused at the gate (the address is the owner's) and
+        // reads nothing; another Station reads it as itself and may not.
+        if (outsider === 'another person') {
+          expect(peerCall.status).toBe(403);
+          expect(await peerCall.clone().json()).toEqual(STATION_OWNER_ONLY);
+        }
+        expect(
+          flowReads,
+          `${operatorCall.status} ${await operatorCall.text()} / ${peerCall.status} ${await peerCall.text()}`,
+        ).toEqual([
+          { threadId: 'operator-owned', readable: true },
+          ...(outsider === 'another person'
+            ? []
+            : [{ threadId: 'operator-owned', readable: false }]),
+        ]);
+      },
+    );
 
     // H1: the conversation knowledge adapter reads sessions as the principal
     // of the `/api/knowledge` request, never as a fixed operator authority.
-    test('knowledge conversation records are the request principal’s: the operator reads the account’s, a delegation peer reads none of them', async () => {
-      const agentSession = (threadId: string, userId: string) => [
-        {
-          eventId: `${threadId}:started`,
-          threadId,
-          sessionId: threadId,
-          provider: 'claude',
-          method: 'session.started',
-          createdAt: '2026-09-04T00:00:00Z',
-          metadata: { userId, agentSlug: 'claude' },
-        },
-        {
-          eventId: `${threadId}:prompt`,
-          threadId,
-          turnId: `${threadId}:turn`,
-          provider: 'claude',
-          method: 'turn.started',
-          createdAt: '2026-09-04T00:00:01Z',
-          prompt: `knowledge note for ${threadId}`,
-        },
-      ];
-      const { app, pairing } = await principalSetup({
-        knowledge: true,
-        seed: (seedStore) => {
-          for (const threadId of ['operator-note', 'stranger-note'])
-            seedStore.upsertSession({
-              threadId,
-              provider: 'claude',
-              status: 'closed',
-              createdAt: '2026-09-04T00:00:00Z',
-              updatedAt: '2026-09-04T00:00:00Z',
-            });
-          for (const event of [
-            ...agentSession('operator-note', LOCAL_OPERATOR_PRINCIPAL_ID),
-            ...agentSession(
-              'stranger-note',
-              'human:tailscale-serve:stranger@example',
-            ),
-          ])
-            seedStore.appendEvent(event as never);
-        },
-      });
-      const recordIds = async (credential: string) => {
-        const response = await app.request(
+    test.each(OUTSIDERS)(
+      'knowledge conversation records are the request principal’s: the operator reads the account’s, an outsider reads none of them (outsider: %s)',
+      async (outsider) => {
+        const agentSession = (threadId: string, userId: string) => [
+          {
+            eventId: `${threadId}:started`,
+            threadId,
+            sessionId: threadId,
+            provider: 'claude',
+            method: 'session.started',
+            createdAt: '2026-09-04T00:00:00Z',
+            metadata: { userId, agentSlug: 'claude' },
+          },
+          {
+            eventId: `${threadId}:prompt`,
+            threadId,
+            turnId: `${threadId}:turn`,
+            provider: 'claude',
+            method: 'turn.started',
+            createdAt: '2026-09-04T00:00:01Z',
+            prompt: `knowledge note for ${threadId}`,
+          },
+        ];
+        const { app, pairing } = await principalSetup({
+          knowledge: true,
+          seed: (seedStore) => {
+            for (const threadId of ['operator-note', 'stranger-note'])
+              seedStore.upsertSession({
+                threadId,
+                provider: 'claude',
+                status: 'closed',
+                createdAt: '2026-09-04T00:00:00Z',
+                updatedAt: '2026-09-04T00:00:00Z',
+              });
+            for (const event of [
+              ...agentSession('operator-note', LOCAL_OPERATOR_PRINCIPAL_ID),
+              ...agentSession(
+                'stranger-note',
+                'human:tailscale-serve:stranger@example',
+              ),
+            ])
+              seedStore.appendEvent(event as never);
+          },
+        });
+        const recordIds = async (credential: string) => {
+          const response = await app.request(
+            '/api/knowledge/roots/root:conversations/records?type=raw',
+            { headers: { Authorization: `Bearer ${credential}` } },
+            REMOTE_TAILNET_ENV,
+          );
+          const body = (await response.json()) as {
+            data?: Array<{ id: string }>;
+          };
+          expect(response.status, JSON.stringify(body)).toBe(200);
+          return (body.data ?? []).map((record) => record.id).sort();
+        };
+        await expect(recordIds(OPERATOR_SECRET)).resolves.toEqual([
+          'operator-note',
+        ]);
+        // A delegation peer holds orchestration read access but is not a
+        // member of the personal conversation account; RD-10, a remote
+        // Station gets no conversation rules at all.
+        const peer = pairOutsider(pairing, outsider);
+        const list = await app.request(
           '/api/knowledge/roots/root:conversations/records?type=raw',
-          { headers: { Authorization: `Bearer ${credential}` } },
+          { headers: { Authorization: `Bearer ${peer.credential}` } },
           REMOTE_TAILNET_ENV,
         );
-        const body = (await response.json()) as {
-          data?: Array<{ id: string }>;
-        };
-        expect(response.status, JSON.stringify(body)).toBe(200);
-        return (body.data ?? []).map((record) => record.id).sort();
-      };
-      await expect(recordIds(OPERATOR_SECRET)).resolves.toEqual([
-        'operator-note',
-      ]);
-      // A delegation peer holds orchestration read access but is not a
-      // member of the personal conversation account.
-      const peer = pairDelegationPeer(pairing);
-      await expect(recordIds(peer.credential)).resolves.toEqual([]);
-      const direct = await app.request(
-        '/api/knowledge/roots/root:conversations/records/operator-note',
-        { headers: { Authorization: `Bearer ${peer.credential}` } },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(direct.status).toBe(404);
-    });
+        if (outsider === 'another person') {
+          // A person reads their own conversation records: none here, and
+          // none of the operator's or the stranger's.
+          expect(list.status).toBe(200);
+          const listed = (await list.json()) as { data?: unknown[] };
+          expect(listed.data ?? []).toEqual([]);
+        } else expect(list.status).toBe(403);
+        const direct = await app.request(
+          '/api/knowledge/roots/root:conversations/records/operator-note',
+          { headers: { Authorization: `Bearer ${peer.credential}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(outsider === 'another person' ? [403, 404] : [403]).toContain(
+          direct.status,
+        );
+        expect(await direct.text()).not.toContain('knowledge note');
+      },
+    );
 
-    test('private memory preview keeps pending proposals out of search', async () => {
-      const embedded: string[][] = [];
-      const {
-        app,
-        pairing,
-        paired,
-        knowledgeProvider,
-        roomHomeDir,
-        featurePreviews,
-      } = await principalSetup({
-        knowledge: true,
-        ownerDeviceStanding: true,
-        onKnowledgeEmbed: (texts) => embedded.push(texts),
-      });
-      vi.stubEnv('STATION_HOME', roomHomeDir);
-      const headers = {
-        Authorization: `Bearer ${OPERATOR_SECRET}`,
-        'Content-Type': 'application/json',
-      };
-      const request = (path: string, init: RequestInit = {}) =>
-        app.request(path, init, REMOTE_TAILNET_ENV);
-      expect(
-        (
-          await request('/api/knowledge/memory/root', {
-            method: 'POST',
-            headers,
-          })
-        ).status,
-      ).toBe(404);
-      expect(
-        (await knowledgeProvider!.listRoots()).some(
-          (root) => root.adapterId === 'corpus-private-memory',
-        ),
-      ).toBe(false);
-      await featurePreviews.setEnabled('private-memory', true);
-      const created = await request('/api/knowledge/memory/root', {
-        method: 'POST',
-        headers,
-      });
-      expect(created.status, await created.clone().text()).toBe(200);
-      const root = ((await created.json()) as { data: { id: string } }).data;
-      const candidate = {
-        requestKey: 'opaque-request',
-        candidate: {
-          type: 'raw',
-          title: 'Pending',
-          body: 'pending-only-memory',
-          category: 'memory',
-          provenance: { agent: 'fixture' },
-        },
-        evidence: { agent: 'fixture', proposal: 'evidence' },
-      };
-      const createdProposal = await request('/api/knowledge/memory/proposals', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(candidate),
-      });
-      expect(createdProposal.status, await createdProposal.clone().text()).toBe(
-        201,
-      );
-      const id = ((await createdProposal.json()) as { data: { id: string } })
-        .data.id;
-      const proposalList = await request('/api/knowledge/memory/proposals', {
-        headers,
-      });
-      expect(await proposalList.json()).toMatchObject({
-        success: true,
-        data: [{ id, state: 'pending' }],
-      });
-      const pairedHeaders = {
-        Authorization: `Bearer ${paired.credential}`,
-        'Content-Type': 'application/json',
-      };
-      const pairedRoots = await request('/api/knowledge/roots', {
-        headers: pairedHeaders,
-      });
-      expect(
-        (
-          (await pairedRoots.json()) as { data: Array<{ id: string }> }
-        ).data.some((entry) => entry.id === root.id),
-      ).toBe(true);
-      expect(
-        (
-          await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
-            headers: pairedHeaders,
-          })
-        ).status,
-      ).toBe(200);
-      const pairedProposals = await request('/api/knowledge/memory/proposals', {
-        headers: pairedHeaders,
-      });
-      expect(pairedProposals.status, await pairedProposals.clone().text()).toBe(
-        200,
-      );
-      expect(await pairedProposals.json()).toMatchObject({
-        success: true,
-        data: [{ id, state: 'pending' }],
-      });
-      const peer = pairDelegationPeer(pairing);
-      for (const credential of [paired.credential, peer.credential]) {
-        const deniedCreate = await request('/api/knowledge/memory/root', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${credential}` },
-        });
-        expect(deniedCreate.status).toBe(403);
-      }
-      const peerHeaders = {
-        Authorization: `Bearer ${peer.credential}`,
-        'Content-Type': 'application/json',
-      };
-      const peerRoots = await request('/api/knowledge/roots', {
-        headers: peerHeaders,
-      });
-      expect(
-        ((await peerRoots.json()) as { data: Array<{ id: string }> }).data.some(
-          (entry) => entry.id === root.id,
-        ),
-      ).toBe(false);
-      expect(
-        (
-          await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
-            headers: peerHeaders,
-          })
-        ).status,
-      ).toBe(403);
-      expect(
-        (
-          await request('/api/knowledge/memory/proposals', {
-            headers: peerHeaders,
-          })
-        ).status,
-      ).not.toBe(200);
-      expect((await request('/api/knowledge/memory/proposals')).status).toBe(
-        401,
-      );
-      const rebuilt = await request('/api/knowledge/index/rebuild', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ rootId: root.id }),
-      });
-      expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
-      expect(embedded.flat()).not.toContain('pending-only-memory');
-      for (const auth of [headers, peerHeaders]) {
-        const search = await request('/api/knowledge/index/search', {
-          method: 'POST',
-          headers: auth,
-          body: JSON.stringify({ query: 'pending-only-memory' }),
-        });
-        expect(search.status).toBe(200);
-        const results = (await search.json()) as {
-          data: Array<{ title: string; excerpt: string }>;
-        };
-        expect(
-          results.data.some(
-            (hit) =>
-              hit.title === 'Pending' ||
-              hit.excerpt.includes('pending-only-memory'),
-          ),
-        ).toBe(false);
-      }
-      await featurePreviews.setEnabled('private-memory', false);
-      const disabledRecord = await request(
-        `/api/knowledge/roots/${root.id}/records?type=raw`,
-        { headers },
-      );
-      expect(disabledRecord.status).toBe(404);
-      expect(await disabledRecord.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-      });
-      for (const [path, body] of [
-        ['/api/knowledge/index/rebuild', { rootId: root.id }],
-        ['/api/knowledge/index/search', { query: 'test', rootIds: [root.id] }],
-      ] as const) {
-        const refused = await request(path, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(body),
-        });
-        expect(refused.status).toBe(404);
-        expect(await refused.json()).toMatchObject({
-          code: 'feature_preview_disabled',
-        });
-      }
-      const hidden = await request('/api/knowledge/roots', { headers });
-      expect(
-        ((await hidden.json()) as { data: Array<{ id: string }> }).data.some(
-          (entry) => entry.id === root.id,
-        ),
-      ).toBe(false);
-      expect(
-        (await request('/api/knowledge/memory/proposals', { headers })).status,
-      ).toBe(404);
-    });
-
-    test('author-private roots follow the personal account and refuse a delegation peer', async () => {
-      const embedded: string[][] = [];
-      const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
-        await principalSetup({
+    test.each(OUTSIDERS)(
+      'private memory preview keeps pending proposals out of search (outsider: %s)',
+      async (outsider) => {
+        const embedded: string[][] = [];
+        const {
+          app,
+          pairing,
+          paired,
+          knowledgeProvider,
+          roomHomeDir,
+          featurePreviews,
+        } = await principalSetup({
           knowledge: true,
           ownerDeviceStanding: true,
           onKnowledgeEmbed: (texts) => embedded.push(texts),
         });
-      expect(pairing.credentialHasOwnerStanding(paired.credential)).toBe(true);
-      const root = await knowledgeProvider!.createRoot({
-        scope: { kind: 'project', projectSlug: 'private' },
-        readPolicy: {
-          kind: 'author-private',
-          ownerId: LOCAL_OPERATOR_PRINCIPAL_ID,
-        },
-        adapterId: 'kit-default-store',
-        storeRoot: makeTempDir('station-private-root-'),
-        displayName: 'Private memory',
-      });
-      const id = await (await knowledgeProvider!.adapterFor(root.id)).create({
-        type: 'raw',
-        title: 'Private',
-        body: 'Private body',
-        category: 'test',
-        provenance: { agent: 'fixture' },
-      });
-      const peer = pairDelegationPeer(pairing);
-      const rebuild = await app.request(
-        '/api/knowledge/index/rebuild',
-        {
+        vi.stubEnv('STATION_HOME', roomHomeDir);
+        const headers = {
+          Authorization: `Bearer ${OPERATOR_SECRET}`,
+          'Content-Type': 'application/json',
+        };
+        const request = (path: string, init: RequestInit = {}) =>
+          app.request(path, init, REMOTE_TAILNET_ENV);
+        expect(
+          (
+            await request('/api/knowledge/memory/root', {
+              method: 'POST',
+              headers,
+            })
+          ).status,
+        ).toBe(404);
+        expect(
+          (await knowledgeProvider!.listRoots()).some(
+            (root) => root.adapterId === 'corpus-private-memory',
+          ),
+        ).toBe(false);
+        await featurePreviews.setEnabled('private-memory', true);
+        const created = await request('/api/knowledge/memory/root', {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${OPERATOR_SECRET}`,
-            'Content-Type': 'application/json',
+          headers,
+        });
+        expect(created.status, await created.clone().text()).toBe(200);
+        const root = ((await created.json()) as { data: { id: string } }).data;
+        const candidate = {
+          requestKey: 'opaque-request',
+          candidate: {
+            type: 'raw',
+            title: 'Pending',
+            body: 'pending-only-memory',
+            category: 'memory',
+            provenance: { agent: 'fixture' },
           },
+          evidence: { agent: 'fixture', proposal: 'evidence' },
+        };
+        const createdProposal = await request(
+          '/api/knowledge/memory/proposals',
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(candidate),
+          },
+        );
+        expect(
+          createdProposal.status,
+          await createdProposal.clone().text(),
+        ).toBe(201);
+        const id = ((await createdProposal.json()) as { data: { id: string } })
+          .data.id;
+        const proposalList = await request('/api/knowledge/memory/proposals', {
+          headers,
+        });
+        expect(await proposalList.json()).toMatchObject({
+          success: true,
+          data: [{ id, state: 'pending' }],
+        });
+        const pairedHeaders = {
+          Authorization: `Bearer ${paired.credential}`,
+          'Content-Type': 'application/json',
+        };
+        const pairedRoots = await request('/api/knowledge/roots', {
+          headers: pairedHeaders,
+        });
+        expect(
+          (
+            (await pairedRoots.json()) as { data: Array<{ id: string }> }
+          ).data.some((entry) => entry.id === root.id),
+        ).toBe(true);
+        expect(
+          (
+            await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
+              headers: pairedHeaders,
+            })
+          ).status,
+        ).toBe(200);
+        const pairedProposals = await request(
+          '/api/knowledge/memory/proposals',
+          {
+            headers: pairedHeaders,
+          },
+        );
+        expect(
+          pairedProposals.status,
+          await pairedProposals.clone().text(),
+        ).toBe(200);
+        expect(await pairedProposals.json()).toMatchObject({
+          success: true,
+          data: [{ id, state: 'pending' }],
+        });
+        const peer = pairOutsider(pairing, outsider);
+        for (const credential of [paired.credential, peer.credential]) {
+          const deniedCreate = await request('/api/knowledge/memory/root', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${credential}` },
+          });
+          expect(deniedCreate.status).toBe(403);
+        }
+        const peerHeaders = {
+          Authorization: `Bearer ${peer.credential}`,
+          'Content-Type': 'application/json',
+        };
+        const peerRoots = await request('/api/knowledge/roots', {
+          headers: peerHeaders,
+        });
+        expect(
+          (
+            (await peerRoots.json()) as { data: Array<{ id: string }> }
+          ).data.some((entry) => entry.id === root.id),
+        ).toBe(false);
+        expect(
+          (
+            await request(`/api/knowledge/roots/${root.id}/records?type=raw`, {
+              headers: peerHeaders,
+            })
+          ).status,
+        ).toBe(403);
+        expect(
+          (
+            await request('/api/knowledge/memory/proposals', {
+              headers: peerHeaders,
+            })
+          ).status,
+        ).not.toBe(200);
+        expect((await request('/api/knowledge/memory/proposals')).status).toBe(
+          401,
+        );
+        const rebuilt = await request('/api/knowledge/index/rebuild', {
+          method: 'POST',
+          headers,
           body: JSON.stringify({ rootId: root.id }),
-        },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(rebuild.status).toBe(200);
-      for (const [credential, allowed] of [
-        [OPERATOR_SECRET, true],
-        [paired.credential, true],
-        [peer.credential, false],
-      ] as const) {
-        const headers = { Authorization: `Bearer ${credential}` };
-        const list = await app.request(
-          '/api/knowledge/roots',
+        });
+        expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
+        expect(embedded.flat()).not.toContain('pending-only-memory');
+        for (const auth of [headers, peerHeaders]) {
+          const search = await request('/api/knowledge/index/search', {
+            method: 'POST',
+            headers: auth,
+            body: JSON.stringify({ query: 'pending-only-memory' }),
+          });
+          // Knowledge search is the Station owner's: a person is told so.
+          if (auth === peerHeaders && outsider === 'another person') {
+            expect(search.status).toBe(403);
+            expect(await search.json()).toEqual(STATION_OWNER_ONLY);
+            continue;
+          }
+          expect(search.status).toBe(200);
+          const results = (await search.json()) as {
+            data: Array<{ title: string; excerpt: string }>;
+          };
+          expect(
+            results.data.some(
+              (hit) =>
+                hit.title === 'Pending' ||
+                hit.excerpt.includes('pending-only-memory'),
+            ),
+          ).toBe(false);
+        }
+        await featurePreviews.setEnabled('private-memory', false);
+        const disabledRecord = await request(
+          `/api/knowledge/roots/${root.id}/records?type=raw`,
           { headers },
+        );
+        expect(disabledRecord.status).toBe(404);
+        expect(await disabledRecord.json()).toMatchObject({
+          code: 'feature_preview_disabled',
+        });
+        for (const [path, body] of [
+          ['/api/knowledge/index/rebuild', { rootId: root.id }],
+          [
+            '/api/knowledge/index/search',
+            { query: 'test', rootIds: [root.id] },
+          ],
+        ] as const) {
+          const refused = await request(path, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+          });
+          expect(refused.status).toBe(404);
+          expect(await refused.json()).toMatchObject({
+            code: 'feature_preview_disabled',
+          });
+        }
+        const hidden = await request('/api/knowledge/roots', { headers });
+        expect(
+          ((await hidden.json()) as { data: Array<{ id: string }> }).data.some(
+            (entry) => entry.id === root.id,
+          ),
+        ).toBe(false);
+        expect(
+          (await request('/api/knowledge/memory/proposals', { headers }))
+            .status,
+        ).toBe(404);
+      },
+    );
+
+    test.each(OUTSIDERS)(
+      'author-private roots follow the personal account and refuse an outsider (outsider: %s)',
+      async (outsider) => {
+        const embedded: string[][] = [];
+        const { app, pairing, paired, knowledgeProvider, roomHomeDir } =
+          await principalSetup({
+            knowledge: true,
+            ownerDeviceStanding: true,
+            onKnowledgeEmbed: (texts) => embedded.push(texts),
+          });
+        expect(pairing.credentialHasOwnerStanding(paired.credential)).toBe(
+          true,
+        );
+        const root = await knowledgeProvider!.createRoot({
+          scope: { kind: 'project', projectSlug: 'private' },
+          readPolicy: {
+            kind: 'author-private',
+            ownerId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          },
+          adapterId: 'kit-default-store',
+          storeRoot: makeTempDir('station-private-root-'),
+          displayName: 'Private memory',
+        });
+        const id = await (await knowledgeProvider!.adapterFor(root.id)).create({
+          type: 'raw',
+          title: 'Private',
+          body: 'Private body',
+          category: 'test',
+          provenance: { agent: 'fixture' },
+        });
+        const peer = pairOutsider(pairing, outsider);
+        const rebuild = await app.request(
+          '/api/knowledge/index/rebuild',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${OPERATOR_SECRET}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ rootId: root.id }),
+          },
           REMOTE_TAILNET_ENV,
         );
-        expect(list.status).toBe(200);
-        const body = (await list.json()) as { data: Array<{ id: string }> };
-        expect(body.data.some((entry) => entry.id === root.id)).toBe(allowed);
-        for (const path of [
-          `/api/knowledge/roots/${root.id}/records?type=raw`,
-          `/api/knowledge/roots/${root.id}/records/${id}`,
-        ]) {
-          const response = await app.request(
-            path,
+        expect(rebuild.status).toBe(200);
+        for (const [credential, allowed] of [
+          [OPERATOR_SECRET, true],
+          [paired.credential, true],
+          [peer.credential, false],
+        ] as const) {
+          const headers = { Authorization: `Bearer ${credential}` };
+          const list = await app.request(
+            '/api/knowledge/roots',
             { headers },
             REMOTE_TAILNET_ENV,
           );
-          expect(response.status).toBe(allowed ? 200 : 403);
+          expect(list.status).toBe(200);
+          const body = (await list.json()) as { data: Array<{ id: string }> };
+          expect(body.data.some((entry) => entry.id === root.id)).toBe(allowed);
+          for (const path of [
+            `/api/knowledge/roots/${root.id}/records?type=raw`,
+            `/api/knowledge/roots/${root.id}/records/${id}`,
+          ]) {
+            const response = await app.request(
+              path,
+              { headers },
+              REMOTE_TAILNET_ENV,
+            );
+            expect(response.status).toBe(allowed ? 200 : 403);
+          }
+          const search = await app.request(
+            '/api/knowledge/index/search',
+            {
+              method: 'POST',
+              headers: { ...headers, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                query: 'Private body',
+                rootIds: [root.id],
+              }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          // Knowledge search is the Station owner's: a person is told so.
+          if (credential === peer.credential && outsider === 'another person') {
+            expect(search.status).toBe(403);
+            expect(await search.json()).toEqual(STATION_OWNER_ONLY);
+            continue;
+          }
+          expect(search.status).toBe(200);
+          const results = (await search.json()) as {
+            data: Array<{ recordId: string }>;
+          };
+          expect(results.data.some((hit) => hit.recordId === id)).toBe(allowed);
         }
-        const search = await app.request(
+        const anonymousList = await app.request(
+          '/api/knowledge/roots',
+          {},
+          REMOTE_TAILNET_ENV,
+        );
+        expect(anonymousList.status).toBe(401);
+        for (const [credential, status] of [
+          [OPERATOR_SECRET, 201],
+          [paired.credential, 403],
+          [peer.credential, 403],
+        ] as const) {
+          const response = await app.request(
+            `/api/knowledge/roots/${root.id}/records`,
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${credential}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                type: 'raw',
+                title: 'Write',
+                body: 'Owner edit',
+                category: 'test',
+                provenance: { agent: 'fixture' },
+              }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(response.status).toBe(status);
+        }
+        const whoisRoot = await knowledgeProvider!.createRoot({
+          scope: { kind: 'project', projectSlug: 'private' },
+          readPolicy: {
+            kind: 'author-private',
+            ownerId: 'human:tailscale-serve:owner@github',
+          },
+          adapterId: 'kit-default-store',
+          storeRoot: makeTempDir('station-private-whois-'),
+          displayName: 'Person private memory',
+        });
+        const whoisHeaders = (credential: string, login = 'owner@github') => ({
+          Authorization: `Bearer ${credential}`,
+          [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+          [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+            JSON.stringify({
+              provider: 'tailscale-serve',
+              login,
+            }),
+          ).toString('base64url'),
+        });
+        const foreignRoot = await knowledgeProvider!.createRoot({
+          scope: { kind: 'project', projectSlug: 'private' },
+          projectId: '11111111-1111-4111-8111-111111111111',
+          readPolicy: {
+            kind: 'author-private',
+            ownerId: 'human:tailscale-serve:stranger@example',
+          },
+          adapterId: 'kit-default-store',
+          storeRoot: makeTempDir('station-private-foreign-'),
+          displayName: 'Another person private memory',
+        });
+        await (await knowledgeProvider!.adapterFor(foreignRoot.id)).create({
+          type: 'raw',
+          title: 'Foreign',
+          body: 'Foreign private content',
+          category: 'test',
+          provenance: { agent: 'fixture' },
+        });
+        for (const credential of [OPERATOR_SECRET, paired.credential]) {
+          const response = await app.request(
+            '/api/knowledge/document-imports',
+            {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${credential}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                requestId: randomUUID(),
+                expectedRoot: foreignRoot,
+                documents: [
+                  {
+                    filename: 'private.md',
+                    contentBase64: Buffer.from('No import').toString('base64'),
+                  },
+                ],
+              }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(response.status).toBe(400);
+        }
+        expect(
+          await (
+            await knowledgeProvider!.adapterFor(foreignRoot.id)
+          ).listByType('raw'),
+        ).toHaveLength(1);
+        const beforeForeignRebuild = embedded.length;
+        const foreignRebuild = await app.request(
+          '/api/knowledge/index/rebuild',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${OPERATOR_SECRET}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ rootId: foreignRoot.id }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(embedded).toHaveLength(beforeForeignRebuild);
+        expect(foreignRebuild.status).toBe(403);
+        // Another person's phone arrives with their own login. With the
+        // owner's it is refused: one request can't be two people.
+        const person = outsider === 'another person';
+        if (person) {
+          const twoPeople = await app.request(
+            '/api/knowledge/roots',
+            { headers: whoisHeaders(peer.credential) },
+            LOOPBACK_SERVE_PROXY_ENV,
+          );
+          expect(twoPeople.status).toBe(403);
+          expect(await twoPeople.text()).not.toContain(whoisRoot.id);
+        }
+        for (const [credential, visible, login] of [
+          [paired.credential, true, 'owner@github'],
+          [
+            peer.credential,
+            false,
+            person ? 'someone-else@example.test' : 'owner@github',
+          ],
+        ] as const) {
+          const list = await app.request(
+            '/api/knowledge/roots',
+            { headers: whoisHeaders(credential, login) },
+            LOOPBACK_SERVE_PROXY_ENV,
+          );
+          expect(list.status).toBe(200);
+          expect(
+            ((await list.json()) as { data: Array<{ id: string }> }).data.some(
+              (entry) => entry.id === whoisRoot.id,
+            ),
+          ).toBe(visible);
+        }
+        const anonymous = await app.request(
+          `/api/knowledge/roots/${root.id}/records/${id}`,
+          {},
+          REMOTE_TAILNET_ENV,
+        );
+        expect(anonymous.status).toBe(401);
+        const pendingRecord = await app.request(
+          `/api/knowledge/roots/${root.id}/records/${id}`,
+          { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(pendingRecord.status).toBe(200);
+        const persistence = new FileStorageAdapter(roomHomeDir);
+        await persistence.saveKnowledgeStoreRoot({
+          ...root,
+          readPolicy: {
+            kind: 'author-private',
+            ownerId: `human:device:${paired.device.id}`,
+          },
+        });
+        const stillReadable = await app.request(
+          '/api/knowledge/roots',
+          { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(
+          (
+            (await stillReadable.json()) as { data: Array<{ id: string }> }
+          ).data.some((entry) => entry.id === root.id),
+        ).toBe(true);
+        await expect(pendingRecord.text()).rejects.toThrow(
+          'authorization ended',
+        );
+        await persistence.saveKnowledgeStoreRoot(root);
+        const pendingSearch = await app.request(
           '/api/knowledge/index/search',
           {
             method: 'POST',
-            headers: { ...headers, 'Content-Type': 'application/json' },
+            headers: {
+              Authorization: `Bearer ${paired.credential}`,
+              'Content-Type': 'application/json',
+            },
             body: JSON.stringify({ query: 'Private body', rootIds: [root.id] }),
           },
           REMOTE_TAILNET_ENV,
         );
-        expect(search.status).toBe(200);
-        const results = (await search.json()) as {
-          data: Array<{ recordId: string }>;
-        };
-        expect(results.data.some((hit) => hit.recordId === id)).toBe(allowed);
-      }
-      const anonymousList = await app.request(
-        '/api/knowledge/roots',
-        {},
-        REMOTE_TAILNET_ENV,
-      );
-      expect(anonymousList.status).toBe(401);
-      for (const [credential, status] of [
-        [OPERATOR_SECRET, 201],
-        [paired.credential, 403],
-        [peer.credential, 403],
-      ] as const) {
-        const response = await app.request(
-          `/api/knowledge/roots/${root.id}/records`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${credential}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              type: 'raw',
-              title: 'Write',
-              body: 'Owner edit',
-              category: 'test',
-              provenance: { agent: 'fixture' },
-            }),
-          },
-          REMOTE_TAILNET_ENV,
+        expect(pendingSearch.status).toBe(200);
+        pairing.revokeDevice(paired.device.id, 'operator-credential');
+        await expect(pendingSearch.text()).rejects.toThrow(
+          'authorization ended',
         );
-        expect(response.status).toBe(status);
-      }
-      const whoisRoot = await knowledgeProvider!.createRoot({
-        scope: { kind: 'project', projectSlug: 'private' },
-        readPolicy: {
-          kind: 'author-private',
-          ownerId: 'human:tailscale-serve:owner@github',
-        },
-        adapterId: 'kit-default-store',
-        storeRoot: makeTempDir('station-private-whois-'),
-        displayName: 'Person private memory',
-      });
-      const whoisHeaders = (credential: string) => ({
-        Authorization: `Bearer ${credential}`,
-        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
-        [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
-          JSON.stringify({
-            provider: 'tailscale-serve',
-            login: 'owner@github',
-          }),
-        ).toString('base64url'),
-      });
-      const foreignRoot = await knowledgeProvider!.createRoot({
-        scope: { kind: 'project', projectSlug: 'private' },
-        projectId: '11111111-1111-4111-8111-111111111111',
-        readPolicy: {
-          kind: 'author-private',
-          ownerId: 'human:tailscale-serve:stranger@example',
-        },
-        adapterId: 'kit-default-store',
-        storeRoot: makeTempDir('station-private-foreign-'),
-        displayName: 'Another person private memory',
-      });
-      await (await knowledgeProvider!.adapterFor(foreignRoot.id)).create({
-        type: 'raw',
-        title: 'Foreign',
-        body: 'Foreign private content',
-        category: 'test',
-        provenance: { agent: 'fixture' },
-      });
-      for (const credential of [OPERATOR_SECRET, paired.credential]) {
-        const response = await app.request(
-          '/api/knowledge/document-imports',
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${credential}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              requestId: randomUUID(),
-              expectedRoot: foreignRoot,
-              documents: [
-                {
-                  filename: 'private.md',
-                  contentBase64: Buffer.from('No import').toString('base64'),
-                },
-              ],
-            }),
-          },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(response.status).toBe(400);
-      }
-      expect(
-        await (await knowledgeProvider!.adapterFor(foreignRoot.id)).listByType(
-          'raw',
-        ),
-      ).toHaveLength(1);
-      const beforeForeignRebuild = embedded.length;
-      const foreignRebuild = await app.request(
-        '/api/knowledge/index/rebuild',
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${OPERATOR_SECRET}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ rootId: foreignRoot.id }),
-        },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(embedded).toHaveLength(beforeForeignRebuild);
-      expect(foreignRebuild.status).toBe(403);
-      for (const [credential, visible] of [
-        [paired.credential, true],
-        [peer.credential, false],
-      ] as const) {
-        const list = await app.request(
-          '/api/knowledge/roots',
-          { headers: whoisHeaders(credential) },
-          LOOPBACK_SERVE_PROXY_ENV,
-        );
-        expect(list.status).toBe(200);
-        expect(
-          ((await list.json()) as { data: Array<{ id: string }> }).data.some(
-            (entry) => entry.id === whoisRoot.id,
-          ),
-        ).toBe(visible);
-      }
-      const anonymous = await app.request(
-        `/api/knowledge/roots/${root.id}/records/${id}`,
-        {},
-        REMOTE_TAILNET_ENV,
-      );
-      expect(anonymous.status).toBe(401);
-      const pendingRecord = await app.request(
-        `/api/knowledge/roots/${root.id}/records/${id}`,
-        { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(pendingRecord.status).toBe(200);
-      const persistence = new FileStorageAdapter(roomHomeDir);
-      await persistence.saveKnowledgeStoreRoot({
-        ...root,
-        readPolicy: {
-          kind: 'author-private',
-          ownerId: `human:device:${paired.device.id}`,
-        },
-      });
-      const stillReadable = await app.request(
-        '/api/knowledge/roots',
-        { headers: { Authorization: `Bearer ${OPERATOR_SECRET}` } },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(
-        (
-          (await stillReadable.json()) as { data: Array<{ id: string }> }
-        ).data.some((entry) => entry.id === root.id),
-      ).toBe(true);
-      await expect(pendingRecord.text()).rejects.toThrow('authorization ended');
-      await persistence.saveKnowledgeStoreRoot(root);
-      const pendingSearch = await app.request(
-        '/api/knowledge/index/search',
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${paired.credential}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ query: 'Private body', rootIds: [root.id] }),
-        },
-        REMOTE_TAILNET_ENV,
-      );
-      expect(pendingSearch.status).toBe(200);
-      pairing.revokeDevice(paired.device.id, 'operator-credential');
-      await expect(pendingSearch.text()).rejects.toThrow('authorization ended');
-    });
+      },
+    );
 
-    test('file-memory knowledge reads follow the personal account at the real route', async () => {
-      const { app, pairing, paired } = await principalSetup({
-        knowledge: true,
-        fileMemoryKnowledge: true,
-      });
-      const peer = pairDelegationPeer(pairing);
-      for (const [credential, allowed] of [
-        [OPERATOR_SECRET, true],
-        [paired.credential, true],
-        [peer.credential, false],
-      ] as const) {
-        const headers = { Authorization: `Bearer ${credential}` };
-        const list = await app.request(
+    test.each(OUTSIDERS)(
+      'file-memory knowledge reads follow the personal account at the real route (outsider: %s)',
+      async (outsider) => {
+        const { app, pairing, paired } = await principalSetup({
+          knowledge: true,
+          fileMemoryKnowledge: true,
+        });
+        const peer = pairOutsider(pairing, outsider);
+        // RD-10: a remote Station gets no conversation rules at all; a person
+        // reads their own conversation records, here none of the file notes.
+        const peerList = await app.request(
           '/api/knowledge/roots/root:conversations/records?type=raw',
-          { headers },
+          { headers: { Authorization: `Bearer ${peer.credential}` } },
           REMOTE_TAILNET_ENV,
         );
-        expect(list.status).toBe(200);
-        const body = (await list.json()) as { data: Array<{ id: string }> };
-        expect(body.data.some((record) => record.id === 'file-note')).toBe(
-          allowed,
-        );
-        const direct = await app.request(
-          '/api/knowledge/roots/root:conversations/records/file-note',
-          { headers },
-          REMOTE_TAILNET_ENV,
-        );
-        expect(direct.status).toBe(allowed ? 200 : 404);
-      }
-    });
+        if (outsider === 'another person') {
+          expect(peerList.status).toBe(200);
+          expect(await peerList.text()).not.toContain('file-note');
+        } else expect(peerList.status).toBe(403);
+        // RD-2: a person's own device reads none of the operator's file notes.
+        const person = pairPersonDevice(pairing, 'person@example.test');
+        for (const [credential, allowed] of [
+          [OPERATOR_SECRET, true],
+          [paired.credential, true],
+          [person.credential, false],
+        ] as const) {
+          const headers = { Authorization: `Bearer ${credential}` };
+          const list = await app.request(
+            '/api/knowledge/roots/root:conversations/records?type=raw',
+            { headers },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(list.status).toBe(200);
+          const body = (await list.json()) as { data: Array<{ id: string }> };
+          expect(body.data.some((record) => record.id === 'file-note')).toBe(
+            allowed,
+          );
+          const direct = await app.request(
+            '/api/knowledge/roots/root:conversations/records/file-note',
+            { headers },
+            REMOTE_TAILNET_ENV,
+          );
+          expect(direct.status).toBe(allowed ? 200 : 404);
+        }
+      },
+    );
 
     test('run inventory lists the personal account’s sessions for the operator and the paired device, never a stranger’s', async () => {
       const { app, paired } = await operatorSetup();
@@ -5506,13 +7230,1218 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         expect(response.status, JSON.stringify(body)).toBe(200);
         return (body.data ?? []).map((run) => run.sourceId).sort();
       };
-      // One personal account: the operator, the approved device and the
-      // person who requested it read each other's sessions. An OS-alias
-      // owned row belongs to no one in it.
+      // One personal account: the operator and the operator's own devices
+      // read each other's sessions, including the history of a requester the
+      // operator approved. An OS-alias owned row belongs to no one in it.
       const account = ['device-owned', 'operator-owned', 'whois-owned'];
       await expect(runsFor(OPERATOR_SECRET)).resolves.toEqual(account);
       await expect(runsFor(paired.credential)).resolves.toEqual(account);
     });
+
+    /**
+     * Authority model v2 (RD-7): a phone tied to another person through
+     * Tailscale, with read and operate access, reads its own records outside
+     * Projects and none of the operator's, with no Project and as a member
+     * of one. The operator's own phone, also over Tailscale Serve, still
+     * reads the operator's.
+     */
+    test.each(['no Project', 'a member of one Project'] as const)(
+      'outside Projects another person’s phone (%s) reads its own records and none of the operator’s; the operator’s phones read theirs',
+      async (standing) => {
+        const login = 'someone@example.test';
+        const person = `human:tailscale-serve:${login}`;
+        const now = Date.now();
+        const eventLogPath = makeTempDir('station-person-sweep-events-');
+        const operations = new ActionOperationService(
+          new FileActionOperationStore(
+            makeTempDir('station-person-sweep-ops-'),
+          ),
+        );
+        for (const [id, owner, sessionId] of [
+          ['person-op', person, 'person-owned'],
+          ['operator-op', LOCAL_OPERATOR_PRINCIPAL_ID, 'operator-owned'],
+        ] as const)
+          await operations.create(
+            { accountId: owner, canReadSession: () => true },
+            {
+              id,
+              scope: { accountId: owner, sessionId },
+              title: 'Fork conversation',
+              cancellation: 'unsupported',
+              domain: {
+                kind: 'conversation-fork',
+                sourceConversationId: sessionId,
+                targetConversationId: `${sessionId}-fork`,
+              },
+              reentry: {
+                kind: 'conversation',
+                agentId: 'codex',
+                conversationId: `${sessionId}-fork`,
+              },
+            },
+          );
+        const usage = (threadId: string) => ({
+          eventId: `${threadId}:usage`,
+          threadId,
+          turnId: `${threadId}:turn`,
+          provider: 'claude' as const,
+          method: 'token-usage.updated' as const,
+          createdAt: new Date(now).toISOString(),
+          promptTokens: 11,
+          completionTokens: 7,
+        });
+        const h = await setup(
+          'operator',
+          true,
+          undefined,
+          // Both Projects exist either way; only the member is invited.
+          true,
+          false,
+          {
+            extraOwners: [
+              ['operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID],
+              ['person-owned', person],
+            ],
+            personalSharing: true,
+            ownerDeviceStanding: true,
+            // The real Session list (`listSessionReadModel`).
+            flowReads: [],
+            usageRollup: true,
+            knowledge: true,
+            actionOperations: operations,
+            activeAgents: new Map([
+              ['default', { name: 'Default', model: 'claude-3' }],
+            ]),
+            eventLogPath,
+            diskEventLog: true,
+            seed: (seedStore) => {
+              for (const threadId of ['operator-owned', 'person-owned'])
+                seedStore.appendEvent(usage(threadId) as never);
+              // Conversation knowledge records, one per owner.
+              for (const [threadId, userId] of [
+                ['operator-note', LOCAL_OPERATOR_PRINCIPAL_ID],
+                ['person-note', person],
+              ] as const) {
+                seedStore.upsertSession({
+                  threadId,
+                  provider: 'claude',
+                  status: 'closed',
+                  createdAt: '2026-09-04T00:00:00Z',
+                  updatedAt: '2026-09-04T00:00:00Z',
+                });
+                seedStore.appendEvent({
+                  eventId: `${threadId}:started`,
+                  threadId,
+                  sessionId: threadId,
+                  provider: 'claude',
+                  method: 'session.started',
+                  createdAt: '2026-09-04T00:00:00Z',
+                  metadata: { userId, agentSlug: 'claude' },
+                } as never);
+                seedStore.appendEvent({
+                  eventId: `${threadId}:prompt`,
+                  threadId,
+                  turnId: `${threadId}:turn`,
+                  provider: 'claude',
+                  method: 'turn.started',
+                  createdAt: '2026-09-04T00:00:01Z',
+                  prompt: `knowledge note for ${threadId}`,
+                } as never);
+              }
+            },
+          },
+        );
+        searchCleanup.unshift(async () => {
+          await h.roomRuntime.close();
+          h.membership?.close();
+        });
+        const toolRow = (owner: string, tool: string) => ({
+          timestamp: new Date(now).toISOString(),
+          'timestamp.ms': now,
+          'gen_ai.operation.name': 'execute_tool',
+          'span.kind': 'start',
+          'gen_ai.tool.name': tool,
+          'station.user.id': owner,
+        });
+        writeFileSync(
+          join(
+            eventLogPath,
+            `events-${new Date(now).toISOString().slice(0, 10)}.ndjson`,
+          ),
+          `${[
+            toolRow(LOCAL_OPERATOR_PRINCIPAL_ID, 'operator-tool'),
+            toolRow(person, 'person-tool'),
+          ]
+            .map((row) => JSON.stringify(row))
+            .join('\n')}\n`,
+        );
+        if (standing === 'a member of one Project') {
+          const membership = h.membership!.service;
+          const owner = {
+            current: async () => ({
+              principal: humanPrincipal('fixture', 'operator', 'Operator'),
+              verifiedEmails: [],
+            }),
+            operator: async () => {},
+          };
+          const admission = await membership.enable(
+            h.sharedProject!.slug,
+            h.sharedProject!.id,
+            owner,
+          );
+          const offer = await membership.invite(
+            admission.scope,
+            {
+              email: login,
+              role: 'contributor',
+              expiresAt: new Date(now + 3600_000).toISOString(),
+            },
+            owner,
+          );
+          await membership.accept(offer.token, {
+            ...owner,
+            current: async () => ({
+              principal: humanPrincipal('tailscale-serve', login, login),
+              verifiedEmails: [login],
+            }),
+          });
+          expect(
+            membership
+              .admissionsForResolvedPrincipal(person)
+              .map(({ scope }) => scope.localProjectSlug),
+          ).toEqual(['example']);
+        }
+        const phone = pairPersonDevice(
+          h.pairing,
+          login,
+          pairingScopePresetString('delegation'),
+        );
+        const callers = {
+          person: {
+            headers: { Authorization: `Bearer ${phone.credential}` },
+            env: REMOTE_TAILNET_ENV,
+          },
+          'operator phone': {
+            headers: { Authorization: `Bearer ${h.paired.credential}` },
+            env: REMOTE_TAILNET_ENV,
+          },
+          // RD-2: the operator's own phone stays the operator's when it
+          // arrives through Tailscale Serve with the operator's login.
+          'operator phone on Tailscale': {
+            headers: {
+              Authorization: `Bearer ${h.paired.credential}`,
+              [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+                JSON.stringify({
+                  provider: 'tailscale-serve',
+                  login: 'owner@github',
+                }),
+              ).toString('base64url'),
+              [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            },
+            env: LOOPBACK_SERVE_PROXY_ENV,
+          },
+        } as const;
+        type Caller = keyof typeof callers;
+        const read = async (caller: Caller, path: string) => {
+          const { headers, env } = callers[caller];
+          const response = await h.app.request(path, { headers }, env);
+          return { status: response.status, text: await response.text() };
+        };
+        const ids = (text: string, key: string) =>
+          [...text.matchAll(new RegExp(`"${key}":"([^"]+)"`, 'g'))]
+            .map((match) => match[1]!)
+            .sort();
+        const owners: Caller[] = [
+          'operator phone',
+          'operator phone on Tailscale',
+        ];
+
+        // Records in a Project: the member finds the Task shared there and
+        // never the private one; with no Project the person finds neither;
+        // the operator's phones find both.
+        const sharedTask = await h.taskGraph!.createTask({
+          projectId: h.sharedProject!.id,
+          title: 'cobalt release shared',
+        });
+        if (standing === 'a member of one Project')
+          h.membership!.sharedTasks.share({
+            scope:
+              h.membership!.service.admissionsForResolvedPrincipal(person)[0]!
+                .scope,
+            taskId: sharedTask.id,
+            taskCreatedAt: sharedTask.createdAt,
+            sharedBy: 'operator',
+          });
+        const hiddenTask = await h.taskGraph!.createTask({
+          projectId: h.privateProject!.slug,
+          title: 'cobalt release private',
+        });
+        const found = async (caller: Caller) => {
+          const { headers, env } = callers[caller];
+          const response = await h.app.request(
+            '/api/search',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                version: UNIFIED_SEARCH_V1,
+                query: 'cobalt release',
+                filters: { kinds: ['task'] },
+              }),
+              headers: { 'Content-Type': 'application/json', ...headers },
+            },
+            env,
+          );
+          const text = await response.text();
+          expect(response.status, `${caller}: ${text}`).toBe(200);
+          return [sharedTask.id, hiddenTask.id].filter((id) =>
+            text.includes(id),
+          );
+        };
+        expect(await found('person')).toEqual(
+          standing === 'a member of one Project' ? [sharedTask.id] : [],
+        );
+        for (const caller of owners)
+          expect(await found(caller), caller).toEqual([
+            sharedTask.id,
+            hiddenTask.id,
+          ]);
+        // Conversation knowledge: the person's own record, never the
+        // operator's; the operator's phones read the operator's.
+        const records =
+          '/api/knowledge/roots/root:conversations/records?type=raw';
+        const ownRecords = await read('person', records);
+        expect(ownRecords.status, ownRecords.text).toBe(200);
+        expect(ids(ownRecords.text, 'id')).toEqual(['person-note']);
+        for (const caller of owners)
+          expect(
+            ids((await read(caller, records)).text, 'id'),
+            caller,
+          ).toContain('operator-note');
+        // Knowledge search, memory proposals and private memory are the
+        // owner's: closed to the person, saying so.
+        for (const [method, path] of [
+          ['POST', '/api/knowledge/index/search'],
+          ['GET', '/api/knowledge/memory/proposals'],
+          ['POST', '/api/knowledge/memory/root'],
+        ] as const satisfies ReadonlyArray<
+          readonly [string, string | undefined]
+        >) {
+          const { headers, env } = callers.person;
+          const refused = await h.app.request(
+            path,
+            {
+              method,
+              headers: { 'Content-Type': 'application/json', ...headers },
+              ...(method === 'POST' ? { body: '{}' } : {}),
+            },
+            env,
+          );
+          expect(refused.status, `${method} ${path}`).toBe(403);
+          expect(await refused.json(), `${method} ${path}`).toEqual(
+            STATION_OWNER_ONLY,
+          );
+        }
+
+        // Run inventory and the Session list (the read model: the stored
+        // Sessions; `/api/orchestration/sessions` lists only live engines').
+        for (const path of [
+          '/api/runs?source=orchestration',
+          '/api/orchestration/sessions/read-model',
+        ]) {
+          const key = path.startsWith('/api/runs') ? 'sourceId' : 'threadId';
+          const mine = await read('person', path);
+          expect(mine.status, `${path}: ${mine.text}`).toBe(200);
+          expect(ids(mine.text, key), path).toContain('person-owned');
+          expect(mine.text, path).not.toContain('operator-owned');
+          for (const caller of owners) {
+            const theirs = await read(caller, path);
+            expect(theirs.status, `${caller} ${path}: ${theirs.text}`).toBe(
+              200,
+            );
+            expect(ids(theirs.text, key), `${caller} ${path}`).toContain(
+              'operator-owned',
+            );
+          }
+        }
+        // The Task board answers the person with nothing; the owner sees it.
+        const board = await read('person', '/api/tasks');
+        expect(board.status, board.text).toBe(200);
+        expect(JSON.parse(board.text).data).toEqual([]);
+        for (const caller of owners)
+          expect((await read(caller, '/api/tasks')).text, caller).toContain(
+            sharedTask.id,
+          );
+        // A Session's window.
+        const window = (id: string) =>
+          `/api/orchestration/sessions/${id}/event-window`;
+        expect((await read('person', window('operator-owned'))).status).toBe(
+          404,
+        );
+        expect((await read('person', window('person-owned'))).status).toBe(200);
+        for (const caller of owners)
+          expect(
+            (await read(caller, window('operator-owned'))).status,
+            caller,
+          ).toBe(200);
+        // Action operations.
+        const ownOps = await read('person', '/api/action-operations');
+        expect(ownOps.status, ownOps.text).toBe(200);
+        expect(ids(ownOps.text, 'id')).toContain('person-op');
+        expect(ownOps.text).not.toContain('operator-op');
+        // Monitoring history and the insights rollup.
+        const history = await read('person', '/monitoring/events?start=0');
+        expect(history.status, history.text).toBe(200);
+        expect(history.text).toContain('person-tool');
+        expect(history.text).not.toContain('operator-tool');
+        const insights = await read('person', '/api/insights?days=1');
+        expect(insights.status, insights.text).toBe(200);
+        expect(insights.text).toContain('person-tool');
+        expect(insights.text).not.toContain('operator-tool');
+        // A query name or header that would name another owner, or any
+        // name not reviewed for these addresses, is the owner's to send.
+        for (const [path, header] of [
+          [
+            `/monitoring/events?start=0&userId=${LOCAL_OPERATOR_PRINCIPAL_ID}`,
+            undefined,
+          ],
+          [
+            `/api/insights?days=1&userId=${LOCAL_OPERATOR_PRINCIPAL_ID}`,
+            undefined,
+          ],
+          ['/monitoring/events?start=0', LOCAL_OPERATOR_PRINCIPAL_ID],
+          ['/api/insights?days=1', LOCAL_OPERATOR_PRINCIPAL_ID],
+          ['/api/orchestration/sessions?owner=everyone', undefined],
+          ['/api/runs?all=1', undefined],
+        ] as const) {
+          const { headers, env } = callers.person;
+          const refused = await h.app.request(
+            path,
+            {
+              headers: {
+                ...headers,
+                ...(header ? { 'x-user-id': header } : {}),
+              },
+            },
+            env,
+          );
+          const text = await refused.text();
+          expect(refused.status, `${path} ${header ?? ''}: ${text}`).toBe(403);
+          expect(JSON.parse(text), path).toEqual(STATION_OWNER_ONLY);
+          expect(text, path).not.toContain('operator-tool');
+        }
+        for (const caller of owners) {
+          const ownerHistory = await read(caller, '/monitoring/events?start=0');
+          expect(ownerHistory.text, caller).toContain('operator-tool');
+        }
+        // The agent roster, its conversation counts and the process-wide
+        // metrics are the operator's: the person gets the empty projection.
+        const stats = await read('person', '/monitoring/stats');
+        expect(stats.status, stats.text).toBe(200);
+        expect(JSON.parse(stats.text).data.agents).toEqual([]);
+        for (const caller of owners) {
+          const ownerStats = await read(caller, '/monitoring/stats');
+          expect(ownerStats.status, `${caller}: ${ownerStats.text}`).toBe(200);
+          expect(
+            JSON.parse(ownerStats.text).data.agents.map(
+              (agent: { slug: string }) => agent.slug,
+            ),
+            caller,
+          ).toEqual(['default']);
+        }
+        const metrics = await read('person', '/monitoring/metrics');
+        expect(metrics.status, metrics.text).toBe(200);
+        expect(JSON.parse(metrics.text).data.metrics).toEqual([]);
+        // Usage: the export is the person's own receipts; the rollup names
+        // paired Stations, so it needs `access:manage`, which this phone
+        // does not hold.
+        const day = new Date(now).toISOString().slice(0, 10);
+        // The export binds the reader: through Tailscale Serve, as the phone
+        // arrives, the person gets exactly their own receipts.
+        const exported = await h.app.request(
+          `/api/analytics/usage-export?from=${day}&to=${day}`,
+          {
+            headers: {
+              Authorization: `Bearer ${phone.credential}`,
+              [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+                JSON.stringify({ provider: 'tailscale-serve', login }),
+              ).toString('base64url'),
+              [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            },
+          },
+          LOOPBACK_SERVE_PROXY_ENV,
+        );
+        const exportBody = (await exported.json()) as {
+          data?: {
+            observations: Array<{ receipts: Array<{ threadId?: string }> }>;
+          };
+        };
+        expect(exported.status, JSON.stringify(exportBody)).toBe(200);
+        expect(
+          exportBody.data?.observations.flatMap((row) =>
+            row.receipts.map((receipt) => receipt.threadId),
+          ),
+        ).toEqual(['person-owned']);
+        expect(
+          (
+            await read(
+              'person',
+              '/api/analytics/usage-rollup?days=7&localOnly=1&pageSize=100',
+            )
+          ).status,
+        ).toBe(403);
+      },
+    );
+
+    /**
+     * Authority model v2 (RD-7): outside Projects a person reaches only the
+     * reviewed list; every other mounted address is the Station owner's.
+     * A new route, or a broader rule, that opens another address fails here
+     * until it is reviewed.
+     */
+    test('outside Projects a person reaches only the reviewed addresses; everything else is closed', async () => {
+      const h = await principalSetup();
+      const concrete = (path: string) =>
+        path.replace(/:[^/]+/g, 'x').replace(/\*+/g, 'x');
+      const reachable = [
+        ...new Set(
+          (
+            h.app as unknown as { routes: { method: string; path: string }[] }
+          ).routes
+            .filter(({ method }) => method !== 'ALL')
+            .map(({ method, path }) => ({ method, path: concrete(path) }))
+            .filter(
+              ({ path }) =>
+                path !== '/api/projects' && !path.startsWith('/api/projects/'),
+            )
+            .filter(
+              ({ method, path }) =>
+                accountBoundProjectRouteMayPass(method, path) &&
+                personRouteAllowed(
+                  method,
+                  path,
+                  new Request(`https://station.example.test${path}`),
+                ),
+            )
+            .map(({ method, path }) => `${method} ${path}`),
+        ),
+      ].sort();
+      // Not shown to filter by person: closed until each one is.
+      for (const closed of [
+        'GET /integrations',
+        'GET /api/skills',
+        'GET /api/attention',
+        'GET /api/live-activity',
+        'GET /api/search',
+        'POST /api/knowledge/index/search',
+        'GET /api/knowledge/memory/proposals',
+        'GET /scheduler/jobs',
+        'GET /api/analytics/usage-rollup',
+      ])
+        expect(reachable, closed).not.toContain(closed);
+      // Each reachable address names its reason.
+      const reasonFor = (entry: string) => {
+        const [method, path] = entry.split(' ') as [string, string];
+        const rule = matchPairingScopeRule(method, path);
+        if (rule?.exact === true && rule.accountBoundPerson === true)
+          return PERSON_SCOPE_LEAF_REASONS.find(({ idPrefix }) =>
+            rule.id.startsWith(idPrefix),
+          )?.reason;
+        return PERSON_ADDRESSES.find((address) =>
+          address.matches(
+            method,
+            path,
+            new Request(`https://station.example.test${path}`),
+            false,
+          ),
+        )?.reason;
+      };
+      const table = reachable.map((entry) => `${entry}  — ${reasonFor(entry)}`);
+      console.info(
+        `Reachable by a person outside Projects:\n${table.join('\n')}`,
+      );
+      expect(reachable.filter((entry) => !reasonFor(entry))).toEqual([]);
+      // Reviewed by hand against the reasons and committed; never written by
+      // a run. A difference is printed above and fails here until reviewed.
+      expect(reachable).toEqual(PERSON_REACHABLE_REVIEWED);
+    });
+
+    test('the person gate refuses every registered private address outside the person list and exact scope leaves', async () => {
+      const { app, pairing } = await principalSetup();
+      // A missing body, device scope or record must not stand in for a refusal.
+      const gate = new Hono();
+      installPersonGate(gate, {
+        personHeldToProjects: () => true,
+        identifyDevice: (credential) => pairing.identifyDevice(credential),
+      });
+      gate.all('*', (c) => c.body(null, 204));
+      const closed = new Set<string>();
+      for (const { method, path: pattern } of app.routes) {
+        if (method === 'ALL') continue;
+        const path = pattern.replace(/:[^/]+/g, 'x').replace(/\*+/g, 'x');
+        const rule = matchPairingScopeRule(method, path);
+        if (
+          requiredExternalSurfaceCapability('http', method, path)
+            ?.capability === 'public' ||
+          (rule?.exact && rule.accountBoundPerson) ||
+          PERSON_ADDRESSES.some((address) =>
+            address.matches(
+              method,
+              path,
+              new Request(`https://station.example.test${path}`, { method }),
+              false,
+            ),
+          )
+        )
+          continue;
+        const key = `${method} ${path}`;
+        if (closed.has(key)) continue;
+        closed.add(key);
+        const response = await gate.request(path, { method });
+        expect(response.status, key).toBe(403);
+        expect(await response.json(), key).toEqual(STATION_OWNER_ONLY);
+      }
+      expect(closed.size).toBeGreaterThan(100);
+      // PUT /api/browser/sessions/:id/viewport has no handler.
+      const unmounted = await gate.request('/api/browser/sessions/x/viewport', {
+        method: 'PUT',
+      });
+      expect(unmounted.status).toBe(403);
+      expect(await unmounted.json()).toEqual(STATION_OWNER_ONLY);
+    });
+
+    test.each([
+      ['PUT', '/api/browser/sessions/:browserSessionId/pane'],
+      ['POST', '/api/browser/sessions/:browserSessionId/viewport'],
+    ] as const)(
+      '%s %s tells a signed-in person it is for the owner',
+      async (method, path) => {
+        const { app, pairing } = await principalSetup({
+          ownerDeviceStanding: true,
+        });
+        expect(app.routes).toContainEqual(
+          expect.objectContaining({ method, path }),
+        );
+        const phone = pairPersonDevice(pairing, 'someone@example.test');
+        const response = await app.request(
+          path.replace(':browserSessionId', 'x'),
+          {
+            method,
+            headers: {
+              Authorization: `Bearer ${phone.credential}`,
+              'Content-Type': 'application/json',
+            },
+            body: '{}',
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(response.status).toBe(403);
+        expect(await response.json()).toEqual(STATION_OWNER_ONLY);
+      },
+    );
+
+    test('every scope-table person leaf has its reason', () => {
+      const unexplained = PAIRING_SCOPE_ROUTE_TABLE.filter(
+        (rule) => rule.accountBoundPerson === true,
+      )
+        .filter(
+          (rule) =>
+            !PERSON_SCOPE_LEAF_REASONS.some(({ idPrefix }) =>
+              rule.id.startsWith(idPrefix),
+            ),
+        )
+        .map((rule) => rule.id);
+      expect(unexplained).toEqual([]);
+    });
+
+    /**
+     * A followed Claude Code or Codex chat of a Project's folder comes from the
+     * owner's own account and computer, so it is the operator's: recorded with
+     * the operator as owner (`attached-session-follow-service.ts`). Being a
+     * member of the Project whose folder it is opens nothing; another Station
+     * reads none of it; the operator's phone reads it.
+     */
+    test.each([
+      'no Project',
+      'a member of that Project',
+      'another Station',
+    ] as const)(
+      'a followed chat of a Project folder is the operator’s alone (%s)',
+      async (who) => {
+        const login = 'someone@example.test';
+        const h = await setup('operator', true, undefined, true, false, {
+          personalSharing: true,
+          ownerDeviceStanding: true,
+          // The real Session list (`listSessionReadModel`).
+          flowReads: [],
+          knowledge: true,
+          seed: (seedStore) => {
+            seedStore.upsertSession({
+              threadId: 'followed-chat',
+              provider: 'claude',
+              status: 'closed',
+              createdAt: '2026-09-04T00:00:00Z',
+              updatedAt: '2026-09-04T00:00:00Z',
+            });
+            seedStore.appendEvent({
+              eventId: 'followed-chat:started',
+              threadId: 'followed-chat',
+              sessionId: 'followed-chat',
+              provider: 'claude',
+              method: 'session.started',
+              createdAt: '2026-09-04T00:00:00Z',
+              metadata: {
+                controlMode: 'read-only-attached',
+                attachedProvider: 'claude',
+                userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+                projectSlug: 'example',
+              },
+            } as never);
+            seedStore.appendEvent({
+              eventId: 'followed-chat:prompt',
+              threadId: 'followed-chat',
+              turnId: 'followed-chat:turn',
+              provider: 'claude',
+              method: 'turn.started',
+              createdAt: '2026-09-04T00:00:01Z',
+              prompt: 'followed cobalt note',
+            } as never);
+          },
+        });
+        searchCleanup.unshift(async () => {
+          await h.roomRuntime.close();
+          h.membership?.close();
+        });
+        if (who === 'a member of that Project') {
+          const membership = h.membership!.service;
+          const owner = {
+            current: async () => ({
+              principal: humanPrincipal('fixture', 'operator', 'Operator'),
+              verifiedEmails: [],
+            }),
+            operator: async () => {},
+          };
+          const admission = await membership.enable(
+            h.sharedProject!.slug,
+            h.sharedProject!.id,
+            owner,
+          );
+          const offer = await membership.invite(
+            admission.scope,
+            {
+              email: login,
+              role: 'contributor',
+              expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+            },
+            owner,
+          );
+          await membership.accept(offer.token, {
+            ...owner,
+            current: async () => ({
+              principal: humanPrincipal('tailscale-serve', login, login),
+              verifiedEmails: [login],
+            }),
+          });
+        }
+        const outsider =
+          who === 'another Station'
+            ? pairDelegationPeer(h.pairing)
+            : pairPersonDevice(
+                h.pairing,
+                login,
+                pairingScopePresetString('delegation'),
+              );
+        const read = async (
+          credential: string,
+          path: string,
+          body?: unknown,
+        ) => {
+          const response = await h.app.request(
+            path,
+            {
+              method: body === undefined ? 'GET' : 'POST',
+              headers: {
+                Authorization: `Bearer ${credential}`,
+                ...(body === undefined
+                  ? {}
+                  : { 'Content-Type': 'application/json' }),
+              },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          return { status: response.status, text: await response.text() };
+        };
+        const search = {
+          version: UNIFIED_SEARCH_V1,
+          query: 'followed cobalt note',
+        };
+        // The stored Session list is the read model;
+        // `/api/orchestration/sessions` lists only live engines'.
+        const paths: Array<[string, unknown?]> = [
+          ['/api/orchestration/sessions/read-model'],
+          ['/api/orchestration/sessions/followed-chat/event-window'],
+          ['/api/knowledge/roots/root:conversations/records?type=raw'],
+          // The conversation export lives under the Agent, not the Project.
+          ['/agents/claude/conversations/followed-chat/export'],
+          ['/api/search', search],
+        ];
+        for (const [path, body] of paths) {
+          const seen = await read(outsider.credential, path, body);
+          expect(seen.text, `${who}: ${path}`).not.toContain('followed-chat');
+          expect(seen.text, `${who}: ${path}`).not.toContain(
+            'followed cobalt note',
+          );
+        }
+        // The operator's phone reads it.
+        for (const path of [
+          '/api/orchestration/sessions/read-model',
+          '/api/orchestration/sessions/followed-chat/event-window',
+        ]) {
+          const seen = await read(h.paired.credential, path);
+          expect(seen.status, `owner: ${path}`).toBe(200);
+          expect(seen.text, `owner: ${path}`).toContain('followed-chat');
+        }
+      },
+    );
+
+    /**
+     * RD-10: another Station is never a person, and a person is never made a
+     * Station by saying so. A call that names itself a Station counts as one
+     * only on one of the owner's own devices with owner standing, tied to
+     * nobody, where it can only take access away (`stationForRequest`). A
+     * phone tied to a person stays that person with the header, and nothing
+     * records it as a Station. (This test asserted the opposite before: the
+     * header made the person's phone `station:<id>`, which the engine rule
+     * lets run coding engines, and noted it as a Station for good.)
+     */
+    test('a call that names itself a Station is still the person on a credential tied to a person, and a device without owner standing stays itself', async () => {
+      const h = await principalSetup();
+      const phone = pairPersonDevice(
+        h.pairing,
+        'someone@example.test',
+        pairingScopePresetString('delegation'),
+      );
+      const authority = async (credential: string, named: boolean) => {
+        const response = await h.app.request(
+          '/api/auth/authority',
+          {
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              ...(named
+                ? { [STATION_CALLER_HEADER]: STATION_CALLER_HEADER_VALUE }
+                : {}),
+            },
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        return { status: response.status, text: await response.text() };
+      };
+      for (const named of [false, true]) {
+        const seen = await authority(phone.credential, named);
+        expect(seen.status, seen.text).toBe(200);
+        expect(seen.text).toContain(
+          'human:tailscale-serve:someone@example.test',
+        );
+        expect(seen.text).not.toContain(`station:${phone.device.id}`);
+      }
+      expect(h.pairing.isNamedAsStation(phone.device.id)).toBe(false);
+      // Only a device with owner standing may name itself a Station (an
+      // older Station connected as one of the owner's own devices; the rule's
+      // own test). This Station gives no device owner standing, so the
+      // owner's phone stays what it is too.
+      const ownPhone = await authority(h.paired.credential, true);
+      expect(ownPhone.status, ownPhone.text).toBe(200);
+      expect(ownPhone.text).not.toContain(`station:${h.paired.device.id}`);
+      expect(h.pairing.isNamedAsStation(h.paired.device.id)).toBe(false);
+    });
+
+    /**
+     * Whatever a call carries, saying it is a Station gives it no more: a
+     * person's phone and the owner's limited phone each reach, with the
+     * header, nothing they are refused without it. Every mounted address.
+     */
+    test('a call that names itself a Station reaches nothing a person or a limited device is refused without it', async () => {
+      const h = await principalSetup();
+      const person = pairPersonDevice(h.pairing, 'someone@example.test');
+      const offer = h.pairing.createOffer({
+        endpoint: 'https://station.example.test',
+        scope: 'orchestration:read orchestration:operate',
+      });
+      const pending = h.pairing.requestPairing({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        deviceName: 'Kitchen tablet',
+        requesterPosition: 'unproven',
+        source: 'same-origin',
+      });
+      h.pairing.confirmRequest(pending.requestId, operatorApproval, undefined, {
+        matchNumber: pending.matchNumber,
+        mayDeny: true,
+      });
+      const limited = h.pairing.exchange({
+        offerId: offer.offerId,
+        proof: offer.challenge,
+        requestId: pending.requestId,
+      });
+      const concrete = (path: string) =>
+        path.replace(/:[^/]+/g, 'x').replace(/\*+/g, 'x');
+      const routes = [
+        ...new Map(
+          (
+            h.app as unknown as { routes: { method: string; path: string }[] }
+          ).routes
+            .filter(({ method }) => method !== 'ALL')
+            .map(({ method, path }) => {
+              const route = { method, path: concrete(path) };
+              return [`${route.method} ${route.path}`, route] as const;
+            }),
+        ).values(),
+      ];
+      const ask = async (
+        credential: string,
+        method: string,
+        path: string,
+        named: boolean,
+      ) => {
+        const response = await h.app.request(
+          path,
+          {
+            method,
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              ...(named
+                ? { [STATION_CALLER_HEADER]: STATION_CALLER_HEADER_VALUE }
+                : {}),
+            },
+          },
+          REMOTE_TAILNET_ENV,
+        );
+        await response.body?.cancel();
+        return response.status;
+      };
+      const refused = (status: number) =>
+        [400, 401, 403, 404, 405, 409, 422, 429].includes(status);
+      const more: string[] = [];
+      // Sent without a body, an address that reads one may refuse it as
+      // malformed before any rule is asked: counted, so the report says how
+      // much of the walk did not reach the check.
+      const unreached: Record<string, number> = {};
+      for (const [who, credential] of [
+        ['a person', person.credential],
+        ['the owner’s limited phone', limited.credential],
+      ] as const)
+        for (const { method, path } of routes) {
+          const named = await ask(credential, method, path, true);
+          if (named === 400 || named === 422)
+            unreached[who] = (unreached[who] ?? 0) + 1;
+          if (refused(named)) continue;
+          const plain = await ask(credential, method, path, false);
+          if (refused(plain))
+            more.push(`${who}: ${method} ${path} ${plain} -> ${named}`);
+        }
+      console.info(
+        `Addresses walked: ${routes.length}; refused as malformed before any rule, per caller: ${JSON.stringify(unreached)}`,
+      );
+      expect(routes.length).toBeGreaterThan(100);
+      expect(more).toEqual([]);
+      // And the reads that carry records answer the same with it.
+      for (const path of [
+        '/api/projects',
+        '/api/agents',
+        '/api/orchestration/sessions/read-model',
+        '/api/orchestration/sessions/operator-owned/event-window',
+      ]) {
+        const read = async (named: boolean) => {
+          const response = await h.app.request(
+            path,
+            {
+              headers: {
+                Authorization: `Bearer ${person.credential}`,
+                ...(named
+                  ? { [STATION_CALLER_HEADER]: STATION_CALLER_HEADER_VALUE }
+                  : {}),
+              },
+            },
+            REMOTE_TAILNET_ENV,
+          );
+          return { status: response.status, text: await response.text() };
+        };
+        const [plain, named] = [await read(false), await read(true)];
+        if (refused(plain.status))
+          expect(refused(named.status), `${path} ${named.status}`).toBe(true);
+        expect(named.text, path).not.toContain('operator-owned');
+      }
+      expect(h.pairing.isNamedAsStation(person.device.id)).toBe(false);
+      expect(h.pairing.isNamedAsStation(limited.device.id)).toBe(false);
+    });
+
+    /**
+     * A Tailscale login alone, with no paired device or other credential,
+     * resolves to that person but authenticates nothing: every mounted
+     * address that is not public to everybody refuses it before its handler.
+     */
+    test('a Tailscale login with no credential reaches only the addresses public to everybody', async () => {
+      const h = await principalSetup();
+      const concrete = (path: string) =>
+        path.replace(/:[^/]+/g, 'x').replace(/\*+/g, 'x');
+      const routes = [
+        ...new Map(
+          (
+            h.app as unknown as { routes: { method: string; path: string }[] }
+          ).routes
+            .filter(({ method }) => method !== 'ALL')
+            .map(({ method, path }) => {
+              const route = { method, path: concrete(path) };
+              return [`${route.method} ${route.path}`, route] as const;
+            }),
+        ).values(),
+      ];
+      const reached: string[] = [];
+      for (const { method, path } of routes) {
+        if (
+          requiredExternalSurfaceCapability('http', method, path)
+            ?.capability === 'public'
+        )
+          continue;
+        const response = await h.app.request(
+          path,
+          {
+            method,
+            headers: {
+              [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+                JSON.stringify({
+                  provider: 'tailscale-serve',
+                  login: 'someone@example.test',
+                }),
+              ).toString('base64url'),
+              [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            },
+          },
+          LOOPBACK_SERVE_PROXY_ENV,
+        );
+        if (![401, 403, 404, 405, 429].includes(response.status))
+          reached.push(`${method} ${path} -> ${response.status}`);
+      }
+      expect(routes.length).toBeGreaterThan(100);
+      expect(reached).toEqual([]);
+    });
+
+    // What changes Station's Agents, and a chat with the owner's private
+    // memory, are the owner's: a person is refused at the gate, before any
+    // Agent is looked up, whatever the body says.
+    test('a person is refused Agent management, standing permission, Agent policy and private-memory chats at the gate; the owner is not', async () => {
+      const h = await principalSetup({ ownerDeviceStanding: true });
+      // With every permission these addresses ask of a device, so that it is
+      // the person who is refused and not the device's scope.
+      const phone = pairPersonDevice(
+        h.pairing,
+        'someone@example.test',
+        `${pairingScopePresetString('delegation')} access:manage`,
+      );
+      const send = (credential: string, method: string, path: string) =>
+        h.app.request(
+          path,
+          {
+            method,
+            headers: {
+              Authorization: `Bearer ${credential}`,
+              'Content-Type': 'application/json',
+            },
+            ...(method === 'GET' || method === 'DELETE' ? {} : { body: '{}' }),
+          },
+          REMOTE_TAILNET_ENV,
+        );
+      for (const [method, path] of [
+        ['POST', '/agents'],
+        ['POST', '/agents/materialize-engine'],
+        ['PUT', '/agents/default'],
+        ['DELETE', '/agents/default'],
+        ['POST', '/agents/default/tools'],
+        ['DELETE', '/agents/default/tools/web-search'],
+        ['PUT', '/agents/default/tools/allowed'],
+        ['POST', '/agents/default/workflows'],
+        ['PUT', '/agents/default/workflows/review'],
+        ['DELETE', '/agents/default/workflows/review'],
+        ['POST', '/api/orchestration/chat/with-private-memory'],
+        // Standing permission for an Agent's tools.
+        ['GET', '/api/agents/unattended-grants'],
+        ['POST', '/api/agents/unattended-grants'],
+        ['POST', '/api/agents/unattended-grants/revoke'],
+        // What an Agent may do, and discovering a source on the computer.
+        ['PUT', '/api/tool-library/projects/example/policy'],
+        ['POST', '/api/tool-library/projects/example/agents'],
+        ['PUT', '/api/tool-library/projects/example/agents/default'],
+        ['POST', '/api/tool-library/sources/local/discover'],
+      ] as const) {
+        const refused = await send(phone.credential, method, path);
+        expect(refused.status, `${method} ${path}`).toBe(403);
+        expect(await refused.json(), `${method} ${path}`).toEqual(
+          STATION_OWNER_ONLY,
+        );
+        // The owner's own phone isn't refused either; standing permission also
+        // asks `access:manage` of a device, which this phone doesn't have.
+        for (const credential of path.startsWith(
+          '/api/agents/unattended-grants',
+        )
+          ? [OPERATOR_SECRET]
+          : [OPERATOR_SECRET, h.paired.credential]) {
+          const owner = await send(credential, method, path);
+          expect(owner.status, `owner ${method} ${path}`).not.toBe(403);
+        }
+      }
+      // Reading the member catalogue is still the audience gate's to answer.
+      expect((await send(phone.credential, 'GET', '/agents')).status).not.toBe(
+        403,
+      );
+    });
+
+    test('a person’s phone is told an address outside Projects is the Station owner’s; the operator’s phones are not', async () => {
+      const h = await principalSetup({ ownerDeviceStanding: true });
+      const phone = pairPersonDevice(
+        h.pairing,
+        'someone@example.test',
+        pairingScopePresetString('delegation'),
+      );
+      for (const path of ['/api/skills', '/api/attention', '/integrations']) {
+        const refused = await h.app.request(
+          path,
+          { headers: { Authorization: `Bearer ${phone.credential}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(refused.status, path).toBe(403);
+        expect(await refused.json(), path).toEqual(STATION_OWNER_ONLY);
+        const owner = await h.app.request(
+          path,
+          { headers: { Authorization: `Bearer ${h.paired.credential}` } },
+          REMOTE_TAILNET_ENV,
+        );
+        expect(owner.status, path).not.toBe(403);
+      }
+      // A public address answers anyone: with no credential, the person's
+      // Tailscale identity alone is not held to the list.
+      const publicCapabilities = await h.app.request(
+        '/.well-known/station/v1',
+        {
+          headers: {
+            [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+              JSON.stringify({
+                provider: 'tailscale-serve',
+                login: 'someone@example.test',
+              }),
+            ).toString('base64url'),
+            [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+          },
+        },
+        LOOPBACK_SERVE_PROXY_ENV,
+      );
+      expect(await publicCapabilities.text()).not.toContain(
+        STATION_OWNER_ONLY.code,
+      );
+    });
+
+    // Sign-in happens as the headers arrive and the body is read after it,
+    // so a credential withdrawn in between reaches the gates no longer
+    // resolving. Not being able to tell who is asking refuses, never passes:
+    // without that, the owner's phone, removed while its body arrived, kept
+    // the standing stamped at sign-in and reached the handler as the
+    // operator. A real web server, a body sent in two halves.
+    test.each([
+      ['nothing changes', 'owner', false],
+      ['the owner’s phone is removed', 'owner', true],
+      ['a person’s phone is removed', 'person', true],
+    ] as const)(
+      'a write whose body is still arriving when %s is decided after the body is read',
+      async (_label, who, remove) => {
+        const h = await setup('device', true, undefined, false, false, {
+          ownerDeviceStanding: true,
+        });
+        searchCleanup.unshift(async () => {
+          await h.roomRuntime.close();
+        });
+        const person = pairPersonDevice(h.pairing, 'someone@example.test');
+        const caller = who === 'owner' ? h.paired : person;
+        const prepare = vi.spyOn(AttachmentStagingService.prototype, 'prepare');
+        let resolvePort!: (port: number) => void;
+        const listening = new Promise<number>((resolve) => {
+          resolvePort = resolve;
+        });
+        const server = serve(
+          { fetch: h.app.fetch, hostname: '127.0.0.1', port: 0 },
+          (info) => resolvePort((info as AddressInfo).port),
+        );
+        try {
+          const port = await listening;
+          const body = JSON.stringify({
+            ...ATTACHMENT_DESCRIPTOR,
+            clientAttachmentId: `slow-${who}-${remove}`,
+          });
+          const half = Math.floor(body.length / 2);
+          const answer = await new Promise<{ status: number; text: string }>(
+            (resolve, reject) => {
+              const request = httpRequest(
+                {
+                  host: '127.0.0.1',
+                  port,
+                  method: 'POST',
+                  path: '/api/orchestration/attachment-staging/prepare',
+                  headers: {
+                    Authorization: `Bearer ${caller.credential}`,
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(body),
+                  },
+                },
+                (response) => {
+                  let text = '';
+                  response.setEncoding('utf8');
+                  response.on('data', (chunk) => {
+                    text += chunk;
+                  });
+                  response.on('end', () =>
+                    resolve({ status: response.statusCode!, text }),
+                  );
+                },
+              );
+              // Release 13's guard may cut the connection instead of
+              // answering: as good, so long as nothing was done (below).
+              request.on('error', (error) =>
+                remove
+                  ? resolve({
+                      status: 0,
+                      text: `connection cut: ${error.message}`,
+                    })
+                  : reject(error),
+              );
+              request.write(body.slice(0, half));
+              // Signed in on the headers; the rest of the body is still to come.
+              setTimeout(() => {
+                if (remove)
+                  h.pairing.revokeDevice(
+                    caller.device.id,
+                    'operator-credential',
+                  );
+                request.end(body.slice(half));
+              }, 250);
+            },
+          );
+          if (!remove) {
+            expect(answer.status, answer.text).toBe(200);
+            expect(prepare).toHaveBeenCalledTimes(1);
+          } else {
+            // Refused after the body was read, or cut before it was: either
+            // way nothing was done.
+            if (answer.status !== 0) {
+              expect(answer.status, answer.text).toBe(401);
+              expect(JSON.parse(answer.text)).toEqual(
+                SIGN_IN_NO_LONGER_CURRENT,
+              );
+            }
+            expect(prepare).not.toHaveBeenCalled();
+          }
+        } finally {
+          await new Promise<void>((resolve) => server.close(() => resolve()));
+        }
+      },
+    );
 
     test('every moved route family resolves the principal before its handler reads it', async () => {
       const logs: string[] = [];
@@ -5646,8 +8575,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         new FileActionOperationStore(makeTempDir('station-principal-ops-')),
       );
       const whoisHeaders = (credential: string) => ({
-        // A phone behind Tailscale Serve presents its paired credential; the
-        // WhoIs identity wins over it (pinned earlier in this file).
+        // RD-2: the person's own phone behind Tailscale Serve presents its
+        // credential; its bound person and the WhoIs identity agree.
         Authorization: `Bearer ${credential}`,
         [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
           JSON.stringify({
@@ -5683,12 +8612,13 @@ describe('device-session chat principal resolution over the REAL auth path (stat
             },
           },
         );
-      const { app, paired } = await principalSetup({
+      const { app, pairing } = await principalSetup({
         actionOperations: operations,
       });
+      const ownerPhone = pairPersonDevice(pairing, 'owner@github');
       const response = await app.request(
         '/api/action-operations',
-        { headers: whoisHeaders(paired.credential) },
+        { headers: whoisHeaders(ownerPhone.credential) },
         LOOPBACK_SERVE_PROXY_ENV,
       );
       const body = (await response.json()) as {
@@ -5699,142 +8629,149 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(body.data?.items?.[0]?.scope.accountId).toBe(accountId);
     });
 
-    test('monitoring history and the insights rollup count the whole personal account’s rows, from the operator and from a paired device, and drop a stranger’s', async () => {
-      // Station's own writers stamp `station.user.id` with the acting
-      // principal; OTLP ingest stamps the host's OS alias as the instance's
-      // user. Both routes used to compare rows with that alias alone, so every
-      // principal-stamped row was dropped and Profile Diagnostics read zero.
-      const now = Date.now();
-      const stranger = 'human:tailscale-serve:stranger@example';
-      const eventLogPath = makeTempDir('station-principal-insights-');
-      const { app, paired, pairing } = await principalSetup({
-        eventLogPath,
-        diskEventLog: true,
-      });
-      const device = `human:device:${paired.device.id}`;
-      const toolRow = (owner: string | undefined, tool: string) => ({
-        timestamp: new Date(now).toISOString(),
-        'timestamp.ms': now,
-        'gen_ai.operation.name': 'execute_tool',
-        'span.kind': 'start',
-        'gen_ai.tool.name': tool,
-        ...(owner === undefined ? {} : { 'station.user.id': owner }),
-      });
-      const sessionRow = (sessionId: string, owner: string) => ({
-        timestamp: new Date(now).toISOString(),
-        'timestamp.ms': now,
-        'gen_ai.operation.name': 'invoke_agent',
-        'gen_ai.conversation.id': sessionId,
-        'station.user.id': owner,
-      });
-      const rows = [
-        toolRow(device, 'device-tool'),
-        toolRow(LOCAL_OPERATOR_PRINCIPAL_ID, 'operator-tool'),
-        toolRow(stranger, 'stranger-tool'),
-        toolRow(getCachedUser().alias, 'alias-tool'),
-        toolRow(undefined, 'unowned-tool'),
-        sessionRow('operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID),
-        // An account member's id on a stranger's session: the session
-        // predicate still refuses it after the owner check admits it.
-        sessionRow('stranger-owned', device),
-      ];
-      writeFileSync(
-        join(
+    test.each(OUTSIDERS)(
+      'monitoring history and the insights rollup count the whole personal account’s rows, from the operator and from a paired device, and drop a stranger’s (outsider: %s)',
+      async (outsider) => {
+        // Station's own writers stamp `station.user.id` with the acting
+        // principal; OTLP ingest stamps the host's OS alias as the instance's
+        // user. Both routes used to compare rows with that alias alone, so every
+        // principal-stamped row was dropped and Profile Diagnostics read zero.
+        const now = Date.now();
+        const stranger = 'human:tailscale-serve:stranger@example';
+        const eventLogPath = makeTempDir('station-principal-insights-');
+        const { app, paired, pairing } = await principalSetup({
           eventLogPath,
-          `events-${new Date(now).toISOString().slice(0, 10)}.ndjson`,
-        ),
-        `${rows.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
-      );
-
-      for (const [caller, headers] of [
-        ['operator', operatorHeaders],
-        ['paired device', { Authorization: `Bearer ${paired.credential}` }],
-      ] as const) {
-        const history = await app.request(
-          '/monitoring/events?start=0',
-          { headers },
-          REMOTE_TAILNET_ENV,
+          diskEventLog: true,
+        });
+        const device = `human:device:${paired.device.id}`;
+        const toolRow = (owner: string | undefined, tool: string) => ({
+          timestamp: new Date(now).toISOString(),
+          'timestamp.ms': now,
+          'gen_ai.operation.name': 'execute_tool',
+          'span.kind': 'start',
+          'gen_ai.tool.name': tool,
+          ...(owner === undefined ? {} : { 'station.user.id': owner }),
+        });
+        const sessionRow = (sessionId: string, owner: string) => ({
+          timestamp: new Date(now).toISOString(),
+          'timestamp.ms': now,
+          'gen_ai.operation.name': 'invoke_agent',
+          'gen_ai.conversation.id': sessionId,
+          'station.user.id': owner,
+        });
+        const rows = [
+          toolRow(device, 'device-tool'),
+          toolRow(LOCAL_OPERATOR_PRINCIPAL_ID, 'operator-tool'),
+          toolRow(stranger, 'stranger-tool'),
+          toolRow(getCachedUser().alias, 'alias-tool'),
+          toolRow(undefined, 'unowned-tool'),
+          sessionRow('operator-owned', LOCAL_OPERATOR_PRINCIPAL_ID),
+          // An account member's id on a stranger's session: the session
+          // predicate still refuses it after the owner check admits it.
+          sessionRow('stranger-owned', device),
+        ];
+        writeFileSync(
+          join(
+            eventLogPath,
+            `events-${new Date(now).toISOString().slice(0, 10)}.ndjson`,
+          ),
+          `${rows.map((entry) => JSON.stringify(entry)).join('\n')}\n`,
         );
-        const historyBody = (await history.json()) as {
-          data?: Array<Record<string, unknown>>;
-        };
-        expect(
-          history.status,
-          `${caller}: ${JSON.stringify(historyBody)}`,
-        ).toBe(200);
-        expect(
-          (historyBody.data ?? [])
-            .map(
-              (event) =>
-                event['gen_ai.tool.name'] ?? event['gen_ai.conversation.id'],
-            )
-            .sort(),
-          caller,
-        ).toEqual([
-          'alias-tool',
-          'device-tool',
-          'operator-owned',
-          'operator-tool',
-        ]);
 
-        const insights = await app.request(
-          '/api/insights?days=1',
-          { headers },
-          REMOTE_TAILNET_ENV,
-        );
-        const insightsBody = (await insights.json()) as {
-          data?: {
-            totalToolCalls?: number;
-            toolUsage?: Record<string, unknown>;
-            hourlyActivity?: number[];
+        for (const [caller, headers] of [
+          ['operator', operatorHeaders],
+          ['paired device', { Authorization: `Bearer ${paired.credential}` }],
+        ] as const) {
+          const history = await app.request(
+            '/monitoring/events?start=0',
+            { headers },
+            REMOTE_TAILNET_ENV,
+          );
+          const historyBody = (await history.json()) as {
+            data?: Array<Record<string, unknown>>;
           };
+          expect(
+            history.status,
+            `${caller}: ${JSON.stringify(historyBody)}`,
+          ).toBe(200);
+          expect(
+            (historyBody.data ?? [])
+              .map(
+                (event) =>
+                  event['gen_ai.tool.name'] ?? event['gen_ai.conversation.id'],
+              )
+              .sort(),
+            caller,
+          ).toEqual([
+            'alias-tool',
+            'device-tool',
+            'operator-owned',
+            'operator-tool',
+          ]);
+
+          const insights = await app.request(
+            '/api/insights?days=1',
+            { headers },
+            REMOTE_TAILNET_ENV,
+          );
+          const insightsBody = (await insights.json()) as {
+            data?: {
+              totalToolCalls?: number;
+              toolUsage?: Record<string, unknown>;
+              hourlyActivity?: number[];
+            };
+          };
+          expect(
+            insights.status,
+            `${caller}: ${JSON.stringify(insightsBody)}`,
+          ).toBe(200);
+          expect(insightsBody.data?.totalToolCalls, caller).toBe(3);
+          expect(
+            Object.keys(insightsBody.data?.toolUsage ?? {}).sort(),
+            caller,
+          ).toEqual(['alias-tool', 'device-tool', 'operator-tool']);
+          expect(
+            (insightsBody.data?.hourlyActivity ?? []).reduce(
+              (a, b) => a + b,
+              0,
+            ),
+            caller,
+          ).toBe(4);
+        }
+
+        // A paired principal outside the personal account (a delegation peer)
+        // reads none of the account's rows and none of the alias-stamped ones.
+        const outsiderHeaders = {
+          Authorization: `Bearer ${pairOutsider(pairing, outsider).credential}`,
+        };
+        const outsiderHistory = await app.request(
+          '/monitoring/events?start=0',
+          { headers: outsiderHeaders },
+          REMOTE_TAILNET_ENV,
+        );
+        const outsiderHistoryBody = (await outsiderHistory.json()) as {
+          data?: unknown[];
         };
         expect(
-          insights.status,
-          `${caller}: ${JSON.stringify(insightsBody)}`,
+          outsiderHistory.status,
+          JSON.stringify(outsiderHistoryBody),
         ).toBe(200);
-        expect(insightsBody.data?.totalToolCalls, caller).toBe(3);
+        expect(outsiderHistoryBody.data).toEqual([]);
+        const outsiderInsights = await app.request(
+          '/api/insights?days=1',
+          { headers: outsiderHeaders },
+          REMOTE_TAILNET_ENV,
+        );
+        const outsiderInsightsBody = (await outsiderInsights.json()) as {
+          data?: { totalToolCalls?: number };
+        };
         expect(
-          Object.keys(insightsBody.data?.toolUsage ?? {}).sort(),
-          caller,
-        ).toEqual(['alias-tool', 'device-tool', 'operator-tool']);
-        expect(
-          (insightsBody.data?.hourlyActivity ?? []).reduce((a, b) => a + b, 0),
-          caller,
-        ).toBe(4);
-      }
-
-      // A paired principal outside the personal account (a delegation peer)
-      // reads none of the account's rows and none of the alias-stamped ones.
-      const outsider = {
-        Authorization: `Bearer ${pairDelegationPeer(pairing).credential}`,
-      };
-      const outsiderHistory = await app.request(
-        '/monitoring/events?start=0',
-        { headers: outsider },
-        REMOTE_TAILNET_ENV,
-      );
-      const outsiderHistoryBody = (await outsiderHistory.json()) as {
-        data?: unknown[];
-      };
-      expect(outsiderHistory.status, JSON.stringify(outsiderHistoryBody)).toBe(
-        200,
-      );
-      expect(outsiderHistoryBody.data).toEqual([]);
-      const outsiderInsights = await app.request(
-        '/api/insights?days=1',
-        { headers: outsider },
-        REMOTE_TAILNET_ENV,
-      );
-      const outsiderInsightsBody = (await outsiderInsights.json()) as {
-        data?: { totalToolCalls?: number };
-      };
-      expect(
-        outsiderInsights.status,
-        JSON.stringify(outsiderInsightsBody),
-      ).toBe(200);
-      expect(outsiderInsightsBody.data?.totalToolCalls).toBe(0);
-    });
+          outsiderInsights.status,
+          JSON.stringify(outsiderInsightsBody),
+        ).toBe(200);
+        expect(outsiderInsightsBody.data?.totalToolCalls).toBe(0);
+      },
+    );
 
     test('the live relay delivers an answer update for the account’s session and not for a stranger’s', async () => {
       const eventBus = new EventBus();
@@ -6004,10 +8941,52 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       'attachment bytes on a thread whose owner is the OS alias',
     );
 
+    // Whoever may add a file to their own chat sees it: the route reads by
+    // the chat's owner, also for a person.
+    test('a person reads a file in their own chat; the operator’s stays theirs', async () => {
+      const login = 'file-owner@example.test';
+      let own = '';
+      let operators = '';
+      const personBytes = Buffer.from('a file the person attached');
+      const { app, roomRuntime, pairing } = await setup(
+        'operator',
+        true,
+        undefined,
+        false,
+        false,
+        {
+          seed: (seedStore) => {
+            own = attachmentTurn(
+              seedStore,
+              'person-attachment-owned',
+              `human:tailscale-serve:${login}`,
+              personBytes,
+            );
+            operators = attachmentTurn(
+              seedStore,
+              'operator-attachment-kept',
+              LOCAL_OPERATOR_PRINCIPAL_ID,
+              operatorBytes,
+            );
+          },
+        },
+      );
+      searchCleanup.unshift(async () => {
+        await roomRuntime.close();
+      });
+      const phone = pairPersonDevice(pairing, login).credential;
+      const mine = await fetchAttachment(app, own, phone);
+      expect(mine.status, mine.body.toString()).toBe(200);
+      expect(mine.body).toEqual(personBytes);
+      const theirs = await fetchAttachment(app, operators, phone);
+      expect(theirs.status).toBe(404);
+      expect(theirs.body.byteLength).toBe(0);
+    });
+
     test('the chat principal that owns the thread reads its bytes; a device the policy does not admit gets 404', async () => {
       let ref = '';
       let ownerlessRef = '';
-      const { app, store, roomRuntime, paired } = await setup(
+      const { app, store, roomRuntime, paired, pairing } = await setup(
         'operator',
         true,
         undefined,
@@ -6047,12 +9026,28 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(owner.status, owner.body.toString()).toBe(200);
       expect(owner.body).toEqual(operatorBytes);
 
-      // This Station has no personal sharing, so a paired device resolves to
-      // its own `human:device:<id>` principal and reads nothing it does not
-      // own.
-      const device = await fetchAttachment(app, ref, paired.credential);
+      // RD-2 (inverted): a phone the operator paired without naming a person
+      // is the operator's, so it reads the operator's attachment. A person's
+      // own device reads nothing it does not own.
+      const operatorPhone = await fetchAttachment(app, ref, paired.credential);
+      expect(operatorPhone.status, operatorPhone.body.toString()).toBe(200);
+      const device = await fetchAttachment(
+        app,
+        ref,
+        pairPersonDevice(pairing, 'person@example.test').credential,
+      );
       expect(device.status, device.body.toString()).toBe(404);
       expect(device.body.byteLength).toBe(0);
+      // Someone else's file reads exactly as one that does not exist.
+      const unknown = await fetchAttachment(
+        app,
+        attachmentBlobRefFor(Buffer.from('bytes nobody ever stored')),
+        pairPersonDevice(pairing, 'person-two@example.test').credential,
+      );
+      expect([unknown.status, unknown.body.byteLength]).toEqual([
+        device.status,
+        device.body.byteLength,
+      ]);
 
       // The owner narrowing alone refuses the device above, so that 404
       // cannot tell whether the session-read predicate still runs. The

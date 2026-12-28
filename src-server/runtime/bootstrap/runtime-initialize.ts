@@ -75,10 +75,6 @@ import {
   createRuntimeNativeForkReadAdmissionDomain,
   type NativeForkReadAdmissionDomain,
 } from '../../security/native-fork-read-admission.js';
-import {
-  credentialAuthorizedForScope,
-  PAIRING_WS_SCOPES,
-} from '../../security/pairing-route-scopes.js';
 import { RuntimeAuthFailureLimiter } from '../../security/runtime-request-security.js';
 import { stationOriginPolicy } from '../../security/station-browser-origins.js';
 import type { ACPManager } from '../../services/acp/acp-bridge.js';
@@ -98,6 +94,11 @@ import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
+import {
+  isOperatorOwner,
+  registerOperatorOwnerSource,
+} from '../../services/identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   createEnvironmentRuntimeResourcePostureProbe,
   type RuntimeResourcePostureProbe,
@@ -163,6 +164,7 @@ import {
   revokeStationControlMcpToken,
 } from '../mcp/station-control-mcp-token.js';
 import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
+import { NATIVE_OUTPUT_DECLARATION_TOOL } from '../native-output-declaration.js';
 import { loadRuntimePluginAssets } from '../plugins/runtime-plugin-assets.js';
 import {
   createRuntimeFrameworkModel,
@@ -176,7 +178,6 @@ import {
 } from '../work-item-capture.js';
 import { acpResumeCursorSupport } from './acp-resume-cursor-support.js';
 import { composeAgentExecutionConfigLoader } from './agent-execution-config-loader.js';
-import { credentialPrincipal } from './orchestration-request-principal.js';
 import {
   scheduleRuntimeEngineSpawnTmpReaping,
   scheduleRuntimePluginUpdateCheck,
@@ -258,6 +259,7 @@ export interface InitializeRuntimeDeps {
     | 'canSharePersonalConversation'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
+    | 'onlyOwnersSoFar'
     // #3429: this Station's Environment, which a continued attached
     // conversation records as its execution binding.
     | 'readExistingRecord'
@@ -265,6 +267,9 @@ export interface InitializeRuntimeDeps {
     | 'verifyOperatorCredential'
     | 'credentialLocality'
     | 'credentialHasOwnerStanding'
+    // RD-2: every stored-owner comparison asks the operator's devices.
+    | 'isOperatorOwnedPrincipalId'
+    | 'devicePairing'
   >;
   timers: NodeJS.Timeout[];
   configLoader: {
@@ -318,6 +323,8 @@ export interface InitializeRuntimeDeps {
   >[0];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
+  personMayReadProject?: (principalId: string, projectSlug: string) => boolean;
+  taskReadByOthers?: (taskId: string) => boolean;
   /** #5068: a Project's coordinator effort, while its preview is on. */
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
   /**
@@ -816,7 +823,46 @@ export async function initializeRuntime(
   const turnPatchComments = new TurnPatchComments(
     configLoader.getProjectHomeDir(),
   );
+  // RD-2: what one of the operator's devices made stays the operator's;
+  // every stored-owner comparison asks this one source. Personal only: a
+  // hosted Station has no operator's devices.
+  registerOperatorOwnerSource(
+    hostedTenantRegistry
+      ? undefined
+      : {
+          isOperatorOwned: (principalId) =>
+            deps.environmentSecurityService.isOperatorOwnedPrincipalId(
+              principalId,
+            ),
+          isOpen: (principalId) =>
+            deps.environmentSecurityService.devicePairing.isOpenPrincipalId(
+              principalId,
+            ),
+          isAnothers: (principalId) =>
+            deps.environmentSecurityService.devicePairing.isAnothersPrincipalId(
+              principalId,
+            ),
+          operatorOwnedIds: () =>
+            deps.environmentSecurityService.devicePairing.operatorOwnedPrincipalIds(),
+          isStationConnection: (deviceId) =>
+            deps.environmentSecurityService.devicePairing.isStationConnection(
+              deviceId,
+            ),
+        },
+  );
   const orchestrationService = new OrchestrationService({
+    // For a run for someone who is not the owner: an Agent on Station's own
+    // engine reaches the computer when it has any loaded tool besides the
+    // output declaration every Agent carries; not loaded cannot be told.
+    agentReachesComputer: (agentSlug) => {
+      const tools = agentTools.get(agentSlug);
+      if (!Array.isArray(tools)) return undefined;
+      return tools.some(
+        (tool) =>
+          (tool as { name?: unknown } | undefined)?.name !==
+          NATIVE_OUTPUT_DECLARATION_TOOL,
+      );
+    },
     deleteSessionPatchComments: (scope) =>
       turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
@@ -831,6 +877,12 @@ export async function initializeRuntime(
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }
       : {}),
+    ...(deps.personMayReadProject
+      ? { personMayReadProject: deps.personMayReadProject }
+      : {}),
+    ...(deps.taskReadByOthers
+      ? { taskReadByOthers: deps.taskReadByOthers }
+      : {}),
     ...(deps.projectCoordinatorEffort
       ? { projectCoordinatorEffort: deps.projectCoordinatorEffort }
       : {}),
@@ -839,6 +891,8 @@ export async function initializeRuntime(
     // grant unconfined, from their next turn.
     isFullAccessGrantorCurrent: (deviceId) =>
       deps.environmentSecurityService.deviceHoldsFullAccess(deviceId),
+    unnamedFullAccessIsOwners: () =>
+      deps.environmentSecurityService.onlyOwnersSoFar(),
     // #4769: read at each start that requires confinement, so a changed
     // policy applies from the next such start.
     confinedNetworkPolicy: () =>
@@ -1434,6 +1488,17 @@ export async function initializeRuntime(
 
   // #2377 slice D: Station's own utility work, on the default agent's model
   // with no tools (it acts for no person, so it has no station-control caller).
+  feedbackService.setOwnersChat(
+    (conversationId) =>
+      (!orchestrationService.sessionHasNamedOwner(conversationId) ||
+        isOperatorOwner(
+          orchestrationService.sessionRecordedOwnerId(conversationId),
+        )) &&
+      !orchestrationService.ownerWritesInSomebodyElses(
+        conversationId,
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      ),
+  );
   feedbackService.setAnalyzeCallback(
     createFeedbackAnalyzer({
       framework,
@@ -1481,28 +1546,9 @@ export async function initializeRuntime(
   // Bind the dedicated listener only after every awaited initialization step
   // succeeds, so a rejected startup cannot strand the global voice-port guard.
   attachVoiceWebSocket(port + 2, voiceService, host, {
-    // Scoped pairing (archive#1098): a valid credential must ALSO carry
-    // orchestration:operate. Shared with terminal's identical gate
-    // (`runtime-service-bootstrap.ts`) via `credentialAuthorizedForScope`.
-    verifyCredential: (credential) =>
-      credentialAuthorizedForScope(
-        deps.environmentSecurityService,
-        PAIRING_WS_SCOPES.voice,
-        credential,
-      ),
-    // #2377 slice D: the person the credential is becomes the caller of the
-    // session's Station tools. Personal Stations only: a hosted credential's
-    // tenant has no request here to read, so its sessions get no tools.
-    ...(isHostedTenantExecutionRequired()
-      ? {}
-      : {
-          resolvePrincipal: (credential: string) =>
-            credentialPrincipal(credential, deps.environmentSecurityService)
-              ?.id,
-          // The local UI's HttpOnly device cookie, read on a loopback upgrade.
-          recognizesDeviceCredential: (credential: string) =>
-            deps.environmentSecurityService.identifyDevice(credential) !== null,
-        }),
+    // Who may, and who it is: decided by the request that fetched the ticket
+    // (`voiceTicketFor` in runtime-routes.ts).
+    redeemTicket: (ticket) => voiceService.tickets.redeem(ticket)?.principal,
     limiter: new RuntimeAuthFailureLimiter(),
     // Station's own origins decide the loopback socket, and the operator's
     // added addresses are read from the same store the HTTP gate reads, so a

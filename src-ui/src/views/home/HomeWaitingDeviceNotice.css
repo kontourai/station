@@ -1,0 +1,14 @@
+/* Its second line, in muted ink, in the label's own column: the shared glyph
+   row hides a description, so this row alone gives it a place. */
+.sidebar__waiting-device .empty.empty--compact.empty--glyph {
+  grid-template-areas:
+    "icon label"
+    ". description"
+    ". action";
+}
+
+.sidebar__waiting-device .empty.empty--glyph > .empty__description {
+  display: block;
+  grid-area: description;
+  color: var(--st-text-muted);
+}

@@ -5,8 +5,15 @@ import {
   type TenantExecutionContext,
 } from '@kontourai/station-contracts/tenancy';
 import type { ProviderSession } from '../../providers/adapter-shape.js';
+import { isOperatorWithFullStanding } from '../../security/narrowed-operator-device.js';
 import { sessionOwnerCacheOps } from '../../telemetry/metrics.js';
 import type { StationControlCallerPrincipalSource } from '../../tools/station-control-shared.js';
+import {
+  isOperatorOwner,
+  isSomebodyElses,
+  sameOwner,
+  sameStation,
+} from '../identity/operator-owner.js';
 import type { EventStore } from './event-store.js';
 // Type-only import back into the service module: erased at runtime, so no
 // import cycle exists.
@@ -32,6 +39,12 @@ const SESSION_OWNER_CACHE_MAX_ENTRIES = 2_048;
 export interface SessionActingPrincipal {
   readonly id: string;
   readonly source: StationControlCallerPrincipalSource;
+  /**
+   * Owner decision RD-1: the session was started for its owner from a turn a
+   * paired device without owner standing sent (`narrowed-device`). It acts
+   * for its owner, never with the operator's elevated agent powers.
+   */
+  readonly narrowed?: true;
 }
 
 /** #4568: who began a start that no Session record answers for yet. */
@@ -276,6 +289,31 @@ export class SessionAuthorization {
    * it from ever needing to.
    */
   sessionOwnerUserId(threadId: string): string | undefined {
+    const recorded = this.sessionOwnRecordedOwnerId(threadId);
+    if (recorded !== undefined) return recorded;
+    // A Session the server reserved in a conversation that has not started
+    // yet answers with its lineage's owner (`reservedLineageAttribution`);
+    // a start in flight for it names its own. Not cached either: the
+    // Session's own record takes over once it starts.
+    if (!this.startOwners.has(threadId)) {
+      const inherited = this.reservedLineageAttribution(threadId);
+      if (inherited) return inherited.ownerUserId;
+    }
+    // Deliberately NOT cached (archive#1120 safety requirement): an
+    // ownerless/unresolved result (an unknown thread, or one whose
+    // ownership-shaped event has not been written yet) always falls through
+    // to a full store read on the next call. Caching a negative result here
+    // could let a thread that later legitimately resolves an owner stay
+    // stuck on a stale "no owner" answer, unreadable by its own owner.
+    return undefined;
+  }
+
+  /**
+   * The owner a Session's own records name (its row or its own start
+   * record), never one it inherits along its conversation's lineage:
+   * undefined for a reserved Session that never started.
+   */
+  sessionOwnRecordedOwnerId(threadId: string): string | undefined {
     const cached = this.sessionOwnerCache.get(threadId);
     if (cached !== undefined) {
       // Refresh LRU recency on access (re-insert moves it to the end of
@@ -307,13 +345,57 @@ export class SessionAuthorization {
       this.cacheSessionOwner(threadId, ownerUserId);
       return ownerUserId;
     }
-    // Deliberately NOT cached (archive#1120 safety requirement): an
-    // ownerless/unresolved result (an unknown thread, or one whose
-    // ownership-shaped event has not been written yet) always falls through
-    // to a full store read on the next call. Caching a negative result here
-    // could let a thread that later legitimately resolves an owner stay
-    // stuck on a stale "no owner" answer, unreadable by its own owner.
     return undefined;
+  }
+
+  /**
+   * Whose a Session the server reserved in a conversation is (a reset, a
+   * fresh start, a continuation) before it records an owner of its own: the
+   * owner the Session before it on the server-written lineage recorded,
+   * with what limits that Session (started for nobody, or from a narrowed
+   * device's turn), so a reset never lifts a limit. Followed back across
+   * further reserved Sessions to the first with an owner on record. Only
+   * for a Session whose own records clearly name nobody, only along links
+   * of the same conversation; a Session started for nobody, no owner on
+   * record anywhere, or a store that cannot say is `undefined`: unknown,
+   * and nobody gets in.
+   */
+  reservedLineageAttribution(threadId: string):
+    | {
+        ownerUserId: string;
+        unattributedAgent: boolean;
+        narrowedDevice?: true;
+      }
+    | undefined {
+    const store = this.deps.eventStore;
+    if (!store) return undefined;
+    try {
+      const own = store.findSessionOwnerAttribution(threadId);
+      if (own.ownerUserId !== undefined || own.unattributedAgent)
+        return undefined;
+      let lineage = store.conversationForSession(threadId);
+      const seen = new Set<string>([threadId]);
+      while (lineage?.predecessorSessionId) {
+        const predecessorId = lineage.predecessorSessionId;
+        if (seen.has(predecessorId) || seen.size > 64) return undefined;
+        seen.add(predecessorId);
+        const predecessor = store.conversationForSession(predecessorId);
+        if (predecessor?.conversationId !== lineage.conversationId)
+          return undefined;
+        const recorded = store.findSessionOwnerAttribution(predecessorId);
+        if (recorded.ownerUserId !== undefined)
+          return {
+            ownerUserId: recorded.ownerUserId,
+            unattributedAgent: recorded.unattributedAgent,
+            ...(recorded.narrowedDevice ? { narrowedDevice: true } : {}),
+          };
+        if (recorded.unattributedAgent) return undefined;
+        lineage = predecessor;
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   /** See {@link SessionActingPrincipal}. Never reads request input. */
@@ -321,13 +403,25 @@ export class SessionAuthorization {
     // B2: a session an agent started without a verified acting principal
     // acts for no one, whatever owner its record carries. Owner and marker
     // come from one statement so they describe the same store state.
-    const attribution =
+    const recorded =
       this.deps.eventStore?.findSessionOwnerAttribution?.(threadId);
+    // A reserved Session acts as its lineage's owner would, limits included.
+    const attribution =
+      recorded &&
+      recorded.ownerUserId === undefined &&
+      !recorded.unattributedAgent &&
+      !this.startOwners.has(threadId)
+        ? (this.reservedLineageAttribution(threadId) ?? recorded)
+        : recorded;
     if (!attribution || attribution.unattributedAgent) return undefined;
     const owner = attribution.ownerUserId;
     return owner === undefined
       ? undefined
-      : { id: owner, source: 'session-owner' };
+      : {
+          id: owner,
+          source: 'session-owner',
+          ...(attribution.narrowedDevice ? { narrowed: true as const } : {}),
+        };
   }
 
   /**
@@ -373,8 +467,12 @@ export class SessionAuthorization {
    * registry-backed validator; it never reaches a public projection.
    */
   canReadSession(threadId: string, scope: SessionReadScope): boolean {
+    // Reading asks what the Session's own records name: a reserved Session
+    // that never started is read through its predecessor
+    // (`readCurrentConversationSession`), not as an empty Session of the
+    // owner it inherits for sending and stopping.
     return this.canReadWithOwner(threadId, scope, () =>
-      this.sessionOwnerUserId(threadId),
+      this.sessionOwnRecordedOwnerId(threadId),
     );
   }
 
@@ -444,9 +542,10 @@ export class SessionAuthorization {
     // Hosted authority returned above and never reaches this policy.
     if (this.deps.personalConversationAccess?.canRead(userId, ownerUserId))
       return true;
-    // Every other owner is exact principal-id equality. An owner that names
-    // no principal (a display alias, say) is readable by no one.
-    return userId === ownerUserId;
+    // Every other owner is exact principal-id equality, or the same connected
+    // Station under its earlier id. An owner that names no principal (a display
+    // alias, say) is readable by no one.
+    return userId === ownerUserId || sameStation(userId, ownerUserId);
   }
 
   /**
@@ -585,13 +684,110 @@ export class SessionAuthorization {
     if (ownerUserId === undefined) return false;
     return (
       ownerUserId === userId ||
+      sameStation(ownerUserId, userId) ||
+      this.deps.personalConversationAccess?.canRead(userId, ownerUserId) ===
+        true
+    );
+  }
+
+  /**
+   * Authority model v2 (RD-7): may this caller CHANGE the Session (send,
+   * steer, stop, discard, adopt, retire)? Reading never gives that right:
+   *
+   * - its owner may;
+   * - the operator with full standing may change every Session they may
+   *   read, as the Station's owner (what they do is recorded as theirs);
+   * - everybody else (another person, an agent acting for one, another
+   *   Station, the operator through a narrowed device) only their own.
+   *
+   * - and the owner writes nothing in a chat with a part that is somebody
+   *   else's ({@link ownerWritesInSomebodyElses}).
+   *
+   * Answering a request is decided by its own check, and ending or tidying up
+   * by {@link canEndSessionForCommand}, not here.
+   */
+  canChangeSessionForCommand(
+    threadId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed = false,
+  ): boolean {
+    return (
+      this.canEndSessionForCommand(
+        threadId,
+        userId,
+        tenantExecutionContext,
+        narrowed,
+      ) && !this.ownerWritesInSomebodyElses(threadId, userId)
+    );
+  }
+
+  /**
+   * Whether `userId` is the Station's owner and a part of this Session's chat
+   * is somebody else's. A chat goes on in new Sessions, each with the owner it
+   * was started for, and what is written goes on from all of them. Only an
+   * answer the owner gave counts (`isSomebodyElses`), asked again each time: a
+   * part nobody was asked about, or that names nobody, changes nothing.
+   */
+  ownerWritesInSomebodyElses(
+    threadId: string,
+    userId: string | undefined,
+  ): boolean {
+    if (
+      userId === undefined ||
+      this.deps.requireTenantExecutionContext?.() ||
+      !isOperatorOwner(userId)
+    )
+      return false;
+    const store = this.deps.eventStore;
+    const conversationId =
+      store?.conversationForSession?.(threadId)?.conversationId ?? threadId;
+    const asked = new Set<string>();
+    for (const sessionId of new Set([
+      threadId,
+      ...(store?.conversationSessions?.(conversationId) ?? []).map(
+        (linked) => linked.sessionId,
+      ),
+    ])) {
+      const owner = this.sessionOwnRecordedOwnerId(sessionId);
+      if (owner === undefined || asked.has(owner)) continue;
+      if (isSomebodyElses(owner)) return true;
+      asked.add(owner);
+    }
+    return false;
+  }
+
+  /**
+   * The change rule for what ends or tidies up, never starts a turn and never
+   * gives the Agent words: stopping, discarding, deleting, naming, looking at
+   * a diff, settling a worktree. The owner keeps it where they may no longer
+   * write. Anything else asks {@link canChangeSessionForCommand}.
+   */
+  canEndSessionForCommand(
+    threadId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+    narrowed = false,
+  ): boolean {
+    if (this.deps.requireTenantExecutionContext?.())
+      return this.canReadSessionForCommand(
+        threadId,
+        userId,
+        tenantExecutionContext,
+      );
+    if (userId === undefined) return true;
+    const ownerUserId = this.commandOwnerUserId(threadId);
+    if (ownerUserId === undefined) return false;
+    if (sameOwner(ownerUserId, userId)) return true;
+    return (
+      isOperatorWithFullStanding(userId, narrowed) &&
       this.deps.personalConversationAccess?.canRead(userId, ownerUserId) ===
         true
     );
   }
 
   /** The durable owner, else a pending start's stamped owner (`startOwners`). */
-  private commandOwnerUserId(threadId: string): string | undefined {
+  commandOwnerUserId(threadId: string): string | undefined {
     return this.sessionOwnerUserId(threadId) ?? this.startOwners.get(threadId);
   }
 

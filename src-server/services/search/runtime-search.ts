@@ -226,6 +226,7 @@ export function createRuntimeSearch(input: {
       request: UnifiedSearchRequest,
       context: SearchReadContext,
       taskProjectRefs?: readonly string[],
+      taskRefs?: readonly string[],
     ): Promise<UnifiedSearchOutcome> {
       const unavailable: UnifiedSearchOutcome = {
         version: UNIFIED_SEARCH_V1,
@@ -244,12 +245,15 @@ export function createRuntimeSearch(input: {
                 descriptor: tasks.provider.descriptor,
                 search: (request, signal) =>
                   tasks.provider.search(
-                    taskProjectRefs
+                    taskProjectRefs || taskRefs
                       ? {
                           ...request,
                           filters: {
                             ...request.filters,
-                            projectRefs: taskProjectRefs,
+                            ...(taskProjectRefs
+                              ? { projectRefs: taskProjectRefs }
+                              : {}),
+                            ...(taskRefs ? { taskRefs } : {}),
                           },
                         }
                       : request,

@@ -59,6 +59,7 @@ import {
 import { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -162,7 +163,8 @@ afterEach(async () => {
 });
 
 /** The delegating principal: it owns, and reads, every task session here. */
-const OWNER = 'human:test:delegator';
+// A delegated child runs for the person who delegates: the Station's owner.
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 describe('delegation provider-plan quota connected projection (#2265)', () => {
   let tmp: string;

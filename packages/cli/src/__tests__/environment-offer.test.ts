@@ -64,6 +64,8 @@ function dependencies(
 } {
   return {
     projectHome: STATION_HOME,
+    isInteractive: true,
+    readNumber: vi.fn(async () => 'mine'),
     createService: () => ({
       initialize: async () => SNAPSHOT,
       readExistingRecord: async () => SNAPSHOT,
@@ -180,7 +182,27 @@ describe('environment offer', () => {
     });
   });
 
+  test('a script making a preapproved code must say whose phone it is', async () => {
+    const request = vi.fn<OperatorJsonRequest>();
+    const deps = dependencies(request);
+    deps.isInteractive = false;
+    await expect(runEnvironmentCommand(['offer'], deps)).rejects.toThrow(
+      /--my-device.*--bind-person/,
+    );
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test.each([
+    {
+      args: ['--my-device'],
+      scope: pairingScopePresetString('standard'),
+      approval: 'on-create',
+    },
+    {
+      args: ['--bind-person'],
+      scope: pairingScopePresetString('standard'),
+      approval: undefined,
+    },
     {
       args: [],
       scope: pairingScopePresetString('standard'),
@@ -245,7 +267,13 @@ describe('environment offer', () => {
       );
       expect(output).toContain('QR-BLOCKS');
       expect(output).toContain('phone cannot reach it directly');
-      if (!approval) {
+      if (args.length === 0) {
+        expect(deps.readNumber).toHaveBeenCalledTimes(1);
+        expect(deps.readNumber).toHaveBeenCalledWith(
+          expect.stringContaining('Is this phone yours, or somebody else’s?'),
+        );
+      } else expect(deps.readNumber).not.toHaveBeenCalled();
+      if (args.includes('--require-approval')) {
         expect(output).toContain('https://web.station.test/#station-pairing=');
         expect(output).toContain('Access: orchestration:read');
       }

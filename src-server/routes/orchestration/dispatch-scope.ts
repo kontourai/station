@@ -47,6 +47,7 @@ import {
   stationControlRefusalBody,
   stationControlScopeRefusal,
 } from '../../tools/station-control-policy.js';
+import { callerActsForRecordedOwner } from '../../tools/station-control-shared.js';
 
 /** A reference to what the request aims at, given the caller's owner. */
 export type DispatchTargetFor = (
@@ -81,7 +82,9 @@ export function scopeDispatch(
   if (authority?.kind !== 'caller') return {};
   const caller = authority.caller;
   const ref = targetFor(
-    caller.principal?.elevationEligible ? caller.principal.id : undefined,
+    callerActsForRecordedOwner(caller.principal)
+      ? caller.principal.id
+      : undefined,
   );
   // #4511: the own-Task grant reaches only its own Session, and only on a
   // route the policy table marks as touching nothing but that Session's Task.
@@ -225,7 +228,7 @@ export function refuseRemoteForStationControlCaller(
   if (authority?.kind !== 'caller') return undefined;
   const caller = authority.caller;
   const refusal = stationControlScopeRefusal(caller, {
-    ...(caller.principal?.elevationEligible
+    ...(callerActsForRecordedOwner(caller.principal)
       ? { ownerId: caller.principal.id }
       : {}),
     scope: { kind: 'global' },
@@ -583,7 +586,7 @@ async function defaultSetStartVerdict(
   const refuse = (refusal: StationControlRefusal) => ({ refusal });
   const agents = namedTargetAgents(request.agent);
   const namesStationAgent = agents.some((slug) => isStationAgentIdentity(slug));
-  const ownerId = caller.principal?.elevationEligible
+  const ownerId = callerActsForRecordedOwner(caller.principal)
     ? caller.principal.id
     : undefined;
   if (!ownerId)
@@ -903,7 +906,7 @@ async function unavailableTargetAgentRefusal(
 ): Promise<StationControlRefusal | undefined> {
   if (caller.defaultSet !== true || facts.remote) return undefined;
   const unreadable = stationControlOutOfScopeRefusal('target-unavailable');
-  const ownerId = caller.principal?.elevationEligible
+  const ownerId = callerActsForRecordedOwner(caller.principal)
     ? caller.principal.id
     : undefined;
   if (!directory || !ownerId) return unreadable;
@@ -1013,7 +1016,7 @@ export async function delegationOptionsForCaller(
     readonly targets: readonly { readonly id: string }[];
   };
   const caller = authority.caller;
-  const ownerId = caller.principal?.elevationEligible
+  const ownerId = callerActsForRecordedOwner(caller.principal)
     ? caller.principal.id
     : undefined;
   const resolved =

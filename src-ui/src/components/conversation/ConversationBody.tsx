@@ -71,6 +71,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useTTS } from '../../hooks/useTTS';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -864,8 +865,9 @@ function LiveConversationBody({
           credentialState: mentionCredentialEvidence.credentialState,
         })
       : null;
+  const member = useIsStationMember();
   const { data: acpConnections = [], isSuccess: acpConnectionsVerified } =
-    useACPConnections(!station || station.routeKind === 'host');
+    useACPConnections(!member && (!station || station.routeKind === 'host'));
   const activeAcpConnection = useMemo(
     () =>
       acpConnections.find(

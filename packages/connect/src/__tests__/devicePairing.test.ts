@@ -454,6 +454,7 @@ describe('describePairingRequestFailure (station#3158)', () => {
         deviceName: 'This device',
       });
       const init = (fetchSpy.mock.calls[1] as unknown[])[1] as RequestInit;
+      expect(init.credentials).toBe('same-origin');
       expect(new Headers(init.headers).get('X-Station-Client-Protocol')).toBe(
         '4',
       );

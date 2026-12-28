@@ -1,6 +1,6 @@
 /**
  * People can share an address, so a peer's failed attempts limit only the
- * credentials that fail. Drives real sockets against the production listener.
+ * tickets that fail. Drives real sockets against the production listener.
  */
 import { once } from 'node:events';
 import { REMOTE_AUTH_PROTOCOL_VERSION } from '@kontourai/station-contracts';
@@ -26,8 +26,14 @@ async function startVoice(peerClass: RuntimePeerClass) {
   };
   const limiter = new RuntimeAuthFailureLimiter();
   const wss = attachVoiceWebSocket(0, voiceService as never, '127.0.0.1', {
-    verifyCredential: (credential) => credential === VALID,
-    recognizesDeviceCredential: () => true,
+    redeemTicket: (ticket) =>
+      ticket === VALID
+        ? {
+            principalId: 'human:local:operator',
+            narrowed: true,
+            current: () => true,
+          }
+        : undefined,
     classifyPeer: () => peerClass,
     limiter,
   })!;
@@ -41,25 +47,19 @@ async function startVoice(peerClass: RuntimePeerClass) {
 /** The close code, or `'accepted'` once a session starts. */
 async function open(
   { port, voiceService }: Awaited<ReturnType<typeof startVoice>>,
-  credential: string,
-  carriage: 'cookie' | 'frame',
+  ticket: string,
 ) {
   const before = voiceService.createSession.mock.calls.length;
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/`, {
-    ...(carriage === 'cookie'
-      ? { headers: { Cookie: `station-device=${credential}` } }
-      : {}),
-  });
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/`);
   const closed = new Promise<number>((resolve) => ws.once('close', resolve));
   await once(ws, 'open');
-  if (carriage === 'frame')
-    ws.send(
-      JSON.stringify({
-        type: 'auth',
-        protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
-        credential,
-      }),
-    );
+  ws.send(
+    JSON.stringify({
+      type: 'auth',
+      protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+      credential: ticket,
+    }),
+  );
   const outcome = await Promise.race([
     closed,
     vi
@@ -77,17 +77,11 @@ async function open(
 }
 
 describe('voice from an address with too many failed attempts', () => {
-  it.each([
-    ['cookie', 'loopback'],
-    ['frame', 'remote'],
-  ] as const)(
-    'accepts a valid %s and still refuses a wrong one',
-    async (carriage, peerClass) => {
-      const voice = await startVoice(peerClass);
-      expect(await open(voice, 'x'.repeat(43), carriage)).toBe(4429);
-      expect(await open(voice, VALID, carriage)).toBe('accepted');
-      // A valid session does not reset the address's limit.
-      expect(await open(voice, 'x'.repeat(43), carriage)).toBe(4429);
-    },
-  );
+  it('accepts a valid ticket and still refuses a wrong one', async () => {
+    const voice = await startVoice('remote');
+    expect(await open(voice, 'x'.repeat(43))).toBe(4429);
+    expect(await open(voice, VALID)).toBe('accepted');
+    // A valid session does not reset the address's limit.
+    expect(await open(voice, 'x'.repeat(43))).toBe(4429);
+  });
 });

@@ -14,6 +14,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { createDeploymentAuthenticationRoutes } from '../../../routes/system/deployment-authentication-routes.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { isOperatorOwnProof } from '../../../security/operator-own-proof.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -34,11 +35,22 @@ afterEach(async () => {
 });
 const origin = 'https://station.example.test';
 const REVOKED_BROWSER = 'r'.repeat(43);
+const APPROVED_BROWSER = 'a'.repeat(43);
+const MEMBER_BROWSER = 'm'.repeat(43);
+
+// Match resolveCredentialAuthority in runtime-routes.ts for the verified operator and devices.
+function credentialAuthority(value: string) {
+  if (value === 'fixture-operator') return 'operator-credential';
+  if (value === APPROVED_BROWSER || value === MEMBER_BROWSER)
+    return 'device-credential';
+  return undefined;
+}
+
 const from = (address: string) => ({
   incoming: { socket: { remoteAddress: address } },
 });
 
-async function harness(enabled = true) {
+async function harness(enabled = true, ownerProof = false) {
   const homeDirectory = await mkdtemp(join(tmpdir(), 'station-auth-contract-'));
   roots.push(homeDirectory);
   const modulePath = join(homeDirectory, 'fixture-provider.mjs');
@@ -61,7 +73,9 @@ export async function createStationAuthenticationProvider(host) {
     ],
     async authenticate(request) {
       if ('body' in request || 'json' in request) throw new Error('Verifier received a destination body');
-      const cookie = request.headers.get('cookie');
+      const cookie = request.headers.get('cookie')?.split(';')
+        .map(entry => entry.trim())
+        .find(entry => entry.startsWith('fixture_account='));
       if (!cookie) return {kind:'absent'};
       if (cookie.startsWith('fixture_account=pending')) return new Promise(() => {});
       if (cookie === 'fixture_account=outage') throw new Error('PRIVATE_PROVIDER_FAILURE');
@@ -85,6 +99,11 @@ export async function createStationAuthenticationProvider(host) {
     enabled ? { modulePath, publicOrigin: origin } : undefined,
     { stationId: 'fixture-station', homeDirectory },
   );
+  // As the runtime installs it on a personal Station.
+  if (ownerProof)
+    authentication?.service.installOperatorProof((request) =>
+      isOperatorOwnProof(request, { hosted: false }),
+    );
   const app = new Hono();
   configureRuntimeHttp({
     app: app as never,
@@ -96,8 +115,8 @@ export async function createStationAuthenticationProvider(host) {
     security: {
       deploymentAuthentication: authentication?.service,
       allowedOrigins: [origin],
-      verifyCredential: (value) => value === 'fixture-operator',
-      resolveCredentialAuthority: () => 'operator-credential',
+      verifyCredential: (value) => credentialAuthority(value) !== undefined,
+      resolveCredentialAuthority: credentialAuthority,
       resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
       recognizeRevokedCredential: (value) => value === REVOKED_BROWSER,
     },
@@ -362,7 +381,7 @@ describe('operator authentication module through production HTTP composition', (
     });
     // An approved browser is still led to sign in.
     const approved = await read(
-      `station-device=${'a'.repeat(43)}; fixture_account=ended`,
+      `station-device=${APPROVED_BROWSER}; fixture_account=ended`,
     );
     expect(approved.status).toBe(401);
     expect(approved.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER)).toBe(
@@ -507,6 +526,63 @@ describe('operator authentication module through production HTTP composition', (
       for (let i = 0; i < 15; i++) expect(await read(app, outage)).toBe(503);
       expect(await read(app, badSession)).toBe(401);
       expect(await read(app, unknown)).toBe(401);
+    });
+  });
+
+  describe('the owner beside an account that has ended', () => {
+    type App = Awaited<ReturnType<typeof harness>>['app'];
+    const ask = (app: App, headers: Record<string, string>) =>
+      app.request(`${origin}/api/projects`, { headers });
+    const owner = {
+      Cookie: 'fixture_account=ended',
+      Authorization: 'Bearer fixture-operator',
+    };
+    const member = (account: string) => ({
+      Cookie: `station-device=${MEMBER_BROWSER}; fixture_account=${account}`,
+    });
+
+    test('the owner’s own requests neither count nor carry the account header', async () => {
+      const { app } = await harness(true, true);
+      for (let i = 0; i < 14; i++) {
+        const answer = await ask(app, owner);
+        expect(answer.status).toBe(200);
+        expect(answer.headers.has(ACCOUNT_AUTHENTICATION_FAILURE_HEADER)).toBe(
+          false,
+        );
+      }
+      // So the next person at that address still has every try.
+      const tries = [];
+      for (let i = 0; i < 11; i++)
+        tries.push((await ask(app, member('ended'))).status);
+      expect(tries).toEqual([...Array(10).fill(401), 429]);
+    });
+
+    test('people at one address lock out neither each other nor the owner', async () => {
+      const { app } = await harness(true, true);
+      for (let i = 0; i < 14; i++) await ask(app, member('ended'));
+      const limited = await ask(app, member('ended'));
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get(ACCOUNT_AUTHENTICATION_FAILURE_HEADER)).toBe(
+        'account',
+      );
+      expect((await ask(app, member('valid'))).status).toBe(200);
+      expect((await ask(app, owner)).status).toBe(200);
+    });
+
+    test('a revoked browser is recognised before its account is judged', async () => {
+      const { app } = await harness(true, true);
+      // Even where an ended account would only be answered with the limit.
+      for (let i = 0; i < 14; i++) await ask(app, member('ended'));
+      const revoked = await ask(app, {
+        Cookie: `station-device=${REVOKED_BROWSER}; fixture_account=ended`,
+      });
+      expect(revoked.status).toBe(401);
+      expect(revoked.headers.has(ACCOUNT_AUTHENTICATION_FAILURE_HEADER)).toBe(
+        false,
+      );
+      expect(await readJson(revoked)).toEqual({
+        error: { code: 'authentication_required' },
+      });
     });
   });
 

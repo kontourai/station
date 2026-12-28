@@ -19,6 +19,7 @@ import {
   MCPLocalConnectionCustody,
 } from '@kontourai/station-shared/mcp';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
@@ -56,6 +57,8 @@ async function eventually<T>(read: () => T | undefined): Promise<T> {
 }
 
 describe('#3284 MCP elicitation through a Station turn', () => {
+  // The person answering the form in their own chat is the Station's owner.
+  testUsesOwnerIds('owner-user');
   // Registered before the afterEach below, so it removes the directory after
   // the event store and connection are closed, and on failure too.
   const makeTempDir = trackTempDirs();

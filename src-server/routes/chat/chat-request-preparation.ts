@@ -11,6 +11,7 @@ import {
 } from '../../services/agents/agent-policy-service.js';
 import type { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { stationWorkflowActorKey } from '../../services/evidence/orchestration-workflow-sidecar.js';
+import { chatOwnerMayReadProjectMemory } from '../../services/projects/project-memory-audience.js';
 import { expandTilde } from '../../utils/paths.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { injectUserProfileContext } from './chat-context.js';
@@ -54,6 +55,8 @@ interface PrepareChatRequestContext {
   memoryBriefSession?: Parameters<
     NonNullable<RuntimeContext['memoryBrief']>
   >[1];
+  /** See `RuntimeContext.readByOthers`. */
+  readByOthers?: boolean;
   input: string | ChatMessage[];
   options: Record<string, any>;
   projectSlug?: string;
@@ -154,12 +157,31 @@ export async function prepareChatRequest(
     }
   }
 
+  // A Project's rules and documents are its owner's Knowledge: a member has no
+  // page for them, so neither has a member's chat. What a member's chat may
+  // follow is the brief. A direct caller is the request's own person, whom the
+  // route already let in.
+  const relayOwner = context.memoryBriefSession?.relayOwner;
+  // Others read this turn's answer, so what is private to its owner stays out:
+  // their Knowledge here, and below their memory, what their feedback taught,
+  // and what they said about themselves.
+  const readByOthers = context.readByOthers === true;
+  const mayUseKnowledge =
+    !!context.projectSlug &&
+    !readByOthers &&
+    (relayOwner === undefined ||
+      chatOwnerMayReadProjectMemory({
+        chatOwnerId: relayOwner ?? undefined,
+        projectSlug: context.projectSlug,
+        readByOthers,
+      }));
+
   let injectContext: string | null = null;
   const retained = currentNativeMemoryHistory();
   const boundedRetainedContext =
     retained?.currentSessionId === context.options.conversationId &&
     retained?.retainedContextKind !== undefined;
-  if (context.projectSlug && !boundedRetainedContext) {
+  if (context.projectSlug && mayUseKnowledge && !boundedRetainedContext) {
     try {
       injectContext = await context.ctx.knowledgeService.getInjectContext(
         context.projectSlug,
@@ -178,7 +200,7 @@ export async function prepareChatRequest(
   }
 
   let ragContext: string | null = null;
-  if (context.projectSlug && !boundedRetainedContext) {
+  if (context.projectSlug && mayUseKnowledge && !boundedRetainedContext) {
     try {
       const userMessage = extractChatUserText(context.input);
       if (userMessage) {
@@ -204,8 +226,9 @@ export async function prepareChatRequest(
     }
   }
 
-  const feedbackGuidelines =
-    context.ctx.feedbackService.getBehaviorGuidelinesDetailed();
+  const feedbackGuidelines = readByOthers
+    ? null
+    : context.ctx.feedbackService.getBehaviorGuidelinesDetailed();
   if (feedbackGuidelines) {
     ragContext = ragContext
       ? `${ragContext}\n\n${feedbackGuidelines.text}`
@@ -271,6 +294,7 @@ export async function prepareChatRequest(
   // no block, and the turn proceeds as it did before.
   if (
     context.ctx.memoryBrief &&
+    !readByOthers &&
     context.request &&
     isFirstTurn(context.input)
   ) {
@@ -299,10 +323,11 @@ export async function prepareChatRequest(
   // every block above. Returns `ragContext` unchanged when the user skipped
   // the questions — see `injectUserProfileContext` for why no default User Profile
   // is ever substituted, and why this reaches Station's engine only.
-  ragContext = injectUserProfileContext(
-    context.ctx.appConfig?.userProfile,
-    ragContext,
-  );
+  if (!readByOthers)
+    ragContext = injectUserProfileContext(
+      context.ctx.appConfig?.userProfile,
+      ragContext,
+    );
 
   return {
     options,

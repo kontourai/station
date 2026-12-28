@@ -245,6 +245,45 @@ describe('useSendMessage: durable before the request', () => {
     },
   );
 
+  it.each([
+    [
+      'chat-part-somebody-elses',
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.',
+    ],
+    ['another-code', 'Try again in a moment.'],
+  ])(
+    'a send refused with %s says at the message what is true',
+    async (code, words) => {
+      const elses = code === 'chat-part-somebody-elses';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(400, elses ? words : 'Something', { code }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result
+          .current(chat, 'codex', undefined, 'Keep these words')
+          ?.catch(() => undefined);
+      });
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      expect(message?.content).toBe('Keep these words');
+      expect(message?.deliveryNotice).toMatchObject({
+        state: 'not-sent',
+        description: words,
+      });
+      // The same request is refused again, so nothing offers it again; a
+      // refusal that may pass keeps its Retry.
+      expect(message?.action?.label).toBe(elses ? undefined : 'Retry');
+      expect(message?.deliveryNotice?.diagnostic).toBe(
+        elses ? '' : 'another-code: Something',
+      );
+      expect(state.status).toBe(elses ? 'idle' : 'error');
+    },
+  );
+
   it.each(['host', 'peer'] as const)(
     'keeps a %s turn settled when completion precedes the admission response',
     async (route) => {

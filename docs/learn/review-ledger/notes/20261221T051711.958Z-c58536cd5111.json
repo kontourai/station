@@ -1,0 +1,9 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the sdk.md edit (plugin source statuses need the install scope on an operator's paired device); this page's references remain accurate.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Rechecked against the sdk.md edit (plugin source statuses need the install scope on an operator's paired device); this page's references remain accurate.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

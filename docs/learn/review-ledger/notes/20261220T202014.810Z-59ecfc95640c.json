@@ -1,0 +1,15 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"README.md","note":"Rechecked against the cli.md edit: it only states that approval without --bind-person makes the device the operator's; this page's references to the CLI reference remain accurate.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Rechecked against the cli.md edit: it only states that approval without --bind-person makes the device the operator's; this page's references to the CLI reference remain accurate.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Rechecked against the cli.md edit: it only states that approval without --bind-person makes the device the operator's; this page's references to the CLI reference remain accurate.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked against the cli.md edit: it only states that approval without --bind-person makes the device the operator's; this page's references to the CLI reference remain accurate.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Rechecked against the cli.md edit: it only states that approval without --bind-person makes the device the operator's; this page's references to the CLI reference remain accurate.","inputs":["docs/reference/cli.md"]}
+  ]
+}

@@ -35,7 +35,9 @@ authority.
 
 ## Enroll
 
-1. In the paired browser, open `<consent origin>/operator/passkeys/enroll` and
+1. In the paired browser, sign out of any Station account first; setup is
+   refused while one is signed in. Open
+   `<consent origin>/operator/passkeys/enroll` and
    choose **Start**. The page shows a six-digit code, for example `482 913`.
 2. On the Station host, confirm the code you see in the browser:
 
@@ -74,19 +76,40 @@ authority.
 
 ## Sign in from a paired browser
 
-1. Open **Devices with access**. A browser without inventory access offers **Sign in
+1. On the computer Station runs on, open the Station’s name at the top,
+   then **Manage Station**, then **Devices with access**.
+   A browser without inventory access offers **Sign in
    as operator** when an HTTPS consent origin is available. If the Device
    credential is no longer live, the panel asks you to **Reconnect it** first;
    operator sign-in requires a paired Device.
-2. Open that link, or go directly to `<consent origin>/operator/sign-in`.
+2. Sign out of any Station account in that browser. While an account is
+   signed in, Station won't offer the operator passkey prompt. Open the
+   link or go directly to `<consent origin>/operator/sign-in`.
    Choose **Sign in with passkey** and complete user verification (biometric
    or PIN). A passkey prompt on the app origin is never part of this flow.
-3. Return to Devices with access. Its next refresh loads the inventory and shows
+3. Return to **Manage Station › Devices with access**. Its next refresh loads the inventory and shows
    the session's absolute expiry. Choose **Change access**, **Remove** or
    **Remove record** to request a fresh passkey confirmation. The panel has no
    operator-credential paste field.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
    session. Closing the browser window alone does not sign out.
+
+In **Manage Station › Devices with access**, open **Tailscale sign-ins**
+to review or change an answer from **Needs you**, even if there’s no device
+card left for that sign-in. If Station hasn’t read this computer’s sign-in
+yet, make sure Tailscale is running and signed in on that computer. Choose
+**Check again**. Station waits at least ten seconds between checks.
+
+Choose **It’s me** only for your own sign-in.
+Everything under it acts as you and can run commands on this computer.
+A browser signed in with a passkey asks you to confirm each answer on the
+Station’s confirmation page.
+
+If you choose **Somebody else’s** for this computer’s sign-in, phones using
+it wait until you change the answer here on the computer. Changing an answer
+leaves earlier actions in place. Check your automations and devices, including
+any devices Station lists as approved or given more access through this
+sign-in. The list may be incomplete. **Remove** revokes one device at a time.
 
 If you remove **This device** in the browser connected directly to Station,
 confirmation closes the workspace and opens **Connect to your Station**.
@@ -118,7 +141,9 @@ session to make allowed requests.
 The server enforces **15 minutes without operator activity** and
 **12 hours from sign-in**. Initial load, explicit refresh and user navigation
 extend idle time. Automatic inventory polling validates expiry without extending
-it. Expiry requires a new passkey assertion.
+it. Expiry requires a new passkey assertion. Signing in to or out of a
+Station account on the device ends the operator session and any pending
+passkey review.
 A different paired-device cookie cannot use the session. Revoking the bound
 device or the signing passkey, resetting the environment, or rotating the
 operator credential makes the session unusable, including after a restart.
@@ -184,10 +209,10 @@ For a change made through the operator passkey session, follow these steps.
 
 ## Turn on Project sharing from a paired browser
 
-Turning on sharing for a Project needs Station operator authority. Without an
-operator session, only the host (the Desktop or the operator credential) can do
-it. A signed-in operator session can do it from a paired browser admitted to
-the Project-sharing enable route, with one passkey confirmation per Project
+Turning on sharing for a Project needs Station operator authority. The host
+and your own paired devices with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)
+can do it directly. For another paired browser allowed to request sharing,
+use an operator session with one passkey confirmation per Project
 ([#4306](https://github.com/kontourai/station/issues/4306)).
 
 1. The browser must be paired with permission to operate (`orchestration:operate`)
@@ -198,10 +223,8 @@ the Project-sharing enable route, with one passkey confirmation per Project
    **Enable sharing**.
 3. Choose **Enable sharing**. A separate consent-origin review opens.
    It names the Project and the **Owner**: the identity this browser acts as.
-   Behind Tailscale Serve with WhoIs that is your tailnet identity, so your
-   other tailnet devices manage the Project too. A browser with no person
-   identity owns the Project as itself. Revoking it later leaves the Project
-   without a reachable owner, so transfer ownership to another member first.
+   Check the name before confirming. If you paired the browser as your own
+   device, you own the Project. Revoking that browser leaves you as owner.
 4. Choose **Confirm with passkey**. The section shows the Project's members
    once the confirmation is committed. **Cancel**, an expired review, a
    revoked passkey or Device, or an ended session applies nothing.
@@ -217,14 +240,26 @@ gains operator authority from that role.
 Group changes and operator-managed personal-token API actions also require per-action
 step-up. The group review names Devices whose stored grants would gain full
 access. If that list changes before confirmation, open a fresh review. The passkey session cannot read `GET /api/pairing/people`, so **People** on the
-Station page (open it from **Settings → Pairing**) and its token controls are unavailable to that session today. The Desktop
-can list People through its independent home-possession grant, but that grant
-cannot change groups or manage other people's tokens; signing in does not elevate
-those independently admitted requests. Only the operator credential (host CLI)
-or an operator passkey session with step-up can change groups and manage other
-people's tokens. A current Desktop grant receives `403 operator_credential_required`
-for those writes and keeps its connection. Use the host CLI for these controls
-today. A person's **Your access tokens** uses separate device-bound
+Station page (open it from **Settings → Pairing**) and its token controls are unavailable to that session today.
+
+To answer a question about a Tailscale sign-in, the owner can use **Needs you**
+in the Station app, in the browser opened by `station open` on Station’s
+computer, or on their own phone with full access.
+
+To keep or revoke a token waiting for the owner, open **People** in the Station
+app on the computer Station runs on. The app needs its original access.
+The browser opened by `station open` and a paired phone cannot read that list.
+If the app is unavailable, use your own paired phone or tablet with no account
+signed in. In **Settings → Pairing → Your access tokens**, make a new token
+and update your script. The old token stays waiting.
+
+Changing a person’s group requires the host CLI’s operator credential or an
+operator passkey session with step-up. The `station group` commands manage
+session groups. To mint tokens for others or revoke their active tokens,
+use the People API with the operator credential or an operator passkey session
+with step-up. The app's own grant receives `403 operator_credential_required` for
+those writes and keeps its connection. Signing in does not elevate that grant.
+A person's **Your access tokens** uses separate device-bound
 self-service routes and does not request operator step-up. A newly minted token's secret appears **once**, in the consent-origin
 commit response and review page. The transaction's later status reads contain
 only token metadata. Copy the secret then; a lost response requires revoking

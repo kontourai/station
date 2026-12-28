@@ -9658,7 +9658,7 @@ function pairingManagerScreens(): Screen[] {
               ).toBeVisible();
               await requests
                 .getByRole('radio', {
-                  name: /Use Sample account’s Project access/,
+                  name: /Sample account’s device/,
                 })
                 .check();
               await expect(

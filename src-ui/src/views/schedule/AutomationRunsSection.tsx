@@ -199,6 +199,7 @@ export function AutomationRunsSection({
   runTarget,
   linkArrival,
   destinations,
+  history,
   waitingChats = NO_CHATS,
 }: {
   job: SchedulerJob;
@@ -208,6 +209,8 @@ export function AutomationRunsSection({
   /** The page's `useLinkArrival` for `runTarget`. */
   linkArrival: number;
   destinations: ReturnType<typeof useRunDestinations>;
+  /** What else happened to it, below its runs. */
+  history?: React.ReactNode;
   /** Chats that ask this person something. */
   waitingChats?: ReadonlySet<string>;
 }) {
@@ -345,6 +348,7 @@ export function AutomationRunsSection({
         />
       )}
       {body}
+      {history}
       <RunOutputDialog output={output} subtitle={jobLabel(job)} />
     </PageSection>
   );

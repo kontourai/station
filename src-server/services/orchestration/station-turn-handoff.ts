@@ -15,7 +15,10 @@ import {
 } from '@kontourai/station-contracts/client-origin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { TurnDispatchOrigin } from '@kontourai/station-contracts/runtime-events';
-import type { StartOwnerAttribution } from './session-owner-attribution.js';
+import {
+  type StartOwnerAttribution,
+  UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+} from './session-owner-attribution.js';
 import type {
   ThreadInboxPayload,
   ThreadInboxSubmission,
@@ -31,11 +34,25 @@ export const STATION_FRAMED_TURN_CLIENT_ORIGIN: ClientOrigin = Object.freeze({
   reported: UNKNOWN_CLIENT_REPORTED_ORIGIN,
 });
 
+/**
+ * The origin of a message that quotes somebody Station does not know: it is as
+ * good as sent by them, and an unknown sender never gets the chat's full access.
+ * Its entry is queued with `UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION` as well: a
+ * session it has to start then acts for nobody, as with Station's own origin.
+ */
+export const OUTSIDE_TEXT_CLIENT_ORIGIN: ClientOrigin = Object.freeze({
+  version: CLIENT_ORIGIN_VERSION,
+  actor: Object.freeze({ kind: 'unknown' as const }),
+  reported: UNKNOWN_CLIENT_REPORTED_ORIGIN,
+});
+
 /** The recorded sender a framed turn replays: never a stronger one. */
 export interface StationFramedTurnActor {
   readonly userId: string;
   readonly attribution?: StartOwnerAttribution;
   readonly principal?: PrincipalRef;
+  /** RD-1: see `ThreadInboxActor.standing`. */
+  readonly standing?: 'narrowed';
 }
 
 export type StationFramedTurnSubmit = (input: {
@@ -64,6 +81,8 @@ export function submitStationFramedTurn(
      * (pull request feedback). Provenance only: the actor stays internal.
      */
     readonly sender?: ClientOriginSender;
+    /** See {@link OUTSIDE_TEXT_CLIENT_ORIGIN}. */
+    readonly outsideText?: true;
   },
 ): ThreadInboxSubmission {
   return submit({
@@ -73,14 +92,22 @@ export function submitStationFramedTurn(
       message: input.message,
       actor: {
         userId: input.actor.userId,
-        ...(input.actor.attribution
-          ? { ownerAttribution: input.actor.attribution }
-          : {}),
+        ...(input.outsideText
+          ? { ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION }
+          : input.actor.attribution
+            ? { ownerAttribution: input.actor.attribution }
+            : {}),
         ...(input.actor.principal ? { principal: input.actor.principal } : {}),
+        ...(input.actor.standing === 'narrowed'
+          ? { standing: 'narrowed' as const }
+          : {}),
       },
-      clientOrigin: input.sender
-        ? { ...STATION_FRAMED_TURN_CLIENT_ORIGIN, sender: input.sender }
-        : STATION_FRAMED_TURN_CLIENT_ORIGIN,
+      clientOrigin: {
+        ...(input.outsideText
+          ? OUTSIDE_TEXT_CLIENT_ORIGIN
+          : STATION_FRAMED_TURN_CLIENT_ORIGIN),
+        ...(input.sender ? { sender: input.sender } : {}),
+      },
       ...(input.dispatchOrigin ? { dispatchOrigin: input.dispatchOrigin } : {}),
     },
   });

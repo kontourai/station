@@ -1,0 +1,9 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Authority model v2 source review of linked-conversation-history.ts: an eligible device has no person binding, so the route expects the operator principal and reads the linked account history on both routes. Searched this page for claims about device principals, operator rules for non-account callers, WhoIs precedence, pairing approval, Project settings writes and conversation ownership; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/routes/system/linked-conversation-history.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Authority model v2 source review of linked-conversation-history.ts: an eligible device has no person binding, so the route expects the operator principal and reads the linked account history on both routes. Searched this page for claims about device principals, operator rules for non-account callers, WhoIs precedence, pairing approval, Project settings writes and conversation ownership; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/routes/system/linked-conversation-history.ts"]}
+  ]
+}

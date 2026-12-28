@@ -18,6 +18,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
@@ -194,7 +195,11 @@ export function ConversationContextResetDialog({
         'fieldErrors' in cause.details;
       // A transport can replay the POST after losing its first response. A
       // later conflict only reports the replay, so keep its original key.
-      let canRetire = !stored && (validationRefused || notSent);
+      let canRetire =
+        !stored &&
+        (validationRefused ||
+          notSent ||
+          (refused && !!somebodyElsesPart(cause)));
       if (stored && statusValue === 'failed' && (refused || notSent)) {
         // A different tab may have started the reserved successor since the
         // failed status was shown. Check again before retiring its local key.

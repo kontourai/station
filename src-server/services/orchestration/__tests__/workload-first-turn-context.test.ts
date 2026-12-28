@@ -27,6 +27,7 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -134,6 +135,8 @@ async function waitFor(check: () => boolean) {
 }
 
 const makeTempDir = trackTempDirs();
+/** The person at their own Station: a coding engine starts for its owner. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 describe('Station first-turn workload context', () => {
   let tmp: string;
@@ -169,10 +172,18 @@ describe('Station first-turn workload context', () => {
     threadId: string,
     cwd?: string,
   ) {
-    await orchestration.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'codex', ...(cwd ? { cwd } : {}) },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'codex',
+          ...(cwd ? { cwd } : {}),
+          metadata: { ...OWNER },
+        },
+      },
+      OWNER,
+    );
   }
 
   async function send(
@@ -182,10 +193,13 @@ describe('Station first-turn workload context', () => {
     input: string,
   ) {
     const calls = adapter.sendTurn.mock.calls.length;
-    await orchestration.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input },
-    });
+    await orchestration.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId, input },
+      },
+      OWNER,
+    );
     await waitFor(() =>
       eventStore
         .listEvents(threadId)
@@ -310,7 +324,10 @@ describe('Station first-turn workload context', () => {
         threadId: successor,
         sessionId: successor,
         initialState: 'created',
-        metadata: resumed ? { nativeSessionResumed: true } : {},
+        // An engine reports the start's metadata back, its owner included.
+        metadata: resumed
+          ? { ...OWNER, nativeSessionResumed: true }
+          : { ...OWNER },
       });
       await waitFor(() =>
         eventStore

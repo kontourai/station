@@ -393,6 +393,10 @@ const exclusions = {
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
     ],
+  'packages/contracts/src/orchestration.ts:SOMEBODY_ELSES_PART_CODE': [
+    'chat-part-somebody-elses',
+    'Request refusal: the owner writes nothing in a chat with a part that is somebody else’s; refused before any provider runs.',
+  ],
   'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
     [
       'automation_run_too_old',

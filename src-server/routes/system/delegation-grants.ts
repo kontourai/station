@@ -14,6 +14,11 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  type GrantMakerPorts,
+  grantMakerView,
+  recordGrantMaker,
+} from './grant-makers.js';
 
 class DelegationGrantWriteRefused extends Error {}
 
@@ -29,6 +34,8 @@ export function createDelegationGrantRoutes(
   isRequestPrincipalCurrent: (request: Request) => boolean,
   childrenOf?: (grantId: string) => string[],
   postureOf?: (sessionId: string) => unknown,
+  makers?: GrantMakerPorts,
+  ownerLoginUnconfirmed?: (request: Request) => boolean,
 ) {
   const app = new Hono();
 
@@ -74,6 +81,7 @@ export function createDelegationGrantRoutes(
       ignoredEntries: store.ignoredEntries(),
       data: grants.map((grant) => ({
         ...grant,
+        ...grantMakerView(makers, grant.id),
         highRiskGitWrites: Object.values(grant.extraGitWritePaths)
           .flat()
           .some(isHighRiskDelegationGitPath),
@@ -117,9 +125,12 @@ export function createDelegationGrantRoutes(
         400,
       );
     }
-    const data = await store.create(settings.data, () =>
-      assertCurrent(c.req.raw),
-    );
+    const data = await store.create(settings.data, () => {
+      assertCurrent(c.req.raw);
+      if (ownerLoginUnconfirmed?.(c.req.raw))
+        throw new DelegationGrantWriteRefused();
+    });
+    recordGrantMaker(makers, c.req.raw, data.id);
     return c.json({ success: true, data }, 201);
   });
 

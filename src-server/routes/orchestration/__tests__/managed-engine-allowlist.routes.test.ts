@@ -16,6 +16,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderSendTurnInput } from '../../../providers/adapter-shape.js';
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
@@ -28,6 +29,8 @@ import {
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const USER = 'managed-engine-route-user';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(USER);
 const makeTempDir = trackTempDirs();
 const services: OrchestrationService[] = [];
 const stores: EventStore[] = [];
@@ -132,7 +135,13 @@ describe('#4520: the engine allow list in the orchestration service', () => {
     await service.dispatch(
       {
         type: 'startSession',
-        input: { provider: 'claude', threadId, cwd: directory },
+        input: {
+          provider: 'claude',
+          threadId,
+          cwd: directory,
+          // The `/chat` start records whose chat it is.
+          metadata: { userId: USER },
+        },
       },
       { userId: USER },
     );
@@ -164,7 +173,13 @@ describe('#4520: the engine allow list in the orchestration service', () => {
     await service.dispatch(
       {
         type: 'startSession',
-        input: { provider: 'claude', threadId: 'allowed', cwd: directory },
+        input: {
+          provider: 'claude',
+          threadId: 'allowed',
+          cwd: directory,
+          // The `/chat` start records whose chat it is.
+          metadata: { userId: USER },
+        },
       },
       { userId: USER },
     );

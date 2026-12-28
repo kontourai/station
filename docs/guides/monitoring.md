@@ -764,7 +764,10 @@ confirmation and requires reviewing the new generation.
 
 POST `/<recipientId>/read` on the same API takes a UTC `from`/`to` window,
 optional `pageSize` (1–100), and cursor plus snapshot for later pages. It refuses
-until source confirmation exists. The reader first checks an unauthenticated
+until source confirmation exists. Before each connection Station resolves the
+source name and connects only to the public address it checked. If any answer
+is private, loopback or link-local, Station sends nothing and returns
+`403 recipient_source_private_address`. The reader first checks an unauthenticated
 Station handshake over the approved HTTPS origin; an identity mismatch sends no
 credential. Only then does Core send the private narrow credential and delivery
 proof to that source's export leaf. Redirects and HTTP fallback are refused.
@@ -1969,7 +1972,8 @@ contract a producer implements:
    [API reference](../reference/api.md#telemetry-ingest) gives the remedy).
 5. **Rotation.** Create a new token, point the producer at it, then revoke the
    old one with `station telemetry producers revoke <name>`. Revocation and
-   expiry take effect on the next request.
+   expiry take effect on the next request. A token made from a paired device
+   also ends when that device is removed or given another owner.
 
 Session, conversation, trace, tool-call and event ids, the agent slug and the
 engine a producer reports are stored as `producer:<token name>:<value>`, so a
@@ -1986,7 +1990,11 @@ nothing and is refused on every other route.
 ### Consuming Events
 
 **Live stream:** `GET /monitoring/events` without a time bound streams current
-events. It does not provide the canonical orchestration stream's durable replay
+events. Station rechecks the caller's identity and access before each row and
+ends the stream if either changes. Only the operator in person may select
+another person's rows with `userId` or `x-user-id`. An agent reads its Session
+owner's rows. Members see no Station-wide Agent roster or metrics.
+The stream does not provide the canonical orchestration stream's durable replay
 contract. The Monitoring view subscribes through its own context and filters
 its projection.
 

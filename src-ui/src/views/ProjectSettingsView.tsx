@@ -213,13 +213,15 @@ type Save = {
 export function ProjectSettingsView({ slug }: { slug: string }) {
   const authority = useHostRequestAuthorityScope();
   const query = useScopedProjectQuery(slug, { refetchOnMount: 'always' });
-  if (!query.data) {
+  const conflict = isAccountIdentityConflict(query.error);
+  if (!query.data || conflict) {
     return (
       <div className="project-settings__body">
         {query.isError ? (
-          authority && isAccountIdentityConflict(query.error) ? (
+          authority && conflict ? (
             <AccountIdentityConflict
               apiBase={authority.apiBase}
+              cause={query.error}
               onRecovered={() => void query.refetch()}
             />
           ) : (

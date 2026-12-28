@@ -297,7 +297,12 @@ describe('foreground patch comment delivery', () => {
         ownerUserId: owner,
       });
       expect(
-        service.canUserMutateSession(body.conversationId, owner, undefined),
+        service.canUserMutateSession(
+          body.conversationId,
+          owner,
+          undefined,
+          false,
+        ),
       ).toBe(true);
       const refusedSessionId = `${body.conversationId}:refused`;
       const reserve = (
@@ -328,7 +333,12 @@ describe('foreground patch comment delivery', () => {
       if (outcome === 'refused lineage member') {
         reserve(body.conversationId, refusedSessionId, 'other-owner');
         expect(
-          service.canUserMutateSession(refusedSessionId, owner, undefined),
+          service.canUserMutateSession(
+            refusedSessionId,
+            owner,
+            undefined,
+            false,
+          ),
         ).toBe(false);
       }
       if (outcome === 'accepting Session outside lineage') {

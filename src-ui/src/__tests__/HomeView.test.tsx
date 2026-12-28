@@ -114,6 +114,7 @@ vi.mock('../app-shell/AfterFirstView', () => ({
   AfterFirstView: ({ children }: { children: ReactNode }) => children,
 }));
 
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
@@ -169,6 +170,7 @@ const BUILD_BOX = {
 
 const fixtures = vi.hoisted(() => ({
   setupError: null as unknown,
+  observePicker: vi.fn(),
   refreshSetup: vi.fn(async () => undefined),
   projects: [{ id: 'p1', slug: 'station', name: 'Station' }],
   projectsByAuthority: {} as Record<
@@ -319,13 +321,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   // its rows name a model the way the New Chat cards do. Empty here — these
   // tests supply labels through their own fixtures, and an empty catalog is
   // the honest "this Station knows no models" case rather than a stub name.
-  useModelPickerCatalogQuery: () => ({
-    data: {
-      agentConnections: [],
-      modelConnections: [],
-      excluded: { agents: 0, models: 0 },
-    },
-  }),
+  useModelPickerCatalogQuery: (options?: { enabled?: boolean }) => {
+    fixtures.observePicker(options);
+    return {
+      data: {
+        agentConnections: [],
+        modelConnections: [],
+        excluded: { agents: 0, models: 0 },
+      },
+    };
+  },
   useConversationInventoryQuery: () => ({
     data: fixtures.conversationInventory,
     isError: false,
@@ -747,6 +752,47 @@ describe('HomeView', () => {
     fixtures.setupError = null;
     fixtures.refreshSetup.mockClear();
   });
+
+  test.each([true, false])(
+    'Home omits member turns and owner setup (shared Project: %s)',
+    async (shared) => {
+      if (!shared) {
+        fixtures.projects = [];
+        fixtures.agents = [];
+      }
+      fixtures.observePicker.mockClear();
+      fixtures.setupError = new StationHttpError(403, 'station_owner_only');
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'member',
+              observation: phoneObservation(
+                'human:tailscale-serve:ben@example.test',
+              ),
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </QueryClientProvider>,
+      );
+      await settleRecentWork();
+      expect(fixtures.observePicker).toHaveBeenCalled();
+      for (const [options] of fixtures.observePicker.mock.calls)
+        expect(options?.enabled).toBe(false);
+      expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'New Project' })).toBeNull();
+      expect(screen.queryByText('Try again in a moment.')).toBeNull();
+      expect(
+        screen.getByText(
+          shared
+            ? 'You can use the Projects you’ve been added to.'
+            : 'You haven’t been added to a Project yet. Ask the Station’s owner to add you.',
+        ),
+      ).toBeTruthy();
+    },
+  );
 
   test('a failed setup read says what happened in plain words and retries', async () => {
     // What Chromium's Response.json() rejects with when a proxy answers with

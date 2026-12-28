@@ -711,6 +711,40 @@ describe('#2344: the toast reports what happened to its answer', () => {
     ]);
   });
 
+  test("in a chat with a part of somebody else's, a refused Allow says why and comes back with Deny alone", async () => {
+    vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
+      Object.assign(
+        new Error(
+          'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        ),
+        { code: 'chat-part-somebody-elses' },
+      ),
+    );
+    vi.mocked(inspectAttentionRequest).mockResolvedValue({
+      state: 'open',
+    } as never);
+    handleRequestOpenedEvent(
+      'http://localhost:1',
+      requestOpened({ toolName: 'Bash', toolInput: { command: 'ls' } }),
+    );
+
+    await click('Allow once');
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        'Bash was not approved. Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+        'thread-1',
+        9000,
+        undefined,
+        undefined,
+        'error',
+      ),
+    );
+    expect(
+      showToolApproval.mock.calls.at(-1)?.[0].actions.map((a) => a.label),
+    ).toEqual(['Deny']);
+  });
+
   test('a failure after the request settled elsewhere offers no dead prompt', async () => {
     vi.mocked(resolveOrchestrationRequest).mockRejectedValue(
       new Error('Station is not reachable.'),

@@ -85,9 +85,21 @@ would start another run.
 
 Each automation has a page at `/automations/<name>`. Its name carries the
 status (**Active**, **Waiting for you**, **Needs a decision**, **Held**,
-**Paused**, **Running**, **Done** or **Missed**), and
+**Won't run**, **Paused**, **Running**, **Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
+
+**Won't run** means Station can't confirm that you set up this automation
+as the Station owner. It keeps the automation and shows why. If it asks
+about a Tailscale sign-in, answer in **Manage Station → Devices with access**.
+Claim the sign-in only if it's yours.
+
+To make just this automation yours, read **What it does**. When available,
+choose **Take over** and confirm on the Station computer or a device of
+yours with full access. Wait for any run in progress to finish first. The agent
+will act as you at the next scheduled time. A paused automation stays
+paused. If it used somebody else's chat, it gets its own chat. If Station
+can't tell which agent to use, create the automation again.
 
 **Held** means an enabled Project schedule cannot start because its Project is
 unavailable, paused or archived, or because the Project schedules preview is
@@ -226,22 +238,23 @@ from Project settings →
 (`propose_job` with the Project's id). Each run starts a new **Task** in that
 Project for the Agent you pick, on that Agent's engine. The Task's first
 message is the schedule's instructions, so the Session starts with the Task
-brief like any Task. The Task belongs to whoever created the schedule and
+brief like any Task. The Task belongs to the schedule's current owner and
 acts for them, with their role in the Project. After a successful run, choose
 **Open task**, then **Plan** → **Task memory** to read the run summary.
 To read the answer, open the run’s chat under the Project in the sidebar.
 Only people with access to that chat can read it. A scheduled run does
 not automatically link the chat in **Work chats**.
 
-Creating a schedule, including approving an agent's proposal, requires permission
-to start work in the Project. People who can view the Project can see its
-schedules and their recorded runs. Older run records without a recorded
+On a personal Station, only the Station owner can set up or start a schedule.
+A Project role alone gives no access to Automations. The schedule's owner
+needs permission to start work in the Project when creating or approving a
+schedule, editing it, enabling it or starting a run. Losing that permission
+still lets the owner or Station operator disable or delete the schedule.
+
+Where members have access to the scheduler, viewing the Project lets them
+see its schedules and recorded runs. Older run records without a recorded
 destination still require owner access. The Station operator can see Project
 schedules and their current-format run history through the operator sign-in.
-Editing, enabling or manually running a schedule requires its creator to
-still have permission to start work in the Project, including when the Station
-operator acts on their behalf. The creator or the Station operator can still
-disable or delete the schedule after the creator loses that permission.
 
 While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
@@ -274,7 +287,10 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, where the work goes, which agent it wakes, and with what limits.
-A rule can start a Task or post to the chat that proposed it. For a signed
+A rule can start a Task or post to the chat that proposed it. On a personal
+Station the chat must belong to the Station owner. Station checks again at
+each run. If the chat is gone, belongs to someone else or its owner can't be
+verified, the rule writes nothing and its row in Settings says why. For a signed
 webhook source, ask the Station operator to [connect GitHub](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md)
 after confirmation. Keep signing secrets out of chat.
 On a rule card, check **Watches** for the repository and the event that
@@ -366,22 +382,16 @@ overnight"): the agent proposes an automation for you to approve.
 - An agent can create, change, run or delete an automation only in its own
   chat. A dedicated chat is your choice. To change or run an automation that
   runs in a chat, you must be able to send to that chat.
-- An automation acts as the person who created it; editing it does not change
-  that. Its Station tools act for that person too. A Project schedule's run is
-  a Task that belongs to the person who created the schedule and acts for
-  them, with their role in the Project: if they can no longer start work in
-  that Project, the run doesn't start. A Project schedule with no recorded
-  owner doesn't start a Task at all.
-- Only an automation's owner, or an agent acting for them, can change, run,
-  turn on or off, or delete it. You, signed in as the Station's operator on
-  this computer or with the operator credential, can also manage any
-  automation that doesn't run in a chat; when you run it, it still runs as its
-  owner. Project schedule history follows the rules above. You can't
-  point someone else's automation at a chat; only its owner can.
-- On a personal Station, older automations created before Station recorded an
-  owner became yours once, when you updated. An automation without an owner
-  shows that it needs one, and its runs have no Station tools until someone
-  re-creates it.
+- On a personal Station, only the Station owner's automations run. Station
+  can record an older automation with no creator as yours when you're alone
+  on the Station. Otherwise check **Won't run** on the automation's page.
+- An automation acts as its recorded owner. Editing it leaves that owner in
+  place. Its Station tools act for the same person. A Project schedule starts
+  a Task only while that person can start work in the Project.
+- Only the automation's owner or an agent acting for them can normally
+  manage it. On the host, the Station operator can also manage automations
+  that don't run in a chat. You can pause or delete an automation marked
+  **Won't run**. Take it over before you edit, resume or run it.
 - While Automations is open, a brief message shows when a run starts.
   Station ignores the old `notifyStart` setting.
 - GitHub rules can match a completed workflow run. Poll sources can also

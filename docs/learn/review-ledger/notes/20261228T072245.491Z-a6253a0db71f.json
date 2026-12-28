@@ -1,0 +1,61 @@
+{
+  "revision": "c561c549a7bd553c7a6c15e3095964a4c378cf3a",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Compared the glossary entries for the Project brief and memory with the map. Editing the brief and receiving private note titles have different rules, but the map still routes memory and sources to Knowledge and learning.","inputs":["CONTEXT-MAP.md","docs/glossary.md"]},
+
+    {"path":"README.md","note":"Checked the CLI pairing choices and deployment membership rules against the phone and sharing steps. Pairing is for continuing your own work. The Contributor example uses the Shared Task agents preview, separate from owner requests in Project Rooms.","inputs":["README.md","docs/guides/deployment-authentication.md","docs/reference/cli.md"]},
+
+    {"path":"docs/README.md","note":"Checked the Walkthroughs guide entry against the direct HTTP and Station Control checks. The index points to authorized reads, imports and Task clips without promising access through a Project role.","inputs":["docs/README.md","docs/guides/walkthroughs.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Compared the Knowledge guide's limits on private chat context with the dated storage decision. Which turns receive matches or memory does not change the authority of store records or the need to rebuild the derived index.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared the palette's member commands and the monitoring guide's stream and source checks with the audit. Registered shortcut rules, Space normalization and the cited telemetry export observations still describe the same evidence.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Work and projects index entries against the deletion and Task creation checks. The same module still owns Project deletion and acceptance from a writable source chat, and the links still point to those owners.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"Compared the inbound tracker wake rules with the decision on outbound comments and pull request links. Reduced access for a wake containing check text does not change the distinction between reviewed updates and status sync.","inputs":["docs/decisions/agent-authored-tracker-updates.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Compared the owner requirement for the Browser pane with browser-agent-authority.ts. Bound tools still check the recorded Session owner, Project standing, exact profile and chat. An admin profile alone gives no pane access.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/decisions/task-owned-pull-requests.md","note":"Compared the watch triggers, fix budget and merge refusals with the feedback origin rules. A batch with outside text runs with less access and still uses the same watch and delivery loop.","inputs":["docs/decisions/task-owned-pull-requests.md","docs/decisions/pull-request-agent-feedback.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Checked the same-origin socket and single-use ticket decision against the device and heartbeat checks. Loss of access invalidates tickets and ends sockets on the same listener. An unconfirmed device does not count as the operator's own.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Compared the historical pool design and its successor links with the ACP guide. Installer permissions and the owner checks on personal Station turns leave the current per-thread adapter lifecycle unchanged.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the Browser guide's owner-only pane against the capability description. The Agent setting still depends on the verified caller, Project, profile, live session and device permissions. It grants no member access.","inputs":["docs/design/agent-interaction-capabilities.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Compared the three triage modes and authenticated diagnostics collection with the CLI changes. The identity choices apply to device offers and approvals, and the user filter applies to event reads. Neither changes triage inputs.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the spill design's transcript seed reads against the orchestration map. Permission to change a chat for continuation and the target checks for automation writes are separate from resolving content for an authorized seed.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Compared the plugin guide's install, request and host-folder restrictions with the SDK inventory. Plugin admission, reviewed bytes and consent remain with the host. The listed SDK capabilities do not grant installation rights.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked separate installation consent and the Lite and Detailed identifiers against the telemetry reference. Limits on who can change sharing tiers leave those modes and their consent boundaries distinct.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Compared the config and deep-link references with SettingsView and the member fixture. Overview filters sections by caller when the preview is off and opens cards when enabled. Member preferences do not grant Station configuration rights.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","docs/reference/settings-deep-links.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the shared answer and decision links against the Task room API and Coordinator settings. Readers need current access to the shared Task. The personal coordinator and the separate Shared Task review path retain distinct audiences.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Compared Discover and the personal app tiles with the Board guide. The shell describes navigation and keeps installation with the operator. It does not promise members can send an Ask to add request.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the lead wake against the tracker follow-up decision. A failing check counts as outside text and limits the whole wake even when a member comment arrives in the same batch.","inputs":["docs/design/tracker-backed-tasks.md","docs/decisions/task-tracker-followups.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Compared the Browser and Device pane restrictions with the replay design. Its existing action path uses bound Agent tools, Project standing, profile grants and control leases. The recording and sharing choices describe future work.","inputs":["docs/design/verified-action-replay.md","docs/guides/browser-workspace.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Checked the guide against the personal Station route list, Walkthrough handlers and Project authorizer. Direct HTTP needs the Station owner. Station Control checks the recorded caller and limits callers without bound operator standing to their recorded Project and admin or owner role.","inputs":["docs/design/walkthroughs.md","docs/guides/walkthroughs.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the preview instructions and prompt prefix description with Settings. The placement of available memory in the current turn does not promise memory in shared replies, and enabling a preview grants no tool access.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the Kiro CLI and Grok Build sign-out check through maySignOutHere. isOperatorActingInPerson calls isOperatorInPersonNotAgent and the local operator or operator credential check still applies.","inputs":["docs/guides/connections.md","src-server/routes/connections/acp-sign-in.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the integration checklist with deployment membership, workspace registration and contract refusals. Sign-in remains separate from membership, a copied checkout still needs explicit owner registration on a personal Station, and callers must verify denied operations.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/guides/workspace-packages.md","docs/reference/contracts.md"]},
+
+    {"path":"examples/freefall/README.md","note":"Checked the screenshot alternative against the Visual assistance guide. The Station owner enables that preview independently of the local Freefall bridge and its desktop consent.","inputs":["examples/freefall/README.md","docs/guides/visual-assistance.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Compared the chat refusal, turn metadata and held scheduler job fields with the contracts instructions. These are domain shapes. Enforcement stays in the application and the pure helper rules still apply.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference additions for identity, Project access, voice tickets, automation and approvals against the package instructions. Public calls and refusal handling belong in the reference. The instructions still route export changes and consumer checks correctly.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -12,6 +12,12 @@ import { roomShortTime } from '../room/groupRows';
 import { ErrorState, readFailureRetryable } from '../state';
 import './PersonMentionsSection.css';
 
+export const MENTIONS_EMPTY = {
+  label: 'No mentions yet',
+  description:
+    'When someone mentions you in one of your Projects, it shows here.',
+};
+
 /** What a person mention record is stored under (#4799). */
 const ROOM_MENTION_CATEGORY = 'room-mention';
 

@@ -1,0 +1,7 @@
+{
+  "revision": "e119d4cc52e6ca4eef54e363a0e35fa2a8b23bf7",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Compared with the regenerated src-server/tools/station-docs-content.ts: it was rebuilt by npm run docs:mcp:generate from the corrected shipped pages (151 topics, digest 016543eb12), and a second run changed nothing. This page describes how the bundle is compiled, served and checked (generate, check, the digest naming shipped content), and none of that changed; its statements still hold.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

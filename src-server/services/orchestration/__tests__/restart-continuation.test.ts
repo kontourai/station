@@ -28,6 +28,7 @@ import {
   inboxPlacementStartPort,
   readSessionDispatchFacts,
 } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { memoryContinuationForInbox } from '../memory-exhaustion-continuation.js';
@@ -50,7 +51,11 @@ import { ThreadInboxDelivery } from '../thread-inbox.js';
  * finishes, so every turn is in flight at the restart.
  */
 const makeTempDir = trackTempDirs();
-const OWNER = 'owner-1';
+/**
+ * Each chat's recorded owner is the Station's owner, as for a chat they
+ * started: after a restart Station continues the chat for that owner.
+ */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 /**
  * Sessions the engine keeps across Station restarts (a resumable engine):

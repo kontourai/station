@@ -21,6 +21,7 @@ import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { ENGINE_TURN_FAILED_CODE } from '@kontourai/station-contracts/provider';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { AgentConfigNotFoundError } from '../../../domain/config-loader-agents.js';
 import { createConformanceEngine } from '../../../providers/__tests__/adapter-conformance-fixtures.js';
@@ -41,6 +42,8 @@ import type { StagedPreToolPolicyEvaluator } from '../../agents/pre-tool-policy.
 import { PreToolPolicyGenerations } from '../../agents/pre-tool-policy-generation.js';
 import { StationRuntime } from '../station-runtime.js';
 
+// The person starting and using these chats is the Station's owner.
+testUsesOwnerIds('owner');
 const makeTempDir = trackTempDirs();
 const worlds: Array<{ service: OrchestrationService; store: EventStore }> = [];
 afterEach(async () => {

@@ -1,9 +1,15 @@
 import { createHash, webcrypto } from 'node:crypto';
+
 /**
  * @vitest-environment jsdom
  */
 
-import { QueryClient, useQuery } from '@tanstack/react-query';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -14,6 +20,10 @@ import {
 } from '@testing-library/react';
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  phoneObservation,
+  waitingDeviceReply,
+} from '../../../tests/helpers/waiting-device';
 import App from '../App';
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { resolveLayoutChatPlacement } from '../app-shell/project-layout-kind';
@@ -23,6 +33,8 @@ import {
   useOpenUpdatesRequest,
   useUpdateNotices,
 } from '../components/updates/updatesEvents';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { AuthorityQueryProvider } from '../contexts/AuthorityQueryContext';
 import { bannerStore } from '../contexts/banner-store';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
@@ -200,7 +212,13 @@ const {
   unsubscribePushNotifications: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>().then(
+    ({ OrchestrationSessionsContext, PERSISTED_QUERY_GC_TIME_MS }) => ({
+      OrchestrationSessionsContext,
+      PERSISTED_QUERY_GC_TIME_MS,
+    }),
+  )),
   authenticatedFetch,
   useSystemStatusForApiBaseQuery: () => ({
     data: undefined,
@@ -283,6 +301,8 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     await importOriginal<typeof import('@kontourai/station-connect')>()
   ).connectionFailureCopy,
   useConnections: () => ({
+    apiBase: homeConnection.apiBase,
+    credentialAuthorityGeneration: () => 0,
     activeConnection: homeConnection,
   }),
   useConnectionStatus: () => ({
@@ -550,14 +570,19 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [],
   useAgentsLoaded: () => true,
 }));
-vi.mock('../contexts/ApiBaseContext', () => ({
-  useApiBase: () => ({ apiBase: homeConnection.apiBase }),
-  useHostRequestAuthorityScope: () => ({
-    apiBase: homeConnection.apiBase,
+vi.mock('../contexts/ApiBaseContext', () => {
+  const scope = {
+    get apiBase() {
+      return homeConnection.apiBase;
+    },
     authorityKey: 'app-home-route:test-authority',
     isCurrent: () => true,
-  }),
-}));
+  };
+  return {
+    useApiBase: () => ({ apiBase: homeConnection.apiBase }),
+    useHostRequestAuthorityScope: () => scope,
+  };
+});
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultModel: 'codex-mini' }),
   useConfigActions: () => ({ updateConfig: vi.fn() }),
@@ -689,6 +714,87 @@ describe('App home route resolution', () => {
     authenticatedFetch.mockReset();
     exercisePushLifecycle = false;
     unsubscribePushNotifications.mockClear();
+  });
+
+  test('a waiting phone sees confirmation help instead of the failed workspace or first steps', async () => {
+    const { status, body } = waitingDeviceReply;
+    hooks.projects = {
+      isLoading: false,
+      isError: true,
+      error: new StationHttpError(status, body.error, body),
+    };
+    const phone = (principalId?: string) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'phone',
+          observation: phoneObservation(principalId),
+        }}
+      >
+        <App />
+      </AuthorityPersistenceContext.Provider>
+    );
+    vi.stubGlobal('innerWidth', 390);
+    try {
+      const view = render(phone());
+      expect(screen.queryByText("Couldn't load your workspace")).toBeNull();
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText(
+          'If this is your Station, confirm it on its computer in Manage Station › Devices with access. If you’re a guest, ask the owner to connect it.',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+      expect(
+        screen.queryByText(/New Project|Create your first|Choose an engine/i),
+      ).toBeNull();
+      hooks.projects = {
+        data: [{ slug: 'notes' }],
+        isLoading: false,
+        isError: false,
+      };
+      view.rerender(phone());
+      expect(screen.getByText(/isn’t set up as yours yet/)).toBeTruthy();
+      view.rerender(phone('human:local:operator'));
+      expect(screen.queryByText(/isn’t set up as yours yet/)).toBeNull();
+      expect(screen.getByTestId('home-continuation').textContent).toContain(
+        'notes',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('Home stays closed with confirmation help when the waiting probe fails to load', async () => {
+    hooks.projects = { data: [{ slug: 'notes' }], isLoading: false };
+    const failLoad = vi.fn(async () => {
+      throw new Error('Waiting probe unavailable');
+    });
+    vi.doMock('../contexts/waitingDeviceProbe', failLoad);
+    const client = new QueryClient();
+    try {
+      render(
+        <QueryClientProvider client={client}>
+          <AuthorityQueryProvider
+            localUiApiBase="http://local.test"
+            fetchObservation={async () => phoneObservation()}
+          >
+            <App />
+          </AuthorityQueryProvider>
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(failLoad).toHaveBeenCalled());
+      await act(async () => vi.dynamicImportSettled());
+      expect(
+        await screen.findByText('This device isn’t set up as yours yet.'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('home-continuation')).toBeNull();
+    } finally {
+      vi.doUnmock('../contexts/waitingDeviceProbe');
+      client.clear();
+    }
   });
 
   test('starts the app-wide event subscription after its startup boundary loads', async () => {

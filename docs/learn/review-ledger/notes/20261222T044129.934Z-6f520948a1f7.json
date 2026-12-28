@@ -1,0 +1,7 @@
+{
+  "revision": "de4d1b400fff44b1924dc5672430f70d8b96dd97",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the threat model edits (local accounts all count; residual risks of the device owner review); this page's references remain accurate.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

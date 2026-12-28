@@ -209,7 +209,7 @@ function AccessPanel({
       else void query.refetch();
     } else setEnableError(STEP_UP_OUTCOMES[reviewOutcome]);
   }, [reviewOutcome, query.refetch, onSharingEnabled]);
-  const [identityConflict, setIdentityConflict] = useState(false);
+  const [identityConflict, setIdentityConflict] = useState<unknown>();
 
   async function enable() {
     setEnableError(undefined);
@@ -236,7 +236,7 @@ function AccessPanel({
       setReview(result.transaction);
     } catch (cause) {
       reviewWindow?.close();
-      if (isAccountIdentityConflict(cause)) setIdentityConflict(true);
+      if (isAccountIdentityConflict(cause)) setIdentityConflict(cause);
       else
         setEnableError(
           projectAccessErrorMessage(cause, ENABLE_SHARING_FORBIDDEN),
@@ -248,7 +248,7 @@ function AccessPanel({
     try {
       return await change(command);
     } catch (cause) {
-      if (isAccountIdentityConflict(cause)) setIdentityConflict(true);
+      if (isAccountIdentityConflict(cause)) setIdentityConflict(cause);
       throw cause;
     }
   }
@@ -260,8 +260,9 @@ function AccessPanel({
     return (
       <AccountIdentityConflict
         apiBase={authority.apiBase}
+        cause={identityConflict ?? query.error}
         onRecovered={() => {
-          setIdentityConflict(false);
+          setIdentityConflict(undefined);
           void query.refetch();
         }}
       />

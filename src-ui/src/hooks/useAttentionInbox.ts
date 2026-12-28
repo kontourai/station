@@ -23,15 +23,19 @@ import {
   subscribeStreamConnectionState,
 } from './orchestration/streamConnectionState';
 import { useScopedAttention } from './useScopedAttention';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 const emptySnapshot = () => emptyReceipts;
 
 export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
   const current = authority?.isCurrent() ? authority : undefined;
+  // RD-7: the Station's activity feed is the owner's; a member's Inbox is
+  // their own mentions.
+  const member = useIsStationMember();
   const notificationsQuery = useNotificationsQuery(
     { inbox: true },
-    { enabled: !!current },
+    { enabled: !!current && !member },
     authority,
   );
   // General events aren't replayed. If the first read started before the
@@ -96,6 +100,8 @@ export function useAttentionInbox() {
     notificationsComplete: !!stored && !notificationsQuery.error,
     loading: query.isLoading || notificationsQuery.isLoading,
     authority,
+    /** A Project member: the Station's queue and activity are not theirs. */
+    member,
     needsYouCount: needsYouAttentionTotal(attention),
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,

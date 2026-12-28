@@ -2,8 +2,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createElicitationCallback } from '../../../runtime/conversation/stream-orchestrator.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { isCardAlerted } from '../../notifications/delivery/card-alerted-categories.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
@@ -1372,8 +1374,15 @@ describe('approval inbox notifications', () => {
       },
     });
 
-    const { items } = await projection.list();
-    const approvals = items.filter((item) => item.kind === 'approval');
+    // The Station owner reads both; neither names a chat Station knows here.
+    const read = async (userId: string) =>
+      (
+        await projection.list(
+          sessionReadAuthorityFromRequest(userId, undefined, undefined),
+        )
+      ).items.filter((item) => item.kind === 'approval');
+    expect(await read('human:tailscale-serve:member@example.test')).toEqual([]);
+    const approvals = await read(LOCAL_OPERATOR_PRINCIPAL_ID);
     expect(approvals).toHaveLength(2);
     for (const item of approvals) {
       expect(item.openHref).toBeTruthy();

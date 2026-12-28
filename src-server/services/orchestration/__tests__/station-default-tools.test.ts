@@ -39,6 +39,9 @@ import {
   restrictedNetworkStationControlTools,
   stationControlToolPolicy,
 } from '../../../tools/station-control-policy.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_CODE } from '../coding-engine-for-others.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -48,7 +51,7 @@ import {
   UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
 } from '../session-owner-attribution.js';
 
-const OWNER = 'human:test:owner';
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const CORE = [...STATION_DEFAULT_ORCHESTRATION_TOOLS];
 const OPERATOR: ClientOrigin = {
   version: 1,
@@ -170,7 +173,7 @@ function world(options: { wired?: boolean; hosted?: boolean } = {}) {
   worlds.push({ service, store });
 
   /** A start through the internal seam, as the `/chat` route's is. */
-  const start = async (
+  const attempt = (
     threadId: string,
     how: {
       context?: Record<string, unknown>;
@@ -178,7 +181,8 @@ function world(options: { wired?: boolean; hosted?: boolean } = {}) {
       metadata?: Record<string, unknown>;
     } = {},
   ) => {
-    await service.startSessionInternal(
+    const context = { userId: OWNER, clientOrigin: OPERATOR, ...how.context };
+    return service.startSessionInternal(
       {
         type: 'start-session',
         input: {
@@ -188,11 +192,12 @@ function world(options: { wired?: boolean; hosted?: boolean } = {}) {
             agentSlug: 'claude',
             conversationId: threadId,
             environmentId: 'station',
+            userId: context.userId,
             ...how.metadata,
           },
         },
       },
-      { userId: OWNER, clientOrigin: OPERATOR, ...how.context } as never,
+      context,
       {
         personChatStart: true as const,
         conversationIdentity: {
@@ -202,6 +207,13 @@ function world(options: { wired?: boolean; hosted?: boolean } = {}) {
         ...how.internal,
       } as never,
     );
+  };
+  const start = async (
+    threadId: string,
+    how?: Parameters<typeof attempt>[1],
+  ) => {
+    const outcome = await attempt(threadId, how);
+    expect(outcome.status).toBe('accepted');
     // The adapter's own record of THIS start: a start that never reached
     // the engine must fail the test, not read as "no tools".
     const started = starts.filter((entry) => entry.threadId === threadId);
@@ -211,7 +223,7 @@ function world(options: { wired?: boolean; hosted?: boolean } = {}) {
       );
     return started[0];
   };
-  return { service, state, starts, start };
+  return { service, state, starts, start, attempt };
 }
 
 describe('the start decides who has the default tools', () => {
@@ -271,12 +283,27 @@ describe('the start decides who has the default tools', () => {
     expect(controlOf(unattributed)).toBeUndefined();
   });
 
-  test('an unowned session never gets them', async () => {
+  test('an unowned session is refused before the engine starts', async () => {
+    const { attempt, starts } = world();
+    const refused = await attempt('unowned', {
+      context: { userId: undefined },
+    });
+    expect(refused).toMatchObject({
+      status: 'rejected',
+      code: ENGINE_OWNER_ONLY_CODE,
+    });
+    expect(starts).toEqual([]);
+  });
+
+  test('a start without a caller gets no tools even with a recorded owner', async () => {
     const { start } = world();
-    const unowned = await start('unowned', { context: { userId: undefined } });
-    expect(unowned).toBeDefined();
-    expect(recordOf(unowned)).toBeUndefined();
-    expect(controlOf(unowned)).toBeUndefined();
+    const internal = await start('no-caller', {
+      context: { userId: undefined },
+      metadata: { userId: OWNER },
+    });
+    expect(internal).toBeDefined();
+    expect(recordOf(internal)).toBeUndefined();
+    expect(controlOf(internal)).toBeUndefined();
   });
 
   test('a start that is not the chat route never gets them', async () => {
@@ -555,6 +582,7 @@ describe('each start guard refuses on its own', () => {
           metadata: {
             agentSlug: 'claude',
             conversationId: 'resumed',
+            userId: OWNER,
             environmentId: 'station',
           },
         },
@@ -991,12 +1019,35 @@ describe('a later session of the same conversation', () => {
     expect(controlOf(next)).toBeUndefined();
   });
 
-  test("another person's successor has none", async () => {
+  test("another person's successor cannot start the engine", async () => {
+    const { start, attempt, starts } = world();
+    const first = await start('first');
+    asSuccessorOf(first);
+    const refused = await attempt('next', {
+      internal: successor,
+      context: { userId: 'human:test:someone-else' },
+    });
+    expect(refused).toMatchObject({
+      status: 'rejected',
+      code: ENGINE_OWNER_ONLY_CODE,
+    });
+    expect(starts).toEqual([first]);
+  });
+
+  test('the owner’s device can start but cannot inherit the operator’s tools', async ({
+    onTestFinished,
+  }) => {
+    const device = 'human:device:paired';
+    registerOperatorOwnerSource({
+      isOperatorOwned: (id) => id === device,
+      operatorOwnedIds: () => [OWNER, device],
+    });
+    onTestFinished(() => registerOperatorOwnerSource(undefined));
     const { start } = world();
     asSuccessorOf(await start('first'));
     const next = await start('next', {
       internal: successor,
-      context: { userId: 'human:test:someone-else' },
+      context: { userId: device },
     });
     expect(recordOf(next)).toBeUndefined();
     expect(controlOf(next)).toBeUndefined();

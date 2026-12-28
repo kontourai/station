@@ -677,6 +677,8 @@ describe.each([
         scope: undefined,
         orchestration: {
           canUserReadConversation: () => true,
+          ownerWritesInSomebodyElses: () => false,
+          canUserEndSession: (_threadId, userId) => userId === OWNER,
           canUserMutateSession: (_threadId, userId) => userId === OWNER,
           currentConversationSessionId: (conversationId) => conversationId,
           readUsageLimitRecovery: async () => undefined,

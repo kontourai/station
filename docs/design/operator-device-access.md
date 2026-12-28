@@ -13,10 +13,12 @@
 > [threat model](../security/remote-access-threat-model.md). The dated body below retains the original
 > design assumptions and line citations; it is not a complete current-state inventory.
 
-**Owner-device standing (D14, 2026-11-02)** now lets the owner's own paired
-devices that already have a host shell act as the owner on a personal
-Station; see section 9. The passkey design below still governs everything
-D14 does not grant.
+**Owner-device standing (D14, 2026-11-02)** lets the owner's own paired
+devices with both `orchestration:operate` and `terminal:operate` act as the
+owner on a personal Station (section 9). In a paired browser a signed-in
+Station account takes precedence. Signing in or out ends that browser's
+operator sessions. Sign out of the account before using a passkey to sign in
+as operator. Proof from the Station computer itself remains separate.
 
 The later pairing approval flow also permits an operator session to request a
 passkey review for an ordinary Device request. It does not enable the remote
@@ -30,7 +32,7 @@ The [current threat model](../security/remote-access-threat-model.md) and
 [CLI reference](../reference/cli.md#environment) own its behavior and limits.
 A same-machine launcher browser session can now create invitations and manage
 paired Devices through its private host-possession/`ui-bootstrap` provenance.
-This grants no operator identity. Its invitations, request approvals and scope
+This grants no operator credential. Its invitations, request approvals and scope
 introductions cannot transfer protected administration or consent scopes;
 `coding:exec` and `approval:full-access` remain explicit Device-use grants.
 Native consent custody stays separate.
@@ -424,6 +426,8 @@ Stations (refused in v1, D11), and confirming pairing requests remotely (D9).
 | `PUT /api/pairing/people/:principalId/group` (D12) | apply directly | 202 + transaction; no mutation | commit applies | refuse |
 | `POST /api/pairing/people/:principalId/tokens` (D13) | mint directly | 202 + transaction; no mint | commit mints; secret once in commit response | refuse |
 | `DELETE /api/pairing/people/:principalId/tokens/:tokenId` (D13) | revoke directly | 202 + transaction; no mutation | commit revokes | refuse |
+| `POST /api/pairing/people/:principalId/tokens/:tokenId/keep` | keep directly | 202 + transaction; no mutation | commit keeps | refuse, except the Station app's local grant |
+| `POST /api/pairing/waiting-tokens/keep` | keep directly | 202 + transaction; no mutation | commit keeps | refuse, except the Station app's local grant |
 | `DELETE /api/pairing/operator-passkeys/:id` (D8) | revoke directly | 202 + transaction; no mutation | different-passkey commit revokes | refuse |
 
 S4 preserves independently authorized `access:devices` administration and
@@ -1047,4 +1051,4 @@ records the exact grant and its residual.
 
 ## Browser and Device reveal view standing
 
-A current, unbound Device paired by the operator can receive a distinct operator-device standing for Browser viewing and Device agent-reveal reads within its granted scope. Callers must opt in explicitly. With the Browser artifacts preview enabled, Browser viewing includes element picking, which reads attributes and selected computed styles; the attribute excerpt is redacted. It also includes bounded, redacted network metadata without request or response headers or bodies. This view standing does not confer operator identity, Browser input or mutations, Device drive or administration, or Task Review capture authority. A Device that also holds owner-device standing (D14) is the operator for those checks. Person-bound Devices, personal tokens, delegations, agents, revoked Devices and stale or rebound credentials do not inherit this standing; the current device record is checked again before publication.
+A current, unbound Device paired by the operator can receive a distinct operator-device standing for Browser viewing and Device agent-reveal reads within its granted scope. Callers must opt in explicitly. With the Browser artifacts preview enabled, Browser viewing includes element picking, which reads attributes and selected computed styles; the attribute excerpt is redacted. It also includes bounded, redacted network metadata without request or response headers or bodies. The Device is already the operator's, narrowed by its scope; this view standing adds no operator-in-person authority, Browser input or mutations, Device drive or administration, or Task Review capture authority. A Device that also holds owner-device standing (D14) is the operator for those checks. Person-bound Devices, personal tokens, delegations, agents, revoked Devices and stale or rebound credentials do not inherit this standing; the current device record is checked again before publication.

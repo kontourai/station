@@ -67,7 +67,10 @@ import {
   type WindowsSecurityApi,
   windowsPathChainProblem,
 } from '@kontourai/station-shared/managed-policy';
-import { TAILSCALE_MACOS_APP_CLI } from '@kontourai/station-shared/tailscale';
+import {
+  TAILSCALE_MACOS_APP_CLI,
+  trustedTailscaleEnvironment,
+} from '@kontourai/station-shared/tailscale';
 import type {
   TailscaleCommand,
   TailscaleCommandResult,
@@ -170,37 +173,6 @@ function execBounded(
       },
     );
   });
-}
-
-/** Only what the CLI needs to find its user; no loader or `TS_*` variables. */
-export function trustedTailscaleEnvironment(
-  platform: NodeJS.Platform,
-  env: NodeJS.ProcessEnv = process.env,
-): NodeJS.ProcessEnv {
-  const keep =
-    platform === 'win32'
-      ? [
-          'SystemRoot',
-          'windir',
-          'USERPROFILE',
-          'LOCALAPPDATA',
-          'APPDATA',
-          'ProgramData',
-          'TEMP',
-          'TMP',
-        ]
-      : ['HOME', 'USER', 'LOGNAME', 'TMPDIR'];
-  const out: NodeJS.ProcessEnv = {};
-  for (const key of keep) if (env[key] !== undefined) out[key] = env[key];
-  out.PATH =
-    platform === 'win32'
-      ? `${env.SystemRoot ?? 'C:\\Windows'}\\System32`
-      : '/usr/bin:/bin:/usr/sbin:/sbin';
-  // The macOS app binary is the GUI unless told otherwise; with no shell
-  // around it (`SHLVL` unset, as for a GUI-launched sidecar) it tries to
-  // start the GUI and fails. This is Tailscale's switch for CLI mode.
-  if (platform === 'darwin') out.TAILSCALE_BE_CLI = '1';
-  return out;
 }
 
 /** What the trust check reads from the system; tests substitute fakes. */

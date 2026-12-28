@@ -135,12 +135,15 @@ export function RoomMentionPicker({
   state,
   loading = false,
   failed = false,
+  agents = true,
   onClearQuery,
 }: {
   id: string;
   state: ReturnType<typeof useRoomMention>;
   loading?: boolean;
   failed?: boolean;
+  /** False where only people can be mentioned. */
+  agents?: boolean;
   onClearQuery(): void;
 }) {
   if (!state.open || !state.mention) return null;
@@ -148,7 +151,7 @@ export function RoomMentionPicker({
   const refused = state.refused ? filtered[selected] : undefined;
   const none = !loading && !filtered.length;
   const nothing = mention.query
-    ? `No people or agents match “${mention.query}”`
+    ? `No ${agents ? 'people or agents' : 'people'} match “${mention.query}”`
     : 'Nothing available';
   return (
     <div className="room-mention-picker">
@@ -183,7 +186,7 @@ export function RoomMentionPicker({
         <div
           id={id}
           role="listbox"
-          aria-label="Mention a person or agent"
+          aria-label={agents ? 'Mention a person or agent' : 'Mention a person'}
           className="room-mention-picker__options"
         >
           {filtered.map((candidate, index) => (

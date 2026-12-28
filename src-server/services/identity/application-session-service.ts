@@ -33,6 +33,7 @@ import {
   type DeploymentAuthenticationService,
   deploymentAccountPrincipal,
   type ResolvedDeploymentAuthentication,
+  type SessionStanding,
 } from './deployment-authentication-service.js';
 
 const digest = (value: string) =>
@@ -202,13 +203,30 @@ export class ApplicationSessionRefusal extends Error {
   }
 }
 
+/** Said no, rather than could not be asked: a busy store is never a refusal. */
+function isRefused(error: unknown): boolean {
+  return (
+    error instanceof z.ZodError ||
+    (error instanceof ApplicationSessionRefusal &&
+      error.code !== 'unavailable' &&
+      error.code !== 'unsupported')
+  );
+}
+
+type GrantStanding = SessionStanding | 'cannot-say';
+
 /** Account proof augments an existing approved Device credential; it never grants Device scope. */
 export class ApplicationSessionService {
   private readonly admitted = new WeakMap<Request, string>();
   private readonly nativeAdmitted = new WeakMap<Request, string>();
+  /**
+   * The last sign-in of each request that held. Signing in again replaces it
+   * once that is decided, and until then it stands: each one asks the stores
+   * itself, so it never outlives what it was given for.
+   */
   private readonly currentGrants = new WeakMap<
     Request,
-    (request: Request) => boolean
+    (request: Request) => GrantStanding
   >();
   private closed = false;
   constructor(
@@ -561,7 +579,6 @@ export class ApplicationSessionService {
   async authenticateNative(
     request: Request,
   ): Promise<ResolvedDeploymentAuthentication> {
-    this.currentGrants.delete(request);
     try {
       const token = request.headers.get(APPLICATION_SESSION_NATIVE_HEADER);
       const signed = request.headers.get(
@@ -640,24 +657,24 @@ export class ApplicationSessionService {
         });
         this.nativeAdmitted.set(request, fingerprint);
       }
-      const providerCurrent = this.authentication.captureVerifiedSession(
+      const providerStanding = this.authentication.verifiedSessionStanding(
         account.session,
       );
       this.currentGrants.set(request, (observed) => {
-        if (this.requestFingerprint(observed) !== fingerprint) return false;
+        if (this.requestFingerprint(observed) !== fingerprint) return 'ended';
         const row = this.db
           .prepare(
             'SELECT record FROM application_session_native_sessions WHERE token_hash=? AND expires_at>?',
           )
           .get(hash, this.now());
         if (row?.record !== persistedRecord || current.expiresAt <= this.now())
-          return false;
+          return 'ended';
         this.nativeDevice(observed, current.target, current.deviceId, {
           issuer: current.issuer,
           subject: current.subject,
           principalId: current.principalId,
         });
-        return providerCurrent();
+        return providerStanding();
       });
       return {
         ...account,
@@ -669,12 +686,9 @@ export class ApplicationSessionService {
         },
       };
     } catch (error) {
-      return error instanceof z.ZodError ||
-        (error instanceof ApplicationSessionRefusal &&
-          error.code !== 'unavailable' &&
-          error.code !== 'unsupported')
-        ? { kind: 'invalid', reason: 'invalid-credential' }
-        : { kind: 'unavailable' };
+      if (!isRefused(error)) return { kind: 'unavailable' };
+      this.currentGrants.delete(request);
+      return { kind: 'invalid', reason: 'invalid-credential' };
     }
   }
 
@@ -1139,7 +1153,6 @@ export class ApplicationSessionService {
   async authenticate(
     request: Request,
   ): Promise<ResolvedDeploymentAuthentication> {
-    this.currentGrants.delete(request);
     try {
       const token = request.headers.get(APPLICATION_SESSION_HEADER);
       const signed = request.headers.get(APPLICATION_SESSION_PROOF_HEADER);
@@ -1188,13 +1201,13 @@ export class ApplicationSessionService {
       )
         throw new ApplicationSessionRefusal('invalid');
       this.markAdoptionActive(record);
-      const providerCurrent = this.authentication.captureVerifiedSession(
+      const providerStanding = this.authentication.verifiedSessionStanding(
         result.session,
       );
       this.currentGrants.set(request, (observed) => {
-        if (this.requestFingerprint(observed) !== fingerprint) return false;
+        if (this.requestFingerprint(observed) !== fingerprint) return 'ended';
         if (JSON.stringify(this.read(hash)) !== JSON.stringify(record))
-          return false;
+          return 'ended';
         this.device(observed, record.deviceId, record.principalId);
         this.assertAlias(observed, record.aliasId);
         this.assertAdoptionBinding(
@@ -1202,7 +1215,9 @@ export class ApplicationSessionService {
           record.aliasId,
           record.adoptionId,
         );
-        return this.origin(observed) === record.origin && providerCurrent();
+        return this.origin(observed) === record.origin
+          ? providerStanding()
+          : 'ended';
       });
       return {
         ...result,
@@ -1214,12 +1229,9 @@ export class ApplicationSessionService {
         },
       };
     } catch (error) {
-      return error instanceof z.ZodError ||
-        (error instanceof ApplicationSessionRefusal &&
-          error.code !== 'unavailable' &&
-          error.code !== 'unsupported')
-        ? { kind: 'invalid', reason: 'invalid-credential' }
-        : { kind: 'unavailable' };
+      if (!isRefused(error)) return { kind: 'unavailable' };
+      this.currentGrants.delete(request);
+      return { kind: 'invalid', reason: 'invalid-credential' };
     }
   }
   private requestFingerprint(request: Request): string {
@@ -1242,19 +1254,33 @@ export class ApplicationSessionService {
 
   /** Only an admitted proof can capture a synchronous, owner-backed grant witness. */
   captureCurrentSession(request: Request): () => boolean {
+    const standing = this.captureGrant(request);
+    return () => standing() === 'allowed';
+  }
+
+  /**
+   * The same witness for something already open, which must close when its
+   * session ended and must not when nobody could say. What only the provider
+   * can answer is left to whoever asks it.
+   */
+  captureSessionStanding(request: Request): () => SessionStanding {
+    const standing = this.captureGrant(request);
+    return () => {
+      const now = standing();
+      return now === 'cannot-say' ? 'allowed' : now;
+    };
+  }
+
+  private captureGrant(request: Request): () => GrantStanding {
     const grant = this.currentGrants.get(request);
     return () => {
-      if (
-        this.closed ||
-        request.signal.aborted ||
-        !grant ||
-        !this.currentGrants.has(request)
-      )
-        return false;
+      if (request.signal.aborted || !grant || !this.currentGrants.has(request))
+        return 'ended';
+      if (this.closed) return 'unknown';
       try {
         return grant(request);
-      } catch {
-        return false;
+      } catch (error) {
+        return isRefused(error) ? 'ended' : 'unknown';
       }
     };
   }

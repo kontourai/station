@@ -17,7 +17,10 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
-import { useClientBootstrapReadiness } from '../contexts/AuthorityPersistenceContext';
+import {
+  useAuthorityPersistence,
+  useClientBootstrapReadiness,
+} from '../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../contexts/NavigationContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -410,6 +413,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
+  const { reobserve } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -438,6 +442,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
+          reobserve?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -537,6 +542,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
+    reobserve,
     bootstrap.status,
   ]);
 }

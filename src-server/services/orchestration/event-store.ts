@@ -54,9 +54,11 @@ import {
   validatePersistedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
 import {
+  type ClientOriginActor,
   type ClientOriginSender,
   clientOriginSender,
   isClientOrigin,
+  storableClientOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import type {
   ConnectionRecoveryIntent,
@@ -82,6 +84,7 @@ import {
 import {
   ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_LIMIT_REACHED_CODE,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -480,6 +483,7 @@ import {
   WorkerProjectionReader,
 } from './session-listing-facts.js';
 import {
+  NARROWED_DEVICE_OWNER_ATTRIBUTION,
   SESSION_OWNER_ATTRIBUTION_METADATA_KEY,
   UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
 } from './session-owner-attribution.js';
@@ -3373,6 +3377,23 @@ export class EventStore extends SessionListingReader {
           if (!hasChildAttachments()) throw error;
         }
       }
+      // RD-1: the standing a child's steer was sent with ('narrowed' or
+      // 'full'); none on a row from before it was recorded.
+      const hasChildStanding = () =>
+        this.db
+          .prepare(
+            "SELECT 1 FROM pragma_table_info('orchestration_child_steer_instructions') WHERE name = 'standing'",
+          )
+          .get();
+      if (!hasChildStanding()) {
+        try {
+          this.db.exec(
+            'ALTER TABLE orchestration_child_steer_instructions ADD COLUMN standing TEXT',
+          );
+        } catch (error) {
+          if (!hasChildStanding()) throw error;
+        }
+      }
       // #3160: the request keys behind `send_to_session` / `interrupt_session`.
       this.db.exec(SESSION_CONTROL_REQUEST_KEY_SCHEMA);
       // #3158: delegated-result ownership and its one consumption record,
@@ -5062,8 +5083,12 @@ export class EventStore extends SessionListingReader {
    * allocate an unbounded JSON payload.
    */
   private prepareEventIngress(
-    event: CanonicalRuntimeEvent,
+    original: CanonicalRuntimeEvent,
   ): PreparedEventIngress {
+    // Stored in the origin shape every Station version reads; what the origin
+    // carried beyond it goes in the event's metadata, which older versions
+    // ignore. Going back a version must never make a stored event unreadable.
+    const event = storableEvent(original);
     // station#2210: every deterministic ingress rejection names its subject.
     // A canonical event's method and thread are the minimum a log reader
     // needs to find the producer; the reason itself stays verbatim.
@@ -9057,6 +9082,21 @@ export class EventStore extends SessionListingReader {
     return results.size > limit ? undefined : [...results];
   }
 
+  /** Whoever any chat here was started by, each once. For the one look at start. */
+  recordedSessionOwnerIds(): string[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT json_extract(payload, '$.metadata.userId') AS id
+           FROM orchestration_events INDEXED BY idx_events_thread_owner_recency
+          WHERE json_valid(payload)
+            AND json_extract(payload, '$.metadata.userId') IS NOT NULL
+            AND json_type(payload, '$.metadata.userId') = 'text'
+            AND method IN ('session.started', 'session.configured')`,
+      )
+      .all()
+      .map((row) => String((row as { id: unknown }).id));
+  }
+
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
   *iterateOwnedActiveWorkCandidates(
     ownerId: string,
@@ -12889,6 +12929,8 @@ export class EventStore extends SessionListingReader {
   findSessionOwnerAttribution(threadId: string): {
     ownerUserId?: string;
     unattributedAgent: boolean;
+    /** RD-1: started for its owner from a narrowed device's turn. */
+    narrowedDevice?: boolean;
   } {
     const row = this.retention.read(threadId, (db) =>
       db
@@ -12907,14 +12949,118 @@ export class EventStore extends SessionListingReader {
              WHERE thread_id = ?1
                AND json_valid(payload)
                AND json_extract(payload, '$.metadata.${SESSION_OWNER_ATTRIBUTION_METADATA_KEY}') = '${UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION}'
-               AND method IN ('session.started', 'session.configured')) AS unattributed`,
+               AND method IN ('session.started', 'session.configured')) AS unattributed,
+           EXISTS (SELECT 1
+              FROM orchestration_events
+             WHERE thread_id = ?1
+               AND json_valid(payload)
+               AND json_extract(payload, '$.metadata.${SESSION_OWNER_ATTRIBUTION_METADATA_KEY}') = '${NARROWED_DEVICE_OWNER_ATTRIBUTION}'
+               AND method IN ('session.started', 'session.configured')) AS narrowed`,
         )
         .get(threadId),
-    ) as { user_id?: unknown; unattributed?: number } | undefined;
+    ) as
+      | { user_id?: unknown; unattributed?: number; narrowed?: number }
+      | undefined;
     return {
       ...(typeof row?.user_id === 'string' ? { ownerUserId: row.user_id } : {}),
       unattributedAgent: row?.unattributed === 1,
+      ...(row?.narrowed === 1 ? { narrowedDevice: true } : {}),
     };
+  }
+
+  /**
+   * Owner decision RD-1: whether the work this session is running was sent
+   * from a paired device without owner standing, from its recorded turn
+   * starts. The latest start that decides it is the latest one stamped
+   * narrowed, or the latest a person sent as a new turn (operator or device,
+   * not a steer): a person's own turn sets the standing, a narrowed steer
+   * into it narrows it, and Station's own turns (a retry, a resumed or
+   * delegated result, a wake-up) keep the standing before them. No such
+   * start (records from before the stamp, or a session only Station drove)
+   * is not narrowed, as on main.
+   */
+  turnStandingNarrowed(threadId: string): boolean {
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT coalesce(
+                    json_extract(payload, '$.metadata.${CLIENT_ORIGIN_STANDING_METADATA_KEY}.standing'),
+                    json_extract(payload, '$.clientOrigin.actor.standing')
+                  ) AS standing, created_at
+             FROM orchestration_events
+            WHERE thread_id = ?1
+              AND method = 'turn.started'
+              AND json_valid(payload)
+              AND (
+                json_extract(payload, '$.metadata.${CLIENT_ORIGIN_STANDING_METADATA_KEY}.standing') = 'narrowed'
+                OR json_extract(payload, '$.clientOrigin.actor.standing') = 'narrowed'
+                OR (
+                  json_extract(payload, '$.clientOrigin.actor.kind') IN ('operator', 'device')
+                  AND json_extract(payload, '$.inputKind') IS NOT 'steer'
+                )
+              )
+            ORDER BY created_at DESC, sequence DESC
+            LIMIT 1`,
+        )
+        .get(threadId),
+    ) as { standing?: unknown; created_at?: unknown } | undefined;
+    if (row?.standing === 'narrowed') return true;
+    // A child's steer goes into the turn running then without a turn start
+    // of its own; one sent narrowed (or recorded before its standing was)
+    // after the start that decides narrows it too. It never widens.
+    const childSteer = this.db
+      .prepare(
+        `SELECT 1 FROM orchestration_child_steer_instructions
+          WHERE thread_id = ?1
+            AND delivery IS NOT 'refused'
+            AND (standing IS NULL OR standing = 'narrowed')
+            AND (?2 IS NULL OR created_at >= ?2)
+          LIMIT 1`,
+      )
+      .get(
+        threadId,
+        typeof row?.created_at === 'string' ? row.created_at : null,
+      );
+    return childSteer !== undefined;
+  }
+
+  /**
+   * Who sent the latest turn here that Station didn't send by itself, as its
+   * record says: the operator, a device, or a sender Station doesn't know. A
+   * turn of Station's own counts only when it ran without the chat's full
+   * access, so what follows it does too. A steer joins a turn and isn't one.
+   */
+  lastSentTurnActor(threadId: string): ClientOriginActor | undefined {
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT json_extract(payload, '$.clientOrigin.actor.kind') AS kind,
+                  json_extract(payload, '$.clientOrigin.actor.deviceId') AS device_id,
+                  json_extract(payload, '$.fullAccessRefused') AS refused
+             FROM orchestration_events
+            WHERE thread_id = ?1
+              AND method = 'turn.started'
+              AND json_valid(payload)
+              AND json_extract(payload, '$.inputKind') IS NOT 'steer'
+              AND (
+                json_extract(payload, '$.clientOrigin.actor.kind') IN ('operator', 'device', 'unknown')
+                OR json_extract(payload, '$.fullAccessRefused') IS NOT NULL
+              )
+            ORDER BY created_at DESC, sequence DESC
+            LIMIT 1`,
+        )
+        .get(threadId),
+    ) as { kind?: unknown; device_id?: unknown; refused?: unknown } | undefined;
+    if (!row) return undefined;
+    // A turn recorded as the operator's that ran without full access (an
+    // entry a device edited) is not the operator's for what follows it.
+    if (row.kind === 'operator')
+      return row.refused === null || row.refused === undefined
+        ? { kind: 'operator' }
+        : { kind: 'unknown' };
+    if (row.kind === 'device' && typeof row.device_id === 'string')
+      return { kind: 'device', deviceId: row.device_id };
+    return { kind: 'unknown' };
   }
 
   sessionAgentPresentation(
@@ -14256,6 +14402,7 @@ export class EventStore extends SessionListingReader {
     signal?: AbortSignal,
     cold?: readonly string[],
     activity: readonly string[] = [],
+    deadline?: number,
   ) {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
@@ -14309,6 +14456,14 @@ export class EventStore extends SessionListingReader {
         activity.some((id) => !listing.activity.has(id)) ||
         cold.some((id) => !listing.seeded.has(id)));
     if (stale.length || needsFacts) {
+      // The deadline limits starting another projection request. The service
+      // can still reread the inventory to check access after a late result.
+      if (deadline !== undefined && performance.now() >= deadline)
+        throw new Error(
+          previous
+            ? 'Session projections changed throughout the read'
+            : 'Session listing took too long',
+        );
       this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
       return {
         waitForProjection: this.sessionInventory
@@ -14416,24 +14571,27 @@ export class EventStore extends SessionListingReader {
    */
   readUsageSessionThreadIds(input: {
     ownerUserId: string;
+    /**
+     * RD-2: every id the reader's records may be stored under (the operator
+     * and their devices); absent, only `ownerUserId`.
+     */
+    ownerUserIds?: readonly string[];
     tenantId?: string;
   }): string[] {
+    const owners = [...new Set(input.ownerUserIds ?? [input.ownerUserId])];
+    if (owners.length === 0) return [];
     const rows = this.db
       .prepare(
         `SELECT state.thread_id
          FROM provider_session_state state
          INNER JOIN orchestration_conversation_history history
            ON history.thread_id = state.thread_id
-         WHERE history.owner_user_id = ?
+         WHERE history.owner_user_id IN (${owners.map(() => '?').join(', ')})
            AND ((? IS NULL AND history.tenant_id IS NULL) OR history.tenant_id = ?)
            AND state.ephemeral = 0
          ORDER BY state.created_at ASC`,
       )
-      .all(
-        input.ownerUserId,
-        input.tenantId ?? null,
-        input.tenantId ?? null,
-      ) as Array<{
+      .all(...owners, input.tenantId ?? null, input.tenantId ?? null) as Array<{
       thread_id: string;
     }>;
     return rows.map((row) => row.thread_id);
@@ -17642,7 +17800,9 @@ export class EventStore extends SessionListingReader {
         receipt.commandType,
         receipt.status,
         receipt.createdAt,
-        receipt.clientOrigin ? JSON.stringify(receipt.clientOrigin) : null,
+        receipt.clientOrigin
+          ? JSON.stringify(storableClientOrigin(receipt.clientOrigin).origin)
+          : null,
         receipt.status === 'rejected' ? (options.refusalPhase ?? null) : null,
       );
   }
@@ -17803,6 +17963,8 @@ export class EventStore extends SessionListingReader {
       createdAt: string;
       principal?: import('@kontourai/station-contracts/principal').PrincipalRef;
       clientOrigin?: import('@kontourai/station-contracts/client-origin').ClientOrigin;
+      /** RD-1: whether the steer narrows the turn it goes into. */
+      narrowed: boolean;
     },
   ): boolean {
     this.db.exec('SAVEPOINT child_steer_claim');
@@ -17822,8 +17984,8 @@ export class EventStore extends SessionListingReader {
       if (claimed)
         this.db
           .prepare(`INSERT INTO orchestration_child_steer_instructions
-        (thread_id, child_id, turn_id, client_input_id, input, created_at, principal_json, client_origin_json, attachments_json, delivery)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'indeterminate')`)
+        (thread_id, child_id, turn_id, client_input_id, input, created_at, principal_json, client_origin_json, attachments_json, standing, delivery)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'indeterminate')`)
           .run(
             input.threadId,
             input.childId,
@@ -17835,7 +17997,9 @@ export class EventStore extends SessionListingReader {
               ? JSON.stringify(attribution.principal)
               : null,
             attribution.clientOrigin
-              ? JSON.stringify(attribution.clientOrigin)
+              ? JSON.stringify(
+                  storableClientOrigin(attribution.clientOrigin).origin,
+                )
               : null,
             input.attachmentRefs?.length
               ? JSON.stringify(
@@ -17848,6 +18012,7 @@ export class EventStore extends SessionListingReader {
                   ),
                 )
               : null,
+            attribution.narrowed ? 'narrowed' : 'full',
           );
       this.db.exec('RELEASE SAVEPOINT child_steer_claim');
       return claimed;
@@ -20159,4 +20324,25 @@ function parseJsonOrUndefined(value: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The event as it is stored: its origin in the shape every Station version
+ * reads (`storableClientOrigin`), with what that took off kept in metadata
+ * under {@link CLIENT_ORIGIN_STANDING_METADATA_KEY}.
+ */
+function storableEvent(event: CanonicalRuntimeEvent): CanonicalRuntimeEvent {
+  const origin = (event as { clientOrigin?: unknown }).clientOrigin;
+  if (!isClientOrigin(origin)) return event;
+  const stored = storableClientOrigin(origin);
+  if (!stored.standing) return event;
+  const metadata = (event as { metadata?: Record<string, unknown> }).metadata;
+  return {
+    ...event,
+    clientOrigin: stored.origin,
+    metadata: {
+      ...(metadata ?? {}),
+      [CLIENT_ORIGIN_STANDING_METADATA_KEY]: stored.standing,
+    },
+  } as CanonicalRuntimeEvent;
 }

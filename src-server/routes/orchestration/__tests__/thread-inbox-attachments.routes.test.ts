@@ -12,6 +12,7 @@ import {
   createInboxHarness,
   eventually,
   OWNER,
+  READ_ONLY_READER,
 } from './helpers/thread-inbox-harness.js';
 
 const station = createInboxHarness();
@@ -171,6 +172,31 @@ describe('a busy follow-up holds its files (followUpAttachments)', () => {
     });
     expect(placedReplay.status, await placedReplay.clone().text()).toBe(200);
     expect(world.prompts()).toEqual(['read the file', 'and this one']);
+  });
+
+  // Reading a chat is not continuing it: someone who may read the chat but
+  // not change it has nothing stored for it, no file and no waiting message,
+  // and nothing is sent.
+  test('a reader who may not change the chat stores nothing: no file, no waiting message', async () => {
+    const world = station({ queuedFiles: true });
+    await world.busy();
+    const refused = await world.as(READ_ONLY_READER, () =>
+      world.send('reader-file', 'store this for me', {
+        whenBusy: 'queue',
+        attachments: [NOTE],
+      }),
+    );
+    expect(refused.status).not.toBe(202);
+    expect(refused.status).toBeGreaterThanOrEqual(400);
+    const blob = join(
+      world.root,
+      'attachments',
+      NOTE_BLOB.slice('sha256-'.length, 'sha256-'.length + 2),
+      NOTE_BLOB.slice('sha256-'.length),
+    );
+    expect(existsSync(blob)).toBe(false);
+    expect(world.inbox.list(CONVERSATION)).toEqual([]);
+    expect(world.prompts()).toEqual(['read the file']);
   });
 
   test('a file gone from the blob store refuses the entry; the message is never sent without it', async () => {

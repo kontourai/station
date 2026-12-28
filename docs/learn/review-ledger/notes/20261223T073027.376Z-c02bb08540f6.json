@@ -1,0 +1,7 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Edited: only sessions working from this computer or a standard device can ask for Computer access. Checked against computer-agent.ts and the caller's elevation eligibility.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

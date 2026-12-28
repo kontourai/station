@@ -7,8 +7,11 @@ const ceilings = new Map(
   Object.entries({
     // Replace the per-boot secret and all five exchanges with pinned enrollment.
     'src-server/security/local-grant-file.ts': 7,
-    'src-server/runtime/routes/runtime-routes.ts': 62,
-    'src-server/security/pairing-route-scopes.ts': 16,
+    // Raised from 62 and 16: the Station app's local-grant session answers
+    // pairing requests and the waiting-token card as the owner in person,
+    // and these routes name it to tell it apart from a paired device.
+    'src-server/runtime/routes/runtime-routes.ts': 71,
+    'src-server/security/pairing-route-scopes.ts': 17,
     'src-server/routes/system/auth.ts': 4,
     'packages/shared/src/windows-path-trust.ts': 1,
     'packages/contracts/src/environment-security.ts': 12,

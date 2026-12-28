@@ -17,7 +17,7 @@ import type {
 } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
   applyEngineStartWaitFrame,
   clearEngineStartWaits,
@@ -33,6 +33,8 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { registerOperatorOwnerSource } from '../../../services/identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { createRuntimeResourcePostureController } from '../../../services/infra/resource-posture.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -42,9 +44,29 @@ import { createOrchestrationRoutes } from '../orchestration.js';
 
 const temp = trackTempDirs();
 const cleanups: (() => void | Promise<void>)[] = [];
+// A coding engine starts for the Station's owner and for a connected Station
+// alone. So `owner` is one of the owner's ids, and the stranger who may start
+// one too is another Station.
+const STRANGER = 'station:somewhere-else';
+beforeEach(() =>
+  registerOperatorOwnerSource({
+    isOperatorOwned: (principalId) => principalId === 'owner',
+    operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, 'owner'],
+  }),
+);
 afterEach(async () => {
+  registerOperatorOwnerSource(undefined);
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
+
+/** Waits for the engine to be asked, or says why the start never got there. */
+const reached = (entered: Promise<void>, start: Promise<{ status: string }>) =>
+  Promise.race([
+    entered,
+    start.then((result) => {
+      throw new Error(`The start was over early: ${JSON.stringify(result)}`);
+    }),
+  ]);
 
 const WAIT = SERVER_EVENTS.ORCHESTRATION_ENGINE_START_WAIT_CHANGED;
 
@@ -128,7 +150,7 @@ test("a person's first-start wait reaches only its owner's streams, replays to a
     return { until, text: () => text };
   };
   const owner = await openStream('owner', '/events');
-  const stranger = await openStream('stranger', '/events');
+  const stranger = await openStream(STRANGER, '/events');
   const filtered = await openStream('owner', '/events?threadId=elsewhere');
   const bareAbort = new AbortController();
   cleanups.push(() => bareAbort.abort());
@@ -150,7 +172,7 @@ test("a person's first-start wait reaches only its owner's streams, replays to a
     { userId: 'owner' },
     { resourceAdmissionIntent: 'queued_background' },
   );
-  await entered.promise;
+  await reached(entered.promise, background);
   const fresh = service.startSessionInternal(
     { type: 'start-session', input: { threadId: 'fresh', provider: 'claude' } },
     { userId: 'owner' },
@@ -176,7 +198,7 @@ test("a person's first-start wait reaches only its owner's streams, replays to a
       pendingStart: true,
     },
   ]);
-  const strangerReopened = await openStream('stranger', '/events');
+  const strangerReopened = await openStream(STRANGER, '/events');
   // A thread-filtered stream sees only its own thread's wait.
   const elsewhere = service.startSessionInternal(
     {
@@ -202,7 +224,7 @@ test("a person's first-start wait reaches only its owner's streams, replays to a
       type: 'start-session',
       input: { threadId: 'theirs', provider: 'claude' },
     },
-    { userId: 'stranger' },
+    { userId: STRANGER },
     { resourceAdmissionIntent: 'interactive_user' },
   );
   for (const stream of [stranger, strangerReopened]) {
@@ -438,7 +460,7 @@ test.each([
       { userId: 'owner' },
       { resourceAdmissionIntent: 'queued_background' },
     );
-    await entered.promise;
+    await reached(entered.promise, background);
     const requestAbort = new AbortController();
     const fresh = app.request('/chat', {
       method: 'POST',

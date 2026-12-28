@@ -133,6 +133,54 @@ function setup() {
 async function data(response: Response) {
   return (await readJson(response)).data;
 }
+describe('what people read of the tool library', () => {
+  // Somebody other than the operator reads where a source comes from by its
+  // kind and the names shown, never an id, a version, a folder or an address
+  // on the owner's computer; and somebody with no role in any Project reads
+  // no sources at all.
+  test('people read no registry id, folder or address; somebody without a role reads no sources', async () => {
+    const h = setup();
+    h.source.origin = {
+      kind: 'manual',
+      registryId: 'team',
+      registryName: 'Team catalog',
+      itemId: 'reports-1',
+      version: '1.2.3',
+      location: '/Users/owner/tools/reports',
+    };
+    const catalog = async (query = '') =>
+      data(await h.request(`/catalog${query}`, undefined, 'GET')) as Promise<{
+        sources: Array<{ id: string; origin?: Record<string, unknown> }>;
+      }>;
+
+    h.setRole('operator');
+    expect((await catalog()).sources[0]?.origin).toMatchObject({
+      registryId: 'team',
+      location: '/Users/owner/tools/reports',
+    });
+
+    h.setRole('admin');
+    const member = await catalog('?project=design');
+    expect(member.sources[0]?.origin).toEqual({
+      kind: 'manual',
+      registryName: 'Team catalog',
+    });
+    expect(JSON.stringify(member)).not.toContain('/Users/owner');
+
+    // The request rows a member reads carry no registry id either.
+    const proposed = await h.propose();
+    expect(proposed.status, await proposed.clone().text()).toBeLessThan(300);
+    const rows = (await data(
+      await h.request('/requests?project=design', undefined, 'GET'),
+    )) as Array<Record<string, unknown>>;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).not.toHaveProperty('registryId');
+
+    // No role in any Project, no Project chosen: nothing.
+    expect((await catalog()).sources).toEqual([]);
+  });
+});
+
 describe('Project tool acquisition and authoring', () => {
   test('admin requests are durable, scoped and deduplicated; they never install code', async () => {
     const h = setup();

@@ -22,6 +22,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { ListRefreshPull } from '../../components/refresh/ListRefresh';
 import { SkeletonBlock } from '../../components/state';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import {
@@ -108,16 +109,20 @@ export function HomeSurface({
   ];
   const heatRows = buildHeatRows(visible, lanes.now);
   const openProject = projectOpener(model, onNavigate);
+  // Shared agents are catalogue entries only: the audience gate refuses
+  // member turns, including for an agent shared with their Project.
+  const member = useIsStationMember();
+  const firstSession = !member && model.firstSession;
   const hasWork = model.workItems.length > 0;
   const hasEstablishedWork = hasWork || model.projects.length > 0;
   const [welcomeStatus, setWelcomeStatus] = useState<
     'pending' | 'engaged' | 'opened'
   >('pending');
   const hasRunnableAgent =
-    model.firstSession &&
+    firstSession &&
     model.agents.some((agent) => agentRunnability(agent).runnable);
   const showWelcome =
-    model.firstSession && (welcomeStatus !== 'engaged' || !hasRunnableAgent);
+    firstSession && (welcomeStatus !== 'engaged' || !hasRunnableAgent);
   if (showWelcome && welcomeStatus !== 'opened') setWelcomeStatus('opened');
   const keepComposerInPlace = () => {
     if (welcomeStatus === 'pending' && !hasEstablishedWork) {
@@ -127,12 +132,12 @@ export function HomeSurface({
   // First run: what Station found on the computer stands where the action
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
-  const found = useFoundEngines(model.firstSession, hasRunnableAgent);
+  const found = useFoundEngines(firstSession, hasRunnableAgent);
   const awaitingFirstRun =
     !hasEstablishedWork &&
     (model.workLoading ||
       model.actionsLoading ||
-      (model.firstSession && found.checkingAvailability));
+      (firstSession && found.checkingAvailability));
   // Until Home knows whether this is a first run, it shows one placeholder
   // rather than the ordinary Home it may replace with the engine choice a
   // moment later. Only the first answer is waited for, and not for long: once
@@ -326,21 +331,27 @@ export function HomeSurface({
           }
         />
       )}
-      {/* A plain wrapper: the form is the one "Start work" landmark. A
-          section named the same nested a second landmark with one name. */}
-      <div
-        className={`home-view__start${showWelcome ? ' home-view__welcome' : ' home-view__start--compact'}`}
-        onFocusCapture={keepComposerInPlace}
-        onPointerDownCapture={keepComposerInPlace}
-      >
-        <HomeStartComposer
-          compact={!showWelcome}
-          firstSession={showWelcome}
-          chooseEngineFirst={choosingEngine}
-          allowSetupHandoff={!awaitingFirstRun}
-          lede={found.lede}
-        />
-      </div>
+      {member ? (
+        <p>
+          {model.firstSession
+            ? 'You haven’t been added to a Project yet. Ask the Station’s owner to add you.'
+            : 'You can use the Projects you’ve been added to.'}
+        </p>
+      ) : (
+        <div
+          className={`home-view__start${showWelcome ? ' home-view__welcome' : ' home-view__start--compact'}`}
+          onFocusCapture={keepComposerInPlace}
+          onPointerDownCapture={keepComposerInPlace}
+        >
+          <HomeStartComposer
+            compact={!showWelcome}
+            firstSession={showWelcome}
+            chooseEngineFirst={choosingEngine}
+            allowSetupHandoff={!awaitingFirstRun}
+            lede={found.lede}
+          />
+        </div>
+      )}
       {hasWork ? (
         <>
           {card}
@@ -364,7 +375,7 @@ export function HomeSurface({
   // The wrapper is always there, so the composer and an open sign-in are not
   // remounted when first run ends; it only stops offering the shared start.
   return (
-    <FirstRunStartProvider found={found} enabled={model.firstSession}>
+    <FirstRunStartProvider found={found} enabled={firstSession}>
       {homeShown ? (
         <div ref={pageRef}>
           <ListRefreshPull

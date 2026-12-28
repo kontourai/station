@@ -35,6 +35,7 @@ import type { SkillListing, SkillService } from '../agents/skill-service.js';
 import { reviewEvidenceId } from '../evidence/review-evidence-identity.js';
 import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import type { ProjectService } from '../projects/project-service.js';
 import {
   describeShortNameRemains,
@@ -221,7 +222,8 @@ export class SetupBundleService {
           ? (await scheduler.listBuiltinJobs())
               .filter(
                 (job) =>
-                  !job.createdBy || job.createdBy.userId === creator.userId,
+                  !job.createdBy ||
+                  sameOwner(job.createdBy.userId, creator.userId),
               )
               .map((job) => [job.name, job])
           : [],
@@ -808,7 +810,7 @@ export class SetupBundleService {
       const existingSettings = existing && scheduleSettings(existing);
       const reason =
         existing &&
-        (existing.createdBy?.userId !== creator.userId ||
+        (!sameOwner(existing.createdBy?.userId, creator.userId) ||
           (existing.target?.conversationId &&
             !sameDedicatedScheduleTarget(existing.target, target)) ||
           !existingSettings)

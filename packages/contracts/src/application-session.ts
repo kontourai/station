@@ -5,6 +5,12 @@ export const APPLICATION_SESSION_VERSION =
   'station.application-session/v1' as const;
 export const ACCOUNT_AUTHENTICATION_FAILURE_HEADER =
   'X-Station-Authentication-Failure' as const;
+/** Signing out of the account here makes the device usable as before. */
+export const ACCOUNT_SIGN_OUT_HELPS = { accountSignOutHelps: true } as const;
+/** The device belongs to another account than the one signed in on it. */
+export const CONNECTED_FOR_SOMEONE_ELSE = {
+  connectedForSomeoneElse: true,
+} as const;
 /** On a page's write: the person its Station last confirmed. A guard against mix-ups, never proof. */
 export const WRITTEN_FOR_HEADER = 'X-Station-Written-For' as const;
 /** 409: somebody else is here now, and nothing was done. */

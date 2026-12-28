@@ -449,11 +449,10 @@ export const feedbackDeleteSchema = z.object({
 });
 
 // Conversations
-export const conversationUpdateSchema = z
-  .object({
-    title: z.string().optional(),
-  })
-  .passthrough();
+/** Only the name can be changed; whatever else a body holds goes no further. */
+export const conversationUpdateSchema = z.object({
+  title: z.string().optional(),
+});
 
 // Skills
 /**

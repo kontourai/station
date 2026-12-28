@@ -15,6 +15,37 @@ const mockLogger = {
   debug: vi.fn(),
 };
 
+test('in a chat with a part that is somebody else’s nothing is approved, and declining still works', async () => {
+  const registry = new ApprovalRegistry(mockLogger);
+  registry.setHostedAuthorization({
+    isHosted: () => false,
+    resolveSessionTenant: () => undefined,
+    canReadSession: () => true,
+    mayAnswerFor: () => true,
+    approvesNothing: (chat) => chat === 'theirs-in-part',
+  });
+  const authority = sessionReadAuthorityFromRequest(
+    'human:local:operator',
+    undefined,
+    undefined,
+  );
+  const ask = (id: string, conversationId: string) =>
+    registry.registerForOutcome(id, {
+      timeoutMs: 60_000,
+      metadata: { source: 'runtime', title: 'Run a command', conversationId },
+    });
+  const theirs = ask('theirs', 'theirs-in-part');
+  expect(() => registry.resolveAuthorized('theirs', true, authority)).toThrow(
+    'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+  );
+  expect(registry.has('theirs')).toBe(true);
+  expect(registry.resolveAuthorized('theirs', false, authority)).toBe(true);
+  expect(await theirs).toBe('denied');
+  const own = ask('own', 'own');
+  expect(registry.resolveAuthorized('own', true, authority)).toBe(true);
+  expect(await own).toBe('approved');
+});
+
 describe('ApprovalRegistry', () => {
   let registry: ApprovalRegistry;
 
@@ -302,5 +333,159 @@ describe('ApprovalRegistry', () => {
     expect(registry.canReadEvent(timeout?.data, authority('bravo'))).toBe(
       false,
     );
+  });
+});
+
+// RD-7, personal: a frame about a chat's approval reaches whoever may read
+// that chat; a frame naming no chat Station knows is the owner's alone.
+describe('approval frames on a personal Station', () => {
+  const OPERATOR = 'human:local:operator';
+  const MEMBER = 'human:tailscale-serve:member@example.test';
+  const read = (userId: string) =>
+    sessionReadAuthorityFromRequest(userId, undefined, undefined);
+  const registry = () => {
+    const owners: Record<string, string> = {
+      'owner-chat': OPERATOR,
+      'member-chat': MEMBER,
+    };
+    const value = new ApprovalRegistry({
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    });
+    value.setHostedAuthorization({
+      isHosted: () => false,
+      resolveSessionTenant: () => undefined,
+      canReadSession: (sessionId, authority) =>
+        owners[sessionId] !== undefined &&
+        owners[sessionId] === authority.userId,
+      isKnownSession: (sessionId) => sessionId in owners,
+    });
+    return value;
+  };
+
+  test.each([
+    ['the owner’s chat', { conversationId: 'owner-chat' }, true, false],
+    ['a member’s chat', { conversationId: 'member-chat' }, false, true],
+    ['no chat', {}, true, false],
+    [
+      'a chat Station does not know',
+      { conversationId: 'agent-own-id' },
+      true,
+      false,
+    ],
+  ] as const)('%s', (_label, metadata, operatorSees, memberSees) => {
+    const frame = { approvalId: 'a-1', status: 'pending', ...metadata };
+    expect(registry().canReadEvent(frame, read(OPERATOR)), 'operator').toBe(
+      operatorSees,
+    );
+    expect(registry().canReadEvent(frame, read(MEMBER)), 'member').toBe(
+      memberSees,
+    );
+    expect(registry().canReadEvent(frame), 'no authority').toBe(false);
+  });
+
+  test('with no read rule installed, a frame about a chat reaches no one', () => {
+    const bare = new ApprovalRegistry({
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    });
+    expect(
+      bare.canReadEvent({ conversationId: 'owner-chat' }, read(OPERATOR)),
+    ).toBe(false);
+    expect(bare.canReadEvent({}, read(OPERATOR))).toBe(true);
+    expect(bare.canReadEvent({}, read(MEMBER))).toBe(false);
+  });
+});
+
+// Who answers an approval of a chat, on a personal Station: a caller who may
+// read the chat and is its owner or holds the Project's `approve`. An
+// approval that names no chat Station knows is the Station owner's alone.
+// Everybody else is answered as for an approval that does not exist.
+describe('answering an approval on a personal Station', () => {
+  const OPERATOR = 'human:local:operator';
+  const MEMBER = 'human:tailscale-serve:member@example.test';
+  const READER = 'human:tailscale-serve:reader@example.test';
+  const APPROVER = 'human:tailscale-serve:approver@example.test';
+  const read = (userId: string) =>
+    sessionReadAuthorityFromRequest(userId, undefined, undefined);
+  const owners: Record<string, string> = {
+    'owner-chat': OPERATOR,
+    'member-chat': MEMBER,
+  };
+  const readers: Record<string, string[]> = {
+    'owner-chat': [OPERATOR],
+    'member-chat': [MEMBER, READER, APPROVER],
+  };
+  const registry = () => {
+    const value = new ApprovalRegistry({
+      info: vi.fn(),
+      warn: vi.fn(),
+      debug: vi.fn(),
+      error: vi.fn(),
+    });
+    value.setHostedAuthorization({
+      isHosted: () => false,
+      resolveSessionTenant: () => undefined,
+      canReadSession: (sessionId, authority) =>
+        readers[sessionId]?.includes(authority.userId) === true,
+      isKnownSession: (sessionId) => sessionId in owners,
+      mayAnswerFor: (sessionId, authority) =>
+        owners[sessionId] === authority.userId ||
+        (sessionId === 'member-chat' && authority.userId === APPROVER),
+    });
+    return value;
+  };
+  const pending = (value: ApprovalRegistry, conversationId?: string) => {
+    void value.register('a-1', {
+      timeoutMs: 60_000,
+      metadata: {
+        source: 'runtime',
+        title: 'Run a command',
+        ...(conversationId ? { conversationId } : {}),
+      },
+    });
+  };
+
+  test.each([
+    ['the chat’s owner, a person', 'member-chat', MEMBER, true],
+    ['a reader of the chat without approve', 'member-chat', READER, false],
+    ['a Project approver who reads the chat', 'member-chat', APPROVER, true],
+    [
+      'the operator, who may not read a person’s chat',
+      'member-chat',
+      OPERATOR,
+      false,
+    ],
+    ['the operator on their own chat', 'owner-chat', OPERATOR, true],
+    ['the operator, for an approval naming no chat', undefined, OPERATOR, true],
+    ['a person, for an approval naming no chat', undefined, MEMBER, false],
+    [
+      'a person, for a chat Station does not know',
+      'agent-own-id',
+      MEMBER,
+      false,
+    ],
+  ] as const)('%s', (_label, chat, caller, answers) => {
+    const value = registry();
+    pending(value, chat);
+    expect(value.resolveAuthorized('a-1', true, read(caller))).toBe(answers);
+    // A refusal is the answer for an approval that does not exist, and it
+    // stays pending for whoever may answer it.
+    if (!answers) {
+      expect(value.resolveAuthorized('no-such', true, read(caller))).toBe(
+        false,
+      );
+      expect(value.has('a-1')).toBe(true);
+    }
+  });
+
+  test('no authority answers nothing once the rule is installed', () => {
+    const value = registry();
+    pending(value, 'owner-chat');
+    expect(value.resolveAuthorized('a-1', true)).toBe(false);
   });
 });

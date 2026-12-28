@@ -61,6 +61,31 @@ describe('FeedbackService', () => {
     expect(svc.getRatings()).toHaveLength(1);
   });
 
+  test('what the owner prefers is learned from the owner’s chats alone', async () => {
+    const read: string[] = [];
+    svc.setAnalyzeCallback(async (prompt) => {
+      read.push(prompt);
+      return modelReply(prompt);
+    });
+    svc.setOwnersChat((conversationId) => {
+      if (conversationId === 'cannot-tell') throw new Error('store is busy');
+      return conversationId === 'owners';
+    });
+    for (const conversationId of ['guests', 'owners', 'cannot-tell'])
+      svc.rateMessage({
+        ...ratingInput,
+        conversationId,
+        messagePreview: `from ${conversationId}`,
+      });
+    await svc.runAnalysisPipeline();
+    expect(read.join('\n')).toContain('from owners');
+    expect(read.join('\n')).not.toMatch(/from (?:guests|cannot-tell)/);
+    // Nobody's rating is lost, and none is said to be still waiting.
+    expect(svc.getRatings()).toHaveLength(3);
+    expect(svc.getStatus().pendingAnalysis).toBe(0);
+    expect(svc.getSummary()?.analyzedCount).toBe(1);
+  });
+
   test('rateMessage upserts on same message', () => {
     svc.rateMessage({
       agentSlug: 'a',

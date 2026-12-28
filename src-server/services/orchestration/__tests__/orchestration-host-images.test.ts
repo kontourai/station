@@ -13,6 +13,7 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import type {
@@ -145,6 +146,10 @@ async function waitUntil<T>(
 const makeTempDir = trackTempDirs();
 
 describe('chat-host-images through OrchestrationService', () => {
+  // Alice is the Station's owner, at her own Station: her chats start a
+  // coding engine. Bob is somebody else and only reads.
+  testUsesOwnerIds('alice');
+  const OWNER = { userId: 'alice' };
   let base: string;
   let workspace: string;
   let store: EventStore;
@@ -208,14 +213,20 @@ describe('chat-host-images through OrchestrationService', () => {
     markdown: string | (() => string),
     cwd: string = workspace,
   ): Promise<string> {
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'codex', cwd },
-    });
-    await service.dispatch({
-      type: 'sendTurn',
-      input: { threadId, input: 'show me' },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId, provider: 'codex', cwd, metadata: { ...OWNER } },
+      },
+      OWNER,
+    );
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId, input: 'show me' },
+      },
+      OWNER,
+    );
     const turnId = `turn-${adapter.turns.length}`;
     const at = () => new Date().toISOString();
     const eventContext = { provider: 'codex' as const, threadId, turnId };
@@ -426,10 +437,13 @@ describe('chat-host-images through OrchestrationService', () => {
     await waitUntil(() =>
       store.latestEventByMethod('thread-images-fresh', 'runtime.warning'),
     );
-    await service.dispatch({
-      type: 'sendTurn',
-      input: { threadId: 'thread-images-fresh', input: 'again' },
-    });
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId: 'thread-images-fresh', input: 'again' },
+      },
+      OWNER,
+    );
     expect(adapter.turns[1].ambientContext ?? '').toContain(instruction);
     // Once: the turn after that has started under the new engine session.
     adapter.events.push({
@@ -447,10 +461,13 @@ describe('chat-host-images through OrchestrationService', () => {
           .filter((event) => event.method === 'turn.started').length === 2 ||
         undefined,
     );
-    await service.dispatch({
-      type: 'sendTurn',
-      input: { threadId: 'thread-images-fresh', input: 'once more' },
-    });
+    await service.dispatch(
+      {
+        type: 'sendTurn',
+        input: { threadId: 'thread-images-fresh', input: 'once more' },
+      },
+      OWNER,
+    );
     expect(adapter.turns[2].ambientContext ?? '').not.toContain(instruction);
   });
 
@@ -626,15 +643,26 @@ describe('chat-host-images through OrchestrationService', () => {
     };
     const beforeOpen = vi.fn(() => gate);
     capture.deps.hooks = { beforeOpen };
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId: 'thread-queue', provider: 'codex', cwd: workspace },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: 'thread-queue',
+          provider: 'codex',
+          cwd: workspace,
+          metadata: { ...OWNER },
+        },
+      },
+      OWNER,
+    );
     const emitTurn = async (turnId: string) => {
-      await service.dispatch({
-        type: 'sendTurn',
-        input: { threadId: 'thread-queue', input: 'show me' },
-      });
+      await service.dispatch(
+        {
+          type: 'sendTurn',
+          input: { threadId: 'thread-queue', input: 'show me' },
+        },
+        OWNER,
+      );
       const common = {
         provider: 'codex' as const,
         threadId: 'thread-queue',

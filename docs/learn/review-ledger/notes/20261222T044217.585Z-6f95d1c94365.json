@@ -1,0 +1,7 @@
+{
+  "revision": "de4d1b400fff44b1924dc5672430f70d8b96dd97",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Edited in round 5 of the authority model v2 follow-up; reviewed the edited sections against station-people.ts, device-owner-migration.ts, local-account-provider.ts and station-runtime.ts.","inputs":["docs/design/principals.md"]}
+  ]
+}

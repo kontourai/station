@@ -5,6 +5,7 @@ import {
   GateTestAdapter,
 } from '../../../../__test-utils__/orchestration-gate-test-harness.js';
 import type { ProviderSendTurnInput } from '../../../../providers/adapter-shape.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../identity/principal-resolver.js';
 import { EventBus } from '../../event-bus.js';
 import { EventStore } from '../../event-store.js';
 import { OrchestrationService } from '../../orchestration-service.js';
@@ -81,6 +82,7 @@ if (mandatoryContextDigest)
     if (digest !== mandatoryContextDigest)
       throw new Error('Fixture context digest changed.');
   });
+// The chat is the Station owner's: recovery resumes it for that owner.
 await service.dispatch(
   {
     type: 'startSession',
@@ -88,10 +90,10 @@ await service.dispatch(
       threadId,
       provider: 'claude',
       ...(cwd === undefined ? {} : { cwd }),
-      metadata: { userId: 'prepared-owner' },
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     },
   },
-  { userId: 'prepared-owner' },
+  { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
   mandatoryContextDigest
     ? {
         taskBrief: {

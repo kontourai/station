@@ -21,6 +21,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import type { ProviderAdapterMetadata } from '../../../providers/adapter-shape.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -41,6 +42,8 @@ import {
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'daily-driver-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'daily-driver-station';
 const CONTEXT_TOKEN = 'CARRY-3912';
 
