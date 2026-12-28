@@ -1,6 +1,5 @@
 ---
 '@kontourai/station-contracts': minor
-'@kontourai/station-connect': minor
 '@kontourai/station-cli': minor
 ---
 
