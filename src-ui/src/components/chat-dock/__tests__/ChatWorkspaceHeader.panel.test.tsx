@@ -140,6 +140,25 @@ test('the button for the chats wears the phone’s one sign: the unread number i
   expect(sign()?.querySelector('[data-kind="working"]')).toBeNull();
 });
 
+test('that sign and its words leave out the chat on screen, which is seen working', () => {
+  const ring = () =>
+    document.querySelector('.chat-dock__inbox-toggle [data-kind="working"]');
+  showInPanel(1200, { inbox: inbox({ working: 1, workingHere: true }) });
+  expect(ring()).toBeNull();
+  expect(screen.getByRole('button', { name: 'Show chats' })).toBeTruthy();
+  cleanup();
+  showInPanel(1200, { inbox: inbox({ working: 2, workingHere: true }) });
+  expect(ring()).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Show chats, 1 chat is working' }),
+  ).toBeTruthy();
+  cleanup();
+  // Closed, the panel shows no chat, so that one counts as well.
+  showInPanel(1200, { inbox: inbox({ working: 1, workingHere: true }) }, false);
+  expect(screen.getByRole('img', { name: '1 chat is working' })).toBeTruthy();
+  expect(said()).toMatchObject({ working: 1 });
+});
+
 test('the list in place of a chat has its own menu, so the row keeps the tab’s', () => {
   showInPanel(420, {
     inbox: inbox({ column: false, open: true }),

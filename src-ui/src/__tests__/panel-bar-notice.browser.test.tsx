@@ -98,24 +98,22 @@ test('the note about the hidden bar stands beside its button, over whole control
       expect(seen.note.bottom, station).toBeLessThanOrEqual(
         seen.toolbar.bottom,
       );
-      // The bell lies under it: one press takes the note away and opens it.
-      const bell = await page
+      // The bell lies under it. A press on the note only takes the note away;
+      // the next one rings.
+      const bell = (await page
         .getByRole('button', { name: 'Notifications' })
-        .boundingBox();
-      expect(bell!.x, station).toBeGreaterThan(seen.note.left);
-      await page.mouse.click(
-        bell!.x + bell!.width / 2,
-        bell!.y + bell!.height / 2,
-      );
-      expect(
-        await page.evaluate(() => {
-          const rung = (window as unknown as { bell?: number }).bell;
-          delete (window as unknown as { bell?: number }).bell;
-          return rung;
-        }),
-        station,
-      ).toBe(1);
+        .boundingBox())!;
+      expect(bell.x, station).toBeGreaterThan(seen.note.left);
+      const press = () =>
+        page.mouse.click(bell.x + bell.width / 2, bell.y + bell.height / 2);
+      const rung = () =>
+        page.evaluate(() => (window as unknown as { bell?: number }).bell ?? 0);
+      const before = await rung();
+      await press();
       await strip.waitFor({ state: 'detached', timeout: 1000 });
+      expect(await rung(), station).toBe(before);
+      await press();
+      expect(await rung(), station).toBe(before + 1);
       await page.evaluate(() => {
         document
           .getElementById('root')!

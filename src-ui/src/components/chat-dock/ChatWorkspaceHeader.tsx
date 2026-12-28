@@ -76,8 +76,8 @@ interface ChatWorkspaceHeaderProps {
     /** Chats that are working, the one on screen included. */
     working: number;
     /**
-     * The chat on screen is one of `working`. A phone's Back mark speaks for
-     * the chats behind it, so it leaves that one out.
+     * The chat on screen is one of `working`. The button speaks for the chats
+     * behind it, so it leaves that one out.
      */
     workingHere?: boolean;
     unread: number;
@@ -261,6 +261,11 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     details,
     codingLayout: childTrail ? undefined : props.codingLayout,
   });
+  // The button's one sign leaves out the chat on screen, as it is seen working
+  // there. A closed panel shows no chat, and its own mark counts them all.
+  const behind =
+    inbox &&
+    chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread);
   const inboxLabel =
     inbox &&
     (compactInboxOpen
@@ -270,16 +275,13 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         : inboxToggleLabel(
             inbox.open,
             inbox.needsYou,
-            inbox.working,
+            behind?.working,
             inbox.unread,
           ));
   // A phone's Back to Chats says what the chats behind it are doing as its
   // description and one mark; the wider bar's toggle names them.
   const chatsStatusId = useId();
-  const behind =
-    isMobile && inbox
-      ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
-      : undefined;
+  const phoneSays = isMobile ? behind?.label : undefined;
   const title = compactInboxOpen ? 'Chats' : props.title;
   // A hidden panel's row: its tabs, how many chats work, and New chat.
   const folded = model.panel !== undefined && !chrome.isDockOpen;
@@ -360,25 +362,25 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       type="button"
       className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
       aria-label={inboxLabel}
-      aria-describedby={behind?.label ? chatsStatusId : undefined}
-      title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
+      aria-describedby={phoneSays ? chatsStatusId : undefined}
+      title={phoneSays ? `${inboxLabel}, ${phoneSays}` : inboxLabel}
       aria-expanded={inbox.open}
       data-reveal-chat=""
       data-working-chat-origin=""
       onClick={inbox.onToggle}
     >
-      {behind ? (
+      {isMobile ? (
         <ChatsBackMark
-          working={behind.working}
+          working={behind?.working ?? 0}
           unread={inbox.unread}
-          status={behind.label}
+          status={phoneSays}
           statusId={chatsStatusId}
         />
       ) : (
         <>
           {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
           {!inbox.open && (
-            <BehindMark working={inbox.working} unread={inbox.unread} />
+            <BehindMark working={behind?.working ?? 0} unread={inbox.unread} />
           )}
         </>
       )}

@@ -205,11 +205,9 @@
   text-wrap: balance;
 }
 
-/* A press goes to the control under it, and takes the note away. */
 .app-toolbar__region-notice .attached-notice__strip[data-tone] {
   position: relative;
   box-shadow: var(--st-elev-2);
-  pointer-events: none;
 }
 
 /* #1552 D2's per-surface placement picker (`.region-placement*`) was retired
