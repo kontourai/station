@@ -6,7 +6,7 @@ import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture'
 
 // Exercise the chip, placement, Station fence, Project binding and reader together.
 // The other Project deliberately has a file with the same name.
-const fixture = `
+const fixture = (running = false) => `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
@@ -22,6 +22,7 @@ import {RegionModelProvider} from './src-ui/src/contexts/RegionModelContext';
 const authority = {status:'verified', namespace:'test', observation:{environmentId:'station-a',principal:{kind:'human',id:'owner'},grant:{kind:'operator'}}};
 const client = new QueryClient();
 window.dock = 'camp';
+${running ? runningTurn : ''}
 function Chat() {
   usePublishOpenerSelection('chat-workspace','thread:trail');
   const [ambient,setAmbient]=React.useState(false);
@@ -32,6 +33,10 @@ function Chat() {
     <div className="app__main">
       <header className="app-toolbar">Station</header>
       <main className="main-content"><div className="content-view">
+        ${
+          running
+            ? '<MarkdownLinkContext.Provider value={link}><RunningTurn/></MarkdownLinkContext.Provider>'
+            : `
         <div style={{padding:'1rem'}}><h2>Repair plan for the junctions</h2>
           <button onClick={()=>{window.dock='orchard';setDock('orchard')}}>Orchard dock</button>
           <button onClick={()=>{window.dock=null;setDock(null)}}>Clear dock</button>
@@ -44,7 +49,8 @@ function Chat() {
             <p className="message"><ChatMarkdownAnchor href="gone.md">old map</ChatMarkdownAnchor></p>
             <p className="message">Reviewed in <ChatMarkdownAnchor href="https://github.com/example/camp/pull/12">the bridge change</ChatMarkdownAnchor>.</p>
           </MarkdownLinkContext.Provider>
-        </div>
+        </div>`
+        }
       </div></main>
       <RegionShells chatFilesOnly={!ambient} />
     </div>
@@ -56,6 +62,46 @@ createRoot(document.getElementById('root')).render(
  <LayoutChatPlacementContext.Provider value="center"><Chat/></LayoutChatPlacementContext.Provider>
  </PaneRelationsProvider></RegionModelProvider></AuthorityPersistenceContext.Provider>
  </NavigationProvider></KeyboardShortcutsProvider></QueryClientProvider>);
+`;
+
+// Use the real shortcut registry with Cancel request bound to Escape. A second
+// Escape with no overlay proves the binding can actually stop this stream.
+const runningTurn = `
+import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
+import {useKeyboardShortcut} from './src-ui/src/hooks/useKeyboardShortcut';
+function RunningTurn() {
+  const [running, setRunning] = React.useState(true);
+  const [draft, setDraft] = React.useState('');
+  const [reply, setReply] = React.useState('Checking');
+  const field = React.useRef(null);
+  const stop = () => setRunning(false);
+  const clear = () => setDraft('');
+  const noop = () => {};
+  useKeyboardShortcut('dock.cancel', 'Escape', [], 'Cancel request', stop, running);
+  React.useEffect(() => {
+    if (!running) return;
+    const append = event => setReply(text => text + event.detail);
+    window.addEventListener('answer-chunk', append);
+    return () => window.removeEventListener('answer-chunk', append);
+  }, [running]);
+  return <div className="chat-dock__body">
+    <div className="message"><ChatMarkdownAnchor href="gone.md">first map</ChatMarkdownAnchor></div>
+    <div className="message"><ChatMarkdownAnchor href="junction.md">junction</ChatMarkdownAnchor></div>
+    <p>{reply}</p>
+    <div className="message" style={{marginTop:'auto'}}><ChatMarkdownAnchor href="gone.md">last map</ChatMarkdownAnchor></div>
+    <ChatInputArea agentSlug="station" sessionId="trail" input={draft} textareaRef={field}
+      attachments={[]} disabled={false} turnInFlight={running} busyFollowUp="steer"
+      modelSupportsAttachments={false} fontSize={14} dockHeight={window.innerHeight}
+      apiBase="https://station.test" canModelSelect={false} availableModels={[]}
+      modelQuery={null} commandQuery={null} slashCommands={[]}
+      onInputChange={setDraft} onCancel={stop} onClearInput={clear} onSend={clear}
+      onQueueFollowUp={clear} onAttachUnavailable={noop} onRemoveAttachment={noop}
+      onClearAttachments={noop} onModelSelect={noop} onModelReset={noop}
+      onModelClose={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop}
+      onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop}
+      updateFromInput={noop} closeAll={noop}/>
+  </div>;
+}
 `;
 
 const data: Plugin = {
@@ -108,9 +154,9 @@ const data: Plugin = {
 };
 
 /** Full Chats, pressed as a person does: at the size and with the touch of one. */
-const openChats = (width: number) =>
+const openChats = (width: number, running = false) =>
   scrollBrowserFixture(
-    fixture,
+    fixture(running),
     [data],
     {
       baseURL: 'https://station.test',
@@ -180,21 +226,7 @@ test.each([
   'chat files are reachable at $width with $first in the dock',
   async ({ width, first }) => {
     const phone = width === 390;
-    const { page, browser, errors } = await scrollBrowserFixture(
-      fixture,
-      [data],
-      {
-        baseURL: 'https://station.test',
-        viewport: { width, height: phone ? 844 : 900 },
-        isMobile: phone,
-        hasTouch: phone,
-      },
-      async (page) => {
-        await page.addInitScript(() => {
-          window.history.replaceState({}, '', '/chats/repair');
-        });
-      },
-    );
+    const { page, browser, errors } = await openChats(width);
     try {
       page.setDefaultTimeout(6000);
       await page.addStyleTag({
@@ -306,6 +338,79 @@ test.each([
           await oldMap.evaluate((el) => document.activeElement === el),
         ).toBe(true);
       }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  90000,
+);
+
+test.each([
+  { width: 1440, link: 'junction' },
+  { width: 390, link: 'first map' },
+  { width: 390, link: 'last map' },
+])(
+  'Escape closes only the file or warning for $link during a reply at $width',
+  async ({ width, link }) => {
+    const { page, browser, errors } = await openChats(width, true);
+    try {
+      page.setDefaultTimeout(6000);
+      await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      const field = page.getByRole('textbox', { name: 'Message', exact: true });
+      const draft = 'Check the bridge next.';
+      await field.fill(draft);
+      const stop = page.getByRole('button', { name: 'Stop the current turn' });
+      await stop.waitFor();
+      const deliver = (chunk: string) =>
+        page.evaluate(
+          (detail) =>
+            window.dispatchEvent(new CustomEvent('answer-chunk', { detail })),
+          chunk,
+        );
+      await deliver(' the north path.');
+      await page
+        .getByText('Checking the north path.', { exact: true })
+        .waitFor();
+      const trigger = page.getByRole('link', { name: link });
+      await trigger.click();
+      const preview = link === 'junction';
+      const surface = page.getByText(
+        preview ? 'West gate' : 'This file is no longer in the Project.',
+        { exact: true },
+      );
+      await surface.waitFor();
+      if (!preview) {
+        const strip = page
+          .locator('.attached-notice__strip')
+          .filter({ has: surface });
+        const warning = (await strip.boundingBox())!;
+        const composer = (await page.locator('.chat-input').boundingBox())!;
+        const chip = (await trigger.boundingBox())!;
+        expect(warning.y).toBeGreaterThanOrEqual(0);
+        expect(warning.y + warning.height).toBeLessThanOrEqual(composer.y);
+        if (link === 'first map')
+          expect(warning.y).toBeGreaterThanOrEqual(chip.y + chip.height);
+        else expect(warning.y + warning.height).toBeLessThanOrEqual(chip.y);
+        await field.click({ trial: true });
+      }
+      await page.keyboard.press('Escape');
+      await surface.waitFor({ state: 'hidden', timeout: 1500 });
+      await expect
+        .poll(() => trigger.evaluate((el) => el === document.activeElement))
+        .toBe(true);
+      expect(await field.inputValue()).toBe(draft);
+      expect(await stop.isVisible()).toBe(true);
+      await deliver(' West gate is open.');
+      await page
+        .getByText('Checking the north path. West gate is open.', {
+          exact: true,
+        })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await stop.waitFor({ state: 'hidden' });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
