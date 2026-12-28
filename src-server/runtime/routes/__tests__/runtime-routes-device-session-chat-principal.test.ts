@@ -55,7 +55,6 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,7 +96,10 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  removeTempDirs,
+  trackTempDirs,
+} from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
@@ -322,12 +324,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ...searchCleanup.splice(0),
       () => vi.restoreAllMocks(),
       () => vi.unstubAllEnvs(),
-      ...directories
-        .splice(0)
-        .map(
-          (directory) => () =>
-            rmSync(directory, { recursive: true, force: true }),
-        ),
+      () => removeTempDirs(directories.splice(0)),
     ]),
   );
 

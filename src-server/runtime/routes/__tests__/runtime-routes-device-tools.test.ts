@@ -14,7 +14,7 @@
  * a read-only credential by the pairing scope.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,10 @@ import {
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
-import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  removeTempDirs,
+  trackTempDirs,
+} from '../../../__test-utils__/temp-dirs.js';
 import { observedConfinementRecord } from '../../../security/confinement/confinement-provider.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
@@ -196,8 +199,7 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
     else process.env[HUB_ENV] = originalHub;
     for (const server of servers.splice(0))
       await new Promise((resolve) => server.close(resolve));
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   function pair(
