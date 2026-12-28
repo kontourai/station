@@ -592,6 +592,11 @@ removed immediately. A blob still shared with another conversation survives:
 content addressing means those are the same bytes, and the other conversation
 still shows them.
 
+A file that an agent delivers (`declare_output`, or `declare_file` on another
+engine, up to 5 MB) is kept here too and follows the same rules, so it stays readable when the folder it was in is gone.
+Without room for it, the delivery succeeds all the same and the file stays only
+in its folder.
+
 Once a day Station removes the blobs nothing names and nobody stored or read for
 a week: the file of a queued message that was taken back, one stored just before
 Station stopped, or one that could not be removed with its conversation.
@@ -619,7 +624,7 @@ copy and caches the bytes it sent under that reference instead.
 
 | variable | default | description |
 |---|---|---|
-| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
+| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. While this is set, a file that an agent delivered keeps the agent's separate copy of the Project, as its copy with the chat won't last. |
 | `STATION_ATTACHMENT_MAX_BYTES` | none | Total bytes of attachment blobs from which on new files are refused. Task rooms are counted separately. |
 
 One conversation takes at most 64 MiB of attachments, encoded

@@ -1,4 +1,5 @@
 import type {
+  SessionOutputFolderFile,
   SessionOutputInspection,
   SessionOutputItem,
   SessionOutputsPage,
@@ -218,6 +219,35 @@ function inspection(
     item.ref.eventId !== eventId
   )
     return undefined;
+  const { folderFile, keptRef, ...shown } = result;
+  if (
+    (folderFile !== undefined && !isFolderFile(folderFile)) ||
+    (keptRef !== undefined &&
+      !(typeof keptRef === 'string' && KEPT_REF.test(keptRef)))
+  )
+    return undefined;
+  const content = shownContent(shown, item);
+  return (
+    content && {
+      ...content,
+      ...(isFolderFile(folderFile) ? { folderFile } : {}),
+      ...(typeof keptRef === 'string' ? { keptRef } : {}),
+    }
+  );
+}
+const KEPT_REF = /^sha256-[a-f0-9]{64}$/;
+const FOLDER_FILES: readonly unknown[] = [
+  'same',
+  'changed',
+  'gone',
+  'unreadable',
+] satisfies SessionOutputFolderFile[];
+const isFolderFile = (value: unknown): value is SessionOutputFolderFile =>
+  FOLDER_FILES.includes(value);
+function shownContent(
+  result: Record<string, unknown>,
+  item: SessionOutputItem,
+): SessionOutputInspection | undefined {
   if (result.kind === 'metadata' && exact(result, ['version', 'item', 'kind']))
     return { version: SESSION_OUTPUTS_V1, item, kind: 'metadata' };
   if (

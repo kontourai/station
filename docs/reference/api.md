@@ -3139,12 +3139,21 @@ are `410`, unavailable storage is `503`, and lost current authority is opaque
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
 
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
-declared file for a person who may read the Session. The file must be the one the
-agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`, or
-`session-output-folder-gone` when the chat's folder isn't there any more; a file
-Station cannot read now is `503` without a code. None names the path or the
-cause, which goes to Station's log. Lost authority is an opaque `404`.
+declared file for a person who may read the Session. It always shows the content
+the agent delivered. `folderFile` says what became of the file in the chat's
+folder: `same`, `changed`, `gone`, or `unreadable` when Station can't read the
+folder now. Station keeps a delivered file with its chat
+([Chat attachments](config.md#chat-attachments)), so the content also comes when
+the file or its folder is gone; `keptRef` then names the copy for
+`GET /api/attachments/:ref`. A pull request has neither field.
+
+Without a copy, because the file is from before Station kept them or there was no
+room, the file in the folder must be the delivered one: no link, inside the
+workspace, with the declared length and digest. Otherwise it answers `503` with
+code `session-output-changed`, or `session-output-folder-gone` when the chat's
+folder isn't there any more; a file Station cannot read now is `503` without a
+code. None names the path or the cause, which goes to Station's log. Lost
+authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as
@@ -3162,6 +3171,14 @@ is dropped if the turn is aborted, interrupted, ends in an error or is replaced
 (a retried transient error keeps the turn alive), or if Station
 restarts before the turn completes (declarations wait in memory until the
 terminal event is stored). The keep above applies to it unchanged.
+
+`declare_file` does the same for a file, by
+`POST /api/orchestration/station-control/declare-file` with a body of exactly
+`{path, mediaType?, label?}`. The caller, the scope and the turn follow the rules
+above. `path` is relative to the Session's folder or absolute inside it, and the
+file follows the rules of `declare_output`: a regular file of at most 5 MB, inside
+the folder, with no link on the way. Anything else is `409` with the reason in
+words. `already-declared` means the same content at the same path in this turn.
 
 `POST /api/tasks/:taskId/overview-reopen` accepts `{}` and sets the Task's
 `overviewReopenedAt` to now, restarting the Project Overview's auto-resolve

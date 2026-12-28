@@ -76,3 +76,39 @@ test('rejects unknown keys and incomplete descriptor unions', async () => {
     listSessionOutputs('http://station.test', 'session-a'),
   ).rejects.toBeInstanceOf(SessionOutputsRequestError);
 });
+
+test('reads what became of the file, and refuses a word or a copy it does not know', async () => {
+  const answer = (more: object) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              version: 'session-outputs/v1',
+              item,
+              kind: 'metadata',
+              ...more,
+            },
+          }),
+        ),
+      ),
+    );
+  const inspect = () =>
+    inspectSessionOutput('http://station.test', 'session-a', 'event-a');
+  const kept = { folderFile: 'gone', keptRef: `sha256-${'a'.repeat(64)}` };
+  answer(kept);
+  await expect(inspect()).resolves.toMatchObject({ kind: 'metadata', ...kept });
+  // A Station from before says neither.
+  answer({});
+  await expect(inspect()).resolves.not.toHaveProperty('folderFile');
+  for (const unknown of [
+    { folderFile: 'moved' },
+    { keptRef: '../secrets' },
+    { extra: true },
+  ]) {
+    answer(unknown);
+    await expect(inspect()).rejects.toBeInstanceOf(SessionOutputsRequestError);
+  }
+});

@@ -760,7 +760,7 @@ import { createAttachmentRoutes } from '../../routes/orchestration/attachments.j
 import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import { createAutomationProposalRoutes } from '../../routes/orchestration/automation-proposals.js';
 import { createCoordinatorRoutes } from '../../routes/orchestration/coordinator.js';
-import { createDeclarePullRequestRoutes } from '../../routes/orchestration/declare-pull-request.js';
+import { createDeclareRoutes } from '../../routes/orchestration/declare-pull-request.js';
 import type { DelegationTargetDirectory } from '../../routes/orchestration/dispatch-scope.js';
 import {
   createEventRoutes,
@@ -4963,15 +4963,17 @@ export function configureRuntimeRoutes(
   let githubWebhookIntake:
     | ReturnType<typeof configureRuntimeSupportServices>['githubWebhookIntake']
     | undefined;
-  // #3161 `declare_pull_request`'s REST side: its own leaf, the verified
+  // #3161 `declare_pull_request` and `declare_file`: a leaf each, the verified
   // caller's own session, the one dispatch scope rule.
   context.app.route(
     '/api/orchestration',
-    createDeclarePullRequestRoutes({
+    createDeclareRoutes({
       isInternalRequest: isStationInternalRequest,
       scope: stationControlDispatchScope,
       declare: (input) =>
         context.orchestrationService.declareStationControlPullRequest(input),
+      declareFile: (input) =>
+        context.orchestrationService.declareStationControlFile(input),
     }),
   );
   context.app.route(

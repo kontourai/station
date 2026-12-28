@@ -5,7 +5,9 @@
  * and the runtime's own orchestration store; the exit arrives on the bus the
  * way the orchestration service publishes it.
  */
+
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
@@ -129,8 +131,15 @@ test('a Session exit that removes its worktree with no decision records cleaned-
 });
 
 // `package.json` shows that `out` is a build's folder, so only the chat tells
-// that somebody waits for this report.
-test.each(['answer', 'delivered output', 'nothing'] as const)(
+// that somebody waits for this report. The chat can keep a delivered file
+// itself; the copy stays only for content that is no longer there to keep.
+const REPORT = '<p>report</p>';
+test.each([
+  'answer',
+  'delivered output of other content',
+  'delivered output',
+  'nothing',
+] as const)(
   'a build file named in %s decides whether the copy stays',
   async (where) => {
     const parent = realpathSync(makeTempDir('runtime-worktree-named-'));
@@ -150,7 +159,9 @@ test.each(['answer', 'delivered output', 'nothing'] as const)(
     });
     if (!metadata) throw new Error('no worktree');
     mkdirSync(join(metadata.path, 'out'));
-    writeFileSync(join(metadata.path, 'out', 'report.html'), '<p>report</p>');
+    writeFileSync(join(metadata.path, 'out', 'report.html'), REPORT);
+    const stays =
+      where === 'answer' || where === 'delivered output of other content';
 
     const runtime = new StationRuntime({
       projectHomeDir: makeTempDir('runtime-worktree-named-home-'),
@@ -201,6 +212,7 @@ test.each(['answer', 'delivered output', 'nothing'] as const)(
             method: 'content.text-delta',
             delta,
           } as never);
+      const digest = createHash('sha256').update(REPORT).digest('hex');
       const completed = {
         ...base,
         eventId: 'naming-completed',
@@ -210,7 +222,7 @@ test.each(['answer', 'delivered output', 'nothing'] as const)(
       };
       store.appendEvent(
         completed as never,
-        where === 'delivered output'
+        where.startsWith('delivered output')
           ? [
               {
                 handle: 'naming-handle',
@@ -225,7 +237,8 @@ test.each(['answer', 'delivered output', 'nothing'] as const)(
                   descriptor: {
                     kind: 'workspace-file',
                     relativePath: 'out/report.html',
-                    digest: 'a'.repeat(64),
+                    digest:
+                      where === 'delivered output' ? digest : 'a'.repeat(64),
                     length: 13,
                   },
                 },
@@ -254,13 +267,16 @@ test.each(['answer', 'delivered output', 'nothing'] as const)(
         await new Promise((resolve) => setTimeout(resolve, 50));
 
       const kept = settlements.readCleanupPreservation(sessionId);
-      if (where === 'nothing') expect(kept).toBeUndefined();
+      if (!stays) expect(kept).toBeUndefined();
       else
         expect(kept).toMatchObject({
           reason: 'unsaved-work',
           unsaved: { files: 1, names: ['out/report.html'] },
         });
-      expect(existsSync(metadata.path)).toBe(where !== 'nothing');
+      expect(existsSync(metadata.path)).toBe(stays);
+      expect(store.readDeliveredFile(sessionId, digest)?.toString()).toBe(
+        where === 'delivered output' ? REPORT : undefined,
+      );
     } finally {
       await orchestration?.shutdown();
       await runtime.shutdown();

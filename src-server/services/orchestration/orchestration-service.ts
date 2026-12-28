@@ -839,13 +839,12 @@ import {
   SomebodyElsesPartError,
 } from './somebody-elses-part.js';
 import {
-  createStationControlPullRequestDeclarations,
+  createStationControlDeclarations,
   type StationControlActiveTurn,
-  type StationControlPullRequestDeclarationOutcome,
-  type StationControlPullRequestDeclarations,
+  type StationControlDeclarationOutcome,
+  type StationControlDeclarations,
   type StationControlPullRequestIdentity,
-  StationControlPullRequestUnavailableError,
-} from './station-control-pull-request-declarations.js';
+} from './station-control-declarations.js';
 import type { StationItself } from './station-itself.js';
 import {
   readThreadUsageTree,
@@ -3346,7 +3345,7 @@ export class OrchestrationService {
    * engine declares through Station Control. Its pending handles land in the
    * same terminal savepoint as the native ones.
    */
-  private readonly stationControlPullRequests?: StationControlPullRequestDeclarations;
+  private readonly stationControlDeclarations: StationControlDeclarations;
   /** Exact active generation until the ordered durable terminal event commits. */
   private readonly nativeTurnGenerations = new Map<string, string>();
   private readonly consumedAdapterEventStreams =
@@ -4021,6 +4020,8 @@ export class OrchestrationService {
     this.nativeOutputDeclarations = createNativeOutputDeclarationOperation({
       authority: this.nativeOutputGrants,
       workspaceForCall: (facts) => facts.workspaceRoot,
+      keepFile: (bytes) =>
+        options.eventStore?.storeDeliveredFile(bytes) === true,
       ...(options.nativeDeclaredPullRequestResolver
         ? {
             readPullRequest: (input) =>
@@ -4028,19 +4029,19 @@ export class OrchestrationService {
           }
         : {}),
     });
-    if (options.nativeDeclaredPullRequestResolver) {
-      const resolver = options.nativeDeclaredPullRequestResolver;
-      this.stationControlPullRequests =
-        createStationControlPullRequestDeclarations({
-          activeTurn: (threadId) => this.activeStationControlTurn(threadId),
-          workspaceRoot: (threadId) =>
-            this.sessionReadModel.get(threadId)?.cwd ??
-            this.options.eventStore?.readSessionByThread(threadId)?.cwd,
-          declaredPullRequests: (threadId) =>
-            this.declaredPullRequestsOfSession(threadId),
-          resolver,
-        });
-    }
+    this.stationControlDeclarations = createStationControlDeclarations({
+      activeTurn: (threadId) => this.activeStationControlTurn(threadId),
+      workspaceRoot: (threadId) =>
+        this.sessionReadModel.get(threadId)?.cwd ??
+        this.options.eventStore?.readSessionByThread(threadId)?.cwd,
+      declaredPullRequests: (threadId) =>
+        this.declaredPullRequestsOfSession(threadId),
+      keepFile: (bytes) =>
+        options.eventStore?.storeDeliveredFile(bytes) === true,
+      ...(options.nativeDeclaredPullRequestResolver
+        ? { resolver: options.nativeDeclaredPullRequestResolver }
+        : {}),
+    });
     // Constructed FIRST: SessionAuthorization holds only raw option values
     // and no back-references, so building it before every other collaborator
     // means no later closure can capture an undefined authz seam.
@@ -6285,7 +6286,7 @@ export class OrchestrationService {
     // stop/retirement rejection must not leave a callback capable of
     // admitting output while this service is already shutting down.
     this.nativeOutputGrants.dispose();
-    this.stationControlPullRequests?.dispose();
+    this.stationControlDeclarations.dispose();
     this.nativeTurnGenerations.clear();
     // Both reads happen at THIS synchronous tick with no await between
     // them: inserting one changes which adapters the second arm
@@ -15312,7 +15313,7 @@ export class OrchestrationService {
                 nativeTurnId,
               );
             }
-            this.stationControlPullRequests?.retireSession(command.threadId);
+            this.stationControlDeclarations.retireSession(command.threadId);
           }
           this.persistReceipt(receipt);
           return { receipt, result: interrupted };
@@ -20102,7 +20103,7 @@ export class OrchestrationService {
       this.nativeOutputGrants.retireTerminal(threadId, nativeTurnId);
     }
     this.retireServerLogReads(threadId);
-    this.stationControlPullRequests?.retireSession(threadId);
+    this.stationControlDeclarations.retireSession(threadId);
     this.activeDelegationGrants.delete(threadId);
     this.sessionAdapters.delete(threadId);
     this.lastEngineActivityAt.delete(threadId);
@@ -20846,10 +20847,15 @@ export class OrchestrationService {
     sessionId: string;
     pullRequest: StationControlPullRequestIdentity;
     label?: string;
-  }): Promise<StationControlPullRequestDeclarationOutcome> {
-    if (!this.stationControlPullRequests)
-      throw new StationControlPullRequestUnavailableError('unconfigured');
-    return this.stationControlPullRequests.declare(input);
+  }): Promise<StationControlDeclarationOutcome> {
+    return this.stationControlDeclarations.declare(input);
+  }
+
+  /** The same for a file: an external engine's `declare_file` call. */
+  declareStationControlFile(
+    input: Parameters<StationControlDeclarations['declareFile']>[0],
+  ): Promise<StationControlDeclarationOutcome> {
+    return this.stationControlDeclarations.declareFile(input);
   }
 
   /**
@@ -21349,7 +21355,6 @@ export class OrchestrationService {
     const bound = 500;
     const found: Extract<DeclaredOutputDescriptor, { kind: 'pull-request' }>[] =
       [];
-    let seen = 0;
     let after: { sequence: number; declarationId: string } | undefined;
     let highWater: number | undefined;
     for (;;) {
@@ -21361,8 +21366,7 @@ export class OrchestrationService {
       });
       highWater = page.highWater;
       for (const row of page.rows) {
-        seen += 1;
-        if (seen > bound) return null;
+        after = { sequence: row.sequence, declarationId: row.declarationId };
         const descriptor = row.descriptor as
           | Record<string, unknown>
           | undefined;
@@ -21386,7 +21390,8 @@ export class OrchestrationService {
             ref: descriptor.ref,
             nativeId: descriptor.nativeId,
           });
-        after = { sequence: row.sequence, declarationId: row.declarationId };
+        // Files count for nothing here: a chat may deliver any number.
+        if (found.length > bound) return null;
       }
       if (!page.hasMore) return found;
     }
@@ -23082,7 +23087,7 @@ export class OrchestrationService {
         projectedEvent.threadId,
         projectedEvent.turnId,
       );
-      this.stationControlPullRequests?.retireTerminal(
+      this.stationControlDeclarations.retireTerminal(
         projectedEvent.threadId,
         projectedEvent.turnId,
       );
@@ -23096,7 +23101,7 @@ export class OrchestrationService {
     // An engine that exits mid-turn ends with `session.exited` and no turn
     // terminal: nothing else would release the session's declaration grants.
     if (projectedEvent.method === 'session.exited') {
-      this.stationControlPullRequests?.retireSession(projectedEvent.threadId);
+      this.stationControlDeclarations.retireSession(projectedEvent.threadId);
       this.retireServerLogReads(projectedEvent.threadId);
     }
     // Already observed raw at the coalescing seam above; observing the merged
@@ -23281,7 +23286,7 @@ export class OrchestrationService {
               projectedEvent.turnId,
               projectedEvent.eventId,
             ),
-            ...(this.stationControlPullRequests?.takeTerminalAdmissions(
+            ...(this.stationControlDeclarations.takeTerminalAdmissions(
               projectedEvent.threadId,
               projectedEvent.turnId,
               projectedEvent.eventId,
@@ -23304,14 +23309,14 @@ export class OrchestrationService {
         const handles = declaredOutputs.map((admission) => admission.handle);
         // A handle belongs to exactly one operation; the other ignores it.
         this.nativeOutputDeclarations.commit(handles);
-        this.stationControlPullRequests?.commit(handles);
+        this.stationControlDeclarations.commit(handles);
       }
     } catch (error) {
       // Same-call retry is possible only when SQLite rolled back.  Do not
       // consume a memory handle before its unique durable use index commits.
       const handles = declaredOutputs.map((admission) => admission.handle);
       this.nativeOutputDeclarations.rollback(handles);
-      this.stationControlPullRequests?.rollback(handles);
+      this.stationControlDeclarations.rollback(handles);
       if (
         this.immediateObservedWrite &&
         eventStore &&

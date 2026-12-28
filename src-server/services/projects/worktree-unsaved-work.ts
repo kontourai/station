@@ -22,6 +22,7 @@ import {
   ignoredWork,
   isOwnFolder,
   MAX_FOLDERS_LOOK_MS,
+  type NamedFiles,
 } from './worktree-ignored-work.js';
 
 /**
@@ -481,7 +482,7 @@ export async function unsavedFiles(
   git: RunGit,
   worktree: LiveRepository,
   project: string,
-  { thorough, named }: { thorough: boolean; named: readonly string[] },
+  { thorough, named }: { thorough: boolean; named: NamedFiles },
 ): Promise<{
   changed: string[];
   ignored: string[];
