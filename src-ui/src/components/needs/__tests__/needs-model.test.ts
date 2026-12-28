@@ -485,3 +485,23 @@ test('an entry of an unknown kind says what it can on Home', () => {
     { place: 'Waiting for you', action: 'Open' },
   ]);
 });
+
+test('what is wrong is said once, in the title, and the line under it says what to do', () => {
+  const rows = attentionNeeds(
+    [
+      attention({ kind: 'automations-held', title: "2 automations won't run" }),
+      attention({
+        kind: 'access-tokens-waiting',
+        title: 'An access token stopped working',
+      }),
+      attention({ kind: 'login-owner', title: 'Is sam@example.com you?' }),
+    ],
+    names,
+    NOW,
+  );
+  expect(rows.map(({ place, action }) => [place, action])).toEqual([
+    ['Take over what you want to keep', 'Open'],
+    ['Keep or revoke under People', 'Open'],
+    ['A Tailscale sign-in used here', 'Answer'],
+  ]);
+});

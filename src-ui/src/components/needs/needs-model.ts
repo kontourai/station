@@ -180,9 +180,10 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   needs_input: attentionWord('answer'),
   'task-question': attentionWord('answer'),
   'follow-up-due': 'Follow-up due',
-  'automations-held': "Automations won't run",
-  'access-tokens-waiting': 'Access tokens stopped working',
-  'login-owner': 'A sign-in that may be yours',
+  // Their titles say what is wrong, so this says what to do.
+  'automations-held': 'Take over what you want to keep',
+  'access-tokens-waiting': 'Keep or revoke under People',
+  'login-owner': 'A Tailscale sign-in used here',
 };
 
 const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
