@@ -16,36 +16,70 @@ import {
   transcript,
 } from './transcript-tail-fixture';
 
+function meetingRequest() {
+  const question = 'Where should we meet?';
+  const input = readKiroUserInput(
+    { question, options: [{ title: 'South gate' }, { title: 'Old bridge' }] },
+    { engineName: 'OpenCode' },
+  );
+  if (input.kind !== 'form') throw Error('Expected a form');
+  const event = {
+    eventId: 'ask-meeting',
+    threadId: 'tail-session',
+    provider: 'opencode',
+    method: 'request.opened',
+    requestType: 'approval',
+    requestId: 'meeting',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    title: question,
+    payload: { toolName: '_kiro/userInput', inputRequest: input.form },
+  };
+  const form = inputRequestFromRequestEvent(event)!;
+  const record = {
+    eventId: event.eventId,
+    threadId: event.threadId,
+    requestId: event.requestId,
+    kind: 'form',
+    ...inputRequestFormRecord(form, event.payload),
+  };
+  return { question, event, record };
+}
+
+test('a disconnected reader keeps the question when the card cannot open', async () => {
+  const { page, browser, errors } = await tailFixture(PHONE, {
+    question: 'later',
+    touch: true,
+    turns: 1,
+    toolCalls: 0,
+  });
+  try {
+    const { event, record, question } = meetingRequest();
+    const log = transcript(page);
+    await page.evaluate(
+      `window.__showQuestion(${JSON.stringify(event)},${JSON.stringify({ ...record, outcome: 'pending' })})`,
+    );
+    await log
+      .getByText('Connect to this Station to answer this request.')
+      .waitFor({ timeout: 4000 });
+    expect(
+      await log.getByRole('button', { name: 'Answer', exact: true }).count(),
+    ).toBe(0);
+    expect(
+      await log.locator('.input-request-record').allTextContents(),
+    ).toEqual([`${question} · Waiting for you`]);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 15000);
+
 for (const viewport of [DESKTOP, PHONE]) {
   const phone = viewport === PHONE;
   test(`a question appears once on its card, then in history at ${viewport.width}px`, async () => {
-    const question = 'Where should we meet?';
-    const input = readKiroUserInput(
-      { question, options: [{ title: 'South gate' }, { title: 'Old bridge' }] },
-      { engineName: 'OpenCode' },
-    );
-    if (input.kind !== 'form') throw Error('Expected a form');
-    const event = {
-      eventId: 'ask-meeting',
-      threadId: 'tail-session',
-      provider: 'opencode',
-      method: 'request.opened',
-      requestType: 'approval',
-      requestId: 'meeting',
-      createdAt: '2026-11-01T00:00:00.000Z',
-      title: question,
-      payload: { toolName: '_kiro/userInput', inputRequest: input.form },
-    };
-    const form = inputRequestFromRequestEvent(event)!;
-    const record = {
-      eventId: event.eventId,
-      threadId: event.threadId,
-      requestId: event.requestId,
-      kind: 'form',
-      ...inputRequestFormRecord(form, event.payload),
-    };
+    const { question, event, record } = meetingRequest();
     const { page, browser, errors } = await tailFixture(viewport, {
       question: 'later',
+      readerPositions: true,
       touch: phone,
       turns: 1,
       toolCalls: 0,
