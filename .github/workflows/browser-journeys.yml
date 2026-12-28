@@ -26,6 +26,7 @@ jobs:
       actions: read
     outputs:
       sha: ${{ steps.source.outputs.sha }}
+      names: ${{ steps.names.outputs.names }}
     steps:
       - &main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +50,11 @@ jobs:
           [[ "$TARGET" =~ ^[a-f0-9]{40}$ ]]
           git rev-list --first-parent HEAD | grep -Fx "$TARGET" >/dev/null
           echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
+      - id: names
+        name: Select public names before any tests run
+        env:
+          SOURCE: ${{ steps.source.outputs.sha }}
+        run: node scripts/browser-journeys.mjs names
       - name: Give landing work first use of the runners
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -129,15 +135,16 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
-  report:
-    name: Browser journeys result
+  assess:
+    name: Check browser journey counts
     if: always() && github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
     needs: [choose, run]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: write
+    outputs:
+      result: ${{ steps.assess.outputs.result }}
     steps:
       - *main
       - *node
@@ -152,13 +159,39 @@ jobs:
         with:
           pattern: journeys-${{ github.run_attempt }}-*
           path: ${{ runner.temp }}/parts
+      - id: assess
+        env:
+          SOURCE: ${{ needs.choose.outputs.sha }}
+          OUTCOME: ${{ needs.run.result }}
+        run: node scripts/browser-journeys.mjs assess
+
+  report:
+    name: Browser journeys result
+    if: always() && github.repository == 'kontourai/station' && github.ref == 'refs/heads/main'
+    needs: [choose, run, assess]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env: *http
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/browser-journeys-report.mjs
+          sparse-checkout-cone-mode: false
       - name: Record one verdict, including missing results
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE: ${{ needs.choose.outputs.sha }}
           OUTCOME: ${{ needs.run.result }}
+          NAMES: ${{ needs.choose.outputs.names }}
+          RESULT: ${{ needs.assess.result == 'success' && needs.assess.outputs.result || '' }}
           ISSUE: ${{ vars.BROWSER_HEALTH_ISSUE }}
         with:
           script: |
-            const { record } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/browser-journeys.mjs`);
+            const { record } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/browser-journeys-report.mjs`);
             await record(github, context, core);

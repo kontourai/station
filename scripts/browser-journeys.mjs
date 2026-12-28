@@ -4,6 +4,7 @@ import {
   appendFileSync,
   existsSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { join, relative, sep } from 'node:path';
@@ -280,20 +281,24 @@ function validRows(part, manifest, buckets, sha) {
   const expected = selected(manifest, buckets);
   return (
     part?.sha === sha &&
+    Object.keys(part).length === 4 &&
+    typeof part.ok === 'boolean' &&
     part.buckets === buckets &&
     Array.isArray(part.rows) &&
     part.rows.length === expected.length &&
     part.rows.every(
       (row, i) =>
         row?.index === expected[i] &&
+        Object.keys(row).length === 7 &&
         [
           row.passed,
           row.failed,
           row.blocked,
           row.missing,
           row.durationMs,
-        ].every((n) => Number.isSafeInteger(n) && n >= 0) &&
+        ].every((n) => Number.isSafeInteger(n) && n >= 0 && n <= 86_400_000) &&
         Array.isArray(row.known) &&
+        row.known.length <= known.length &&
         row.known.length <= row.failed &&
         new Set(row.known).size === row.known.length &&
         row.known.every(
@@ -316,15 +321,15 @@ export function verdict(manifest, files, parts, sha, success) {
     new Set(files).size !== files.length ||
     files.some((file) => !paths.includes(file))
   )
-    problems.push('Invalid spec inventory');
-  if (!success) problems.push('One or more groups did not succeed');
+    problems.push(['inventory']);
+  if (!success) problems.push(['run']);
   for (const [i, buckets] of groups.entries()) {
     const part = parts[i];
     if (!validRows(part, manifest, buckets, sha)) {
-      problems.push(`Missing or invalid group ${buckets}`);
+      problems.push(['invalid', i]);
       continue;
     }
-    if (part.ok !== true) problems.push(`Unsuccessful group ${buckets}`);
+    if (part.ok !== true) problems.push(['unsuccessful', i]);
     for (const row of part.rows) rows.set(row.index, row);
   }
   let passed = 0,
@@ -335,54 +340,50 @@ export function verdict(manifest, files, parts, sha, success) {
       continue;
     }
     if (isPrivateInEither(entry.path, manifest) || entry.needsAccount) {
-      problems.push('Invalid public selection');
+      problems.push(['selection']);
       continue;
     }
-    const label = entry.path;
     const row = rows.get(i);
     if (!row || !(row.passed + row.failed + row.blocked + row.missing)) {
-      problems.push(`Missing — ${label}`);
+      problems.push(['missing', i]);
       continue;
     }
     if (row.failed > row.known.length)
-      problems.push(
-        `NEW failure — ${label} × ${row.failed - row.known.length}`,
-      );
-    for (const id of row.known) {
-      const k = known[id];
-      problems.push(`Known failure — ${label} (${k.date}, case ${id + 1})`);
-    }
-    if (row.blocked) problems.push(`Blocked — ${label} × ${row.blocked}`);
-    if (row.missing) problems.push(`Unfinished — ${label} × ${row.missing}`);
+      problems.push(['failed', i, row.failed - row.known.length]);
+    for (const id of row.known) problems.push(['known', i, id + 1]);
+    if (row.blocked) problems.push(['blocked', i, row.blocked]);
+    if (row.missing) problems.push(['unfinished', i, row.missing]);
     if (!row.failed && !row.blocked && !row.missing) passed++;
   }
-  const green = problems.length === 0 && passed > 0;
-  return {
-    green,
-    body: [
-      `${green ? 'Green' : 'Red'} · ${sha} · ${paths.length} specs · ${passed} passed · ${excluded} files run elsewhere`,
-      ...problems,
-    ].join('\n'),
-  };
+  return { passed, excluded, problems };
 }
 
-// Only the trusted workflow checkout runs with issues:write. Match our own
-// run across attempts and update its entry instead of posting duplicates.
-/** @param {Record<string, string | undefined>} env */
-export async function record(
-  github,
-  context,
-  core,
-  env = process.env,
-  readSpec = (path) =>
-    execFileSyncBounded('git', ['show', `${env.SOURCE}:${path}`], {
-      encoding: 'utf8',
-    }),
-) {
+function sourceFile(sha, path) {
+  return execFileSyncBounded('git', ['show', `${sha}:${path}`], {
+    encoding: 'utf8',
+  });
+}
+
+// Read the target as data. Only names eligible on both revisions can leave
+// this job, and their positions match the tested manifest, including gaps.
+export function publicNames(main, tested) {
+  const allowed = new Set(
+    main.filter((entry) => entry.group).map((entry) => entry.path),
+  );
+  return tested.map(({ path, group, needsAccount }) =>
+    group &&
+    !needsAccount &&
+    allowed.has(path) &&
+    !isPrivateInEither(path, tested)
+      ? path
+      : null,
+  );
+}
+
+export function assess(env, readSpec = (path) => sourceFile(env.SOURCE, path)) {
   const {
     RUNNER_TEMP: dir,
     SOURCE: sha,
-    ISSUE: issue,
     OUTCOME: outcome,
     GITHUB_RUN_ATTEMPT: attempt,
   } = env;
@@ -394,59 +395,52 @@ export async function record(
     .filter((p) => /^tests\/(android\/)?[^/]+\.spec\.ts$/.test(p));
   const parts = groups.map((_, i) => {
     try {
-      return JSON.parse(
-        read(join(dir, 'parts', `journeys-${attempt}-${i}`, 'counts.json')),
+      const path = join(
+        dir,
+        'parts',
+        `journeys-${attempt}-${i}`,
+        'counts.json',
       );
+      if (statSync(path).size > 256 * 1024) return null;
+      return JSON.parse(read(path));
     } catch {
       return null;
     }
   });
-  const result = verdict(
-    manifest,
-    files,
-    parts,
-    sha || 'unresolved commit',
-    outcome === 'success' && Boolean(sha),
-  );
-  const link = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-  const body = `${link}\n\n${result.body.replaceAll('\n', '  \n')}`;
-  await core.summary.addRaw(body).write();
-  if (!result.green)
-    core.setFailed(
-      'Incomplete or failed browser journeys. See the run summary.',
-    );
-  if (!/^[1-9]\d*$/.test(issue))
-    throw Error('Set BROWSER_HEALTH_ISSUE to the browser history issue');
-  const target = { ...context.repo, issue_number: Number(issue) };
-  const api = github.rest.issues;
-  const { data } = await api.get(target);
-  if (data.pull_request || data.title !== 'Browser journeys: nightly runs')
-    throw Error('Wrong browser history issue');
-  for await (const page of github.paginate.iterator(api.listComments, {
-    ...target,
-    per_page: 100,
-  })) {
-    const prior = page.data.find(
-      (c) =>
-        c.user?.login === 'github-actions[bot]' &&
-        c.body?.startsWith(`${link}\n`),
-    );
-    if (prior) {
-      if (prior.body !== body)
-        await api.updateComment({
-          ...context.repo,
-          comment_id: prior.id,
-          body,
-        });
-      return;
-    }
-  }
-  await api.createComment({ ...target, body });
+  return {
+    sha,
+    attempt,
+    ...verdict(
+      manifest,
+      files,
+      parts,
+      sha,
+      outcome === 'success' && Boolean(sha),
+    ),
+  };
+}
+
+function output(key, value) {
+  const json = JSON.stringify(value);
+  if (json.length > 60_000) throw Error('Browser result too large');
+  appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${json}\n`);
 }
 
 if (invokedDirectly(import.meta.url)) {
   try {
     if (process.argv[2] === 'run') runJourneys();
+    else if (process.argv[2] === 'names') {
+      const main = journeyPlan(read('tests/e2e-manifest.mjs'), read);
+      const { SOURCE, GITHUB_SHA } = process.env;
+      const tested =
+        SOURCE === GITHUB_SHA
+          ? main
+          : journeyPlan(sourceFile(SOURCE, 'tests/e2e-manifest.mjs'), (path) =>
+              sourceFile(SOURCE, path),
+            );
+      output('names', publicNames(main, tested));
+    } else if (process.argv[2] === 'assess')
+      output('result', assess(process.env));
     else collect(process.env);
   } catch {
     console.error('Invalid browser results');

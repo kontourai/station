@@ -5,14 +5,16 @@ import { expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { e2eManifest, listSpecFiles } from '../../tests/e2e-manifest.mjs';
 import JourneyReporter, {
+  assess,
   countCases,
+  verdict as evaluateCounts,
   groups,
   journeyPlan,
   known,
-  record,
+  publicNames,
   suiteCommands,
-  verdict,
 } from '../browser-journeys.mjs';
+import { record, render } from '../browser-journeys-report.mjs';
 import { planParts, readManifest } from '../browser-specs-by-hand.mjs';
 
 const temp = trackTempDirs();
@@ -21,6 +23,21 @@ const read = (path: string) => readFileSync(path, 'utf8');
 const manifest = journeyPlan(source, read);
 const files = listSpecFiles();
 const sha = 'a'.repeat(40);
+
+const names = publicNames(manifest, manifest);
+const reportEnv = {
+  SOURCE: sha,
+  OUTCOME: 'success',
+  GITHUB_RUN_ATTEMPT: '1',
+  NAMES: JSON.stringify(names),
+};
+
+function verdict(...args: Parameters<typeof evaluateCounts>) {
+  return render({
+    ...reportEnv,
+    RESULT: JSON.stringify({ sha, attempt: '1', ...evaluateCounts(...args) }),
+  });
+}
 
 function complete() {
   return groups.map((buckets) => ({
@@ -56,7 +73,12 @@ it('runs each eligible public file once with no more than three concurrent group
           'max-parallel': number;
         };
         permissions: Record<string, string>;
-        steps: { run?: string }[];
+        steps: {
+          run?: string;
+          uses?: string;
+          with?: Record<string, string>;
+          env?: Record<string, string>;
+        }[];
       }
     >;
   };
@@ -83,6 +105,26 @@ it('runs each eligible public file once with no more than three concurrent group
       s.run?.includes('git rev-list --first-parent HEAD'),
     ),
   ).toBe(true);
+  const { report, assess: reader } = workflow.jobs;
+  expect(reader.permissions).toEqual({ contents: 'read' });
+  expect(report.permissions).toEqual({ contents: 'read', issues: 'write' });
+  expect(report.steps.map((step) => step.uses?.split('@')[0])).toEqual([
+    'actions/checkout',
+    'actions/github-script',
+  ]);
+  expect(report.steps[0].with).toEqual({
+    ref: `\${{ github.sha }}`,
+    'persist-credentials': false,
+    'sparse-checkout': 'scripts/browser-journeys-report.mjs',
+    'sparse-checkout-cone-mode': false,
+  });
+  expect(report.steps[1].env?.NAMES).toBe(`\${{ needs.choose.outputs.names }}`);
+  expect(report.steps[1].with?.script).toContain(
+    '/scripts/browser-journeys-report.mjs',
+  );
+  expect(read('scripts/browser-journeys-report.mjs')).not.toMatch(
+    /\b(?:import|require)\b/,
+  );
   const expected = planParts([], readManifest(source), read).parts.flatMap(
     (part) => part.specs.split(' '),
   );
@@ -256,21 +298,74 @@ it('writes one history entry across attempts and never joins an earlier attempt 
     OUTCOME: 'success',
     GITHUB_RUN_ATTEMPT: '1',
   };
-  await record(github, context, core, env, read);
+  const publish = (attempt: string) => {
+    const current = { ...env, GITHUB_RUN_ATTEMPT: attempt };
+    return record(github, context, core, {
+      ...current,
+      NAMES: reportEnv.NAMES,
+      RESULT: JSON.stringify(assess(current, read)),
+    });
+  };
+  await publish('1');
   expect(core.setFailed).not.toHaveBeenCalled();
   expect(comments[0].body).toContain('Green');
-  await record(
-    github,
-    context,
-    core,
-    { ...env, GITHUB_RUN_ATTEMPT: '2' },
-    read,
-  );
+  await publish('2');
   expect(core.setFailed).toHaveBeenCalledOnce();
   expect(api.createComment).toHaveBeenCalledOnce();
   expect(api.updateComment).toHaveBeenCalledOnce();
   expect(comments[0].body).toContain('Missing or invalid group');
   expect(comments[0].body).toContain('files run elsewhere');
+
+  const forged = complete()[0];
+  Object.assign(forged.rows[0], { log: 'FOREIGN @someone' });
+  writeFileSync(
+    join(dir, 'parts', 'journeys-1-0', 'counts.json'),
+    JSON.stringify(forged),
+  );
+  await publish('1');
+  expect(core.setFailed).toHaveBeenCalledTimes(2);
+  expect(comments[0].body).toContain('Missing or invalid group 1');
+  expect(comments[0].body).not.toContain('FOREIGN');
+});
+
+it('names only public specs present on main and refuses foreign or malformed findings', () => {
+  const publicSpec = manifest.find((entry) => entry.group);
+  if (!publicSpec) throw Error('Expected a public spec');
+  const foreign = { ...publicSpec, path: 'tests/foreign.spec.ts' };
+  const privateSpec = { ...publicSpec, surface: 'Device' };
+  expect(publicNames(manifest, [foreign])).toEqual([null]);
+  expect(publicNames(manifest, [privateSpec])).toEqual([null]);
+  expect(publicNames(manifest, [publicSpec])).toEqual([publicSpec.path]);
+  const result = {
+    sha,
+    attempt: '1',
+    passed: 0,
+    excluded: 1,
+    problems: [['failed', 0, 1]],
+  };
+  const report = (data: unknown) =>
+    render({
+      ...reportEnv,
+      NAMES: JSON.stringify([publicSpec.path, null]),
+      RESULT: JSON.stringify(data),
+    });
+  expect(report(result).body).toContain(publicSpec.path);
+  for (const forged of [
+    { ...result, problems: [['failed', 1, 1]] },
+    { ...result, problems: [['failed', 0, 'FOREIGN']] },
+    { ...result, problems: [['missing', 'tests/foreign.spec.ts']] },
+    { ...result, problems: [['FOREIGN', 0]] },
+    { ...result, problems: [['known', 0, 11]] },
+    { ...result, problems: [['failed', 0, 1, 'FOREIGN']] },
+    { ...result, passed: 1, problems: [], attempt: '2' },
+    { ...result, passed: 1, problems: [], sha: 'b'.repeat(40) },
+    { ...result, passed: 1, problems: [], log: 'x'.repeat(60_001) },
+  ]) {
+    expect(report(forged)).toEqual({
+      green: false,
+      body: 'Red · Missing or invalid browser results',
+    });
+  }
 });
 
 it('never expands the dated pre-release list or turns a known failure green', () => {

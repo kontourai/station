@@ -22,6 +22,7 @@ export const TRUST_ROOTS = Object.freeze([
   '.github/actionlint.yaml',
   '.github/labels.json',
   'scripts/actionlint-gate.mjs',
+  'scripts/browser-journeys-report.mjs',
   'scripts/lib/ci-runners.mjs',
   'scripts/ci-workflow-governance.mjs',
   'scripts/dependency-advisory-policy.mjs',
