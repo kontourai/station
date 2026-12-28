@@ -177,7 +177,7 @@ export interface RecordedChangesStore {
   planKeptForReview(task: ChangedTask): boolean;
   /**
    * Takes away, for good, what identifies a person or describes a Task. A
-   * person's names go; with `number` also what says whose number it is, so
+   * person's names go, and from which devices they worked; with `number` also what says whose number it is, so
    * nobody can be told from it any more; the entries stay. A Task goes with its
    * whole history, except who deleted it and when. A Project goes with its own;
    * its Tasks stay when it is deleted, and so do their histories.
@@ -190,6 +190,12 @@ export interface RecordedChangesStore {
       | { task: ChangedTask }
       | { project: string },
   ): void;
+  /**
+   * Takes away which device a change came from, for every device that is not
+   * among `known`: its record was deleted. Harmless to repeat, so a start of
+   * Station finishes what was cut off.
+   */
+  keepDevices(known: readonly string[]): void;
 }
 
 type Row = Record<string, string | number | null>;
@@ -233,6 +239,18 @@ export function createSqliteRecordedChangesStore(
     db.prepare(
       `INSERT INTO recorded_changes (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
     ).run(...columns.map((key) => row[key]));
+  };
+  /** After its entry, in the same save. */
+  const saveDevice = (
+    id: string,
+    event: RecordedChange['event'],
+    author: ChangeAuthor,
+  ) => {
+    if (author.kind === 'person' && author.cameFrom)
+      db.prepare(
+        `INSERT OR IGNORE INTO recorded_change_devices (seq, device_id)
+         SELECT seq, ? FROM recorded_changes WHERE change_id = ? AND event = ?`,
+      ).run(author.cameFrom, id, event);
   };
 
   /** Random, so that nobody can work out an id from it. */
@@ -369,6 +387,7 @@ export function createSqliteRecordedChangesStore(
         : null,
       ...describe(change.id, change.author),
     });
+    saveDevice(change.id, 'done', change.author);
     saveNames(change.id, [['about', change.aboutPerson?.name]]);
     saveTexts(change.id, change.texts);
   };
@@ -493,6 +512,7 @@ export function createSqliteRecordedChangesStore(
             held_by_agent: draft.heldByAgent ?? null,
             ...describe(id, draft.author),
           });
+          saveDevice(id, 'begun', draft.author);
           saveTexts(id, draft.texts);
         }
       });
@@ -542,6 +562,14 @@ export function createSqliteRecordedChangesStore(
         last.author_kind === 'person' &&
         author.kind === 'person' &&
         last.person === numberOfPerson(author.person) &&
+        // One line has one device.
+        (
+          db
+            .prepare(
+              'SELECT device_id FROM recorded_change_devices WHERE seq = ?',
+            )
+            .get(last.seq) as { device_id: string } | undefined
+        )?.device_id === author.cameFrom &&
         !db
           .prepare(
             'SELECT 1 FROM recorded_plans_given WHERE chain = ? AND through_seq >= ?',
@@ -713,6 +741,7 @@ export function createSqliteRecordedChangesStore(
                   WHERE e.change_id = b.change_id AND e.event = 'text_removed')
                ORDER BY seq LIMIT 1`,
           ).run(at, at, author_kind, ...Object.values(who), change);
+          saveDevice(change, 'text_removed', author);
         }
         return true;
       });
@@ -737,6 +766,10 @@ export function createSqliteRecordedChangesStore(
             chain,
           );
           db.prepare(
+            `DELETE FROM recorded_change_devices WHERE seq IN (
+               SELECT seq FROM recorded_changes WHERE chain = ?)`,
+          ).run(chain);
+          db.prepare(
             'INSERT INTO recorded_histories_going (chain) VALUES (?)',
           ).run(chain);
           db.prepare(
@@ -759,6 +792,12 @@ export function createSqliteRecordedChangesStore(
             `DELETE FROM recorded_change_names WHERE role = ? AND change_id IN (
                SELECT change_id FROM recorded_changes WHERE ${column} = ?)`,
           ).run(role, known.number);
+        // Also what a device of theirs did before Station knew whose it is.
+        db.prepare(
+          `DELETE FROM recorded_change_devices WHERE seq IN (
+             SELECT seq FROM recorded_changes WHERE person IN (
+               SELECT number FROM recorded_people WHERE number = ? OR belongs_to = ?))`,
+        ).run(known.number, known.number);
         if (what.number)
           // Their devices too, which would lead back to them.
           db.prepare(
@@ -769,6 +808,23 @@ export function createSqliteRecordedChangesStore(
             'UPDATE recorded_people SET forgotten_at = ? WHERE number = ?',
           ).run(instant(), known.number);
       });
+    },
+    keepDevices(known) {
+      const gone = `device_id NOT IN (SELECT value FROM json_each(?))`;
+      const ids = JSON.stringify(known);
+      // Usually there is nothing, and then no file has to be emptied.
+      if (
+        db
+          .prepare(
+            `SELECT 1 FROM recorded_change_devices WHERE ${gone} LIMIT 1`,
+          )
+          .get(ids)
+      )
+        forGood(() => {
+          db.prepare(`DELETE FROM recorded_change_devices WHERE ${gone}`).run(
+            ids,
+          );
+        });
     },
     planKeptForReview: (task) =>
       db

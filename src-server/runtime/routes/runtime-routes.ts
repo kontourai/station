@@ -434,7 +434,10 @@ import {
 } from './project-room-setup.js';
 import { createProjectRoomTaskContext } from './project-room-task-context.js';
 import { createProjectSharingStepUp } from './project-sharing-step-up.js';
-import { createRequestChangeAuthor } from './request-change-author.js';
+import {
+  createRequestChangeAuthor,
+  pairedDeviceOf,
+} from './request-change-author.js';
 import { bindWorkFollowUp } from './runtime-work-follow-up.js';
 import { createTaskInboxProjection } from './task-inbox-projection.js';
 import { runtimeToolLibraryDependencies } from './tool-library-runtime.js';
@@ -4810,6 +4813,33 @@ export function configureRuntimeRoutes(
   // acting for no one.
   const sessionOwnerForRequest = (principalId: string, request: Request) =>
     sessionOwnerStampFor(principalId, resolveAgentDispatchActor(request));
+  // The person's paired device, as Station verified it. Kept with a Task's
+  // history and answered nowhere.
+  const deviceCameFrom = (request: Request): string | undefined =>
+    // At the computer Station runs on, there is no other device.
+    isOperatorAtHostNotAgent(request)
+      ? undefined
+      : pairedDeviceOf(
+          getRuntimeAuthenticatedRequestPrincipal(request),
+          context.environmentSecurityService.devicePairing.listDevices(),
+        );
+  /** Once the record of a device is deleted, nothing names it any more. */
+  const forgetMissingDevices = () => {
+    try {
+      context.orchestrationEventStore
+        ?.recordedChangesStore()
+        .keepDevices(
+          context.environmentSecurityService.devicePairing
+            .listDevices()
+            .map(({ id }) => id),
+        );
+    } catch (error) {
+      // The next start does it.
+      context.logger.warn('A deleted device is still named in the record', {
+        error,
+      });
+    }
+  };
   // Who a change made by a request is recorded for.
   const changeAuthorOf = createRequestChangeAuthor({
     principalOf: (request) => {
@@ -4826,6 +4856,7 @@ export function configureRuntimeRoutes(
       context.orchestrationService.firstStartedMetadataOfThread(sessionId),
     recordedOwner: (sessionId) =>
       context.orchestrationService.sessionRecordedOwnerId(sessionId),
+    cameFrom: deviceCameFrom,
     deviceOf: (request) => {
       const signedIn = getRuntimeAuthenticatedRequestPrincipal(request);
       if (signedIn?.kind !== 'credential' || !signedIn.deviceId)
@@ -5123,6 +5154,7 @@ export function configureRuntimeRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
     {
+      deviceRecordRemoved: forgetMissingDevices,
       grantStillActive: (grant) => grantStillActive?.(grant) ?? true,
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
@@ -8491,6 +8523,7 @@ export function configureRuntimeRoutes(
             enabled: () => true,
             disabled: () => false,
           }),
+        cameFrom: deviceCameFrom,
         inPersonPrincipal: (request) => {
           try {
             if (
@@ -18948,6 +18981,7 @@ export function configureRuntimeRoutes(
       idle: async () => {},
     });
   }
+  forgetMissingDevices();
   // A deletion that Station didn't finish before it stopped.
   void projectDeletion.cleanup.finishAll().catch((error: unknown) =>
     context.logger.warn('Finishing earlier Project deletions failed', {
@@ -21928,6 +21962,8 @@ export function configureDevicePairingHostRoutes(
   app: HonoApp,
   pairing: DevicePairingService,
   options: {
+    /** After the record of a device was deleted. */
+    deviceRecordRemoved?: () => void;
     /**
      * The operator CLI command on this Station's host (`npx
      * @kontourai/station-cli@nightly` on a nightly), named in every remedy
@@ -22442,6 +22478,7 @@ export function configureDevicePairingHostRoutes(
     if (input.op === 'remove-record') {
       const device = pairing.removeRevokedDevice(input.deviceId, actor);
       auditDeviceAccess(request, approval, 'remove', device);
+      options.deviceRecordRemoved?.();
       return { ...device };
     }
     if (input.op === 'owner') {

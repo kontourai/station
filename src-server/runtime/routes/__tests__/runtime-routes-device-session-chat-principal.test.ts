@@ -1404,6 +1404,17 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     }
   });
 
+  /** From which device each change of a field came. Nothing answers with it. */
+  const devicesOf = (store: EventStore, field: string) =>
+    (Reflect.get(store, 'db') as DatabaseSync)
+      .prepare(
+        `SELECT d.device_id FROM recorded_changes c
+           LEFT JOIN recorded_change_devices d ON d.seq = c.seq
+          WHERE c.what = ? AND c.event = 'begun' ORDER BY c.seq`,
+      )
+      .all(JSON.stringify([field]))
+      .map((row) => (row as { device_id: string | null }).device_id);
+
   test('a change to a Task is recorded for the sign-in that made it, and read back by the one who may', async () => {
     const { app, roomRuntime, paired, referenceTask, store } = await setup(
       'device',
@@ -1463,9 +1474,27 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     });
     // Whose phone it is is known here, and never told.
     expect(text).not.toMatch(/owner@github|human:/);
+    // The same person, and yet two devices: the desk is the computer itself.
+    expect(devicesOf(store, 'title')).toEqual([paired.device.id, null]);
+    expect(text).not.toContain(paired.device.id);
+
+    // It goes with the record of the phone, once that is deleted.
+    const device = `/api/pairing/devices/${paired.device.id}`;
+    for (const path of [device, `${device}/record`]) {
+      const removed = await app.request(
+        path,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${OPERATOR_SECRET}` },
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(removed.status, `${path}: ${await removed.text()}`).toBe(200);
+    }
+    expect(devicesOf(store, 'title')).toEqual([null, null]);
   });
 
-  test("a guest who signs in on the owner's browser is recorded as themselves, and the browser stays the owner's", async () => {
+  test("a guest who signs in on the owner's browser changes nothing there, and the browser stays the owner's", async () => {
     const issuer = 'urn:station:record-test';
     const account = (subject: string) => ({
       subject,
@@ -1602,20 +1631,21 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
     expect(ownersNumber).toBeDefined();
     expect(people()).toEqual([ownersNumber]);
+    // Beside a guest's account the browser is nobody's proof for the owner:
+    // it changes nothing, and the entry from before stays the owner's.
     const second = await rename(h.paired.credential, 'guest', 'By the guest');
-    expect(second.status, await second.text()).toBe(200);
-    const guestsNumber = record.person(guest.principal.id)!;
-    expect(guestsNumber).toBeDefined();
-    // The change is the guest's. The browser, and with it the entry from
-    // before, stays the owner's.
-    expect(people()).toEqual([ownersNumber, guestsNumber]);
+    expect(second.status).toBe(403);
+    expect(await second.json()).toMatchObject({ code: 'station_owner_only' });
+    expect(people()).toEqual([ownersNumber]);
+    expect(record.person(guest.principal.id)).toBeUndefined();
+    expect(devicesOf(h.store, 'title')).toEqual([h.paired.device.id]);
     expect(record.person(browser)).toBeUndefined();
 
     // Somebody else on the guest's own phone is refused, and leaves no trace.
     // A device that is somebody's: `request-change-author.test.ts`.
     const stranger = await rename(guestPhone.credential, 'other', 'By nobody');
     expect(stranger.status).toBe(401);
-    expect(people()).toHaveLength(2);
+    expect(people()).toHaveLength(1);
     expect(record.person(other.principal.id)).toBeUndefined();
   });
 

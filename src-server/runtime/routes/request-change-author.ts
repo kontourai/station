@@ -1,10 +1,29 @@
+import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { agentAttributableRequest } from '../../security/person-authorship.js';
+import type { RuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
 
 /** Sign-ins whose display is a name the person chose, not their login. */
 const CHOSEN_NAME = /^human:deployment:/;
+
+/**
+ * The paired device of a person that a request came from, as its sign-in says.
+ * Another Station, or a program with a token, is no device of a person.
+ */
+export function pairedDeviceOf(
+  signedIn: RuntimeAuthenticatedRequestPrincipal | undefined,
+  devices: readonly Pick<PairedDevice, 'id' | 'kind' | 'credentialKind'>[],
+): string | undefined {
+  if (signedIn?.kind !== 'credential') return undefined;
+  // A session with a passkey belongs to the device it was made on.
+  const id = signedIn.operatorSession?.boundDeviceId ?? signedIn.deviceId;
+  const device = devices.find((paired) => paired.id === id);
+  return device?.kind === 'device' && !device.credentialKind
+    ? device.id
+    : undefined;
+}
 
 /**
  * Who a request's change is recorded for. Everything comes from what Station
@@ -28,6 +47,8 @@ export function createRequestChangeAuthor(deps: {
         readonly askedForBy?: string;
       }
     | undefined;
+  /** The paired device Station verified for this request, whoever it is of. */
+  cameFrom(request: Request): string | undefined;
   startedMetadata(sessionId: string): Record<string, unknown> | undefined;
   recordedOwner(sessionId: string): string | undefined;
 }): (request: Request, principal?: PrincipalRef) => ChangeAuthor {
@@ -52,6 +73,7 @@ export function createRequestChangeAuthor(deps: {
     if (agentAttributableRequest(request))
       return { kind: 'not_recorded', reason: 'unidentified_agent' };
     const device = deps.deviceOf(request);
+    const cameFrom = deps.cameFrom(request);
     const { id, display } = principal ?? deps.principalOf(request);
     return {
       kind: 'person',
@@ -63,6 +85,7 @@ export function createRequestChangeAuthor(deps: {
           ? { askedForBy: device.askedForBy }
           : {}),
       },
+      ...(cameFrom ? { cameFrom } : {}),
     };
   };
 }

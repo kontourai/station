@@ -147,6 +147,7 @@ const SAYS_NOTHING_OF_A_CHAT: Readonly<Record<string, string>> = {
     'project_task_room_working_batches',
     'project_task_room_working_revisions',
     'project_task_room_working_states',
+    'recorded_change_devices',
     'recorded_change_names',
     'recorded_histories_going',
     'recorded_people',
