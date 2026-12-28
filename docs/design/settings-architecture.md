@@ -191,9 +191,11 @@ Storage partitions the exact principal by the trusted tenant boundary, uses
 bounded schema validation and serialized atomic field patches, and reads fresh
 on requests. Composite model-picker replacements require the revision returned by
 the latest read; conflicting changes return 409 rather than overwrite another
-device. The client projects pending actions locally and rolls them back on
-failure. A conflicting composite save names the other-device change and offers
-a reload. Offline mutations wait in memory and say they are not saved yet;
+device. The client projects pending actions locally. When an answer gets lost it
+finds out by itself how the save ended (`settleAccountPreference`), and sends a
+choice again only while the Station still holds the value from before it. A
+choice that was refused gives way to what the Station holds, and one that another
+device overtook says so. Offline mutations wait in memory and say they are not saved yet;
 closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
 It reports loading and save failure separately from saved values. The row that

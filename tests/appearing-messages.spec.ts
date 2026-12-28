@@ -13,12 +13,15 @@ import { storeConversation } from './helpers/stored-conversation-fixture';
 
 const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** Every write from here on is refused; reads keep their real answers. */
-async function refuseWrites(page: Page) {
+/**
+ * Every write from here on fails; reads keep their real answers. A 500 can
+ * follow a write that landed, a 422 is a refusal.
+ */
+async function refuseWrites(page: Page, status = 500) {
   await page.route('**/*', (route) =>
     WRITES.has(route.request().method())
       ? route.fulfill({
-          status: 500,
+          status,
           contentType: 'application/json',
           body: JSON.stringify({
             success: false,
@@ -67,6 +70,7 @@ type Case = (page: Page) => Promise<{
   control: Locator;
   action: () => Promise<unknown>;
   message: Locator;
+  status?: number;
 }>;
 
 /** The title and controls of its own row that a message lies on. */
@@ -109,7 +113,8 @@ const SETTINGS: Record<string, Case> = {
     return {
       control: row(mode),
       action: () => mode.selectOption({ index: 1 }),
-      message: page.getByText('This choice may not be saved.'),
+      // The answer got lost: Station is finding out by itself.
+      message: page.getByText('Still saving…'),
     };
   },
   'a new-chat default that was never set': async (page) => {
@@ -121,7 +126,8 @@ const SETTINGS: Record<string, Case> = {
     return {
       control: row(mode),
       action: () => mode.selectOption('ask'),
-      message: page.getByText('This choice may not be saved.'),
+      message: page.getByText('This choice isn’t saved.'),
+      status: 422,
     };
   },
   'an answer in About you': async (page) => {
@@ -195,9 +201,9 @@ for (const viewport of [
 
     for (const [name, open] of Object.entries(SETTINGS))
       test(`Settings: ${name}`, async ({ page }) => {
-        const { control, action, message } = await open(page);
+        const { control, action, message, status } = await open(page);
         await settled(page);
-        await refuseWrites(page);
+        await refuseWrites(page, status);
         await expectNothingMoves(page, { control, action, message });
         expect(await coveredBy(message)).toEqual([]);
       });

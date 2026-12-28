@@ -11,6 +11,11 @@ interface PreferenceState {
   savingNonPickerPreferences?: boolean;
   retrying: boolean;
   waitingForConnection: boolean;
+  /**
+   * The answer to a write got lost and Station is finding out how it ended.
+   * `station-away`: the Station does not answer at the moment.
+   */
+  slow?: 'looking' | 'station-away';
   error: boolean;
   conflict: boolean;
   /**
@@ -21,17 +26,18 @@ interface PreferenceState {
   pinsRefused?: boolean;
   data?: AccountPreferencesView;
   /**
-   * `onResult` is told once whether the Station confirmed the write, so a
-   * caller that says something about it (an announcement) says it only when it
-   * is true. It is told `false` for a write that was refused, failed, or never
+   * `onResult` is told once how the write ended, so a caller that says
+   * something about it (an announcement) says it only when it is true. It is told `false` for a write that was refused, failed, or never
    * started.
+   * `overtaken`: another device chose something else, which stays.
    * A caller that shows a failure itself, where the choice was made, returns
-   * `'shown'`; otherwise a toast says it.
+   * `'shown'`; otherwise a toast says it. For a write nobody asked for it
+   * returns `'unasked'`, and nothing is said.
    */
   save: (
     patch: AccountPreferencesPatch,
     onlyMissing?: boolean,
-    onResult?: (saved: boolean) => unknown,
+    onResult?: (saved: boolean, overtaken?: boolean) => unknown,
   ) => void;
   retry: () => void;
   /**
