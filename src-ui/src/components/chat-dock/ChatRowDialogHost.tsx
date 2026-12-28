@@ -16,6 +16,7 @@ export function ChatRowDialogHost({
   return (
     <LazyBoundary
       load={loadChatRowDialogs}
+      surface={{ id: 'chat-row-dialog', label: 'what you asked for' }}
       pending={null}
       componentProps={{ dialog, onClose: closeDialog }}
     />

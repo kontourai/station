@@ -58,6 +58,7 @@ export function useChatListSources({
     dialog: asked?.authorityKey === authorityKey && (
       <LazyBoundary
         load={loadDialogs}
+        surface={{ id: 'chat-list-source', label: 'the other chats' }}
         pending={null}
         componentProps={{
           kind: asked.kind,
