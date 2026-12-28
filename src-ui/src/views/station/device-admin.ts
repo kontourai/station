@@ -11,7 +11,27 @@ import { consentReviewUrl } from '../../utils/consentReviewUrl';
  * expired or came from the wrong host): its message is for the person and is
  * shown as written. Anything else is described by `describeStationFailure`.
  */
-export class DeviceAdminError extends Error {}
+export class DeviceAdminError extends Error {
+  constructor(
+    message: string,
+    /**
+     * Station couldn't say how the change ended: it may still be applied (a
+     * confirmation left pending, a status that couldn't be read or isn't
+     * known). False where nothing was applied.
+     */
+    readonly outcomeUnknown = false,
+  ) {
+    super(message);
+  }
+}
+
+/** The confirmation outcomes after which nothing was applied, for sure. */
+const NOTHING_APPLIED = new Set([
+  'denied',
+  'target_changed',
+  'session_ended',
+  'expired',
+]);
 
 /** A passkey check the Station is waiting on, for the "Confirm it's you" step. */
 export interface StepUpReview {
@@ -82,6 +102,7 @@ export function useDeviceReview() {
           if (!poll.ok)
             throw new DeviceAdminError(
               'The confirmation status is unavailable. Check device access before trying again.',
+              true,
             );
           const transaction: { status?: string; effect?: unknown } =
             await poll.json();
@@ -94,10 +115,12 @@ export function useDeviceReview() {
           if (transaction.status !== 'pending')
             throw new DeviceAdminError(
               stepUpOutcomeMessage(transaction.status ?? ''),
+              !NOTHING_APPLIED.has(transaction.status ?? ''),
             );
           if (finalCheck)
             throw new DeviceAdminError(
               'Confirmation was still pending when you closed the dialog. Check the passkey page before trying again.',
+              true,
             );
         }
       } finally {

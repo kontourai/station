@@ -111,6 +111,11 @@ import {
   CwdBreadcrumb,
   contextGlyph,
 } from '../chat-start/ContextPickerOptions';
+import {
+  DraftContextChips,
+  DraftMemoryChip,
+  DraftSkillChip,
+} from '../chat-start/DraftStartChips';
 import { SeveralModelStartNote } from '../chat-start/SeveralModelApprovalSummary';
 import {
   ExtraModelChip,
@@ -158,6 +163,12 @@ import {
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { LazyBoundary, noCard } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
+import {
+  modelPickerProviders,
+  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+  resolveNewChatAgentUnavailability,
+  scheduleSelectedAgentVisibility,
+} from '../chat-start/startPickerPresentation';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
 import { HomeFolderLabel } from '../HomeFolderLabel';
@@ -170,15 +181,11 @@ import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import { AutomaticEnginePreparation } from './AutomaticEnginePreparation';
 import {
   GLOBAL_CONTEXT,
-  modelPickerProviders,
-  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
-  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
-  scheduleSelectedAgentVisibility,
   withProjectRunLocations,
   workspaceHintText,
 } from './new-chat-modal-utils';
@@ -2154,6 +2161,16 @@ export function NewChatModal({
     if (setupReturn.close()) requestActive.current = false;
   };
 
+  // On a phone the model list replaces run setup. Its anchor must stay
+  // mounted after the panel and its Add button close.
+  const closeHandle = useRef<(() => void) | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const replaceRunSetup = severalModelsOffered && isMobile;
+  const pickerAnchor = (trigger: HTMLElement) => {
+    if (!replaceRunSetup) return trigger;
+    closeHandle.current?.();
+    return triggerRef.current ?? trigger;
+  };
   const pickerInRunSetup =
     !isMobile &&
     severalModelsOffered &&
@@ -2891,14 +2908,16 @@ export function NewChatModal({
             onOpenModel={(trigger) =>
               setChipMenu({
                 kind: 'model',
-                trigger,
+                trigger: pickerAnchor(trigger),
                 agentSlug: draftAgent?.slug,
               })
             }
-            closeRunSetupForModel={severalModelsOffered && isMobile}
+            runSetupRefs={
+              replaceRunSetup ? { closeHandle, triggerRef } : undefined
+            }
             modelRow={
               severalModelsOffered
-                ? (control, pickerAnchor) => (
+                ? (control) => (
                     <>
                       <SeveralModelRow
                         control={control}
@@ -2983,10 +3002,14 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
-            memory={
-              memoryMode
-                ? { mode: memoryMode, onRemove: () => setMemoryMode(undefined) }
-                : undefined
+            memoryChip={
+              memoryMode && (
+                <DraftMemoryChip
+                  mode={memoryMode}
+                  disabled={submitting}
+                  onRemove={() => setMemoryMode(undefined)}
+                />
+              )
             }
             overflowActions={[
               ...(memoryAvailable
@@ -3024,26 +3047,31 @@ export function NewChatModal({
                 : []),
               ...promptLinkActions,
             ]}
-            skill={
-              experience
-                ? {
-                    title: experience.definition.title,
-                    onRemove: () => setExperience(null),
-                  }
-                : undefined
-            }
-            contextItems={draftContext?.items.map((item) => ({
-              id: item.id,
-              label: item.label,
-              detail: item.detail,
-              selected: selectedDraftContextIds.includes(item.id),
-            }))}
-            onToggleContextItem={(id) =>
-              setSelectedDraftContextIds((current) =>
-                current.includes(id)
-                  ? current.filter((value) => value !== id)
-                  : [...current, id],
+            skillChip={
+              experience && (
+                <DraftSkillChip
+                  title={experience.definition.title}
+                  onRemove={() => setExperience(null)}
+                />
               )
+            }
+            renderContext={
+              draftContext
+                ? (disabledReason) => (
+                    <DraftContextChips
+                      items={draftContext.items}
+                      selectedIds={selectedDraftContextIds}
+                      disabledReason={disabledReason}
+                      onToggle={(id) =>
+                        setSelectedDraftContextIds((current) =>
+                          current.includes(id)
+                            ? current.filter((value) => value !== id)
+                            : [...current, id],
+                        )
+                      }
+                    />
+                  )
+                : undefined
             }
             canStart={canStart}
             checking={

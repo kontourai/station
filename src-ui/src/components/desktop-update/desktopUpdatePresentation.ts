@@ -52,9 +52,11 @@ export function desktopUpdateControlView(
   }
 }
 
-export function desktopInstallFailureMessage(
-  reason?: DesktopUpdateError['reason'],
-): string {
+export function desktopInstallFailureMessage({
+  message,
+  reason,
+}: Pick<DesktopUpdateError, 'message' | 'reason'>): string {
+  if (reason === 'folder-not-private') return message;
   return reason === 'disk-full'
     ? 'Free up disk space, then retry the update.'
     : 'The update could not install. Station is still running.';

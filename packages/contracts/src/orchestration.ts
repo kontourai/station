@@ -1018,6 +1018,19 @@ export const TURN_START_BUSY_CODE = 'turn_start_busy' as const;
  */
 export const SOMEBODY_ELSES_PART_CODE = 'chat-part-somebody-elses' as const;
 
+/** The owner wrote in a chat that may be theirs: whose it is comes first. */
+export const OWNER_ANSWERS_FIRST_CODE = 'owner_answers_first' as const;
+export const OWNER_ANSWERS_FIRST_MESSAGE =
+  "Station doesn't know yet whose chat this is. Answer under Needs you first, then send again.";
+
+/**
+ * Station can't read whose chat this is, so nobody goes on in it. Said to the
+ * Station's owner alone; the refusal's own message also names the file.
+ */
+export const CHAT_OWNER_UNREADABLE_CODE = 'chat-owner-unreadable' as const;
+export const CHAT_OWNER_UNREADABLE_MESSAGE =
+  "Station can't read the file that says whose chat this is. Nothing was deleted. Restore that file from a backup to go on here, or start a new chat.";
+
 /**
  * Exact evidence returned when foreground start effects completed but the
  * accepted command receipt is not known durable. Callers must not retry.
@@ -2490,8 +2503,10 @@ export interface ConversationInboxEntry {
    * `continuation_workspace_worktree_moved`, `attachment_unavailable` (a file
    * held with the message was no longer stored), `attachment_input_unsupported`
    * (the engine takes no files), `client_turn_input_conflict`,
-   * `client_turn_input_unsupported`, `inbox_key_conflict`, or `start_refused`
-   * for another known final refusal or an older generic refusal.
+   * `client_turn_input_unsupported`, `inbox_key_conflict`,
+   * `owner_answers_first`, `engine_owner_only`, `access_ended` (who the message
+   * is for), or `start_refused` for another known final refusal or an older
+   * generic refusal.
    */
   reasonCode?: string;
   /** Station wording for `reasonCode`. An engine wait can include its configured name. */

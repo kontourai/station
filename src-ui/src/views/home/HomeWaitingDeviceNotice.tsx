@@ -20,13 +20,15 @@ export default function SidebarWaitingDeviceRow() {
  */
 export function HomeWaitingDeviceNotice() {
   return (
-    <AttachedNotice
-      notice={{
-        tone: 'info',
-        text: 'This device isn’t set up as yours yet.',
-        detail:
-          'If this is your Station, confirm it on its computer in Manage Station › Devices with access. If you’re a guest, ask the owner to connect it.',
-      }}
-    />
+    <div className="home-waiting-device-notice">
+      <AttachedNotice
+        notice={{
+          tone: 'info',
+          text: 'This device isn’t set up as yours yet.',
+          detail:
+            'If this is your Station, confirm it on its computer in Manage Station › Devices with access. If you’re a guest, ask the owner to connect it.',
+        }}
+      />
+    </div>
   );
 }

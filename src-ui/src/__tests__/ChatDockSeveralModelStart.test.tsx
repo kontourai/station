@@ -2680,22 +2680,23 @@ test.each([false, true])(
       };
     await openDraft({ runSetup: false });
     const form = screen.getByRole('form', { name: 'Start work' });
-    const chip = within(form).queryByRole('combobox', { name: 'Workspace' });
     if (enabled) {
-      fireEvent.change(
-        within(form).getByRole('combobox', { name: 'Workspace' }),
-        {
-          target: { value: 'shared' },
-        },
+      fireEvent.click(
+        within(form).getByRole('button', { name: 'Workspace, Separate copy' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitemradio', {
+          name: 'The folder',
+          checked: false,
+        }),
       );
       expect(
-        within(form).getByRole('option', {
-          name: 'The folder',
-          selected: true,
-        }),
+        within(form).getByRole('button', { name: 'Workspace, The folder' }),
       ).toBeTruthy();
     } else {
-      expect(chip).toBeNull();
+      expect(
+        within(form).queryByRole('button', { name: /^Workspace,/ }),
+      ).toBeNull();
     }
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(starts).toHaveLength(1));
@@ -2718,11 +2719,17 @@ test('starts a new worktree from a shared-default Project and offers Add model a
     worktreeBase: 'commit',
   };
   await openDraft({ runSetup: false });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Workspace' }), {
-    target: { value: 'worktree' },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Workspace, The folder' }),
+  );
+  fireEvent.click(
+    await screen.findByRole('menuitemradio', {
+      name: 'Separate copy',
+      checked: false,
+    }),
+  );
   expect(
-    screen.getByRole('option', { name: 'Separate copy', selected: true }),
+    screen.getByRole('button', { name: 'Workspace, Separate copy' }),
   ).toBeTruthy();
   // The choice says it; nothing beside it repeats it or names the folder.
   expect(
@@ -2740,29 +2747,44 @@ test('starts a new worktree from a shared-default Project and offers Add model a
 });
 
 test.each([
-  ['not-git', false, 'Separate copy (needs a Git repository)'],
-  ['no-commits', false, 'Separate copy (needs a first commit)'],
-  ['jj', false, 'Separate copy (not with jj yet)'],
-  ['commit', true, 'Separate copy'],
+  ['not-git', false, 'needs a Git repository'],
+  ['no-commits', false, 'needs a first commit'],
+  ['jj', false, 'not with jj yet'],
+  ['commit', true, ''],
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
-  async (worktreeBase, locked, option) => {
+  async (worktreeBase, locked, reason) => {
     fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
-    const chip = screen.getByRole('combobox', { name: 'Workspace' });
+    const chip = screen.getByRole('button', { name: 'Workspace, The folder' });
     expect(chip).toHaveProperty('disabled', locked);
-    expect(
-      within(chip).getByRole('option', {
-        name: 'The folder',
-        selected: true,
-      }),
-    ).toBeTruthy();
-    expect(within(chip).getByRole('option', { name: option })).toHaveProperty(
-      'disabled',
-      !locked,
-    );
+    fireEvent.click(chip);
+    if (locked) {
+      expect(
+        screen.queryByRole('menuitemradio', { name: 'Separate copy' }),
+      ).toBeNull();
+    } else {
+      const copy = await screen.findByRole('menuitemradio', {
+        name: 'Separate copy',
+        checked: false,
+      });
+      expect(copy.getAttribute('aria-disabled')).toBe('true');
+      expect(copy.getAttribute('aria-describedby')).toBe(
+        within(copy).getByText(reason).id,
+      );
+      fireEvent.click(copy);
+      expect(
+        screen.getByRole('menuitemradio', {
+          name: 'The folder',
+          checked: true,
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('menuitemradio', { name: 'The folder' }),
+      );
+    }
     // Nothing is wrong while the folder is the choice: only the menu says it.
     expect(chip.getAttribute('aria-describedby')).toBe(
       locked
@@ -2834,11 +2856,12 @@ test('describes why the workspace choice is disabled during a pending start', as
     screen.getByRole('button', { name: 'Send and start another' }),
   );
   await waitFor(() => expect(starts).toHaveLength(1));
-  const chip = screen.getByRole('combobox', { name: 'Workspace' });
+  const chip = screen.getByRole('button', { name: 'Workspace, Separate copy' });
   expect(chip).toHaveProperty('disabled', true);
+  fireEvent.click(chip);
   expect(
-    within(chip).getByRole('option', { name: 'Separate copy', selected: true }),
-  ).toBeTruthy();
+    screen.queryByRole('menuitemradio', { name: 'The folder' }),
+  ).toBeNull();
   const reason = screen.getByText(
     'Starting this chat. Wait before editing the draft.',
   );

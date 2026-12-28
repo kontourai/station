@@ -1616,6 +1616,9 @@ non-retryable.
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine_owner_only` | `permission_denied` | `false` |
+| `access_ended` | `permission_denied` | `false` |
+| `owner_answers_first` | `permission_denied` | `false` |
+| `chat-owner-unreadable` | `permission_denied` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -3118,6 +3121,12 @@ host's answer through `parseStationMachineFacts`, which keeps only known values.
 answer: whether Station keeps its computer awake now, the running work as counts
 (`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
 and its platform.
+
+`DataFolderDisclosure` (also `system-status`) is the status answer's
+`dataFolder`: who else gets into Station's data folder, and why Station couldn't
+close it (`reason`, with `path` and, when known, the other account's `name`).
+`others` counts files inside that belong to other accounts. It comes beside the
+bigger fact; alone, `reason` is `others`.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

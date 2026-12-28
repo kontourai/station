@@ -211,10 +211,12 @@ describe('who may mark a turn as the person (#4827)', () => {
     // three seams that mark a turn. The fourth call (#6067) marks no turn:
     // on a /commands `respondToRequest` it says whether the answer was typed
     // into one of Station's apps (`personTypedAnswer`), which is all that
-    // settles Station's own question about a chat's default tools. Three more
-    // mark no turn either: only a person may delete a chat, read what a delete
-    // would do, or count and delete the copied chats. Each refuses.
-    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(7);
+    // settles Station's own question about a chat's default tools. The fifth
+    // sets no mark either: a change to a waiting message that nobody typed
+    // takes the mark off (`editQueued`). Three more mark no turn: only a person
+    // may delete a chat, read what a delete would do, or count and delete the
+    // copied chats. Each of those refuses.
+    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(8);
     expect(callers[0]!.text.match(/!personTypedRequest\(/g)).toHaveLength(3);
     expect(callers[0]!.text.match(/personTypedAnswer: true/g)).toHaveLength(1);
     // The answer check is not a second way to mark a turn.

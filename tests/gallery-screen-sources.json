@@ -890,6 +890,22 @@
       "src-ui/src/components/chat/QueuedMessages.tsx",
       "src-ui/src/components/chat/QueueMessageActions.tsx"
     ],
+    "station-key-revoke-dark-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-desktop": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-dark-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
+    "station-key-revoke-light-mobile": [
+      "src-ui/src/views/connections-hub/ComputersPage.tsx",
+      "src-ui/src/views/connections-hub/RelayRouteKeyApproval.tsx"
+    ],
     "station-switcher-dark-desktop": [
       "src-ui/src/components/header/StationSwitcherMenu.tsx"
     ],

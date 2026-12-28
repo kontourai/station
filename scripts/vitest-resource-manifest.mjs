@@ -166,6 +166,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/infra/__tests__/storage-report.test.ts',
   'packages/shared/src/__tests__/fs-windows-compat.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
+  // Four short Node children on one home prove that one makes the chat of a number.
+  'src-server/adapters/file/__tests__/memory-adapter-chat-number.process.test.ts',
   // Real Node children prove the consent lock holds across processes: one
   // short spawnSync probe and one held child released at the end of its test.
   'src-server/routes/system/__tests__/telemetry-consent-atomic.routes.test.ts',
@@ -786,6 +788,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
   // Reads folder permissions with one PowerShell run, on Windows only.
   'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Change and read folder rights with short icacls runs, on Windows only.
+  'packages/shared/src/__tests__/station-home-folder.test.ts',
+  'packages/shared/src/__tests__/station-home-folder.windows.test.ts',
+  'packages/shared/src/__tests__/windows-profile-folders.windows.test.ts',
+  'src-server/domain/__tests__/provider-keys.windows.test.ts',
+  'src-server/providers/app-home/__tests__/app-home-profiles.test.ts',
+  'src-server/services/infra/__tests__/server-log-store.private-files.test.ts',
+  'src-server/utils/__tests__/private-sqlite.windows.test.ts',
   // Gives one file to the Administrators with one icacls run, on Windows only.
   'packages/shared/src/__tests__/windows-log-owner.test.ts',
   // Runs small node children to prove when a quiet command is ended.
@@ -1259,6 +1269,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Desktop host installer extracts a real archive and runs its version command.
   'scripts/__tests__/desktop-host-installer.test.ts',
   'scripts/__tests__/install-script.test.ts',
+  // Short installer runs that end once their working folder is chosen.
+  'scripts/__tests__/install-private-folder.test.ts',
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',

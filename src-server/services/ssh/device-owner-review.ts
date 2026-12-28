@@ -18,22 +18,22 @@
  *   nobody else is known, and otherwise `unconfirmed`, a non-operator, until
  *   the owner says "This is my device".
  *
+ * - `forgottenDevices`: devices that were gone before Station kept whose a
+ *   deleted one was, by id, with how many chats each started. Noted once, and
+ *   it decides nothing: those chats stay closed. `station doctor` counts them.
+ *
  * Every decision is appended to `audit`. Nothing here reads request
  * transport.
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  constants,
-  existsSync,
-  fsyncSync,
-  openSync,
-  readFileSync,
-  writeSync,
-} from 'node:fs';
+import { closeSync, constants, fsyncSync, openSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  fsyncDirectorySync,
+  renameFileSyncRetrying,
+} from '@kontourai/station-shared/fs-windows-compat';
+import { readIfThere } from './read-if-there.js';
 
 export const DEVICE_OWNER_REVIEW_FILE = 'device-owner-review.json';
 
@@ -44,7 +44,8 @@ export type DeviceOwnerReviewAction =
   | 'became-station'
   | 'answered-as-device'
   | 'login-is-owners'
-  | 'login-is-anothers';
+  | 'login-is-anothers'
+  | 'login-removed';
 
 export type LoginWhose = 'owners' | 'anothers';
 
@@ -59,7 +60,16 @@ export interface DeviceOwnerReviewState {
   readonly seenLogins?: readonly string[];
   /** A guest or another Station, even after their last record is deleted. */
   readonly otherPeopleSeen?: boolean;
+  /** The owner said "Somebody else's" of a login and removed its name later. */
+  readonly anothersLoginRemoved?: boolean;
   readonly logins: Readonly<Record<string, LoginWhose>>;
+  /**
+   * The login a deleted device came under, by its id: what it made goes on
+   * following the owner's answer about that login, also a corrected one.
+   */
+  readonly deletedDevices?: Readonly<Record<string, string>>;
+  /** Absent until it was noted; empty: there were none. */
+  readonly forgottenDevices?: Readonly<Record<string, number>>;
   readonly audit: readonly {
     readonly at: number;
     readonly deviceId?: string;
@@ -91,6 +101,8 @@ function parse(raw: string): DeviceOwnerReviewState {
     !Array.isArray(state.audit) ||
     (state.otherPeopleSeen !== undefined &&
       typeof state.otherPeopleSeen !== 'boolean') ||
+    (state.anothersLoginRemoved !== undefined &&
+      typeof state.anothersLoginRemoved !== 'boolean') ||
     (state.seenLogins !== undefined &&
       (!isStringArray(state.seenLogins) ||
         state.seenLogins.some((name) => !name || name.trim() !== name))) ||
@@ -99,7 +111,17 @@ function parse(raw: string): DeviceOwnerReviewState {
     state.logins === null ||
     Object.values(state.logins).some(
       (whose) => whose !== 'owners' && whose !== 'anothers',
-    )
+    ) ||
+    (state.deletedDevices !== undefined &&
+      (typeof state.deletedDevices !== 'object' ||
+        state.deletedDevices === null ||
+        !Object.values(state.deletedDevices).every(
+          (login) => typeof login === 'string' && login !== '',
+        ))) ||
+    (state.forgottenDevices !== undefined &&
+      (typeof state.forgottenDevices !== 'object' ||
+        state.forgottenDevices === null ||
+        !Object.values(state.forgottenDevices).every(Number.isInteger)))
   )
     throw new Error('device owner review state is malformed');
   return value as DeviceOwnerReviewState;
@@ -116,8 +138,9 @@ export class DeviceOwnerReviewStore {
    */
   constructor(securityDirectory: string, legacyDevices: () => string[]) {
     this.#path = join(securityDirectory, DEVICE_OWNER_REVIEW_FILE);
-    if (existsSync(this.#path)) {
-      this.#state = parse(readFileSync(this.#path, 'utf8'));
+    const stored = readIfThere(this.#path);
+    if (stored !== undefined) {
+      this.#state = parse(stored);
       return;
     }
     const legacy = legacyDevices();
@@ -134,6 +157,12 @@ export class DeviceOwnerReviewStore {
 
   get state(): DeviceOwnerReviewState {
     return this.#state;
+  }
+
+  noteForgottenDevices(devices: Readonly<Record<string, number>>): void {
+    const state = { ...this.#state, forgottenDevices: devices };
+    this.#persist(state);
+    this.#state = state;
   }
 
   /** A device without a login that waits for "This is my device". */
@@ -164,12 +193,40 @@ export class DeviceOwnerReviewStore {
     this.#persist();
   }
 
-  /** Only a device without a login or account needs its id kept. */
-  rememberRemovedDevice(deviceId: string, keepId: boolean): void {
-    if (this.isUnconfirmed(deviceId) === keepId) return;
+  /** The login a deleted device came under. */
+  deletedDeviceLogin(deviceId: string): string | undefined {
+    const devices = this.#state.deletedDevices ?? {};
+    return Object.hasOwn(devices, deviceId) ? devices[deviceId] : undefined;
+  }
+
+  /**
+   * Before a device's record goes. Only one without a login or account needs
+   * its id kept as waiting; with a login, that login answers for it.
+   */
+  rememberRemovedDevice(
+    deviceId: string,
+    keepId: boolean,
+    login?: string,
+  ): void {
+    if (
+      this.isUnconfirmed(deviceId) === keepId &&
+      this.deletedDeviceLogin(deviceId) === login
+    )
+      return;
     const waiting = this.#state.unconfirmed;
     const state = {
       ...this.#state,
+      ...(login === undefined
+        ? {}
+        : {
+            seenLogins: [
+              ...new Set([...(this.#state.seenLogins ?? []), login]),
+            ],
+            deletedDevices: {
+              ...this.#state.deletedDevices,
+              [deviceId]: login,
+            },
+          }),
       unconfirmed: keepId
         ? [...waiting, deviceId]
         : waiting.filter((id) => id !== deviceId),
@@ -223,6 +280,43 @@ export class DeviceOwnerReviewStore {
       now,
       { logins: { ...this.#state.logins, [name]: whose } },
     );
+  }
+
+  /**
+   * Takes an answered login's name out of everything kept here. If it was
+   * somebody else's, only that somebody was here stays, in the same write.
+   */
+  removeLogin(login: string, now: number): void {
+    const name = login.toLowerCase();
+    const whose = this.whoseLogin(name);
+    if (whose === undefined) return;
+    const without = <T>(
+      record: Readonly<Record<string, T>> = {},
+      drop: (key: string, value: T) => boolean,
+    ) =>
+      Object.fromEntries(
+        Object.entries(record).filter(([key, value]) => !drop(key, value)),
+      );
+    const state: DeviceOwnerReviewState = {
+      ...this.#state,
+      logins: without(this.#state.logins, (key) => key === name),
+      seenLogins: (this.#state.seenLogins ?? []).filter((key) => key !== name),
+      deletedDevices: without(
+        this.#state.deletedDevices,
+        (_id, under) => under === name,
+      ),
+      ...(whose === 'anothers'
+        ? { otherPeopleSeen: true, anothersLoginRemoved: true }
+        : {}),
+      audit: [
+        ...this.#state.audit.map(({ login: of, ...entry }) =>
+          of === undefined || of === name ? entry : { ...entry, login: of },
+        ),
+        { at: now, action: 'login-removed', by: 'operator' },
+      ],
+    };
+    this.#persist(state);
+    this.#state = state;
   }
 
   /**
@@ -330,6 +424,8 @@ export class DeviceOwnerReviewStore {
       closeSync(descriptor);
     }
     renameFileSyncRetrying(temporary, this.#path);
+    // Else a power cut can bring the earlier file back.
+    fsyncDirectorySync(dirname(this.#path));
     this.#peoplePending = false;
   }
 }

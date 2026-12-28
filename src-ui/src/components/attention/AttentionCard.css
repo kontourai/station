@@ -388,3 +388,9 @@
 .attention-item__waiting .skeleton {
   block-size: 1.5rem;
 }
+
+/* Its review dialog shows the same request; the dialog lives outside the row,
+   so it stays while the row steps aside. */
+.attention-item.attention-item--behind-review {
+  display: none;
+}

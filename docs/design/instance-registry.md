@@ -178,7 +178,8 @@ itself is temp-write + `fsyncSync` + `renameSync` + a directory `fsync` (via
 `fsyncDirectorySync` from `packages/shared/src/fs-windows-compat.ts`, already
 Windows-safe) + re-open-and-verify — the same atomic-write-with-verify shape
 `packages/cli/src/commands/lifecycle.ts`'s `writeInstanceState` uses, minus its
-per-record backup/restore ceremony. The mutation lock serializes writers;
+per-record backup/restore ceremony. On Windows the temporary file is created
+with an ACL for the current user alone. The mutation lock serializes writers;
 readers do not acquire it. Publishing a complete temporary file by atomic rename
 lets a reader observe the old or new payload instead of partially written JSON.
 A failure after rename can still leave the new payload visible and must not be

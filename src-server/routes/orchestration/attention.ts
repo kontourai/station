@@ -77,6 +77,17 @@ export function createAttentionRoutes(
      */
     viewerIsOperator?: (c: Context) => boolean;
     /**
+     * Whether THIS request may answer "This is my device" as Devices with
+     * access would let it. Absent fails closed: no waiting device is named.
+     */
+    viewerMayAnswerOwner?: (c: Context) => boolean;
+    /**
+     * Whether THIS request may keep a waiting access token, as
+     * `POST /api/pairing/people/:principalId/tokens/:tokenId/keep` would.
+     * Absent fails closed.
+     */
+    viewerMayKeepWaitingTokens?: (c: Context) => boolean;
+    /**
      * Whether THIS request's caller passes the HTTP boundary and the
      * station-control dispatch scope (`approve`) for
      * `POST /api/orchestration/delegations/:taskId/respond` on a
@@ -158,6 +169,8 @@ export function createAttentionRoutes(
     ...(options.dueFollowUps
       ? { dueFollowUps: () => options.dueFollowUps?.(c.req.raw) ?? [] }
       : {}),
+    mayAnswerOwner: options.viewerMayAnswerOwner?.(c) ?? false,
+    mayKeepWaitingTokens: options.viewerMayKeepWaitingTokens?.(c) ?? false,
     ...(options.viewerMayRespondToPeerTask
       ? {
           mayRespondToPeerTask: (

@@ -76,11 +76,18 @@ export function chatFileReturn(
     remember({
       stationId,
       surfaceId,
-      projectId,
-      projectSlug,
-      path,
-      thread,
-      trigger,
+      // A stale or reused surface must never borrow this chat's Project.
+      projectFor: (state) =>
+        state.projectSlug === projectSlug &&
+        state.path === path &&
+        state.thread === thread
+          ? projectId
+          : null,
+      returnFocus() {
+        // Switching tabs already gave focus to the new tab.
+        if (trigger.isConnected && document.activeElement === document.body)
+          trigger.focus({ preventScroll: true });
+      },
       selection: conversationSelectionKey({
         conversationId: link.conversationId,
         threadId: link.threadId,

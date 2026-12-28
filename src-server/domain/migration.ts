@@ -12,6 +12,7 @@ import type {
   LayoutDefinition,
 } from '@kontourai/station-contracts/layout';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { OpenToOthersError } from '@kontourai/station-shared/station-home-folder';
 import { createLogger } from '../utils/logger.js';
 import { FileStorageAdapter } from './file-storage-adapter.js';
 import { runOrchestrationEventMigration } from './migrations/003-orchestration-events.js';
@@ -38,6 +39,19 @@ function isLegacyLayoutDefinition(value: unknown): value is LayoutDefinition {
 const BUILTIN_VECTOR_DB_ID = 'lancedb-builtin';
 const BUILTIN_VECTOR_DB_NAME = 'Station built-in';
 
+/**
+ * Station's own entry, not the person's: while the folder with the keys can't
+ * be closed it waits for a later start, and this one goes on.
+ */
+async function saveWhenClosed(save: Promise<void>): Promise<void> {
+  try {
+    await save;
+  } catch (error) {
+    if (!(error instanceof OpenToOthersError)) throw error;
+    logger.warn('Left out until the folder is private', { path: error.path });
+  }
+}
+
 export async function runStartupMigrations(
   projectHomeDir: string,
 ): Promise<void> {
@@ -51,20 +65,24 @@ export async function runStartupMigrations(
       connection.id === BUILTIN_VECTOR_DB_ID && connection.type === 'lancedb',
   );
   if (builtinVectorDb && builtinVectorDb.name !== BUILTIN_VECTOR_DB_NAME) {
-    await storageAdapter.saveProviderConnection({
-      ...builtinVectorDb,
-      name: BUILTIN_VECTOR_DB_NAME,
-    });
+    await saveWhenClosed(
+      storageAdapter.saveProviderConnection({
+        ...builtinVectorDb,
+        name: BUILTIN_VECTOR_DB_NAME,
+      }),
+    );
   }
   if (!existing.some((c) => c.capabilities.includes('vectordb'))) {
-    await storageAdapter.saveProviderConnection({
-      id: BUILTIN_VECTOR_DB_ID,
-      type: 'lancedb',
-      name: BUILTIN_VECTOR_DB_NAME,
-      config: { dataDir: `${projectHomeDir}/vectordb` },
-      enabled: true,
-      capabilities: ['vectordb'] as ('llm' | 'embedding' | 'vectordb')[],
-    });
+    await saveWhenClosed(
+      storageAdapter.saveProviderConnection({
+        id: BUILTIN_VECTOR_DB_ID,
+        type: 'lancedb',
+        name: BUILTIN_VECTOR_DB_NAME,
+        config: { dataDir: `${projectHomeDir}/vectordb` },
+        enabled: true,
+        capabilities: ['vectordb'] as ('llm' | 'embedding' | 'vectordb')[],
+      }),
+    );
   }
 
   // SUNSET(#3878): the pre-projects layout migration below is removed after

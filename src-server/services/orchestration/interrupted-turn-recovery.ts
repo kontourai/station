@@ -98,7 +98,12 @@ interface InterruptedTurnRecoveryDeps {
    * `void`. Narrowing it would silently convert "declined" into "done".
    */
   publishEvent: (event: CanonicalRuntimeEvent) => boolean;
-  recoverDurableTurn?: DurableTurnHandoff;
+  /** `closed`: nobody may take the turn up again, and the chat says why. */
+  recoverDurableTurn?: (
+    input: Parameters<DurableTurnHandoff>[0],
+  ) => Promise<
+    Awaited<ReturnType<DurableTurnHandoff>> | { readonly closed: string }
+  >;
   logger: InterruptedTurnRecoveryLogger;
 }
 
@@ -803,6 +808,7 @@ export class InterruptedTurnRecovery {
           return false;
         };
         if (movedOn()) continue;
+        let reason = pass.reason;
         const ownStart =
           derivedOwn?.start ??
           (ownTurnId === undefined
@@ -866,7 +872,8 @@ export class InterruptedTurnRecovery {
             continue;
           }
           if (handoff === 'claimed') continue;
-          if (handoff !== 'not-owned')
+          if (typeof handoff === 'object') reason = handoff.closed;
+          else if (handoff !== 'not-owned')
             throw new Error('Invalid durable turn handoff result');
           if (movedOn()) continue;
         }

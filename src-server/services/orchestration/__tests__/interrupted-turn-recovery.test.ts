@@ -40,6 +40,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import type { AccessState } from '../../ssh/environment-security-service.js';
+import { NOT_CONTINUED_REASON } from '../coding-engine-for-others.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import {
@@ -3177,6 +3180,8 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       path,
       threadId,
       provider: 'station-agent',
+      // Station takes a turn up again only for somebody on record.
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       boundaryState: 'accepted',
       duringTurn: [
         approval(threadId, 'approval-1', { provider: 'station-agent' }),
@@ -3218,6 +3223,7 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       path: databasePath(),
       threadId,
       provider: 'station-agent',
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       boundaryState: 'accepted',
       duringTurn: [
         approval(threadId, 'approval-1', { provider: 'station-agent' }),
@@ -3250,6 +3256,93 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
     ).toBe(false);
   });
 
+  test.each([
+    ['is theirs', 'stands'],
+    ['has no access', 'ended'],
+  ] as const)(
+    'while the owner is still asked whose device it is, a cut-off turn stays untouched; once the device %s, that answer decides',
+    async (_answer, answer) => {
+      const path = databasePath();
+      const threadId = `durable-owner-asked-${answer}`;
+      const eventStore = bootAfterCrash({
+        path,
+        threadId,
+        provider: 'station-agent',
+        userId: 'device:asked',
+        boundaryState: 'accepted',
+        duringTurn: [
+          approval(threadId, 'approval-1', { provider: 'station-agent' }),
+        ],
+      });
+      stores.push(eventStore);
+      eventStore.upsertSession({
+        provider: 'station-agent',
+        threadId,
+        status: 'running',
+        createdAt: '2026-08-16T00:00:00.000Z',
+        updatedAt: '2026-08-16T00:00:02.000Z',
+      });
+      let access: AccessState = 'waits';
+      const handoff = vi.fn(async () => 'claimed' as const);
+      const warn = vi.fn();
+      const service = new OrchestrationService({
+        adapterRegistry: createRegistry(),
+        eventBus: new EventBus(),
+        eventStore,
+        logger: { ...logger, warn },
+        recoverDurableTurn: handoff,
+        accessState: () => access,
+        otherStation: () => ({ mine: answer === 'stands' }),
+      });
+      const recovery = (service as any).interruptedTurns;
+      const before = eventStore.listEvents(threadId).length;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        expect(await recovery.consume()).toHaveLength(1);
+        const lines = warn.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        // Ten tries later: nothing started, nothing written, nothing more logged.
+        expect(handoff).not.toHaveBeenCalled();
+        expect(eventStore.listEvents(threadId)).toHaveLength(before);
+        expect(warn).toHaveBeenCalledTimes(lines);
+        // It runs nowhere: an update that waits for quiet needn't wait for it.
+        expect(service.listActiveTurnThreadIds()).toEqual([threadId]);
+        const quiet = service.reserveIdleRestart();
+        expect(quiet).toHaveProperty('release');
+        if ('release' in quiet) quiet.release();
+        // One that runs here holds the update up, whoever it is for.
+        const running = {
+          method: 'turn.started',
+          threadId,
+          turnId: 'turn-here',
+        };
+        const coordinator = Reflect.get(
+          service,
+          'sessionExecutionCoordinator',
+        ) as { observe(event: unknown): void };
+        coordinator.observe(running);
+        expect(service.reserveIdleRestart()).toEqual({ turns: 1 });
+        coordinator.observe({ ...running, method: 'turn.completed' });
+
+        access = answer;
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(handoff).toHaveBeenCalledTimes(answer === 'stands' ? 1 : 0);
+        const closed = eventStore
+          .listEvents(threadId)
+          .flatMap(({ payload }) =>
+            payload.method === 'turn.aborted' ? [payload.reason] : [],
+          );
+        expect(closed).toEqual(
+          answer === 'ended' ? [NOT_CONTINUED_REASON] : [],
+        );
+        expect(warn).toHaveBeenCalledTimes(lines + 1);
+      } finally {
+        recovery.stop();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   test('shutdown during a durable handoff retains the boundary for the next boot', async () => {
     const path = databasePath();
     const threadId = 'durable-handoff-shutdown';
@@ -3257,6 +3350,7 @@ describe('#3071: a request the interrupted turn opened is settled', () => {
       path,
       threadId,
       provider: 'station-agent',
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
       boundaryState: 'accepted',
       duringTurn: [
         approval(threadId, 'approval-1', { provider: 'station-agent' }),

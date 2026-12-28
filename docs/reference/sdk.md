@@ -2082,10 +2082,9 @@ evicted at once. `setStationPersonGroup` resolves `{ person, revocations }`,
 where `revocations` is keyed by each device whose full access was reset.
 
 For a token marked `waiting`, the owner can use
-`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }` or
-`useKeepWaitingAccessTokensMutation` with a list of token IDs. The latter
-skips tokens that stopped waiting. These decisions are also available to
-the Station app on the host with its original local grant.
+`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }`, one token
+at a time; nothing keeps several with one answer. This decision is also
+available to the Station app on the host with its original local grant.
 
 The group, mint and revoke writes explicitly reject HTTP 202 `step_up_required` with
 `StationStepUpRequiredError` (a `StationAccessError` with `status: 202` and

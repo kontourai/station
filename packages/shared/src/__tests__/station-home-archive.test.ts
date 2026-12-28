@@ -901,3 +901,55 @@ describe('a corruption marker never travels in a backup', () => {
     expect(paths).not.toContain(`data/${SQLITE_CORRUPTION_MARKER_FILE}`);
   });
 });
+
+it('replaces nothing when another folder has taken its place meanwhile', () => {
+  const fixture = homeFixture();
+  const { backupDir } = createStationHomeBackup({
+    homeDir: fixture.home,
+    outputDir: join(fixture.root, 'backup'),
+  });
+  const aside = join(fixture.root, 'aside');
+  expect(() =>
+    restoreStationHomeBackup({
+      homeDir: fixture.home,
+      backupDir,
+      confirm: true,
+      beforePublish: () => {
+        renameSync(fixture.home, aside);
+        mkdirSync(fixture.home);
+        writeFileSync(join(fixture.home, 'other.txt'), 'other');
+      },
+    }),
+  ).toThrow(/could not be|was replaced by another folder/);
+  expect(readFileSync(join(fixture.home, 'other.txt'), 'utf8')).toBe('other');
+});
+
+it('the way back removes only what this restore put there', () => {
+  const fixture = homeFixture();
+  const { backupDir } = createStationHomeBackup({
+    homeDir: fixture.home,
+    outputDir: join(fixture.root, 'backup'),
+  });
+  let refused: Error | undefined;
+  try {
+    restoreStationHomeBackup({
+      homeDir: fixture.home,
+      backupDir,
+      confirm: true,
+      afterPublish: () => {
+        renameSync(fixture.home, join(fixture.root, 'aside'));
+        mkdirSync(fixture.home);
+        writeFileSync(join(fixture.home, 'other.txt'), 'other');
+        throw new Error('made up');
+      },
+    });
+  } catch (error) {
+    refused = error as Error;
+  }
+  const why = refused?.cause as AggregateError;
+  expect(why.errors.map(({ message }) => message)).toEqual([
+    'made up',
+    expect.stringContaining('was replaced by another folder meanwhile'),
+  ]);
+  expect(readFileSync(join(fixture.home, 'other.txt'), 'utf8')).toBe('other');
+});

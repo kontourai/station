@@ -5603,6 +5603,7 @@ export class StationRuntime {
     return (this.stationPeople ??= stationPeopleSources({
       home: this.configLoader.getProjectHomeDir(),
       chatMakers: () => this.orchestrationEventStore.recordedSessionOwnerIds(),
+      chatsByMaker: () => this.orchestrationEventStore.recordedChatsByStarter(),
       membership: () => this.projectMembership?.service,
       localAccounts: () => this.localAccounts?.administration,
       groupPrincipalIds: () =>
@@ -5624,6 +5625,17 @@ export class StationRuntime {
    * exists.
    */
   private async reconcileDeviceOwners(): Promise<void> {
+    // First: nothing on this start has settled or deleted a device yet.
+    try {
+      this.environmentSecurityService.devicePairing.noteForgottenDevices(() =>
+        this.orchestrationEventStore.recordedDeviceChats(),
+      );
+    } catch (error) {
+      // It only counts for `station doctor`; the next start tries again.
+      this.logger.warn('Could not note the older devices with chats', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     await settleDeviceOwnersAtStartup({
       devicePairing: this.environmentSecurityService.devicePairing,
       ...this.stationPeopleSources(),

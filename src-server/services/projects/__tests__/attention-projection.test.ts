@@ -164,6 +164,16 @@ function makeService(opts: {
   automations?: () => Promise<readonly SchedulerJob[]>;
   accessTokensWaiting?: () => readonly never[];
   openLogins?: () => readonly string[];
+  waitingDevices?: () => readonly {
+    id: string;
+    name: string;
+    since: number;
+    approvedBy?: string;
+    scope: string;
+  }[];
+  tokenMaker?: (tokenId: string) => string | undefined;
+  openPrincipal?: (principalId: string) => boolean;
+  loginOfDevice?: (deviceId: string) => string | undefined;
   /** #2323 S5: the real proposal store, read live on every `list()`. */
   pluginProposals?: Pick<PluginLifecycleProposalService, 'listOpen'>;
   gateReviews?:
@@ -281,6 +291,10 @@ function makeService(opts: {
       automations: opts.automations,
       accessTokensWaiting: opts.accessTokensWaiting,
       openLogins: opts.openLogins,
+      waitingDevices: opts.waitingDevices,
+      tokenMaker: opts.tokenMaker,
+      openPrincipal: opts.openPrincipal,
+      loginOfDevice: opts.loginOfDevice,
       signInWorkingSince: opts.signInWorkingSince,
       connectedEngine: opts.connectedEngine,
       errorCutOffWork: (threadId) => threadId === 'worked',
@@ -5147,7 +5161,7 @@ describe('access tokens that wait for the owner', () => {
       title:
         '4 access tokens stopped working: Station can’t tell which device made them',
       tokenNames: ['Backup', 'Deploy', 'c', 'd'],
-      body: 'Keep or revoke them under People in the Station app on its computer, or replace your own in Settings on your phone.',
+      body: 'Keep or revoke them on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
       source: { tokenIds: ['id-Backup', 'id-Deploy', 'id-c', 'id-d'] },
       openHref: '/station/people',
     });
@@ -5161,7 +5175,7 @@ describe('access tokens that wait for the owner', () => {
       title:
         'An access token stopped working: Station can’t tell which device made it',
       tokenNames: ['Backup'],
-      body: 'Keep or revoke it under People in the Station app on its computer, or replace your own in Settings on your phone.',
+      body: 'Keep or revoke it on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
     });
     tokens.splice(0);
     expect(await entries(service)).toEqual([]);
@@ -5202,7 +5216,7 @@ describe('access tokens that wait for the owner', () => {
     });
     const [notice] = await entries(service);
     expect(notice?.body).toContain(
-      'Keep or revoke them under People in the Station app on its computer, or replace your own in Settings on your phone.',
+      'Keep or revoke them on Station’s computer: in the app, or with “station environment people”. Or replace your own in Settings on your phone.',
     );
     expect(notice).toMatchObject({ tokenNames: names });
     expect(notice?.body?.length).toBeLessThanOrEqual(140);
@@ -5319,5 +5333,192 @@ describe('automations that won’t run', () => {
       },
     });
     expect(await entries(service)).toEqual([]);
+  });
+});
+
+describe('the owner’s answers after an update', () => {
+  const PAIRED = Date.parse('2026-10-01T00:00:00.000Z');
+  const phone = {
+    id: 'phone-1',
+    name: 'Old phone',
+    since: PAIRED,
+    approvedBy: 'the Station owner',
+    scope: 'orchestration:read',
+  };
+  const PHONE =
+    'First answer whose this phone is; its automations may come back by themselves.';
+  const SIGN_IN =
+    'First answer whose this sign-in is; its automations may come back by themselves.';
+  const BOTH =
+    'First answer whose these phones and sign-ins are; their automations may come back by themselves.';
+  const held = (name: string, userId?: string) =>
+    ({
+      name,
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      wontRun: 'another-person',
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: `id-${name}` },
+      ...(userId ? { createdBy: { userId } } : {}),
+    }) as SchedulerJob;
+  const viewer = (over: Record<string, boolean> = {}) =>
+    ({ isOperator: true, mayAnswerOwner: true, ...over }) as never;
+  const read = async (
+    service: ReturnType<typeof makeService>,
+    who = viewer(),
+  ) => (await service.list(undefined, who)).items;
+
+  test('a waiting phone is asked of who may answer it, at the time it was paired', async () => {
+    const devices = [phone];
+    const service = makeService({ waitingDevices: () => devices });
+    const items = await read(service);
+    expect(items.filter(({ kind }) => kind === 'device-owner')).toEqual([
+      expect.objectContaining({
+        id: 'device-owner:phone-1',
+        title: 'Is “Old phone” your device?',
+        createdAt: new Date(PAIRED).toISOString(),
+        updatedAt: new Date(PAIRED).toISOString(),
+        source: {
+          deviceId: 'phone-1',
+          deviceName: 'Old phone',
+          addedAt: PAIRED,
+          approvedBy: 'the Station owner',
+          scope: 'orchestration:read',
+        },
+      }),
+    ]);
+    // Read again, or by a new Station after a restart: the same entry.
+    const restarted = makeService({ waitingDevices: () => devices });
+    expect(await read(restarted)).toEqual(items);
+    for (const who of [
+      viewer({ mayAnswerOwner: false }),
+      viewer({ isOperator: false }),
+    ])
+      expect(
+        (await read(service, who)).some(({ kind }) => kind === 'device-owner'),
+      ).toBe(false);
+    devices.splice(0);
+    expect(await read(service)).toEqual([]);
+    const unread = makeService({
+      waitingDevices: () => {
+        throw new Error('not opened yet');
+      },
+    });
+    expect(await read(unread)).toEqual([]);
+  });
+
+  test('come as sign-in, phone, then tokens and automations; the rest keep their places', async () => {
+    const service = makeService({
+      openLogins: () => ['casey@example.test'],
+      waitingDevices: () => [{ ...phone, since: Date.now() + 60_000 }],
+      accessTokensWaiting: () =>
+        [{ id: 't', name: 'Backup', waiting: 'maker-not-recorded' }] as never,
+      automations: async () => [held('digest')],
+    });
+    const kinds = (await read(service)).map(({ kind }) => kind);
+    expect(kinds.indexOf('login-owner')).toBeLessThan(
+      kinds.indexOf('device-owner'),
+    );
+    expect(kinds.indexOf('device-owner')).toBeLessThan(
+      Math.min(
+        kinds.indexOf('access-tokens-waiting'),
+        kinds.indexOf('automations-held'),
+      ),
+    );
+  });
+
+  test('automations say to answer first only while their question is open', async () => {
+    const devices = [phone];
+    const logins = ['casey@example.test'];
+    const jobs = [held('from-phone', 'human:device:phone-1')];
+    const service = makeService({
+      waitingDevices: () => devices,
+      openLogins: () => logins,
+      automations: async () => jobs,
+    });
+    const body = async (who = viewer()) =>
+      (await read(service, who)).find(({ kind }) => kind === 'automations-held')
+        ?.body;
+    expect(await body()).toBe(`from-phone. ${PHONE}`);
+    // Somebody who isn't asked about the phone isn't told to answer it.
+    expect(await body(viewer({ mayAnswerOwner: false }))).toBe(
+      'from-phone. Take over what you want to keep.',
+    );
+    // An open sign-in's automation: every owner sees that question.
+    jobs.push(held('from-login', 'human:tailscale-serve:Casey@example.test'));
+    expect(await body(viewer({ mayAnswerOwner: false }))).toBe(
+      `from-phone, from-login. ${SIGN_IN} Take over the others you want to keep.`,
+    );
+    // A deleted phone has nothing to answer: Take over is never held back.
+    jobs.push(held('from-deleted', 'human:device:gone'));
+    expect(await body()).toBe(
+      `from-phone, from-login, from-deleted. ${BOTH} Take over the others you want to keep.`,
+    );
+    // With the answers, the line is gone.
+    devices.splice(0);
+    logins.splice(0);
+    expect(await body()).toBe(
+      'from-phone, from-login, from-deleted. Take over what you want to keep.',
+    );
+  });
+
+  test('a deleted phone whose sign-in is still open: answer first, as for any open question', async () => {
+    const service = makeService({
+      openPrincipal: (id) => id === 'human:device:deleted-under-open-login',
+      automations: async () => [
+        held('from-deleted', 'human:device:deleted-under-open-login'),
+      ],
+    });
+    for (const who of [viewer(), viewer({ mayAnswerOwner: false })])
+      expect(
+        (await read(service, who)).find(
+          ({ kind }) => kind === 'automations-held',
+        )?.body,
+      ).toBe(`from-deleted. ${SIGN_IN}`);
+  });
+
+  test('a phone under an open sign-in and that sign-in are one question, not two', async () => {
+    const service = makeService({
+      openLogins: () => ['casey@example.test'],
+      openPrincipal: (id) => id === 'human:device:caseys-phone',
+      loginOfDevice: (id) =>
+        id === 'caseys-phone' ? 'Casey@example.test' : undefined,
+      automations: async () => [
+        held('from-the-phone', 'human:device:caseys-phone'),
+        held('from-the-sign-in', 'human:tailscale-serve:casey@example.test'),
+      ],
+    });
+    expect(
+      (await read(service)).find(({ kind }) => kind === 'automations-held')
+        ?.body,
+    ).toBe(`from-the-phone, from-the-sign-in. ${SIGN_IN}`);
+  });
+
+  test('one token at a time is offered, only where the keep route takes the answer', async () => {
+    const service = makeService({
+      accessTokensWaiting: () =>
+        ['a', 'b'].map((id) => ({
+          id,
+          name: `Token ${id}`,
+          ownerPrincipalId: 'human:local:operator',
+          scope: 'orchestration:read',
+          waiting: 'maker-unconfirmed',
+        })) as never,
+      tokenMaker: (id) => (id === 'a' ? 'Old phone' : undefined),
+    });
+    const tokens = async (who: never) =>
+      (await read(service, who)).find(
+        ({ kind }) => kind === 'access-tokens-waiting',
+      );
+    expect(await tokens(viewer({ mayKeepWaitingTokens: true }))).toMatchObject({
+      nextToKeep: {
+        id: 'a',
+        name: 'Token a',
+        ownerPrincipalId: 'human:local:operator',
+        scope: 'orchestration:read',
+        madeBy: 'Old phone',
+      },
+    });
+    expect(await tokens(viewer())).not.toHaveProperty('nextToKeep');
   });
 });

@@ -38,6 +38,7 @@ describe('createRuntimeInitializationDeps', () => {
         authorizeCredential: vi.fn(() => true),
         identifyDevice: vi.fn(() => null),
         canSharePersonalConversation: vi.fn(() => false),
+        accessState: vi.fn(() => undefined),
         personalConversationOwnerIds: vi.fn(() => undefined),
         deviceHoldsFullAccess: vi.fn(() => false),
         onlyOwnersSoFar: vi.fn(() => false),

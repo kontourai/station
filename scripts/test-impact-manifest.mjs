@@ -1080,6 +1080,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-server/services/orchestration/__tests__/conversation-deletion-tables.scan.test.ts',
   // Greps src-server for provider engine starts outside the reviewed list (#6819).
   'src-server/services/orchestration/__tests__/engine-start-seam.test.ts',
+  // Walks src-server for every way to an engine and to a turn; a new one has no
+  // import edge to this suite.
+  'src-server/services/orchestration/__tests__/what-station-starts-by-itself.test.ts',
   'src-server/services/orchestration/__tests__/internal-starts.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.scan.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
@@ -1581,6 +1584,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/install-script.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/ecosystem-manifest.test.ts',
     ],
     reason: 'installer is run by its tests, not imported',
@@ -1594,10 +1598,21 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     tests: [
       'scripts/__tests__/install-ps1.test.ts',
       'scripts/__tests__/install-ps1-full.test.ts',
+      'scripts/__tests__/install-private-folder.test.ts',
       'scripts/__tests__/install-script-generated.test.ts',
       'scripts/__tests__/release-manifest-vectors.test.ts',
     ],
     reason: 'Windows installer is run and read by its tests, not imported',
+  },
+  {
+    // Embedded in install.ps1 and compiled into the desktop app.
+    pattern: 'packages/shared/src/installer/private-folder.ps1',
+    supplemental: true,
+    tests: [
+      'scripts/__tests__/install-private-folder.test.ts',
+      'scripts/__tests__/install-script-generated.test.ts',
+    ],
+    reason: 'the working folder of installs and updates on Windows',
   },
   {
     pattern: 'config/channel-ports.json',

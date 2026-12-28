@@ -13,6 +13,13 @@ export function pairingLoginRefusal(code?: string): string | undefined {
   }
 }
 
+/**
+ * Shown before "Somebody else’s" for the sign-in of Station’s own computer,
+ * on the page and at the terminal (`station environment people not-mine`).
+ */
+export const ownLoginWarning = (login: string) =>
+  `${login} is the sign-in of Station’s computer. Your own phones under it stop working until you change this answer on that computer.`;
+
 export const pairingLoginCopy = {
   answerInApp: 'Approve this request in the Station app on Station’s computer.',
   answerElsewhere:

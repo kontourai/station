@@ -415,6 +415,7 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
     // about the owner of a device or login with a passkey.
     (method === 'POST' &&
       (path === '/api/pairing/logins/owner' ||
+        path === '/api/pairing/logins/remove' ||
         /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name|owner|machine-load)$/.test(
           path,
         ))) ||
@@ -431,7 +432,6 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
         /^\/api\/pairing\/operator-passkeys\/[^/]+$/.test(path))) ||
     (method === 'PUT' && /^\/api\/pairing\/people\/[^/]+\/group$/.test(path)) ||
     (method === 'POST' &&
-      (/^\/api\/pairing\/people\/[^/]+\/tokens(?:\/[^/]+\/keep)?$/.test(path) ||
-        path === '/api/pairing/waiting-tokens/keep'))
+      /^\/api\/pairing\/people\/[^/]+\/tokens(?:\/[^/]+\/keep)?$/.test(path))
   );
 }

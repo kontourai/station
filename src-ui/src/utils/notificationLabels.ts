@@ -27,6 +27,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'automations-held': "Won't run",
   'access-tokens-waiting': 'Access tokens',
   'login-owner': 'Your sign-ins',
+  'device-owner': 'Your devices',
   // #2064 D4: the two kinds Review used to own alone. Verdict vocabulary
   // applies here too — a proposed change is DECIDED (approve/reject), a gate
   // review is READ, and neither is an "approval request".

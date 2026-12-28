@@ -1,14 +1,19 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, unlink } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync } from 'node:fs';
+import { mkdir, readdir, readFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publishJsonFileWithOwnedLock } from '@kontourai/station-shared/json-file-storage';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type {
+  ChatsOfNumber,
   Conversation,
   ConversationQueryOptions,
 } from '../../domain/conversation-memory-storage.js';
 import { tornRecordQuarantinePath } from './memory-adapter-messages.js';
+import { withFileMutation } from './memory-adapter-mutation-queue.js';
 import {
-  MemoryAdapterPaths,
+  isOnePlainPart,
+  type MemoryAdapterPaths,
   SET_ASIDE_AGENT_CHATS_DIR,
 } from './memory-adapter-paths.js';
 
@@ -58,11 +63,32 @@ export function applyConversationQueryOptions(
   return filtered.slice(offset, offset + limit);
 }
 
+/** A new chat can't go by a number that is in use. */
+export class ConversationNumberInUseError extends Error {
+  constructor() {
+    super('Conversation not found');
+    this.name = 'ConversationNumberInUseError';
+  }
+}
+
+/** Where a record that can't be made out is kept when a new one takes its place. */
+const unreadableRecordPath = (recordPath: string) => `${recordPath}.unreadable`;
+
 export interface MemoryConversationStore {
   loadConversationFromDisk(
     conversationId: string,
   ): Promise<Conversation | null>;
   persistConversation(conversation: Conversation): Promise<void>;
+  chatsOfNumber(conversationId: string): Promise<ChatsOfNumber>;
+  /**
+   * A new record, only under a number nothing goes by. `mayGoOn` decides about
+   * what is left of a damaged chat, and one put aside; a whole one is never
+   * written over.
+   */
+  createConversation(
+    conversation: Conversation,
+    mayGoOn?: (left: ChatsOfNumber) => boolean,
+  ): Promise<void>;
   /**
    * Serialized read-compute-write update, closing the TOCTOU class a plain
    * "read outside, write inside" `updateConversation` has (archive#1566
@@ -156,6 +182,7 @@ export function createMemoryConversationStore(options: {
     conversationId: string,
     fresh = false,
   ): Promise<Conversation | null> {
+    if (!isOnePlainPart(conversationId)) return null;
     if (!fresh && conversationCache.has(conversationId)) {
       return conversationCache.get(conversationId)!;
     }
@@ -230,6 +257,170 @@ export function createMemoryConversationStore(options: {
     return queueConversationMutation(conversation.id, () =>
       writeConversationToDisk(conversation),
     );
+  }
+
+  /** Unlike `existsSync`, throws when it can't be told. */
+  function exists(path: string): boolean {
+    try {
+      return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+    } catch (error) {
+      // Nothing is kept where a folder is a file, or under a name no file can have.
+      const { code } = error as NodeJS.ErrnoException;
+      if (code === 'ENOTDIR' || code === 'ENAMETOOLONG') return false;
+      throw error;
+    }
+  }
+
+  /** Cut off or not, a record may still say whose it was. */
+  function ownerNamedIn(text: string): string | undefined {
+    const named = /"userId"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(text)?.[1];
+    try {
+      return named === undefined ? undefined : (JSON.parse(named) as string);
+    } catch {
+      return undefined;
+    }
+  }
+
+  const toldClosed = new Set<string>();
+  /** Once per folder: other people wait until it is put right. */
+  function tellClosed(folder: string, error: unknown): void {
+    if (toldClosed.has(folder)) return;
+    toldClosed.add(folder);
+    logger.error(
+      "A folder with chats can't be looked into, so other people's chats don't start",
+      { folder: paths.fromHome(folder), error },
+    );
+  }
+
+  /** `undefined`: it can't be looked into. */
+  async function foldersIn(path: string): Promise<string[] | undefined> {
+    try {
+      return (await readdir(path, { withFileTypes: true }))
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => name);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      tellClosed(path, error);
+      return undefined;
+    }
+  }
+
+  async function chatsOfNumber(
+    conversationId: string,
+  ): Promise<ChatsOfNumber & { whole: boolean }> {
+    if (!isOnePlainPart(conversationId))
+      return { owners: [], damaged: false, files: [], whole: false };
+    const agents = paths.getAgentsDir();
+    const own = await foldersIn(agents);
+    const aside = await foldersIn(join(agents, SET_ASIDE_AGENT_CHATS_DIR));
+    const folders = [
+      ...(own ?? []),
+      ...(aside ?? []).map((name) => join(SET_ASIDE_AGENT_CHATS_DIR, name)),
+    ];
+    let closed = own === undefined || aside === undefined;
+    const unopened: string[] = [];
+    const owners: string[] = [];
+    const left: string[] = [];
+    const unreadable: string[] = [];
+    let readable = false;
+    let whole = false;
+    for (const folder of folders) {
+      const [record, kept, ...others] = conversationAssetPaths(
+        folder,
+        conversationId,
+      );
+      let isThere: boolean;
+      let hasLeft: boolean;
+      try {
+        isThere = exists(record);
+        hasLeft = !isThere && [kept, ...others].some(exists);
+      } catch (error) {
+        // One folder that can't be looked into says nothing about the others.
+        closed = true;
+        tellClosed(join(agents, folder), error);
+        continue;
+      }
+      if (isThere) {
+        const text = await readFile(record, 'utf-8').catch(() => undefined);
+        if (text === undefined) {
+          unopened.push(paths.fromHome(record));
+          continue;
+        }
+        try {
+          const { userId } = JSON.parse(text) as { userId?: unknown };
+          owners.push(typeof userId === 'string' ? userId : '');
+          readable = true;
+          // One put aside is in nobody's way, but it is still somebody's.
+          whole ||= !folder.startsWith(SET_ASIDE_AGENT_CHATS_DIR);
+        } catch {
+          unreadable.push(record);
+          const named = ownerNamedIn(text);
+          if (named !== undefined) owners.push(named);
+        }
+        continue;
+      }
+      if (hasLeft) {
+        left.push(record);
+        // Put aside for a new record that was never written.
+        if (exists(kept)) {
+          const text = await readFile(kept, 'utf-8').catch(() => undefined);
+          const named = text === undefined ? undefined : ownerNamedIn(text);
+          if (text === undefined) unopened.push(paths.fromHome(kept));
+          else if (named !== undefined) owners.push(named);
+        }
+      }
+    }
+    return {
+      owners,
+      damaged: unreadable.length > 0 || (left.length > 0 && !readable),
+      files: [...unreadable, ...(readable ? [] : left)].map((path) =>
+        paths.fromHome(path),
+      ),
+      ...(unopened.length > 0 ? { unopened } : {}),
+      ...(closed ? { closed: true as const } : {}),
+      whole,
+    };
+  }
+
+  function createConversation(
+    conversation: Conversation,
+    mayGoOn: (left: ChatsOfNumber) => boolean = () => false,
+  ): Promise<void> {
+    // One at a time per number, whichever store or process of this home it comes
+    // from. Mac and Windows take upper and lower case for the same file.
+    const number = createHash('sha256')
+      .update(conversation.id.normalize('NFC').toLowerCase())
+      .digest('hex');
+    const lock = join(paths.getAgentsDir(), `.chat-${number}`);
+    const run = async () => {
+      const { whole, ...left } = await chatsOfNumber(conversation.id);
+      const free =
+        left.owners.length === 0 &&
+        !left.damaged &&
+        !left.unopened &&
+        !left.closed;
+      if (whole || (!free && !mayGoOn(left)))
+        throw new ConversationNumberInUseError();
+      const record = paths.getConversationPath(
+        conversation.resourceId,
+        conversation.id,
+      );
+      if (exists(record)) {
+        const kept = unreadableRecordPath(record);
+        if (exists(kept)) throw new ConversationNumberInUseError();
+        await rename(record, kept);
+      }
+      await persistConversation(conversation);
+    };
+    return withFileMutation(lock, async () => {
+      await mkdir(paths.getAgentsDir(), { recursive: true });
+      const release = await acquireFileMutationLockAsync(lock);
+      try {
+        await run();
+      } finally {
+        await release();
+      }
+    });
   }
 
   /**
@@ -387,9 +578,11 @@ export function createMemoryConversationStore(options: {
     resourceId: string,
     conversationId: string,
   ): [record: string, ...rest: string[]] {
+    const record = paths.getConversationPath(resourceId, conversationId);
     const messages = paths.getMessagesPath(resourceId, conversationId);
     return [
-      paths.getConversationPath(resourceId, conversationId),
+      record,
+      unreadableRecordPath(record),
       messages,
       tornRecordQuarantinePath(messages),
       paths.getConversationWorkingMemoryPath(resourceId, conversationId),
@@ -417,6 +610,7 @@ export function createMemoryConversationStore(options: {
     resourceId: string | undefined,
     conversationId: string,
   ): Promise<void> {
+    if (!isOnePlainPart(conversationId)) return;
     const [record, ...rest] = resourceId
       ? conversationAssetPaths(resourceId, conversationId)
       : [];
@@ -465,6 +659,11 @@ export function createMemoryConversationStore(options: {
   return {
     loadConversationFromDisk,
     persistConversation,
+    chatsOfNumber: async (conversationId) => {
+      const { whole: _whole, ...found } = await chatsOfNumber(conversationId);
+      return found;
+    },
+    createConversation,
     updateConversation,
     touchConversation,
     resolveResourceId,

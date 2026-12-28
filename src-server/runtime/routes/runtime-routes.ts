@@ -29,10 +29,7 @@ import {
   pairingUpgradeCopy,
 } from '@kontourai/station-contracts/pairing-copy';
 import { pairingLoginRefusal } from '@kontourai/station-contracts/pairing-login-copy';
-import {
-  isPersonalTokenScope,
-  MAX_PERSONAL_TOKENS_PER_PERSON,
-} from '@kontourai/station-contracts/personal-tokens';
+import { isPersonalTokenScope } from '@kontourai/station-contracts/personal-tokens';
 import { humanPrincipal as deploymentHumanPrincipal } from '@kontourai/station-contracts/principal';
 import type { ProjectMembershipScope } from '@kontourai/station-contracts/project-membership';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
@@ -283,6 +280,7 @@ import { AccountPreferencesStore } from '../../services/identity/account-prefere
 import { accountSharingOriginOptions } from '../../services/identity/account-sharing-origins.js';
 import type { ApplicationSessionService } from '../../services/identity/application-session-service.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
+import { mayGoByNumber } from '../../services/identity/chat-of-number.js';
 import { CustomAppearanceStore } from '../../services/identity/custom-appearance.js';
 import type { LoadedDeploymentAuthentication } from '../../services/identity/deployment-authentication-loader.js';
 import type {
@@ -1075,10 +1073,7 @@ import {
   connectedAccountOwnerIdForTurnAccount,
 } from '../../services/identity/connected-account-owner.js';
 import { identifyIngress } from '../../services/identity/identity-source.js';
-import {
-  isOperatorOwner,
-  sameOwner,
-} from '../../services/identity/operator-owner.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
 import type { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import {
   heldToProjectRoles,
@@ -1093,6 +1088,7 @@ import {
 import { FleetInferenceService } from '../../services/inference/fleet-inference-service.js';
 import { FleetServeReceiptLog } from '../../services/inference/fleet-serve-receipt-log.js';
 import { LocalV1Gateway } from '../../services/inference/local-v1-gateway.js';
+import { DataFolderAccess } from '../../services/infra/data-folder-access.js';
 import { DiagnosticsService } from '../../services/infra/diagnostics-service.js';
 import { createMachineLoadProbe } from '../../services/infra/machine-load.js';
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
@@ -1595,6 +1591,7 @@ import {
 } from './request-station-control.js';
 import {
   mayAnswerDelegatedRequest,
+  type OwnerAnswerRules,
   runtimeAttentionRouteOptions,
   runtimePairingDecisionFor,
 } from './runtime-attention-route-options.js';
@@ -3295,6 +3292,8 @@ export function configureRuntimeRoutes(
       home: context.configLoader.getProjectHomeDir(),
       chatMakers: () =>
         context.orchestrationEventStore?.recordedSessionOwnerIds() ?? [],
+      chatsByMaker: () =>
+        context.orchestrationEventStore?.recordedChatsByStarter() ?? new Map(),
       membership: () => context.projectMembership,
       localAccounts: () => context.localAccounts?.administration,
       groupPrincipalIds: () =>
@@ -3308,6 +3307,7 @@ export function configureRuntimeRoutes(
   };
   const jobOwnership = composeJobOwnership({
     ...ownerFacts,
+    pairing: context.environmentSecurityService.devicePairing,
     hosted: hostedTenantRegistry !== undefined,
     isOperatorOwnerId,
   });
@@ -5172,12 +5172,17 @@ export function configureRuntimeRoutes(
   let grantStillActive:
     | ((grant: { kind: 'autopilot' | 'delegation'; id: string }) => boolean)
     | undefined;
+  // The pairing routes' own owner-answer rules, which the inbox offers by.
+  let ownerAnswers: OwnerAnswerRules | undefined;
   configureDevicePairingHostRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
     {
       deviceRecordRemoved: forgetDevices,
       grantStillActive: (grant) => grantStillActive?.(grant) ?? true,
+      exposeOwnerAnswers: (rules) => {
+        ownerAnswers = rules;
+      },
       operatorCli: () =>
         operatorCliCommand(context.buildProvenanceSnapshot?.channel),
       resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
@@ -5350,6 +5355,9 @@ export function configureRuntimeRoutes(
             )
           : undefined,
         keepAwake: context.keepAwake,
+        dataFolder: hostSettings
+          ? new DataFolderAccess(context.configLoader.getProjectHomeDir())
+          : undefined,
         // A hosted deployment's machine is not its tenants' to inspect.
         machineLoad:
           hostSettings && systemRouteDeps.resourcePosture
@@ -10024,6 +10032,8 @@ export function configureRuntimeRoutes(
         context.orchestrationService.hasActiveTurn(threadId),
       sessionOwnerId: (threadId: string) =>
         context.orchestrationService.sessionRecordedOwnerId(threadId),
+      accessWaits: (userId: string) =>
+        context.orchestrationService.ownerAccessState(userId) === 'waits',
       subscribe: (
         listener: (event: { threadId: string; method: string }) => void,
       ) =>
@@ -10288,8 +10298,14 @@ export function configureRuntimeRoutes(
       },
       ownerWritesInSomebodyElses: (conversationId, userId) =>
         service.ownerWritesInSomebodyElses(conversationId, userId),
-      deviceMaySend: (deviceId, since) =>
-        context.environmentSecurityService.deviceMaySendChat(deviceId, since),
+      deviceMaySend: (deviceId, since, inPerson) =>
+        context.environmentSecurityService.deviceMaySendChat(
+          deviceId,
+          since,
+          inPerson,
+        ),
+      ownLoginWanted: () =>
+        context.environmentSecurityService.devicePairing.ownLoginWanted(),
       inspectDelivery: (
         conversationId,
         clientTurnId,
@@ -12492,27 +12508,12 @@ export function configureRuntimeRoutes(
         tenantExecutionContextForRequest(request),
         isNarrowedDeviceRequest(request),
       ),
-    storedOwner: async (slug, conversationId) => {
-      for (const storeSlug of new Set([slug, 'default'])) {
-        const owner = (
-          await context.memoryAdapters
-            .get(storeSlug)
-            ?.getConversation(conversationId)
-        )?.userId;
-        if (owner !== undefined) return owner;
-      }
-      return undefined;
-    },
-    mayWriteStored: (owner, callerId, request) => {
-      const callerIsOperator =
-        hostedTenantRegistry === undefined && isOperatorOwner(callerId);
-      return (
-        sameOwner(owner, callerId) ||
-        (callerIsOperator &&
-          (owner === getCachedUser().alias ||
-            !isNarrowedDeviceRequest(request)))
-      );
-    },
+    chatOfNumber: (conversationId, callerId) =>
+      mayGoByNumber(
+        context.createMemoryAdapter('default'),
+        conversationId,
+        callerId,
+      ),
   });
   context.app.route(
     '/api/agents',
@@ -19899,6 +19900,7 @@ export function configureRuntimeRoutes(
         stationControlDispatchScope,
         chats: context.orchestrationService,
         pullRequestFeedback,
+        ownerAnswers: () => ownerAnswers,
         taskQuestions: async (c) =>
           projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
             ? projectTaskRoomRuntime.openQuestionsFor({
@@ -20557,6 +20559,7 @@ function pairingErrorStatus(
     error.code === 'request_decided' ||
     error.code === 'request_not_confirmed' ||
     error.code === 'device_active' ||
+    error.code === 'login_in_use' ||
     // station#3816: a conflict, not a bad request — the caller's edit was
     // well-formed and lost a race, and the remedy is to re-read and redo it.
     error.code === 'scope_changed' ||
@@ -22186,6 +22189,8 @@ export function configureDevicePairingHostRoutes(
       kind: 'autopilot' | 'delegation';
       id: string;
     }) => boolean;
+    /** Receives the owner-answer rules below, for the inbox to offer by. */
+    exposeOwnerAnswers?: (rules: OwnerAnswerRules) => void;
     /** #2894 S1: every raw operator-credential use on a device-admin route. */
     observeOperatorCredentialUse?: (
       record: OperatorCredentialUseRecord,
@@ -24014,9 +24019,8 @@ export function configureDevicePairingHostRoutes(
           ? { effectiveScope: pairing.effectiveScopeOfDevice(device.id) }
           : {}),
         connectedClients: connected?.get(device.id) ?? null,
-        ...(device.ownerConfirmation && device.revokedAt === null
-          ? { viewerCanAnswerOwner }
-          : {}),
+        // A removed one is asked about when its record is deleted.
+        ...(device.ownerConfirmation ? { viewerCanAnswerOwner } : {}),
         viewerCanRename:
           accessApproval !== null &&
           pairing.mayRenameDevice(device.id, accessApproval),
@@ -24490,6 +24494,28 @@ export function configureDevicePairingHostRoutes(
       !personApproverPrincipal(pairing, principal)
     );
   };
+  options.exposeOwnerAnswers?.({
+    // As Devices with access sets `viewerCanAnswerOwner`.
+    mayAnswerOwner: (c) => {
+      const request = c.req.raw;
+      const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+      if (
+        principal?.authority === 'operator-session' &&
+        !principal.operatorSession?.isCurrent()
+      )
+        return false;
+      return (
+        'approval' in
+        ownerAnswerAccess(
+          request,
+          operatorSession(request)
+            ? 'session'
+            : currentDeviceAccessApproval(c, request),
+        )
+      );
+    },
+    mayKeepWaitingTokens: mayAnswerForTokens,
+  });
   // The operator answers for a token Station can't tell the maker of.
   app.post(
     '/api/pairing/people/:principalId/tokens/:tokenId/keep',
@@ -24551,70 +24577,6 @@ export function configureDevicePairingHostRoutes(
       }
     },
   );
-  // The same answer for several at once: exactly the tokens the owner was shown,
-  // so one that started waiting since is not kept with them.
-  app.post('/api/pairing/waiting-tokens/keep', async (c) => {
-    if (requestMayBeAnAgent(c.req.raw))
-      return operatorRequired(c, 'operator_credential_required');
-    const operator = operatorSession(c.req.raw);
-    if (!operator && !mayAnswerForTokens(c))
-      return operatorRequired(c, 'operator_credential_required');
-    const body = await c.req.json().catch(() => null);
-    const tokenIds = (body as { tokenIds?: unknown } | null)?.tokenIds;
-    if (
-      !Array.isArray(tokenIds) ||
-      tokenIds.length === 0 ||
-      tokenIds.length > 10 * MAX_PERSONAL_TOKENS_PER_PERSON ||
-      !tokenIds.every((id): id is string => typeof id === 'string') ||
-      new Set(tokenIds).size !== tokenIds.length
-    )
-      return c.json({ error: 'invalid_request' }, 400);
-    const waiting = () =>
-      pairing
-        .tokensWaitingForOwner()
-        .filter((token) => tokenIds.includes(token.id));
-    if (operatorSession(c.req.raw)) {
-      const tokens = waiting();
-      if (tokens.length !== tokenIds.length)
-        return c.json({ error: 'not_found' }, 404);
-      const target = {
-        kind: 'person-token-change',
-        subject: 'waiting-tokens',
-        fingerprint: JSON.stringify({ op: 'keep-all', tokenIds }),
-      };
-      return stepUp(
-        c,
-        target,
-        `Keep ${tokens.length} personal access tokens.`,
-        () => (waiting().length === tokenIds.length ? { ...target } : null),
-        async (_passkeyId, _sessionId, assertCurrent) => {
-          const kept = await pairing.keepPersonalTokens(
-            tokenIds,
-            assertCurrent,
-          );
-          if (kept.length === 0)
-            throw new ConsentCommitRefusedError('The tokens changed.', false);
-          return { kept };
-        },
-        undefined,
-        tokens.map((token) => ({
-          label: token.name,
-          detail: token.ownerPrincipalId,
-        })),
-      );
-    }
-    // Reading the body yielded: the decision stays the operator's.
-    if (!mayAnswerForTokens(c))
-      return operatorRequired(c, 'operator_credential_required');
-    observeOperatorCredentialUse(c, 'POST /api/pairing/waiting-tokens/keep');
-    try {
-      return c.json({ kept: await pairing.keepPersonalTokens(tokenIds) });
-    } catch (error) {
-      if (error instanceof PersonalTokenUnavailableError)
-        return c.json({ error: 'tokens_unavailable' }, 503);
-      throw error;
-    }
-  });
   app.delete('/api/pairing/people/:principalId/tokens/:tokenId', async (c) => {
     const waits = pairing
       .tokensWaitingForOwner()
@@ -24932,6 +24894,50 @@ export function configureDevicePairingHostRoutes(
       if (still instanceof Response) return still;
       answer();
       return c.json({ login, decision });
+    } catch (error) {
+      return c.json(
+        { error: pairingErrorCode(error) },
+        pairingErrorStatus(error),
+      );
+    }
+  });
+  // The name of an answered login goes once nothing stands under it.
+  app.post('/api/pairing/logins/remove', async (c) => {
+    try {
+      const request = c.req.raw;
+      const approval = ownerAnswerApproval(c);
+      if (approval instanceof Response) return approval;
+      observeOperatorCredentialUse(c, 'POST /api/pairing/logins/remove');
+      const body = (await request.json().catch(() => null)) as {
+        login?: unknown;
+      } | null;
+      const login = body?.login;
+      if (typeof login !== 'string')
+        return c.json({ error: 'invalid_request' }, 400);
+      const listed = () => pairing.loginsHere().includes(login.toLowerCase());
+      if (!listed()) return c.json({ error: 'login_not_found' }, 404);
+      if (approval === 'session') {
+        const target = {
+          kind: 'device-access-change',
+          subject: login,
+          fingerprint: JSON.stringify({ op: 'remove-login', login }),
+        };
+        return stepUp(
+          c,
+          target,
+          `Remove the name “${login}” from Station.`,
+          () => (listed() ? target : null),
+          async () => {
+            pairing.removeLogin(login);
+            return { removed: true };
+          },
+        );
+      }
+      // Reading the body yielded: it stays the owner's to remove.
+      const still = ownerAnswerApproval(c);
+      if (still instanceof Response) return still;
+      pairing.removeLogin(login);
+      return c.json({ removed: true });
     } catch (error) {
       return c.json(
         { error: pairingErrorCode(error) },

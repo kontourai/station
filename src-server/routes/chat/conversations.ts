@@ -42,6 +42,7 @@ import type { LineageUsageAggregate } from '@kontourai/station-shared/usage-line
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
+import { isOnePlainPart } from '../../adapters/file/memory-adapter-paths.js';
 import {
   excludeChatErrorMarkers,
   latestMessageVersions,
@@ -242,21 +243,9 @@ function hasForkContextPorts(
 }
 
 function parseConversationIdSegment(value: string): string | null {
-  if (
-    value.length < 1 ||
-    value.length > CONVERSATION_ID_MAX_LENGTH ||
-    value === '.' ||
-    value === '..' ||
-    value.includes('/') ||
-    value.includes('\\') ||
-    [...value].some((character) => {
-      const code = character.codePointAt(0) ?? 0;
-      return code < 32 || code === 127;
-    })
-  ) {
-    return null;
-  }
-  return value;
+  return value.length <= CONVERSATION_ID_MAX_LENGTH && isOnePlainPart(value)
+    ? value
+    : null;
 }
 const regenerateTitleSchema = z
   .object({ replaceManualTitle: z.boolean().optional() })
@@ -2369,9 +2358,10 @@ export function createConversationRoutes(
         const { title } = getBody(c) as { title?: string };
         if (title === undefined)
           return c.json({ success: false, error: ONLY_THE_NAME }, 409);
+        // From the record as it is by then: a turn may just have ended in it.
         const updated = await adapter.updateConversation(
           conversationId,
-          renamedByPerson(title, stored),
+          (current) => renamedByPerson(title, current),
         );
         if (title.trim())
           sessionMessageReader?.nameUnstartedFork?.(

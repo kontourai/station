@@ -1473,8 +1473,51 @@ export function configureRuntimeSupportServices(
       automations: () => schedulerService.listJobs(),
       accessTokensWaiting: () =>
         context.environmentSecurityService.devicePairing.tokensWaitingForOwner(),
+      loginOfDevice: (deviceId) =>
+        context.environmentSecurityService.devicePairing.loginOfDevice(
+          deviceId,
+        ),
+      openPrincipal: (principalId) =>
+        context.environmentSecurityService.devicePairing.isOpenPrincipalId(
+          principalId,
+        ),
+      tokenMaker: (tokenId) =>
+        context.environmentSecurityService.devicePairing.tokenMakerName(
+          tokenId,
+        ),
       openLogins: () =>
         context.environmentSecurityService.devicePairing.openLogins(),
+      // A device connected with a code that waits for "This is my device".
+      // One under a Tailscale sign-in is answered with that sign-in, so it
+      // is not asked a second time here. A removed device is not asked at
+      // all: it can't act any more, and Devices with access still lists it
+      // with its own question (a decision, not an oversight).
+      waitingDevices: () =>
+        context.environmentSecurityService.devicePairing
+          .listDevices()
+          .filter(
+            (device) =>
+              device.ownerConfirmation === 'unconfirmed' &&
+              device.revokedAt === null &&
+              device.principalBinding === undefined &&
+              device.requester?.login === undefined,
+          )
+          .map((device) => ({
+            id: device.id,
+            name: device.name,
+            since: device.issuedAt ?? device.createdAt,
+            scope: device.scope,
+            ...(device.lastSeenFrom === 'tailnet'
+              ? { lastUsedOverTailscale: true as const }
+              : {}),
+            // As Devices with access says who approved it.
+            ...(device.approvedBy?.kind === 'operator'
+              ? { approvedBy: 'the Station owner' }
+              : device.approvedBy?.kind === 'device' &&
+                  device.approvedBy.deviceName
+                ? { approvedBy: device.approvedBy.deviceName }
+                : {}),
+          })),
       ownLogin: () =>
         context.environmentSecurityService.devicePairing.ownLogin(),
       ...(options.flowRunProjects

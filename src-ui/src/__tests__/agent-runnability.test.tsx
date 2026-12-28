@@ -16,10 +16,8 @@ import { describe, expect, test } from 'vitest';
 import { AgentReadinessCell } from '../components/AgentReadinessCell';
 import { agentRunnability } from '../components/agent-runnability';
 import { selectProjectScopedChatAgents } from '../components/agent-selection-policy';
-import {
-  resolveNewChatAgentUnavailability,
-  resolveNewChatDefaultSelection,
-} from '../components/modals/new-chat-modal-utils';
+import { resolveNewChatAgentUnavailability } from '../components/chat-start/startPickerPresentation';
+import { resolveNewChatDefaultSelection } from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 
 const CONNECTIONS = [

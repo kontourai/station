@@ -57,8 +57,12 @@ export type DesktopUpdateErrorContext = 'check' | 'download' | 'install';
 
 export interface DesktopUpdateError {
   context: DesktopUpdateErrorContext;
-  /** Present when the native installer observed that the volume is full. */
-  reason?: 'disk-full';
+  /**
+   * `disk-full`: the native installer observed that the volume is full.
+   * `folder-not-private`: others can change the folder that the update would
+   * start from; `message` is then written for the person and says what to do.
+   */
+  reason?: 'disk-full' | 'folder-not-private';
   /** Diagnostic text from the updater. */
   message: string;
   version: string | null;

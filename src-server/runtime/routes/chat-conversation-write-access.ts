@@ -1,3 +1,6 @@
+import type { ChatOfNumberAnswer } from '../../services/identity/chat-of-number.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
+
 /**
  * Whether a caller of `POST /api/agents/:slug/chat` may write under the
  * conversation id it names (`options.conversationId`). Writing under an id
@@ -6,8 +9,8 @@
  *
  * - a chat Station knows (a Session, or a conversation with Sessions) is
  *   written to only by whoever may change it (the Session change rule);
- * - an agent's own stored conversation, only by its owner (the operator's
- *   under every id that is theirs, the OS display alias included);
+ * - a chat kept in files, or what is left of a damaged one, by the rule for a
+ *   chat's number (`chat-of-number.ts`): the same as when a Session starts;
  * - an id nobody uses yet belongs to the first caller who names it: it is
  *   held for that caller while the chat is being created, so two callers
  *   racing for one new id never both write under it.
@@ -27,13 +30,11 @@ export interface ChatConversationWriteAccessDeps {
     callerId: string,
     request: Request,
   ): 'allowed' | 'refused' | 'unused';
-  /** The owner an agent's store recorded for this conversation, if any. */
-  storedOwner(
-    slug: string,
+  /** See `mayGoByNumber`. */
+  chatOfNumber(
     conversationId: string,
-  ): Promise<string | undefined>;
-  /** Whether `callerId` may write to a stored conversation `owner` owns. */
-  mayWriteStored(owner: string, callerId: string, request: Request): boolean;
+    callerId: string,
+  ): Promise<ChatOfNumberAnswer>;
   now?: () => number;
   /** How long a new id stays held for its first caller. */
   claimMs?: number;
@@ -47,29 +48,26 @@ export function createChatConversationWriteAccess(
   const claimMs = deps.claimMs ?? 10 * 60_000;
   return async (input: {
     request: Request;
-    slug: string;
     conversationId: string;
-  }): Promise<boolean> => {
-    const { request, slug, conversationId } = input;
+  }): Promise<boolean | Exclude<ChatOfNumberAnswer, string>> => {
+    const { request, conversationId } = input;
     if (deps.isStationItself(request)) return true;
     const callerId = deps.callerId(request);
     if (callerId === undefined) return false;
     const access = deps.sessionAccess(conversationId, callerId, request);
     if (access !== 'unused') return access === 'allowed';
-    let owner: string | undefined;
-    try {
-      owner = await deps.storedOwner(slug, conversationId);
-    } catch {
-      return false;
-    }
-    if (owner !== undefined)
-      return deps.mayWriteStored(owner, callerId, request);
+    const answer = await deps.chatOfNumber(conversationId, callerId);
+    if (typeof answer !== 'string') return answer;
+    if (answer !== 'yes') return false;
     // Decided after the last await, so the first caller to get here holds it.
+    // Mac and Windows take upper and lower case for the same chat.
+    const number = conversationId.normalize('NFC').toLowerCase();
     const at = now();
     for (const [id, claim] of claims) if (claim.until <= at) claims.delete(id);
-    const held = claims.get(conversationId);
-    if (held && held.callerId !== callerId) return false;
-    claims.set(conversationId, { callerId, until: at + claimMs });
+    const held = claims.get(number);
+    // The same person may ask under another ID that is theirs.
+    if (held && !sameOwner(held.callerId, callerId)) return false;
+    claims.set(number, { callerId, until: at + claimMs });
     return true;
   };
 }

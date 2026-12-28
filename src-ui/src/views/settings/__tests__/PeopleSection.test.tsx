@@ -574,44 +574,21 @@ describe('People section', () => {
     await waitFor(() => expect(screen.queryByText(/^Doesn’t work/)).toBeNull());
   });
 
-  test('several that wait are kept in one answer, which names them', async () => {
-    let waiting: PersonalAccessToken['waiting'] = 'maker-not-recorded';
-    const list = peopleRoute(() => [
+  test('several that wait are kept one at a time, in their own rows; nothing keeps them all', async () => {
+    const waiting: PersonalAccessToken['waiting'] = 'maker-not-recorded';
+    handler = peopleRoute(() => [
       ada({ tokens: [token({ effectiveScope: '', waiting })] }),
       grace({
         tokens: [token({ id: 'tok-g', name: 'Old script', waiting })],
       }),
     ]);
-    handler = (call) => {
-      if (call.path !== '/api/pairing/waiting-tokens/keep') return list(call);
-      waiting = undefined;
-      return json({ kept: ['tok-1', 'tok-g'] });
-    };
     mount(<PeopleSection />);
 
-    expect(await screen.findByText(/^2 access tokens stopped/)).toBeTruthy();
-    // Each person says so too, without opening them.
-    expect(screen.getAllByText('1 token to confirm')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Keep all' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain(
-      'Release script (ada@example.com), Old script (Grace Hopper)',
-    );
+    // Each person says so; there is no one answer for all of them.
+    expect(await screen.findAllByText('1 token to confirm')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Keep all/ })).toBeNull();
+    expect(screen.queryByText(/access tokens stopped/)).toBeNull();
     expect(writes()).toEqual([]);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep all' }));
-    await waitFor(() =>
-      expect(writes()).toEqual([
-        {
-          method: 'POST',
-          path: '/api/pairing/waiting-tokens/keep',
-          body: { tokenIds: ['tok-1', 'tok-g'] },
-        },
-      ]),
-    );
-    await waitFor(() =>
-      expect(screen.queryByText(/access tokens stopped/)).toBeNull(),
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('keeping one that asks for a passkey opens that step, which closes by itself', async () => {
@@ -646,8 +623,6 @@ describe('People section', () => {
     expect(
       await screen.findByRole('button', { name: 'Confirm with passkey' }),
     ).toBeTruthy();
-    // One token has its own row, so there is nothing to keep all of.
-    expect(screen.queryByRole('button', { name: 'Keep all' })).toBeNull();
     // Confirmed on the other page.
     waiting = undefined;
     await waitFor(
@@ -1079,18 +1054,19 @@ describe('People section', () => {
       );
       await screen.findByText('This device can’t show people');
       const ask = 'Ask the Station’s owner who can connect.';
-      const app =
-        'Open People in the Station app on Station’s computer to see who can connect, and to keep or revoke waiting tokens.';
-      const phone =
-        'You can make an access token on your phone or tablet, in its Settings under “Your access tokens”.';
+      // Every Station, also one without the app: the command on its computer,
+      // or the Station app on another device of the owner's.
+      // One sentence, short enough to read at a glance.
+      const ways = [
+        'Use “station environment people” on Station’s computer, or the Station app on your other device: Settings, Devices, Your access tokens.',
+      ];
       if (viewer === 'owner') {
-        await screen.findByText(app);
-        expect(screen.getByText(phone)).toBeTruthy();
+        for (const way of ways) await screen.findByText(way);
+        expect(screen.queryByText(/Open People in the Station app/)).toBeNull();
         expect(screen.queryByText(ask)).toBeNull();
       } else {
         await screen.findByText(ask);
-        expect(screen.queryByText(app)).toBeNull();
-        expect(screen.queryByText(phone)).toBeNull();
+        for (const way of ways) expect(screen.queryByText(way)).toBeNull();
       }
       expect(
         calls.filter((call) => call.path === '/api/pairing/people'),

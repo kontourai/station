@@ -208,6 +208,59 @@ describe('one send order and one count across the list', () => {
     onRetry: vi.fn(),
   });
 
+  it('shows the line about messages waiting for the owner while the list is closed', () => {
+    render(
+      <QueuedMessages
+        sessionId="s1"
+        messages={[]}
+        held={{
+          ...held([heldEntry('waits', 'queued', 1)]),
+          note: <p>A message waits for your answer: who sent it?</p>,
+        }}
+      />,
+    );
+    expect(
+      screen
+        .getByRole('button', { name: /pending message/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(
+      screen.getByText('A message waits for your answer: who sent it?'),
+    ).toBeTruthy();
+  });
+
+  it('shows that line in place in the chat, where the queue sits behind its button', () => {
+    // As the chat renders it: next-first, with the queue's button in the
+    // composer's toolbar.
+    const toolbar = document.createElement('div');
+    document.body.append(toolbar);
+    try {
+      render(
+        <QueuedMessages
+          sessionId="s1"
+          messages={[]}
+          nextFirst
+          queueToolbar={toolbar}
+          held={{
+            ...held([heldEntry('waits', 'queued', 1)]),
+            note: <p>A message waits for your answer: who sent it?</p>,
+          }}
+        />,
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(
+        screen.getAllByText('A message waits for your answer: who sent it?'),
+      ).toHaveLength(1);
+      // Open, it stands in the list once, not twice.
+      fireEvent.click(screen.getByRole('button', { name: /Queue · / }));
+      expect(
+        screen.getAllByText('A message waits for your answer: who sent it?'),
+      ).toHaveLength(1);
+    } finally {
+      toolbar.remove();
+    }
+  });
+
   it('requires confirmation before dismissing an uncertain send to continue the queue', () => {
     const inbox = held([heldEntry('uncertain', 'unconfirmed')]);
     renderQueue(

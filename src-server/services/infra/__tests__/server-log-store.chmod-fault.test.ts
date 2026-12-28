@@ -67,31 +67,36 @@ describe('createServerLogStore — chmod failure does not write secrets', () => 
   });
 });
 
-it('retains a buffered batch through a failed write and failed reopen', async () => {
-  const { createServerLogStore } = await import('../server-log-store.js');
-  const directory = makeTempDir('station-log-retry-');
-  const store = createServerLogStore({ directory });
-  try {
-    store.writeLine('retained');
-    writeShouldFail.value = true;
-    store.flushSync();
-    expect(store.isOpen()).toBe(false);
-    writeShouldFail.value = false;
-    openShouldFail.value = true;
-    store.flushSync();
-    expect(store.isOpen()).toBe(false);
-    openShouldFail.value = false;
-    store.flushSync();
-    expect(
-      readFileSync(
-        join(
-          directory,
-          `server-${new Date().toISOString().split('T')[0]}.ndjson`,
+// Windows opens its log by other means, which this file's faults don't reach:
+// see 'keeps a line when writing fails once' in server-log-store.private-files.
+it.skipIf(process.platform === 'win32')(
+  'retains a buffered batch through a failed write and failed reopen',
+  async () => {
+    const { createServerLogStore } = await import('../server-log-store.js');
+    const directory = makeTempDir('station-log-retry-');
+    const store = createServerLogStore({ directory });
+    try {
+      store.writeLine('retained');
+      writeShouldFail.value = true;
+      store.flushSync();
+      expect(store.isOpen()).toBe(false);
+      writeShouldFail.value = false;
+      openShouldFail.value = true;
+      store.flushSync();
+      expect(store.isOpen()).toBe(false);
+      openShouldFail.value = false;
+      store.flushSync();
+      expect(
+        readFileSync(
+          join(
+            directory,
+            `server-${new Date().toISOString().split('T')[0]}.ndjson`,
+          ),
+          'utf8',
         ),
-        'utf8',
-      ),
-    ).toBe('retained\n');
-  } finally {
-    store.close();
-  }
-});
+      ).toBe('retained\n');
+    } finally {
+      store.close();
+    }
+  },
+);

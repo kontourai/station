@@ -186,6 +186,9 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['worktree_unavailable', 'permission_denied', false],
     ['parallel_writer_refused', 'permission_denied', false],
     ['tool_not_allowed', 'permission_denied', false],
+    ['access_ended', 'permission_denied', false],
+    ['owner_answers_first', 'permission_denied', false],
+    ['chat-owner-unreadable', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

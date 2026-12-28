@@ -146,7 +146,10 @@ function failingRuntime() {
     environmentSecurityService: new EnvironmentSecurityService({
       homeDir: home,
     }),
-    orchestrationEventStore: { recordedSessionOwnerIds: () => [] },
+    orchestrationEventStore: {
+      recordedSessionOwnerIds: () => [],
+      recordedDeviceChats: () => new Map(),
+    },
     relayEnrollment: { recoverBeforeAdmission: async () => {} },
     pluginInstallationHost: {
       reconcile: async () => ({ status: 'ready' }),

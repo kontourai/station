@@ -9,6 +9,7 @@ import {
   parseClaudeDesktopConfig,
 } from '@kontourai/station-shared/portability';
 import { acquireStationHomeRuntimeLease } from '@kontourai/station-shared/station-home-lifecycle';
+import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { PROJECT_HOME } from './helpers.js';
 import {
   completedImportLedgerPath,
@@ -131,16 +132,20 @@ export async function importConfig(
   if (!sourcePath) throw new Error('Usage: station import <file>');
 
   const projectHome = options.projectHome ?? PROJECT_HOME;
+  const sourceBytes = readFileSync(sourcePath);
+  const sourceSha256 = createHash('sha256').update(sourceBytes).digest('hex');
+  const plan = planImport(
+    sourcePath,
+    sourceBytes.toString('utf8'),
+    projectHome,
+    new Date().toISOString(),
+  );
   const useLease = acquireStationHomeRuntimeLease(projectHome);
   try {
-    const sourceBytes = readFileSync(sourcePath);
-    const sourceSha256 = createHash('sha256').update(sourceBytes).digest('hex');
-    const plan = planImport(
-      sourcePath,
-      sourceBytes.toString('utf8'),
-      projectHome,
-      new Date().toISOString(),
-    );
+    // Before the first start as well: without its mark, a folder that holds
+    // imported agents would be refused by that start. Under the lease, because
+    // a restore takes the home away for an instant.
+    ensureStationHomeSchemaSync(projectHome);
     const directory = dirname(importProgressPath(projectHome));
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const release = await acquireFileMutationLockAsync(

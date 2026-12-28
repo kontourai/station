@@ -21,7 +21,6 @@ import {
   StationAccessError,
   StationStepUpRequiredError,
   useKeepStationPersonTokenMutation,
-  useKeepWaitingAccessTokensMutation,
   useMintStationPersonTokenMutation,
   useRevokeStationPersonTokenMutation,
   useSetStationPersonGroupMutation,
@@ -43,16 +42,14 @@ import { consentReviewUrl } from '../../utils/consentReviewUrl';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
 import { ConfirmWithPasskey } from '../station/ConfirmWithPasskey';
-import { stationSectionLabel } from '../station/station-sections';
 import {
   OwnerNeeded,
   PersonalTokens,
   SecretOnce,
   sameScope,
-  tokenActionMessage,
 } from './PersonalTokens';
 import './PeopleSection.css';
-import { ArrowRightGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import { ArrowRightGlyph } from '../../components/icons/Glyph';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 /**
@@ -141,9 +138,6 @@ function PeopleFrame({ children }: { children: ReactNode }) {
 const MAKE_TOKEN_ON_PHONE =
   'Make a new one on your phone or tablet, in its Settings under “Your access tokens”.';
 
-const PHONE_ACCESS_TOKEN_HINT =
-  'You can make an access token on your phone or tablet, in its Settings under “Your access tokens”.';
-
 function PeopleReadRefusal() {
   const { observation } = useAuthorityPersistence();
   const owner = settingsStationAccess(observation) === 'Owner';
@@ -154,10 +148,13 @@ function PeopleReadRefusal() {
           tone: 'info',
           text: 'This device can’t show people',
           detail: owner ? (
-            <>
-              <span>{`Open ${stationSectionLabel('people')} in the Station app on Station’s computer to see who can connect, and to keep or revoke waiting tokens.`}</span>{' '}
-              <span>{PHONE_ACCESS_TOKEN_HINT}</span>
-            </>
+            // A Station without the app has no Station app on this computer:
+            // name what works on every Station.
+            <span>
+              Use “station environment people” on Station’s computer, or the
+              Station app on your other device: Settings, Devices, Your access
+              tokens.
+            </span>
           ) : (
             'Ask the Station’s owner who can connect.'
           ),
@@ -322,7 +319,6 @@ export function PeopleSection({
                 The list couldn’t be refreshed: {errorText(people.error)}
               </p>
             )}
-            <WaitingTokens people={list} settle={settleTokens} />
             <PersonList
               items={list}
               itemKey={(person) => person.principalId}
@@ -389,84 +385,6 @@ export function PeopleSection({
         )}
       </div>
     </PeopleFrame>
-  );
-}
-
-/**
- * Several tokens stopped working at once, for example after an update: one
- * answer for all of them. A single one is answered for in its own row.
- */
-function WaitingTokens({
-  people,
-  settle,
-}: {
-  people: readonly StationPerson[];
-  settle: SettleTokens;
-}) {
-  const keepAll = useKeepWaitingAccessTokensMutation();
-  // What the dialog lists is what is kept, whatever the list says meanwhile.
-  const [asked, setAsked] = useState<{ ids: string[]; names: string } | null>(
-    null,
-  );
-  const [error, setError] = useState<ReactNode>(null);
-  const waiting = people.flatMap((person) =>
-    waitingTokens(person).map((token) => ({
-      id: token.id,
-      label: `${token.name} (${person.displayName})`,
-    })),
-  );
-  if (waiting.length < 2 && !asked) return null;
-  return (
-    <div className="people__confirm-all">
-      {waiting.length > 1 && (
-        <>
-          <p>
-            <WarningGlyph />
-            {waiting.length} access tokens stopped working until you confirm
-            them.
-          </p>
-          <Button
-            size="sm"
-            className="people__compact"
-            onClick={() => {
-              setError(null);
-              setAsked({
-                ids: waiting.map((token) => token.id),
-                names: waiting.map((token) => token.label).join(', '),
-              });
-            }}
-          >
-            Keep all
-          </Button>
-        </>
-      )}
-      <ConfirmModal
-        isOpen={asked !== null}
-        title={`Keep ${asked?.ids.length ?? 0} access tokens?`}
-        message={`${asked?.names ?? ''}. They work again: anything that has one acts as that person. Keep them only if you know what uses them.`}
-        confirmLabel="Keep all"
-        pending={keepAll.isPending}
-        error={error}
-        onConfirm={async () => {
-          if (!asked) return;
-          setError(null);
-          const { ids } = asked;
-          try {
-            await settle(
-              () => keepAll.mutateAsync(ids),
-              (list) =>
-                !list.some((person) =>
-                  waitingTokens(person).some((token) => ids.includes(token.id)),
-                ),
-            );
-            setAsked(null);
-          } catch (cause) {
-            setError(tokenActionMessage(cause, true));
-          }
-        }}
-        onCancel={() => setAsked(null)}
-      />
-    </div>
   );
 }
 

@@ -82,6 +82,7 @@ interface RuntimeInitializationContext {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'accessState'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
     | 'onlyOwnersSoFar'

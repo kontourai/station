@@ -189,6 +189,7 @@ const rules = {
   'gate-review': { counts: true, asks: true },
   'gate-route-back': { counts: true, asks: false },
   'login-owner': { counts: true, asks: true },
+  'device-owner': { counts: true, asks: true },
   // Counts until it was sent again, edited or removed.
   'message-delivery': { counts: true, asks: false },
   needs_input: { counts: true, asks: true },

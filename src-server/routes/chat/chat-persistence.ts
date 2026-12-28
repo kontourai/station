@@ -1,10 +1,14 @@
 import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
+import { ConversationNumberInUseError } from '../../adapters/file/memory-adapter-conversations.js';
 import { isContentlessAssistantMessage } from '../../adapters/file/memory-adapter-prompt-view.js';
+import type { ChatsOfNumber } from '../../domain/conversation-memory-storage.js';
+import { mayGoOnFrom } from '../../services/identity/chat-of-number.js';
 import type { ChatMessage } from './chat-request-preparation.js';
 import { extractChatUserText } from './chat-request-preparation.js';
 
 export function createChatConversationId(userId: string): string {
-  return `${userId}:${Date.now()}:${Math.random().toString(36).substr(2, 9)}`;
+  // It names the chat's files, and a person's ID may contain a slash.
+  return `${userId.replace(/[\\/]/g, '_')}:${Date.now()}:${Math.random().toString(36).substr(2, 9)}`;
 }
 
 export function createChatTraceId(conversationId: string): string {
@@ -41,6 +45,7 @@ export async function ensureChatConversation(options: {
       userId: string;
       title?: string;
       metadata?: any;
+      mayGoOn?: (left: ChatsOfNumber) => boolean;
     }): Promise<any>;
   } | null;
   conversationId?: string;
@@ -58,6 +63,11 @@ export async function ensureChatConversation(options: {
    */
   projectSlug?: string;
   metadata?: Record<string, unknown>;
+  /**
+   * Station's own relay sends a Session's turn, and nobody asked whose the
+   * stored chat of its number is: it has to be the Session owner's.
+   */
+  forSession?: boolean;
 }): Promise<void> {
   const {
     conversationStorage,
@@ -72,8 +82,19 @@ export async function ensureChatConversation(options: {
     return;
   }
 
+  const isTheirs = (left: ChatsOfNumber) =>
+    mayGoOnFrom(left, conversationId, userId) === 'yes';
   const existing = await conversationStorage.getConversation(conversationId);
   if (existing) {
+    if (
+      options.forSession &&
+      !isTheirs({
+        owners: [existing.userId ?? ''],
+        damaged: false,
+        files: [],
+      })
+    )
+      throw new ConversationNumberInUseError();
     return;
   }
 
@@ -83,7 +104,7 @@ export async function ensureChatConversation(options: {
   const generatedWithoutPrompt =
     !explicitTitle && resolvedTitle === UNTITLED_CHAT_TITLE;
 
-  await conversationStorage.createConversation({
+  const create = conversationStorage.createConversation({
     id: conversationId,
     resourceId: slug,
     userId,
@@ -93,6 +114,14 @@ export async function ensureChatConversation(options: {
       ...(projectSlug ? { projectSlug } : {}),
       titleSource: generatedWithoutPrompt ? 'generated' : titleSource,
     },
+    mayGoOn: isTheirs,
+  });
+  await create.catch(async (error: unknown) => {
+    // Two first messages at once: the quicker one of the same person made it.
+    const made =
+      error instanceof ConversationNumberInUseError &&
+      (await conversationStorage.getConversation(conversationId));
+    if (!made || made.userId !== userId) throw error;
   });
 }
 
