@@ -1,26 +1,33 @@
 import { useEffect, useRef } from 'react';
 
-const FIRST_PAUSE_MS = 5_000;
-const LONGEST_PAUSE_MS = 60_000;
+const QUIETLY = { first: 5_000, longest: 60_000 };
+/** Somebody pressed something that waits for the answer. */
+const FOR_A_PRESS = { first: 2_500, longest: 10_000 };
 
 /**
  * Reads again while something could not be read: after a pause that grows, and
  * at once when the connection or the page comes back. A page that uses it
- * needs no Retry: what was missing appears by itself.
+ * needs no Retry: what was missing appears by itself. `awaited`: a person waits
+ * for it now, so the pauses stay short.
  */
-export function useKeepTrying(failed: boolean, again: () => void): void {
+export function useKeepTrying(
+  failed: boolean,
+  again: () => void,
+  awaited = false,
+): void {
   const latest = useRef(again);
   useEffect(() => {
     latest.current = again;
   });
   useEffect(() => {
     if (!failed) return;
-    let pause = FIRST_PAUSE_MS;
+    const { first, longest } = awaited ? FOR_A_PRESS : QUIETLY;
+    let pause = first;
     let timer: ReturnType<typeof setTimeout>;
     const wait = () => {
       timer = setTimeout(() => {
         latest.current();
-        pause = Math.min(pause * 2, LONGEST_PAUSE_MS);
+        pause = Math.min(pause * 2, longest);
         wait();
       }, pause);
     };
@@ -35,5 +42,5 @@ export function useKeepTrying(failed: boolean, again: () => void): void {
       window.removeEventListener('online', now);
       document.removeEventListener('visibilitychange', now);
     };
-  }, [failed]);
+  }, [failed, awaited]);
 }
