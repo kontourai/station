@@ -1947,6 +1947,99 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
+  describe('the list of Agents changes while somebody is typing', () => {
+    const NEW = { ...CODEX, slug: 'muse', name: 'Muse' };
+    /** Home, a message half written, and what Start hands over. */
+    const typing = async () => {
+      const client = new QueryClient();
+      const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+      const home = () => (
+        <AuthorityPersistenceContext.Provider
+          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        >
+          <div data-testid="home">
+            <HomeStartComposer />
+          </div>
+        </AuthorityPersistenceContext.Provider>
+      );
+      const taken: CustomEvent[] = [];
+      window.addEventListener('station:open-new-chat', (event) => {
+        event.preventDefault();
+        taken.push(event as CustomEvent);
+      });
+      const view = renderView(home(), { wrapper });
+      const form = () => within(formOf(screen.getByTestId('home')));
+      const field = form().getByRole('textbox', {
+        name: 'What would you like done?',
+      }) as HTMLTextAreaElement;
+      return {
+        field,
+        taken,
+        /** Closed, so that reading it takes the focus from nobody. */
+        shown: () =>
+          form().getByTestId('run-setup-trigger').getAttribute('aria-label'),
+        write: () => {
+          field.focus();
+          fireEvent.change(field, { target: { value: 'Keep typing' } });
+        },
+        list: (agents: AgentData[]) => {
+          state.agents = agents;
+          view.rerender(home());
+        },
+        start: async () => {
+          const button = form().getByRole('button', {
+            name: 'Start',
+          }) as HTMLButtonElement;
+          await waitFor(() => expect(button.disabled).toBe(false));
+          fireEvent.click(button);
+        },
+      };
+    };
+
+    test('nothing chosen: the text and the cursor stay, and Start goes to the Agent that is shown', async () => {
+      state.config = {};
+      state.agents = [CLAUDE];
+      const box = await typing();
+      expect(box.shown()).toMatch(/^Claude · Opus/);
+      box.write();
+      box.list([CODEX]);
+      await waitFor(() => expect(box.shown()).toMatch(/^Codex · /));
+      expect(box.field.isConnected).toBe(true);
+      expect(document.activeElement).toBe(box.field);
+      expect(box.field.value).toBe('Keep typing');
+      await box.start();
+      expect(box.taken).toHaveLength(1);
+      expect(box.taken[0]?.detail).toMatchObject({
+        initialPrompt: 'Keep typing',
+        selection: { agentSlug: 'codex' },
+      });
+    });
+
+    test('an Agent the person chose stays chosen when others come and go', async () => {
+      const box = await typing();
+      const home = screen.getByTestId('home');
+      fireEvent.click(agentChip(home));
+      const menu = await screen.findByRole(
+        'dialog',
+        { name: 'Choose agent' },
+        { timeout: 15_000 },
+      );
+      fireEvent.click(menu.querySelector('button[data-agent-slug="codex"]')!);
+      await waitFor(() => expect(box.shown()).toMatch(/^Codex · /));
+      box.write();
+      // The settled default is still there, first, and a new one joins.
+      box.list([CLAUDE, NEW, CODEX]);
+      expect(box.shown()).toMatch(/^Codex · /);
+      box.list([NEW, CODEX]);
+      expect(box.shown()).toMatch(/^Codex · /);
+      expect(box.field.value).toBe('Keep typing');
+      await box.start();
+      expect(box.taken.at(-1)?.detail.selection.agentSlug).toBe('codex');
+    });
+  });
+
   test('a Model chosen in the dock is remembered and is what Home names next', async () => {
     const ui = renderBoth();
     const home = screen.getByTestId('home');
