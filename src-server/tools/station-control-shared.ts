@@ -173,19 +173,32 @@ export interface StationControlCallerPrincipal {
    * inferred derivation cannot elevate by default.
    */
   readonly elevationEligible: boolean;
+  /**
+   * Owner decision RD-1: the work this session runs now was sent from a
+   * paired device without owner standing (`OrchestrationService
+   * .isTurnNarrowed`). The owner stays its owner (`source`), so what reads
+   * and owns as the owner still does; nothing that elevates does, because
+   * `elevationEligible` is false.
+   */
+  readonly narrowed?: true;
 }
 
 /** The one derivation of {@link StationControlCallerPrincipal.elevationEligible}. */
 export function stationControlCallerPrincipal(
   id: string,
   source: StationControlCallerPrincipalSource,
+  narrowed = false,
 ): StationControlCallerPrincipal {
   return Object.freeze({
     id,
     source,
-    elevationEligible: source === 'session-owner',
+    elevationEligible: source === 'session-owner' && !narrowed,
+    ...(narrowed ? { narrowed: true as const } : {}),
   });
 }
+
+/** See `station-control-policy.ts`; re-exported for callers of this module. */
+export { callerActsForRecordedOwner } from './station-control-policy.js';
 
 /**
  * The header a station-control tool's REST call carries its caller

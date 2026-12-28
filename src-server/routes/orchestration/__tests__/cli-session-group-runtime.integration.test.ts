@@ -4,7 +4,11 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import type { CliSessionGroupView } from '@kontourai/station-contracts/delegation-group';
-import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  humanPrincipal,
+  type PrincipalRef,
+  stationPrincipal,
+} from '@kontourai/station-contracts/principal';
 import type {
   ProviderSendTurnInput,
   ProviderSessionStartInput,
@@ -16,6 +20,8 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_CODE } from '../../../services/orchestration/coding-engine-for-others.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -165,9 +171,16 @@ class RetainedMemberAdapter extends MemberAdapter {
   }
 }
 
-async function fixture(adapter = new MemberAdapter()) {
+// The Station's owner in person runs the group: coding engines run only for
+// them (a row near the end shows somebody else being refused).
+const OWNER: PrincipalRef = {
+  id: LOCAL_OPERATOR_PRINCIPAL_ID,
+  kind: 'human',
+  display: 'Group owner',
+};
+
+async function fixture(adapter = new MemberAdapter(), actor = OWNER) {
   const root = realpathSync(temporary('station-real-cli-group-'));
-  const actor = humanPrincipal('test', 'group-owner', 'Group owner');
   const store = new EventStore(join(root, 'events.sqlite'));
   cleanup.push(async () => {
     store.close();
@@ -646,3 +659,47 @@ test('retained sync reactivates the exact Session once and exposes the receipt t
   expect(adapter.starts).toHaveLength(2);
   expect(adapter.turns).toHaveLength(2);
 }, 30_000);
+
+test('somebody who is not the Station’s owner starts no member engine', async () => {
+  const f = await fixture(
+    undefined,
+    humanPrincipal('test', 'someone-else', 'Someone else'),
+  );
+  const group = await create(f);
+  const response = await f.app.request(
+    `/api/orchestration/session-groups/${group.groupId}/run`,
+    { method: 'POST' },
+  );
+  const final = ((await response.json()) as { data: CliSessionGroupView }).data;
+  expect(f.pendingDispatches.length).toBeGreaterThan(0);
+  for (const dispatch of f.pendingDispatches)
+    await expect(dispatch).rejects.toMatchObject({
+      code: ENGINE_OWNER_ONLY_CODE,
+    });
+  expect(f.adapter.starts).toHaveLength(0);
+  expect(f.adapter.turns).toHaveLength(0);
+  expect(final.flow?.status).not.toBe('completed');
+  for (const member of final.members)
+    expect(member.outcome).not.toBe('completed');
+});
+
+test('a connected Station owns its delegation even when the body names the operator', async () => {
+  const peer = stationPrincipal('peer', 'Connected Station');
+  const f = await fixture(undefined, peer);
+  const response = await f.app.request('/api/orchestration/delegations', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      clientTurnId: randomUUID(),
+      prompt: 'Review the supplied brief.',
+      target: { environment: { kind: 'current' }, agent: 'reviewer' },
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+    }),
+  });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const { data } = (await response.json()) as { data: { sessionId: string } };
+  expect(f.adapter.starts).toHaveLength(1);
+  expect(f.adapter.starts[0]?.threadId).toBe(data.sessionId);
+  expect(f.store.findSessionOwnerUserId(data.sessionId)).toBe(peer.id);
+  expect(f.adapter.starts[0]?.metadata?.userId).toBe(peer.id);
+});

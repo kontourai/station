@@ -60,8 +60,13 @@ The tool opens the existing engine-specific pane. Complete the steps there:
    prompt, existing tools and tool restrictions. Selection is not delivery
    proof. Then start its chat, or return to the originating chat for a check.
 
-Closing setup leaves the chat intact. Only the Station operator can start, watch or stop an installer, from the Station computer or from one of the operator’s own paired devices. Station checks the credential each request carries, not who is at the keyboard, so a program holding the operator’s credential can do the same. Agents, Station Control and automations can read setup and open this page, but never start an installer. The device also needs
-permission to run and view terminals; that notice links to **Device access**.
+Closing setup leaves the chat intact. Only the Station operator can start,
+watch or stop an installer. Use the Station computer or the operator’s own
+paired device with permission to operate chats and run and view terminals.
+Station checks the credential on each request, so a program holding the
+operator’s credential can do the same. Agents, Station Control and automations
+can read setup and open this page, but never start an installer. The terminal
+permission notice links to **Device access**.
 Only Station’s own reviewed recipes (built-in engines, Claude Code and Codex)
 can run this way. Public/plugin listings retain their own inspection/install
 paths. Installers run in the system’s own shell (`/bin/sh`, or Windows
@@ -119,7 +124,9 @@ command makes it unavailable on the first check.
 
 ## What is ACP?
 
-An ACP engine runs its own agent loop. Station manages the conversation,
+On a personal Station, both the person asking and the chat owner must be the
+Station owner for an ACP turn to run. An ACP engine runs its own agent loop.
+Station manages the conversation,
 routes approval requests and streams updates to the UI. Each saved engine
 connection has one [default Agent](#agent-list). Session modes are choices
 on that connection.

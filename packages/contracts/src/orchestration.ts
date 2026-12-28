@@ -861,6 +861,13 @@ export const TURN_START_HELD_UNTIL_RESTART_CODE =
 export const TURN_START_BUSY_CODE = 'turn_start_busy' as const;
 
 /**
+ * The Station's owner writes nothing in a chat with a part that is somebody
+ * else's, and approves nothing there. The refusal's message is the sentence
+ * for the person; the same request is refused again.
+ */
+export const SOMEBODY_ELSES_PART_CODE = 'chat-part-somebody-elses' as const;
+
+/**
  * Exact evidence returned when foreground start effects completed but the
  * accepted command receipt is not known durable. Callers must not retry.
  */

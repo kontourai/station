@@ -46,9 +46,13 @@ import {
 } from '../../../security/confinement/delegation-grants.js';
 import { createSeatbeltConfinementProvider } from '../../../security/confinement/seatbelt.js';
 import { createLogger } from '../../../utils/logger.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
+
+/** The Station owner, whose chats and delegated work these are. */
+const OWNER = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 class RecordingAdapter implements ProviderAdapterShape {
   readonly metadata: ProviderAdapterMetadata;
@@ -276,6 +280,7 @@ describe('#2494: a start resolves its confinement before the engine is touched',
             ? { modelOptions: { approvalMode: options.approvalMode } }
             : {}),
           metadata: {
+            ...OWNER,
             ...options.metadata,
             ...(options.isolation
               ? { workspaceIsolation: { mode: options.isolation } }
@@ -284,8 +289,8 @@ describe('#2494: a start resolves its confinement before the engine is touched',
         },
       },
       options.operator
-        ? { fullAccessGrant: fullAccessGrantForTesting() }
-        : undefined,
+        ? { ...OWNER, fullAccessGrant: fullAccessGrantForTesting() }
+        : OWNER,
     );
   }
 
@@ -312,9 +317,15 @@ describe('#2494: a start resolves its confinement before the engine is touched',
       const result = await service.startSessionInternal(
         {
           type: 'start-session',
-          input: { threadId: 'standing-child', provider: 'codex' },
+          // A delegated child names its parent's owner, as `delegate_task`
+          // starts it.
+          input: {
+            threadId: 'standing-child',
+            provider: 'codex',
+            metadata: OWNER,
+          },
         },
-        {},
+        OWNER,
         {
           delegationLaunch: {
             grant,
@@ -744,6 +755,7 @@ describe('#2494: a start resolves its confinement before the engine is touched',
         method: 'session.started',
         sessionId: threadId,
         metadata: {
+          ...OWNER,
           stationConfinement: 'workspace',
           stationConfinementRecord: stale,
         },
@@ -797,7 +809,7 @@ describe('#2494: a start resolves its confinement before the engine is touched',
       createdAt: '2026-09-01T00:00:01.000Z',
       method: 'session.started',
       sessionId: 'codex-dormant-refused',
-      metadata: { stationConfinement: 'workspace' },
+      metadata: { ...OWNER, stationConfinement: 'workspace' },
     } as CanonicalRuntimeEvent);
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
@@ -840,7 +852,7 @@ describe('#2494: a start resolves its confinement before the engine is touched',
       createdAt: '2026-09-01T00:00:01.000Z',
       method: 'session.started',
       sessionId: 'codex-resume-unobserved',
-      metadata: { stationConfinement: 'workspace' },
+      metadata: { ...OWNER, stationConfinement: 'workspace' },
     } as CanonicalRuntimeEvent);
     service.initialize();
     await awaitSessionRecoveryCompleted(service);
@@ -884,25 +896,33 @@ describe('#2494: a start resolves its confinement before the engine is touched',
       ...CODEX_REQUIRED_PLAN,
       requiredLevel: 'host',
     };
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId: 'claude-forged-plan',
-        provider: 'claude',
-        confinementPlan: forgedPlan,
-      } as never,
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: 'claude-forged-plan',
+          provider: 'claude',
+          confinementPlan: forgedPlan,
+          metadata: OWNER,
+        } as never,
+      },
+      OWNER,
+    );
     expect(claude.starts.at(-1)).not.toHaveProperty('confinementPlan');
     // Codex gets the server's own plan, never the caller's lower one.
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId: 'codex-forged-plan',
-        provider: 'codex',
-        modelOptions: { approvalMode: 'never' },
-        confinementPlan: forgedPlan,
-      } as never,
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: 'codex-forged-plan',
+          provider: 'codex',
+          modelOptions: { approvalMode: 'never' },
+          confinementPlan: forgedPlan,
+          metadata: OWNER,
+        } as never,
+      },
+      OWNER,
+    );
     expect(codex.starts.at(-1)!.confinementPlan).toEqual(CODEX_REQUIRED_PLAN);
   });
 

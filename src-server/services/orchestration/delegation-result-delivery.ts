@@ -118,6 +118,7 @@ import {
 import { frameAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { errorMessage } from '../../utils/error-message.js';
 import { isRecord } from '../../utils/is-record.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import {
   sharedUntrustedContentLedger,
   type UntrustedContentLedger,
@@ -1241,7 +1242,7 @@ export function createSqliteDelegationResultStore(
         const owner = readOwner(watchId);
         if (
           owner?.parentConversationId !== parentConversationId ||
-          owner.actor.userId !== userId
+          !sameOwner(owner.actor.userId, userId)
         )
           return undefined;
         const sessionRows = changes(

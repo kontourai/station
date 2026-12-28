@@ -3,6 +3,7 @@ import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createRuntimeResourcePostureController } from '../../infra/resource-posture.js';
 import { EventBus } from '../event-bus.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -37,7 +38,8 @@ function harness() {
   ) =>
     service.startSessionInternal(
       { type: 'start-session', input: { threadId, provider: 'claude' } },
-      { userId: 'owner' },
+      // The Station's owner starts them: a coding engine works only for them.
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
       { resourceAdmissionIntent: intent },
     );
   return { adapter, service, start, queued: queued.promise };

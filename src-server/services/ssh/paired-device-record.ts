@@ -7,6 +7,7 @@ import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
   pairingScopeIncludes,
+  parsePairingScope,
 } from '@kontourai/station-contracts/environment-security';
 import {
   humanPrincipal,
@@ -86,6 +87,13 @@ export function requesterPrincipal(device: StoredDevice): PrincipalRef | null {
 }
 
 /** #3557: a personal access token, seen as a headless device of its owner. */
+/** The part of `scope` that `limit` holds too, in the vocabulary's order. */
+export function withinScope(scope: string, limit: string): string {
+  return (parsePairingScope(scope) ?? [])
+    .filter((token) => pairingScopeIncludes(limit, token))
+    .join(' ');
+}
+
 export function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
   return {
     id: token.id,
@@ -93,7 +101,9 @@ export function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
     scope: token.scope,
     kind: 'device',
     credentialKind: 'personal-token',
-    principalBinding: structuredClone(token.binding),
+    ...(token.binding
+      ? { principalBinding: structuredClone(token.binding) }
+      : {}),
     createdAt: token.createdAt,
     issuedAt: token.createdAt,
     ...(token.lastUsedAt !== null ? { lastUsedAt: token.lastUsedAt } : {}),

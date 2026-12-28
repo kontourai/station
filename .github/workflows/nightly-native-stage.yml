@@ -33,6 +33,10 @@ on:
       web_build_version:
         description: The cohort's full Nightly version (X.Y.Z-nightly.<YYYYMMDD>[.<build>]) for the iOS web bundle's build identity.
         value: ${{ jobs.plan-cohort.outputs.web_build_version }}
+      macos_server_start:
+        description: Whether the finished macOS app's server started alone (a step outcome).
+        # Of the Mac that built it: the others never had a step to report.
+        value: ${{ jobs.stage-macos.outputs.server_start || jobs.stage-macos-2.outputs.server_start || jobs.stage-macos-3.outputs.server_start }}
 
 permissions:
   contents: read
@@ -396,6 +400,7 @@ jobs:
     permissions: { contents: read, id-token: write, attestations: write }
     outputs: &mac_outputs
       started: ${{ steps.macos_cohort_deadline.outputs.started }}
+      server_start: ${{ steps.server_start.outcome }}
     steps: &mac_steps
       - id: macos_cohort_deadline
         name: Reserve one fixed macOS cleanup deadline
@@ -510,6 +515,14 @@ jobs:
             macos-build-identity.json
           if-no-files-found: error
           retention-days: 14
+      # After the upload, so nothing here can change or hold back what is
+      # published. `nightly.yml` reports a failure (desktop-server-start). From
+      # when it holds the app back: the dated note in the script.
+      - id: server_start
+        name: Start the finished app's server alone
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/packaged-server-start.mjs cohort-macos/station-nightly-desktop-macos-aarch64.app.tar.gz
 
   check-mac-1:
     name: Check Mac allocation 1

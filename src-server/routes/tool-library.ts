@@ -189,7 +189,13 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
   });
   app.get('/catalog', async (c) => {
     const actor = await deps.actor(c, projectSlug(c));
-    const all = await deps.sources();
+    const operator = actor.access.station.operator;
+    // Somebody with no role in any Project (never added, or removed) is
+    // shown no sources at all.
+    const all =
+      operator || actor.project || actor.access.projects.length > 0
+        ? await deps.sources()
+        : [];
     const snapshot = deps.service.view(actor.project?.id);
     const requests = snapshot.requests;
     const sources = all
@@ -200,6 +206,9 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       )
       .map((source) => ({
         ...source,
+        ...(operator || !source.origin
+          ? {}
+          : { origin: originForPerson(source.origin) }),
         sharedWithProjects:
           source.id !== 'station-control' &&
           snapshot.shared[source.id] !== false,
@@ -405,7 +414,12 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       .filter(
         (row) =>
           actor.access.station.operator || row.projectId === actor.project?.id,
-      );
+      )
+      .map((row) => {
+        if (actor.access.station.operator) return row;
+        const { registryId: _registry, ...forPerson } = row;
+        return forPerson;
+      });
     return response(c, actor, requests);
   });
   app.post('/requests/:id/:action', async (c) => {
@@ -754,4 +768,19 @@ export function createToolLibraryRoutes(deps: ToolLibraryRouteDeps) {
       response,
     });
   return app;
+}
+
+/**
+ * What somebody other than the operator reads of where a tool source comes
+ * from: its kind and the names shown, never an id, a version, a folder or an
+ * address on the owner's computer.
+ */
+function originForPerson(
+  origin: NonNullable<ToolLibrarySource['origin']>,
+): NonNullable<ToolLibrarySource['origin']> {
+  return {
+    kind: origin.kind,
+    ...(origin.registryName ? { registryName: origin.registryName } : {}),
+    ...(origin.pluginName ? { pluginName: origin.pluginName } : {}),
+  };
 }

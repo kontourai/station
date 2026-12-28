@@ -1,0 +1,7 @@
+{
+  "revision": "f0c4cb03979bd470e3383834a05195cff31fb5d0",
+
+  "notes": [
+    {"path":"README.md","note":"Read against the guide's one new passage, the finished Mac app's server and the installed Windows app after the native stage. What these pages say about the channels, their schedule and where to find them is unchanged.","inputs":["docs/guides/nightly.md"]}
+  ]
+}

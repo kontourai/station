@@ -42,6 +42,7 @@ async function fixture(
       hidden: { id: string; slug: string }[];
     };
     snapshots?: LinkedPullRequestSearchSource['snapshots'];
+    sharedTaskIds?: () => readonly string[];
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -99,6 +100,8 @@ async function fixture(
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
       usesOperatorProjectRules: async () => !options.memberCatalog,
+      sharedTaskIds: async () =>
+        options.sharedTaskIds?.() ?? graph.listTasks().map(({ id }) => id),
       listProjects: () =>
         options.memberCatalog
           ? [...options.memberCatalog.readable, ...options.memberCatalog.hidden]
@@ -661,6 +664,48 @@ describe('runtime search HTTP composition', () => {
         });
       }
     }
+  });
+
+  test('a member finds only Tasks that are shared, however many, and not one that stops being shared meanwhile', async () => {
+    const project = { id: 'shared-id', slug: 'garden' };
+    let shared: string[] = [];
+    let stopping: string | undefined;
+    const f = await fixture(false, {
+      memberCatalog: { readable: [project], hidden: [] },
+      sharedTaskIds: () => {
+        const now = shared;
+        shared = shared.filter((id) => id !== stopping);
+        return now;
+      },
+    });
+    const make = (title: string) =>
+      f.graph.createTask({ projectId: project.id, title });
+    const ask = async () => {
+      const response = await f.request({ ...query, filters: undefined });
+      const body = await readJson<{
+        data?: { results: Array<{ id: string }> };
+      }>(response);
+      return [response.status, body.data?.results.map(({ id }) => id)];
+    };
+    const first = await make('cobalt shared');
+    const second = await make('cobalt too');
+    await make('cobalt draft');
+    expect(await ask()).toEqual([200, []]);
+    // More than any list of Projects may hold: the Tasks still turn up.
+    shared = [
+      ...Array.from({ length: 511 }, (_, index) => `elsewhere-${index}`),
+      first.id,
+      second.id,
+    ];
+    expect(shared).toHaveLength(513);
+    const both = await ask();
+    expect([both[0], [...(both[1] as string[])].sort()]).toEqual([
+      200,
+      [first.id, second.id].sort(),
+    ]);
+    // Only the one hit goes, not the answer.
+    stopping = second.id;
+    expect(await ask()).toEqual([200, [first.id]]);
   });
 
   test('a readable slug that shadows a hidden Project id cannot expose its Tasks', async () => {

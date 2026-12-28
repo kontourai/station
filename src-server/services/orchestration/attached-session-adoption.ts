@@ -214,6 +214,12 @@ export interface AttachedSessionAdoptionDeps {
   logger: {
     warn(message: string, meta?: Record<string, unknown>): void;
   };
+  /** Whether the caller may continue the source; see `canUserAdoptSession`. */
+  canAdoptSession: (
+    threadId: string,
+    userId: string | undefined,
+    tenantExecutionContext: TenantExecutionContext | undefined,
+  ) => boolean;
   canReadSessionForCommand: (
     threadId: string,
     userId: string | undefined,
@@ -400,7 +406,7 @@ export class AttachedSessionAdoption {
     // not receive one unless their request binding matches every server-held
     // binding involved in this adoption.
     if (
-      !this.deps.canReadSessionForCommand(
+      !this.deps.canAdoptSession(
         sourceThreadId,
         userId,
         requestTenantExecutionContext,

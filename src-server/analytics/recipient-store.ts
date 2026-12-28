@@ -23,6 +23,7 @@ import {
   parsePrivateUsageInvalidations,
   parsePrivateUsageReceiptPage,
 } from '@kontourai/station-contracts/usage-export';
+import { resolvePublicAddress } from '@kontourai/station-shared/public-network';
 import { z } from 'zod/v3';
 import { AuthorityObservationRejected } from '../services/identity/authority-observation.js';
 import { captureAnalyticsHomeActivation } from './analytics-activation.js';
@@ -49,9 +50,12 @@ import {
 } from './recipient-candidate.js';
 import {
   captureRecipientSourceAuthority,
+  pinnedSourceFetch,
   readRecipientSourceInvalidations,
   readRecipientSourcePage,
   recipientSourceReadInput,
+  type SourceAddressCheck,
+  type SourceFetch,
 } from './recipient-source-read.js';
 import {
   openSourceCredential,
@@ -538,7 +542,13 @@ export class RecipientStore {
   constructor(
     private readonly home: string,
     private readonly now: () => number = Date.now,
-    private readonly fetchImpl: typeof fetch = fetch,
+    /**
+     * Tests only: Station itself always connects through
+     * `pinnedSourceFetch` and resolves through `resolvePublicAddress`; a
+     * running Station has no way to set either.
+     */
+    private readonly fetchImpl: SourceFetch = pinnedSourceFetch,
+    private readonly checkAddress: SourceAddressCheck = resolvePublicAddress,
   ) {
     this.file = new AnalyticsPrivateFile(
       home,
@@ -881,6 +891,7 @@ export class RecipientStore {
       ...(actor.assertLocalCurrent ? { assertSyncLocalCurrent } : {}),
       signal,
       fetchImpl: this.fetchImpl,
+      checkAddress: this.checkAddress,
     };
   }
   async readSourcePage(

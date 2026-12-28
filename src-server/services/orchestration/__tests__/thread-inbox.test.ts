@@ -10,6 +10,7 @@
  * claims then read as dead. The start port is the service's own `sendTurn`
  * with the entry's key, which is where the production continuation ends.
  */
+
 import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -23,19 +24,23 @@ import {
   openSqliteAgentJournal,
   runWithAgentTurn,
 } from '@kontourai/agent-runtime';
+import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import { coordinatorWakeClientTurnId } from '@kontourai/station-contracts/coordinator';
 import {
   EXTERNAL_ENGINE_DURABILITY,
   STEERING_ENGINE_DURABILITY,
 } from '@kontourai/station-contracts/engine-capability-matrix';
-import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
+import {
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
+  type ProviderDurabilityProfile,
+} from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { Memory } from '@voltagent/core';
 import type { PrepareStepFunction, UIMessage } from 'ai';
 import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
@@ -57,6 +62,10 @@ import { runWithAuthorizedTurnCorrelation } from '../../../runtime/conversation/
 import { createInboxStepPreparation } from '../../../runtime/conversation/inbox-model-step.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
 import { AgentCatalogRefreshingError } from '../../execution-target/execution-target-resolver.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { DevicePairingService } from '../../ssh/device-pairing-service.js';
+import { EnvironmentSecurityService } from '../../ssh/environment-security-service.js';
 import { CoordinatorWakeDelivery } from '../coordinator-session.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -70,6 +79,8 @@ import { evaluateSessionWait } from '../session-turn-wait.js';
 import { TURN_DEDUP_MAX_ENTRIES } from '../station-turn-dedup-bindings.js';
 import {
   createSqliteThreadInboxStore,
+  decodePayload,
+  inboxEntryClientOrigin,
   inboxTurnDispatchOrigin,
   ThreadInboxDelivery,
   type ThreadInboxDeliveryPorts,
@@ -256,6 +267,12 @@ function boot(
     recordPostToolSteer: (input) => service.recordPostToolSteer(input),
     postToolMaySteer: (threadId, turnId) =>
       service.canSteerAtPostToolBoundary(threadId, turnId),
+    // As the runtime composes it (`runtime-routes.ts`).
+    narrowForPostToolSteer: (threadId, queued) =>
+      service.narrowRunningTurnFor(threadId, {
+        clientOrigin: inboxEntryClientOrigin(queued),
+        ownerAttribution: queued.actor.ownerAttribution,
+      }),
     ...ports,
   });
   inbox.start();
@@ -305,7 +322,11 @@ async function emit(
 async function startSession(world: World) {
   await world.service.dispatch({
     type: 'startSession',
-    input: { threadId: THREAD, provider: 'claude' },
+    input: {
+      threadId: THREAD,
+      provider: 'claude',
+      metadata: { userId: OWNER },
+    },
   });
   // The owner a real start records, read back as `sessionRecordedOwnerId`.
   await emit(world, 'session.started', {
@@ -336,6 +357,44 @@ async function runningFirstTurn(world: World) {
   return firstTurn;
 }
 
+/**
+ * RD-1 cases: the operator starts the chat and its first turn at their
+ * computer, as the runtime's routes record them (the start without a sender
+ * the other cases use is Station's own, which the engine rule refuses).
+ */
+async function operatorFirstTurn(world: World) {
+  const atComputer = { userId: OWNER, clientOrigin: FROM_COMPUTER };
+  await world.service.dispatch(
+    { type: 'startSession', input: { threadId: THREAD, provider: 'claude' } },
+    atComputer,
+  );
+  await emit(world, 'session.started', {
+    sessionId: THREAD,
+    metadata: { userId: OWNER },
+  });
+  await world.service.dispatch(
+    {
+      type: 'sendTurn',
+      input: {
+        threadId: THREAD,
+        input: 'read the file',
+        clientTurnId: 'first',
+      },
+    },
+    atComputer,
+  );
+  const firstTurn = world.adapter.entered[0];
+  if (!firstTurn?.invocationId)
+    throw new Error('actual initial send context prerequisite');
+  await emit(
+    world,
+    'turn.started',
+    { turnId: 'turn-1', prompt: 'read the file' },
+    firstTurn,
+  );
+  return firstTurn;
+}
+
 async function replaceRunningTurn(
   world: World,
   original: OwningTurn,
@@ -361,6 +420,19 @@ async function replaceRunningTurn(
 const payload: ThreadInboxPayload = {
   message: FOLLOW_UP,
   actor: { userId: OWNER },
+};
+
+/** What the server stamps for the operator at the computer. */
+const FROM_COMPUTER: ClientOrigin = {
+  version: 1,
+  actor: { kind: 'operator' },
+  reported: { version: 1, surface: 'web', build: null },
+};
+/** And for the operator's paired tablet without owner standing (RD-1). */
+const FROM_TABLET: ClientOrigin = {
+  version: 1,
+  actor: { kind: 'device', deviceId: 'kitchen-tablet', standing: 'narrowed' },
+  reported: { version: 1, surface: 'web', build: null },
 };
 
 function queueFollowUp(world: World, key = 'follow-up-1') {
@@ -470,6 +542,16 @@ afterEach(async () => {
   devicesAllowed.clear();
 });
 
+// OWNER is one of the Station owner's own ids: a coding engine starts for
+// nobody else (`coding-engine-for-others.ts`).
+beforeEach(() =>
+  registerOperatorOwnerSource({
+    isOperatorOwned: (principalId) => principalId === OWNER,
+    operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, OWNER],
+  }),
+);
+afterEach(() => registerOperatorOwnerSource(undefined));
+
 describe('thread inbox (#3568)', () => {
   const path = () => join(makeTempDir('thread-inbox-'), 'orchestration.sqlite');
 
@@ -486,10 +568,18 @@ describe('thread inbox (#3568)', () => {
         FOLLOW_UP,
         revised,
         'another-user',
+        FROM_COMPUTER,
       ),
     ).toBe(false);
     expect(
-      world.inbox.editQueued(THREAD, 'editable', FOLLOW_UP, revised, OWNER),
+      world.inbox.editQueued(
+        THREAD,
+        'editable',
+        FOLLOW_UP,
+        revised,
+        OWNER,
+        FROM_COMPUTER,
+      ),
     ).toBe(true);
     expect(
       world.inbox.editQueued(
@@ -498,6 +588,7 @@ describe('thread inbox (#3568)', () => {
         FOLLOW_UP,
         'stale edit',
         OWNER,
+        FROM_COMPUTER,
       ),
     ).toBe(false);
     expect(world.inbox.list(THREAD, OWNER)).toMatchObject([
@@ -508,8 +599,164 @@ describe('thread inbox (#3568)', () => {
     await settle(world);
     expect(sends).toContain(revised);
     expect(
-      world.inbox.editQueued(THREAD, 'editable', revised, 'late edit', OWNER),
+      world.inbox.editQueued(
+        THREAD,
+        'editable',
+        revised,
+        'late edit',
+        OWNER,
+        FROM_COMPUTER,
+      ),
     ).toBe(false);
+  });
+
+  // RD-1: an edited entry carries its editors. A limited device's words in
+  // an entry the operator queued at the computer run narrowed, and a later
+  // edit at the computer never widens it again.
+  // Full access applies to an edited entry only if its sender and every
+  // editor may use it: the entry sends as the first editor who may not, so
+  // that editor's own standing decides full access and tools.
+  test('an edited entry sends as the first editor who may not use full access, and an edit at the computer afterwards keeps it so', () => {
+    const PHONE: ClientOrigin = {
+      version: 1,
+      actor: { kind: 'device', deviceId: 'phone-without-full-access' },
+      reported: { version: 1, surface: 'web', build: null },
+    };
+    const mayUseFullAccess = (origin: ClientOrigin) =>
+      origin.actor.kind === 'operator';
+    const fromComputer: ThreadInboxPayload = {
+      ...payload,
+      clientOrigin: FROM_COMPUTER,
+    };
+    // Nobody edited it: the sender alone decides.
+    expect(inboxEntryClientOrigin(fromComputer, mayUseFullAccess)).toEqual(
+      FROM_COMPUTER,
+    );
+    // The phone edited it, then the owner at the computer: the phone decides.
+    const edited: ThreadInboxPayload = {
+      ...fromComputer,
+      editors: [PHONE, FROM_COMPUTER],
+    };
+    expect(inboxEntryClientOrigin(edited, mayUseFullAccess)).toEqual(PHONE);
+    // An editor whose answer cannot be had counts as one who may not.
+    expect(
+      inboxEntryClientOrigin({ ...fromComputer, editors: [PHONE] }, () => {
+        throw new Error('unavailable');
+      }),
+    ).toEqual(PHONE);
+  });
+
+  test('a limited device that edits a queued message makes it run narrowed, and an edit at the computer keeps it so', async () => {
+    const sentWith: ClientOrigin[] = [];
+    const world: World = boot(path(), {
+      // As the runtime's placement sends: with the entry's own origin.
+      start: async ({ threadId, payload: queued, clientTurnId }) => {
+        const clientOrigin = inboxEntryClientOrigin(queued);
+        sentWith.push(clientOrigin);
+        const result = (await world.service.dispatch(
+          {
+            type: 'sendTurn',
+            input: { threadId, input: queued.message, clientTurnId },
+          },
+          { userId: queued.actor.userId, clientOrigin },
+        )) as ProviderTurnStartResult;
+        return {
+          outcome: 'started',
+          conversationId: threadId,
+          sessionId: threadId,
+          turnId: result.turnId,
+        };
+      },
+    });
+    const turn = await operatorFirstTurn(world);
+    devicesAllowed.add('kitchen-tablet');
+    expect(
+      world.inbox.submit({
+        conversationId: THREAD,
+        clientTurnId: 'from-computer',
+        payload: { ...payload, clientOrigin: FROM_COMPUTER },
+      }).outcome,
+    ).toBe('queued');
+    expect(
+      world.inbox.editQueued(
+        THREAD,
+        'from-computer',
+        FOLLOW_UP,
+        'the tablet’s words',
+        OWNER,
+        FROM_TABLET,
+      ),
+    ).toBe(true);
+    expect(
+      world.inbox.editQueued(
+        THREAD,
+        'from-computer',
+        'the tablet’s words',
+        'the computer’s words',
+        OWNER,
+        FROM_COMPUTER,
+      ),
+    ).toBe(true);
+    const stored = decodePayload(
+      world.store.threadInboxStore().read(THREAD, 'from-computer')!.payload,
+    )!;
+    // Both editors are recorded on the entry, for what asks each of them.
+    expect(stored.editors).toEqual([FROM_TABLET, FROM_COMPUTER]);
+    expect(inboxEntryClientOrigin(stored).actor).toMatchObject({
+      standing: 'narrowed',
+    });
+
+    await emit(world, 'turn.completed', { turnId: 'turn-1' }, turn);
+    await settle(world);
+    expect(sends).toContain('the computer’s words');
+    // Sent as the tablet, whose words they are.
+    expect(sentWith.at(-1)).toEqual(FROM_TABLET);
+    // The turn it started runs without the operator's powers.
+    expect(world.service.isTurnNarrowed(THREAD)).toBe(true);
+  });
+
+  // RD-1: a steer given at a tool boundary narrows the running turn before
+  // the engine has it, and is recorded so that a restart reads the same.
+  test('a post-tool steer a limited device queued narrows the running turn before the engine has it, and after a restart', async () => {
+    const file = path();
+    const world = boot(file, { steerFidelity: () => 'emulated' });
+    const original = await operatorFirstTurn(world);
+    expect(world.service.isTurnNarrowed(THREAD)).toBe(false);
+    devicesAllowed.add('kitchen-tablet');
+    expect(
+      world.inbox.submitSteer({
+        conversationId: THREAD,
+        clientTurnId: 'tablet-post-tool',
+        payload: { ...payload, clientOrigin: FROM_TABLET },
+        expectedHead: world.inbox.currentHead(THREAD),
+      }).outcome,
+    ).toBe('queued');
+    await world.inbox.idle();
+    const narrowedWhenHandedOver: boolean[] = [];
+    let handed: PostToolSteerInput | undefined;
+    deliverPostToolInbox(THREAD, 'turn-1', (input) => {
+      narrowedWhenHandedOver.push(world.service.isTurnNarrowed(THREAD));
+      handed = input;
+    });
+    if (!handed) throw new Error('The live turn did not claim the steer.');
+    expect(narrowedWhenHandedOver).toEqual([true]);
+    await handed.onDispatched(async () => {});
+    expect(
+      world.store
+        .listEventPayloads(THREAD, ['turn.started'])
+        .find(
+          (event) => (event as { inputKind?: string }).inputKind === 'steer',
+        ),
+    ).toMatchObject({
+      clientOrigin: { actor: { kind: 'device', deviceId: 'kitchen-tablet' } },
+      metadata: {
+        [CLIENT_ORIGIN_STANDING_METADATA_KEY]: { standing: 'narrowed' },
+      },
+    });
+    void original;
+    await crash(world);
+    const restarted = boot(file, { steerFidelity: () => 'emulated' });
+    expect(restarted.service.isTurnNarrowed(THREAD)).toBe(true);
   });
 
   test('a refused sign-in holds what waits, lets one message try, and keeps the order', async () => {
@@ -827,15 +1074,26 @@ describe('thread inbox (#3568)', () => {
     expect(await world.service.steerFidelityForThread('missing-session')).toBe(
       'none',
     );
-    const result = await world.service.dispatchWithReceipt({
-      type: 'steerTurn',
-      threadId: 'missing-session',
-      input: 'must not steer',
-    });
-    expect(result.result).toEqual({
-      outcome: 'no-active-turn',
-      threadId: 'missing-session',
-    });
+    // A person's steer into a Session nobody can read is refused as not
+    // found, and one with no sender by the engine rule; both before any
+    // effect.
+    await expect(
+      world.service.dispatchWithReceipt(
+        {
+          type: 'steerTurn',
+          threadId: 'missing-session',
+          input: 'must not steer',
+        },
+        { userId: OWNER },
+      ),
+    ).rejects.toThrow('Session not found: missing-session');
+    await expect(
+      world.service.dispatchWithReceipt({
+        type: 'steerTurn',
+        threadId: 'missing-session',
+        input: 'must not steer',
+      }),
+    ).rejects.toMatchObject({ code: 'engine_owner_only' });
     expect(world.adapter.steers).toEqual([]);
   });
 
@@ -2491,7 +2749,11 @@ describe('thread inbox (#3568)', () => {
     try {
       const started = await second.service.dispatch({
         type: 'startSession',
-        input: { threadId: THREAD, provider: 'claude' },
+        input: {
+          threadId: THREAD,
+          provider: 'claude',
+          metadata: { userId: OWNER },
+        },
       });
       await eventuallyTrue(
         () =>
@@ -2773,6 +3035,105 @@ describe('thread inbox (#3568)', () => {
     expect(followUpSends()).toEqual([FOLLOW_UP]);
   });
 
+  describe('scheduled delivery while a device awaits its owner', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function queueFromDevice(world: World) {
+      expect(
+        world.inbox.submit({
+          conversationId: THREAD,
+          clientTurnId: 'one',
+          payload: { ...payload, clientOrigin: FROM_TABLET },
+        }).outcome,
+      ).toBe('queued');
+    }
+
+    test('after a long wait for the owner, a catalog refresh leaves both messages moving in order', async () => {
+      let busy = true;
+      let confirmed: boolean | null = true;
+      let checks = 0;
+      const attempts: string[] = [];
+      const world = boot(path(), {
+        retryDelaysMs: [5],
+        coordinatorBusy: () => busy,
+        deviceMaySend: () => {
+          if (confirmed === null) checks++;
+          return confirmed;
+        },
+        start: async ({ clientTurnId }) => {
+          attempts.push(clientTurnId);
+          if (attempts.length === 1) throw new AgentCatalogRefreshingError();
+          busy = true;
+          return {
+            outcome: 'started',
+            conversationId: THREAD,
+            sessionId: THREAD,
+            turnId: `turn-${clientTurnId}`,
+          };
+        },
+      });
+      await startSession(world);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      queueFromDevice(world);
+      expect(queueFollowUp(world, 'two').outcome).toBe('queued');
+      await world.inbox.idle();
+      confirmed = null;
+      busy = false;
+      await vi.advanceTimersByTimeAsync(5 * 35);
+      expect(checks).toBeGreaterThan(30);
+      expect(attempts).toEqual([]);
+
+      // The owner confirms the device. Only the timer can resume the queue.
+      confirmed = true;
+      await vi.advanceTimersByTimeAsync(5);
+      expect(attempts).toEqual(['one']);
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        { clientTurnId: 'one', state: 'queued' },
+        { clientTurnId: 'two', state: 'queued' },
+      ]);
+      await vi.advanceTimersByTimeAsync(5);
+      expect(attempts).toEqual(['one', 'one']);
+      busy = false;
+      await vi.advanceTimersByTimeAsync(5);
+      expect(attempts).toEqual(['one', 'one', 'two']);
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        { clientTurnId: 'one', state: 'sent' },
+        { clientTurnId: 'two', state: 'sent' },
+      ]);
+    });
+
+    test.each([
+      ['no device wait', false],
+      ['alternating device waits and catalog refreshes', true],
+    ] as const)('retries stop with %s', async (_, alternate) => {
+      let waiting = false;
+      let attempts = 0;
+      const world = boot(path(), {
+        retryDelaysMs: [5],
+        deviceMaySend: () => (waiting ? null : true),
+        start: async () => {
+          attempts++;
+          throw new AgentCatalogRefreshingError();
+        },
+      });
+      await startSession(world);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      queueFromDevice(world);
+      await world.inbox.idle();
+      expect(attempts).toBe(1);
+      for (let tick = 1; tick <= 100; tick++) {
+        waiting = alternate && tick % 2 === 1;
+        await vi.advanceTimersByTimeAsync(5);
+      }
+      // One initial attempt and 30 retries. With alternating answers the
+      // first return gets a fresh 30 checks, of which 15 can try to send.
+      expect(attempts).toBe(alternate ? 17 : 31);
+      expect(world.inbox.list(THREAD)).toMatchObject([{ state: 'queued' }]);
+    });
+  });
+
   test('a follow-up keeps its place while Station reads its Agents again, and goes out once they are back', async () => {
     let reading = true;
     let refused = 0;
@@ -2917,6 +3278,133 @@ describe('thread inbox (#3568)', () => {
     ).toEqual({ outcome: 'not-permitted' });
     expect(world.inbox.list(THREAD)).toEqual([]);
   });
+
+  test.each([
+    ['phone', 'ben@example.test', 'anothers'],
+    ['phone', 'second@example.test', 'owners'],
+    ['token', 'ben@example.test', 'anothers'],
+    ['token', 'second@example.test', 'owners'],
+    ['token', 'narrowed@example.test', 'narrowed'],
+  ] as const)(
+    'a message queued by a %s under %s keeps its place until the owner answers',
+    async (sender, login, whose) => {
+      const homeDir = makeTempDir('inbox-phone-');
+      const { environmentId } = await new EnvironmentSecurityService({
+        homeDir,
+      }).initialize();
+      const old = new DevicePairingService({ homeDir, environmentId });
+      const offer = old.createOffer({
+        endpoint: 'https://station.example.test',
+      });
+      const code = { offerId: offer.offerId, proof: offer.challenge };
+      const request = old.requestPairing({
+        ...code,
+        deviceName: 'Phone',
+        requesterPosition: 'off-box',
+        source: 'tailnet',
+        requester: { provider: 'tailscale-serve', login },
+      });
+      old.confirmRequest(
+        request.requestId,
+        { kind: 'presented-credential' },
+        undefined,
+        { matchNumber: request.matchNumber, mayDeny: true },
+      );
+      const { device } = old.exchange({
+        ...code,
+        requestId: request.requestId,
+      });
+      const security = new EnvironmentSecurityService({ homeDir });
+      await security.initialize();
+      const credentialId =
+        sender === 'token'
+          ? (
+              await security.devicePairing.mintPersonalToken({
+                name: 'Phone script',
+                ownerPrincipalId: 'human:local:operator',
+                madeByDevice: device.id,
+                scope: 'orchestration:read orchestration:operate',
+                expiresAt: null,
+              })
+            ).token.id
+          : device.id;
+      expect(security.deviceMaySendChat(credentialId)).toBe(true);
+      const world = boot(path(), {
+        deviceMaySend: (id, since) => security.deviceMaySendChat(id, since),
+      });
+      const turn = await runningFirstTurn(world);
+      const fromSender: ThreadInboxPayload = {
+        ...payload,
+        clientOrigin: {
+          version: 1,
+          actor: { kind: 'device', deviceId: credentialId },
+          reported: { version: 1, surface: 'web', build: null },
+        },
+      };
+      expect(
+        world.inbox.submit({
+          conversationId: THREAD,
+          clientTurnId: 'waiting-phone',
+          payload: fromSender,
+        }).outcome,
+      ).toBe('queued');
+      expect(
+        world.inbox.submit({
+          conversationId: THREAD,
+          clientTurnId: 'second',
+          payload: { ...payload, message: 'Next message' },
+        }).outcome,
+      ).toBe('queued');
+      if (whose === 'narrowed')
+        security.devicePairing.setDeviceScope(device.id, ['access:approve'], {
+          kind: 'presented-credential',
+        });
+      security.devicePairing.ownLoginRead('owner@example.test');
+      expect(security.devicePairing.deviceOwner(device.id)?.kind).toBe(
+        'unconfirmed',
+      );
+      if (sender === 'token')
+        expect(security.devicePairing.listPersonalTokens()).toMatchObject([
+          { id: credentialId, waiting: 'maker-unconfirmed' },
+        ]);
+      await emit(world, 'turn.completed', { turnId: 'turn-1' }, turn);
+      await settle(world);
+      expect(followUpSends()).toEqual([]);
+      expect(world.inbox.list(THREAD)).toMatchObject([
+        {
+          state: 'queued',
+          message: FOLLOW_UP,
+          reasonCode: 'device_waiting',
+          reason: expect.stringContaining('device or token that queued this'),
+        },
+        { state: 'queued', message: 'Next message' },
+      ]);
+      security.devicePairing.answerLogin(
+        login,
+        whose === 'narrowed' ? 'owners' : whose,
+      );
+      if (whose === 'narrowed')
+        expect(security.devicePairing.listPersonalTokens()).toMatchObject([
+          { id: credentialId, waiting: 'maker-narrowed' },
+        ]);
+      if (whose === 'owners') {
+        await vi.waitFor(() => expect(followUpSends()).toEqual([FOLLOW_UP]));
+        expect(sends).not.toContain('Next message');
+      } else {
+        await vi.waitFor(() => expect(sends).toContain('Next message'));
+        expect(followUpSends()).toEqual([]);
+        expect(world.inbox.list(THREAD)).toContainEqual(
+          expect.objectContaining({
+            state: 'refused',
+            message: FOLLOW_UP,
+            reasonCode: 'device_not_permitted',
+            reason:
+              'The device or token that queued this was removed, or may no longer send.',
+          }),
+        );
+      }
+    },
+  );
 
   test('a device revoked or narrowed after it queued is refused at placement', async () => {
     const world = boot(path());

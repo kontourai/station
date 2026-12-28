@@ -1,0 +1,25 @@
+{
+  "revision": "0735289aa5e6301a69e7c280cbbda34fedd296af",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Read the passages on the Nightly's order, its publishers, its retry and a missing Mac against the last change: both reports now run on the very condition of the native publisher, so never while a lost build awaits its retry. What is built, signed and published is unchanged.","inputs":[".github/workflows/nightly.yml"]}
+  ]
+}

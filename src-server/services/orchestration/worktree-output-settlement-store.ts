@@ -1,8 +1,9 @@
 import { type OwnerIdentity, parseOwnerIdentity } from '@kontourai/monument';
 import type {
-  WorktreeCleanupPreservedReason,
+  WorktreeCleanupPreservation,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
+  WorktreeUnsavedWork,
 } from '@kontourai/station-contracts/workspace-isolation';
 import { ensureWorktreeCleanupPreservationReasons } from '../../domain/migrations/029-worktree-output-settlements.js';
 import type { SqliteDatabase } from './sqlite-database.js';
@@ -36,10 +37,11 @@ export interface WorktreeOutputSettlementStore {
   read(sessionId: string): StoredWorktreeOutputSettlement | undefined;
   readCleanupPreservation(
     sessionId: string,
-  ): WorktreeCleanupPreservedReason | undefined;
+  ): WorktreeCleanupPreservation | undefined;
   recordCleanupPreservation(
     sessionId: string,
-    reason: WorktreeCleanupPreservedReason,
+    preservation: WorktreeCleanupPreservation,
+    terminalState?: 'completed' | 'failed' | 'cancelled',
   ): void;
   /** Inserts `stored` unless the Session already has a row. */
   insert(
@@ -150,20 +152,43 @@ export function createSqliteWorktreeOutputSettlementStore(
     readCleanupPreservation: (sessionId) => {
       const row = db
         .prepare(
-          'SELECT reason FROM worktree_cleanup_preservations WHERE session_id = ?',
+          'SELECT reason, unsaved_json FROM worktree_cleanup_preservations WHERE session_id = ?',
         )
-        .get(sessionId) as { reason: unknown } | undefined;
-      const reason = row?.reason;
-      return reason === 'submodules' ||
-        reason === 'unsafe-config' ||
-        reason === 'status-unavailable'
-        ? reason
-        : undefined;
+        .get(sessionId) as
+        | {
+            reason: WorktreeCleanupPreservation['reason'];
+            unsaved_json: string | null;
+          }
+        | undefined;
+      if (!row) return undefined;
+      const { reason, unsaved_json: unsaved } = row;
+      return {
+        reason,
+        ...(reason === 'unsaved-work' && unsaved
+          ? { unsaved: JSON.parse(unsaved) as WorktreeUnsavedWork }
+          : {}),
+      };
     },
-    recordCleanupPreservation: (sessionId, reason) => {
+    recordCleanupPreservation: (
+      sessionId,
+      { reason, unsaved },
+      terminalState,
+    ) => {
       db.prepare(
-        'INSERT INTO worktree_cleanup_preservations (session_id, reason) VALUES (?, ?) ON CONFLICT (session_id) DO UPDATE SET reason = excluded.reason',
-      ).run(sessionId, reason);
+        `INSERT INTO worktree_cleanup_preservations (session_id, reason, unsaved_json, terminal_state)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (session_id) DO UPDATE SET reason = excluded.reason,
+          unsaved_json = excluded.unsaved_json,
+          terminal_state = excluded.terminal_state`,
+      ).run(
+        sessionId,
+        reason,
+        // A row names one file; the rest is read again when a person asks.
+        unsaved
+          ? JSON.stringify({ ...unsaved, names: unsaved.names?.slice(0, 1) })
+          : null,
+        terminalState ?? null,
+      );
     },
     insert: (stored) =>
       transaction(() => {

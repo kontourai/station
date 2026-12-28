@@ -17,7 +17,7 @@ import type {
   ApprovalMode,
   ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { confinementProvidersForTests } from '../../../__test-utils__/confinement-providers.js';
 import {
   createGateTestRegistry,
@@ -33,6 +33,8 @@ import {
 } from '../../../security/coding-authority.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ProjectChatDefaultsService } from '../../projects/project-chat-defaults.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -252,6 +254,16 @@ function createHarness(input: {
   };
 }
 
+// USER is one of the Station owner's own ids: a coding engine starts for
+// nobody else (`coding-engine-for-others.ts`).
+beforeEach(() =>
+  registerOperatorOwnerSource({
+    isOperatorOwned: (principalId) => principalId === USER,
+    operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, USER],
+  }),
+);
+afterEach(() => registerOperatorOwnerSource(undefined));
+
 describe('Project new-chat defaults at session start', () => {
   test('a pre-armed conversation grant reaches the engine at a person’s first start without a Project', async () => {
     const h = createHarness({
@@ -268,7 +280,7 @@ describe('Project new-chat defaults at session start', () => {
     expect(h.adapter.lastStartPosture()).toBe('ask');
   });
 
-  test('a Member can start with their own pre-armed grant while Station safety writes are refused', async () => {
+  test('a Member’s pre-armed grant cannot start a coding engine', async () => {
     const member = { userId: 'member-principal', deviceId: 'member-device' };
     const h = createHarness({
       project: {},
@@ -300,6 +312,8 @@ describe('Project new-chat defaults at session start', () => {
       persisted: false,
     });
     expect((await config.loadAppConfig()).defaultApprovalMode).toBeUndefined();
+    // Another person's chat starts no coding engine on the owner's computer,
+    // whatever grant they armed.
     expect(
       await h.start({
         projectSlug: null,
@@ -309,10 +323,8 @@ describe('Project new-chat defaults at session start', () => {
           actor: { kind: 'device', deviceId: member.deviceId },
         },
       }),
-    ).toMatchObject({ status: 'accepted' });
-    expect(h.adapter.starts).toMatchObject([
-      { confinement: 'workspace', modelOptions: { approvalMode: 'never' } },
-    ]);
+    ).toMatchObject({ status: 'rejected', code: 'engine_owner_only' });
+    expect(h.adapter.starts).toEqual([]);
   });
 
   test('a background start cannot use a pre-armed conversation grant', async () => {
@@ -523,13 +535,16 @@ describe('Project new-chat defaults at session start', () => {
     const mine = await h.recorded();
     expect(mine.models.map((model) => model.modelId)).toEqual(['mine']);
     expect(mine.approval?.approvalMode).toBe('ask');
-    // Another user's chat is theirs alone.
-    await h.start({
-      approvalMode: 'auto',
-      modelId: 'theirs',
-      userId: OTHER_USER,
-    });
-    await h.recorded(OTHER_USER);
+    // Another person's chat starts no coding engine here, so it records
+    // nothing, for them or for the owner.
+    expect(
+      await h.start({
+        approvalMode: 'auto',
+        modelId: 'theirs',
+        userId: OTHER_USER,
+      }),
+    ).toMatchObject({ status: 'rejected', code: 'engine_owner_only' });
+    expect(h.chatDefaults.lastUsed(h.project, OTHER_USER).models).toEqual([]);
     expect(
       h.chatDefaults.lastUsed(h.project, USER).approval?.approvalMode,
     ).toBe('ask');

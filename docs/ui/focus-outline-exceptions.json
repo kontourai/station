@@ -32,6 +32,11 @@
       "reason": "The rounded start-composer__box is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible, on any pointer. field-focus-ring.browser.test.tsx verifies the input has no second inner outline, the box is ringed, and a chip inside the box keeps its own outline."
     },
     {
+      "path": "src-ui/src/components/chat-start/StartComposer.css",
+      "selector": ".start-composer[tabindex=\"-1\"]:focus",
+      "reason": "The start box takes programmatic focus only when the control that held it is gone, such as Sign in once the engine is signed in. It is no control and no Tab stop. Every control inside keeps its ring. Pinned by src-ui/src/__tests__/start-composer-layout.browser.test.tsx."
+    },
+    {
       "path": "src-ui/src/components/CommandPalette.css",
       "selector": ".command-palette__search-field .command-palette__input:focus-visible",
       "reason": "The search row around the icon and input is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible. field-focus-ring.browser.test.tsx verifies the input has no inner outline and the row is ringed."

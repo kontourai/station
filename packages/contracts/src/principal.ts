@@ -52,6 +52,10 @@
  *   as banned.
  * - `service:<slug>` / `agent:<slug>` — `slug` MUST match
  *   {@link PRINCIPAL_COMPONENT_PATTERN} in full (no colons at all).
+ * - `station:<id>` — another Station that sends this one work through a
+ *   delegation credential (RD-10: a remote Station is never a person). `id`
+ *   is the delegation credential's device id and MUST match
+ *   {@link PRINCIPAL_COMPONENT_PATTERN} in full. See {@link stationPrincipal}.
  * - `tenant:<tenantId>` — archive#4075 (the hosted
  *   composition regression this ruling fixed): `tenantId` MUST match
  *   {@link PRINCIPAL_COMPONENT_PATTERN} in full, the SAME grammar as
@@ -95,7 +99,12 @@
 
 import { isObjectRecord } from './record-guard.js';
 
-export type PrincipalKind = 'human' | 'agent' | 'service' | 'tenant';
+export type PrincipalKind =
+  | 'human'
+  | 'agent'
+  | 'service'
+  | 'tenant'
+  | 'station';
 
 /**
  * A declared principal: someone or something Station attributes an action
@@ -125,6 +134,7 @@ export const PRINCIPAL_KINDS: readonly PrincipalKind[] = [
   'agent',
   'service',
   'tenant',
+  'station',
 ];
 
 /** Grammar for a `provider` or `slug` component: lowercase, no colons. */
@@ -374,6 +384,32 @@ export function agentPrincipal(slug: string, display: string): PrincipalRef {
 }
 
 /**
+ * Build the principal of a remote Station: another Station that holds a
+ * delegation credential to this one. It is never a person (RD-10), so no
+ * human check admits it, and it may run only the work this Station offered
+ * it. `stationId` is the delegation credential's device id, the same grammar
+ * as {@link servicePrincipal}'s slug.
+ */
+export function stationPrincipal(
+  stationId: string,
+  display: string,
+): PrincipalRef {
+  if (!isValidComponent(stationId)) {
+    throw new InvalidPrincipalComponentError(
+      'slug',
+      stationId,
+      `must match ${PRINCIPAL_COMPONENT_PATTERN}`,
+    );
+  }
+  requireNonBlankDisplay(display);
+  return Object.freeze({
+    id: `station:${stationId}`,
+    kind: 'station' as const,
+    display,
+  });
+}
+
+/**
  * `tenant` — the hosted-tenant principal kind (archive#4075).
  *
  * ## Why this kind exists
@@ -444,7 +480,8 @@ export function principalIdMatchesKind(
     // alongside printable content — is also rejected; see isValidSubject.
     return isValidComponent(provider) && isValidSubject(subject);
   }
-  // service / agent / tenant: the remainder is a single component, in full.
+  // service / agent / tenant / station: the remainder is a single component,
+  // in full.
   return isValidComponent(rest);
 }
 

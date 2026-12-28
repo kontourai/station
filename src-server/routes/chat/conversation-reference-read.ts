@@ -74,6 +74,7 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { publicAgentIdFromRuntimeKey } from '../../services/agents/runtime-agent-identity.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
 import { boundLabelKeepingTail } from '../../services/orchestration/quoted-text.js';
 import {
   type StationControlDispatchTarget,
@@ -81,7 +82,10 @@ import {
   type StationControlRefusal,
   stationControlScopeRefusal,
 } from '../../tools/station-control-policy.js';
-import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import {
+  callerActsForRecordedOwner,
+  type StationControlCaller,
+} from '../../tools/station-control-shared.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
 import {
@@ -683,8 +687,8 @@ function ownsTarget(
 ): boolean {
   return (
     target?.ownerId !== undefined &&
-    caller.principal?.elevationEligible === true &&
-    target.ownerId === caller.principal.id
+    callerActsForRecordedOwner(caller.principal) &&
+    sameOwner(target.ownerId, caller.principal.id)
   );
 }
 

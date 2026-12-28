@@ -1,9 +1,19 @@
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { resolveInstallProvenance } from './install-provenance.js';
 import {
   classifyRestartRecordAtBoot,
   readSelfUpdateRestartRecord,
   restartStateFilePath,
 } from './self-update-restart-state.js';
+
+/** Whether the checkout around `moduleDir` holds a record of a self-update. */
+function hasRestartRecord(moduleDir: string): boolean {
+  for (let folder = moduleDir; ; folder = dirname(folder)) {
+    if (existsSync(restartStateFilePath(folder))) return true;
+    if (dirname(folder) === folder) return false;
+  }
+}
 
 /**
  * The other half of `updateRestartState` in system-update-routes.ts
@@ -12,6 +22,9 @@ import {
  * happened to notice. Called once at boot; a source-checkout install with a
  * `failed` or long-`pending` restart record gets a warning instead of quiet
  * unreadiness.
+ *
+ * An ordinary start has no such record, and then git is not asked at all: a
+ * wedged git must never stand between a person and a running Station.
  */
 export function reportSelfUpdateRestartAtBoot(
   moduleDir: string,
@@ -24,6 +37,7 @@ export function reportSelfUpdateRestartAtBoot(
     now?: () => number;
   } = {},
 ): void {
+  if (!hasRestartRecord(moduleDir)) return;
   const provenance = resolveProvenance(moduleDir);
   if (provenance.installKind !== 'source-checkout') return;
 

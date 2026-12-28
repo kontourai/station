@@ -211,10 +211,14 @@ export async function captureAuthorityObservation(
   // The memoization means this is the CAPTURED principal, not proof of
   // currency — freshness is the release guard's job below.
   const resolved = resolveRequestPrincipal(context);
-  if (resolved.kind !== 'human' && resolved.kind !== 'tenant') {
-    // The canonical owner only ever yields human/tenant principals
-    // (`principal-resolver.ts` mints nothing else in either mode); any other
-    // kind is not an observable app authority here.
+  if (
+    resolved.kind !== 'human' &&
+    resolved.kind !== 'tenant' &&
+    resolved.kind !== 'station'
+  ) {
+    // The canonical owner yields human and tenant principals, and a remote
+    // Station's delegation credential its `station` principal (RD-10); any
+    // other kind is not an observable app authority here.
     failClosed(401, 'authentication_required');
   }
 

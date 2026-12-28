@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { npmBuildInvocation } from './lib/desktop-build-command.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -44,7 +46,7 @@ export function tauriShellBinaryCandidates(
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: options.cwd ?? root,
-    env: options.env ?? process.env,
+    env: options.env ?? isolatedRunnerEnv(),
     stdio: 'inherit',
     shell: false,
     windowsHide: true,
@@ -57,7 +59,13 @@ function npmRun(args) {
   const invocation = npmBuildInvocation(args, {
     npmExecPath: process.env.npm_execpath,
   });
-  run(invocation.command, invocation.args);
+  // rustup needs the installed toolchain, never the host Cargo credentials.
+  run(invocation.command, invocation.args, {
+    env: {
+      ...isolatedRunnerEnv(['SDKROOT', 'DEVELOPER_DIR']),
+      RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup'),
+    },
+  });
 }
 
 function buildHarness(laneName) {
@@ -191,6 +199,7 @@ function main() {
   const binary = resolveShellBinary(requested, build);
   const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
     cwd: root,
+    env: isolatedRunnerEnv(),
     encoding: 'utf8',
     windowsHide: true,
   });
@@ -219,7 +228,17 @@ function main() {
   for (const lane of lanes) {
     run(process.execPath, ['--import', 'tsx', lane.spec], {
       env: {
-        ...process.env,
+        ...isolatedRunnerEnv([
+          'STATION_NEARBY_INTERFACE',
+          'STATION_NEARBY_REMOTE_ORIGIN',
+          'STATION_NEARBY_REMOTE_PROJECT',
+          'STATION_NEARBY_REMOTE_TRAFFIC',
+          'STATION_TAURI_E2E_SITE_ORIGIN',
+          'STATION_TAURI_E2E_INJECT_ECHO_CLEANUP_FAILURE',
+          'STATION_TAURI_E2E_INJECT_ECHO_JOURNEY_FAILURE',
+        ]),
+        MISE_DATA_DIR:
+          process.env.MISE_DATA_DIR ?? join(homedir(), '.local/share/mise'),
         ...lane.env,
         STATION_TAURI_E2E_BINARY: binary,
         STATION_TAURI_E2E_SOURCE_SHA: revision.stdout.trim(),

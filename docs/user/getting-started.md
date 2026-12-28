@@ -8,7 +8,9 @@ and keeping Station updated. To share a Project with someone, read the
 ## Quickstart
 
 This walkthrough goes from a fresh install to a Task you can answer from your
-phone. Each step links to the section that explains it in full.
+phone. Follow it as the Station owner. If someone invited you to a Project,
+open their invitation to see the work they shared. Your Inbox shows mentions
+of you in your Projects.
 
 ### 1. Install and open Station
 
@@ -149,10 +151,14 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project** and watch the clone progress.
+   until you edit it. If the Station host has no Git, New Project says so first.
+   Choose **Create project** and watch the clone progress.
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
+   For a folder or a clone, **Copy chats from other tools** says that Station
+   copies the full text of chats you have there with Claude Code, Codex and
+   other tools. Turn it off before you create the Project to keep them out.
    The new Project opens with its message box ready to type in. Add documents
    or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
@@ -223,7 +229,7 @@ then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. If a delivered file was changed, moved or
-deleted since, the window says so. Items that cannot be read show an unavailable
+deleted since, or its folder is gone, the window says so. Items that cannot be read show an unavailable
 state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 
@@ -291,6 +297,25 @@ replies, continue chats, and review work. Start on your computer:
    with access** on the computer (and in the desktop tray), where **Remove**
    ends its access.
 
+Every device you approve is yours unless you say otherwise. A phone that
+signed in through Tailscale with a sign-in that isn't known as yours asks
+**Whose device is this?**: **This is my device**, or that person's device.
+Their device uses Station as them, with only the Projects they're added to.
+Station remembers the answer for that sign-in. This computer's own Tailscale
+sign-in asks nothing while nobody else ever used this Station.
+
+After an update, **Needs you** may ask **Is <sign-in> you?**, once for each
+Tailscale sign-in that devices, chats or automations came under. **It's me**
+makes all of them yours at once. Until you answer you can read those chats but
+not write in them. Once Tailscale on this computer has answered, a device under
+that sign-in opens none of your Projects until you answer; one with limited
+access waits even before that. **Somebody else's** asks once more: Station then
+treats that sign-in as another person, its chats leave your list, and its
+automations stay but don't run. Nothing is deleted. If somebody else uses this
+Station, or somebody connected through Tailscale while Station can't tell which
+Tailscale sign-in this computer has, **Devices with access** may also ask about
+a device you connected with a code: **This is my device**.
+
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
 configured. Both devices still need access to that address. With the
@@ -352,7 +377,11 @@ Full device access under **More options** before creating the invitation. When
 the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
-Removing a device ends access it already received.
+Removing a device ends access it already received. It also ends what the
+device prepared that nobody has used yet: invitations it created, requests it
+approved that have not finished pairing, and tokens it made. Devices it
+approved stay with their person; remove them separately if they should go
+too.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -434,6 +463,10 @@ this was available, gets full access on its next turn too: Station relaunches
 Claude Code first and resumes the same conversation. A chat that is waiting on
 you or still running background work, or one on a Station running as root
 outside a sandbox, needs a restart.
+
+If someone else started all or part of a chat, you may be able to read it
+as the Station owner but you can't send or approve anything there. You can
+still deny a request. Start a new chat to continue the work.
 
 ## Read recent conversations offline
 
@@ -770,9 +803,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
-  model without a name of its own gets a label in the picker based on its ID,
-  such as **Opus 5.5** for `claude-opus-5-5`. On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`).
+  When a model has no name of its own, Station makes one from its ID, such
+  as **Claude Opus 5.5** for `claude-opus-5-5`. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
@@ -1995,10 +2028,13 @@ A chat can work in a separate copy of the Project's folder. **Files**,
 **Changes** and **Terminal** beside it then work in that copy too, also while
 the chat is folded away, and so do Commit, Push and pull requests. The line
 **In this chat's separate copy** says so. With no chat open they work in the
-Project's folder. A commit message you haven't finished stays with the folder
-you wrote it for. If the copy was deleted, the pane says that instead of
+Project's folder. A commit message or a comment on a line that you haven't
+finished stays with the folder you wrote it for. If the copy was deleted, the pane says that instead of
 showing another folder. Beside an old conversation that never ran in a copy they
-work in the Project's folder and say so.
+work in the Project's folder and say so. Before a new chat's first message they
+work in the Project's folder too and say so. If the chat then gets a copy, a
+terminal you had open keeps running under **Project (1)**. Beside a chat that runs on another computer they
+say so, because its files are there.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a
@@ -2377,10 +2413,10 @@ when Station's accepted start receipt records a CLI caller.
 
 When a Project gives each chat a separate copy (a Git worktree), Station keeps
 that worktree and its branch until you discard them. Open the chat's details and choose
-**Discard** on the **Worktree** row. Station first lists what you would lose:
-changes that are not committed, commits that are not on the branch the
-worktree started from, and files Git ignores, such as build output and local
-settings. Discarding removes the folder and the branch, and the chat cannot
+**Discard** on the **Worktree** row. Station first says which files and commits
+are saved nowhere else, with the names of the files. It doesn't list installed
+packages, build output or logs, which go as well. Commits made while no branch
+was checked out stay in Git, hidden under `refs/station/left`. Discarding removes the folder and the branch, and the chat cannot
 continue afterwards. If you already deleted the folder, **Discard** can clear
 Git's record of it and remove the branch. Station cannot tell whether the
 missing folder held uncommitted changes. If you already removed the folder,
@@ -2425,6 +2461,34 @@ While the folder is present, **Kept worktrees** labels a worktree
 **Kept for submodules** if cleanup preserved its submodule repositories.
 The list also explains when Git settings blocked cleanup or Station could
 not check for changes.
+
+When an agent hands work to another agent that gets a separate copy, Station
+removes the copy's folder at the end, but only if every file in it is saved.
+Its commits stay on their branch. You then see, for example, **1 commit is on a
+branch of its own** under the finished agent in the chat's **Agents**
+list, and in that agent's own chat under **Details**. **Show changes** shows
+what the branch has that the base branch doesn't, and the branch's name to copy.
+With several branches it lists them first. Station deletes such a branch
+by itself only when the base branch has all its commits. In the branch list,
+these branches are together at the end, by the chat they come from and the day.
+The folder of a finished Task stays longer, because the Task shows its changes
+from there. It goes when the Task finishes with its commits pushed or on another
+branch, such as the base. If you push them later, reopen the Task and finish it
+once more.
+
+If a file isn't saved, the folder stays and Station says so at the same places
+and in **Kept worktrees**, for example **2 files aren’t saved anywhere else**.
+Installed packages, build output and logs don't count. A file you or an agent
+wrote that Git ignores does, such as `.env`, and Station names it. A folder called
+`build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
+file such as `package.json` shows that a tool made it. Even then, a document, picture or
+video in the first five counts, unless it's a copy of a committed file. So does any
+file that the agent named in its answer or handed over, wherever it is. A file that a
+Git filter converts, such as an encrypted one, always keeps the folder. So does a
+Git repository that somebody made inside it, also among installed packages. A program
+that still writes into the copy at the very moment its folder goes can lose what
+it wrote. Open the agent's chat to continue with the work, or choose **Discard** when
+you don't need it. Discard first says what you'd lose, and which build folders go too.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
 its submodule repositories, the worktree is locked, or its parent folder
@@ -2484,8 +2548,9 @@ the drive responds, the conversation moves to its Project.
 
 Station copies what it reads into its own history and search index, so a
 conversation stays in history and in search after the original transcript is
-gone. You can open these conversations, and so can every device you have
-paired with session read access, including a phone.
+gone. On a personal Station you can open these conversations on your own
+paired devices with session read access. Sharing the Project doesn't give
+members access to these chats.
 
 To stop reading conversations from folders outside your Projects, turn off
 **Conversations outside projects** in **Settings → Advanced** (under Host options), then **Save**
@@ -2493,7 +2558,30 @@ To stop reading conversations from folders outside your Projects, turn off
 next check, including for conversations it already lists: new messages in
 them no longer arrive. What it already read stays in history, in search and
 readable from your paired devices; turning the setting off removes nothing.
-Conversations inside a Project are read either way.
+
+Conversations inside a Project are read whatever that setting says. To keep
+them out, turn off **Copy chats from other tools** in **Project settings →
+Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
+its repository. Where one Project's folder lies inside another's, the inner
+Project decides; where two Projects share a folder, one that has it off is
+enough. What Station already copied stays, and Station has no way to delete a
+copied conversation. Turning it on again also brings in what was written
+meanwhile. You can still import a single conversation
+yourself under **Third-party history**. Turning it on takes the same permission
+as choosing the Project's folder.
+
+While at least one Project has it off, Station reads a conversation outside
+your Projects only once it is sure where it belongs. Until then it waits and
+looks again by itself:
+
+- A folder doesn't answer, or no longer exists.
+- A `.git` entry in the folder or above it can't be followed. In a Git submodule
+  outside your Projects that never changes, so those conversations are not read.
+- The folder of the Project that has it off is gone. Conversations in other
+  repositories outside your Projects then wait until it is back or the Project
+  is removed.
+
+Conversations already listed under another Project go on.
 
 A hosted Station never reads conversations outside your Projects. It reads the
 ones inside a Project, but no account can open them there.
@@ -2652,8 +2740,8 @@ stay visible.
 
 Each prompt under **Ask Station** in the help menu, such as **Check my
 Station**, starts a new chat with the built-in **Station Assistant**. When the
-Station Assistant has no engine to run on, the prompt starts on the first agent
-that can.
+Station Assistant can't start, for example because its engine is signed out, the
+prompt opens as a draft that says what it needs. Nothing is sent to another agent.
 
 Open the help menu and choose **Troubleshoot with an agent**, or search the
 command palette for **Troubleshoot an issue**. It is also under Settings →
@@ -2691,7 +2779,8 @@ this Station's logs and diagnostics don't cover it.
    configuration only through Station's approval prompts, after you agree. It
    will not restart the Station it runs in; it gives you the steps instead.
 4. To file, it shows the complete redacted report first and waits for your
-   yes. It posts the issue itself only when you are the Station owner and this
+   yes. It posts the issue itself only when you're the Station owner using
+   this computer or one of your own devices with full access, and this
    computer's GitHub CLI can label issues in kontourai/station. Otherwise it
    gives you a prefilled link to submit as yourself.
 

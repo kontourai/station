@@ -1,0 +1,7 @@
+{
+  "revision": "8b609f9a4f4a67bd541ad50662f1a2503cf2441f",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Read the Cleanup policy again after the test file gained a case: Station reads the names in every folder of a copy itself, now also in one that Windows lists as a link because a cloud drive keeps it. The page already says every folder, and what keeps a copy is unchanged.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/__tests__/worktree-output-settlement.test.ts"]}
+  ]
+}

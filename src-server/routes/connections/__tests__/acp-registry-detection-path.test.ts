@@ -34,6 +34,8 @@ beforeEach(() => {
   writeFileSync(binary, '#!/bin/sh\n');
   chmodSync(binary, 0o755);
   vi.stubEnv('PATH', '/station-path-test-nonexistent');
+  // Test runs keep Station's search to the PATH; here the rest of it is the point.
+  vi.stubEnv('STATION_DISABLE_LOGIN_PATH_RESOLVE', '0');
   // Sentinel-wrapped exactly as the real `$SHELL -ic` capture prints it.
   execFileMock.mockReset().mockImplementation((_file, _args, _opts, cb) => {
     cb(null, {

@@ -1,0 +1,141 @@
+{
+  "revision": "99ba60306b2adc882587948d74fa7478a44ed09b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Stats and metrics: a caller held to Project roles gets an empty agent list and no metrics, checked against monitoring.ts and its wiring.","inputs":["docs/reference/api.md","src-server/routes/operations/monitoring.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Stats and metrics are now covered; checked against monitoring.ts.","inputs":["docs/design/project-membership.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked each citing page against the latest change here: the monitoring routes now receive whether a request is held to Project roles, so /monitoring/stats and /monitoring/metrics answer only the operator. api.md states it; no other citing page describes these two routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked citing pages: stats and metrics give a caller held to Project roles the empty projection; api.md's two sections now say so and project-membership.md no longer lists them as uncovered.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked citing pages: stats and metrics give a caller held to Project roles the empty projection; api.md's two sections now say so and project-membership.md no longer lists them as uncovered.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked citing pages: stats and metrics give a caller held to Project roles the empty projection; api.md's two sections now say so and project-membership.md no longer lists them as uncovered.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked: the new sweep and the two-outsider cases pin that another person's phone reads only its own records outside Projects; citing pages describe the same RD-7 rule.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the monitoring stats and metrics sections gained the held-to-Project-roles sentence; citing pages' summaries still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the monitoring stats and metrics sections gained the held-to-Project-roles sentence; citing pages' summaries still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the monitoring stats and metrics sections gained the held-to-Project-roles sentence; citing pages' summaries still hold.","inputs":["docs/reference/api.md"]}
+  ]
+}

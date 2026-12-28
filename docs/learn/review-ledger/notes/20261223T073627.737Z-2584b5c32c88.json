@@ -1,0 +1,55 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the citing pages for claims this changes (who acts as the operator, bound-operator reach, approvals, owner attribution values, Automation creators, client origin shape); they describe behaviour this leaves as it was, and the changed rules are stated in the API reference, threat model and identity-and-access module.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

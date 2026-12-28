@@ -15,6 +15,7 @@ import {
   type TaskReviewThread,
 } from '@kontourai/station-contracts/task-review';
 import { CHAT_INPUT_MAX_CHARS } from '../../../src-shared/chat-input-limits.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import { quotedLines } from './quoted-text.js';
 import type { TaskQuestionWakePorts } from './task-question-wake.js';
 import type {
@@ -302,7 +303,7 @@ export class TaskReviewSend {
         error:
           'The Task lead owner is unavailable. Try again after the lead has an owner.',
       };
-    if (write.author.principalId !== lead.ownerUserId)
+    if (!sameOwner(write.author.principalId, lead.ownerUserId))
       return {
         success: false,
         code: 'sender-not-task-owner',

@@ -34,8 +34,6 @@ import {
 const state = vi.hoisted(() => ({
   agents: [] as unknown[],
   engines: [] as unknown[],
-  /** The Agent Station has recorded for new chats, as the page names it. */
-  newChatDefault: undefined as { slug: string } | undefined,
 }));
 const navigate = vi.hoisted(() => vi.fn());
 const setDockState = vi.hoisted(() => vi.fn());
@@ -47,9 +45,6 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => state.agents,
-}));
-vi.mock('../components/NewChatDefaultChooser', () => ({
-  useNewChatDefaultChoices: () => ({ current: state.newChatDefault }),
 }));
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
@@ -75,6 +70,14 @@ function engineAgent(id: string, name: string) {
     execution: { agentConnectionId: engineConnectionId(id) },
   };
 }
+
+/** Station's own Agent, running on Claude Code. */
+const ASSISTANT = {
+  slug: agentId('station'),
+  name: 'Station Assistant',
+  available: true,
+  execution: { agentConnectionId: engineConnectionId('claude') },
+};
 
 function readyEngine(id: string, name: string) {
   return {
@@ -188,9 +191,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   navigate.mockReset();
   setDockState.mockReset();
-  state.agents = [engineAgent('claude', 'Claude Code')];
+  state.agents = [engineAgent('claude', 'Claude Code'), ASSISTANT];
   state.engines = [readyEngine('claude', 'Claude Code')];
-  state.newChatDefault = undefined;
 });
 afterEach(() => {
   cleanup();
@@ -214,7 +216,7 @@ describe('Ask Station to set something up', () => {
       .value;
     expect(draft).toContain('system_status');
     expect(draft).toContain('navigate_to');
-    expect(screen.getByLabelText('Agent').textContent).toBe('claude');
+    expect(screen.getByLabelText('Agent').textContent).toBe('station');
     // Nothing was sent.
     expect(chatRequests()).toHaveLength(0);
 
@@ -224,17 +226,16 @@ describe('Ask Station to set something up', () => {
     expect(JSON.parse(String(chatRequests()[0][1]?.body)).message).toBe(draft);
   });
 
-  test('opens on the Agent new chats start on when the Assistant cannot start, not the first one listed', () => {
-    // Codex is listed first and can start; Claude Code is the recorded default.
+  test('stays on the Assistant when it cannot start, beside Agents that can, and sends nothing', () => {
     state.agents = [
       engineAgent('codex', 'Codex'),
+      { ...ASSISTANT, available: false },
       engineAgent('claude', 'Claude Code'),
     ];
     state.engines = [
       readyEngine('codex', 'Codex'),
       readyEngine('claude', 'Claude Code'),
     ];
-    state.newChatDefault = { slug: 'claude' };
     render(
       <>
         <AskStationButton />
@@ -244,27 +245,11 @@ describe('Ask Station to set something up', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Ask Station to set something up' }),
     );
-    expect(screen.getByLabelText('Agent').textContent).toBe('claude');
-  });
-
-  test('opens on the first Agent that can start when the default cannot', () => {
-    state.agents = [
-      engineAgent('codex', 'Codex'),
-      engineAgent('claude', 'Claude Code'),
-    ];
-    // Claude Code is the default but has no connection able to start a chat.
-    state.engines = [readyEngine('codex', 'Codex')];
-    state.newChatDefault = { slug: 'claude' };
-    render(
-      <>
-        <AskStationButton />
-        <StandInDock />
-      </>,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Ask Station to set something up' }),
-    );
-    expect(screen.getByLabelText('Agent').textContent).toBe('codex');
+    expect(screen.getByLabelText('Agent').textContent).toBe('station');
+    expect(
+      (screen.getByLabelText('Message') as HTMLTextAreaElement).value,
+    ).toContain('system_status');
+    expect(chatRequests()).toHaveLength(0);
   });
 
   test('the draft stays editable before it is sent', () => {
@@ -287,7 +272,7 @@ describe('Ask Station to set something up', () => {
     );
   });
 
-  test('with no Agent able to start a chat it opens Engines and sends nothing', () => {
+  test('on a Station that lists no Assistant it opens Engines and sends nothing', () => {
     state.agents = [];
     state.engines = [];
     render(

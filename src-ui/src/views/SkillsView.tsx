@@ -42,13 +42,13 @@ import { ChangedElsewhereLine } from '../components/ChangedElsewhere';
 import { DetailHeader } from '../components/DetailHeader';
 import { FilterChips } from '../components/FilterChips';
 import { InlineLink } from '../components/InlineLink';
-import { EngineGlyph } from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
 import { ReplaceNewerDialog } from '../components/modals/ReplaceNewerDialog';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
+import { destinationIcon } from '../components/project-sidebar/destination-icons';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { CodexPromptImportDialog } from '../components/setup/CodexPromptImportDialog';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -852,7 +852,7 @@ export function SkillsView({
           listEmptyDescription={
             filter ? undefined : 'Reusable instructions an agent can follow.'
           }
-          emptyIcon={<EngineGlyph />}
+          emptyIcon={destinationIcon('guidance')}
           emptyTitle="Select a skill"
           listIntro={
             <div className="skill-library__filters">

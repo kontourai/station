@@ -1,0 +1,7 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Two tests for the separate copies of an acquired checkout were added: an update and its rollback leave them as they are, and a backup by hand takes them along and brings them back. The module map's entry for this area did not change.","inputs":["packages/shared/src/__tests__/station-home-update-backup.test.ts"]}
+  ]
+}

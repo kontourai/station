@@ -133,6 +133,16 @@ export class StationGroupsService {
   }
 
   /**
+   * {@link assignments} for "is anybody else here?": a record that is there but
+   * can't be read is not "nobody", so this throws where that one is empty.
+   */
+  knownAssignments(): StationGroupAssignment[] {
+    const { readable } = this.#load();
+    if (!readable) throw new Error('Station groups record is unreadable');
+    return this.assignments();
+  }
+
+  /**
    * Puts a person in a group; Member removes the assignment, since Member is
    * what an unassigned person already is. Refuses anything that is not a
    * person's principal id.
@@ -142,6 +152,7 @@ export class StationGroupsService {
     group: StationGroup,
     expectedGroup?: StationGroup,
     assertCurrent?: () => void,
+    beforeRemove?: (principalId: string) => void,
   ): Promise<void> {
     if (!isValidPrincipalId(principalId) || !isStationGroup(group))
       throw new StationGroupsError('invalid_assignment');
@@ -153,9 +164,11 @@ export class StationGroupsService {
           expectedGroup
       )
         throw new StationGroupsError('invalid_assignment');
-      if (group === DEFAULT_STATION_GROUP)
+      if (group === DEFAULT_STATION_GROUP) {
+        if (Object.hasOwn(record.assignments, principalId))
+          beforeRemove?.(principalId);
         delete record.assignments[principalId];
-      else record.assignments[principalId] = group;
+      } else record.assignments[principalId] = group;
       return record;
     });
   }
@@ -199,16 +212,24 @@ export class StationGroupsService {
   }
 
   #read(): StationGroupsRecord {
+    return this.#load().record;
+  }
+
+  #load(): { record: StationGroupsRecord; readable: boolean } {
     let key: string;
     try {
       const status = statSync(this.#path);
       // Atomic replacement changes the inode, so a rewrite of equal size
       // within the mtime granularity still invalidates the cache.
       key = `${status.ino}:${status.size}:${status.mtimeMs}:${status.ctimeMs}`;
-    } catch {
-      return emptyRecord();
+    } catch (error) {
+      return {
+        record: emptyRecord(),
+        readable: (error as NodeJS.ErrnoException).code === 'ENOENT',
+      };
     }
-    if (this.#cache?.key === key) return this.#cache.record;
+    if (this.#cache?.key === key)
+      return { record: this.#cache.record, readable: true };
     let record: StationGroupsRecord;
     try {
       record = normalizeRecord(
@@ -220,10 +241,10 @@ export class StationGroupsService {
     } catch {
       // Fail closed: an unreadable record places everyone in Member. Not
       // cached, so a transient read failure ends with the next read.
-      return emptyRecord();
+      return { record: emptyRecord(), readable: false };
     }
     this.#cache = { key, record };
-    return record;
+    return { record, readable: true };
   }
 }
 

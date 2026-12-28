@@ -147,6 +147,11 @@ import {
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
+import {
+  createDefaultChatState,
+  hydrateActiveChats,
+  serializeActiveChats,
+} from '../contexts/active-chats-state';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import { useActiveChatTranscript } from '../hooks/orchestration/useActiveChatTranscript';
@@ -304,6 +309,111 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     expect(markup).toContain('tool-call-batch__summary');
     expect(markup).not.toContain('data-condensed-run');
   });
+
+  test('an acknowledged Stop with no final row offers another read until it arrives', async () => {
+    await import('../components/status/ChatStatusPillView');
+    vi.useFakeTimers();
+    const history = transcriptStateMock.current;
+    history.enabled = true;
+    const partial = {
+      role: 'assistant',
+      turnId: 'trail',
+      content: 'The west trail is open.',
+    };
+    history.messages = [partial];
+    const session = buildSession({
+      stoppingTurnId: 'trail',
+      stopSettledTurnId: 'trail',
+    });
+    const dock = renderDock(session);
+    await act(async () => vi.advanceTimersByTimeAsync(9999));
+    expect(
+      screen
+        .getByRole('button', { name: /Stop requested/ })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(screen.queryByRole('button', { name: /Stop requested/ })).toBeNull();
+    const retry = () =>
+      screen.getByRole('button', { name: /Reply hasn’t updated.*Load again/ });
+    expect(retry().textContent).toContain('Load again');
+    await act(async () => {
+      fireEvent.click(retry());
+    });
+    expect(history.reload).toHaveBeenCalledTimes(1);
+    // A successful read can still bring back just the partial reply.
+    await act(async () => {
+      fireEvent.click(retry());
+    });
+    expect(history.reload).toHaveBeenCalledTimes(2);
+    history.messages = [{ ...partial, turnEnded: 'aborted' }];
+    dock.rerenderSession({ ...session });
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(screen.queryByText('Reply hasn’t updated')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /Stop requested|Stop the current turn/,
+      }),
+    ).toBeNull();
+  });
+
+  test.each([true, false])(
+    'a reload while stopping restores Stop only for a server-open turn (open=%s)',
+    async (open) => {
+      const saved = serializeActiveChats({
+        'thread-alpha': {
+          ...createDefaultChatState({
+            agentSlug: agentId('codex'),
+            agentName: 'Codex',
+            title: 'Trail',
+            conversationId: 'trail',
+          }),
+          stopPending: open,
+          stoppingTurnId: 'one',
+          stopSettledTurnId: open ? undefined : 'one',
+        },
+      });
+      const restored = hydrateActiveChats(saved)['thread-alpha']!;
+      expect(restored).toBeDefined();
+      const { stopPending, stoppingTurnId, stopSettledTurnId } = restored;
+      expect([stopPending, stoppingTurnId, stopSettledTurnId]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      const activity = {
+        conversationId: 'trail',
+        asOfSequence: 4,
+        openTurn: open
+          ? {
+              turnId: 'one',
+              threadId: 'thread-alpha',
+              startedAt: new Date().toISOString(),
+            }
+          : undefined,
+      };
+      renderDock(
+        buildSession({
+          stopPending,
+          stoppingTurnId,
+          stopSettledTurnId,
+          conversationActivity: activity,
+        }),
+      );
+      if (open) {
+        const stop = await screen.findByRole('button', {
+          name: 'Stop the current turn',
+        });
+        expect(stop.hasAttribute('disabled')).toBe(false);
+      } else {
+        expect(
+          screen.queryByRole('button', {
+            name: /Stop requested|Stop the current turn/,
+          }),
+        ).toBeNull();
+      }
+    },
+  );
 
   test('Resync refreshes both the failed transcript and the failed execution record', async () => {
     const retryRecord = vi.fn();

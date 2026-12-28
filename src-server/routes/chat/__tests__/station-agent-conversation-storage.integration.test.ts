@@ -20,6 +20,7 @@ import { simulateReadableStream } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
@@ -54,6 +55,8 @@ const makeTempDir = trackTempDirs();
 
 const SLUG = 'assistant';
 const OWNER = 'owner-user';
+// The chats here are the Station owner's, under the id 'owner-user'.
+testUsesOwnerIds(OWNER);
 const TIMEZONE = '[Timezone: Europe/Berlin]';
 const PROJECT_RULES = 'Project rule: answer in one sentence.';
 
@@ -732,8 +735,56 @@ describe('Station-agent conversation storage (#3112)', () => {
       INTERNAL_SESSION_READ_SCOPE,
       { provider: 'station-agent' },
     );
-    await startSession(continuation.sessionId, 'conv-owned', 'other-user');
-    await send(continuation.sessionId, 'Other turn', 1, 'other-user');
+    // Stored as such a run leaves it: a coding engine no longer starts for
+    // somebody who isn't the owner, so it is written here, not run.
+    const successor = continuation.sessionId;
+    const at = new Date().toISOString();
+    for (const event of [
+      {
+        eventId: `${successor}:start`,
+        method: 'session.started',
+        metadata: {
+          agentId: SLUG,
+          agentSlug: SLUG,
+          userId: 'other-user',
+          conversationId: 'conv-owned',
+        },
+      },
+      {
+        eventId: `${successor}:turn`,
+        method: 'turn.started',
+        turnId: `${successor}-turn`,
+        prompt: 'Other turn',
+      },
+      {
+        eventId: `${successor}:done`,
+        method: 'turn.completed',
+        turnId: `${successor}-turn`,
+      },
+    ])
+      eventStore.appendEvent({
+        provider: 'station-agent',
+        threadId: successor,
+        sessionId: successor,
+        createdAt: at,
+        ...event,
+      } as never);
+    await memoryAdapter.createConversation({
+      id: successor,
+      resourceId: SLUG,
+      userId: 'other-user',
+      title: 'Other turn',
+      metadata: {},
+    });
+    await memoryAdapter.addMessage(
+      {
+        id: `${successor}-message`,
+        role: 'user',
+        parts: [{ type: 'text', text: 'Other turn' }],
+      } as never,
+      'other-user',
+      successor,
+    );
     expect(
       (await memoryAdapter.getConversation(continuation.sessionId))?.userId,
     ).toBe('other-user');

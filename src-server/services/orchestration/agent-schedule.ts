@@ -61,7 +61,10 @@ import {
   type TransactionalSqliteDatabase,
   writeTransaction,
 } from './delegation-result-delivery.js';
-import type { StartOwnerAttribution } from './session-owner-attribution.js';
+import {
+  type StartOwnerAttribution,
+  VERIFIED_NARROWED_OWNER_ATTRIBUTION,
+} from './session-owner-attribution.js';
 import { submitStationFramedTurn } from './station-turn-handoff.js';
 import type {
   ThreadInboxPayload,
@@ -93,6 +96,8 @@ export interface AgentWakeUpCaller {
   readonly principal?: {
     readonly id: string;
     readonly elevationEligible: boolean;
+    /** RD-1: scheduled from a turn sent without owner standing. */
+    readonly narrowed?: true;
   };
   readonly localProjectId?: string;
   readonly projectIdSource?: 'session-record' | 'slug-lookup';
@@ -111,7 +116,7 @@ function parseCaller(value: unknown): AgentWakeUpCaller | undefined {
     )
       return undefined;
     const principal = parsed?.principal as
-      | { id?: unknown; elevationEligible?: unknown }
+      | { id?: unknown; elevationEligible?: unknown; narrowed?: unknown }
       | undefined;
     const str = (key: string) =>
       typeof parsed?.[key] === 'string' ? (parsed[key] as string) : undefined;
@@ -128,6 +133,9 @@ function parseCaller(value: unknown): AgentWakeUpCaller | undefined {
             principal: {
               id: principal.id,
               elevationEligible: principal.elevationEligible,
+              ...(principal.narrowed === true
+                ? { narrowed: true as const }
+                : {}),
             },
           }
         : {}),
@@ -154,6 +162,7 @@ function callerJson(caller: AgentWakeUpCaller): string {
       ? {
           id: caller.principal.id,
           elevationEligible: caller.principal.elevationEligible,
+          ...(caller.principal.narrowed ? { narrowed: true } : {}),
         }
       : undefined,
     localProjectId: caller.localProjectId,
@@ -258,11 +267,12 @@ function wakeUpOf(row: Record<string, unknown>): WakeUpRecord {
     sessionId: String(row.session_id),
     actor: {
       userId: String(row.actor_user_id),
-      // Only the two values a start knows; anything else replays as the
-      // weaker one.
+      // Only the values a start knows; anything else replays as the
+      // weakest one. RD-1: a narrowed caller's wake-up stays narrowed.
       attribution:
-        row.actor_attribution === 'verified-bound'
-          ? 'verified-bound'
+        row.actor_attribution === 'verified-bound' ||
+        row.actor_attribution === VERIFIED_NARROWED_OWNER_ATTRIBUTION
+          ? row.actor_attribution
           : 'unattributed-agent',
       ...(principal ? { principal } : {}),
     },

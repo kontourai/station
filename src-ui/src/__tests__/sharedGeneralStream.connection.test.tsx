@@ -21,7 +21,11 @@ vi.mock('../core/PluginRegistry', () => ({
   pluginRegistry: { reload: vi.fn(), turnOff: { reconcile } },
 }));
 
-import { ClientBootstrapContext } from '../contexts/AuthorityPersistenceContext';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
+import {
+  AuthorityPersistenceContext,
+  ClientBootstrapContext,
+} from '../contexts/AuthorityPersistenceContext';
 import { ServerEventsMount } from '../hooks/ServerEventsMount';
 import { useServerEvents } from '../hooks/useServerEvents';
 import { useServerEventsListener } from '../hooks/useServerEventsListener';
@@ -140,6 +144,7 @@ test('registers general delivery before a child starts the shared transport on b
   scope.base = `http://127.0.0.1:${address.port}`;
   const client = new QueryClient();
   const handler = vi.fn();
+  const reobserve = vi.fn();
   function Parent() {
     useServerEventsListener({ 'example:changed': handler });
     return <ServerEventsMount />;
@@ -147,7 +152,16 @@ test('registers general delivery before a child starts the shared transport on b
   const tree = (status: 'pending' | 'settled') => (
     <QueryClientProvider client={client}>
       <ClientBootstrapContext.Provider value={{ status, sharedRealtime: true }}>
-        <Parent />
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'waiting',
+            observation: phoneObservation(),
+            reobserve,
+          }}
+        >
+          <Parent />
+        </AuthorityPersistenceContext.Provider>
       </ClientBootstrapContext.Provider>
     </QueryClientProvider>
   );
@@ -156,6 +170,11 @@ test('registers general delivery before a child starts the shared transport on b
     expect(requests).toEqual([]);
     mounted.rerender(tree('settled'));
     await waitFor(() => expect(handler).toHaveBeenCalledWith({ value: 7 }));
+    expect(reobserve).not.toHaveBeenCalled();
+    streams[0].write(
+      'event: station:general\ndata: {"event":"station:general-resumed","data":"{}"}\n\n',
+    );
+    await waitFor(() => expect(reobserve).toHaveBeenCalledOnce());
     expect(requests).toEqual(['/api/orchestration/events?includeGeneral=1']);
   } finally {
     mounted.unmount();

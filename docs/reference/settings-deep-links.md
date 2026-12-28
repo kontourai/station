@@ -10,8 +10,10 @@ unsaved-changes guard. When a dialog is open, section navigation updates its
 selection without scrolling or focusing the page behind that dialog.
 
 The Settings catalog assigns stable ids and deep links to its controls. A
-link opens the owning section and attempts to reveal the control. Platform
-restrictions and delayed rendering can prevent that reveal. This reference
+link selects the owning section and attempts to reveal the control. A Project
+member on a personal Station sees only Appearance and Keyboard shortcuts.
+A link to another section cannot reveal its controls. Platform restrictions
+and delayed rendering can also prevent a reveal. This reference
 explains the URL, catalog endpoint, and how to use its results.
 
 **General → Your account** has the stable section id `account-preferences`.
@@ -33,7 +35,7 @@ See [the settings architecture](../design/settings-architecture.md#account-prefe
 - `view` is a leaf section id or a topic id from `settings-pages.ts`.
   Existing leaf links still open their section. With the preview enabled,
   `overview` shows scope and Station access cards. With the preview off, the
-  explicit `overview` link shows all sections.
+  explicit `overview` link shows all sections available to the caller.
 - `highlight` is the control id — the row the page scrolls to and highlights.
 
 For example, `/settings?view=appearance&highlight=text-size` focuses the

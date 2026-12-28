@@ -816,6 +816,8 @@ describe('a viewer who is not the operator', () => {
   test('gets Ask to add in place of install, and no update, remove, settings or grant controls', async () => {
     renderAs(false);
     expect(screen.queryByRole('button', { name: 'Install plugin' })).toBeNull();
+    // Making a plugin writes to the Station's computer.
+    expect(screen.queryByRole('button', { name: 'New plugin' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ask to add' }));
     // The dialog loads on demand, so it is out of the operator's chunk.
     expect(await screen.findByText('Ask to add an app')).toBeTruthy();
@@ -837,6 +839,7 @@ describe('a viewer who is not the operator', () => {
   test('while the operator answer is unknown, neither install nor Ask to add is offered', () => {
     renderAs(undefined);
     expect(screen.queryByRole('button', { name: 'Install plugin' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New plugin' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ask to add' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'More plugin actions' }),
@@ -847,6 +850,7 @@ describe('a viewer who is not the operator', () => {
   test('single-user mode: the operator sees exactly the controls they had, and no new row', () => {
     renderAs(true);
     expect(screen.getByRole('button', { name: 'Install plugin' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New plugin' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ask to add' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Update to v2.0.0' }),

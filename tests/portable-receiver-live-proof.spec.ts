@@ -13,7 +13,7 @@ import {
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 import {
   PAIRING_SCOPE_CODING_EXEC,
@@ -455,11 +455,10 @@ async function buildFixture(): Promise<ProofFixture> {
   // newlines in continuation args cannot corrupt it. One bounded record
   // per launch (64 args, 1024 chars each); this file's ONLY writer is this
   // shim, so every line is an owned launch record and parses strictly.
-  const museResolved = await run('sh', ['-c', 'command -v muse']);
-  const museRealBinary = museResolved.stdout.trim();
-  if (!museRealBinary)
+  const museRealBinary = process.env.STATION_TEST_MUSE_BINARY;
+  if (!museRealBinary || !isAbsolute(museRealBinary))
     throw new Error(
-      'muse is not on PATH; a host that cannot run muse cannot prove this journey',
+      'STATION_TEST_MUSE_BINARY must name the full path to the Muse program for this journey.',
     );
   const museLaunchLog = join(root, 'muse-launch-observations.jsonl');
   const shimDir = join(root, 'muse-observation-shim');
@@ -470,7 +469,7 @@ async function buildFixture(): Promise<ProofFixture> {
     [
       '#!/bin/sh',
       `STATION_MUSE_LAUNCH_LOG='${museLaunchLog}' node -e 'const fs=require("node:fs");fs.appendFileSync(process.env.STATION_MUSE_LAUNCH_LOG,JSON.stringify({cwd:process.cwd(),argv:process.argv.slice(1,65).map((a)=>String(a).slice(0,1024))})+"\\n");' -- "$@"`,
-      `exec '${museRealBinary}' "$@"`,
+      `exec '${museRealBinary.replaceAll("'", "'\\''")}' "$@"`,
       '',
     ].join('\n'),
   );

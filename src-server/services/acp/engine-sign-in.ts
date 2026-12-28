@@ -468,7 +468,8 @@ export class EngineSignInService {
     }
     if (!observed?.methods)
       throw new EngineSignInError(
-        observed?.error ?? 'The engine did not answer.',
+        // The engine's own line stays with the choices it could not give.
+        `Station could not read the ways to sign in to ${config.name}. Check the engine, then try again.`,
         502,
       );
     const auth = registryAuthFor(config)?.auth;

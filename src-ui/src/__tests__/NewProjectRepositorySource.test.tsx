@@ -31,6 +31,11 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority.scope,
 }));
 
+const git = vi.hoisted(() => ({ missing: false }));
+vi.mock('../hooks/useGitMissing', () => ({
+  useGitMissing: () => git.missing,
+}));
+
 import { NewProjectRepositorySource } from '../components/modals/NewProjectRepositorySource';
 
 const clients: QueryClient[] = [];
@@ -55,6 +60,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  git.missing = false;
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
@@ -87,6 +93,18 @@ function enterSource() {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add repository' }));
 }
+
+test('without Git on the Station computer it says so instead of asking for an address', () => {
+  git.missing = true;
+  mount();
+  expect(
+    screen.getByText("Git isn't installed on Kontour Station."),
+  ).toBeTruthy();
+  expect(
+    screen.getByText('Install it to copy a repository there.'),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Address of the repository')).toBeNull();
+});
 
 test.each([
   '/Users/alice/dev/research',

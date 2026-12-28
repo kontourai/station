@@ -12,23 +12,28 @@ import { PULL_REQUEST_CHECKS_LABEL } from '../../components/pull-requests/pull-r
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
 import { sessionFailureText } from '../../utils/sessionFailure';
 import { latestReplyText } from './chatRollup';
+import { DelegateKeptWork } from './DelegateKeptWork';
 
 /**
  * What a delegate brought back, inside its row: one line of its last reply
  * (or why it failed), and its linked pull request with the check state. Each
- * is drawn only from facts already read; nothing here asks for more.
+ * is drawn from facts already read. Only an ended delegate's own copy is
+ * asked for: whether Station kept it, and why.
  */
 export function DelegateOutcome({
   entry,
   session,
   events,
   pullRequests,
+  readsHost = true,
 }: {
   entry: BackgroundTaskEntry;
   session?: OrchestrationSessionSummary;
   /** The delegate's latest turn, as its row already reads it. */
   events: readonly CanonicalRuntimeEvent[] | undefined;
   pullRequests?: readonly ConversationPullRequestLinkObservation[];
+  /** False for a chat of another Station, whose copies stay on that Station. */
+  readsHost?: boolean;
 }) {
   const result = useMemo(() => {
     if (entry.state === 'running') return undefined;
@@ -46,6 +51,9 @@ export function DelegateOutcome({
   return (
     <>
       {result && <span className="agents-pane__result">{result}</span>}
+      {readsHost && session?.status === 'closed' && (
+        <DelegateKeptWork session={session} />
+      )}
       {primary && (
         <span
           className="agents-pane__pull-request"

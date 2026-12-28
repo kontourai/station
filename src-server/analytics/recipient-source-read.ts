@@ -1,3 +1,6 @@
+import { request as httpsRequest } from 'node:https';
+import { isIP } from 'node:net';
+import { Readable } from 'node:stream';
 import {
   CLIENT_PROTOCOL_HEADER,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -12,6 +15,11 @@ import {
   USAGE_EXPORT_SOURCE_REVISION_HEADER,
   type UsageExportQuery,
 } from '@kontourai/station-contracts/usage-export';
+import {
+  createPinnedLookup,
+  type DnsAddress,
+  resolvePublicAddress,
+} from '@kontourai/station-shared/public-network';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../security/bounded-request-body.js';
 import { AuthorityObservationRejected } from '../services/identity/authority-observation.js';
@@ -57,6 +65,109 @@ export const recipientSourceReadInput = z
         value.snapshot.afterGlobalSequence <= value.snapshot.highWater),
   );
 
+/**
+ * One connection to a source, made to the address that was checked rather
+ * than to the name a second time (the name could answer differently in
+ * between). TLS still verifies the certificate against the source's name.
+ */
+export type SourceFetch = (
+  url: string,
+  init: RequestInit,
+  selected: DnsAddress,
+) => Promise<Response>;
+
+/** Resolves a source's name to one public address, or throws. */
+export type SourceAddressCheck = (hostname: string) => Promise<DnsAddress>;
+
+export const RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON =
+  "This source address is in a private network and can't be used.";
+
+/**
+ * A source address that resolves into a private network (loopback, private,
+ * link-local, their IPv6 forms and IPv4 inside IPv6). It says nothing about
+ * whether anything answers there: nothing is sent.
+ */
+export class RecipientSourceAddressRefused extends Error {
+  readonly code = 'recipient_source_private_address' as const;
+  readonly status = 403 as const;
+  constructor() {
+    super(RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON);
+  }
+}
+
+/** Right before each connection: the name now, and only a public address. */
+async function checkedSourceAddress(
+  hostname: string,
+  check: SourceAddressCheck,
+): Promise<DnsAddress> {
+  try {
+    return await check(hostname);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'disallowed_target')
+      throw new RecipientSourceAddressRefused();
+    throw new Error('Source read unavailable');
+  }
+}
+
+/**
+ * The production connection: HTTPS to the checked address, no redirects
+ * followed, no proxy environment, no pooled connection and no second
+ * lookup; the certificate is verified against the source's name.
+ */
+export const pinnedSourceFetch: SourceFetch = (url, init, selected) =>
+  new Promise((resolve, reject) => {
+    const target = new URL(url);
+    if (target.protocol !== 'https:') {
+      reject(new Error('Source transport is not authenticated HTTPS'));
+      return;
+    }
+    const method = init.method ?? 'GET';
+    const hostname = target.hostname.replace(/^\[|\]$/g, '');
+    const request = httpsRequest(
+      target,
+      {
+        method,
+        // The name, not the address: the source is asked for by its name and
+        // its certificate is checked against it.
+        headers: {
+          ...Object.fromEntries(new Headers(init.headers).entries()),
+          host: target.host,
+        },
+        ...(isIP(hostname) ? {} : { servername: hostname }),
+        ...(init.signal ? { signal: init.signal } : {}),
+        agent: false,
+        lookup: createPinnedLookup(selected),
+        rejectUnauthorized: true,
+      },
+      (incoming) => {
+        try {
+          const status = incoming.statusCode ?? 0;
+          const headers = new Headers();
+          for (const [name, value] of Object.entries(incoming.headers)) {
+            if (value === undefined) continue;
+            for (const item of Array.isArray(value) ? value : [value])
+              headers.append(name, item);
+          }
+          const empty = method === 'HEAD' || status === 204 || status === 304;
+          if (empty) incoming.resume();
+          const response = new Response(
+            empty
+              ? null
+              : (Readable.toWeb(incoming) as ReadableStream<Uint8Array>),
+            { status, headers },
+          );
+          Object.defineProperty(response, 'url', { value: url });
+          resolve(response);
+        } catch (error) {
+          incoming.destroy();
+          reject(error);
+        }
+      },
+    );
+    request.on('error', reject);
+    request.end();
+  });
+
 /** Person-approved HTTPS origin only. No peer, operator, provider or browser credential is forwarded. */
 interface SourceReadInput {
   origin: string;
@@ -71,7 +182,9 @@ interface SourceReadInput {
   assertLocalCurrent(): Promise<void>;
   assertSyncLocalCurrent?(): void;
   signal: AbortSignal;
-  fetchImpl: typeof fetch;
+  fetchImpl: SourceFetch;
+  /** Asked right before every connection; see `checkedSourceAddress`. */
+  checkAddress?: SourceAddressCheck;
 }
 /** A grant whose current consent differs from the receiving credential's is refused, never reinterpreted. */
 function grantEcho(input: SourceReadInput) {
@@ -96,11 +209,19 @@ async function connectSource(input: SourceReadInput) {
     cache: 'no-store',
   } as const;
   const receive = async (url: string, init: RequestInit, maxBytes: number) => {
-    const response = await input.fetchImpl(url, {
-      ...transport,
-      ...init,
-      signal: AbortSignal.any([input.signal, AbortSignal.timeout(10_000)]),
-    });
+    const selected = await checkedSourceAddress(
+      origin.hostname,
+      input.checkAddress ?? resolvePublicAddress,
+    );
+    const response = await input.fetchImpl(
+      url,
+      {
+        ...transport,
+        ...init,
+        signal: AbortSignal.any([input.signal, AbortSignal.timeout(10_000)]),
+      },
+      selected,
+    );
     if (response.url !== url || response.redirected) {
       void response.body?.cancel();
       throw new Error('Source transport changed');

@@ -22,6 +22,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocketServer } from 'ws';
 import { inspectProcessFingerprint as recordProcessFingerprint } from '../../packages/cli/src/commands/platform.js';
 import { lookupProcessBirthFingerprint } from '../../packages/shared/src/process-identity.mjs';
+import { isStationPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { attachVoiceWebSocket } from '../../src-server/routes/operations/voice.js';
 import {
@@ -103,6 +104,8 @@ async function reserveConsecutivePorts(count = 4): Promise<number> {
   let lastError: unknown;
   for (let attempt = 0; attempt < CONSECUTIVE_PORT_ATTEMPTS; attempt += 1) {
     const base = randomInt(CONSECUTIVE_PORT_MIN, CONSECUTIVE_PORT_MAX - count);
+    if (Array.from({ length: count }, (_, i) => base + i).some(isStationPort))
+      continue;
     const reservations = Array.from({ length: count }, () => createTcpServer());
     try {
       for (let offset = 0; offset < count; offset += 1) {

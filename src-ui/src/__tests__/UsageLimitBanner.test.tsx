@@ -67,6 +67,8 @@ let answers: {
   'continue-on': () => unknown;
   continueOnReadStatus?: number;
   status?: number;
+  /** The whole answer to an action, instead of `status` and its data. */
+  refusal?: { code: string; error: string };
 };
 
 function envelope(data: unknown, status = 200) {
@@ -133,6 +135,11 @@ beforeEach(() => {
             : url.endsWith('/resume-at-reset')
               ? 'resume-at-reset'
               : 'read';
+      if (leaf !== 'read' && answers.refusal)
+        return Response.json(
+          { success: false, ...answers.refusal },
+          { status: 403 },
+        );
       return envelope(answers[leaf](), answers.status ?? 200);
     }),
   );
@@ -495,6 +502,18 @@ describe('UsageLimitBanner (#3157)', () => {
     await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull());
     expect(button("Don't resume")).not.toBeNull();
     expect(button('Resume now')).not.toBeNull();
+  });
+
+  test("in a chat with a part of somebody else's, Resume now says why not and never to try again", async () => {
+    const error =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    answers.refusal = { code: 'chat-part-somebody-elses', error };
+    renderBanner();
+    await banner();
+    fireEvent.click(button('Resume now') as HTMLElement);
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(error),
+    );
   });
 
   test('a stop retired by a newer message says so even though the conversation no longer looks limited', async () => {

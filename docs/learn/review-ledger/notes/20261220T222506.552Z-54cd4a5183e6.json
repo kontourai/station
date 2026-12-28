@@ -1,0 +1,15 @@
+{
+  "revision": "0457a88498909a4d8b28d377e63160eb2d53b068",
+
+  "notes": [
+    {"path":"docs/design/identity.md","note":"Rechecked the follow-up change to orchestration-request-principal.ts: it only annotates pairedDevicePrincipal's bound principal with the exported DeviceBoundPrincipal type; resolution is unchanged from the authority model v2 review (delegation to station:<id>, unbound device to the operator, operator proofs ignore WhoIs). This page's cited claims are unaffected.","inputs":["src-server/runtime/bootstrap/orchestration-request-principal.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Rechecked the follow-up change to orchestration-request-principal.ts: it only annotates pairedDevicePrincipal's bound principal with the exported DeviceBoundPrincipal type; resolution is unchanged from the authority model v2 review (delegation to station:<id>, unbound device to the operator, operator proofs ignore WhoIs). This page's cited claims are unaffected.","inputs":["src-server/runtime/bootstrap/orchestration-request-principal.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Rechecked the follow-up change to orchestration-request-principal.ts: it only annotates pairedDevicePrincipal's bound principal with the exported DeviceBoundPrincipal type; resolution is unchanged from the authority model v2 review (delegation to station:<id>, unbound device to the operator, operator proofs ignore WhoIs). This page's cited claims are unaffected.","inputs":["src-server/runtime/bootstrap/orchestration-request-principal.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Rechecked the follow-up change to orchestration-request-principal.ts: it only annotates pairedDevicePrincipal's bound principal with the exported DeviceBoundPrincipal type; resolution is unchanged from the authority model v2 review (delegation to station:<id>, unbound device to the operator, operator proofs ignore WhoIs). This page's cited claims are unaffected.","inputs":["src-server/runtime/bootstrap/orchestration-request-principal.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the follow-up change to orchestration-request-principal.ts: it only annotates pairedDevicePrincipal's bound principal with the exported DeviceBoundPrincipal type; resolution is unchanged from the authority model v2 review (delegation to station:<id>, unbound device to the operator, operator proofs ignore WhoIs). This page's cited claims are unaffected.","inputs":["src-server/runtime/bootstrap/orchestration-request-principal.ts"]}
+  ]
+}

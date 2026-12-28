@@ -28,6 +28,12 @@ export function createRunRoutes(
   logger: Logger,
   getSessionReadAuthority?: (request: Request) => SessionReadAuthority,
   scheduleReadFilter?: (c: Context) => Promise<(run: RunSummary) => boolean>,
+  /**
+   * RD-7: whether the caller is a person held to Project roles. Direct
+   * invocations and voice turns are the Station owner's and carry no owner
+   * of their own, so such a caller's list leaves them out. Absent: no one is.
+   */
+  heldToProjects?: (request: Request) => Promise<boolean>,
 ) {
   const app = new Hono();
   // Only verified ingress context plus deployment configuration may mint the
@@ -68,10 +74,16 @@ export function createRunRoutes(
       const mayRead = data.some((run) => run.source === 'schedule')
         ? await scheduleReadFilter?.(c)
         : undefined;
+      // A check that fails holds the caller (fail closed).
+      const held = heldToProjects
+        ? await heldToProjects(c.req.raw).catch(() => true)
+        : false;
       return c.json({
         success: true,
         data: data.filter(
-          (run) => run.source !== 'schedule' || !!mayRead?.(run),
+          (run) =>
+            (run.source !== 'schedule' || !!mayRead?.(run)) &&
+            !(held && (run.source === 'invoke' || run.source === 'voice')),
         ),
       });
     } catch (error: unknown) {

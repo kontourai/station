@@ -1885,6 +1885,12 @@
     "access-request-review-operator-required-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-dark-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-dark-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -1956,6 +1962,12 @@
     "access-request-review-operator-required-light-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-light-desktop": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-light-desktop": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -2003,6 +2015,12 @@
     "access-request-review-operator-required-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
+    "access-request-review-extras-off-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-dark-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
     "access-request-link-decided-dark-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
@@ -2045,6 +2063,12 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-review-operator-required-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-extras-off-light-mobile": [
+      "src-ui/src/views/station/StationDevices.tsx"
+    ],
+    "access-request-review-own-device-light-mobile": [
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "access-request-link-decided-light-mobile": [

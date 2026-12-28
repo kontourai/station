@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { wantsNativeContextMenu } from '../lib/native-context-menu';
+import { requestsContextMenu } from '../lib/native-context-menu';
 
 /**
  * macOS raises no `contextmenu` for the menu key or Shift+F10, as Windows and
@@ -9,20 +9,8 @@ import { wantsNativeContextMenu } from '../lib/native-context-menu';
  * control that already handled it is left alone.
  */
 function raiseContextMenu(event: KeyboardEvent) {
-  const { key, shiftKey, target } = event;
-  if (
-    !target ||
-    event.defaultPrevented ||
-    !(key === 'ContextMenu' || (shiftKey && key === 'F10')) ||
-    wantsNativeContextMenu({
-      shiftKey: false,
-      button: 0,
-      target,
-      clientX: 0,
-      clientY: 0,
-    })
-  )
-    return;
+  const { target } = event;
+  if (!target || !requestsContextMenu(event)) return;
   target.dispatchEvent(
     new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
   );

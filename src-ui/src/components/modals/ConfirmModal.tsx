@@ -42,7 +42,7 @@ export interface ConfirmModalProps {
   role?: 'dialog' | 'alertdialog';
   pending?: boolean;
   /** A failed confirmation stays in context and is announced in the dialog. */
-  error?: string | null;
+  error?: ReactNode;
   /**
    * Extra overlay classes. Every dialog is already the shared bottom sheet on
    * a phone (`Dialog`), so this is for a caller's own overlay styling.

@@ -41,6 +41,9 @@ import type {
 } from './scheduled-conversation-runs.js';
 import { PROJECT_JOB_OWNER_NEEDED_REASON } from './scheduler-ledger.js';
 
+/** Why a job somebody other than the Station owner created did not run. */
+const PROJECT_JOB_NOT_THE_OWNERS_REASON =
+  "This job was set up by somebody other than this Station's owner. An Agent answers only its owner, so it did not run.";
 export interface ScheduledProjectRunsPorts {
   createTask(
     input: {
@@ -64,6 +67,12 @@ export interface ScheduledProjectRunsPorts {
   }): Promise<DispatchOutcome>;
   /** Whether the creator may start work (`execute`) in the Project now. */
   creatorMayRunInProject(creatorId: string, projectId: string): boolean;
+  /**
+   * Whether the creator is the Station owner, whose Agent a run starts: an
+   * Agent answers only its owner, so a job anybody else created does not
+   * run. Absent: every creator is.
+   */
+  creatorIsStationOwner?(creatorId: string): boolean;
   /** The conversation a dispatched Session belongs to. */
   conversationForSession(sessionId: string): string | undefined;
   /** Queues and awaits the framed turn, as for a chat-targeted automation. */
@@ -120,6 +129,17 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
       return {
         kind: 'definitely-not-invoked',
         error: PROJECT_JOB_OWNER_NEEDED_REASON,
+      };
+    let ownersJob: boolean;
+    try {
+      ownersJob = this.ports.creatorIsStationOwner?.(owner.userId) ?? true;
+    } catch {
+      ownersJob = false;
+    }
+    if (!ownersJob)
+      return {
+        kind: 'definitely-not-invoked',
+        error: PROJECT_JOB_NOT_THE_OWNERS_REASON,
       };
     let permitted: boolean;
     try {

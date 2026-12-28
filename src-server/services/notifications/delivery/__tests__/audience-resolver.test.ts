@@ -85,9 +85,13 @@ describe('createPairingAudienceResolver', () => {
     const { resolver: subject } = resolver({
       listDevices: () => [
         ...DEVICES,
-        // The owner's phone paired over the tailnet: reads as the tailnet
-        // person, and is a personal-family member (#1958).
+        // A phone bound to a tailnet login: RD-2 (inverted), it is that
+        // person, so it no longer receives the operator's notices (#1958
+        // counted it in the personal family).
         device({ id: 'tailnet-phone', principalBinding: tailnetBinding }),
+        // A device the operator has not confirmed (RD-2 migration) acts as
+        // itself, never the operator.
+        device({ id: 'unconfirmed', ownerConfirmation: 'unconfirmed' }),
         // Bound to a deployment account: limited to that account.
         device({ id: 'account-laptop', principalBinding: accountBinding }),
       ],
@@ -97,15 +101,17 @@ describe('createPairingAudienceResolver', () => {
       // unbound, read scope
       'device:other-person',
       'device:reader',
-      'device:tailnet-phone',
     ]);
-    // A delegated Station, a no-read-scope device, a revoked one and an
-    // account-bound one never receive owner notifications.
+    // A delegated Station, a no-read-scope device, a revoked one, a device
+    // bound to a person (tailnet or account) and an unconfirmed one never
+    // receive owner notifications.
     for (const excluded of [
       'device:delegation',
       'device:no-read-scope',
       'device:revoked',
       'device:account-laptop',
+      'device:tailnet-phone',
+      'device:unconfirmed',
     ])
       expect(result.deviceSurfaces.has(excluded as never)).toBe(false);
     expect(result.includesOperator).toBe(true);

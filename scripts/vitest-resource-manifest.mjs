@@ -453,6 +453,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs',
   // Real MCP stdio child and a loopback Station session-read fixture.
   'examples/station-sessions-mcp/__tests__/server.process.test.mjs',
+  // Starts tiny loopback servers laid out like a finished macOS app, and the
+  // script that checks one, as short Node children.
+  'scripts/__tests__/packaged-server-start.test.ts',
+  // Lets PowerShell read the Windows app's scenes where it is installed.
+  'scripts/__tests__/desktop-scenes-windows.test.ts',
   // Runs the real portable-archive smoke against a fake archive whose start fails.
   'scripts/__tests__/portable-smoke-diagnostics.test.ts',
   // Copies the tracked tree and runs the repo-governance lane CLI twice (clean and violating).
@@ -509,6 +514,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #4521: boots the source Station with every capability switch off and
   // drives its routes over HTTP; private homes, ephemeral ports.
   'src-server/__tests__/managed-capability-switches.process.test.ts',
+  // Boots the source Station with a stand-in for the address of Amazon's
+  // machines and notes who asks it; private home, ephemeral ports.
+  'src-server/__tests__/no-unasked-aws-lookup.process.test.ts',
   // #4519: boots the source Station under a local-only managed policy with a
   // stand-in Tailscale CLI in a private temp dir; private homes.
   'src-server/__tests__/managed-remote-clients.process.test.ts',
@@ -1189,13 +1197,20 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/device-code-login.process.test.ts',
   // Starts each of Station's own sign-ins as one short-lived Node child.
   'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
+  // Runs a short-lived Node stand-in for each Tailscale invocation.
+  'src-server/services/connections/__tests__/tailscale-login.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
   // children, one of which writes 64 MiB to prove the rejection path. It
   // imports no child_process itself; the helper under test does.
   'scripts/__tests__/bounded-capture.test.ts',
+  // A child ignores SIGTERM to prove the test command deadlines.
+  'scripts/__tests__/test-process.test.ts',
   // station#2822: shells out to the packaging dry-run and the publish
   // boundary script, so it spawns children like its install-script sibling.
   'scripts/__tests__/ecosystem-manifest.test.ts',
+  // Asks Node for its version, in the place of an engine, and Git once for the
+  // list of files.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // #2675: runs the manifest signer CLI (sign, verify, assemble) as bounded
   // single-shot children for each golden vector.
   'scripts/__tests__/release-manifest-vectors.test.ts',
@@ -1621,10 +1636,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // that starts a grandchild in its group, then sweeps and terminates it.
   // Same process-tree shape as owned-process-reaping.test.ts.
   'src-server/providers/__tests__/codex-app-server-owned-process.test.ts',
-  // #3800: starts the real `codex app-server` (when this host has one) with a
+  // #3800: starts the real `codex app-server` (one a setting names) with a
   // fresh CODEX_HOME to read the sandbox it reports over a planted workspace
   // config, and runs short `codex sandbox` probes of Station's permission
-  // profile on macOS; skips loudly where no codex binary resolves.
+  // profile on macOS; skips loudly without the setting.
   'src-server/providers/__tests__/codex-project-config.process.test.ts',
   // #3800: builds small real Git repositories (init, add, commit) in temp
   // directories to check which nested `.codex` a non-host start refuses.
@@ -1694,16 +1709,16 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // The fake ACP agent, driven by the recorded Antigravity profile, through
   // the real adapter and ACPProcess: what session and prompt answers carry.
   'src-server/providers/__tests__/acp-session-answers.process.test.ts',
-  // #3924: runs the real `opencode` (when this host has a 1.x one) with fresh
+  // #3924: runs the real OpenCode 1.x a setting names, with fresh
   // XDG directories against a planted project plugin; skips loudly where no
-  // OpenCode 1.x binary resolves.
+  // setting names one.
   'src-server/providers/__tests__/opencode-project-config.process.test.ts',
-  // #3957: runs the real `opencode` (when this host has a 1.x one) against a
-  // local mock model; skips loudly where no OpenCode 1.x binary resolves.
+  // #3957: runs the real OpenCode 1.x a setting names against a local mock
+  // model; skips loudly without it.
   'src-server/providers/__tests__/opencode-client-write.process.test.ts',
-  // Runs a real OpenCode 2.x `opencode serve` (STATION_TEST_OPENCODE_2_BINARY
-  // or PATH, a verified version only) through the real server pool against a
-  // local mock model; skips loudly otherwise.
+  // Runs a real OpenCode 2.x `opencode serve` (STATION_TEST_OPENCODE_2_BINARY)
+  // through the real server pool against a local mock model; skips loudly
+  // without it.
   'src-server/providers/__tests__/opencode-native.process.test.ts',
   // One case stops a real detached node child (the `opencode serve --stdio`
   // stand-in) by process group, so the process boundary is the claim.
@@ -1883,6 +1898,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
   // The same, for Station's permission program under foreign module paths.
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
+  // Real programs that leave another process holding git's output.
+  'packages/shared/src/__tests__/git-held-output.process.test.ts',
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',

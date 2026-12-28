@@ -354,5 +354,7 @@ export interface InputRequestRecord {
   kind: InputRequestBody['kind'];
   requester: string;
   message: string;
+  /** Agent prompts in form order. Older records have only the message. */
+  questions?: string[];
   outcome: InputRequestOutcome;
 }

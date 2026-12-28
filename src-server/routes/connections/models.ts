@@ -1,5 +1,6 @@
 import {
   BedrockClient,
+  type FoundationModelSummary,
   ListFoundationModelsCommand,
 } from '@aws-sdk/client-bedrock';
 import { GetProductsCommand, PricingClient } from '@aws-sdk/client-pricing';
@@ -40,20 +41,26 @@ export interface ModelCapabilitiesEnvelope {
   warning?: string;
 }
 
+/** The Bedrock connection the lists come from. */
+interface BedrockListSource {
+  auth: BedrockAuthConfig;
+  /** When a person last checked it. A new check asks Bedrock again. */
+  testedAt?: string;
+}
+
 export interface ModelsRouteDeps {
   /**
-   * A Bedrock connection's configured auth (archive#3399). Without it this
-   * route always consulted the default AWS credential chain, so a user who
-   * configured a named profile or an API key had capability discovery answered
-   * by credentials inference never uses.
+   * The enabled Bedrock connection (archive#3399), or nothing where none is
+   * set up; then AWS is not asked and no credentials are looked for.
    *
-   * The catalogue is one global answer, so this is one connection's auth — the
+   * The catalogue is one global answer, so this is one connection's auth: the
    * caller picks which. It cannot be per-connection the way inference is,
    * because this route is never asked about a particular connection.
-   *
-   * Optional so a caller with no connection store still gets chain behaviour.
    */
-  getBedrockAuth?: () => BedrockAuthConfig | Promise<BedrockAuthConfig>;
+  getBedrockConnection: () =>
+    | BedrockListSource
+    | undefined
+    | Promise<BedrockListSource | undefined>;
 
   /**
    * The stored application config. Required rather than optional
@@ -64,35 +71,21 @@ export interface ModelsRouteDeps {
    * from re-forking the resolution.
    */
   getAppConfig: () => AppConfig | Promise<AppConfig>;
+  now?: () => number;
 }
+
+const LIST_TTL_MS = 60 * 60 * 1000;
+/** Looking for missing credentials takes seconds, so the answer is kept. */
+const NO_CREDENTIALS_TTL_MS = 5 * 60 * 1000;
+
+type BedrockList =
+  | { models: FoundationModelSummary[] }
+  /** Nothing was learned about the models, and why. */
+  | { models?: undefined; warning: string };
 
 export function createModelsRoutes(deps: ModelsRouteDeps) {
   const app = new Hono();
-
-  // Cache for model data (refresh every hour)
-  let modelCatalogCache: unknown = null;
-  let modelCatalogCacheTimestamp = 0;
-  let modelCatalogCacheRegion: string | null = null;
-  let modelCapabilitiesCache: unknown[] | null = null;
-  let modelCapabilitiesCacheTimestamp = 0;
-  let modelCapabilitiesCacheRegion: string | null = null;
-  const CACHE_TTL = 60 * 60 * 1000; // 1 hour
-
-  /**
-   * The catalogue is region-specific, so the region is part of the cache
-   * identity. Without it a region change would keep serving the previous
-   * region's models for up to an hour while every other surface reported the
-   * new one — the same disagreement archive#1557 exists to remove, just time-delayed.
-   */
-  const currentAuth = async (): Promise<BedrockAuthConfig> => {
-    try {
-      return (await deps.getBedrockAuth?.()) ?? {};
-    } catch {
-      // A connection store that cannot answer must not take the catalogue
-      // down with it; the default chain is the honest fallback.
-      return {};
-    }
-  };
+  const now = deps.now ?? Date.now;
 
   const currentRegion = async (): Promise<string> => {
     const appConfig = await deps.getAppConfig();
@@ -102,58 +95,87 @@ export function createModelsRoutes(deps: ModelsRouteDeps) {
     }).region;
   };
 
-  app.get('/', async (c) => {
+  const bedrockConnection = async () => {
     try {
-      const region = await currentRegion();
-      if (
-        modelCatalogCache &&
-        modelCatalogCacheRegion === region &&
-        Date.now() - modelCatalogCacheTimestamp < CACHE_TTL
-      ) {
-        return c.json({ success: true, data: modelCatalogCache });
-      }
-
-      bedrockOps.add(1, { op: 'list_models' });
-      const bedrockClient = new BedrockClient({
-        region,
-        ...bedrockClientAuth(await currentAuth()),
+      return await deps.getBedrockConnection();
+    } catch (error) {
+      logger.debug('Could not read the Bedrock connection', {
+        error: errorMessage(error),
       });
-      const modelsResponse = await bedrockClient.send(
+      return undefined;
+    }
+  };
+
+  const askBedrock = async (
+    region: string,
+    auth: BedrockAuthConfig,
+  ): Promise<BedrockList> => {
+    bedrockOps.add(1, { op: 'list_models' });
+    try {
+      const client = new BedrockClient({ region, ...bedrockClientAuth(auth) });
+      const { modelSummaries = [] } = await client.send(
         new ListFoundationModelsCommand({}),
       );
-      const models = (modelsResponse.modelSummaries || []).filter(
-        (model) =>
-          model.modelLifecycle?.status === 'ACTIVE' ||
-          model.modelLifecycle?.status === 'LEGACY',
-      );
-
-      modelCatalogCache = models;
-      modelCatalogCacheTimestamp = Date.now();
-      modelCatalogCacheRegion = region;
-
-      return c.json({ success: true, data: models });
+      return {
+        // LEGACY models still work.
+        models: modelSummaries.filter(
+          ({ modelLifecycle }) =>
+            modelLifecycle?.status === 'ACTIVE' ||
+            modelLifecycle?.status === 'LEGACY',
+        ),
+      };
     } catch (error: unknown) {
-      // Absent credentials is an expected state, not a failure — the route
-      // already answers it with a 200 and a warning. Classify before logging
-      // so an unconfigured Bedrock does not emit an ERROR with a stack on
-      // every catalog fetch; only a genuine failure is worth that.
+      // Absent credentials are an expected state, not a failure worth an
+      // ERROR with a stack.
       if (
         (error instanceof Error && error.name === 'CredentialsProviderError') ||
         errorMessage(error)?.includes('credentials')
       ) {
-        logger.debug(
-          'Model catalog unavailable: AWS credentials not configured',
-        );
-        return c.json(
-          {
-            success: true,
-            data: [],
-            warning: 'AWS credentials not configured',
-          },
-          200,
-        );
+        logger.debug('Bedrock models unavailable: no AWS credentials');
+        return { warning: 'AWS credentials not configured' };
       }
+      throw error;
+    }
+  };
 
+  /**
+   * Both lists below are views of one answer, so it is asked for once. The key
+   * names everything the answer depends on: a changed region or connection,
+   * or a new check of it, is a new question.
+   */
+  let last: { key: string; until: number; list: Promise<BedrockList> } | null =
+    null;
+  const bedrockList = async (): Promise<BedrockList> => {
+    const source = await bedrockConnection();
+    if (!source) return { warning: 'Amazon Bedrock is not set up' };
+    const region = await currentRegion();
+    const key = JSON.stringify([region, source.auth, source.testedAt]);
+    if (last?.key === key && now() < last.until) return last.list;
+    const asked = {
+      key,
+      until: Number.POSITIVE_INFINITY,
+      list: askBedrock(region, source.auth),
+    };
+    last = asked;
+    try {
+      const list = await asked.list;
+      asked.until = now() + (list.models ? LIST_TTL_MS : NO_CREDENTIALS_TTL_MS);
+      return list;
+    } catch (error) {
+      if (last === asked) last = null;
+      throw error;
+    }
+  };
+
+  app.get('/', async (c) => {
+    try {
+      const list = await bedrockList();
+      return c.json(
+        list.models
+          ? { success: true, data: list.models }
+          : { success: true, data: [], warning: list.warning },
+      );
+    } catch (error: unknown) {
       logger.error('Error fetching model catalog', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
@@ -177,94 +199,39 @@ export function createModelsRoutes(deps: ModelsRouteDeps) {
    */
   app.get('/capabilities', async (c) => {
     try {
-      const region = await currentRegion();
-      // Return cached data if fresh AND from the region in effect now
-      if (
-        modelCapabilitiesCache &&
-        modelCapabilitiesCacheRegion === region &&
-        Date.now() - modelCapabilitiesCacheTimestamp < CACHE_TTL
-      ) {
+      const list = await bedrockList();
+      if (!list.models)
+        // `complete: false` is what carries the difference between "Bedrock
+        // reported no such model" and "Bedrock was never asked".
         return c.json({
           success: true,
-          data: modelCapabilitiesCache,
+          data: [],
           source: 'bedrock',
-          complete: true,
+          complete: false,
+          warning: list.warning,
         } satisfies ModelCapabilitiesEnvelope);
-      }
-      bedrockOps.add(1, { op: 'list_capabilities' });
-      const bedrockClient = new BedrockClient({
-        region,
-        ...bedrockClientAuth(await currentAuth()),
-      });
-
-      // Fetch model capabilities
-      const modelsResponse = await bedrockClient.send(
-        new ListFoundationModelsCommand({}),
-      );
-      const models = modelsResponse.modelSummaries || [];
-
-      // Build capabilities map (include LEGACY models as they still work)
-      const capabilities = models
-        .filter(
-          (m) =>
-            m.modelLifecycle?.status === 'ACTIVE' ||
-            m.modelLifecycle?.status === 'LEGACY',
-        )
-        .map((model) => ({
+      const accepts = (model: FoundationModelSummary, ...inputs: string[]) =>
+        inputs.some((input) =>
+          ((model.inputModalities ?? []) as string[]).includes(input),
+        );
+      return c.json({
+        success: true,
+        data: list.models.map((model) => ({
           modelId: model.modelId,
           modelName: model.modelName,
           provider: model.providerName,
           inputModalities: model.inputModalities || [],
           outputModalities: model.outputModalities || [],
           supportsStreaming: model.responseStreamingSupported,
-          supportsImages: ((model.inputModalities as string[]) || []).includes(
-            'IMAGE',
-          ),
-          supportsVideo: ((model.inputModalities as string[]) || []).includes(
-            'VIDEO',
-          ),
-          supportsAudio:
-            ((model.inputModalities as string[]) || []).includes('AUDIO') ||
-            ((model.inputModalities as string[]) || []).includes('SPEECH'),
+          supportsImages: accepts(model, 'IMAGE'),
+          supportsVideo: accepts(model, 'VIDEO'),
+          supportsAudio: accepts(model, 'AUDIO', 'SPEECH'),
           lifecycleStatus: model.modelLifecycle?.status,
-        }));
-
-      modelCapabilitiesCache = capabilities;
-      modelCapabilitiesCacheTimestamp = Date.now();
-      modelCapabilitiesCacheRegion = region;
-
-      return c.json({
-        success: true,
-        data: capabilities,
+        })),
         source: 'bedrock',
         complete: true,
       } satisfies ModelCapabilitiesEnvelope);
     } catch (error: unknown) {
-      // Classify BEFORE logging, the way the sibling catalog route does
-      // (archive#3399). Absent credentials is the expected state on most
-      // hosts, and the composer's attachment gate hits this route on mount —
-      // an ERROR with a stack every time buries the failures worth reading.
-      // `complete: false` is what carries the difference between "Bedrock
-      // reported no such model" and "Bedrock was never asked".
-      if (
-        (error instanceof Error && error.name === 'CredentialsProviderError') ||
-        errorMessage(error)?.includes('credentials')
-      ) {
-        logger.debug(
-          'Model capabilities unavailable: AWS credentials not configured',
-        );
-        return c.json(
-          {
-            success: true,
-            data: [],
-            source: 'bedrock',
-            complete: false,
-            warning: 'AWS credentials not configured',
-          } satisfies ModelCapabilitiesEnvelope,
-          200,
-        );
-      }
-
       logger.error('Error fetching model capabilities', { error });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }
@@ -276,6 +243,18 @@ export function createModelsRoutes(deps: ModelsRouteDeps) {
       // An explicit `?region=` still wins — it is the caller asking about a
       // specific region, not a second opinion about which one is in effect.
       const region = c.req.query('region') || (await currentRegion());
+      if (!(await bedrockConnection()))
+        return c.json({
+          success: true,
+          data: {
+            modelId,
+            region,
+            inputTokenPrice: null,
+            outputTokenPrice: null,
+            currency: 'USD',
+          },
+          warning: 'Amazon Bedrock is not set up',
+        });
       bedrockOps.add(1, { op: 'get_pricing' });
       // Extract model name from modelId (e.g., "anthropic.claude-3-7-sonnet-20250219-v1:0" -> "Claude 3.7 Sonnet")
       const pricingClient = new PricingClient({ region: 'us-east-1' }); // Pricing API only in us-east-1

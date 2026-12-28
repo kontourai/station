@@ -201,6 +201,14 @@ import {
 } from '../../../__test-utils__/stand-in-git.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
 
+// Here it is about what the service does with a run, whoever it is for: most
+// runs below name nobody, or a made-up person. Who may run an engine at all is
+// asked in `coding-engine-for-others(.service).test.ts`.
+vi.mock('../coding-engine-for-others.js', async (original) => ({
+  ...(await original<typeof import('../coding-engine-for-others.js')>()),
+  engineRunRefusal: () => undefined,
+}));
+
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
 const makeGitFaultDir = trackTempDirs();
@@ -1027,6 +1035,7 @@ describe('OrchestrationService', () => {
             service.resolveSessionActingPrincipal(threadId),
           firstStartedMetadataOfThread: (threadId) =>
             service.firstStartedMetadataOfThread(threadId),
+          isTurnNarrowed: (threadId) => service.isTurnNarrowed(threadId),
         },
         coordinatorEnabled: () => true,
         getProject: (slug) => {

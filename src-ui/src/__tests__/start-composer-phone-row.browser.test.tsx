@@ -57,6 +57,7 @@ const fixture = `
   document.head.append(entry);
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   const noop = () => {};
+  const claude = {slug:'claude', name:'Claude Code', engineId:'claude'};
   const opencode = {slug:'opencode', name:'OpenCode', engineId:'opencode'};
   // A second engine's mark beside the Agent's, and Full access.
   const marked = {executionAgent: {slug:'codex', name:'Codex', engineId:'codex'}};
@@ -75,7 +76,7 @@ const fixture = `
         layout="draft"
         prompt=""
         onPromptChange={noop}
-        agent={{status: 'ready', needsSetup: false, agent: opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
+        agent={{status: 'ready', needsSetup: false, agent: start.claude ? claude : opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
         modelRow={start.marked ? fullAccess : undefined}
         project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}
         onOpenAgents={noop}
@@ -84,8 +85,8 @@ const fixture = `
         onClearProject={noop}
         workspace={{mode, onChange: setMode, unavailableReason: noCopies}}
         stationControl={
-          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on brian-media. Choose where this work runs">
-            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on brian-media</span><ArrowDownGlyph className="choice-caret" />
+          <button type="button" className="choice-trigger start-composer__station" aria-haspopup="dialog" aria-label="Runs on attic-media. Choose where this work runs">
+            <MonitorGlyph className="start-composer__station-mark" /><span>Runs on attic-media</span><ArrowDownGlyph className="choice-caret" />
           </button>
         }
         canStart
@@ -252,6 +253,56 @@ const readBar = (page: import('@playwright/test').Page) =>
       scroll: document.documentElement.scrollWidth,
     };
   });
+
+test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    for (const width of [390, 360, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      let caret: number | undefined;
+      for (const name of [
+        'Opus 4.1',
+        'Sonnet 5.6',
+        'Sonnet 5.6 Extended',
+        'Opus 4.1',
+      ]) {
+        const model = `Claude ${name}`;
+        await page.evaluate((model) => {
+          Reflect.get(window, 'setStart')({ model, claude: true });
+        }, model);
+        await settled(page);
+        const bar = await readBar(page);
+        expect(bar.name).toBe(`Claude Code · ${model}`);
+        expect(bar.title).toBe(bar.name);
+        expect(bar.overlap).toBe(false);
+        caret ??= bar.caret.left;
+        expect(bar.caret.left).toBeCloseTo(caret, 0);
+        if (width === 360) {
+          expect(bar.model.width).toBe(0);
+          continue;
+        }
+        const label = page.locator('.composer-run-control__model');
+        expect(await label.allInnerTexts()).toEqual([
+          width === 1440 ? model : name,
+        ]);
+        const cut = width === 390 && name === 'Sonnet 5.6 Extended';
+        expect(bar.model.cut).toBe(cut);
+        if (!cut) {
+          const ink = await label.evaluate((label) => {
+            const words = document.createRange();
+            words.selectNodeContents(label);
+            return words.getBoundingClientRect().width;
+          });
+          expect(bar.model.width).toBeCloseTo(ink, 0);
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 for (const theme of ['dark', 'light'] as const)
   test(`(${theme}) one control row at every width; the model's name gives way before the row does`, async () => {

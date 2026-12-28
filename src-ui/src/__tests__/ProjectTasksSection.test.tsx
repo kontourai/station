@@ -449,9 +449,9 @@ describe('ProjectTasksSection', () => {
     const entry = screen.getByRole('link', {
       name: 'Open Task: Existing task',
     });
-    expect(
-      within(entry.closest('article')!).getByText('Active now'),
-    ).toBeTruthy();
+    const row = within(entry.closest('article')!);
+    expect(row.getByText('Updated just now')).toBeTruthy();
+    expect(row.queryByText(/^Active /)).toBeNull();
     expect(entry.getAttribute('href')).toBe('/tasks/task%2Fone%20%3F');
     expect(screen.queryByRole('button', { name: 'Dispatch' })).toBeNull();
     fireEvent.click(entry, { metaKey: true });
@@ -593,6 +593,7 @@ describe('ProjectTasksSection', () => {
       summary('run-1', {
         lifecycleState: 'review_pending',
         pendingReview: true,
+        updatedAt: new Date().toISOString(),
       }),
     ];
     function Addressed() {
@@ -631,9 +632,13 @@ describe('ProjectTasksSection', () => {
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
-    expect(
-      screen.getByRole('link', { name: 'Open Task: Existing task' }),
-    ).toBeTruthy();
+    const waiting = within(
+      screen
+        .getByRole('link', { name: 'Open Task: Existing task' })
+        .closest('article')!,
+    );
+    expect(waiting.getByText('Waiting on you')).toBeTruthy();
+    expect(waiting.queryByText(/^(Active |Updated |Working)/)).toBeNull();
     expect(screen.queryByText('Quiet Task')).toBeNull();
     expect(screen.queryByText('Room request')).toBeNull();
     expect(screen.queryByRole('button', { name: /Refresh Tasks/i })).toBeNull();
@@ -657,6 +662,7 @@ describe('ProjectTasksSection', () => {
       .getByRole('link', { name: 'Open Task: Existing task' })
       .closest('article')!;
     expect(within(row).getByText('Working')).toBeTruthy();
+    expect(within(row).queryByText(/^(Active|Updated) /)).toBeNull();
     expect(within(row).queryByText('To do')).toBeNull();
     unmount();
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);

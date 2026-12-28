@@ -73,6 +73,7 @@ import {
 } from '../orchestration/delegation-tool-policy.js';
 import type { DispatchCwdAdmission } from '../orchestration/dispatch-cwd-admission.js';
 import type { StartOwnerAttribution } from '../orchestration/session-owner-attribution.js';
+import { SomebodyElsesPartError } from '../orchestration/somebody-elses-part.js';
 import { ConversationTurnQueuedError } from '../orchestration/thread-inbox.js';
 import {
   foregroundTurnSubmissionDigest,
@@ -517,6 +518,12 @@ export interface ExecutionTargetExecutionDependencies
   extends ExecutionTargetResolverDependencies {
   /** Private local owner: native prompt history supplies its own authorized lineage. */
   nativeMemoryOwnsTranscript?: boolean;
+  /** Whether the Station's owner would write in a chat with somebody else's part. */
+  ownerWritesInSomebodyElses?: (
+    access: EnvironmentAccess,
+    conversationId: string,
+    userId: string,
+  ) => boolean;
   /** Request-bound authorization for shared personal conversations; never caller input. */
   canContinueConversation?: (
     access: EnvironmentAccess,
@@ -1001,6 +1008,16 @@ export async function executeForegroundMessage(
   // Ownership, Environment and workspace are immutable conversation facts.
   // Check them before any handoff reservation so an unauthorized request is
   // strictly read-only.
+  if (
+    binding &&
+    input.userId !== undefined &&
+    deps.ownerWritesInSomebodyElses?.(
+      resolved.access,
+      conversationId,
+      input.userId,
+    )
+  )
+    throw new SomebodyElsesPartError();
   if (
     binding &&
     (binding.environmentId !== resolved.access.environmentId ||
@@ -1891,7 +1908,9 @@ export async function executeForegroundMessage(
       // SDK, and caller to observe rather than retry.
       if (worktree && !mayHaveStartedForegroundSession(error)) {
         try {
-          await (deps.finalizeWorktree ?? defaultWorktreeFinalizer)({
+          const settled = await (
+            deps.finalizeWorktree ?? defaultWorktreeFinalizer
+          )({
             // A start that never persisted cannot be preserved safely: no
             // session event will own or reconcile it. Override preservation
             // only for this compensating transaction.
@@ -1902,6 +1921,11 @@ export async function executeForegroundMessage(
             },
             terminalState: 'cancelled',
           });
+          // No chat will ever name this copy, so its place is said here.
+          if (settled === 'preserved')
+            throw new Error(
+              'it was kept because it may hold work that is not saved anywhere else',
+            );
         } catch (cleanupError) {
           const cleanupMessage = errorMessage(cleanupError);
           const message = `LEAKED WORKTREE: session start failed and compensating cleanup failed; manual cleanup is required for path=${worktree.path} branch=${worktree.branch} repo=${worktree.repoPath}: ${cleanupMessage}`;

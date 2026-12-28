@@ -1,0 +1,7 @@
+{
+  "revision": "2b05c67d20b25c60b436ea5d0539be36e3a968ef",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited in round 3 of the authority model v2 follow-up; reviewed the edited sections against station-people.ts, device-owner-migration.ts, device-owner-review.ts, runtime-routes.ts and PairedDevicesPanel.tsx.","inputs":["docs/reference/api.md"]}
+  ]
+}

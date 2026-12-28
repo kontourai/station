@@ -486,35 +486,148 @@ async function nativeContinuationFixture() {
   };
 }
 
+/** A signed request of somebody who continues an account session. */
+async function continuedRequest(transport: 'browser' | 'native') {
+  const native =
+    transport === 'native' ? await nativeContinuationFixture() : undefined;
+  const h = native?.h ?? (await harness());
+  const browser = native
+    ? undefined
+    : await h.client.establish({ username: 'alice', password: h.password });
+  const continuation = native?.continuation ?? browser!;
+  const request = native
+    ? await native.authenticateRequest()
+    : new Request(`${origin}/resource`, {
+        headers: {
+          ...(await h.client.headers(browser!, {
+            method: 'GET',
+            url: `${origin}/resource`,
+          })),
+          Authorization: `Bearer ${h.device.credential}`,
+        },
+      });
+  return { native, h, continuation, request };
+}
+
+describe.each(['browser', 'native'] as const)(
+  '%s: whether a continued session still stands for what is already open',
+  (transport) => {
+    async function opened() {
+      const { h, request } = await continuedRequest(transport);
+      const service = h.accounts().service;
+      const account = await service.authenticate(request);
+      if (account.kind !== 'authenticated') throw new Error('Not signed in');
+      const standing = service.captureSessionStanding(request);
+      if (!standing) throw new Error('No standing');
+      expect(standing()).toBe('allowed');
+      return {
+        h,
+        request,
+        service,
+        standing,
+        mayGoOn: service.captureCurrentSession(request),
+        signOut: () => {
+          const database = new DatabaseSync(
+            join(h.home, 'authentication', 'local-accounts.sqlite'),
+          );
+          try {
+            database.exec('DELETE FROM session');
+          } finally {
+            database.close();
+          }
+        },
+      };
+    }
+
+    test('it stands while the provider is asked again, until the answer is no', async () => {
+      const { request, service, standing, mayGoOn, signOut } = await opened();
+      const verify = service.verifySessionReference.bind(service);
+      let answer = () => {};
+      const asked = vi
+        .spyOn(service, 'verifySessionReference')
+        .mockImplementation(async (...args) => {
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+          return verify(...args);
+        });
+      const first = service.authenticate(request);
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+      expect([standing(), mayGoOn()]).toEqual(['allowed', true]);
+      answer();
+      expect((await first).kind).toBe('authenticated');
+      expect([standing(), mayGoOn()]).toEqual(['allowed', true]);
+
+      // Signed out while Station waits: it does not wait for the answer.
+      asked.mockClear();
+      const second = service.authenticate(request);
+      await vi.waitFor(() => expect(asked).toHaveBeenCalled());
+      signOut();
+      expect([standing(), mayGoOn()]).toEqual(['ended', false]);
+      answer();
+      expect((await second).kind).toBe('invalid');
+      expect([standing(), mayGoOn()]).toEqual(['ended', false]);
+    });
+
+    test('a provider that cannot answer ends nothing, and allows nothing new', async () => {
+      const { request, service, standing } = await opened();
+      vi.spyOn(service, 'verifySessionReference').mockResolvedValue({
+        kind: 'unavailable',
+      });
+      expect((await service.authenticate(request)).kind).toBe('unavailable');
+      expect(standing()).toBe('allowed');
+      expect(service.captureCurrentSession(request)()).toBe(false);
+    });
+
+    // These stores let a reader through while somebody writes, so a file that
+    // is only locked still answers. A table that is gone for a moment does not.
+    test.each([
+      ['application-sessions.sqlite', 'application_sessions'],
+      ['application-sessions.sqlite', 'application_session_native_sessions'],
+      ['local-accounts.sqlite', 'session'],
+    ])(
+      'a store that cannot be read is no answer, and signing out afterwards is one: %s, %s',
+      async (file, table) => {
+        const { h, standing, mayGoOn, signOut } = await opened();
+        const store = new DatabaseSync(join(h.home, 'authentication', file));
+        const rename = (from: string, to: string) =>
+          store.exec(`ALTER TABLE ${from} RENAME TO ${to}`);
+        try {
+          rename(table, 'away');
+          // The other kind of client keeps its sessions in a table of its own.
+          const read =
+            table === 'session' ||
+            (table === 'application_session_native_sessions') ===
+              (transport === 'native');
+          expect([standing(), mayGoOn()]).toEqual(
+            read ? ['unknown', false] : ['allowed', true],
+          );
+          rename('away', table);
+        } finally {
+          store.close();
+        }
+        expect([standing(), mayGoOn()]).toEqual(['allowed', true]);
+        signOut();
+        expect([standing(), mayGoOn()]).toEqual(['ended', false]);
+      },
+    );
+
+    test('it ends with its device', async () => {
+      const { h, standing } = await opened();
+      h.pairing.revokeDevice(h.device.device.id, 'operator-credential');
+      expect(standing()).toBe('ended');
+    });
+  },
+);
+
 describe.each(['browser', 'native'] as const)(
   '%s continuation currentness at the real authentication seam',
   (transport) => {
     test.each(['grant', 'provider', 'device', 'transport'] as const)(
       'a captured witness refuses %s revocation without replaying the proof',
       async (owner) => {
-        const native =
-          transport === 'native'
-            ? await nativeContinuationFixture()
-            : undefined;
-        const h = native?.h ?? (await harness());
-        const browser = native
-          ? undefined
-          : await h.client.establish({
-              username: 'alice',
-              password: h.password,
-            });
-        const continuation = native?.continuation ?? browser!;
-        const request = native
-          ? await native.authenticateRequest()
-          : new Request(`${origin}/resource`, {
-              headers: {
-                ...(await h.client.headers(browser!, {
-                  method: 'GET',
-                  url: `${origin}/resource`,
-                })),
-                Authorization: `Bearer ${h.device.credential}`,
-              },
-            });
+        const { native, h, continuation, request } =
+          await continuedRequest(transport);
         const authentication = h.accounts().service;
         expect(authentication.captureCurrentSession(request)()).toBe(false);
         expect((await authentication.authenticate(request)).kind).toBe(

@@ -74,14 +74,22 @@ already hold a host shell get the same standing (owner-device standing,
 [threat model](../../security/remote-access-threat-model.md#owner-device-standing-2026-11-02));
 other paired Devices do not inherit it. A preapproved
 invitation records its access decision privately at creation and permits one
-redemption before expiry or cancellation. The native consent broker still
+redemption before expiry or cancellation. A signed-in account or a Tailscale
+sign-in that Station hasn't confirmed as the operator's still requires a
+matching number and approval. The native consent broker still
 requires its distinct `local-grant` mint proof.
 
 Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
-on existing-device list/scope/rename/revoke/remove leaves. `DevicePairingService` checks
-the current device credential and group ceiling before mutations; only the
-operator may grant or remove `access:devices`. The machine-load leaf sits in the
+on specific routes for existing devices. The scope check also admits
+requests to identify the owner of a device or Tailscale sign-in, but
+`ownerAnswerAccess` requires the operator in person for those answers.
+`DevicePairingService` checks the current device credential and group
+ceiling before mutations. Only the
+operator may grant or remove `access:devices`. A holder acting for a person
+cannot change a device of the operator's, and a holder without owner standing
+(other than the host browser) cannot give a device of the operator's both
+`orchestration:operate` and `terminal:operate` (`approval_requires_operator`). The machine-load leaf sits in the
 same family, but only the Station owner may change what a connected Station
 sees. [MachineLoadSharing](../../../src-server/services/peers/machine-load-sharing.ts)
 keeps that choice in its own file. The device registry refuses unknown
@@ -115,8 +123,10 @@ the host half is the [operator-only route set](../../../src-server/routes/operat
 behind `station environment operator passkeys`. The
 [session service](../../../src-server/services/identity/operator-sessions.ts) verifies
 single-use sign-in assertions on the [consent origin](../../../src-server/runtime/consent/operator-sign-in-routes.ts)
-and stores hashed, device-bound sessions in that same private registry. WebAuthn
-initialization waits for the first ceremony; its code remains in the server bundle.
+and stores hashed, device-bound sessions in that same private registry.
+Signing in to or out of a Station account ends the operator session on
+that device. A signed-in account prevents passkey sign-in as operator.
+WebAuthn initialization waits for the first ceremony. Its code remains in the server bundle.
 The HTTP
 boundary admits exact session read leaves, including pending pairing requests,
 and per-action access-change requests.
@@ -588,6 +598,22 @@ Project when that Project has a working directory, the slug still leads
 back to it and the caller's owner holds `execute` there; any other caller
 gets none.
 
+**Turn standing (RD-1).** A chat's owner stays its owner whichever device
+sends to it, but its agent's powers come from the device that sent the work.
+Station stamps a person's send from a paired device without owner standing
+(`standing: 'narrowed'` on the device client origin), and a turn so sent, or
+steered, runs without bound-operator reach: no operator-only Station Control
+tool, Computer access or the operator's browser profile. It still reads and
+owns as its owner. Station's own sends (a retry, a resumed or delegated
+result, a wake-up) keep the standing before them; queued and scheduled work
+keeps the standing it was queued or scheduled with, and a session an agent
+starts from a narrowed turn stays narrowed for its life (`narrowed-device`).
+A turn the operator sends from the host, a standard device or an operator
+passkey session (recorded as the operator in person, with its browser's
+device) has the powers again. An operator tool refused for this reason says
+so, in the agent's tool result the chat shows. Records from before the stamp read as they did:
+[OrchestrationService.isTurnNarrowed](../../../src-server/services/orchestration/orchestration-service.ts).
+
 **Admission.** A bound operator retains operator reach under ordinary route
 authorization. Other callers must target the same recorded owner, stay local
 and satisfy the required Project action. A caller without bound assurance must
@@ -935,8 +961,9 @@ restore a compatible binding document, never delete grants to bypass admission.
 
 **Ownership (#3279).** A binding has an owner: `instance` (absent on records written
 before #3279, which keep their behavior), `principal`, or `principal-project`. The
-owner id is an existing human `PrincipalRef.id` from request resolution; a paired
-device without a person, a non-human principal, or a hosted request owns none
+owner id is an existing human `PrincipalRef.id` from request resolution; a
+device with no person binding owns as the operator, while an unconfirmed device
+(`human:device:<id>`), a non-human principal, or a hosted request owns none
 ([connected-account owner](../../../src-server/services/identity/connected-account-owner.ts)).
 `create` currently refuses any owner but `instance` (`owner: "self"` on
 `POST /api/secret-bindings` returns a typed 400, "Person-owned secret bindings are not

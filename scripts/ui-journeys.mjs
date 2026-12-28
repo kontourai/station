@@ -14,6 +14,7 @@ import {
 } from './critical-browser-reporter.mjs';
 import { isPrivateSpec } from './e2e-public-failures.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const browsers = ['chromium', 'webkit'];
@@ -133,7 +134,10 @@ function run(suite, browser, dir, before) {
       stdio: 'inherit',
       windowsHide: true,
       env: {
-        ...process.env,
+        ...isolatedRunnerEnv([
+          'PLAYWRIGHT_BROWSERS_PATH',
+          'STATION_E2E_STARTUP_DEADLINE_MS',
+        ]),
         STATION_UI_JOURNEY_BROWSER: browser,
         STATION_UI_JOURNEY_RESULTS: path,
         PW_REPORTER: 'list,./scripts/ui-journeys.mjs',

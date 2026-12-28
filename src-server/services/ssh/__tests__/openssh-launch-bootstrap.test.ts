@@ -10,7 +10,6 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -19,6 +18,7 @@ import {
   terminateSuiteExecution,
   waitForSuiteSettlement,
 } from '../../../../scripts/lib/owned-process.mjs';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import {
   buildOpenSshLaunchArgs,
   createSystemOpenSshLaunchRunner,
@@ -507,18 +507,6 @@ function assertManagedLaunchGroupIsRegistered(rig: LocalRig): void {
   expect(existsSync(rig.stationMarker)).toBe(true);
 }
 
-async function reserveFreePort(): Promise<number> {
-  return await new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      const port = address && typeof address === 'object' ? address.port : 0;
-      server.close(() => resolve(port));
-    });
-  });
-}
-
 describe('OpenSSH launch bootstrap fixture cleanup', () => {
   test('fixture teardown fails closed when an exact owned process group survives', async () => {
     const execution = {
@@ -560,7 +548,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       const result = await run({
@@ -585,7 +573,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuiltAs('home-media-dogfood');
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       const result = await run({
@@ -611,7 +599,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuiltAs('home-media-dogfood');
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       await run({ ...INPUT, remoteProjectPath: rig.projectDir, targetPort });
@@ -647,7 +635,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       await run({ ...INPUT, remoteProjectPath: rig.projectDir, targetPort });
@@ -665,7 +653,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const externalPort = await reserveFreePort();
+      const externalPort = await freeTestPort();
 
       const external = spawn(
         process.execPath,
@@ -698,7 +686,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const decoyPort = await reserveFreePort();
+      const decoyPort = await freeTestPort();
 
       const decoy = spawn(
         process.execPath,
@@ -739,7 +727,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       const first = await run({
@@ -769,7 +757,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
       rig.writeRealNodeShim();
       rig.markBuilt();
       rig.writeStationFixture(fakeStationStartScript(rig.stationMarker));
-      const targetPort = await reserveFreePort();
+      const targetPort = await freeTestPort();
 
       const run = createSystemOpenSshLaunchRunner(runScriptLocally(rig));
       const [first, second] = await Promise.all([
@@ -800,7 +788,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         run({
           ...INPUT,
           remoteProjectPath: rig.projectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         }),
       ).rejects.toMatchObject({ reason: 'node-not-found' });
     }, 20_000);
@@ -819,7 +807,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         await run({
           ...INPUT,
           remoteProjectPath: rig.projectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         });
         throw new Error('expected to reject');
       } catch (error) {
@@ -843,7 +831,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         run({
           ...INPUT,
           remoteProjectPath: rig.projectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         }),
       ).rejects.toMatchObject({ reason: 'readiness-timeout' });
     }, 20_000);
@@ -858,7 +846,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         run({
           ...INPUT,
           remoteProjectPath: rig.projectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         }),
       ).rejects.toMatchObject({ reason: 'requires-build' });
       expect(existsSync(rig.stationMarker)).toBe(false);
@@ -881,7 +869,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         await run({
           ...INPUT,
           remoteProjectPath: rig.projectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         });
         throw new Error('expected to reject');
       } catch (error) {
@@ -900,7 +888,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         run({
           ...INPUT,
           remoteProjectPath: join(rig.projectDir, 'does-not-exist'),
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         }),
       ).rejects.toMatchObject({ reason: 'project-unavailable' });
     }, 20_000);
@@ -981,7 +969,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
           const args = buildOpenSshLaunchArgs({
             ...INPUT,
             remoteProjectPath: buildPayload(markerPath),
-            targetPort: await reserveFreePort(),
+            targetPort: await freeTestPort(),
           });
           const runner = runScriptLocally(rig);
           await runner({
@@ -1014,7 +1002,7 @@ describe.skipIf(!HAS_NATIVE_POSIX_SH)(
         const result = await run({
           ...INPUT,
           remoteProjectPath: spacedProjectDir,
-          targetPort: await reserveFreePort(),
+          targetPort: await freeTestPort(),
         });
         const cleanupRig: LocalRig = { ...rig, stationMarker };
         assertManagedLaunchGroupIsRegistered(cleanupRig);

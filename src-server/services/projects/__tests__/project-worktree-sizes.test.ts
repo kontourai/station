@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import type { BigIntStats } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import { join } from 'node:path';
 import { setImmediate as nextTick } from 'node:timers/promises';
 import { afterEach, expect, test, vi } from 'vitest';
+import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createWorktreeFilesystemBudget } from '../../../utils/worktree-fs-budget.js';
 import { createProjectWorktreeSizer } from '../project-worktree-sizes.js';

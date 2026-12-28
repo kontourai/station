@@ -10,6 +10,7 @@ import {
   type ProjectSupervisionWake,
   projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
+import { sameOwner } from '../identity/operator-owner.js';
 import { quotedLines } from './quoted-text.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 import type { ThreadInboxSubmission } from './thread-inbox.js';
@@ -281,7 +282,7 @@ export class ProjectSupervision {
       !intent ||
       intent.state !== 'active' ||
       intent.generation !== wake.generation ||
-      intent.ownerUserId !== input.userId ||
+      !sameOwner(intent.ownerUserId, input.userId) ||
       wake.conversationId !== input.conversationId ||
       intent.coordinatorConversationId !== input.conversationId ||
       intent.policy.stopAt <= this.ports.now() ||

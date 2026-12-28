@@ -1,0 +1,7 @@
+{
+  "revision": "f0c4cb03979bd470e3383834a05195cff31fb5d0",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Checked the passage on the finished app's server against packaged-server-start.mjs and both workflows, also for a night when a later Mac took over.","inputs":["docs/guides/nightly.md"]}
+  ]
+}

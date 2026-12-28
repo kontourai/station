@@ -242,3 +242,22 @@ test('receiving keys remain person/tenant scoped, cancel without reactivation, f
   });
   expect(await readFile(file, 'utf8')).toBe('null');
 });
+
+// A source is read over HTTPS only. Plain HTTP on this computer, which other
+// analytics addresses admit, is no source a person may name.
+test('a person cannot name a plain-HTTP source on this computer', async () => {
+  const h = fixture();
+  for (const origin of [
+    'http://127.0.0.1:4100',
+    'http://localhost:4100',
+    'http://[::1]:4100',
+  ]) {
+    const refused = await h.post({ ...input, proposedSourceOrigin: origin });
+    expect([origin, refused.status]).toEqual([origin, 400]);
+    expect(await refused.json()).toEqual({
+      error: { code: 'recipient_candidate_invalid' },
+    });
+  }
+  expect(await (await h.app.request(base)).json()).toEqual({ data: [] });
+  expect((await h.post()).status).toBe(200);
+});

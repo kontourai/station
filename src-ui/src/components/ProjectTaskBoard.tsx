@@ -23,8 +23,6 @@ import {
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { isPlainLeftClick } from '../utils/attentionOpen';
-import { parseEpochMs } from '../utils/parseEpochMs';
-import { relativeTime } from '../utils/relativeTime';
 import type { WorkFacts } from '../views/home/work-facts';
 import { TaskAgentLine } from '../views/project-page/TaskAgentLine';
 import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
@@ -393,11 +391,6 @@ function TaskShelf({
   );
 }
 
-function activityLabel(at: number) {
-  const age = relativeTime(at, Date.now());
-  return /^\d+[mhd]$/.test(age) ? `Active ${age} ago` : `Active ${age}`;
-}
-
 function TaskCard({
   task,
   derivation,
@@ -427,10 +420,6 @@ function TaskCard({
   const titleId = `${id}-title`;
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const branch = task.taskWorktree?.branch;
-  const factTime = parseEpochMs(derivation.factTime);
-  const activity = factTime !== undefined && (
-    <span>{activityLabel(factTime)}</span>
-  );
   const action = derivation.nextAction;
   const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
     running:
@@ -502,8 +491,34 @@ function TaskCard({
   // The write behind Move to is set up once a card's menu has been opened, not
   // for every card on the board, and then stays to show how a move ended.
   if (menu && !menuUsed) setMenuUsed(true);
-  // The card's last line. How a move ended stands in its place.
-  const meta = (
+  // How a move ended stands in place of a line of the card: beside its button,
+  // its last line, or its status. Where links follow the status there is no
+  // free line, and it lies over the edge.
+  const hasButton =
+    !list && (action.kind !== 'open-task' || action.label !== 'Open Task');
+  const facts =
+    (branch && branch !== projectBranch) ||
+    task.taskWorktreeUnknown ||
+    task.taskWorktree?.kept ||
+    task.agentId;
+  const moveIn = list
+    ? 'edge'
+    : hasButton || facts
+      ? 'facts'
+      : (onOpenPullRequest && derivation.evidence.pullRequests?.length) ||
+          turns?.length
+        ? 'edge'
+        : 'status';
+  const moved = (place: typeof moveIn, line?: ReactNode) =>
+    menuUsed && place === moveIn ? (
+      <TaskStatusMover task={task} handleRef={mover}>
+        {line}
+      </TaskStatusMover>
+    ) : (
+      line
+    );
+  const line = moved(
+    'facts',
     <p className="task-card__meta">
       {branch && branch !== projectBranch && (
         <Tag className="tag--wrap">{branch}</Tag>
@@ -511,15 +526,7 @@ function TaskCard({
       {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
       {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
       {task.agentId && <span>{task.agentId}</span>}
-      {activity}
-    </p>
-  );
-  const line = menuUsed ? (
-    <TaskStatusMover task={task} handleRef={mover}>
-      {meta}
-    </TaskStatusMover>
-  ) : (
-    meta
+    </p>,
   );
 
   return (
@@ -568,11 +575,14 @@ function TaskCard({
           {task.title}
         </a>
       )}
-      <TaskAgentLine
-        derivation={derivation}
-        presentation={presentation}
-        hideNotStarted
-      />
+      {moved(
+        'status',
+        <TaskAgentLine
+          derivation={derivation}
+          presentation={presentation}
+          surface="card"
+        />,
+      )}
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
         <span className="task-card__feedback">
@@ -596,7 +606,6 @@ function TaskCard({
           checkTabIndex={list ? undefined : -1}
         />
       ) : null}
-      {list && activity && <p className="task-card__meta">{activity}</p>}
       {list ? (
         <a
           className="inline-link"
@@ -616,8 +625,7 @@ function TaskCard({
           ) : (
             line
           )}
-          {action.kind !== 'mark-done' &&
-          (action.kind !== 'open-task' || action.label !== 'Open Task') ? (
+          {action.kind !== 'mark-done' && hasButton ? (
             <span className="task-card__action">
               <Button
                 size="sm"
@@ -633,7 +641,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
-      {menuUsed && list && <TaskStatusMover task={task} handleRef={mover} />}
+      {moved('edge')}
       {menu}
     </article>
   );

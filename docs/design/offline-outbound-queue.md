@@ -65,6 +65,9 @@ Station can refuse a replay whose engine or account has moved on; such a row is
 never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
+Station's `chat-part-somebody-elses` response is a refusal. A live steer
+returns to the composer ahead of newer text. A queued send stops retrying.
+The Station owner must start a new chat to send the message.
 If a send had no live row (attachments or a failed pre-request storage write),
 an unanswered request creates an `invoking` row released for that same lookup,
 with its original delivery key, conversation and Station identity. It never

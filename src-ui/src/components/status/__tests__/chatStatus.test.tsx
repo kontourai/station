@@ -662,7 +662,7 @@ describe('ChatStatusPill with running subagents', () => {
       (node) => node.textContent,
     );
     expect(identities).toEqual([
-      'Claude Code · Sonnet 4.5 20250929',
+      'Claude Code · Claude Sonnet 4.5 20250929',
       'Claude Code',
       'Codex',
     ]);

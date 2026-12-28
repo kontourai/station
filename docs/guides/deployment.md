@@ -202,14 +202,18 @@ the reusable environment credential:
    docker compose exec station ./station environment access approve <request-id>
    ```
 
-   A script needs both `--number <six-digits>` and `--force`.
+   A script needs `--number <six-digits>` and `--force`. If Station asks
+   whose device this is, add `--my-device` for your own Tailscale login or
+   `--bind-person` for someone else's. The choice applies to everything
+   under that sign-in.
 
 On successful completion the browser receives a revocable HttpOnly Device
 session and can reconnect. A paired browser is not automatically an approver:
 approval requires the route's current operator/local-home authority,
 owner-device standing, or an
 explicitly promoted `access:approve` Device (one tied to a person only while
-that person's Station group is Admin). Use the connection manager's
+that person's Station group is Admin), which approves a device as the
+person's, never the operator's, and never beyond its own scope. Use the connection manager's
 **Devices with access** view to remove access. Registration, successful enrollment
 and an authenticated subsequent request are separate observations.
 
@@ -891,7 +895,9 @@ shell execution, physical Android/iOS behavior, and end-to-end failover remain
 [native admission threat model](../design/station-routes.md#native-host-authorized-alternate-origins).
 
 With this origin set, a paired browser can enroll an operator passkey and sign
-in; see [Operator passkeys](operator-passkeys.md). The host-scoped session
+in. Sign out of any Station account in that browser first. Signing in or out
+of an account ends its operator sessions. See [Operator passkeys](operator-passkeys.md).
+The host-scoped session
 cookie also reaches the same-host app origin. It admits the documented reads
 and requests for per-action review, including turning on Project sharing; a fresh
 passkey confirmation on the consent origin is required before a reviewed change
@@ -954,8 +960,11 @@ credential:
 The second command prompts for the six digits displayed on the phone and uses
 the host credential only over loopback. The phone receives a revocable HttpOnly device session and reconnects
 automatically. If several requests are waiting, use the exact ID shown by
-`access list`; `--latest` is an explicit convenience. Noninteractive SSH requires both
-`--number <six-digits>` and `--force`. For a non-default instance, export the same `STATION_HOME`
+`access list`. Use `--latest` only when you mean the newest request.
+Noninteractive SSH requires `--number <six-digits>` and `--force`. When
+Station asks whose device this is, also pass `--my-device` for your own
+Tailscale login or `--bind-person` for someone else's. The answer covers
+everything under that sign-in. For a non-default instance, export the same `STATION_HOME`
 and `STATION_PORT` used at startup (or pass the matching loopback `--api-base`)
 before running either command. The CLI verifies the Station's nonce/HMAC proof
 before it sends authorization, so a wrong local port fails closed.

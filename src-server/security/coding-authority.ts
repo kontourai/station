@@ -117,6 +117,8 @@ export interface OperatorDeviceRecord {
   readonly credentialKind?: string;
   readonly principalBinding?: unknown;
   readonly revokedAt?: number | string | null;
+  /** `unconfirmed`: not the owner's (yet); it acts as itself. */
+  readonly ownerConfirmation?: string;
 }
 
 /**
@@ -152,7 +154,9 @@ export function isOperatorsOwnDevice(
     device.kind !== 'delegation' &&
     device.credentialKind !== 'personal-token' &&
     !device.principalBinding &&
-    (device.revokedAt ?? null) === null
+    (device.revokedAt ?? null) === null &&
+    // A device the owner hasn't confirmed as theirs acts as itself.
+    device.ownerConfirmation !== 'unconfirmed'
   );
 }
 

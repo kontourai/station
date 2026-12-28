@@ -67,7 +67,7 @@ function AgentsOffered({
         }
       >
         <Button
-          variant="ghost"
+          variant="secondary"
           onClick={() => {
             setDraft(value);
             setOpen(true);

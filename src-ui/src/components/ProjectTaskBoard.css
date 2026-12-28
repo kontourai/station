@@ -84,6 +84,12 @@
   overflow-y: auto;
 }
 
+/* A column scrolls by itself and would cut off what reaches below its last
+   card. */
+.project-task-board:not([data-layout="list"]) .project-task-board__cards {
+  padding-block-end: var(--k-space-2);
+}
+
 .task-card {
   /* In the list a move's outcome hangs from the card (`TaskMoveNotice`). */
   position: relative;
@@ -125,6 +131,10 @@
   width: 100%;
 }
 
+.task-card__footer:has(> .task-card__meta:only-child:empty) {
+  display: none;
+}
+
 .task-card__meta {
   margin: 0;
   color: var(--k-text-muted);
@@ -133,7 +143,7 @@
 
 /* The line is as tall as the button beside it. Without one it is as tall as its
    words, and a notice takes the card's edge and the gap below it as well. */
-.task-card__footer .task-move-notice {
+:is(.task-card, .task-card__footer) > .task-move-notice.attached-notice--line {
   --attached-notice-line: max(
     var(--st-picker-h, 28px),
     var(--touch-target-min, 0px) -
@@ -142,7 +152,13 @@
   );
   flex: 1 1 0;
   align-self: stretch;
+  inline-size: 100%;
   min-block-size: 0;
+}
+
+/* Two lines of it stay inside a card with a button. */
+.task-move-notice.attached-notice--line .attached-notice__text {
+  padding-block: 0;
 }
 
 .task-card > .inline-link {

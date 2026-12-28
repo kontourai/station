@@ -17,6 +17,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import { executeForegroundMessage } from '../../../services/execution-target/execution-target-execution.js';
 import { computeAllowedApprovalDecisions } from '../../../services/orchestration/approval-choices';
@@ -30,6 +31,8 @@ import {
 import { createOrchestrationRoutes } from '../orchestration';
 
 const NOW = '2026-09-04T00:00:00.000Z';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds('owner');
 const REFERENCE = {
   threadId: 'session-a',
   requestId: 'request-a',

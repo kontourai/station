@@ -102,9 +102,9 @@ non-allocation version shapes remain visible unchanged.
 A manual `source_sha` may only echo the current workflow event SHA. It cannot
 select an older Stable/TestFlight candidate. Native staging needs the successful exact-SHA source usability gate; promotion
 requires that gate and completed staging. Full regression runs independently.
-The gate accepts the merge queue's passing `fast-checks statics` run on the
-same exact SHA instead of repeating it, and runs its own checks otherwise; the
-run's notice and job summary name the accepted run (see
+The gate can reuse passing static checks and browser journeys from the same
+CI attempt on the exact source SHA. Without that evidence it runs its own
+checks. The notice and job summary name the accepted run (see
 [testing](testing.md#default-implementation-loop)).
 
 **Signing and upload.** `nightly-native-stage.yml` authenticates through Google
@@ -393,6 +393,21 @@ The local installer below and the hosted desktop publisher are separate paths.
 The hosted cohort stages notarized macOS artifacts and publishes a rolling
 GitHub prerelease with a signed updater feed. A locally certificate-signed build
 does not acquire that publication or notarization receipt.
+
+**The finished app's server is started once.** After the upload, the macOS
+build unpacks its own updater archive and runs
+[packaged-server-start.mjs](../../scripts/packaged-server-start.mjs): the
+server alone, with the Node inside the app, an empty home and free ports. It
+must answer its public handshake. A failure stops nothing that is being
+published; the job **The Mac app's server starts** turns the Nightly red and
+names the reason in the last step of the macOS build. When a later Mac took over,
+GitHub may lose that report; the job then says so in a warning, and the step
+itself has the answer. It does not open the app itself. To try it on an app you
+have:
+
+```bash
+node scripts/packaged-server-start.mjs path/to/app.tar.gz
+```
 
 ## Update checks in Settings: source check vs release check
 
@@ -751,6 +766,18 @@ npm run dependencies:ci
 That example number is a local test identity. Hosted releases consume the
 reserved `plan-cohort.outputs.bundle_version`. Generated output from a prior
 build must be retained separately before another build uses the same worktree.
+
+**The installed app is started twice.** After the native builds, the job **The
+installed Windows app** installs the setup file on a fresh GitHub machine and
+runs a scene from
+[desktop-scenes/windows](../../scripts/desktop-scenes/windows/start-twice.ps1):
+start, wait until the server answers and the app is signed in to its own
+Station, close the window, end Station, start again. Pictures, the app's log
+and the red step's name are kept with the run. "Signed in" is what the app
+writes to its log once it has proven the identity of its server; whether the
+page then asks for anything else only the pictures show. A failure turns the
+Nightly red and stops nothing that is being published. A further scene is one
+more script and its name in the job's list.
 
 Windows publisher signing is optional for Nightly. It can use Tauri's `signCommand` through the protected
 `WINDOWS_SIGN_COMMAND` variable, with the signing tool and its credentials

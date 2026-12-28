@@ -1,0 +1,27 @@
+{
+  "revision": "f0c4cb03979bd470e3383834a05195cff31fb5d0",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Read the passages on the native stage against the join: the steps the three Macs share have one more at their end, after the upload, which starts the finished app's server and can fail nothing. The three requests for a Mac, the checks between them and the one signing job are unchanged.","inputs":[".github/workflows/nightly-native-stage.yml"]}
+  ]
+}

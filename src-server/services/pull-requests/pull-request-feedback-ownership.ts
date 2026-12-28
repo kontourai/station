@@ -70,6 +70,8 @@ export interface PullRequestFeedbackOwnershipPorts {
   ): Promise<readonly PullRequestLinkIdentity[]>;
   session(conversationId: string): FeedbackSessionState;
   mayContinue(conversationId: string, userId: string): boolean;
+  /** Whether this person may turn off what is sent there. Absent: as above. */
+  mayEnd?(conversationId: string, userId: string): boolean;
   /** The conversation's title. */
   title(conversationId: string): string | undefined;
   /** Station's newest review of one of the pull request's heads. */
@@ -147,10 +149,19 @@ export class PullRequestFeedbackOwnership {
       return { kind: 'reviewer' };
     const linked = await this.linked(input.conversationId, input.identity);
     if (!linked) return { kind: 'not-linked' };
-    if (!this.ports.mayContinue(input.conversationId, input.viewer.userId))
-      return { kind: 'not-permitted' };
     const prKey = pullRequestFeedbackKey(linked);
     const existing = this.ports.readStore()?.claim(prKey);
+    const turnsOff =
+      existing?.conversationId === input.conversationId &&
+      !input.settings.fixFailingChecks &&
+      !input.settings.addressReviewComments &&
+      !(input.settings.reviewEachHead ?? existing.settings.reviewEachHead);
+    if (
+      !(turnsOff
+        ? this.mayEnd(input.conversationId, input.viewer.userId)
+        : this.ports.mayContinue(input.conversationId, input.viewer.userId))
+    )
+      return { kind: 'not-permitted' };
     if (
       existing &&
       existing.conversationId !== input.conversationId &&
@@ -221,6 +232,12 @@ export class PullRequestFeedbackOwnership {
     };
   }
 
+  private mayEnd(conversationId: string, userId: string): boolean {
+    return this.ports.mayEnd
+      ? this.ports.mayEnd(conversationId, userId)
+      : this.ports.mayContinue(conversationId, userId);
+  }
+
   /** Turn every switch off; history stays. Only the owner's chat may. */
   async off(input: {
     conversationId: string;
@@ -234,7 +251,7 @@ export class PullRequestFeedbackOwnership {
     const claim = store?.claim(prKey);
     if (!store || !claim || claim.conversationId !== input.conversationId)
       return { kind: 'not-linked' };
-    if (!this.ports.mayContinue(input.conversationId, input.viewer.userId))
+    if (!this.mayEnd(input.conversationId, input.viewer.userId))
       return { kind: 'not-permitted' };
     store.releaseClaim(prKey, new Date(this.now()).toISOString());
     // A person turned it off here: a watching Task does not turn it on again.

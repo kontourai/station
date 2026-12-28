@@ -29,6 +29,7 @@ import {
   type AutomationEpisodeRecord,
   type AutomationPollRecord,
   type AutomationRule,
+  type AutomationRuleChatRefusal,
   type AutomationRuleList,
   type AutomationRunFacts,
   type AutomationSource,
@@ -64,6 +65,7 @@ import {
   GitHubNewItemsPreviewDisabled,
   withNextPollTimes,
 } from '../../services/automation/github-poll.js';
+import { RULE_CHAT_REFUSAL_COPY } from '../../services/automation/owners-chat.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
@@ -134,6 +136,11 @@ export interface AutomationRouteDependencies {
     reviewerId?: string;
   }): Promise<AutomationStepAnswerOutcome>;
   reviewerSession?(request: Request): Promise<ReviewerSession | undefined>;
+  /**
+   * Why a rule may not write into the chat it names (`ruleChatRefusal`).
+   * Absent, Station cannot tell, and no such rule is written.
+   */
+  ruleChatRefusal?(threadId: string): AutomationRuleChatRefusal | undefined;
   teamRuns?(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
   teamRun?(
     rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
@@ -580,6 +587,14 @@ export function createAutomationRoutes(
     if (!deps.store) throw new RouteRefusal(404, 'Automations not found');
     return deps.store;
   };
+  /** A rule writes only in the owner's own chats, whoever proposed it. */
+  const assertRuleChat = (threadId: string) => {
+    const refusal = deps.ruleChatRefusal
+      ? deps.ruleChatRefusal(threadId)
+      : 'chat-unknown';
+    if (refusal)
+      throw new RouteRefusal(409, RULE_CHAT_REFUSAL_COPY[refusal], refusal);
+  };
   /** The operator's write lock re-proves the operator and the preview. */
   const current =
     (
@@ -592,6 +607,8 @@ export function createAutomationRoutes(
       if (needsPreview && !previewOn())
         throw new RouteRefusal(404, 'Automation observations are off.');
       assertGitHubNewItemsPreview(rule?.match.type, deps.newItemsPreview);
+      if (rule?.action.kind === 'post-to-thread')
+        assertRuleChat(rule.action.threadId);
       if (
         rule?.action.kind === 'dispatch-task' &&
         rule.action.responsibility &&
@@ -804,8 +821,17 @@ export function createAutomationRoutes(
     guard(c, 'read', async () => {
       const configuration = store().read();
       const teamRuns = deps.teamRuns?.(configuration.rules);
+      const chatRefusals = Object.fromEntries(
+        configuration.rules.flatMap(({ id: ruleId, action }) => {
+          const refusal =
+            action.kind === 'post-to-thread' &&
+            deps.ruleChatRefusal?.(action.threadId);
+          return refusal ? [[ruleId, refusal] as const] : [];
+        }),
+      );
       const data: AutomationRuleList = {
         ...(teamRuns ? { teamRuns } : {}),
+        ...(Object.keys(chatRefusals).length ? { chatRefusals } : {}),
         configurationFingerprint:
           automationConfigurationFingerprint(configuration),
         rules: configuration.rules,

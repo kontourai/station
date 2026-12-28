@@ -22,6 +22,7 @@ import {
   type ChatHostImageRefusal,
   type ChatHostImageSource,
   hostImagePathFromDestination,
+  unescapeHostImageDestination,
 } from '@kontourai/station-contracts/chat-host-images';
 import {
   WORKSPACE_FILE_PREVIEW_MAX_BYTES,
@@ -110,9 +111,9 @@ export function hostImageDestinations(markdown: string): string[] {
 }
 
 function unwrapDestination(raw: string): string {
-  const inner =
-    raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw;
-  return inner.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+  return unescapeHostImageDestination(
+    raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw,
+  );
 }
 
 /** Index just past the `]` closing the bracket opened at `open`, or -1. */

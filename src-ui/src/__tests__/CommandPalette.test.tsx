@@ -103,6 +103,15 @@ vi.mock('../components/command-palette-utils', async (importOriginal) => {
   };
 });
 
+/** Whether the viewer is known to be somebody else than the Station's owner. */
+let viewerIsMember = false;
+vi.mock('../hooks/useStationPolicyReadOnly', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useStationPolicyReadOnly')
+  >()),
+  useIsStationMember: () => viewerIsMember,
+}));
+
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useAgentsQuery: () => ({ data: agentsMock }),
@@ -318,6 +327,7 @@ afterEach(() => {
   openInRegionMock.mockReset();
   projectsMock = [];
   skillsMock = [];
+  viewerIsMember = false;
   pluginsMock = [];
   pluginCommandRunMock.mockReset();
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
@@ -2033,6 +2043,25 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     });
   });
 
+  test("a member isn't offered an app's command: running one is the owner's", async () => {
+    viewerIsMember = true;
+    pluginsMock = [
+      {
+        name: 'demo',
+        version: '1.0.0',
+        installationGeneration: 'gen-1',
+        commands: [NAVIGATE_COMMAND],
+        permissions: { granted: [] },
+      },
+    ];
+    await renderCommandPalette();
+    await open();
+    await typeQuery('Open Agents (demo)');
+    expect(
+      screen.queryByRole('option', { name: /^Open Agents \(demo\)/ }),
+    ).toBeNull();
+  });
+
   // The ids of the places Apps and Customize replaced are published; a
   // command naming one stays available and opens its successor.
   test.each([
@@ -2472,6 +2501,26 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(row.querySelector('kbd')?.textContent).toMatch(/^(⌘,|Ctrl\+,)$/);
     fireEvent.click(row);
     expect(navigateMock).toHaveBeenCalledWith('/settings');
+  });
+
+  test('Devices with access opens from the words people use to find a phone', async () => {
+    await renderCommandPalette();
+    await open();
+    for (const value of [
+      'devices',
+      'devices with access',
+      'phone',
+      'who has access',
+    ]) {
+      fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+      expect(
+        screen.getByRole('option', { name: /^Devices with access/ }),
+      ).toBeTruthy();
+    }
+    fireEvent.click(
+      screen.getByRole('option', { name: /^Devices with access/ }),
+    );
+    expect(navigateMock).toHaveBeenCalledWith('/station/devices');
   });
 
   // Change 3: the Station page by its name.

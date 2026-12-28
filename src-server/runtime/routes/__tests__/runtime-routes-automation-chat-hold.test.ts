@@ -525,6 +525,9 @@ describe('a chat an automation rule started, through the runtime routes (#5869)'
         sessionRunsHost: () => false,
         canUserReadSession: (_id: string, authority: unknown) =>
           mayRead(authority),
+        ownerWritesInSomebodyElses: () => false,
+        canUserMutateSession: (_id: string, authority: unknown) =>
+          mayRead(authority),
         canUserReadConversation: (_id: string, authority: unknown) =>
           mayRead(authority),
         currentConversationSessionId: (id: string) =>

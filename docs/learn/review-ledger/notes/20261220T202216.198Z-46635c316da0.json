@@ -1,0 +1,9 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Authority model v2 source review of project-principal-permission.ts: background Project permission now holds every person to membership, gives remote Stations nothing and keeps service view/execute. Searched this page for claims about device principals, operator rules for non-account callers, WhoIs precedence, pairing approval, Project settings writes and conversation ownership; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/services/projects/project-principal-permission.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Authority model v2 source review of project-principal-permission.ts: background Project permission now holds every person to membership, gives remote Stations nothing and keeps service view/execute. Searched this page for claims about device principals, operator rules for non-account callers, WhoIs precedence, pairing approval, Project settings writes and conversation ownership; contradicting claims were updated in this change and this page's cited claims are otherwise unaffected. Not a full re-read of unrelated sections.","inputs":["src-server/services/projects/project-principal-permission.ts"]}
+  ]
+}

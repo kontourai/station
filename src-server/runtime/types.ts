@@ -1055,6 +1055,11 @@ export interface RuntimeContext {
     action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
   ) => Promise<boolean>;
   /**
+   * Whether somebody besides this session's owner may read its answers: then
+   * Station adds none of the owner's private notes or profile to its turns.
+   */
+  readByOthers?: (sessionId: string) => boolean;
+  /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It
    * re-derives the person and their access from the request, so a caller with

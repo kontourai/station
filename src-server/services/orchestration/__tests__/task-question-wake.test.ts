@@ -25,6 +25,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { isForegroundIndeterminateShape } from '../../../routes/orchestration/orchestration.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -48,7 +49,8 @@ import {
   type ThreadInboxStore,
 } from '../thread-inbox.js';
 
-const OWNER = 'human:local:owner';
+/** The lead's recorded owner: the Station's owner, who leads the Task. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const LEAD = 'session-lead';
 const HELPER = 'session-helper';
 const TASK_ID = 'task-1';
@@ -335,11 +337,14 @@ async function emit(
   });
 }
 
-/** The lead Session is live and idle, owned by OWNER. */
+/**
+ * The lead Session is live and idle, owned by OWNER. Started as a Task
+ * dispatch starts it: the owner is named in the start's `metadata.userId`.
+ */
 async function startLead(world: World) {
   await world.service.dispatch({
     type: 'startSession',
-    input: { threadId: LEAD, provider: 'claude' },
+    input: { threadId: LEAD, provider: 'claude', metadata: { userId: OWNER } },
   });
   await emit(world, 'session.started', {
     sessionId: LEAD,
@@ -645,7 +650,11 @@ describe('Task question lead wake (#4003)', () => {
       if (predecessor === HELPER)
         await world.service.dispatch({
           type: 'startSession',
-          input: { threadId: HELPER, provider: 'claude' },
+          input: {
+            threadId: HELPER,
+            provider: 'claude',
+            metadata: { userId: OWNER },
+          },
         });
       const predecessorAccess =
         await world.runtime.sessionTaskContextAccess(predecessor);

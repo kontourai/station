@@ -165,6 +165,7 @@ import {
   matchVerifiedRemoteProjectPath,
   resolveExecutionTarget,
 } from '../services/execution-target/execution-target-resolver.js';
+import { sameOwner } from '../services/identity/operator-owner.js';
 import {
   CreateRequestConflictError,
   isCreateRequestHandle,
@@ -217,6 +218,7 @@ import {
 } from '../services/orchestration/request-presentation.js';
 import type { StartOwnerAttribution } from '../services/orchestration/session-owner-attribution.js';
 import { SessionStartIndeterminateError } from '../services/orchestration/session-turn-boundary-binding.js';
+import { SomebodyElsesPartError } from '../services/orchestration/somebody-elses-part.js';
 import { snapshotTurnSubmissionFields } from '../services/orchestration/turn-submission-digest.js';
 import {
   type PortableExecutionConsentIdentity,
@@ -4183,7 +4185,8 @@ async function loadDelegatedTask(
     metadata?.taskId !== resolvedTaskId ||
     metadata?.environmentId !== target.environmentId ||
     !boundTarget ||
-    (typeof boundUserId === 'string' && boundUserId !== readAuthority.userId)
+    (typeof boundUserId === 'string' &&
+      !sameOwner(boundUserId, readAuthority.userId))
   ) {
     throw new Error(
       'The requested task does not match a delegated-task binding in the selected environment',
@@ -4998,7 +5001,7 @@ async function verifyDelegatedTaskListItem(options: {
     !boundTargetId ||
     (options.target.kind !== 'peer' &&
       typeof boundUserId === 'string' &&
-      boundUserId !== options.readAuthority.userId)
+      !sameOwner(boundUserId, options.readAuthority.userId))
   ) {
     return undefined;
   }
@@ -8319,6 +8322,13 @@ export async function executeExecutionTargetMessage(
             ),
         }
       : {}),
+    ownerWritesInSomebodyElses: (
+      access: EnvironmentAccess,
+      conversationId: string,
+      userId: string,
+    ) =>
+      access.kind === 'current' &&
+      orchestrationService.ownerWritesInSomebodyElses(conversationId, userId),
     canContinueConversation: (
       access: EnvironmentAccess,
       conversationId: string,
@@ -8327,7 +8337,18 @@ export async function executeExecutionTargetMessage(
       access.kind === 'current' &&
       readAuthority.mode === 'personal' &&
       readAuthority.userId === userId &&
-      orchestrationService.canUserReadSession(conversationId, readAuthority),
+      orchestrationService.canUserReadSession(conversationId, readAuthority) &&
+      // Continuing changes the chat: reading it is not enough (RD-7). Asked
+      // without a device's standing: the only chats the operator reads and
+      // does not own are their own account's, never a person's, and the
+      // routes that have the request ask with its standing first.
+      orchestrationService.canUserMutateSession(
+        orchestrationService.currentConversationSessionId(conversationId) ??
+          conversationId,
+        userId,
+        undefined,
+        false,
+      ),
     readSessionBinding: async (
       _access: EnvironmentAccess,
       sessionId: string,
@@ -9276,6 +9297,14 @@ export async function continueExecutionTargetMessage(
       'Station could not continue the Agent conversation',
     );
   }
+  // Before the first part is read: the owner may not be able to read it.
+  if (
+    orchestrationService.ownerWritesInSomebodyElses(
+      input.conversationId,
+      readAuthority.userId,
+    )
+  )
+    throw new SomebodyElsesPartError();
   const rootDetail = await orchestrationService.readSession(
     input.conversationId,
     readAuthority,

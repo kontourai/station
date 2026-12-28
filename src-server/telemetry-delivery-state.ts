@@ -77,6 +77,8 @@ export function beginOtelTelemetryDelivery(
   const status = initialStatus();
   status.phase = 'initializing';
   status.endpointConfigured = true;
+  const host = URL.canParse(endpoint) ? new URL(endpoint).host : '';
+  if (host) status.host = host;
   status.identity = 'pending';
   current.probeAbort?.abort();
   current.credentialAbort.abort();

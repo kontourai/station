@@ -57,6 +57,8 @@ function pair(
   name: string,
   scope: string,
   tailnetLogin?: string,
+  /** What the approver ticks: all it asks for, or null for no choice at all. */
+  kept: string | null = scope,
 ) {
   const offer = pairing.createOffer({
     endpoint: 'https://station.example.test',
@@ -88,7 +90,11 @@ function pair(
           kind: 'verified-ingress',
         }
       : undefined,
-    { matchNumber: request.matchNumber, mayDeny: true },
+    {
+      matchNumber: request.matchNumber,
+      mayDeny: true,
+      ...(kept === null ? {} : { scope: kept }),
+    },
   );
   return pairing.exchange({
     offerId: offer.offerId,
@@ -99,6 +105,18 @@ function pair(
 
 const person = (login: string) =>
   humanPrincipal('tailscale-serve', login, login).id;
+
+test('a record that can’t be read is not “nobody is in a group”', async () => {
+  const { homeDir, security } = await station();
+  expect(security.knownGroupAssignments()).toEqual([]);
+  const path = join(homeDir, 'security', STATION_GROUPS_FILE);
+  writeFileSync(path, 'not json');
+  // What anybody may do falls back to Member; who is here stays unknown.
+  expect(security.groupAssignments()).toEqual([]);
+  expect(() => security.knownGroupAssignments()).toThrow();
+  rmSync(path);
+  expect(security.knownGroupAssignments()).toEqual([]);
+});
 
 describe('Station groups cap a device tied to a person', () => {
   test('expected group is checked after a concurrent host assignment during mutation acquisition', async () => {
@@ -183,6 +201,33 @@ describe('Station groups cap a device tied to a person', () => {
     await security.assignGroup(person('casey@example.test'), 'member');
     expect(security.resolveGrantedScope(casey.credential)).toBe(STANDARD);
     expect(security.deviceHoldsFullAccess(casey.device.id)).toBe(false);
+  });
+
+  test('extras nobody ticked are never stored, so no group brings them back', async () => {
+    const time = clock(Date.UTC(2026, 10, 3));
+    const { homeDir, security } = await station(time.now);
+    const casey = pair(
+      security.devicePairing,
+      'Casey phone',
+      `${STANDARD} coding:exec approval:full-access`,
+      'casey@example.test',
+      // The approver changed nothing: the device asked for these by itself.
+      null,
+    );
+    expect(casey.device.scope).toBe(STANDARD);
+    await security.assignGroup(person('casey@example.test'), 'admin');
+    expect(security.resolveGrantedScope(casey.credential)).toBe(STANDARD);
+    expect(security.deviceHoldsFullAccess(casey.device.id)).toBe(false);
+
+    // Nor do they make their person Admin when groups start.
+    forgetGroups(homeDir);
+    time.advance(24 * 60 * 60 * 1000);
+    const restarted = new EnvironmentSecurityService({
+      homeDir,
+      now: time.now,
+    });
+    await restarted.initialize();
+    expect(restarted.groupOf(person('casey@example.test'))).toBe('member');
   });
 
   test("a device tied to no person is the operator's own and is never capped", async () => {

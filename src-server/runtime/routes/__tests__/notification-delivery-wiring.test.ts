@@ -29,10 +29,22 @@ const device = (overrides: Partial<PairedDevice>): PairedDevice =>
   }) as PairedDevice;
 
 const DEVICES = [
+  // RD-2: the operator's own devices, approved without naming a person.
   device({ id: 'phone' }),
   device({ id: 'tablet' }),
   // A delegated Station that push-subscribed.
   device({ id: 'delegate', kind: 'delegation' }),
+  // A housemate's phone, bound to them: never the operator's audience.
+  device({
+    id: 'housemate',
+    principalBinding: {
+      provider: 'tailscale-serve',
+      subject: 'housemate@example.test',
+      approvedAt: 1,
+      approvalId: 'housemate-approval',
+      approvedBy: LOCAL_OPERATOR_PRINCIPAL_ID,
+    },
+  }),
 ];
 
 const NOW = new Date('2026-09-24T12:00:00Z');
@@ -140,10 +152,74 @@ describe('wireNotificationDelivery (production composition)', () => {
     expect(pushedTo()).toEqual(['phone', 'tablet']);
   });
 
+  test.each([
+    ['answered “It’s mine”', true],
+    ['not answered as the operator’s', false],
+  ] as const)(
+    'a pairing request reaches a phone tied to a login %s only when that login is the operator’s; never a housemate',
+    async (_label, ownersLogin) => {
+      const OWNER_LOGIN = 'owner@example.test';
+      const devices = [
+        ...DEVICES,
+        device({
+          id: 'owner-login-phone',
+          principalBinding: {
+            provider: 'tailscale-serve',
+            subject: OWNER_LOGIN,
+            approvedAt: 1,
+            approvalId: 'owner-login-approval',
+            approvedBy: LOCAL_OPERATOR_PRINCIPAL_ID,
+          },
+        }),
+      ];
+      const asked: string[] = [];
+      const { eventBus, pushedTo } = wire({
+        devicePairing: {
+          listDevices: () => devices,
+          deviceLocality: () => undefined,
+          listPushSubscriptions: () =>
+            devices.map(({ id }) => ({
+              deviceId: id,
+              subscription: {
+                endpoint: `https://push.example.test/${id}`,
+                keys: { p256dh: `p-${id}`, auth: `a-${id}` },
+              },
+            })),
+          clearPushSubscription: vi.fn(),
+          isOperatorOwnedPrincipalId: (principalId: string) => {
+            asked.push(principalId);
+            return (
+              ownersLogin &&
+              principalId === `human:tailscale-serve:${OWNER_LOGIN}`
+            );
+          },
+        },
+      });
+      eventBus.emit(
+        SERVER_EVENTS.NOTIFICATION_DELIVERED,
+        approval({
+          id: 'n-pairing',
+          source: 'device-pairing',
+          category: 'pairing-request',
+          title: 'A device asks to pair',
+        }) as never,
+      );
+      await flush();
+      expect(asked).toContain(`human:tailscale-serve:${OWNER_LOGIN}`);
+      expect(pushedTo()).toEqual(
+        ownersLogin
+          ? ['phone', 'tablet', 'owner-login-phone']
+          : ['phone', 'tablet'],
+      );
+    },
+  );
+
   test("an agent notification asks the session read model with each device's own authority", async () => {
-    const tablet = DEVICES[1]!;
+    // The operator's phone and tablet share the operator's authority, so the
+    // distinct reader is the housemate's own phone.
+    const housemate = DEVICES[3]!;
     const tabletAuthority = sessionReadAuthorityFromRequest(
-      pairedDevicePrincipal(tablet, undefined).id,
+      pairedDevicePrincipal(housemate, undefined).id,
       undefined,
       undefined,
     );
@@ -156,7 +232,7 @@ describe('wireNotificationDelivery (production composition)', () => {
     });
     eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, agentNotice() as never);
     await flush();
-    expect(pushedTo()).toEqual(['tablet']);
+    expect(pushedTo()).toEqual(['housemate']);
     // The operator's own authority is asked too (for its local surfaces).
     const operatorAuthority = sessionReadAuthorityFromRequest(
       LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -264,11 +340,14 @@ describe('wireNotificationDelivery (production composition)', () => {
       ['a legacy approval', secretApproval],
       ['an enveloped owner notification with a session target', enveloped],
     ])(
-      '%s: a device that can read it still gets it',
+      '%s: the operator’s devices get it when the operator can read it',
       async (_label, record) => {
+        // RD-2 (inverted from a per-device reader): the operator's phone and
+        // tablet read as the operator; the housemate's phone never gets an
+        // owner notice.
         const tabletAuthority = JSON.stringify(
           sessionReadAuthorityFromRequest(
-            pairedDevicePrincipal(DEVICES[1]!, undefined).id,
+            LOCAL_OPERATOR_PRINCIPAL_ID,
             undefined,
             undefined,
           ),
@@ -283,7 +362,7 @@ describe('wireNotificationDelivery (production composition)', () => {
         wiring.desktopHostChannel!.read('device:tablet', 0);
         eventBus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, record() as never);
         await flush();
-        expect(pushedTo()).toEqual(['tablet']);
+        expect(pushedTo()).toEqual(['phone', 'tablet']);
         expect(
           wiring.desktopHostChannel!.read('device:tablet', 0).entries,
         ).toHaveLength(1);

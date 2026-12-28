@@ -450,6 +450,27 @@ export function disableJob(
   return mutateJobAction(apiBase, target, 'disable', opts, jobId);
 }
 
+/**
+ * `POST /scheduler/jobs/:target/take-over` — make a job that won't run
+ * (`SchedulerJob.wontRun`) the Station owner's. Only the owner in person may,
+ * and only for the very job they saw, which `jobId` names.
+ */
+export async function takeOverJob(
+  apiBase: string,
+  target: string,
+  jobId: string,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  return unwrapSchedulerResponse<void>(
+    await mutateJson(
+      `${apiBase}/scheduler/jobs/${encodeURIComponent(target)}/take-over`,
+      'POST',
+      opts,
+      { jobId },
+    ),
+  );
+}
+
 /** Explicitly clears a terminal monitor state; generic save/enable never does. */
 export async function restartJobMonitor(
   apiBase: string,
