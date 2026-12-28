@@ -32,6 +32,16 @@ function validSource(value: unknown): value is TaskRoomContextSource {
     source.text.length <= 16000
   );
 }
+/**
+ * A Task has one text. The description is where it begins; once the Plan has
+ * text, the Plan alone says what to do, and an agent never reads both.
+ */
+export function taskDescriptionBeforePlan(
+  description: string,
+  plan: string,
+): string {
+  return plan.trim() ? '' : description;
+}
 export function createTaskRoomContext(
   scope: Scope,
   source: TaskRoomContextSource,
@@ -88,7 +98,14 @@ export function formatTaskRoomPrompt(
   prompt: string,
   context: TaskRoomContextSnapshot,
 ): string {
-  return `${prompt}\n\n---\n# Task brief: ${context.title}\n\n${context.description}\n\n${context.text}`;
+  return [
+    `${prompt}\n\n---\n# Task brief: ${context.title}`,
+    // An earlier snapshot can still hold both texts.
+    taskDescriptionBeforePlan(context.description, context.text),
+    context.text,
+  ]
+    .filter((part) => part.trim())
+    .join('\n\n');
 }
 
 export type PublishedTaskRoomContext = Pick<

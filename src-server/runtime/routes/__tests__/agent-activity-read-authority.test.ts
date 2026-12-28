@@ -255,6 +255,8 @@ async function fixture() {
     );
     registrations.set(registration.registrationId, registration);
   }
+  /** `<principal> <session>` pairs. */
+  const snoozed = new Set<string>();
   const reader = createAgentActivitySessionReader({
     listDevices: () => pairing.listDevices(),
     deviceLocality: (deviceId) => pairing.deviceLocality(deviceId),
@@ -270,6 +272,7 @@ async function fixture() {
         ),
       ),
     projectNames: () => new Map(),
+    isSnoozed: ({ userId }, sessionId) => snoozed.has(`${userId} ${sessionId}`),
   });
   /** Cards delivered, by device id. */
   const cards = new Map<string, Array<Record<string, string>>>();
@@ -314,6 +317,7 @@ async function fixture() {
     ownList,
     whoami,
     reader,
+    snoozed,
     flush,
     cards,
     advance: (ms: number) => {
@@ -331,9 +335,9 @@ const cardTitles = (card: Record<string, string> | undefined) =>
 test('each phone reads as the principal its own requests resolve to', async () => {
   const f = await fixture();
   // Literal expectations, then parity with the runtime's resolver.
-  expect(await f.whoami(f.phone.credential)).toBe(
-    `human:device:${f.phone.device.id}`,
-  );
+  // RD-2 (inverted): a phone the operator paired without naming a person is
+  // the operator's.
+  expect(await f.whoami(f.phone.credential)).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
   expect(await f.whoami(f.alicePhone.credential)).toBe(
     'human:tailscale-serve:alice@example.com',
   );
@@ -348,18 +352,36 @@ test('each phone reads as the principal its own requests resolve to', async () =
 test("each phone's card lists exactly the sessions that phone's own session list returns", async () => {
   const f = await fixture();
   await f.flush();
-  for (const paired of [f.phone, f.alicePhone]) {
+  // Alice's phone is tied to Alice, another person, so it lists only her
+  // own conversations, never the operator's. The operator's own phone reads the
+  // operator's personal account, including the history of every device and
+  // requester the operator approved.
+  for (const [paired, expected] of [
+    [
+      f.phone,
+      ['Operator CLI task', 'Task Alice started', 'Task started on the phone'],
+    ],
+    [f.alicePhone, ['Task Alice started']],
+  ] as const) {
     const listed = await f.ownList(paired.credential);
-    expect(listed).toEqual([
-      'Operator CLI task',
-      'Task Alice started',
-      'Task started on the phone',
-    ]);
+    expect(listed).toEqual(expected);
     const delivered = f.cards.get(paired.device.id) ?? [];
     expect(delivered).toHaveLength(1);
     expect(cardTitles(delivered[0])).toEqual(listed);
     expect(JSON.stringify(delivered[0])).not.toContain('Someone else');
   }
+});
+
+test('a chat one person snoozed is off their card only', async () => {
+  const f = await fixture();
+  f.snoozed.add(`${LOCAL_OPERATOR_PRINCIPAL_ID} alice`);
+  await f.flush();
+  const titles = (device: string) => cardTitles(f.cards.get(device)?.at(-1));
+  expect(titles(f.phone.device.id)).toEqual([
+    'Operator CLI task',
+    'Task started on the phone',
+  ]);
+  expect(titles(f.alicePhone.device.id)).toEqual(['Task Alice started']);
 });
 
 test('a phone narrowed below orchestration:read gets one final empty card, then nothing', async () => {

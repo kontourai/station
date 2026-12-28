@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { loadBuiltinChat } from '../app-shell/builtinViewLoaders';
 import { ActionOverflowMenu } from '../components/ActionOverflowMenu';
 import { ContextMenu, contextMenuAnchor } from '../components/ContextMenu';
 import {
@@ -17,7 +16,6 @@ import {
   RestoreGlyph,
 } from '../components/icons/Glyph';
 import { RegionSurfaceGlyph } from '../components/icons/RegionSurfaceGlyph';
-import { LazyBoundary } from '../components/LazyBoundary';
 import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
 import { useProject } from '../contexts/ProjectsContext';
@@ -44,10 +42,6 @@ import './PanelHeader.css';
 void import('../regions/focus-page').catch(() => undefined);
 
 const NEEDS_YOU = 'Needs you';
-
-/** Through the chat, whose code it counts with. */
-const loadCoveredChatWork = () =>
-  loadBuiltinChat().then((module) => module.loadCoveredChatWork());
 
 const isTerminal = (tab: RegionChromeTab) =>
   tab.surfaceId === 'coding:terminal';
@@ -184,7 +178,6 @@ export function PanelHeader({
     latestRows.current = panelRows;
   });
   const signature = panelRows.map(({ key, label }) => `${key} ${label}`).join();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the signature stands for the rows; the presses read the newest ones.
   useLayoutEffect(() => {
     if (!signature) return;
     reportPanelRows(
@@ -308,14 +301,6 @@ export function PanelHeader({
       onPointerDown={onDragPointerDown}
       onClickCapture={chrome.onHeaderDragClickCapture}
     >
-      {chrome.isClosedWithoutBar && holdsChat && !chatShown && (
-        <LazyBoundary
-          load={loadCoveredChatWork}
-          componentProps={{ region: placement }}
-          pending={null}
-          unavailable={() => null}
-        />
-      )}
       <span className="panel-header__start" ref={startSlotRef} />
       {tabs.length === 0 && (
         <span className="panel-header__name">{panelName}</span>
@@ -330,7 +315,7 @@ export function PanelHeader({
         {tabs.map((tab, index) => {
           const selected = tab.surfaceId === selectedSurfaceId;
           const isChat = tab.surfaceId === 'chat';
-          const mark = isChat && chat?.needsYou;
+          const mark = isChat && chat?.needsYou && (open || !chatShown);
           const own = selected && isChat ? chat?.title : null;
           const name = nameOf(tab);
           return (

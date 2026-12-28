@@ -24,11 +24,11 @@ describe('Flow major composition', () => {
       ['contracts', contractsManifest.dependencies],
       ['sdk', sdkManifest.dependencies],
     ] as const) {
-      expect(deps['@kontourai/flow-agents'], name).toBe('11.5.0');
-      expect(deps['@kontourai/flow'], name).toBe('6.0.0');
+      expect(deps['@kontourai/flow-agents'], name).toBe('11.5.1');
+      expect(deps['@kontourai/flow'], name).toBe('6.0.1');
     }
     expect(viewerManifest.dependencies['@kontourai/flow-agents']).toBe(
-      '11.5.0',
+      '11.5.1',
     );
   });
 
@@ -56,7 +56,7 @@ describe('Flow major composition', () => {
       '@kontourai/flow-agents/package.json',
     );
     expect(manifest(agentsManifest).dependencies['@kontourai/flow']).toBe(
-      '6.0.0',
+      '6.0.1',
     );
     const agentsRequire = createRequire(agentsManifest);
     for (const surface of [

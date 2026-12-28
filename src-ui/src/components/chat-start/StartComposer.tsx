@@ -1,4 +1,5 @@
 import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { ProjectChatApprovalDefault } from '@kontourai/station-contracts/project-chat-defaults';
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { STTState } from '@kontourai/station-sdk';
@@ -32,22 +33,36 @@ import {
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { isEngineProvenanceAgent } from '../agent-provenance';
 import { Button } from '../Button';
 import { ComposerChoice } from '../ComposerChoice';
 import { ComposerRunControl } from '../ComposerRunControl';
 import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
-import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
+import { resolveBrandKey } from '../icons/BrandIcon';
+import {
+  ArrowDownGlyph,
+  CloseGlyph,
+  LockGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  Skeleton,
+  SkeletonBlock,
+} from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
 
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
+const loadRemoteStartModel = () => import('./RemoteStartModel');
 /** Between leaving the field and the press on Start that caused it. */
 const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
@@ -191,6 +206,8 @@ function StartAttachButton({
  */
 export type StartAgentChip =
   | { status: 'loading' }
+  /** What a start needs could not be read; it is asked for again by itself. */
+  | { status: 'failed'; words: string }
   | {
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
@@ -214,6 +231,7 @@ export type StartAgentChip =
       /** Catalog entry for the selected execution engine, including overrides. */
       executionAgent?: AgentData;
       environmentId?: string;
+      onChooseModel?: (agent: AgentData, model: SelectableModel) => void;
       /** The Agent shown needs setup before Start can use it. */
       needsSetup: boolean;
       /** Why this Model, when a `last-used` Project chose or could not use one. */
@@ -301,7 +319,9 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
   const border = px(style.borderTopWidth) + px(style.borderBottomWidth);
   // border-box: the height includes padding and border; scrollHeight has
   // the padding but not the border.
-  const max = lineHeight * COMPACT_MAX_LINES + padding + border;
+  // As far as the box's own styles let it grow, the way a browser would.
+  const max =
+    px(style.maxHeight) || lineHeight * COMPACT_MAX_LINES + padding + border;
   const wanted = content + border;
   element.style.height = `${Math.min(wanted, max)}px`;
   element.style.overflowY = wanted > max ? 'auto' : 'hidden';
@@ -318,6 +338,20 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  * The chips sit in their own group, apart from Start (the button cap): a
  * chip is a choice, Start is the one action.
  */
+/**
+ * Whether an Agent has initials of its own for a mark. An older Station does
+ * not say who made one; one that only carries its engine's name is the
+ * engine's own.
+ */
+function madeByPerson(agent: AgentData): boolean {
+  return (
+    agent.slug !== 'station' &&
+    !isEngineProvenanceAgent(agent) &&
+    agent.name !== (agent.engineId && engineDisplayLabel(agent.engineId)) &&
+    !resolveBrandKey(agent.name.toLowerCase())
+  );
+}
+
 export function StartComposer({
   prompt,
   placeholder = 'Tell Station what you want done…',
@@ -347,7 +381,7 @@ export function StartComposer({
   skill,
   contextItems,
   onToggleContextItem,
-  canStart,
+  canStart: startAllowed,
   pending,
   promptReadOnly,
   onStart,
@@ -357,8 +391,12 @@ export function StartComposer({
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
+  rest,
+  keepOpen = false,
+  menuOpen = false,
   notice = null,
   note,
+  suggestion,
   files,
   voice,
   children,
@@ -443,10 +481,22 @@ export function StartComposer({
    * work" cards stand where they would).
    */
   hideHeading?: boolean;
+  /**
+   * `line`: the box rests as one line (the field, the Project, the Agent and
+   * Start) and opens over what follows it, like a menu, so nothing on the page
+   * moves. Its caller keeps the line's place (`.start-line`).
+   */
+  rest?: 'line';
+  /** Stays open whatever has the focus: it says something. */
+  keepOpen?: boolean;
+  /** One of its pickers is up, so it stays as it is. */
+  menuOpen?: boolean;
   /** What just happened to Start, on the box's own bottom edge. */
   notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
+  /** A first job, over the empty field, which has a line of room for it. */
+  suggestion?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
   voice?: StartComposerVoice | StartComposerDictation | 'pending';
@@ -556,20 +606,41 @@ export function StartComposer({
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
   const agentName = readyAgent?.agent?.name;
-  const agentModel =
-    readyAgent?.modelLabel === MODEL_NOT_REPORTED
+  const [choiceNeeded, setChoiceNeeded] = useState(false);
+  const remote =
+    readyAgent?.agent &&
+    readyAgent.environmentId &&
+    readyAgent.environmentId !== 'current' &&
+    !readyAgent.executionAgentId &&
+    readyAgent.onChooseModel
+      ? {
+          agent: readyAgent.agent,
+          environmentId: readyAgent.environmentId,
+          onChoose: readyAgent.onChooseModel,
+          onChoiceNeeded: setChoiceNeeded,
+          onOpenAgents,
+        }
+      : undefined;
+  const needsModel = Boolean(remote) && choiceNeeded;
+  const canStart = startAllowed && !remote;
+  const effort = remote ? undefined : readyAgent?.effortLabel;
+  const agentModel = remote
+    ? choiceNeeded
+      ? 'Choose a model'
+      : undefined
+    : readyAgent?.modelLabel === MODEL_NOT_REPORTED
       ? undefined
       : readyAgent?.modelLabel;
   const agentIdentity = useAgentModelLabel({
     agent: agentName,
     model: agentModel,
-    effort: readyAgent?.effortLabel,
+    effort,
     fallback: 'Choose agent',
   });
   const agentText = onOpenModel
     ? (agentName ?? 'Choose agent')
     : agentIdentity.label;
-  const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
+  const agentNote = onOpenModel || remote ? undefined : readyAgent?.modelNote;
   // Only a `route/model` label can be shortened, so only it reads the list.
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
@@ -581,6 +652,15 @@ export function StartComposer({
     ) : null;
   const hasLocation = !hideLocation || Boolean(workspace);
   const draft = layout === 'draft';
+  const line = rest === 'line';
+  const focused = useRestingLine(rootRef, line, menuOpen);
+  const open =
+    line &&
+    (focused ||
+      keepOpen ||
+      prompt !== '' ||
+      Boolean(files?.list.length || fileError || voiceError) ||
+      drop.isDraggingFiles);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
@@ -627,22 +707,24 @@ export function StartComposer({
       )}
     </>
   );
-  const modelControl = onOpenModel && readyAgent && (
-    <ComposerChoice
-      className="start-composer__chip start-composer__chip--model"
-      aria-haspopup="dialog"
-      aria-label={
-        agentIdentity.accessibleName +
-        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
-      }
-      title={readyAgent.modelNote}
-      disabled={!readyAgent.agent}
-      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption={null}
-      valueClassName="chat-input__model-name"
-      value={agentIdentity.modelAndEffort || 'Not reported'}
-    />
-  );
+  const modelControl = onOpenModel &&
+    readyAgent &&
+    (!remote || choiceNeeded) && (
+      <ComposerChoice
+        className="start-composer__chip start-composer__chip--model"
+        aria-haspopup="dialog"
+        aria-label={
+          agentIdentity.accessibleName +
+          (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
+        }
+        title={remote ? undefined : readyAgent.modelNote}
+        disabled={!readyAgent.agent}
+        onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
+        caption={null}
+        valueClassName="chat-input__model-name"
+        value={agentIdentity.modelAndEffort || 'Not reported'}
+      />
+    );
   return (
     <form
       ref={rootRef}
@@ -655,9 +737,15 @@ export function StartComposer({
         if (event.defaultPrevented) event.stopPropagation();
       }}
       className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
+      data-rest={rest}
+      data-open={open || undefined}
+      data-new={suggestion ? '' : undefined}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
+        // A window opened from this box has forms of its own (the code of a
+        // sign-in), and React hands their submit on to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!canStart || pending) return;
         setStarts((count) => count + 1);
@@ -671,7 +759,7 @@ export function StartComposer({
         onStart(startButton.current);
       }}
     >
-      {!hideHeading && (
+      {!hideHeading && !line && (
         <div className="start-composer__destination">
           <Heading>
             {heading ?? 'What would you like to do'}
@@ -784,6 +872,7 @@ export function StartComposer({
             files.onAdd(pasted);
           }}
         />
+        {suggestion}
         {files && files.list.length > 0 && (
           <ul
             className="start-composer__files"
@@ -837,6 +926,20 @@ export function StartComposer({
             {startUnavailableReason}
           </span>
         )}
+        {remote && (
+          <LazyBoundary
+            load={loadRemoteStartModel}
+            shareAcrossMounts
+            pending={
+              <SkeletonBlock
+                className="start-composer__start-reason"
+                count={1}
+                label="Checking models"
+              />
+            }
+            componentProps={remote}
+          />
+        )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
@@ -882,10 +985,17 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
             </span>
+            {line && projectControl}
             <StartRunGroup stacked={firstRun}>
-              {!startBlockedReason && (
+              {startBlockedReason ? null : agent.status === 'failed' ? (
+                <p role="status" className="start-composer__trying">
+                  <WarningGlyph />
+                  <span>{agent.words} · Trying again</span>
+                </p>
+              ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"
+                  data-needs-model={needsModel || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}
@@ -904,9 +1014,15 @@ export function StartComposer({
                     }
                     label={agentIdentity.label}
                     agentLabel={agentName}
+                    // A model still to be chosen comes first: on a phone
+                    // there is no room for the Agent's name as well.
+                    agentFirst={!needsModel}
+                    initials={Boolean(
+                      readyAgent?.agent && madeByPerson(readyAgent.agent),
+                    )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
-                    effort={readyAgent?.effortLabel}
+                    effort={effort}
                     icon={
                       readyAgent?.agent ? (
                         <AgentIcon agent={readyAgent.agent} size="small" />
@@ -1102,7 +1218,11 @@ export function StartComposer({
           )}
         </AttachedNotice>
       </div>
-      {note && <p className="start-composer__note">{note}</p>}
+      {note && (
+        <p className="start-composer__note">
+          <span className="start-composer__note-text">{note}</span>
+        </p>
+      )}
       {children}
     </form>
   );

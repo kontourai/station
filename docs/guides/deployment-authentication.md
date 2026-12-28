@@ -31,6 +31,13 @@ clips its projected expiry. Revoking either grant or provider session invalidate
 witness; missing provider currentness or trusted native facts fail closed. Capturing or
 checking a witness does not consume another request proof.
 
+An open live stream asks the witness before each frame, so signing somebody out ends
+their streams at the next record. With a provider that has no witness, a stream of one
+of its sessions ends itself within five minutes and the app reconnects from where it
+was, asking the provider afresh: after signing somebody out there, it can take up to
+five minutes. The planned end is announced with a last `station:reconnect` frame
+(`{ "afterMs": n }`), which the SDK's `fetchSSE` treats as no failure.
+
 Task relationship routes compose current transport authority with a live local-account
 session or supported account-bound Device standing witness. Account members may read
 only individually shared Task incarnations in a currently readable Project; a shared
@@ -569,6 +576,7 @@ person its Station last confirmed on each write, in `X-Station-Written-For`.
   who is there, and the words stay with their writer. The exception is a Task's
   document: what was typed there in the last seconds is lost if the page starts
   over for somebody else.
+- The owner's own login or device that became the owner's is the same person.
 - Signing in and out, public requests and the operator's passkey session are not
   held to it. Without the header, as from the `station` command, the app and
   connected Stations, nothing changes.
@@ -668,23 +676,26 @@ and unsharing stay operator-only. Protected reads set
 portable Project incarnation. Membership is rechecked before delivery and each
 streamed chunk. The audited administration endpoints below and the scoped
 [Project agent and tool-library routes](../reference/api.md#project-tool-library)
-are additional Project mutations admitted here. Admins and Owners may author
-constrained agents and request permitted tool sources; only Owners change
-Project tool policy. The same routes let a member read the
+let authorized members request permitted tool sources. On a personal Station,
+only the Station owner can create or change Agents, change Project tool policy
+or discover tool sources. The same routes let a member read the
 [maintainers](agent-configuration.md#name-a-maintainer) and saved teams of Agents
 they can see, and accept or decline an Agent offered to them. A maintainer can
 also suspend, resume and hand over that Agent without being an Admin. Only
 Admins and Owners change saved teams. Exact Project Room leaves separately admit discussion,
 presence, typing (`discuss`), the member directory and the one live stream for
-a Project's channels (`view`, #4798), note edits, channel create/rename/topic/archive (`edit`) and explicit
-Agent requests under their current membership actions and transport permission;
-each channel serves the same per-room leaves under `/channels/:channelId`. A Room Agent request also requires Project
-`view`, host execution permission and a verified Project execution root; its Task
+a Project's channels (`view`, #4798), note edits and channel creation, renaming,
+topic changes and archiving (`edit`). Each channel serves the same per-room
+leaves under `/channels/:channelId`. Only the Station owner can make a Room
+Agent request. A member's role or a device's `coding:exec` never allows it.
+The request also requires
+Project `view`, host execution permission and a verified Project execution root; its Task
 context contains only already-shared summaries, even for an operator. Direct
 Agent/orchestration HTTP member turns remain refused. Unrelated personal configuration,
 plugin, terminal, coding, secret and orchestration surfaces remain denied even
-if the Device scope is broader. Existing unbound local/operator Devices retain
-their prior behavior. Existing Tailnet person bindings remain a separate
+if the Device scope is broader. Existing unbound Devices are the operator's
+(on a Station with another person, once the operator confirms them in
+Devices); without owner standing they never act as the operator in person. Existing Tailnet person bindings remain a separate
 personal-device mechanism; they do not become Project membership through this
 account contract.
 
@@ -772,6 +783,13 @@ or an operator passkey session that confirms that enable with a fresh passkey on
 origin. A Project role never grants it. `GET .../access/enablement` reports
 which of these applies to the caller.
 Stale revisions and replaced Project scopes refuse rather than overwrite.
+
+When you remove a member, **People and access** offers to cancel open links
+that name no recipient and open invitations that member sent. The box starts
+checked. To cancel them in the same API request, send `cancelInvitations: true`
+with `status: "revoked"`. Leaving links open does not let the removed person
+rejoin with an old link. Invitations they sent work again only if they regain
+the access needed to invite.
 
 Administration views and invitation tokens recheck current account, Device,
 Project incarnation, and management permission before delivery and each queued
@@ -935,6 +953,20 @@ revocation remain in **Settings → Advanced → System**. A guest Project admin
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
+
+When somebody joins, the Project owner and the person who sent the invitation
+see it in their Inbox.
+
+To stop sharing a Project, revoke each person's access and cancel every open
+invitation. The Project still shows as shared, and the messages in its channels
+stay for you to read. Tasks that are still shared would be visible to anybody
+you invite later.
+
+**Revoke access** names the invitation links that are still open and, unless
+you choose otherwise, cancels them too. An invitation made before the removal
+no longer lets that person in. To bring them back, choose **Restore access** or
+send a new invitation. A link without an address works for whoever has it, so
+cancel every one you no longer need.
 
 ## Browser invitation entry
 

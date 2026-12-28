@@ -40,6 +40,9 @@ vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
   onboardingRecommendations: { add: vi.fn() },
   systemOps: { add: vi.fn() },
 }));
+vi.mock('../../../providers/llm/aws-traces.js', () => ({
+  hasLocalAwsCredentials: vi.fn().mockResolvedValue(false),
+}));
 vi.mock('../../../providers/llm/bedrock.js', () => ({
   checkBedrockCredentials: vi.fn().mockResolvedValue(false),
 }));

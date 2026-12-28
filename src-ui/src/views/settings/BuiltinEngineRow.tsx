@@ -46,6 +46,8 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { engineSignInLine } from '../../components/engine-sign-in/engine-sign-in-line';
+import { InlineLink } from '../../components/InlineLink';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import {
@@ -77,6 +79,9 @@ export function BuiltinEngineRow({
     connections: connections ?? [],
   });
 
+  // The reason Station knows, instead of a way to go and look for it.
+  const signIn = engineSignInLine(connections, display.repair?.connectionId);
+
   return (
     <>
       <PageRow
@@ -89,8 +94,21 @@ export function BuiltinEngineRow({
         }
       >
         <span className="settings__field-hint">{display.name}</span>
-        {display.note && (
-          <span className="settings__field-hint">{display.note}</span>
+        {signIn && <span className="settings__field-hint">{signIn}</span>}
+        {display.note && !signIn && (
+          <span className="settings__field-hint">
+            {display.note}
+            {display.repair && (
+              <>
+                {' '}
+                <InlineLink
+                  to={`/customize/engines/${encodeURIComponent(display.repair.connectionId)}`}
+                >
+                  See what {display.repair.name} needs
+                </InlineLink>
+              </>
+            )}
+          </span>
         )}
       </PageRow>
       {pickerOpen && (

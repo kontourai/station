@@ -5,6 +5,7 @@ import { homedir, platform, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
 import type { CliAuthState, CliCommandResult } from './cli-auth.js';
+import { shareKeychainRead } from './shared-cli-probe.js';
 
 type ClaudeCredentials = {
   claudeAiOauth?: {
@@ -31,6 +32,16 @@ export function hasOAuthCredential(value: unknown): boolean {
 
 /** Reads the selected engine login and returns only its sign-in state. */
 export function readKeychainSignIn(
+  service: string,
+  account: string,
+  hasCredential: (value: unknown) => boolean,
+): Promise<CliAuthState | undefined> {
+  return shareKeychainRead(JSON.stringify([service, account]), () =>
+    readKeychainOnce(service, account, hasCredential),
+  );
+}
+
+function readKeychainOnce(
   service: string,
   account: string,
   hasCredential: (value: unknown) => boolean,

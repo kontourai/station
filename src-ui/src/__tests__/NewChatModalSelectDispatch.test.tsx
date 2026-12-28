@@ -171,6 +171,13 @@ vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
   },
 }));
 
+// The line itself is covered in `EngineSignInLine.test.tsx`.
+vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
+  EngineSignInLine: ({ engineName }: { engineName: string }) => (
+    <span>{engineName} needs you to sign in.</span>
+  ),
+}));
+
 // Undefined except where a test needs the task launcher's authority scope.
 const hostScope = vi.hoisted(() => ({
   current: undefined as
@@ -421,6 +428,71 @@ function clickAgent(slug: string) {
   fireEvent.click(row);
   return row;
 }
+
+const SETUP = 'Set up an engine';
+const SETUP_LOADS = 'Loading setup options';
+
+test('the box says first of all that the Agent’s engine needs a sign-in', async () => {
+  const codex = {
+    id: 'codex',
+    name: 'Codex',
+    enabled: true,
+    config: { signInNeeded: true },
+    prerequisites: [],
+  };
+  // As Station answers while its engine is signed out: it can't start.
+  const signedOut = {
+    ...AUTHORED_CODEX,
+    available: false,
+    unavailableReason: 'Codex is not signed in.',
+  };
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
+  selectionModelState.agentConnections = [codex];
+  const box = () => (
+    <NewChatModal
+      startSurface
+      projectIconBySlug={new Map()}
+      agents={selectionModelState.agents}
+      projects={[]}
+      draftContext={{
+        title: 'Prepared request',
+        description: 'From the plugin primer',
+        framing: 'verbatim',
+        items: [
+          {
+            id: 'composer-draft',
+            label: 'Request',
+            detail: 'Build a plugin',
+            messageLine: 'Build a plugin that lists my tasks.',
+          },
+        ],
+      }}
+      onSelect={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+  const needs = 'Codex needs you to sign in.';
+  const context = /With no message, Start puts this context/;
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  expect(screen.queryByText(context)).toBeNull();
+  // One way to fix it, not two.
+  expect(screen.queryByRole('region', { name: SETUP })).toBeNull();
+  expect(screen.queryByRole('status', { name: SETUP_LOADS })).toBeNull();
+  cleanup();
+  // It can't start for another reason: the card says which.
+  selectionModelState.agentConnections = [{ ...codex, config: {} }];
+  render(box());
+  expect(await screen.findByRole('region', { name: SETUP })).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+  cleanup();
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  render(box());
+  expect(await screen.findByText(context)).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+});
 
 describe('NewChatModal select dispatch invariant (#3013)', () => {
   test('global context dispatches', () => {
@@ -1619,6 +1691,8 @@ describe('the start composer in the dock', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        scope: undefined,
+        otherStations: () => [],
         resolve: async () => ({
           connection: startConnection,
           release: () => {},

@@ -1,9 +1,9 @@
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { afterEach, expect, test } from 'vitest';
 import { cyclonedxComponents } from '../release-sbom-fragments.mjs';
+import { execFileSync, spawnSync } from './helpers/test-process.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const native = resolve(root, 'src-desktop');
@@ -19,11 +19,24 @@ const release = readFileSync(
 // lean Linux runners) plus cargo with the cyclonedx producer installed.
 // Absent toolchain = skip with the reason named, not a red that reads as a
 // product failure (green-because-of-the-dev-machine, inverted).
-const hasProducerToolchain =
-  spawnSync('bash', ['-c', 'command -v cargo'], { stdio: 'ignore' }).status ===
-    0 &&
-  spawnSync('bash', ['-c', 'cargo cyclonedx --version'], { stdio: 'ignore' })
-    .status === 0;
+function hasProducerToolchain() {
+  try {
+    const probe = { stdio: 'ignore' } as const;
+    return (
+      spawnSync('bash', ['-c', 'command -v cargo'], probe).status === 0 &&
+      spawnSync('cargo', ['cyclonedx', '--version'], probe).status === 0
+    );
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    )
+      return false;
+    throw error;
+  }
+}
 
 function producerCommand(source = release) {
   const workflow: any = load(source);
@@ -142,7 +155,7 @@ test('Cargo.lock has exactly one root and required plugin record', () => {
   }
 });
 
-test.skipIf(!hasProducerToolchain)(
+test.skipIf(!hasProducerToolchain())(
   'cargo-cyclonedx proof executes the literal workflow producer command and public-safe graph (skips where the release toolchain is absent)',
   () => {
     execFileSync('bash', ['-c', producerCommand()], {

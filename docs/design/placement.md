@@ -809,7 +809,8 @@ one — a closed dock leaves it unplaced.
 
 The five decisions of the 2a plan, as taken (each reversible on its own):
 
-- **D1 — collapsed bar: header only.** A collapsed region is the bar alone,
+- **D1 — collapsed bar: header only.** (Since 2026-12-23 a computer's closed
+  bottom dock is one button in the corner; this describes the phone.) A collapsed region is the bar alone,
   at the unchanged `--chat-dock-header-height` (38/53px, or 45px on a short
   coarse-pointer viewport, which drops the bar's block padding); the strip hides
   with the body (it also shows during a drag from Collapsed, as Chat's
@@ -984,15 +985,15 @@ same for every tool:
   keyboard's focus sends it to the page's message box, or to the page
   ([`leave-panel.ts`](../../src-ui/src/regions/leave-panel.ts)).
 - A hidden bottom panel keeps a bar with only its tabs. For Chat it adds New
-  chat and the turning mark while chats work
-  ([`WorkingMark.tsx`](../../src-ui/src/components/status/WorkingMark.tsx)). How
-  many is its tooltip, never a number: the one on a screen is the bell's. Pressing a tab shows the panel again. A
+  chat and one [status mark](../../src-ui/src/components/chat-dock/ChatsMark.tsx).
+  A full dot takes priority over a working ring, then an empty ring for unread
+  replies. Hover for counts. Pressing a tab shows the panel again. A
   hidden side panel has no bar.
 - The bar is a choice per device, on by default (`closedPanelBar`): **Hide this
   bar when the panel is closed** in the row's menus, or **Show a bar for the
-  closed bottom panel** in Settings → Chat. Without it the panel takes no room.
-  Its toolbar button then carries the turning mark while chats work and a dot for
-  a chat that needs the person, also while another tab covers Chat
+  closed bottom panel** in Settings → Chat. Without the bar a corner button
+  opens the panel. The toolbar button shows a dot if a chat needs attention,
+  otherwise a turning ring while chats work, even when another tab covers Chat
   ([`panel-marks.ts`](../../src-ui/src/regions/panel-marks.ts)), and says once
   where the panel opens now. Phones, tablets and windows with a single panel
   have no such choice.
@@ -2472,9 +2473,9 @@ crowded and that nothing said what belonged in it. The rule:
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
 | Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
-| A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (Make this a Task, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
+| A Details gear (Setup, Usage and Work), then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (Make this a Task, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
-| The "This chat" chip, only while the card is folded away. | — |
+| — | The "This chat" chip went with the card: Details (the gear) replaces both. |
 | — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
 
 ### Chat workspace preview
@@ -2491,9 +2492,9 @@ grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
 The header names the conversation and shows the visible conversation’s
 changed-file count. Changes opens the file list. **More → Details** shows
-the workspace, branch, model, approvals, work and Usage. In Chats, **More →
-Work** opens the inspector’s Work tab for editable local chats. On phones,
-choosing a message takes the reader back to the transcript. While a subagent is
+the workspace, branch, model, approvals, work and Usage. In Chats, Details opens
+in the inspector beside the conversation. On phones, choosing a message takes
+the reader back to the transcript. While a subagent is
 open on desktop, a breadcrumb takes the title’s place and leads back to the
 parent. Phones use the dock’s phone header for the child.
 
@@ -2503,7 +2504,9 @@ empty space resizes the dock, and the placement grab moves the whole region
 and its panes. More uses a menu on desktop and a sheet on phones.
 
 The composer’s activity pill shows the turn status, current tool and elapsed
-time above the draft. Stop sits with the status. Approvals and input requests
+time above the draft. Stop sits with the status unless an input request is
+waiting. Then Stop stays in the composer, so it remains available when the
+question is visible and its shortcut disappears. Approvals and input requests
 take priority over progress. The Agent and model control opens the chat’s
 setup choices. During a turn, the send-mode control switches between Queue
 and Steer when the engine supports both. The down arrow returns to the
@@ -2526,7 +2529,8 @@ buttons, so their bars are unchanged.
 
 A collapsed side region takes no screen space. Its pane stays mounted for
 session continuity; the app toolbar's region toggle or the pane's reveal
-command opens it again. The bottom region keeps its compact collapsed bar.
+command opens it again. The bottom region closes to
+one button in the page's corner on a computer, and to its bar on a phone.
 
 Previous and next turn controls sit above and below the transcript's turn
 map. A narrow transcript keeps the two 44px controls without the map; on a
@@ -2534,6 +2538,14 @@ fine pointer they appear on hover or keyboard focus. Return to latest stays
 beside the composer, separate from turn navigation.
 
 ## The session context card beside Chat (2026-10-19)
+
+> **Retired (2026-12-20, epic #5386).** The inline card beside the transcript,
+> its compact inventory and the dock's Chat inventory host are deleted. The
+> header's Details control (or ⌘I) opens one Details sheet with Setup, Usage
+> and Work on every layout, and Work replaces the inventory reader. The fit
+> model (`sessionContextCardModel.ts`), the card's loading slot and the
+> chip's exit animation went with it. The record below explains the earlier
+> design.
 
 **A compact panel at the dock body's right edge that answers "what is the
 state of this chat right now".** It is a Panel inside the Chat pane, not a
@@ -2567,7 +2579,7 @@ server read beyond the pull request links Chat details already reads.
   [transcriptMeasure.ts](../../src-ui/src/components/chat/transcriptMeasure.ts),
   which the Coding workbench's `CODING_TRANSCRIPT_MIN_WIDTH` also reads)
   plus the card's 280px column, so at least 920px
-  ([sessionContextCardModel.ts](../../src-ui/src/components/chat-dock/sessionContextCardModel.ts)).
+  (in `sessionContextCardModel.ts`, since deleted).
   The room is the transcript column (the conversation surface less any
   column beside the transcript in it) plus the card while it shows, so
   showing it cannot flip the answer back. An open Chat inventory aside is
@@ -2609,7 +2621,7 @@ server read beyond the pull request links Chat details already reads.
   chat with no project, in its scratch folder) reports `cwdManagedWorkspace`
   on its session summary; the server decides with `isStationChatFolder`
   (`isManagedEngineWorkspace` or `isNoProjectChatScratch`). The Workspace row
-  then reads "Chat workspace", with the hash path as its tooltip. The UI never
+  then reads "No project", with "Private folder" and the path as its tooltip. The UI never
   matches the path itself.
 - **It fades; its column does not animate.** The card and its chip enter and
   leave with opacity and transform only and stay mounted for one motion beat

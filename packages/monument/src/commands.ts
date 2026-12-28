@@ -525,7 +525,7 @@ export interface InboxCancelCommand {
   readonly inboxId: string;
   readonly key: string;
   readonly now: number;
-  /** The caller replaced this queued input with another recorded input. */
+  /** The caller replaced this queued or refused input with another recorded input. */
   readonly retireKey?: true;
 }
 export type InboxCancelResult =

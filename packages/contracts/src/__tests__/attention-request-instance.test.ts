@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { type AttentionItem, isNeedsYouAttentionItem } from '../attention.js';
+import { type AttentionItem, isAttentionRequest } from '../attention.js';
 import { requestInstanceKey } from '../attention-request-instance.js';
 
 const row = {
@@ -35,6 +35,17 @@ const fixtures = {
       openHref: '/automations?job=digest&run=run-1',
     },
     key: 'automation-stopped:job-1',
+  },
+  // One per asking: the same question asked again is another request.
+  'task-question': {
+    item: {
+      ...row,
+      id: 'task-question:task:["created","tier",2]',
+      kind: 'task-question',
+      source: { taskId: 'task', key: 'tier', version: 2 },
+      openHref: '/tasks/task',
+    },
+    key: 'task-question:task:["created","tier",2]',
   },
   review_pending: {
     item: {
@@ -79,6 +90,31 @@ const fixtures = {
     },
     key: 'proposed-change:change',
   },
+  'automations-held': {
+    item: {
+      ...row,
+      kind: 'automations-held',
+      source: { jobIds: ['job'] },
+    },
+    key: row.id,
+  },
+  'access-tokens-waiting': {
+    item: {
+      ...row,
+      kind: 'access-tokens-waiting',
+      source: { tokenIds: ['token'] },
+    },
+    key: row.id,
+  },
+  'login-owner': {
+    item: {
+      ...row,
+      kind: 'login-owner',
+      source: { login: 'casey@example.test' },
+      openHref: '/',
+    },
+    key: row.id,
+  },
   'plugin-lifecycle-proposal': {
     item: {
       ...row,
@@ -122,16 +158,18 @@ const fixtures = {
   'gate-route-back': null,
   'gate-blocked': null,
   'pull-request-feedback': null,
+  'follow-up-due': null,
+  notice: null,
 } satisfies Record<
   AttentionItem['kind'],
   { item: AttentionItem; key: string } | null
 >;
 
 test.each(Object.entries(fixtures))(
-  'classifies %s and builds a stable key for every Needs-you kind',
+  'classifies %s and builds a stable key for every request kind',
   (kind, fixture) => {
     const itemKind = kind as AttentionItem['kind'];
-    expect(Boolean(fixture)).toBe(isNeedsYouAttentionItem({ kind: itemKind }));
+    expect(Boolean(fixture)).toBe(isAttentionRequest({ kind: itemKind }));
     if (!fixture) return;
     expect(requestInstanceKey(fixture.item)).toBe(fixture.key);
     expect(

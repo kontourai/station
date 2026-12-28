@@ -20,7 +20,7 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { conversationConnection } from '../../../components/conversation/__tests__/fixtures';
-import { WarningGlyph } from '../../../components/icons/Glyph';
+import { InfoGlyph } from '../../../components/icons/Glyph';
 import type { StationConnection } from '../../../connections/station-connection';
 import type { ChildWorkRowModel } from '../childWorkSelectors';
 
@@ -143,9 +143,9 @@ test('a finished delegate whose latest reply was cut off reads Cut off, not Run 
   expect(statusColumn(cutOff.container)?.getAttribute('data-status')).toBe(
     'cut-off',
   );
-  // The warning mark itself beside the word, not any icon.
+  // The neutral mark itself beside the word, not any icon.
   expect(statusColumn(cutOff.container)?.querySelector('svg')?.outerHTML).toBe(
-    renderToStaticMarkup(<WarningGlyph />),
+    renderToStaticMarkup(<InfoGlyph />),
   );
   cleanup();
   const whole = mount(row(delegate));
@@ -802,7 +802,7 @@ test('#3163: an engine subagent shows its own reported model, with where it came
   );
   const meta = container.querySelector('.child-work-row__meta');
   // The model in the composer's words, then the kind — never the raw id.
-  expect(meta?.textContent).toBe('Sonnet 4.5 20250929 · Subagent');
+  expect(meta?.textContent).toBe('Claude Sonnet 4.5 20250929 · Subagent');
   expect(meta?.getAttribute('title')).toBe(
     "Reported on the subagent's own reply",
   );

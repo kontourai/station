@@ -70,6 +70,10 @@ jobs:
     steps:
       - name: Check out base policy
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -86,6 +90,10 @@ jobs:
         run: mv base-policy "$BASE_POLICY_DIRECTORY"
       - name: Check out candidate
         uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false

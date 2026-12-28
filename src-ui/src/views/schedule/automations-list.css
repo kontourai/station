@@ -36,9 +36,13 @@
   list-style: none;
 }
 
+.automations-week__day,
+.automations-week__none {
+  min-height: 8rem;
+}
+
 .automations-week__day {
   min-width: 0;
-  min-height: 8rem;
   padding: var(--k-space-3);
   border-left: 1px solid var(--k-line);
 }
@@ -65,6 +69,8 @@
 }
 
 .automations-week__none {
+  display: flex;
+  align-items: center;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -173,74 +179,9 @@
   overflow-wrap: anywhere;
 }
 
-.automations-next-up__more,
-.automations-next-up__none {
+.automations-next-up__more {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-}
-
-/* ── Outcome strip and legend ── */
-
-.automations-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-}
-
-.automations-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
-.automations-strip {
-  display: inline-flex;
-  gap: var(--k-space-1);
-}
-
-/* Shape carries the outcome as well as colour: filled, filled with a dot,
-   an outline, and a dashed outline. */
-.automations-strip__cell {
-  position: relative;
-  display: inline-block;
-  width: 12px;
-  height: 16px;
-  flex: 0 0 auto;
-  border-radius: 2px;
-  box-sizing: border-box;
-}
-
-.automations-strip__cell--worked {
-  background: var(--k-positive);
-}
-
-.automations-strip__cell--failed {
-  background: var(--k-negative);
-}
-
-.automations-strip__cell--failed::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: var(--k-panel);
-}
-
-.automations-strip__cell--skipped {
-  border: 1.5px solid var(--k-text-muted);
-}
-
-.automations-strip__cell--unknown {
-  border: 1.5px dashed var(--k-text-muted);
 }
 
 /* ── Rows ── */
@@ -564,6 +505,10 @@
     display: none;
   }
 
+  .automations-week__none {
+    min-height: 44px;
+  }
+
   .automations-next-up {
     display: block;
   }
@@ -643,7 +588,7 @@
     gap: var(--k-space-1);
   }
 
-  .automations-strip__cell {
+  .automations-strip > .automations-strip__cell {
     width: 9px;
     height: 14px;
   }
@@ -683,6 +628,10 @@
 
 .automations-row__status--done .automations-row__status-dot {
   background: var(--k-text-muted);
+}
+
+.automations-row__status--interrupted .automations-row__status-dot {
+  background: var(--k-caution);
 }
 
 .automations-row__status--missed .automations-row__status-dot {

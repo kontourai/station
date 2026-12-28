@@ -1,6 +1,7 @@
 import {
   findProjectSlugConflict,
   type ProjectMetadata,
+  type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
 import { useEffect, useRef, useState } from 'react';
@@ -45,14 +46,17 @@ interface ProjectsQueryResult {
 function useCachedNamesake(
   derivedSlug: string,
   projects: readonly ProjectMetadata[] | undefined,
-): string | undefined {
+): { name: string | undefined; conflict: ProjectSlugConflict } | undefined {
   if (!derivedSlug || !projects) return undefined;
   const conflict = findProjectSlugConflict(
     derivedSlug,
     projects.map((project) => project.slug),
   );
   if (!conflict) return undefined;
-  return projects.find((project) => project.slug === conflict.takenSlug)?.name;
+  return {
+    name: projects.find((project) => project.slug === conflict.takenSlug)?.name,
+    conflict,
+  };
 }
 
 export function useNewProjectModalState(
@@ -108,10 +112,11 @@ export function useNewProjectModalState(
   const projects = useScopedProjectsQuery({
     enabled: isOpen,
   }) as ProjectsQueryResult;
-  const namesake = useCachedNamesake(
+  const known = useCachedNamesake(
     draft.derivedSlug,
     projects.isSuccess ? projects.data : undefined,
   );
+  const namesake = known?.name;
 
   // The list can be minutes old, so it is asked again about such a name. Only
   // a fresh answer keeps Create from being pressed; without one the Station
@@ -236,6 +241,7 @@ export function useNewProjectModalState(
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
+    draft.setCopyEngineChats(pending.draft.copyEngineChats !== false);
   }, [isOpen, pending, partition, draft, submitting]);
 
   return {
@@ -244,6 +250,10 @@ export function useNewProjectModalState(
     iconCandidates,
     namesake,
     namesakeConfirmed,
+    /** A name like the one that's taken, and free. */
+    freeName:
+      submission.nameConflict?.suggestedName ??
+      (known && suggestedProjectName(draft.resolvedName, known.conflict)),
     opensProject,
     parentDirectory,
     place,

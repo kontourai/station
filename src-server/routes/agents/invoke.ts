@@ -25,6 +25,10 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  SOMEBODY_ELSES_PART_APPROVAL_COPY,
+  SomebodyElsesPartError,
+} from '../../services/orchestration/somebody-elses-part.js';
 import { chatRequests } from '../../telemetry/metrics.js';
 import {
   errorMessage,
@@ -196,7 +200,6 @@ export function createInvokeRoutes(
             : requestedMaxSteps === undefined
               ? resolveMaxSteps({
                   specMaxSteps: authoredCap,
-                  defaultMaxTurns: appConfig.defaultMaxTurns,
                 })
               : Math.min(requestedMaxSteps, authoredCap ?? requestedMaxSteps);
         const options: Record<string, unknown> & {
@@ -375,11 +378,19 @@ export function createInvokeRoutes(
           approved,
         });
 
+        // A caller whose principal cannot be resolved answers nothing, and
+        // is told what anyone is told about an approval they may not answer.
+        let authority: SessionReadAuthority | undefined;
+        try {
+          authority = options.readAuthorityForRequest?.(c.req.raw);
+        } catch {
+          authority = undefined;
+        }
         if (
           ctx.approvalRegistry.resolveAuthorized(
             approvalId,
             approved,
-            options.readAuthorityForRequest?.(c.req.raw),
+            authority,
             resolveClientOriginForRequest(c.req.raw),
           )
         ) {
@@ -394,6 +405,15 @@ export function createInvokeRoutes(
           404,
         );
       } catch (error: unknown) {
+        if (error instanceof SomebodyElsesPartError)
+          return c.json(
+            {
+              success: false,
+              code: error.code,
+              error: SOMEBODY_ELSES_PART_APPROVAL_COPY,
+            },
+            403,
+          );
         ctx.logger.error('Approval response error', { error });
         return c.json({ success: false, error: errorMessage(error) }, 500);
       }

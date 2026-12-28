@@ -150,10 +150,10 @@ const PILLS = [
   'Switched to Code reviewer · Codex · GPT 5',
   'User switched to dark mode',
   'Scheduled check-back',
-  'Interrupted when Station restarted',
+  'Station restarted while this was running',
   'Continued after restart',
   'Continued after running out of memory',
-  'Interrupted when the agent exited',
+  'The agent stopped while this was running',
 ];
 
 const userMessageHook = APPEARANCE_HOOKS.find(

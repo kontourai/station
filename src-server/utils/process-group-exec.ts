@@ -116,6 +116,8 @@ interface GroupRunOptions {
   env: NodeJS.ProcessEnv;
   timeout?: number;
   maxBuffer?: number;
+  /** How its answer becomes a string: UTF-8, or one letter per byte. */
+  encoding?: 'utf8' | 'latin1';
   /** Written to the child's stdin, which is then closed. Without it the
    * child's stdin is the null device. */
   input?: Buffer | string;
@@ -246,7 +248,7 @@ export function runInProcessGroup(
       unlisten();
       const code = exited ? exited.code : closeCode;
       const signal = exited ? exited.signal : closeSignal;
-      const out = Buffer.concat(stdout).toString('utf8');
+      const out = Buffer.concat(stdout).toString(options.encoding ?? 'utf8');
       const err = Buffer.concat(stderr).toString('utf8');
       if (code === 0 && !killed) {
         resolve({ stdout: out, stderr: err });

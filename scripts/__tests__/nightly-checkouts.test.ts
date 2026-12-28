@@ -50,6 +50,8 @@ it('leaves time after checkout in each Nightly job, including called workflows',
     'stage-android',
     'stage-linux',
     'stage-macos',
+    'stage-macos-2',
+    'stage-macos-3',
     'stage-windows',
   ];
   const found: string[] = [];
@@ -62,7 +64,7 @@ it('leaves time after checkout in each Nightly job, including called workflows',
       if (!checkouts?.length) continue;
       const where = `${file} / ${id}`;
       // Android took 28m50s in run 52029003497 and Windows took 24m30s
-      // in run 52041594201. Only these four builds get the longer limit.
+      // in run 52041594201. Only these native builds get the longer limit.
       const nativeBuild =
         file === './.github/workflows/nightly-native-stage.yml' &&
         nativeBuilds.includes(id);

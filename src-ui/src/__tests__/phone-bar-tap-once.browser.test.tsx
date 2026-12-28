@@ -16,9 +16,9 @@ import {
  * (`useChatDockVerticalDrag`) answers a tap by clicking the control itself,
  * and that click swapped the open chat's bar for the list. Chromium then
  * dispatched the tap's own click at whatever was under the finger by then.
- * While the list's bar is still loading, its tools stand in the list below
- * the pending bar, so that click lands on the pending bar rather than Search
- * chats.
+ * While the list's bar is still loading, that click lands on the pending bar.
+ * The list's tools come with the bar and never stand in the list meanwhile, so
+ * its rows stay where they are.
  *
  * Real: the gesture hook with the options `useDockShellChrome` gives a
  * phone's bar, `ChatWorkspaceHeader`, `ChatDockMobileHeader` behind
@@ -246,11 +246,10 @@ test('at 390px a tap on Back to chats shows the Chats list and opens nothing ove
     const { point, click } = await tap(page, button(page, 'Back to chats'));
 
     await expect.poll(() => list.isVisible()).toBe(true);
-    await expect
-      .poll(() => button(page, 'Search chats').isVisible())
-      .toBe(true);
-    // The pending list bar holds its height, so the tap's click lands there
-    // rather than on Search chats in the toolbar below.
+    const row = list.locator('.inbox-row__open');
+    const before = await row.boundingBox();
+    expect(await button(page, 'Search chats').count()).toBe(0);
+    // The pending list bar holds its height, so the tap's click lands there.
     expect(
       await page.evaluate(
         ({ x, y }) =>
@@ -272,7 +271,12 @@ test('at 390px a tap on Back to chats shows the Chats list and opens nothing ove
       (Reflect.get(window, 'releaseBar') as () => void)(),
     );
     await button(page, 'Collapse chat').waitFor();
+    await expect
+      .poll(() => button(page, 'Search chats').isVisible())
+      .toBe(true);
     await expect.poll(() => list.isVisible()).toBe(true);
+    // The bar brought the tools, and no row moved for them.
+    expect(await row.boundingBox()).toEqual(before);
     expect(await counts(page)).toEqual({
       searches: 0,
       opens: 0,

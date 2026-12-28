@@ -18,6 +18,7 @@ import {
   reapAllLongRunningFixtureChildren,
   spawnLongRunningFixtureChild,
 } from '../../packages/cli/src/__tests__/helpers/longrunning-fixture-child.js';
+import { isStationPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { findFreePortBlock, findFreePortOutside } from '../lib/free-ports.mjs';
 import { probeDogfoodHealth } from '../station-dogfood-health.mjs';
@@ -89,6 +90,19 @@ function materializeRelease(release: string, instance: string, sha: string) {
   fixtureOwner.writeRuntimeRecoveryStationShim(release, instance);
 }
 
+/** A server's block and a UI port, none of them where a Station usually is. */
+async function freeStationPorts() {
+  for (;;) {
+    const serverPort = await findFreePortBlock(4);
+    const uiPort = await findFreePortOutside(serverPort, 4);
+    if (
+      ![0, 1, 2, 3].some((i) => isStationPort(serverPort + i)) &&
+      !isStationPort(uiPort)
+    )
+      return { serverPort, uiPort };
+  }
+}
+
 describe('production reconcile backend-only recovery', () => {
   it('stages B while A serves, then resumes the immutable build and promotes exact B', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-production-stage-'));
@@ -103,8 +117,7 @@ describe('production reconcile backend-only recovery', () => {
     const previous = join(supportDir, 'releases', previousSha);
     const desired = join(supportDir, 'releases', desiredSha);
     const instance = 'stagephone';
-    const serverPort = await findFreePortBlock(4);
-    const uiPort = await findFreePortOutside(serverPort, 4);
+    const { serverPort, uiPort } = await freeStationPorts();
     for (const directory of [repo, supportDir, logDir, stationHome, previous]) {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
       chmodSync(directory, 0o700);
@@ -392,8 +405,7 @@ describe('production reconcile backend-only recovery', () => {
     const stationHome = join(root, 'station-home');
     const sha = 'a'.repeat(40);
     const release = join(supportDir, 'releases', sha);
-    const serverPort = await findFreePortBlock(4);
-    const uiPort = await findFreePortOutside(serverPort, 4);
+    const { serverPort, uiPort } = await freeStationPorts();
     for (const directory of [repo, supportDir, logDir, stationHome, release]) {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
       chmodSync(directory, 0o700);
@@ -657,8 +669,7 @@ describe('production reconcile backend-only recovery', () => {
       const release = join(root, 'release');
       const instance = `residue-${attempt}`;
       const sha = 'c'.repeat(40);
-      const serverPort = await findFreePortBlock(4);
-      const uiPort = await findFreePortOutside(serverPort, 4);
+      const { serverPort, uiPort } = await freeStationPorts();
       for (const directory of [release, join(root, 'station-home')]) {
         mkdirSync(directory, { recursive: true, mode: 0o700 });
         chmodSync(directory, 0o700);

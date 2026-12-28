@@ -19,12 +19,17 @@ import {
 import { monitoringSessionIdentity } from '../../monitoring/monitoring-session-identity.js';
 import { isTelemetryProducerName } from '../../services/telemetry-producers/telemetry-producer-store.js';
 import { insightOps } from '../../telemetry/metrics.js';
+import {
+  stationControlRefusal,
+  stationControlRefusalBody,
+} from '../../tools/station-control-policy.js';
 import { createLogger } from '../../utils/logger.js';
 import { readNdjsonLines } from '../../utils/ndjson-lines.js';
 import {
   canReadMonitoringEvent,
   type MonitoringDeps,
   monitoringReadOwnerIds,
+  namedRowOwner,
 } from './monitoring.js';
 
 const logger = createLogger({ name: 'insights-routes' });
@@ -155,6 +160,10 @@ export function createInsightsRoutes(
       authority: SessionReadAuthority,
     ) => boolean;
     readableEventOwnerIds?: MonitoringDeps['readableEventOwnerIds'];
+    /** An agent reads its Session owner's rows; see `MonitoringDeps`. */
+    eventOwnerForRequest?: MonitoringDeps['eventOwnerForRequest'];
+    /** Who may name whose rows count; see `MonitoringDeps`. */
+    mayNameRowOwner?: MonitoringDeps['mayNameRowOwner'];
   },
 ) {
   const app = new Hono();
@@ -331,12 +340,26 @@ export function createInsightsRoutes(
     // The same owner resolution as /monitoring/events. The product's only
     // caller (`fetchInsights`) sends `?days=N` and nothing else, so the
     // request's principal decides whose rows count.
+    // An agent is pinned to its Session's owner, as on /monitoring/events;
+    // a named owner counts only for the operator in person.
+    const named = namedRowOwner(
+      c.req.raw,
+      (name) => c.req.query(name),
+      authz ?? {},
+    );
+    const fixedOwner = authz?.eventOwnerForRequest?.(c.req.raw);
+    if (
+      fixedOwner === null ||
+      (fixedOwner !== undefined && named !== undefined && named !== fixedOwner)
+    )
+      return c.json(
+        stationControlRefusalBody(
+          stationControlRefusal('station_control_role_required'),
+        ),
+        403,
+      );
     const callerOwnerIds = new Set(
-      monitoringReadOwnerIds(
-        c.req.query('userId') || c.req.header('x-user-id') || undefined,
-        authority,
-        authz ?? {},
-      ),
+      monitoringReadOwnerIds(fixedOwner ?? named, authority, authz ?? {}),
     );
     // The session predicate reaches sessionOwnerUserId, which deliberately
     // never caches a NEGATIVE, so an ownerless thread re-runs a synchronous

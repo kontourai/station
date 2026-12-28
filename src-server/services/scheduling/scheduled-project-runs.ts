@@ -30,6 +30,7 @@ import {
 } from '@kontourai/station-contracts/scheduler';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { errorMessage } from '../../utils/error-message.js';
+import type { ChangeAuthor } from '../projects/task-change-author.js';
 import type { DispatchOutcome } from '../projects/task-dispatcher.js';
 import type {
   ScheduledProjectRunner,
@@ -41,6 +42,9 @@ import type {
 } from './scheduled-conversation-runs.js';
 import { PROJECT_JOB_OWNER_NEEDED_REASON } from './scheduler-ledger.js';
 
+/** Why a job somebody other than the Station owner created did not run. */
+const PROJECT_JOB_NOT_THE_OWNERS_REASON =
+  "This job was set up by somebody other than this Station's owner. An Agent answers only its owner, so it did not run.";
 export interface ScheduledProjectRunsPorts {
   createTask(
     input: {
@@ -50,6 +54,7 @@ export interface ScheduledProjectRunsPorts {
       agentId: string;
     },
     idempotencyKey: string,
+    author: ChangeAuthor,
   ): Promise<Pick<TaskRecord, 'id' | 'createdAt' | 'projectId'>>;
   /**
    * Dispatches the Task for its Agent under the run's unattended principal,
@@ -60,10 +65,17 @@ export interface ScheduledProjectRunsPorts {
     agentId: string;
     principal: { kind: 'scheduled-job'; jobId: string; runId: string };
     owner: SchedulerAutomationCreator;
+    author: ChangeAuthor;
     signal: AbortSignal;
   }): Promise<DispatchOutcome>;
   /** Whether the creator may start work (`execute`) in the Project now. */
   creatorMayRunInProject(creatorId: string, projectId: string): boolean;
+  /**
+   * Whether the creator is the Station owner, whose Agent a run starts: an
+   * Agent answers only its owner, so a job anybody else created does not
+   * run. Absent: every creator is.
+   */
+  creatorIsStationOwner?(creatorId: string): boolean;
   /** The conversation a dispatched Session belongs to. */
   conversationForSession(sessionId: string): string | undefined;
   /** Queues and awaits the framed turn, as for a chat-targeted automation. */
@@ -103,6 +115,8 @@ function scheduledProjectRunSummary(input: {
     case 'skipped':
       return `Scheduled run of "${input.jobName}" did not start: ${input.outcome.error}`;
     case 'indeterminate':
+      if (input.outcome.interrupted)
+        return `Scheduled run of "${input.jobName}" was interrupted at ${when}: ${input.outcome.error}`;
       return `Scheduled run of "${input.jobName}" did not report an outcome by ${when}: ${input.outcome.error}`;
   }
 }
@@ -121,6 +135,17 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
         kind: 'definitely-not-invoked',
         error: PROJECT_JOB_OWNER_NEEDED_REASON,
       };
+    let ownersJob: boolean;
+    try {
+      ownersJob = this.ports.creatorIsStationOwner?.(owner.userId) ?? true;
+    } catch {
+      ownersJob = false;
+    }
+    if (!ownersJob)
+      return {
+        kind: 'definitely-not-invoked',
+        error: PROJECT_JOB_NOT_THE_OWNERS_REASON,
+      };
     let permitted: boolean;
     try {
       permitted = this.ports.creatorMayRunInProject(
@@ -137,6 +162,12 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
           "The job's creator may no longer start work in this Project, so it did not run.",
       };
     const runId = input.principal.runId;
+    const author: ChangeAuthor = {
+      kind: 'automation',
+      automation: `job:${input.principal.jobId}`,
+      name: input.jobLabel,
+      owner: { id: owner.userId },
+    };
     let task: Pick<TaskRecord, 'id' | 'createdAt' | 'projectId'>;
     try {
       task = await this.ports.createTask(
@@ -147,6 +178,7 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
           agentId: input.agentSlug,
         },
         runId,
+        author,
       );
     } catch (error) {
       return {
@@ -161,6 +193,7 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
         agentId: input.agentSlug,
         principal: input.principal,
         owner,
+        author,
         signal: input.signal,
       });
     } catch (error) {
@@ -186,6 +219,7 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
         kind: 'indeterminate',
         error: "The run's Task started but its chat could not be found.",
       };
+    input.onConversation?.(conversationId);
     const outcome = await this.ports.conversationRuns.run({
       jobId: input.principal.jobId,
       jobName: input.jobName,
@@ -242,7 +276,11 @@ export class ScheduledProjectRuns implements ScheduledProjectRunner {
       case 'skipped':
         return { kind: 'failed', error: outcome.error };
       case 'indeterminate':
-        return { kind: 'indeterminate', error: outcome.error };
+        return {
+          kind: 'indeterminate',
+          error: outcome.error,
+          ...(outcome.interrupted ? { interrupted: outcome.interrupted } : {}),
+        };
     }
   }
 

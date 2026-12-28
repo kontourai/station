@@ -22,6 +22,12 @@ import type { DiscordGatewayStatus } from '../discord/discord-gateway-service.js
 const GH_TIMEOUT_MS = 5_000;
 const GH_CACHE_MS = 10_000;
 
+let githubSignInChanges = 0;
+/** A sign-in Station ran just changed the answer, so no earlier one is reused. */
+export function githubSignInChanged(): void {
+  githubSignInChanges += 1;
+}
+
 export interface IntegrationStatusProbe {
   run(options?: {
     includeGithubAuthentication?: boolean;
@@ -146,17 +152,24 @@ export function createIntegrationStatusProbes(deps: {
   const now = deps.now ?? Date.now;
   const timeoutMs = deps.githubTimeoutMs ?? GH_TIMEOUT_MS;
   const cacheMs = deps.githubCacheMs ?? GH_CACHE_MS;
-  const cache = new Map<boolean, { expiresAt: number; result: GitHubResult }>();
-  const inFlight = new Map<boolean, Promise<GitHubResult>>();
+  const cache = new Map<
+    boolean,
+    { expiresAt: number; result: GitHubResult; change: number }
+  >();
+  const inFlight = new Map<
+    boolean,
+    { pending: Promise<GitHubResult>; change: number }
+  >();
 
   const checkGithub = (
     includeAuthentication = false,
   ): Promise<GitHubResult> => {
+    const change = githubSignInChanges;
     const cached = cache.get(includeAuthentication);
-    if (cached && now() < cached.expiresAt)
+    if (cached?.change === change && now() < cached.expiresAt)
       return Promise.resolve(cached.result);
     const existing = inFlight.get(includeAuthentication);
-    if (existing) return existing;
+    if (existing?.change === change) return existing.pending;
     const pending = (async (): Promise<GitHubResult> => {
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -228,11 +241,18 @@ export function createIntegrationStatusProbes(deps: {
         if (timer) clearTimeout(timer);
       }
     })().then((result) => {
-      cache.set(includeAuthentication, { result, expiresAt: now() + cacheMs });
-      inFlight.delete(includeAuthentication);
+      // One that started before a sign-in must not replace the answer after it.
+      if (inFlight.get(includeAuthentication)?.change === change) {
+        cache.set(includeAuthentication, {
+          result,
+          expiresAt: now() + cacheMs,
+          change,
+        });
+        inFlight.delete(includeAuthentication);
+      }
       return result;
     });
-    inFlight.set(includeAuthentication, pending);
+    inFlight.set(includeAuthentication, { pending, change });
     return pending;
   };
 

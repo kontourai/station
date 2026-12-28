@@ -224,7 +224,7 @@ type CapabilityDelivery =
   | { state: 'session'; channel: DeliveryChannel } // provisioned per session (§6)
   | { state: 'unsupported' };                    // authoring-time validation state (§5)
 
-type DeliveryChannel = 'wire' | 'app-home' | 'workspace-overlay' | 'flag';
+type DeliveryChannel = 'wire' | 'subprocess' | 'app-home' | 'workspace-overlay' | 'flag' | 'first-turn' | 'message-text';
 
 interface EngineCapabilityMatrix {
   engineId: string;               // 'station' | 'claude' | 'codex' | ACP engine id
@@ -246,7 +246,7 @@ Seed matrix (initial honest state — entries move as slices land):
 | System prompt | native | session/flag — **shipped** (archive#895 wave B: SDK `systemPrompt` preset+append; authored prompt appends to the engine's own prompt; Station orchestration instructions, enabled per Agent by default, append after the authored prompt only when station-control is in the session's delivered `mcpServers`, and `stationInstructions.delivered` records whether they were; an Agent with no authored prompt never gets an append from them and uses the first turn instead) | session/wire — evidence-gathered, NOT shipped (archive#896 wave 2: `codex app-server generate-json-schema` against codex-cli 0.145.0 confirms `developerInstructions` on `ThreadStartParams`/`ThreadResumeParams`/`ThreadForkParams` — the wire channel this row names IS real — but the app-server protocol has no version/server-capability signal anywhere (`InitializeResponse` carries only `codexHome`/`platformFamily`/`platformOs`/`userAgent`; `InitializeParams`/`InitializeCapabilities` are client-declared only), so §5's version-skew honesty guard has nothing to gate on; authored prompts stay receipted `engine-unsupported` (archive#895 wave B) until a real signal exists) | unsupported — per-CLI initialize evidence recorded (archive#895 wave B probes: loadSession, mcp/prompt/session capabilities); no ACP CLI exposes a system-prompt surface; receipts unchanged |
 | MCP tool servers | native; built-in Control runs session-bound in-process (`bound`, #2377 slice D) | session/subprocess; built-in Control and Knowledge use session-bound in-process SDK servers | session/wire; authored third-party definitions use app-server config overrides. Built-in Control and Knowledge header credentials travel in private `thread/start`, `thread/resume` and `thread/fork` JSON-RPC config, outside spawn argv. Assurance remains delegated custody. With the `codex-bound-browser-device-tools` preview on, a new thread's built-in Control is `dynamicTools` on the app-server stream at `bound` instead, with no header credential (#2376). With the `codex-tool-families` preview on and Codex 0.167.0 or later, a header credential starts at the tool-family index and `features.mcp_tool_list_changed` rides the same config ([admission](../guides/agent-efficiency.md#admit-codex-to-tool-families)). | session/wire for `session/new` and supported `session/load`. Authored passthrough stays stdio-only; built-ins use HTTP-header credentials only after observed `mcpCapabilities.http`. Unsupported resume fails closed. |
 | Skills | native | session/workspace-overlay — **shipped** (archive#897); app-home variant per archive#896 | session/app-home (if probe proves a skills surface; else unsupported) | unsupported (slash-command shims are a recorded follow-up) |
-| Commands | native | unsupported (native slash commands are the engine's own) | unsupported | unsupported |
+| Commands | native | session/message-text — **shipped**: Station fills in a person's command and sends its text (native slash commands stay the engine's own) | session/message-text — **shipped**, the same way | session/message-text — **shipped**, the same way |
 | Model + knobs | native (Model connection) | session (model, effort, thinking, fastMode) | session (model, approvalPolicy, sandbox, serviceTier) | model selection unavailable until the adapter invokes an ACP model-category configuration operation |
 | Approvals / interrupt / resume | per adapter metadata (`ConnectionCapability`) | yes/yes/yes | yes/yes/yes | per-CLI probe |
 
@@ -569,14 +569,15 @@ here because leaving it implicit is what produced archive#3662:
   implicit for that boot.
 - **It is resolved per boot, not persisted onto the Agent.**
   `resolveBuiltinAgentEngineBinding` weighs live readiness, control-plane capability
-  and per-connection runtime observation, and fails safe to Station's own engine *for
+  and per-connection runtime observation. A stored choice that is connected and turned
+  on keeps its binding when it isn't ready (signed out, silent, program missing): the
+  Agent stays, says what is missing, and works again when the engine does. One that is
+  turned off, removed or can't run the Agent fails safe to Station's own engine *for
   that resolution only*. Writing the resolution into `agents/station/agent.json` would
-  let one boot with an unready engine destroy the user's stored choice, and would
+  let one boot with the engine turned off destroy the user's stored choice, and would
   freeze out the recovery where the same stored choice starts resolving again the
   moment evidence arrives (archive#1549). That is why the recorded choice lives in
-  `AppConfig`, where a resolution can never rewrite it, and why an engine that is
-  merely unready or ambiguous resolves to Station for THIS boot without the stored
-  choice being touched.
+  `AppConfig`, where a resolution can never rewrite it.
 - **The persisted record therefore never carries `execution.agentConnectionId`**, and
   that is enforced twice, not merely asserted:
   - **A submitted binding is REFUSED at the service seam.** `AgentService`'s

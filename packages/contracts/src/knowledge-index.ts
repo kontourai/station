@@ -80,7 +80,8 @@ export interface KnowledgeIndexProvider {
   readonly displayName: string;
 
   upsert(entries: KnowledgeIndexEntry[]): Promise<void>;
-  removeByRecord(rootId: string, recordIds: string[]): Promise<void>;
+  /** Overwrites what it removes. `false`: not out of the file yet, call it again. */
+  removeByRecord(rootId: string, recordIds: string[]): Promise<boolean>;
   removeRoot(rootId: string): Promise<void>; // drop a root's partition — cheap, index-only
 
   search(

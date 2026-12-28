@@ -46,16 +46,15 @@ export const loadFoldedRegionMenu = () =>
  * has (#2155 D4), as a ramp a reader can order at a glance:
  *
  * - `filled`: the region is on screen.
- * - `outlined`: hidden, and HOLDING panes — there is something to come back
- *   to. Drawn as the edge's own rectangle in outline, at the family's stroke
- *   weight, rather than as a dot or a badge: it is the same shape the filled
- *   state paints, one step down.
- * - `none`: hidden and empty. The frame alone, which is what the region is.
+ * - `faint`: hidden, and HOLDING panes — there is something to come back to.
+ *   The same shape the filled state paints, one step down, rather than a dot
+ *   or a badge.
+ * - `none`: hidden and empty. The dividing line alone.
  *
- * The middle state is the one #2143 could not say: an empty region and a
- * region holding two hidden tabs drew the same unpressed glyph.
+ * The line is there in every state, so the glyph always says which side it
+ * is: a frame with nothing in it read as a control that was broken or off.
  */
-type RegionEdgeFill = 'filled' | 'outlined' | 'none';
+type RegionEdgeFill = 'filled' | 'faint' | 'none';
 
 /**
  * The region frame with ONE edge marked: which dock region this toggle is,
@@ -76,6 +75,8 @@ function RegionGlyph({
       : region === 'right'
         ? { x: 13, y: 1, width: 6, height: 14 }
         : { x: 1, y: 9, width: 18, height: 6 };
+  const divider =
+    region === 'left' ? 'M7 1v14' : region === 'right' ? 'M13 1v14' : 'M1 9h18';
   return (
     <svg aria-hidden="true" viewBox="0 0 20 16">
       <rect x="1" y="1" width="18" height="14" rx="2" />
@@ -85,8 +86,12 @@ function RegionGlyph({
         {...edge}
         rx="1"
         fill={fill === 'none' ? 'none' : 'currentColor'}
-        fillOpacity={fill === 'outlined' ? 0.35 : undefined}
+        fillOpacity={fill === 'faint' ? 0.35 : undefined}
+        // The sheet's `stroke: currentColor` reaches every rect, so the edge
+        // has to say it has none: the line below is its outline.
+        stroke="none"
       />
+      <path d={divider} />
     </svg>
   );
 }
@@ -203,14 +208,12 @@ function RegionToggleButton({
     >
       <RegionGlyph
         region={toggle.region}
-        fill={toggle.visible ? 'filled' : holds ? 'outlined' : 'none'}
+        fill={toggle.visible ? 'filled' : holds ? 'faint' : 'none'}
       />
-      {/* Two facts, two signs, and no number: the one on a screen is the
-          bell's. How many work is in the title. */}
       {needsYou && (
         <span className="app-toolbar__region-mark" aria-hidden="true" />
       )}
-      {!!working && (
+      {!needsYou && !!working && (
         <span className="app-toolbar__region-working">
           <LiveStatusGlyph kind="working" />
         </span>

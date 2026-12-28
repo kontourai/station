@@ -74,7 +74,7 @@ export function SessionDetailAttention({
                 data-testid="attention-item-elsewhere"
               >
                 <div className="attention-item__type">
-                  {attentionKindLabel(item.kind)}
+                  {attentionKindLabel(item)}
                 </div>
                 <div className="attention-item__message">{item.title}</div>
                 <div className="attention-item__detail">

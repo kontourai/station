@@ -497,6 +497,12 @@ export function verifyPublicationCursor(
     throw new BrokerError('invalid_cursor');
 }
 
+/**
+ * What a count counts. The Node receiver counts distinct daily networks. The
+ * Worker keeps nothing that comes from a client address, so it counts reports.
+ */
+export type LiteCountUnit = 'network-days' | 'reports';
+
 /** The public/publisher aggregates response for one page of stored cells. */
 export function publicationPage(input: {
   publisher: string;
@@ -505,6 +511,7 @@ export function publicationPage(input: {
   rows: { week: string; dimension: string; value: string; estimate: unknown }[];
   maximumCoordinates: number;
   sign: (payload: string) => Buffer;
+  unit?: LiteCountUnit;
 }) {
   const cells = input.rows.slice(0, LITE_PAGE_CELLS).map((row) => ({
     week: row.week,
@@ -513,17 +520,34 @@ export function publicationPage(input: {
     estimate: Number(row.estimate),
   }));
   const last = cells.at(-1);
+  const weekEpsilon = 7 * input.maximumCoordinates * PUBLIC_COUNT_EPSILON;
+  // The last field is one sender's week: a network's, or an installation's
+  // seven reports.
+  const counted: {
+    privacyUnit: string;
+    countUnit: string;
+    maximumNetworkWeekEpsilon?: number;
+    maximumInstallationWeekEpsilon?: number;
+  } =
+    input.unit === 'reports'
+      ? {
+          privacyUnit: 'one-daily-report',
+          countUnit: 'reports',
+          maximumInstallationWeekEpsilon: weekEpsilon,
+        }
+      : {
+          privacyUnit: 'distinct-daily-network-key-per-value',
+          countUnit: 'network-days',
+          maximumNetworkWeekEpsilon: weekEpsilon,
+        };
   return {
     scope: 'weekly-fixed-domain-marginals',
     publisher: input.publisher,
-    privacyUnit: 'distinct-daily-network-key-per-value',
-    countUnit: 'network-days',
+    ...counted,
     databaseDay: input.databaseDay,
     epsilonPerCount: PUBLIC_COUNT_EPSILON,
     epsilonPerAddedPing: PUBLIC_SENSITIVITY * PUBLIC_COUNT_EPSILON,
     maximumPublicCoordinatesPerWeek: input.maximumCoordinates,
-    maximumNetworkWeekEpsilon:
-      7 * input.maximumCoordinates * PUBLIC_COUNT_EPSILON,
     weekBasis: 'ISO-8601-UTC-receiver-arrival',
     deliveryCoverage: 'unknown',
     cells,
@@ -570,6 +594,7 @@ export function exactLiteView(input: {
   failures: LiteFinalizationFailure[];
   omittedFailures: number;
   lifetime: string;
+  unit?: LiteCountUnit;
 }) {
   if (
     input.marginals.length > LITE_EXACT_ROW_LIMIT ||
@@ -587,9 +612,11 @@ export function exactLiteView(input: {
     },
     period: input.period,
     contributorUnit:
-      input.period === 'daily'
-        ? 'distinct-daily-network-keys'
-        : 'sum-of-distinct-daily-network-keys',
+      input.unit === 'reports'
+        ? 'reports'
+        : input.period === 'daily'
+          ? 'distinct-daily-network-keys'
+          : 'sum-of-distinct-daily-network-keys',
     window:
       input.period === 'daily'
         ? 'last-30-closed-UTC-days'

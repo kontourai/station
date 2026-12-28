@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { expect, type Page } from '@playwright/test';
 import { APP_DESTINATION_REGISTRY } from '../src-ui/src/app-shell/destination-registry';
+import { genericIconPng } from './fixtures/generic-icon-png';
 import { deleteAgent, seedAgent } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -388,10 +389,8 @@ test.describe('Mobile surface sweep', () => {
         const title = toolbar.getByText('Work Board', { exact: true });
         await expect(project).toBeVisible();
         await expect(title).toBeVisible();
-        const account = page.getByRole('button', {
-          name: 'Account and settings AJ',
-          exact: true,
-        });
+        const account = accountButton(page);
+        await expect(account.locator('img')).toBeVisible();
         for (const width of [320, 390]) {
           await page.setViewportSize({ width, height: 844 });
           await expect(account).toBeInViewport({ ratio: 1 });
@@ -422,35 +421,75 @@ test.describe('Mobile surface sweep', () => {
   });
 });
 
-async function checkLocalProfile(page: Page) {
-  const edit = page.getByText('Edit profile on this device', { exact: true });
-  const displayName = page.getByRole('textbox', { name: 'Display name' });
-  const name = 'Avery Morgan — Product Design and Accessibility';
-  await expect(edit).toBeVisible();
-  expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(
-    MIN_TOUCH_TARGET_PX,
-  );
-  await edit.tap();
-  await expect(displayName).toBeVisible();
-  await assertPhoneLayout(page, 'Open account preferences');
-  await displayName.fill(name);
-  await page.getByRole('textbox', { name: 'Avatar', exact: true }).fill('AJ');
-  await page.getByRole('button', { name: 'Save profile' }).tap();
-  await expect(
-    page.getByText('Saved on this device', { exact: true }),
-  ).toBeVisible();
-  const account = page.getByRole('button', {
-    name: 'Account and settings AJ',
+function accountButton(page: Page) {
+  return page.getByRole('button', {
+    name: 'Account and settings',
     exact: true,
   });
-  await expect(account.getByText('AJ', { exact: true })).toBeVisible();
+}
+
+async function checkLocalProfile(page: Page) {
+  await page.getByRole('button', { name: 'Account preferences →' }).tap();
+  const you = page.getByRole('region', { name: 'You', exact: true });
+  const edit = you.getByRole('button', { name: 'Change…', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Change name and picture' });
+  const displayName = dialog.getByRole('textbox', { name: 'Display name' });
+  const name = 'Avery Morgan — Product Design and Accessibility';
+
+  async function openEditor() {
+    await expect(edit).toBeVisible();
+    const box = (await edit.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await edit.tap();
+    await displayName.tap();
+    await expect(displayName).toBeFocused();
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBeCloseTo(
+      1,
+    );
+    await assertPhoneLayout(page, 'Edit name and picture');
+  }
+
+  await openEditor();
+  await displayName.fill(name);
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Change picture' }).tap();
+  await (await chooser).setFiles({
+    name: 'diamond.png',
+    mimeType: 'image/png',
+    buffer: genericIconPng(),
+  });
+  const preview = dialog.locator('img');
+  await expect(preview).toBeVisible();
+  const picture = (await preview.getAttribute('src'))!;
+  await dialog.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(you.getByText(name, { exact: true })).toBeVisible();
+  const avatar = accountButton(page).locator('img');
+  await expect(avatar).toHaveAttribute('src', picture);
+
   await page.reload();
-  await expect(account).toBeVisible();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await assertPhoneLayout(page, 'Saved profile');
-  await edit.tap();
+  await expect(you.getByText(name, { exact: true })).toBeVisible();
+  for (const image of [you.locator('img'), avatar]) {
+    await expect(image).toHaveAttribute('src', picture);
+    await expect(image).toBeVisible();
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+  }
+  await assertPhoneLayout(page, 'Saved profile at 390');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await assertPhoneLayout(page, 'Saved profile at 320');
+  await openEditor();
   await expect(displayName).toHaveValue(name);
-  await edit.tap();
+  await expect(preview).toHaveAttribute('src', picture);
+  await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(dialog).toBeHidden();
+
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await assertPhoneLayout(page, 'My account at 320');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertPhoneLayout(page, 'My account at 390');
   await page.getByRole('button', { name: 'Appearance →' }).tap();
   await expect(page).toHaveURL((url) => url.pathname === '/appearance');
   await expect(

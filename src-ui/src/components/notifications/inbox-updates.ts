@@ -1,11 +1,12 @@
 import {
   type AttentionItem,
-  isAcknowledgeableAttentionKind,
+  canMarkAttentionItemDone,
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { completeInboxUpdate } from '@kontourai/station-sdk';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { toastStore } from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import { countPhrase } from '../../utils/phrases';
@@ -63,9 +64,7 @@ const OUTLIVES_PAGE = { keepalive: true };
 
 function completion(row: InboxUpdate): InboxCompletion | undefined {
   if (row.kind === 'attention') {
-    return isPendingAttentionItem(row.item) &&
-      !isNeedsYouAttentionItem(row.item) &&
-      isAcknowledgeableAttentionKind(row.item.kind)
+    return canMarkAttentionItemDone(row.item)
       ? { kind: 'attention', id: row.id, version: row.item.updatedAt }
       : undefined;
   }
@@ -75,8 +74,34 @@ function completion(row: InboxUpdate): InboxCompletion | undefined {
     : undefined;
 }
 
-export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
+/**
+ * What was marked done here and is saved. A list that holds its rows still
+ * keeps such a row as done; without this it would come back as if it waited.
+ */
+const savedRows = new WeakMap<QueryClient, Set<string>>();
+
+export type CompletionPhase = 'pending' | 'committing' | 'done';
+
+/** What a row marked done says in its place. Nothing is done while Undo is offered. */
+export const COMPLETION_WORDS: Record<CompletionPhase, string> = {
+  pending: 'Marking done…',
+  committing: 'Saving…',
+  done: 'Marked done',
+};
+
+export function useInboxUpdateCompletion(
+  inbox: Pick<
+    AttentionInboxController,
+    'authority' | 'items' | 'notifications' | 'retry'
+  >,
+  /**
+   * What else marking a row done does, noted when it is pressed and run only
+   * once Undo is gone. `undefined` for a row with nothing more to do.
+   */
+  alongside?: (row: InboxUpdate) => (() => Promise<unknown>) | undefined,
+) {
   const phases = usePendingUndoPhases();
+  const queryClient = useQueryClient();
   const { authority } = inbox;
   const key = (row: InboxUpdate) =>
     JSON.stringify([
@@ -89,7 +114,9 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
         ? row.item.updatedAt
         : row.item.completionRevision,
     ]);
-  const phase = (row: InboxUpdate) => phases.get(key(row));
+  const phase = (row: InboxUpdate): CompletionPhase | undefined =>
+    phases.get(key(row)) ??
+    (savedRows.get(queryClient)?.has(key(row)) ? 'done' : undefined);
   const eligible = (row: InboxUpdate) =>
     !!authority?.isCurrent() && !phase(row) && !!completion(row);
   const offer = (rows: readonly InboxUpdate[], bulk = false) => {
@@ -98,7 +125,9 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
     const captured = rows.flatMap((row) => {
       const target = completion(row);
       const rowKey = key(row);
-      return target && !pending.has(rowKey) ? [{ key: rowKey, target }] : [];
+      return target && !pending.has(rowKey)
+        ? [{ key: rowKey, target, also: alongside?.(row) }]
+        : [];
     });
     if (!captured.length) return;
     const pairs = failedTurnPairs(inbox.items, inbox.notifications);
@@ -116,6 +145,14 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
               : [{ kind: 'notification' as const, id, revision }];
           })
         : [];
+    const save = async (rowKey: string, target: InboxCompletion) => {
+      const saved = await completeInboxUpdate(target, authority, OUTLIVES_PAGE);
+      if (saved) {
+        const done = savedRows.get(queryClient) ?? new Set();
+        savedRows.set(queryClient, done.add(rowKey));
+      }
+      return saved;
+    };
     // Try again sends only what is not saved yet.
     let remaining = captured;
     offerUndoableAction({
@@ -140,30 +177,40 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
       isCurrent: authority.isCurrent,
       commit: async ({ leaving }) => {
         if (leaving) {
-          // Everything goes out now: nothing after an answer would run.
-          const results = await Promise.all(
-            remaining.flatMap(({ target }) => [
-              completeInboxUpdate(target, authority, OUTLIVES_PAGE),
-              ...mirrors(target).map((mirror) =>
-                completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
-              ),
-            ]),
+          // Everything goes out now: nothing after an answer would run. What
+          // does not arrive is not marked, and stays as it was.
+          const results = await Promise.allSettled(
+            remaining.map(async ({ key: rowKey, target, also }) => {
+              const beside = [
+                ...mirrors(target).map((mirror) =>
+                  completeInboxUpdate(mirror, authority, OUTLIVES_PAGE),
+                ),
+                ...(also ? [also()] : []),
+              ];
+              // The row is what was asked for; the rest tidies up beside it.
+              void Promise.allSettled(beside);
+              return save(rowKey, target);
+            }),
           );
-          if (!results.every(Boolean))
-            throw new Error(
-              'An update changed before it could be marked done.',
-            );
+          remaining = remaining.filter((_, index) => {
+            const result = results[index];
+            return result?.status !== 'fulfilled' || !result.value;
+          });
+          if (remaining.length > 0)
+            throw new Error(`${n - remaining.length} of ${n} updates saved.`);
           return;
         }
         const attempted = remaining;
         const results = await Promise.allSettled(
-          attempted.map(async ({ target }) => {
+          attempted.map(async ({ key: rowKey, target, also }) => {
             if (!authority.isCurrent()) return { saved: false };
-            const saved = await completeInboxUpdate(
-              target,
-              authority,
-              OUTLIVES_PAGE,
-            );
+            const saved = await save(rowKey, target);
+            if (saved && also && authority.isCurrent())
+              try {
+                await also();
+              } catch {
+                return { saved, mirrorFailed: true };
+              }
             if (!saved || target.kind !== 'attention') return { saved };
             const paired = await Promise.allSettled(
               authority.isCurrent()
@@ -196,7 +243,7 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
         const summary = `${saved} of ${n} updates saved.`;
         if (mirrorFailed)
           toastStore.upsert({
-            message: "Couldn't mark a related notification done.",
+            message: "Marked done here, but not everywhere it's listed.",
             detail: summary,
             tone: 'error',
             duration: 0,

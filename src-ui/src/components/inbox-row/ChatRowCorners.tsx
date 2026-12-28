@@ -1,11 +1,18 @@
 import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
+import { failureCause } from '@kontourai/station-contracts/session-attention';
 import type { ReactNode } from 'react';
 import type { IdentityMarks as WorkIdentity } from '../../utils/identity-marks';
-import { clockTime, relativeTime } from '../../utils/relativeTime';
+import { clockTime, relativeTime, wakeTime } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { memoryOf } from '../../views/home/remembered-state';
 import type { WorkFacts } from '../../views/home/work-facts';
-import { type WorkStatus, workStatusText } from '../../views/home/work-status';
+import {
+  shortWorkWord,
+  type WorkStatus,
+  workStatusText,
+} from '../../views/home/work-status';
 import { LazyInboxLinkedPullRequest } from '../chat-dock/LazyInboxLinkedPullRequest';
 import { BranchGlyph, PeopleGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -16,6 +23,7 @@ import {
   InboxRowChips,
   InboxRowDuration,
   InboxRowStatusGlyph,
+  REASON_TEST_IDS,
 } from './InboxRowStatus';
 import type { InboxRowChip } from './inbox-row-chips';
 import { WorkRunDuration } from './WorkRunDuration';
@@ -24,6 +32,40 @@ import './ChatRowCorners.css';
 // Keep opt-in issue and browser reads out of Home's initial bundle.
 const loadInventoryMarks = () => import('./ChatRowInventoryMarks');
 
+/** A Task's row says how it stands, not that it is a Task. */
+const taskWord = (word: string) => word.replace(/^Task · /, '');
+
+/** Who works in it, by name: the agent, and the engine where that differs. */
+function chatRowAgentNames(
+  item: Pick<HomeWorkItem, 'kind' | 'agentLabel'>,
+  identity: WorkIdentity,
+): string {
+  // A Task nobody is assigned to carries “Task” as its agent's name.
+  const agent =
+    item.kind === 'task' && item.agentLabel === 'Task' ? '' : item.agentLabel;
+  return [...new Set([agent, ...identity.engineNames])]
+    .filter(Boolean)
+    .join(', ');
+}
+
+export function ChatRowAgent({
+  item,
+  identity,
+}: {
+  item: HomeWorkItem;
+  identity: WorkIdentity;
+}) {
+  return identity.marks.length > 0 ? (
+    <span role="img" aria-label={chatRowAgentNames(item, identity)}>
+      <IdentityMarks
+        identity={identity}
+        size={16}
+        fallbackTitle={item.agentLabel}
+      />
+    </span>
+  ) : null;
+}
+
 export function ChatRowCorners({
   item,
   status,
@@ -31,6 +73,10 @@ export function ChatRowCorners({
   now,
   project,
   title,
+  agent,
+  heading,
+  questions = 0,
+  snoozedUntil,
   station,
   peerTask,
   facts,
@@ -44,6 +90,14 @@ export function ChatRowCorners({
   now: number;
   project: ReactNode;
   title: ReactNode;
+  /** Who works in it, at the end of the row's first line. */
+  agent?: ReactNode;
+  /** The section's heading; its own word is not written again. */
+  heading?: string;
+  /** What this chat and the chats folded into it ask the person. */
+  questions?: number;
+  /** Put off until then, on the snoozed shelf. */
+  snoozedUntil?: number;
   station?: string;
   peerTask: boolean;
   facts?: WorkFacts;
@@ -52,6 +106,16 @@ export function ChatRowCorners({
   reasonId: string;
 }) {
   const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const word =
+    questions > 1 ? `${questions} questions` : shortWorkWord(item, status);
+  const asksLater =
+    snoozedUntil !== undefined &&
+    (status.rung === 'approval' ||
+      status.rung === 'answer' ||
+      status.rung === 'waiting');
+  // It asks something as well: that is the state, and this stands beside it.
+  const notSentToo =
+    Boolean(facts?.notSent) && (status.rung !== 'notSent' || questions > 1);
   const workspace = facts?.observedWorkspace;
   const comparisonBranch = workspace?.diffStat?.baseRef.replace(
     /^(?:refs\/heads\/|(?:refs\/remotes\/)?origin\/)/,
@@ -65,33 +129,64 @@ export function ChatRowCorners({
     status.rung === 'failed' || status.rung === 'stopped'
       ? (status.detail ?? status.reason)
       : undefined;
-  const showRecency = item.updatedAt > 0 && status.lane !== 'running';
+  // Also for sub-agents at work with no turn open here (#6137).
+  const showRecency =
+    item.updatedAt > 0 &&
+    (status.lane !== 'running' || (status.childWorkCount ?? 0) > 0);
   const contextualChips = chips.filter((chip) => chip.kind !== 'remote');
   return (
     <>
+      {/* First in reading order: a chat is known by its name. The styles put
+          the Project, the state, the time and the agent's mark above it. */}
+      <span className="chat-row__name">{title}</span>{' '}
       <span className="chat-row__header">
-        {project}
+        {agent && <span className="chat-row__agent">{agent}</span>} {project}{' '}
         <span className="chat-row__timing" id={statusId}>
-          <span
-            className="inbox-row__status"
-            data-tone={status.tone}
-            data-testid="inbox-row-status"
-            title={workStatusText(status)}
-          >
-            <InboxRowStatusGlyph
-              status={status}
-              compact
-              animate={status.tone === 'active'}
-            />
-            <span className="sr-only">{status.word}</span>
-          </span>
+          {memoryOf(item) !== 'unknown' && (
+            <span
+              className="inbox-row__status"
+              data-tone={status.tone}
+              data-idle={
+                status.word.endsWith(WORK_STATUS_WORDS.idle) || undefined
+              }
+              data-testid="inbox-row-status"
+              title={taskWord(workStatusText(status))}
+            >
+              <InboxRowStatusGlyph
+                status={status}
+                compact
+                animate={status.tone === 'active'}
+              />
+              {/* A turning ring says it is at work; everything else says how it
+                stands in a word, unless the heading above says it. Beside an
+                unsent message the word is always there: a mark is easy to miss. */}
+              <span
+                className={
+                  status.tone === 'active' || (word === heading && !notSentToo)
+                    ? 'inbox-row__word sr-only'
+                    : 'inbox-row__word'
+                }
+              >
+                {word}
+              </span>
+            </span>
+          )}{' '}
+          {quietSince !== undefined && (
+            <span className="chat-row__quiet" aria-hidden="true">
+              ·{' '}
+            </span>
+          )}
           {status.turnStartedAt !== undefined || quietSince !== undefined ? (
             <WorkRunDuration
               startedAt={status.turnStartedAt}
               quietSince={quietSince}
-              className="chat-row__elapsed"
+              className={
+                quietSince === undefined
+                  ? 'inbox-row__elapsed'
+                  : 'inbox-row__elapsed chat-row__quiet'
+              }
               descriptionId={durationId}
-              highlightQuiet
+              afterWord
             />
           ) : status.since !== undefined ? (
             <InboxRowDuration
@@ -106,7 +201,7 @@ export function ChatRowCorners({
             </span>
           ) : showRecency ? (
             <>
-              <span aria-hidden="true">
+              <span className="inbox-row__time" aria-hidden="true">
                 {relativeTime(item.terminalAt ?? item.updatedAt, now)}
               </span>
               <span className="sr-only">
@@ -119,10 +214,24 @@ export function ChatRowCorners({
             </>
           ) : null}
         </span>
-      </span>
-      {title}
-      {(station || branch || failure || contextualChips.length > 0) && (
+      </span>{' '}
+      {(station ||
+        branch ||
+        failure ||
+        asksLater ||
+        notSentToo ||
+        contextualChips.length > 0) && (
         <span className="chat-row__differences">
+          {asksLater && (
+            <span className="chat-row__fact">
+              Asks you something · until {wakeTime(snoozedUntil, now)}
+            </span>
+          )}
+          {notSentToo && (
+            <span className="chat-row__failure">
+              {WORK_STATUS_WORDS.notSent}
+            </span>
+          )}
           {station && (
             <StationRunLabel
               peerTask={peerTask}
@@ -142,14 +251,19 @@ export function ChatRowCorners({
               data-testid="inbox-row-failure-reason"
               title={failure}
             >
-              {failure}
+              {failureCause(failure)}
             </span>
           )}
           <InboxRowChips chips={contextualChips} />
         </span>
       )}
       {status.reason && status.reason !== failure && (
-        <span className="sr-only" id={reasonId} aria-hidden="true">
+        <span
+          className="sr-only"
+          id={reasonId}
+          aria-hidden="true"
+          data-testid={failure ? undefined : REASON_TEST_IDS[status.rung]}
+        >
           {status.reason}
         </span>
       )}
@@ -161,17 +275,13 @@ export function ChatRowFacts({
   details,
   item,
   facts,
-  identity,
   status,
-  phone,
   canOpenPullRequest,
 }: {
   details: DeviceSettings['chatRowDetails'];
   item: HomeWorkItem;
   facts?: WorkFacts;
-  identity: WorkIdentity;
   status: WorkStatus;
-  phone: boolean;
   canOpenPullRequest: boolean;
 }) {
   const children = details.subagents ? status.childWorkCount : undefined;
@@ -237,18 +347,6 @@ export function ChatRowFacts({
               : undefined,
           }}
         />
-      )}
-      {details.engine && identity.marks.length > 0 && (
-        <span
-          role="img"
-          aria-label={identity.engineNames.join(', ') || item.agentLabel}
-        >
-          <IdentityMarks
-            identity={identity}
-            size={phone ? 18 : 16}
-            fallbackTitle={item.agentLabel}
-          />
-        </span>
       )}
     </span>
   );

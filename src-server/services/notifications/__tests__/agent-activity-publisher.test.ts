@@ -14,12 +14,14 @@ import { NATIVE_PUSH_SEALED_AAD_PREFIX } from '@kontourai/station-contracts/nati
 import type { SessionControlMode } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import { TURN_INTERRUPTED_WAITING_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { parseSendRequest } from '../../../../deploy/push-gateway/src/send-request.js';
 import { verifyStationRequest } from '../../../../deploy/push-gateway/src/station-auth.js';
 import { createAgentActivitySessionReader } from '../../../runtime/routes/agent-activity-session-reader.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { FinishedAlertEpisodes } from '../../orchestration/finished-alert-episodes.js';
+import { collectOpenRequests } from '../../orchestration/open-requests.js';
 import { buildOrchestrationSessionSummary } from '../../orchestration/orchestration-session-state.js';
 import { orchestrationStreamPresenceSubjectForSession } from '../../orchestration/orchestration-stream-presence.js';
 import {
@@ -179,6 +181,7 @@ function readSummaries(sessions: Map<string, CanonicalRuntimeEvent[]>) {
       loaded: session,
       persisted: session,
       events,
+      openRequestIds: [...collectOpenRequests(events).keys()],
       answerability: { answerable: true } as never,
     });
   });
@@ -670,6 +673,142 @@ describe('agent-activity publisher', () => {
     );
     expect(h.delivered[1]?.card.alert_title).toBe('Approval needed');
     await h.publisher.stop();
+  });
+
+  test('ten chats a restart cut off raise one alert, once', async () => {
+    const h = await harness();
+    for (let n = 0; n < 10; n += 1) {
+      const id = `s${n}`;
+      const events = sessionEvents(id, 'running', START - 1000);
+      events.push(
+        ev(id, START + n, {
+          method: 'turn.aborted',
+          turnId: 'turn-2',
+          reason: 'Turn interrupted',
+          recoveryTerminal: true,
+        }),
+        ev(id, START + n, {
+          method: 'session.state-changed',
+          sessionId: id,
+          from: 'running',
+          to: 'awaiting-approval',
+          sessionState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          interruptedTurnBoundary: { boundaryId: `boundary-${n}` },
+        }),
+      );
+      h.sessions.set(id, events);
+    }
+    await h.pairAndRegister();
+    for (let n = 0; n < 10; n += 1) h.emit('session.state-changed');
+    await h.settle();
+    const alerts = () =>
+      h.delivered.flatMap(({ card }) =>
+        card.alert_title ? [card.alert_title] : [],
+      );
+    expect(alerts()).toEqual(['10 chats were interrupted']);
+    expect(h.delivered[0]?.card.activity_line_0).toContain('Interrupted\t');
+    // Nothing is running, so the card does not claim that anything is.
+    expect(h.delivered[0]?.card.activity_active_count).toBe('0');
+    h.publisher.requestFlush();
+    await h.settle();
+    expect(alerts()).toHaveLength(1);
+    await h.publisher.stop();
+  });
+
+  test('one cut-off chat says on the phone what happened to it', async () => {
+    const h = await harness();
+    const events = sessionEvents('s1', 'running', START - 1000);
+    events.push(
+      ev('s1', START, {
+        method: 'turn.aborted',
+        turnId: 'turn-2',
+        reason: TURN_INTERRUPTED_WAITING_MESSAGE,
+        recoveryTerminal: true,
+      }),
+      ev('s1', START, {
+        method: 'session.state-changed',
+        sessionId: 's1',
+        from: 'running',
+        to: 'awaiting-approval',
+        reason: TURN_INTERRUPTED_WAITING_MESSAGE,
+        sessionState: 'needs_input',
+        transitionReason: 'runtime_exit',
+        transitionSource: 'system_recovery',
+        interruptedTurnBoundary: { boundaryId: 'boundary-1' },
+      }),
+    );
+    h.sessions.set('s1', events);
+    await h.pairAndRegister();
+    h.emit('session.state-changed');
+    await h.settle();
+    expect(h.delivered[0]?.card).toMatchObject({
+      alert_title: 'Work interrupted',
+      alert_body:
+        'Fix the flaky login test · Login App · Station restarted before you answered.',
+    });
+    await h.publisher.stop();
+  });
+
+  test('a question an engine sent as an approval alerts as a question, without its text', async () => {
+    const h = await harness();
+    h.sessions.set('s1', [
+      ...sessionEvents('s1', 'running', START - 1000),
+      ev('s1', START, {
+        method: 'request.opened',
+        turnId: 'turn-2',
+        requestId: 'req-1',
+        requestType: 'approval',
+        title: 'REQUEST_TITLE_SECRET',
+        payload: {
+          toolName: 'question',
+          inputRequest: {
+            schema: 'station.input-request/v1',
+            source: 'harness:opencode',
+            requester: 'OpenCode',
+            message: 'REQUEST_DESCRIPTION_SECRET',
+            body: {
+              kind: 'form',
+              fields: [{ name: 'q', kind: 'string', required: true }],
+            },
+          },
+        },
+      }),
+    ]);
+    await h.pairAndRegister();
+    h.emit('request.opened');
+    await h.settle();
+    const [sent] = h.delivered;
+    expect(sent?.card).toMatchObject({
+      alert_title: 'Question',
+      alert_body: 'Fix the flaky login test · Login App',
+      activity_phase: 'waiting_for_input',
+      activity_line_0: 'Input\tFix the flaky login test\tLogin App',
+    });
+    for (const secret of SECRETS)
+      expect(JSON.stringify(sent?.card)).not.toContain(secret);
+    await h.publisher.stop();
+  });
+
+  test('a cut-off chat reaches the card with its connection closed, a finished one does not alert', () => {
+    const cutOff = agentActivityRowFromSummary(
+      {
+        ...readSummaries(
+          new Map([['s1', sessionEvents('s1', 'running', START)]]),
+        )[0]!,
+        status: 'closed',
+        isLoaded: false,
+        lifecycleState: 'needs_input',
+        transitionReason: 'runtime_exit',
+        transitionSource: 'system_recovery',
+      },
+      () => undefined,
+    );
+    expect(agentActivityPhaseFor(cutOff)).toBe('waiting_for_input');
+    expect(
+      agentActivityPhaseFor({ ...cutOff, transitionReason: 'input_requested' }),
+    ).toBe('completed');
   });
 
   test('several new alerts in one flush arrive as one grouped alert, raised once', async () => {

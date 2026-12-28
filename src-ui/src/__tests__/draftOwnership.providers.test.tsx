@@ -282,6 +282,15 @@ beforeEach(() => {
       const { pathname } = new URL(input);
       const ok = (data: unknown) => Response.json({ success: true, data });
       if (pathname === '/api/auth/authority') {
+        if (here instanceof StationHttpError && here.accountFailure) {
+          return Response.json(
+            { error: { code: here.code }, details: here.details },
+            {
+              status: here.status,
+              headers: { 'X-Station-Authentication-Failure': 'account' },
+            },
+          );
+        }
         if (here instanceof Error) throw here;
         return Response.json(here);
       }
@@ -443,6 +452,49 @@ describe('on a page left open while somebody else signs in', () => {
       expect(await offered(field)).toBe('');
       await openPage(ALICE, Surface);
       expect(await offered(field)).toBe('For Alice only');
+    },
+  );
+
+  test.each(PLACES)(
+    'a conflicting sign-in on a member’s linked browser cannot restore $name',
+    async ({ Surface, field }) => {
+      const member: AuthorityObservation = {
+        ...ALICE,
+        grant: {
+          kind: 'device',
+          deviceId: 'alice-browser',
+          grantedScopes: ['orchestration:read', 'orchestration:operate'],
+        },
+      };
+      const conflict = new StationHttpError(401, 'Account conflict', {
+        code: 'account_identity_conflict',
+        accountFailure: true,
+        details: { connectedForSomeoneElse: true },
+      });
+      await openPage(member, Surface);
+      const words = 'Only Alice should see this';
+      await type(field, words);
+      await waitFor(() => expect(savedInTab()).toContain(words));
+
+      signedIn = BOB.principal.id;
+      here = conflict;
+      announceAccountChange();
+      await screen.findByRole(
+        'heading',
+        { name: 'Sign in again' },
+        { timeout: 3_000 },
+      );
+      expect(covered()).toBe(true);
+
+      // Reopen the same tab while the device and the account still disagree.
+      await openPage(conflict, Surface);
+      expect((await field()).value).toBe('');
+      expect(
+        screen.queryByRole('button', { name: 'Restore saved draft' }),
+      ).toBeNull();
+
+      await openPage(member, Surface);
+      expect(await offered(field)).toBe(words);
     },
   );
 

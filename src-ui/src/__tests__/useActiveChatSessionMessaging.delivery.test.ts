@@ -90,6 +90,7 @@ import {
   useCancelMessage,
   useSendMessage,
 } from '../hooks/useActiveChatSessionMessaging';
+import { discardMessage } from '../lib/messageDeliveryActions';
 import {
   _resetOutboundQueueStorage,
   _setOutboundQueueStorage,
@@ -242,6 +243,45 @@ describe('useSendMessage: durable before the request', () => {
           expect.objectContaining({ status: 'may-have-started' }),
         ]);
       }
+    },
+  );
+
+  it.each([
+    [
+      'chat-part-somebody-elses',
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.',
+    ],
+    ['another-code', 'Try again in a moment.'],
+  ])(
+    'a send refused with %s says at the message what is true',
+    async (code, words) => {
+      const elses = code === 'chat-part-somebody-elses';
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        new ChatHttpError(
+          new StationHttpError(400, elses ? words : 'Something', { code }),
+          true,
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result
+          .current(chat, 'codex', undefined, 'Keep these words')
+          ?.catch(() => undefined);
+      });
+      const state = activeChatsStore.getSnapshot()[chat]!;
+      const message = state.messages?.find((entry) => entry.role === 'user');
+      expect(message?.content).toBe('Keep these words');
+      expect(message?.deliveryNotice).toMatchObject({
+        state: 'not-sent',
+        description: words,
+      });
+      // The same request is refused again, so nothing offers it again; a
+      // refusal that may pass keeps its Retry.
+      expect(message?.action?.label).toBe(elses ? undefined : 'Retry');
+      expect(message?.deliveryNotice?.diagnostic).toBe(
+        elses ? '' : 'another-code: Something',
+      );
+      expect(state.status).toBe(elses ? 'idle' : 'error');
     },
   );
 
@@ -608,7 +648,7 @@ describe('useSendMessage: durable before the request', () => {
     ).toBe('delivered');
   });
 
-  it("no answer: the notice's Discard asks first, then withdraws the row awaiting Station's lookup", async () => {
+  it("no answer: one message says so, and its Discard withdraws the row awaiting Station's lookup", async () => {
     sendExecutionMessageMock.mockRejectedValueOnce(
       new TypeError('Failed to fetch'),
     );
@@ -619,19 +659,12 @@ describe('useSendMessage: durable before the request', () => {
     const body = sendExecutionMessageMock.mock.calls[0]?.[1] as {
       clientTurnId: string;
     };
-    const notice = activeChatsStore
-      .getSnapshot()
-      [chat]?.ephemeralMessages?.find(
-        (message) => message.action?.label === 'Discard…',
-      );
-    expect(notice?.content).toContain(
-      "Send wasn't confirmed — queued to retry automatically",
-    );
-    // The message may already have reached Station: the shared confirmation
-    // states the risk before the handler runs.
-    expect(notice?.action?.confirm).toBe('unconfirmed-discard');
+    // The bubble's own note speaks for it; nothing else in the chat does.
+    expect(
+      activeChatsStore.getSnapshot()[chat]?.ephemeralMessages ?? [],
+    ).toEqual([]);
     await act(async () => {
-      await notice!.action!.handler();
+      await discardMessage(chat, body.clientTurnId, 'unconfirmed');
     });
     expect(activeChatsStore.getSnapshot()[chat]?.error).toBeUndefined();
     expect(await outboundDispatch.snapshot()).toEqual([]);
@@ -673,7 +706,7 @@ describe('useSendMessage: durable before the request', () => {
         ),
     ],
   ] as const)(
-    "the notice's Discard still withdraws a %s row, after %s answered that Station never received it",
+    'Discard still withdraws a %s row, after %s answered that Station never received it',
     async (status, _asker, stationAnswersNotReceived) => {
       sendExecutionMessageMock.mockRejectedValueOnce(
         new TypeError('Failed to fetch'),
@@ -686,21 +719,13 @@ describe('useSendMessage: durable before the request', () => {
         clientTurnId: string;
       };
       // No longer awaiting the lookup: an ordinary unsent message that has
-      // not gone yet. Its chat notice, with its Discard, is still shown.
+      // not gone yet.
       await stationAnswersNotReceived(body.clientTurnId);
       expect(await outboundDispatch.snapshot()).toEqual([
         expect.objectContaining({ clientTurnId: body.clientTurnId, status }),
       ]);
-      const notice = activeChatsStore
-        .getSnapshot()
-        [chat]?.ephemeralMessages?.find(
-          (message) => message.action?.label === 'Discard…',
-        );
       await act(async () => {
-        await notice!.action!.handler();
-      });
-      expect(activeChatsStore.getSnapshot()[chat]).toMatchObject({
-        status: 'idle',
+        await discardMessage(chat, body.clientTurnId, 'not-sent');
       });
       expect(activeChatsStore.getSnapshot()[chat]?.error).toBeUndefined();
       expect(await outboundDispatch.snapshot()).toEqual([]);
@@ -793,17 +818,7 @@ describe('useSendMessage: durable before the request', () => {
         (message) => message.clientId === body.clientTurnId,
       ),
     ).toHaveLength(1);
-    expect(
-      state?.ephemeralMessages?.some(
-        (message) => message.action?.label === 'Retry',
-      ),
-    ).toBe(false);
-    expect(
-      state?.ephemeralMessages?.find((message) => message.queuedRetry),
-    ).toMatchObject({
-      content: "Send wasn't confirmed — queued to retry automatically",
-      action: { label: 'Discard…', confirm: 'unconfirmed-discard' },
-    });
+    expect(state?.ephemeralMessages ?? []).toEqual([]);
   });
 
   it("no answer at all: the row is released for Station's lookup under the SAME key, never resent blind", async () => {
@@ -2015,10 +2030,6 @@ describe('useSendMessage: durable before the request', () => {
       expect(state?.status).toBe(
         !delivered ? 'queued' : witness === 'lookup' ? 'idle' : 'sending',
       );
-      expect(
-        state?.ephemeralMessages?.some((message) => message.queuedRetry) ??
-          false,
-      ).toBe(!delivered);
       if (delivered) {
         expect(await outboundDispatch.snapshot()).toEqual([]);
         expect((await outboundDispatch.retiredKeys()).accepted).toContain(

@@ -19,12 +19,12 @@
     {
       "path": "docs/learn/media/shared-task-document.png",
       "kind": "image",
-      "digest": "0ad3e150c7108fbbba92f0cda1fbb2a923b67591676a5c180af908d1af8c7e8c",
+      "digest": "4a0662e9fd11c1a6c6a05fd841ad7846fc0683b9a2c11437c35da01b1a5b748d",
       "alt": "A Task Plan tab displaying a saved Brief above Task memory.",
       "caption": "The Plan tab displays the Brief after autosave and reload.",
       "scenario": "Autosave a shared brief",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS. Sample Task brief typed through the live UI and autosaved, then the page was reloaded and reopened on Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the presence avatar shows the capture account's initials; the account display name was substituted in the browser's status response. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated built Station (its own temporary home, interface built at 8b4ba1a8bf, server at 9fefbda912) in Playwright Chromium on macOS. Created the sample Project and Task through the shipped HTTP APIs, typed the sample brief through the live UI until it said Saved, then reloaded the page and reopened Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the Station name and the account's initials were replaced in the page before the capture. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
+      "capturedRevision": "8b4ba1a8bfdf96bc47cd22c47d992f830fa0b580",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -84,10 +84,7 @@
       "scenario": "Customize \u2192 Providers and Engines",
       "evidence": "5.8-second silent Chromium recording (VP9, 1440x900, dark theme) of the isolated Station dev instance at 61f5a2371d: the Providers list, the saved local provider and the Engines overview. The provider is a scripted local server on the capture host. The engine list and the host's found-engine list were answered empty in the browser, so the Engines overview has no connected engines. Trimmed to the journey with ffmpeg. No setup, provider check, sign-in or inference. A synthetic Station name is saved in the instance; the account display name was substituted in the browser's status response.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/connections.md",
-        "docs/learn/walkthroughs.md"
-      ]
+      "documents": ["docs/guides/connections.md", "docs/learn/walkthroughs.md"]
     },
     {
       "path": "docs/learn/media/repository-knowledge.png",
@@ -126,9 +123,7 @@
       "scenario": "Compare shared chat and Project start controls",
       "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Clean baseline c5f0c9ec70; no inline Project composer or destination control. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
       "capturedRevision": "c5f0c9ec70d93d3c555f019de5910750c65f365d",
-      "documents": [
-        "docs/design/chat-composer.md"
-      ]
+      "documents": ["docs/design/chat-composer.md"]
     },
     {
       "path": "docs/learn/media/new-chat-start-after.png",
@@ -139,9 +134,7 @@
       "scenario": "Compare shared chat and Project start controls",
       "evidence": "Isolated Station production build (temporary home, no engines or sign-ins found) at 7f7c805189 in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt, and the box's last line says where the chat runs. The model named is a scripted local provider. The computer's name was replaced with a sample name in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This is the current New chat screen; the Before frame beside it stays the c5f0c9ec70 baseline.",
       "capturedRevision": "7f7c80518969714d1cac3149704b406155200ffd",
-      "documents": [
-        "docs/design/chat-composer.md"
-      ]
+      "documents": ["docs/design/chat-composer.md"]
     },
     {
       "path": "docs/learn/media/project-start-before.png",
@@ -152,9 +145,7 @@
       "scenario": "Compare shared chat and Project start controls",
       "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Clean baseline c5f0c9ec70; no inline Project composer or destination control. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
       "capturedRevision": "c5f0c9ec70d93d3c555f019de5910750c65f365d",
-      "documents": [
-        "docs/design/chat-composer.md"
-      ]
+      "documents": ["docs/design/chat-composer.md"]
     },
     {
       "path": "docs/learn/media/project-start-after.png",
@@ -165,9 +156,7 @@
       "scenario": "Compare shared chat and Project start controls",
       "evidence": "Actual collaborative browser at 390x844 in light theme, same isolated sample Project/home. Development preview captured after c9a03dc150. Later atomic draft protection and custom Agent purpose changes do not change this pictured resting layout. No task submitted, provider inference, paired receiver, native shell or release qualification. Retained historical composer-redesign comparison; later account approval defaults and startup permission summaries are not shown or verified by this image.",
       "capturedRevision": "c9a03dc1502729ac4368dab0ae7222b59b486a4e",
-      "documents": [
-        "docs/design/chat-composer.md"
-      ]
+      "documents": ["docs/design/chat-composer.md"]
     },
     {
       "path": "docs/learn/media/oauth-mcp-sign-in-comparison.png",
@@ -178,9 +167,7 @@
       "scenario": "Customize \u2192 Tools \u2192 shared account sign-in",
       "evidence": "Mounted Station browser UI in Chromium dark theme with sample API responses and a neutral Workspace MCP fixture. The image is cropped to the sign-in controls. It shows the shared Station account and the suggested workspace.read scope before sign-in. No credentials or OAuth flow.",
       "capturedRevision": "be5485fae7b47fa5d73c0d9010c22101ca4073cd",
-      "documents": [
-        "docs/guides/connections.md"
-      ]
+      "documents": ["docs/guides/connections.md"]
     },
     {
       "path": "docs/learn/media/oauth-mcp-picker-comparison.png",
@@ -191,9 +178,7 @@
       "scenario": "OAuth MCP engine setup",
       "evidence": "EXECUTED: inspected recaptured Chrome desktop dark-theme mounted React components with synthetic local API responses and a neutral Workspace MCP fixture. The sign-in scene uses a shared-account response; the personal-source picker follows an ordinary Add click. Current component source bytes match f521b2fc806da3cbb35b3386ba623f9d9e7fa675. The left comparison retains the frozen pre-feature component fixture. No Station host, live OAuth provider, model turn, native or hosted acceptance. Browser JPEG was re-encoded as PNG without cropping, resizing or content edits.",
       "capturedRevision": "f521b2fc806da3cbb35b3386ba623f9d9e7fa675",
-      "documents": [
-        "docs/guides/connections.md"
-      ]
+      "documents": ["docs/guides/connections.md"]
     },
     {
       "path": "docs/learn/media/operator-s3-paired-before-sign-in.png",
@@ -204,9 +189,7 @@
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s3-consent-sign-in.png",
@@ -217,22 +200,18 @@
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s3-paired-after-sign-in.png",
       "kind": "image",
       "digest": "775924de7c947266d7ebff3e892b39b1916256e448545485a7dd639c67409044",
-      "alt": "A signed-in paired browser lists both devices with disabled access-change controls.",
-      "caption": "A signed-in paired browser lists both devices with disabled access-change controls.",
+      "alt": "A signed-in paired browser lists both devices and offers Change access and Remove. Each change needs a separate passkey confirmation.",
+      "caption": "A signed-in paired browser lists both devices and offers Change access and Remove. Each change needs a separate passkey confirmation.",
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s3-other-browser-refused.png",
@@ -243,9 +222,7 @@
       "scenario": "Operator passkey sign-in and read-only paired-device inventory (#3257 S3)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s4-before-sign-in.png",
@@ -256,9 +233,7 @@
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s4-after-sign-in.png",
@@ -269,9 +244,7 @@
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s4-step-up-review.png",
@@ -282,9 +255,7 @@
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s4-after-step-up.png",
@@ -295,9 +266,7 @@
       "scenario": "Per-action operator passkey step-up (#3257 S4)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/operator-s4-step-up-cancelled.png",
@@ -308,9 +277,7 @@
       "scenario": "Per-action operator passkey step-up cancellation (#3257 S4)",
       "evidence": "Captured in the passing operator-sessions product E2E using an isolated Station home, real pairing routes and passkey registry, the separate HTTPS consent origin, and Chromium\u2019s virtual authenticator. Inspected at 390px with synthetic browser and Device labels. The spec exercised the pictured operator sign-in and step-up states plus typed approval of a waiting Device. This evidence is for Chromium and the local fixture.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/guides/operator-passkeys.md"
-      ]
+      "documents": ["docs/guides/operator-passkeys.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-approve.png",
@@ -321,9 +288,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-deny.png",
@@ -334,9 +299,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-revoke.png",
@@ -347,9 +310,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-change.png",
@@ -360,9 +321,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-add.png",
@@ -373,9 +332,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-redirect-remove.png",
@@ -386,9 +343,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-add.png",
@@ -399,9 +354,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-cors-remove.png",
@@ -412,9 +365,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-desktop.png",
@@ -425,9 +376,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/outside-agent-r2b-approve-loopback.png",
@@ -438,113 +387,7 @@
       "scenario": "R2b outside-client passkey review (#4115)",
       "evidence": "Chromium recapture of the actual consent registrar HTML returned by the isolated R2b fixture. Requests used synthetic clients and private temporary stores. The 390px and 1280px render checks confirmed the review fits the viewport and carries outside-client action controls. This is render evidence. The fixture did not submit a browser assertion or complete an OAuth login.",
       "capturedRevision": "966ef0a9c579d2cef89434a566b48c0a22826f84",
-      "documents": [
-        "docs/design/outside-agent-mcp-r2b-evidence.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-before-390-dark.png",
-      "kind": "image",
-      "digest": "a999227b7b9324adccc12dbccff6ebfd40f2bcf840b0ae40c026570e40e1bebd",
-      "alt": "Chat settings before the Session Goal control, 390px dark theme.",
-      "caption": "Session Goal component comparison: before, 390px, dark.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel source extracted from 2a740cb43031655fbb33d549bfb0ba94a09113e3 with current styles. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-before-390-light.png",
-      "kind": "image",
-      "digest": "e72c615980e48af933f4bda16e8ec857acf3a9a8636c419ad42d0820605ccd6f",
-      "alt": "Chat settings before the Session Goal control, 390px light theme.",
-      "caption": "Session Goal component comparison: before, 390px, light.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel source extracted from 2a740cb43031655fbb33d549bfb0ba94a09113e3 with current styles. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-before-1440-dark.png",
-      "kind": "image",
-      "digest": "bef9777f7b6d32ce1c45a04a36610ec73cf055c9b1cdc0e5319a09726675ce96",
-      "alt": "Chat settings before the Session Goal control, 1440px dark theme.",
-      "caption": "Session Goal component comparison: before, 1440px, dark.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel source extracted from 2a740cb43031655fbb33d549bfb0ba94a09113e3 with current styles. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-before-1440-light.png",
-      "kind": "image",
-      "digest": "85b345b68f53075519fd7a81d63343e34ffe06cba8d7f89f0804bfbb0c32f88b",
-      "alt": "Chat settings before the Session Goal control, 1440px light theme.",
-      "caption": "Session Goal component comparison: before, 1440px, light.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Controlled Chromium component render using actual ChatSettingsPanel and styles at e4673c154e93f4eca46c55d5b805a5aacc1d696a; panel source extracted from 2a740cb43031655fbb33d549bfb0ba94a09113e3 with current styles. SDK/context observations are fixtures; unused Replay controls stubbed. Finite animations/fonts awaited, no JS errors or horizontal overflow; all four widths/themes inspected. No running Station, live engine, native shell, hosted, activation or release qualification.",
-      "capturedRevision": "e4673c154e93f4eca46c55d5b805a5aacc1d696a",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-after-390-dark.png",
-      "kind": "image",
-      "digest": "231323fcf86e50d7eaa895664e06860e3596d50f328c659dbe0435e29d630fda",
-      "alt": "Chat settings after the Session Goal control, 390px dark theme.",
-      "caption": "Session Goal component comparison: after, 390px, dark.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, dark theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-after-390-light.png",
-      "kind": "image",
-      "digest": "3635d5af6d1cdb6d55b031a254041bf84ffc6e266b067d9479699cc0e76e0907",
-      "alt": "Chat settings after the Session Goal control, 390px light theme.",
-      "caption": "Session Goal component comparison: after, 390px, light.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, light theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-after-1440-dark.png",
-      "kind": "image",
-      "digest": "58c422c42912d7f4a53d81e826fe898910d0a4f83abde57f9321db1c6afde187",
-      "alt": "Chat settings after the Session Goal control, 1440px dark theme.",
-      "caption": "Session Goal component comparison: after, 1440px, dark.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, dark theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
-      "documents": [
-        "docs/user/settings.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/session-goals-after-1440-light.png",
-      "kind": "image",
-      "digest": "9375b4cf099e319c3cb982801a88420e06b1fa438f08254bc83e5ad24f759247",
-      "alt": "Chat settings after the Session Goal control, 1440px light theme.",
-      "caption": "Session Goal component comparison: after, 1440px, light.",
-      "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, light theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
-      "documents": [
-        "docs/user/settings.md"
-      ]
+      "documents": ["docs/design/outside-agent-mcp-r2b-evidence.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-light.png",
@@ -555,9 +398,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-learning-390-dark.png",
@@ -568,9 +409,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-light.png",
@@ -581,9 +420,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-learning-1440-dark.png",
@@ -594,9 +431,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Chromium render from a temporary Playwright harness run on committed code at 73175be942 (a detached worktree of the branch head; the harness is not in the repository). It bundles the real LearningReviewPanel and LearningRecordReviewButton with index.css and their own stylesheets using esbuild, with useSurfaceVisibilityFlags stubbed so the learning-lifecycle-review preview is on, and mounts the panel above one Task standing decision record. The real SDK client's requests are answered in the test process by the real Project learning-review routes and LearningReviewService over the component tests' owner fixture (src-server/__test-utils__/learning-review-fixture.ts) and a fixed source text. Each row is one page. Left: the dialog open (Inspect source on the Keep evidence learning in row one, Review as learning on the record in row two). Right: the same page after the route's authorize refuses and every query is refetched, which closes the dialog. The four frames (390x844 with touch, or 1440x1100) are composed two by two under plain labels. UTC clock, reduced motion, bundled fonts loaded, no horizontal overflow or page errors. The panels compose granted and refused states of the SAME components, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-working-configuration.png",
@@ -607,9 +442,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-compaction.png",
@@ -620,9 +453,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-supervision.png",
@@ -633,9 +464,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
       "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/agent-efficiency-usage.png",
@@ -646,9 +475,7 @@
       "scenario": "Bounded agent work review",
       "evidence": "Controlled Chromium component capture at aa974f8e55 with real Usage across Stations controls and synthetic data. The 14-day view shows partial coverage, reported and missing costs, one Task and an empty receipt page. The table stacks labelled values at 390 CSS pixels. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
       "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
-      "documents": [
-        "docs/guides/agent-efficiency.md"
-      ]
+      "documents": ["docs/guides/agent-efficiency.md"]
     },
     {
       "path": "docs/learn/media/project-invitation-before-390-light.png",
@@ -659,9 +486,7 @@
       "scenario": "Project invitation management",
       "evidence": "Synthetic Project and local sign-in address in Chromium at 390px, light theme, before creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
       "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
-      "documents": [
-        "docs/guides/deployment-authentication.md"
-      ]
+      "documents": ["docs/guides/deployment-authentication.md"]
     },
     {
       "path": "docs/learn/media/project-invitation-before-1440-dark.png",
@@ -672,9 +497,7 @@
       "scenario": "Project invitation management",
       "evidence": "Synthetic Project and local sign-in address in Chromium at 1440px, dark theme, before creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
       "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
-      "documents": [
-        "docs/guides/deployment-authentication.md"
-      ]
+      "documents": ["docs/guides/deployment-authentication.md"]
     },
     {
       "path": "docs/learn/media/project-invitation-after-390-light.png",
@@ -685,9 +508,7 @@
       "scenario": "Project invitation management",
       "evidence": "Synthetic Project and local sign-in address in Chromium at 390px, light theme, after creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
       "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
-      "documents": [
-        "docs/guides/deployment-authentication.md"
-      ]
+      "documents": ["docs/guides/deployment-authentication.md"]
     },
     {
       "path": "docs/learn/media/project-invitation-after-1440-dark.png",
@@ -698,9 +519,7 @@
       "scenario": "Project invitation management",
       "evidence": "Synthetic Project and local sign-in address in Chromium at 1440px, dark theme, after creating a Viewer invitation. The mounted AccessSection and SDK use fixture responses at 896ff553db8f885762f7d2fad9121c0aaa9e1f72. The test checks action targets, keyboard focus, layout and reset. It does not establish network reachability or human onboarding.",
       "capturedRevision": "896ff553db8f885762f7d2fad9121c0aaa9e1f72",
-      "documents": [
-        "docs/guides/deployment-authentication.md"
-      ]
+      "documents": ["docs/guides/deployment-authentication.md"]
     },
     {
       "path": "docs/learn/media/updates-before-390-dark.png",
@@ -711,10 +530,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 390px, dark theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
       "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/updates-after-390-dark.png",
@@ -725,10 +541,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/updates-before-1440-light.png",
@@ -739,10 +552,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 1440px, light theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
       "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/updates-after-1440-light.png",
@@ -753,10 +563,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/updates-history-after-390-dark.png",
@@ -767,10 +574,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/updates-notes-after-390-light.png",
@@ -781,10 +585,7 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "The what's new dialog in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone it is a bottom sheet with a drag handle and the sheet title. Run from a scratch copy of tests/server-older-banner.spec.ts that gives WhatsNewDialog the title its caller PostUpdateChangelog builds (Home server updated to 0.1.11-nightly.246303); the committed spec passes none, so its own frame has an empty header. The copied learning-media test passed in Playwright Chromium on macOS and this PNG was inspected. GitHub responses, update state and connection identity are controlled; the harness leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors. This is presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
+      "documents": ["docs/guides/nightly.md", "docs/patterns/frontend.md"]
     },
     {
       "path": "docs/learn/media/child-tool-text-before-390-dark.png",
@@ -795,9 +596,7 @@
       "scenario": "Read a child transcript with missing tool text",
       "evidence": "Controlled Chromium product journey at 092eebec8017dd9a6b04d6e2ed1d30d47cd0c197, with synthetic child transcript data and asserted account theme. Historical before control: mapper bytes from main a7017a3e515c893c233767e4598350d636e1a49e were temporarily substituted; mapper SHA256 cc201803e1d49e0b3a6cf2a6afa96eba948680317069dd0857ebf26b1d9d7a99. All six missing-text assertions failed as intended; the legacy-route control passed. The committed mapper was restored byte-exactly. No live-provider, native-shell, physical-device or whole-epic qualification. Historical surrounding Home and dock chrome from the captured revision is retained; these comparisons illustrate tool-text semantics, not current Home appearance.",
       "capturedRevision": "092eebec8017dd9a6b04d6e2ed1d30d47cd0c197",
-      "documents": [
-        "docs/user/getting-started.md"
-      ]
+      "documents": ["docs/user/getting-started.md"]
     },
     {
       "path": "docs/learn/media/child-tool-text-after-390-dark.png",
@@ -808,9 +607,7 @@
       "scenario": "Read a child transcript with missing tool text",
       "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS, full-screen chat at 390x844 in dark theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/user/getting-started.md"
-      ]
+      "documents": ["docs/user/getting-started.md"]
     },
     {
       "path": "docs/learn/media/child-tool-text-before-1440-light.png",
@@ -821,9 +618,7 @@
       "scenario": "Read a child transcript with missing tool text",
       "evidence": "Controlled Chromium product journey at 092eebec8017dd9a6b04d6e2ed1d30d47cd0c197, with synthetic child transcript data and asserted account theme. Historical before control: mapper bytes from main a7017a3e515c893c233767e4598350d636e1a49e were temporarily substituted; mapper SHA256 cc201803e1d49e0b3a6cf2a6afa96eba948680317069dd0857ebf26b1d9d7a99. All six missing-text assertions failed as intended; the legacy-route control passed. The committed mapper was restored byte-exactly. No live-provider, native-shell, physical-device or whole-epic qualification. Historical surrounding Home and dock chrome from the captured revision is retained; these comparisons illustrate tool-text semantics, not current Home appearance.",
       "capturedRevision": "092eebec8017dd9a6b04d6e2ed1d30d47cd0c197",
-      "documents": [
-        "docs/user/getting-started.md"
-      ]
+      "documents": ["docs/user/getting-started.md"]
     },
     {
       "path": "docs/learn/media/child-tool-text-after-1440-light.png",
@@ -834,9 +629,7 @@
       "scenario": "Read a child transcript with missing tool text",
       "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read, full-height dock at 1440x1000 in light theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed outside the committed tests. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance: the dock's chat list stands on 72% of the panel over the scene. No horizontal overflow (document width 1440) or page errors. Fixture data only: no live provider, native shell or physical device.",
       "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
-      "documents": [
-        "docs/user/getting-started.md"
-      ]
+      "documents": ["docs/user/getting-started.md"]
     }
   ]
 }

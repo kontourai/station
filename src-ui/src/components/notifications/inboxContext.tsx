@@ -53,8 +53,6 @@ export interface InboxContextPart {
   value: string;
   /** A Station part naming ANOTHER Station than the one being read. */
   remote?: boolean;
-  /** The engine without its model, for the tray's one-line form. */
-  brief?: string;
   agent?: ComponentProps<typeof AgentIcon>['agent'];
   projectIcon?: string;
   projectSlug?: string;
@@ -89,6 +87,8 @@ interface ContextFacts {
   /** A paired or SSH Station that runs the work, as the item names it. */
   environmentName?: string;
   engine?: string;
+  /** The engine the person connected, where `engine` only says that it is one. */
+  engineName?: string;
   agent?: string;
   agentIdentity?: ComponentProps<typeof AgentIcon>['agent'];
   projectIdentity?: { name: string; slug: string; icon?: string };
@@ -159,18 +159,48 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
     if (part?.kind === 'agent')
       part.agent = facts.agentIdentity ?? { name: agent, slug: agent };
   }
-  if (engine) {
-    const label = engineDisplayLabel(engine) ?? engine;
+  // An engine the person connected goes by its own name or none, and never
+  // twice: its agent often has the same.
+  const connected = engine === 'acp';
+  const agentName = parts.find(({ kind }) => kind === 'agent')?.value;
+  const said =
+    connected &&
+    (facts.engineName
+      ? facts.engineName.toLowerCase() === agentName?.toLowerCase()
+      : agentName !== undefined);
+  if (engine && !said) {
+    const label =
+      (connected && facts.engineName) || (engineDisplayLabel(engine) ?? engine);
     push(
       'engine',
       session?.model
         ? `${label} · ${modelIdentityLabel(session.model)}`
         : label,
     );
-    const last = parts.at(-1);
-    if (last?.kind === 'engine') last.brief = label;
   }
   return parts;
+}
+
+/**
+ * What a request is headed with: the chat it comes from, by the name the chat
+ * list and Home use, and then what it asks. A chat this page does not know
+ * leaves the request's own words as the heading.
+ */
+export function requestHeading(
+  item: AttentionItem,
+  context: readonly InboxContextPart[],
+): { title: string; ask?: string; context: readonly InboxContextPart[] } {
+  const chat =
+    item.kind === 'approval' || item.kind === 'review_pending'
+      ? context.find((part) => part.kind === 'chat')
+      : undefined;
+  return chat
+    ? {
+        title: chat.value,
+        ask: item.title,
+        context: context.filter((part) => part !== chat),
+      }
+    : { title: item.title, context };
 }
 
 /** The session an attention item is about, by the ids its contract carries. */
@@ -273,11 +303,24 @@ export function useInboxContext() {
           ? pairedStationName(item.environmentName)
           : undefined,
         engine: 'engine' in item ? item.engine : undefined,
+        engineName: item.engineName,
         agent,
         localStationName,
       });
     },
     [identities, localStationName, sessions],
+  );
+  /** The chat an entry belongs to, by the name the chat list has for it. */
+  const chatName = useCallback(
+    (item: AttentionItem): string | undefined => {
+      const session = sessions.get(attentionThreadId(item) ?? '');
+      if (session) return sessionTitle(session);
+      // These are titled with their chat or Task, the others with what they ask.
+      return item.kind === 'session-failed' || item.kind === 'task-question'
+        ? item.title
+        : undefined;
+    },
+    [sessions],
   );
   const forNotification = useCallback(
     (notification: Notification): InboxContextPart[] => {
@@ -316,7 +359,7 @@ export function useInboxContext() {
     },
     [identities, localStationName, sessions],
   );
-  return { forAttention, forNotification };
+  return { forAttention, forNotification, chatName };
 }
 
 /** The context line: one glyph-led chip per known part. */
@@ -327,17 +370,19 @@ export function InboxContextLine({
 }: {
   parts: readonly InboxContextPart[];
   className?: string;
-  /** The tray shows project, machine, agent and engine. */
-  compact?: boolean;
+  /**
+   * For the bell, whose line holds two whole names: the Project and the agent.
+   * Work on another Station names it, and `with-station` names every one: for
+   * a person who has several.
+   */
+  compact?: boolean | 'with-station';
 }) {
-  const agent = allParts.find((part) => part.kind === 'agent');
   const parts = compact
-    ? (['project', 'station', 'agent', 'engine'] as const).flatMap((kind) =>
-        allParts.filter(
-          (part) =>
-            part.kind === kind &&
-            (kind !== 'engine' || (part.brief ?? part.value) !== agent?.value),
-        ),
+    ? allParts.filter(
+        ({ kind, remote }) =>
+          kind === 'project' ||
+          kind === 'agent' ||
+          (kind === 'station' && (remote || compact === 'with-station')),
       )
     : allParts;
   if (parts.length === 0) return null;
@@ -368,9 +413,7 @@ export function InboxContextLine({
               <Glyph className="inbox-context__glyph" />
             )}
             <span className="sr-only">{part.label}: </span>
-            <span className="inbox-context__value">
-              {compact ? (part.brief ?? part.value) : part.value}
-            </span>
+            <span className="inbox-context__value">{part.value}</span>
           </li>
         );
       })}

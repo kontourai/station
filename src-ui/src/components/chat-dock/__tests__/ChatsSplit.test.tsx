@@ -3,13 +3,13 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { renderChatList as render } from '../../../__tests__/helpers/chat-list-providers';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -58,7 +58,6 @@ function Workspace() {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
       />
       <article aria-label="Open chat">

@@ -20,8 +20,8 @@ import { ConversationStopControl } from '../../components/conversation/Conversat
 import {
   ArrowDownGlyph,
   ArrowRightGlyph,
+  InfoGlyph,
   TerminalGlyph,
-  WarningGlyph,
 } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
 import { useModelName } from '../../contexts/ModelNameContext';
@@ -322,10 +322,10 @@ export function ChildWorkRow({
           )}
         </span>
         <span className="child-work-row__status" data-status={status}>
-          {/* Finished, but the reply stopped short: the warning mark beside the word. */}
+          {/* Finished, but the reply stopped short: a neutral mark beside the word. */}
           {status === 'cut-off' ? (
             <span className="child-work-row__status-label">
-              <WarningGlyph />
+              <InfoGlyph />
               {childWorkStatusLabel(item)}
             </span>
           ) : (

@@ -8,6 +8,7 @@ import {
   formatMeasuredTokens,
   UNREPORTED_MEASUREMENT_TEXT,
 } from '@kontourai/station-shared/usage-measurement';
+import { InlineLink } from '../../components/InlineLink';
 import { PageSection } from '../../components/PageSection';
 import {
   describeReadFailureDetail,
@@ -21,6 +22,11 @@ import {
   formatCostBuckets,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import {
+  MODEL_NOT_REPORTED,
+  modelIdLabels,
+} from '../../utils/modelCapabilities';
+import { settingsDeepLinkUrl } from '../settings/settings-deep-link';
 
 const DAYS = 30;
 
@@ -55,7 +61,7 @@ function UsageTable({
 }: {
   caption: string;
   rows: readonly UsageRollupRow[];
-  label: (row: UsageRollupRow) => string;
+  label: (row: UsageRollupRow) => React.ReactNode;
   showEstimates: boolean;
 }) {
   return (
@@ -89,7 +95,7 @@ function useProjectUsage(slug: string, groupBy: 'task' | 'model') {
   );
 }
 
-function UsageNote({ children }: { children: string }) {
+function UsageNote({ children }: { children: React.ReactNode }) {
   return <p className="project-settings__usage-note">{children}</p>;
 }
 
@@ -113,7 +119,16 @@ function UsageNotes({
       )}
       {!showEstimates && estimated.length > 0 && (
         <UsageNote>
-          Estimated costs are hidden. Change this in Settings › Chat and voice.
+          Estimated costs are hidden. Change this in{' '}
+          <InlineLink
+            to={settingsDeepLinkUrl({
+              view: 'chat',
+              highlight: 'under-each-answer',
+            })}
+          >
+            Settings › Chat › Under each answer
+          </InlineLink>
+          .
         </UsageNote>
       )}
       {showEstimates &&
@@ -149,12 +164,17 @@ function ModelUsage({
     );
   if (!query.data)
     return <SkeletonBlock count={1} label="Loading usage by model" />;
+  const nameOf = modelIdLabels(
+    query.data.rows.flatMap(({ model }) => (model ? [model] : [])),
+  );
   return (
     <UsageTable
       caption="By model"
       rows={query.data.rows}
       showEstimates={showEstimates}
-      label={(row) => row.model ?? 'Model not reported'}
+      label={({ model }) =>
+        model ? <span title={model}>{nameOf(model)}</span> : MODEL_NOT_REPORTED
+      }
     />
   );
 }

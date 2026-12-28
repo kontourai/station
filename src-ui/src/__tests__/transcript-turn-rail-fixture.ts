@@ -103,6 +103,9 @@ export function appCss(): string {
   const css = [
     'src-ui/src/index.css',
     'src-ui/src/components/ActionOverflowMenu.css',
+    // In the shell's first download: the empty notice above the box floats, and
+    // must never take room, not even for a moment.
+    'src-ui/src/components/state/AttachedNotice.css',
     'src-ui/src/components/chat/chat.css',
     'src-ui/src/components/control-surfaces.css',
     'src-ui/src/components/chat/TranscriptTurnRail.css',

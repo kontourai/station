@@ -1,9 +1,6 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { ownedWorkUnknownReasons } from '@kontourai/station-contracts/session-attention';
-import {
-  type TaskMemoryRecord,
-  taskAwaitsAnswer,
-} from '@kontourai/station-contracts/task-memory';
+import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -83,19 +80,17 @@ export interface WorkActivity {
   childWorkCount?: number;
 }
 
-export function taskQuestionTarget(
-  createdAt: string,
-  record: TaskMemoryRecord,
-) {
-  return JSON.stringify([createdAt, record.key, record.version]);
-}
-
 export interface WorkFacts {
   /**
    * When a durable Task was created (`TaskRecord.createdAt`). The one fact a
    * list row can show that differs between Tasks named alike.
    */
   taskCreatedAt?: string;
+  /**
+   * The Session a durable Task runs in now, once its conversation has moved on
+   * from the first one the Task names (`currentExecution`).
+   */
+  taskRunSessionId?: string;
   taskOpenQuestionCount?: number;
   taskQuestionsUnavailable?: true;
   taskAttention?:
@@ -121,8 +116,22 @@ export interface WorkFacts {
   /** Recorded run root, resolved against this presentation's row identities. */
   runRootId?: string;
   station?: { id: string; label: string };
+  /** The channel or Task the chat was asked in, until the person writes in it. */
+  askedIn?: OrchestrationSessionSummary['askedIn'];
+  /** That Station didn't answer the last looks: the state is the last known. */
+  stationSilent?: true;
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
+  /** What cut the work off, where `attention` is `interrupted`. */
+  interruptedWork?: OrchestrationSessionSummary['interruptedWork'];
+  /**
+   * How many requests of this row stand open in the bell. Absent while the
+   * bell has not answered, and for a chat on another Station: then the row's
+   * own state says whether it needs the person.
+   */
+  openRequests?: number;
+  /** How many messages the person wrote here were not sent. One request. */
+  notSent?: number;
   activity?: WorkActivity;
   /**
    * #5398: messages this device sent in this conversation whose delivery
@@ -149,6 +158,8 @@ export interface WorkFacts {
    * item, not an item field, so the Home role projection is unchanged.
    */
   engineOpenedTurn?: true;
+  /** An automation started this conversation (the inventory's `automation`). */
+  startedByAutomation?: true;
   /**
    * The Session's latest turn completed at the engine's output limit
    * (`lastTurnCutOff`), so its reply is incomplete. Set only beside a
@@ -365,6 +376,7 @@ export function buildWorkFacts({
         id: session.delegation.environmentId,
         label: pairedStationName(session.delegation.environmentName),
       };
+      if (session.delegation.statusUnavailable) entry.stationSilent = true;
     }
     if (
       session &&
@@ -373,6 +385,7 @@ export function buildWorkFacts({
         : session.latestTurnTrigger === 'provider')
     )
       entry.engineOpenedTurn = true;
+    if (session?.askedIn) entry.askedIn = session.askedIn;
     if (unconfirmedByRow.size > 0 && item.kind !== 'remote-session') {
       const unconfirmed = [
         ...new Map(
@@ -390,6 +403,11 @@ export function buildWorkFacts({
       entry.cutOff = true;
     const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
     if (task?.createdAt) entry.taskCreatedAt = task.createdAt;
+    const taskRun = sessionByThread
+      .get(task?.sessionId?.trim() ?? '')
+      ?.currentSessionId?.trim();
+    if (taskRun && taskRun !== task?.sessionId?.trim())
+      entry.taskRunSessionId = taskRun;
     if (task?.openQuestionCountUnavailable)
       entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {
@@ -443,6 +461,8 @@ export function buildWorkFacts({
         ),
       );
       if (attention) entry.attention = attention;
+      if (attention === 'interrupted' && session?.interruptedWork)
+        entry.interruptedWork = session.interruptedWork;
     }
     if (item.lifecycleLabel === 'Running') {
       if (session?.ownedWork) {
@@ -476,6 +496,7 @@ export function buildWorkFacts({
         entry.pullRequests = conversation.pullRequests;
       if (conversation?.observedWorkspace)
         entry.observedWorkspace = conversation.observedWorkspace;
+      if (conversation?.automation) entry.startedByAutomation = true;
     }
     facts.set(item.id, entry);
   }

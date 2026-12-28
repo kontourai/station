@@ -11,7 +11,8 @@ plain-language names.
   current registered default binding, which may come from a plugin or command skill.
 - Each row explains the registered condition. **Advanced** shows its exact
   rule and explains how modal and input ownership can take priority. Commands
-  are listed when registered in the current view. A listed command with a
+  are listed when registered in the current view. The four commands of the Chats
+  page are always listed, marked **Chats page**. A listed command with a
   cleared binding shows **Not set**.
 - Some known browser-reserved combinations carry a warning. They may work more reliably
   in the desktop app because a browser can intercept them first.
@@ -41,9 +42,11 @@ in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
 With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
-and its items, the Station by name, Discover apps and Settings. It uses two
-columns on a wide screen and one on a phone. **Actions** starts with New chat,
-New project, Connect a device and Add a provider. **Chats** follows.
+and its items, the Station by name, Devices with access, Discover apps and
+Settings. Search for `phone` to find **Devices with access**. The list uses
+two columns on a wide screen and one on a phone. **Actions** includes New
+chat, New project, Add a provider and, where available, Connect a device.
+Members do not get commands that run apps. **Chats** follows.
 
 Type to search a ranked list of places, actions and chats. When an unfiltered
 search has no matches, **Ask Station about …** opens a new chat with your text
@@ -128,7 +131,7 @@ browser captures the shortcut.
 
 ## Return in chat
 
-Choose **Chat settings → Return in chat** on each device. Automatic uses Return
+Choose **Settings › Chat › Return in chat** on each device. Automatic uses Return
 to send on desktop and to insert a new line on touch devices. You can explicitly
 choose either behavior, including for an attached tablet keyboard. Shift+Return
 always inserts a line; Ctrl/Cmd+Return sends. Return never submits during IME

@@ -23,6 +23,8 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
     Date.now() - 152_000;
 
   (scheduler as unknown as { checkHealth(): void }).checkHealth();
+  // No automation waits for it, so nobody has to do anything.
+  expect(scheduler.standsStillSince()).toBeUndefined();
   await scheduler.stop();
 
   expect(schedule).toHaveBeenCalledOnce();
@@ -45,4 +47,41 @@ test('a stale scheduler heartbeat reads as automations not running, with an Open
   expect(notice.actions).toEqual([
     { id: 'view-scheduler', label: 'Open Automations' },
   ]);
+});
+
+test('it stands still from its last run until it runs again, and only while an automation waits', async () => {
+  const ledger = createSchedulerLedger({
+    directory: makeTempDir('station-scheduler-stands-still-'),
+  });
+  const scheduler = new BuiltinScheduler({
+    ledger,
+    turnAdapter: { invoke: vi.fn() },
+  });
+  const inner = scheduler as unknown as {
+    lastTickAt: number;
+    checkHealth(): void;
+    tick(): void;
+  };
+  await scheduler.addJob({
+    name: 'nightly',
+    schedule: { kind: 'every', everyMs: 86_400_000 },
+    prompt: 'Write the report.',
+    agent: 'helper',
+  });
+  const last = Date.now() - 152_000;
+  inner.lastTickAt = last;
+  // A computer that just woke: old by the clock, not yet looked at.
+  expect(scheduler.standsStillSince()).toBeUndefined();
+  inner.checkHealth();
+  expect(scheduler.standsStillSince()).toBe(new Date(last).toISOString());
+  // Its storage can be the reason, and must not hide it.
+  const list = vi.spyOn(ledger, 'list').mockReturnValue({
+    kind: 'unavailable',
+    reason: 'corrupt',
+  } as never);
+  expect(scheduler.standsStillSince()).toBeDefined();
+  list.mockRestore();
+  inner.tick();
+  expect(scheduler.standsStillSince()).toBeUndefined();
+  await scheduler.stop();
 });

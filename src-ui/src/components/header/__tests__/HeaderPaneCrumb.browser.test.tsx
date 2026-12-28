@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { getBlockingAccessibilityViolations } from '../../../../../tests/helpers/accessibility';
@@ -52,7 +53,11 @@ vi.mock('../../../contexts/KeyboardShortcutsContext', async (original) => ({
   }),
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({ useAgents: () => [] }));
-vi.mock('../HeaderActions', () => ({ HeaderActions: () => null }));
+// A phone's search button stands among the bar's own buttons.
+vi.mock('../HeaderActions', () => ({
+  HeaderActions: ({ search }: { search?: ReactNode }) =>
+    search ? <div className="app-toolbar__actions">{search}</div> : null,
+}));
 vi.mock('../RegionToolbarControls', () => ({
   RegionToolbarControls: () => null,
 }));
@@ -380,6 +385,119 @@ test('in a narrow window the page name keeps its room and nothing runs under the
     }
   } finally {
     await page.close();
+  }
+});
+
+// A connection drops without asking: what a finger is on its way to must still
+// be there when it lands.
+test('on a phone nothing moves when the Station goes offline, only the name gets shorter', async () => {
+  mobile.value = true;
+  const pane = await headerMarkup(PANE).finally(() => {
+    mobile.value = false;
+  });
+  // Each computer has another fallback font here, and a person can choose their
+  // own: wider letters must not move anything, either.
+  for (const letters of ['', '* { letter-spacing: 0.06em !important }']) {
+    for (const [width, trail] of [390, 375, 360, 320].flatMap((width) => [
+      [width, true] as const,
+      [width, false] as const,
+    ])) {
+      const context = `${width}${letters && ', wide letters'}`;
+      const page = await browser.newPage({ viewport: { width, height: 120 } });
+      try {
+        await page.setContent(
+          `<!doctype html><html data-theme="light"><head><style>${css} ${letters}</style></head>` +
+            `<body style="margin:0">${pane}</body></html>`,
+        );
+        const at = (word: string | null) =>
+          page.evaluate(
+            ([word, trail]) => {
+              const bar = document.querySelector('.app-toolbar')!;
+              if (!trail)
+                bar.querySelector('.app-toolbar__breadcrumb')?.remove();
+              const search = bar.querySelector('.app-toolbar__palette-entry')!;
+              bar.querySelector('.app-toolbar__actions')?.remove();
+              const actions = document.createElement('div');
+              actions.className = 'app-toolbar__actions';
+              const icon = (name: string) =>
+                `<button type="button" class="app-toolbar__icon-btn" aria-label="${name}"><svg width="16" height="16"></svg></button>`;
+              actions.innerHTML =
+                '<button type="button" class="app-toolbar__icon-btn app-toolbar__conn">' +
+                '<span style="flex:none;inline-size:7px"></span>' +
+                '<span class="app-toolbar__conn-label">Studio</span>' +
+                (word
+                  ? ` <span class="app-toolbar__conn-state app-toolbar__conn-state--said">${word}</span>`
+                  : '') +
+                '<svg class="choice-caret" width="14" height="14"></svg></button>' +
+                icon('Inbox') +
+                icon('More');
+              actions.firstElementChild!.after(search);
+              bar.append(actions);
+              const word_ = document.querySelector('.app-toolbar__conn-state');
+              return {
+                places: [
+                  '.app-toolbar__sidebar-toggle',
+                  '.app-toolbar__logo',
+                  '.app-toolbar__palette-entry',
+                  '[aria-label="Inbox"]',
+                  '[aria-label="More"]',
+                ].map((selector) =>
+                  Math.round(
+                    document.querySelector(selector)!.getBoundingClientRect()
+                      .left,
+                  ),
+                ),
+                // Whole or sensibly shortened, or not there at all.
+                names: [
+                  ...bar.querySelectorAll(
+                    '.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current',
+                  ),
+                ].map((name) => Math.round(name.getBoundingClientRect().width)),
+                // Where the Station button ends: "Offline" grows to its left.
+                station: Math.round(
+                  bar
+                    .querySelector('.app-toolbar__conn')!
+                    .getBoundingClientRect().right,
+                ),
+                overflow: bar.scrollWidth - bar.clientWidth,
+                fromLogo: Math.round(
+                  (bar
+                    .querySelector('.app-toolbar__breadcrumb-link')
+                    ?.getBoundingClientRect().left ?? 0) -
+                    bar
+                      .querySelector('.app-toolbar__logo')!
+                      .getBoundingClientRect().right,
+                ),
+                cut: !!word_ && word_.scrollWidth > word_.clientWidth,
+              };
+            },
+            [word, trail] as const,
+          );
+        const calm = await at(null);
+        expect(calm.overflow, context).toBe(0);
+        // Four letters and the dots at least, or no name.
+        const readable = (names: number[], when: string) => {
+          for (const name of names)
+            expect(name === 0 || name >= 34, `${name} ${when}`).toBe(true);
+        };
+        readable(calm.names, context);
+        // Every usual phone shows it, clear of the logo; the narrowest may not.
+        if (trail && width >= 360) {
+          expect(Math.min(...calm.names)).not.toBe(0);
+          expect(calm.fromLogo).toBeGreaterThanOrEqual(6);
+        }
+        for (const word of ['Offline', 'Busy']) {
+          const { names, fromLogo: _, ...said } = await at(word);
+          const { names: before, fromLogo: __, ...still } = calm;
+          expect(said, `${word} at ${context}`).toEqual(still);
+          readable(names, `with ${word} at ${context}`);
+          for (const [index, name] of names.entries())
+            expect(name).toBeLessThanOrEqual(before[index]);
+        }
+      } finally {
+        await page.close();
+      }
+    }
   }
 });
 

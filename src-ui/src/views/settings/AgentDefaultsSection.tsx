@@ -12,10 +12,10 @@ import {
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
-import { useNavigation } from '../../contexts/NavigationContext';
 import type { AppConfig } from '../../types';
 import {
   preferredChatRuntime,
@@ -165,7 +165,6 @@ export function AgentDefaultsSection({
   /** Rows above the model and prompt editors. */
   first?: ReactNode;
 }) {
-  const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
@@ -236,13 +235,7 @@ export function AgentDefaultsSection({
               </span>
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
-                <button
-                  type="button"
-                  className="button button--link"
-                  onClick={() => navigate('/agents')}
-                >
-                  Open Agents
-                </button>
+                <InlineLink to="/agents">Open Agents</InlineLink>
               </span>
             </>
           )}
@@ -277,13 +270,7 @@ export function AgentDefaultsSection({
             </span>
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
-              <button
-                type="button"
-                className="button button--link"
-                onClick={() => navigate('/agents')}
-              >
-                Open Agents
-              </button>
+              <InlineLink to="/agents">Open Agents</InlineLink>
             </span>
           </div>
         ) : null}
@@ -300,11 +287,12 @@ export function AgentDefaultsSection({
           <ManagedFieldset provenance={systemPromptProvenance}>
             <textarea
               id="systemPrompt"
+              aria-describedby="systemPrompt-help"
               value={config.systemPrompt || ''}
               onChange={(event) =>
                 onChange({ ...config, systemPrompt: event.target.value })
               }
-              placeholder="Instructions for prompts built by Station…"
+              placeholder="Leave empty to add nothing."
               rows={6}
             />
           </ManagedFieldset>
@@ -320,11 +308,12 @@ export function AgentDefaultsSection({
               {validationErrors.systemPrompt}
             </span>
           )}
-          <span className="settings__field-hint">
+          <span className="settings__field-hint" id="systemPrompt-help">
             {
               APP_SETTINGS_REGISTRY.find(({ key }) => key === 'systemPrompt')
                 ?.help
-            }
+            }{' '}
+            Claude Code, Codex and other engines use their own.
           </span>
         </div>
 

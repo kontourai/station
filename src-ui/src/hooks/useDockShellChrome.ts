@@ -130,7 +130,7 @@ export interface DockShellChrome {
    * computations that could disagree mid-render.
    */
   isCollapsedDragPreview: boolean;
-  /** Closed, and the person chose no bar for it (`closedPanelBar`). */
+  /** The bottom dock is a corner button instead of a row of tabs. */
   isClosedWithoutBar: boolean;
   toolbarHeight: number;
   collapsedHeight: number;
@@ -559,18 +559,16 @@ export function useDockShellChrome({
   });
   const [liveDragHeight, setLiveDragHeight] = useState<number | null>(null);
   const isCollapsedDragPreview = !readerIsDockOpen && liveDragHeight !== null;
-  // Only where the toolbar has a button to open it: a phone, a tablet and a
-  // window with one panel always keep the bar.
   const coarse = useCoarsePointer();
   const isClosedWithoutBar =
-    settings.closedPanelBar === false &&
-    preview.enabled &&
-    !coarse &&
     !isMobile &&
-    availableDockSlotPlacements.length > 1 &&
     effectiveDockSlotPlacement === 'bottom' &&
     !readerIsDockOpen &&
-    !isCollapsedDragPreview;
+    !isCollapsedDragPreview &&
+    (!preview.enabled ||
+      (!coarse &&
+        availableDockSlotPlacements.length > 1 &&
+        settings.closedPanelBar === false));
 
   // The toolbar's height is not a mount-time constant: it can be hidden or not
   // yet laid out when the dock mounts (a full-screen mobile chat, a route that
@@ -619,10 +617,10 @@ export function useDockShellChrome({
     void coarse;
     if (typeof window === 'undefined') return DOCK_COLLAPSED_HEIGHT;
     const raw = getComputedStyle(document.documentElement).getPropertyValue(
-      '--dock-closed-size',
+      isClosedWithoutBar ? '--closed-dock-size' : '--dock-closed-size',
     );
     return parseInt(raw, 10) || DOCK_COLLAPSED_HEIGHT;
-  }, [coarse, isMobile]);
+  }, [coarse, isClosedWithoutBar, isMobile]);
   // One set of metrics for every height this hook resolves, so a control's
   // level and the level a drag lands on are always the same pixels.
   const snapMetrics = useMemo<SnapMetrics>(
@@ -930,7 +928,7 @@ export function useDockShellChrome({
     const geometry = deriveDockSlotGeometry({
       placement: effectiveDockSlotPlacement,
       isOpen: readerIsDockOpen,
-      closedSize: isClosedWithoutBar ? 0 : collapsedHeight,
+      closedSize: collapsedHeight,
       height: renderedDockHeight,
       width: renderedDockWidth,
       liveDragHeight,
@@ -944,7 +942,6 @@ export function useDockShellChrome({
     effectiveDockSlotPlacement,
     renderedDockWidth,
     readerIsDockOpen,
-    isClosedWithoutBar,
     renderedDockHeight,
     liveDragHeight,
     publishesDockSlotClearance,

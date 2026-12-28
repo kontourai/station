@@ -170,6 +170,7 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     removalUnblocksSend: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    commandNotice: undefined,
     modelNotice: undefined,
     textareaRef: { current: null },
     currentModel: undefined,
@@ -244,19 +245,16 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
     });
     const onNewChat = vi.fn();
     const input = buildChatInput();
-    const setShowStatsPanel = vi.fn();
     const tree = (draft: string, newChat = onNewChat) => (
       <QueryClientProvider client={queryClient}>
         <ChatDockBody
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={{ ...input, input: draft }}
-          setShowStatsPanel={setShowStatsPanel}
           onNewChat={newChat}
         />
       </QueryClientProvider>
@@ -323,12 +321,10 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput()}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>,
     );

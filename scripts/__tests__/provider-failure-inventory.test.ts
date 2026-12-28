@@ -9,9 +9,17 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/engine-sign-in.ts:ENGINE_SIGN_IN_REFUSED_CODE': [
+    'engine-sign-in-refused',
+    'Request refusal: the engine sign-in routes answer with this code when Station turns down a sign-in, a sign-out or a key, with the reason for the person in the same answer; no turn, start or engine failure.',
+  ],
   'packages/contracts/src/config.ts:SETTINGS_FILE_CHANGED_CODE': [
     'settings_file_changed',
     'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/tool.ts:TOOL_SERVER_CHANGED_CODE': [
+    'tool-server-changed',
+    'A stale tool server save returns HTTP 409 before the write. No engine runs.',
   ],
   'packages/contracts/src/catalog.ts:SKILL_CHANGED_CODE': [
     'skill-changed',
@@ -388,6 +396,15 @@ const exclusions = {
     [
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
+    ],
+  'packages/contracts/src/orchestration.ts:SOMEBODY_ELSES_PART_CODE': [
+    'chat-part-somebody-elses',
+    'Request refusal: the owner writes nothing in a chat with a part that is somebody else’s; refused before any provider runs.',
+  ],
+  'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
+    [
+      'automation_run_too_old',
+      'Queue refusal: an automation run that waited past its limit is taken out and counts as skipped; it never reached a provider.',
     ],
   'src-server/routes/schemas/schema-definitions/runtime.ts:CONNECTION_ADDRESS_REQUIRED_CODE':
     [

@@ -122,14 +122,19 @@ files or writes the member's index or objects. A new file that is a symlink, a
 hardlink, credential-like, unreadable or beyond a limit is never drawn. The
 pane asks for those files by name (`undrawn=named`) and lists them under the
 patch; a reader that does not ask gets a refusal, never an unmarked partial
-patch. Special files, undecodable names, a listing that changes during the read
-and an exceeded overall limit refuse the complete read for everyone. Limits are
-128 untracked files, 256 KiB per new file, 2 MiB of new contents, 4 MiB of
-patch output, 64 KiB of path-list output and a 30-second service deadline. The
-special-file scan skips ignored directories and indexed submodule markers,
-skips untracked repositories Git itself lists, refuses other nested `.git`
-markers without entering them, and caps traversal at 16,384 entries, 4,096
-entries per directory and 128 pending directories. A refusal reaches the pane
+patch. The same goes for changed files: what fits is drawn, whole files only, and
+the rest is named, each with its reason. Git's own list of changes is read
+before the patch and after it. If the two differ, or a drawn file changed,
+Station reads again, up to three times within the deadline; if files still change,
+the pane shows the last reading, says so, and reads again five seconds later while
+it is on screen. Every file of the list is in the patch or named. Names are
+compared as the bytes Git has them in, never as text, so two names that differ
+in any byte stay two; those that are no text are counted. Limits are 128 untracked files, 256 KiB per new file, 2 MiB of new
+contents, 4 MiB of patch output and a 30-second service deadline. How many files
+or folders a repository holds is no limit: Git's own lists name every ordinary
+file, also beside a broken `.git` marker, a pipe or a socket, so nothing walks
+through the folders. A folder Git may not open is named with the others.
+A refusal reaches the pane
 as an error; Retry shows only when reading again could help. Path/descriptor
 identity checks detect observed races; they are not an atomic filesystem
 snapshot. These are source and focused-test contracts, not installed-release
@@ -479,7 +484,10 @@ the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
 forge requests. A number can match an unobserved link. Title words require a
 current snapshot. The source reports partial results when history or the
-eight-chat result window is truncated. The palette keeps loaded matches,
+eight-chat result window is truncated. Each result carries the matched
+link's forge as `provider`, so Search heads these rows "Linked pull
+request(s)", "Linked merge request(s)" or, when they mix, "Linked pull and
+merge requests". The palette keeps loaded matches,
 combines duplicates by conversation ID and resolves the chat again on open.
 
 The current Task and message providers return bounded result windows and do
@@ -498,11 +506,14 @@ from the whole authorized file before that window and ranks above title and
 message matches. Description snippets center on the match when one exists.
 A larger scope still reports a partial window; only a bounded provider page
 crosses the port.
-One request may execute per reader; there is no queue. The runtime warms both
-workers at composition and awaits the readers needed by each operation before
-starting its read deadlines. Readiness is bounded by the worker's own deadline;
-a cold or replacement worker can therefore add wait time outside the read
-budget. Deadline/cancellation fences result acceptance and retains the
+Each reader executes one request at a time and has no queue. The runtime
+warms both readers during composition. When running from source on Windows,
+it schedules that work for the next event loop turn so route setup can finish
+protecting the per-boot secret file and its directory before the TypeScript
+loaders start their helper processes. Each operation waits for the readers it needs
+before starting its read deadlines. The worker's own deadline bounds this
+wait, so a cold or replacement worker can add time outside the read budget.
+Deadline/cancellation fences result acceptance and retains the
 exact worker until exit/termination is confirmed. An uncertain or rejected
 cleanup occupies the slot; `inspect()` reports retiring/incomplete and bounded
 `close()` reports winding-down/incomplete. Repeated close joins pending cleanup
@@ -538,9 +549,10 @@ supports exact Session metadata and indexed-message event point reads. Hosted
 Task authority is rejected before worker admission. The search route resolves
 a Project filter against the caller's readable Projects. An unreadable id or
 slug returns the same response as a missing Project. The personal Task worker
-receives the bounded id and slug references for the allowed Projects. A member
-with no readable Projects receives no Task hits. An exact Task open checks
-Project membership again and hides a denied Task behind the missing result.
+receives the allowed Project references and, for a member, the IDs of Tasks
+shared with them. A member with no shared Tasks gets no Task hits. An exact
+Task open rechecks both Project membership and the Task share. A denied Task
+looks like a missing one.
 Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
@@ -847,7 +859,10 @@ reach those retained rows. In-flight reads retain ordering and retry if a
 live row they needed fell out of the merge journal.
 
 [ProjectRoomAgentModule](../../../src-server/services/projects/project-room-agent-module.ts)
-journals explicit requests before canonical Session launch. It captures a bounded
+journals explicit requests before canonical Session launch. On a personal
+Station only the Station owner may ask an Agent in a Project channel. The
+[access adapter](../../../src-server/runtime/routes/project-room-access.ts)
+checks this separately from Project roles. The module captures a bounded
 shared context and selected execution directory; membership, compute and workspace
 admission remain the production caller's responsibility. Ambiguous launch is not
 automatically repeated. Completed answers publish through a stable intent;
@@ -962,8 +977,10 @@ per second. Hiding the tab or leaving the room cancels the pending mark.
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
 mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
-Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables. The Linked chats section on Overview checks access to
+Overview shows the goal, completion criteria, decisions, blockers, subtasks and,
+in [TaskNext](../../../src-ui/src/views/task-workspace/TaskNext.tsx), what is
+next: an agent to ask, its run, its question or the kept deliverables. The
+Chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
 
@@ -984,14 +1001,21 @@ principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
 Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
-`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
+`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+It names its browser tab (`X-Station-Client-Session`), so the runtime takes a
+departure as a heartbeat while another of the person's tabs shows the Task.
+In a hidden tab it only stops its heartbeats, and the runtime records that lapse
+after 12 hours. Every live read drops people whose latest request is no longer
+current, and a membership change sends the new list to everyone watching.
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
 A new live room generation after restart triggers one fresh join and announcement
-for the same previously published viewer. A refusal leaves **Retry** available.
+for the same previously published viewer. After a refusal it
+tries again by itself, and **Try now** does so at once.
 Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
-filters human presence lifecycle facts separately from the internal history.
+filters human presence lifecycle facts separately from the internal history, and
+reads on until a page is at least half full.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
 that includes the brief. Failed runs retain retry and inspection controls.
@@ -1083,7 +1107,10 @@ Final coalescer disposal cancels retry timers and reports undelivered text;
 parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
-Live presence and history use room SSE. Publication reconciliation is coalesced
+Live presence and history use room SSE. A tab hidden for a while closes that
+stream and lapses from the room until it is shown
+([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup
 skip duplicate writes and history notifications, including after restart. Only
 room-origin turns publish answers; private dock follow-ups stay private. Reply
@@ -1219,7 +1246,11 @@ cookie jars/processes for the operator and each Project admin.
 `BrowserService.removeProject` ends those processes, then deletes the profiles,
 session records, local addresses and settings; `projectExists` keeps a deleted
 Project's agents from opening a new one.
-`browser-access.ts` admits the operator or active Project admins/owners for drive, and the operator’s own current paired Device for scoped view;
+The [personal Station gate](../../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+reserves Browser routes for the Station owner. A Project role alone cannot
+reach them. Within the service, `browser-access.ts` checks drive rights for
+the operator and active Project admins or owners, and scoped view rights for
+the operator’s own current paired Device.
 `actorOwnsSessionProfile` lets the operator see all profiles and restricts other
 callers to their own. The personal-host gate is necessary, not authority by
 itself. Internal credentials do not become human Pane authority.
@@ -1529,9 +1560,10 @@ transport merely because the resolver is extensible.
 
 [Mobile-device routes](../../../src-server/routes/mobile-device.ts) check current
 request authority and device access before calling the helper, then recheck
-currentness before publishing. The operator can use all devices; active admins
-or owners use devices explicitly shared with their Project. Inventory is
-filtered. Capture, start and open require device `drive` access. Power-off and
+currentness before publishing. The operator can use all devices. The service
+can filter devices shared with a Project for admins and owners, but the
+personal Station gate reserves `/api/mobile-devices` for the Station owner.
+Capture, start and open require device `drive` access. Power-off and
 ending the session for everyone require operator authority. The outer pairing
 scope gate separately requires terminal authority for mutation routes.
 

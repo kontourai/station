@@ -72,6 +72,7 @@ async function fixture() {
     authority: () => memberAuthority,
     current: () => true,
     allows: (_request, _slug, action) => action !== 'view' || view,
+    runsAgents: (_request, id) => id === owner.id,
   });
   const scope = await access.withAction(
     new Request('http://isolated.invalid'),

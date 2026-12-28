@@ -115,6 +115,15 @@ you choose, so nothing gets overwritten:
   from before the update is known to be missing. The earlier copy is kept.
 - **Quit** changes nothing. Closing the message is the same.
 
+Neither choice changes the files in your Projects' folders. A Project that you
+added after the update isn't listed after **Restore earlier data…**, but its
+folder is still there.
+
+Earlier versions made one mistake here: going back also reset the separate
+copies of a Project cloned by Station. If work in such a copy is missing, look
+in `service/kept-data` in your Station home. The newer files are there, in a
+folder called `checkout-1-worktrees`.
+
 The first two ask again and show where the other copy is kept. If a choice
 can't work, the message says why and doesn't offer it. Afterwards Station
 restarts. If Station was closed before a choice was finished, it finishes that
@@ -162,6 +171,17 @@ If Station finds an existing shared folder without its saved `profiles.json` con
 shows the folder and a bounded list of existing entry names. Restore the file
 from backup if you previously saved connections. Station does not infer that
 connections were never saved merely because the file is absent.
+
+A very first start that was cut off, for example by a shutdown, needs nothing
+from you when the files it left prove that it never finished. Station then
+finishes it the next time you start the app or use the `station` command. If the
+same files could also mean that a saved list was lost, or if anything of yours
+is beside them, Station changes nothing and asks for the list as described above.
+
+If the list is there but in use, by an earlier start or by another Station app or
+command, the app says so and starts again by itself as soon as the list is free.
+It does that at most three times in a row. After that, or if an old lock cannot
+be cleared, close other Station windows and commands, then choose **Try again**.
 
 For a folder containing only inspected runtime bookkeeping, with no profile,
 backup, cutover, or credential history, Desktop can offer **Create connection

@@ -1,0 +1,27 @@
+{
+  "revision": "e52164e605928bd5759445474e5322125238947d",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reread the part on offline reading: the stored list of chat identifiers and the component that wrote it are gone, and the page says so.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/__tests__/offline-reading.browser.test.ts","src-ui/src/components/OfflineSessionIndex.tsx","src-ui/src/contexts/AuthorityQueryContext.tsx","src-ui/src/lib/queryPersistence.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reread the steps for reading chats without a connection against the one row with its switch and Clear.","inputs":["docs/user/getting-started.md","src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only a comment changed: it no longer names the removed usage dialog. The citing pages do not mention it.","inputs":["src-ui/src/contexts/RecoveryQueryBoundary.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The list of chat identifiers is no longer stored. Searched the citing pages for it; only the offline queue page named it, and it is corrected.","inputs":["src-ui/src/lib/queryPersistence.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The list of chat identifiers is no longer stored. Searched the citing pages for it; only the offline queue page named it, and it is corrected.","inputs":["src-ui/src/lib/queryPersistence.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"It no longer mounts the component that stored chat identifiers; the authority rules the citing pages describe are unchanged.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"It no longer mounts the component that stored chat identifiers; the authority rules the citing pages describe are unchanged.","inputs":["src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"The test uses the new name of the switch; the citing page claims are unchanged.","inputs":["src-ui/src/__tests__/offline-reading.browser.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"A comment no longer names the removed usage dialog; nothing the citing page describes.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The search test names the row about the contents of a report as it is now; the lanes the citing page lists are unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"One row with a switch and Clear. The citing page was reread and corrected.","inputs":["src-ui/src/views/settings/OfflineReadingSection.tsx"]}
+  ]
+}

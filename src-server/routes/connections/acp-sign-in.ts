@@ -9,6 +9,7 @@
  * does). A terminal sign-in runs a command on the host, so a paired device
  * additionally needs both `coding:exec` and `terminal:operate` to start it,
  * and `terminal:operate` to attach to it.
+ * Only the local owner can confirm a shared CLI logout.
  * A request that may be an agent's can do none of these.
  *
  * Station-run sign-in, for an engine that delegates its credential to the
@@ -21,10 +22,11 @@
 
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import type { HostAuthLoginRequest } from '@kontourai/station-contracts/engine-credential-provider';
-import type {
-  EngineHostAuthView,
-  EngineSignInView,
-  ManagedInstallStateView,
+import {
+  ENGINE_SIGN_IN_REFUSED_CODE,
+  type EngineHostAuthView,
+  type EngineSignInView,
+  type ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
@@ -34,6 +36,7 @@ import {
 import type { ManagedInstallState } from '@kontourai/station-contracts/managed-engine-install';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
+import { z } from 'zod/v3';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
   isOperatorInPersonNotAgent,
@@ -48,8 +51,12 @@ import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import {
+  getRuntimeAuthenticatedRequestPrincipal,
+  isBoundRuntimeLocalOperator,
+} from '../../security/runtime-request-security.js';
 import {
   managedRuntimeEntryFor,
   registryAuthFor,
@@ -72,10 +79,8 @@ import {
   HostAuthLoginRefusedError,
 } from '../../services/engine-host-auth/kiro-oidc/kiro-sign-in.js';
 import { engineHostAuth } from '../../services/engine-host-auth/service.js';
-import {
-  ManagedInstallConsentRequiredError,
-  managedInstaller,
-} from '../../services/engines/managed-install.js';
+import type { Installations } from '../../services/engines/installations.js';
+import { managedInstaller } from '../../services/engines/managed-install.js';
 import { acpConnectionMayStart, findACPConnection } from './acp.js';
 
 function granted(c: Context): string | undefined {
@@ -108,6 +113,11 @@ function mayInstallEngines(c: Context): boolean {
   );
 }
 
+const managedInstallRequest = z.object({
+  consent: z.literal(true),
+  number: z.string().max(64).optional(),
+});
+
 const INSTALL_NOT_GRANTED = {
   success: false as const,
   code: 'engine-install-not-granted' as const,
@@ -132,20 +142,34 @@ function browserOnHost(c: Context): boolean {
   return classifyOperatorCredentialPosition(c) !== 'off-host';
 }
 
+/** A shared CLI logout also ends the login used outside Station. */
+function maySignOutHere(c: Context): boolean {
+  const request = c.req.raw;
+  return (
+    isOperatorActingInPerson(request) &&
+    (isBoundRuntimeLocalOperator(request) ||
+      getRuntimeAuthenticatedRequestPrincipal(request)?.authority ===
+        'operator-credential') &&
+    browserOnHost(c)
+  );
+}
+
 /** The credential scope a connection's Station-run sign-in uses. */
 function hostAuthScope(config: ACPConnectionConfig) {
   return { connectionId: config.id, credentialProfileRef: 'default' };
 }
 
-function hostAuthView(
+async function hostAuthView(
   c: Context,
   config: ACPConnectionConfig,
-): EngineHostAuthView | undefined {
+  installations: Installations,
+): Promise<EngineHostAuthView | undefined> {
   const owned = stationOwnsEngineSignIn(config);
   const managed = managedRuntimeEntryFor(config)?.managedRuntime;
   if (!owned && !managed) return undefined;
   const service = engineHostAuth();
   const installer = managedInstaller();
+  const now = await installations.read();
   const definition = managed
     ? installer?.definition(managed.installId)
     : undefined;
@@ -170,6 +194,16 @@ function hostAuthView(
             installId: managed.installId,
             version: definition.pin.version,
             state: installStateView(installer.state(managed.installId)),
+            ...(mayInstallEngines(c)
+              ? {
+                  number: now.number,
+                  ...(installations.isActive() &&
+                  now.tool &&
+                  now.tool.id !== config.id
+                    ? { other: now.tool.name }
+                    : {}),
+                }
+              : {}),
           },
         }
       : {}),
@@ -221,7 +255,7 @@ const TERMINAL_NOT_GRANTED = {
 
 async function viewFor(
   c: Context,
-  service: EngineSignInService,
+  { service, installations }: SignInInput,
   config: ACPConnectionConfig,
   refresh: boolean,
   mayStart: boolean,
@@ -231,10 +265,10 @@ async function viewFor(
   const configured = new Set(
     engineCredentials()?.configuredNames(config.id, names) ?? [],
   );
-  const methods = service.methodsView(config);
+  const methods = service.methodsView(config, mayStart && maySignOutHere(c));
   const termsNotice = service.engineTermsNotice(config);
   const signIn = maySignInEngines(c);
-  const hostAuth = hostAuthView(c, config);
+  const hostAuth = await hostAuthView(c, config, installations);
   return {
     connectionId: config.id,
     engineName: config.name,
@@ -260,28 +294,56 @@ async function viewFor(
   };
 }
 
+/** The page shows this sentence as it stands, so write it for the person. */
+function refusedAnswer(
+  c: Context,
+  error: string,
+  status: EngineSignInError['status'],
+) {
+  return c.json(
+    { success: false as const, code: ENGINE_SIGN_IN_REFUSED_CODE, error },
+    status,
+  );
+}
+
 function failure(c: Context, error: unknown) {
+  // Answered here, not through `refusedAnswer`, so that the route error egress
+  // gate keeps seeing both caught messages leave the server.
   if (error instanceof EngineSignInError)
-    return c.json({ success: false, error: error.message }, error.status);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      error.status,
+    );
   if (error instanceof EngineCredentialRefusedError)
-    return c.json({ success: false, error: error.message }, 400);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      400,
+    );
   return c.json(
     { success: false, error: 'The sign-in request could not be completed.' },
     500,
   );
 }
 
-async function readMethodId(c: Context): Promise<string | null> {
+async function readStart(c: Context) {
   const body: unknown = await c.req.json().catch(() => null);
-  const methodId =
-    body && typeof body === 'object' && 'methodId' in body
-      ? (body as { methodId: unknown }).methodId
-      : undefined;
-  return typeof methodId === 'string' &&
-    methodId.length > 0 &&
-    methodId.length <= 256
-    ? methodId
-    : null;
+  if (!body || typeof body !== 'object' || !('methodId' in body)) return null;
+  const { methodId } = body;
+  if (typeof methodId !== 'string' || !methodId || methodId.length > 256)
+    return null;
+  return {
+    methodId,
+    confirmedSignOut:
+      'confirmedSignOut' in body && body.confirmedSignOut === true,
+  };
 }
 
 /**
@@ -315,10 +377,14 @@ function managedView(config: ACPConnectionConfig): EngineSignInView {
   };
 }
 
-export function createACPSignInRoutes(input: {
+interface SignInInput {
   ctx: Pick<RuntimeContext, 'configLoader'>;
   service: EngineSignInService;
-}) {
+  /** The Station's one installation, whatever is installed. */
+  installations: Installations;
+}
+
+export function createACPSignInRoutes(input: SignInInput) {
   const { ctx, service } = input;
   const app = new Hono();
 
@@ -337,7 +403,7 @@ export function createACPSignInRoutes(input: {
     const mayStart = await acpConnectionMayStart(ctx.configLoader, config);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, false, mayStart),
+      data: await viewFor(c, input, config, false, mayStart),
     });
   });
 
@@ -354,7 +420,7 @@ export function createACPSignInRoutes(input: {
     // An explicit re-check runs the command, whatever the switch says.
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -364,13 +430,23 @@ export function createACPSignInRoutes(input: {
     if (!config) return notFound(c);
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
-    const methodId = await readMethodId(c);
-    if (!methodId)
-      return c.json({ success: false, error: 'Choose a way to sign in.' }, 400);
+    const input = await readStart(c);
+    if (!input) return refusedAnswer(c, 'Choose a way to sign in.', 400);
+    const { methodId, confirmedSignOut } = input;
+    const signOut =
+      registryAuthFor(config)?.auth.terminalAccount?.signOut.id === methodId;
+    if (
+      signOut &&
+      (!maySignOutHere(c) ||
+        !(await acpConnectionMayStart(ctx.configLoader, config)))
+    )
+      return c.json(SIGN_IN_NOT_GRANTED, 403);
+    if (signOut !== confirmedSignOut)
+      return refusedAnswer(c, 'Confirm the sign-out first.', 400);
     if (!service.methodsView(config).methods)
       await service.refreshMethods(config);
     const method = service
-      .methodsView(config)
+      .methodsView(config, signOut)
       .methods?.find((candidate) => candidate.id === methodId);
     try {
       // Kind is decided again from the live handshake inside the service;
@@ -379,7 +455,7 @@ export function createACPSignInRoutes(input: {
         if (!mayRunTerminalSignIn(c)) return c.json(TERMINAL_NOT_GRANTED, 403);
         return c.json({
           success: true,
-          data: await service.startTerminal(config, methodId),
+          data: await service.startTerminal(config, methodId, confirmedSignOut),
         });
       }
       return c.json({
@@ -395,13 +471,25 @@ export function createACPSignInRoutes(input: {
     if (!maySignInEngines(c)) return c.json(SIGN_IN_NOT_GRANTED, 403);
     const config = await connection(c);
     if (!config) return notFound(c);
-    return c.json({ success: true, data: service.attempt(config.id) });
+    const attempt = service.attempt(config.id);
+    return c.json({
+      success: true,
+      data:
+        attempt?.operation === 'sign-out' && !maySignOutHere(c)
+          ? null
+          : attempt,
+    });
   });
 
   app.delete('/connections/:id/sign-in/attempt', async (c) => {
     if (!maySignInEngines(c)) return c.json(SIGN_IN_NOT_GRANTED, 403);
     const config = await connection(c);
     if (!config) return notFound(c);
+    if (
+      service.attempt(config.id)?.operation === 'sign-out' &&
+      !maySignOutHere(c)
+    )
+      return c.json(SIGN_IN_NOT_GRANTED, 403);
     service.cancel(config.id);
     return c.json({ success: true, data: service.attempt(config.id) });
   });
@@ -413,18 +501,14 @@ export function createACPSignInRoutes(input: {
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
     const store = engineCredentials();
-    if (!store)
-      return c.json(
-        { success: false, error: 'Keys cannot be stored here.' },
-        503,
-      );
+    if (!store) return refusedAnswer(c, 'Keys cannot be stored here.', 503);
     const body: unknown = await c.req.json().catch(() => null);
     const value =
       body && typeof body === 'object' && 'value' in body
         ? (body as { value: unknown }).value
         : undefined;
     if (typeof value !== 'string')
-      return c.json({ success: false, error: 'Enter the key.' }, 400);
+      return refusedAnswer(c, 'Enter the key.', 400);
     try {
       await store.set(
         config.id,
@@ -438,7 +522,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -457,7 +541,7 @@ export function createACPSignInRoutes(input: {
       return c.json({ success: true, data: managedView(config) });
     return c.json({
       success: true,
-      data: await viewFor(c, service, config, true, true),
+      data: await viewFor(c, input, config, true, true),
     });
   });
 
@@ -472,11 +556,9 @@ export function createACPSignInRoutes(input: {
     const hostAuth = engineHostAuth();
     if (!stationOwnsEngineSignIn(config) || !hostAuth)
       return {
-        response: c.json(
-          {
-            success: false,
-            error: `${config.name} keeps its own sign-in; Station does not sign it in.`,
-          },
+        response: refusedAnswer(
+          c,
+          `${config.name} keeps its own sign-in; Station does not sign it in.`,
           409,
         ),
       };
@@ -489,12 +571,9 @@ export function createACPSignInRoutes(input: {
     if ('response' in target) return target.response;
     const request = await readHostAuthLoginRequest(c);
     if (!request)
-      return c.json(
-        {
-          success: false,
-          error:
-            'Choose AWS Builder ID, IAM Identity Center with a start URL and region, or Google or GitHub.',
-        },
+      return refusedAnswer(
+        c,
+        'Choose AWS Builder ID, IAM Identity Center with a start URL and region, or Google or GitHub.',
         400,
       );
     // The sign-in page returns to a loopback port here: from a browser
@@ -518,10 +597,7 @@ export function createACPSignInRoutes(input: {
       });
     } catch (error) {
       if (error instanceof HostAuthLoginRefusedError)
-        return c.json(
-          { success: false, error: HOST_AUTH_LOGIN_REFUSAL_TEXT[error.code] },
-          400,
-        );
+        return refusedAnswer(c, HOST_AUTH_LOGIN_REFUSAL_TEXT[error.code], 400);
       return failure(c, error);
     }
   });
@@ -558,7 +634,7 @@ export function createACPSignInRoutes(input: {
     invalidateEngineStatus(target.config.id);
     return c.json({
       success: true,
-      data: await viewFor(c, service, target.config, false, true),
+      data: await viewFor(c, input, target.config, false, true),
     });
   });
 
@@ -573,35 +649,69 @@ export function createACPSignInRoutes(input: {
     const managed = managedRuntimeEntryFor(config)?.managedRuntime;
     const installer = managedInstaller();
     if (!managed || !installer?.definition(managed.installId))
-      return c.json(
-        {
-          success: false,
-          error: `${config.name} is not an engine Station installs.`,
-        },
+      return refusedAnswer(
+        c,
+        `${config.name} is not an engine Station installs.`,
         409,
       );
-    const body: unknown = await c.req.json().catch(() => null);
-    const consent =
-      body && typeof body === 'object' && 'consent' in body
-        ? (body as { consent: unknown }).consent
-        : undefined;
-    try {
-      // The literal `true` a person gave, or a refusal before any I/O.
-      const { state } = installer.start(managed.installId, {
-        consent: consent as true,
-      });
-      return c.json({ success: true, data: installStateView(state) });
-    } catch (error) {
-      if (error instanceof ManagedInstallConsentRequiredError)
+    const body = managedInstallRequest.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    // The literal `true` a person gave, or a refusal before any I/O.
+    if (!body.success)
+      return refusedAnswer(
+        c,
+        'Installing an engine needs your explicit go-ahead.',
+        400,
+      );
+    const { installId } = managed;
+    const { installations } = input;
+    const now = await installations.read();
+    const others = installations.isActive() && now.tool?.id !== config.id;
+    const { kind } = installer.state(installId);
+    // Already there, on its way or without a build here: nothing begins.
+    if (kind === 'not-installed' || kind === 'failed') {
+      if (others)
         return c.json(
           {
             success: false,
-            error: 'Installing an engine needs your explicit go-ahead.',
+            code: 'installation-running',
+            error: `${now.tool?.name} is being installed. Wait for it to finish.`,
           },
-          400,
+          409,
         );
-      return failure(c, error);
+      const accepted = await installations.download(body.data.number ?? '', {
+        tool: { id: config.id, name: config.name },
+        cannotStop: true,
+        allowed: () => mayInstallEngines(c),
+        run: async () => {
+          await installer.start(installId, { consent: true }).completion;
+          const state = installer.state(installId);
+          return state.kind === 'installed'
+            ? { exitCode: 0 }
+            : {
+                exitCode: null,
+                ...(state.kind === 'failed' ? { reason: state.detail } : {}),
+              };
+        },
+      });
+      // A second press for the same one is answered with how far it is.
+      if (!accepted && installer.state(installId).kind !== 'installing')
+        return c.json(
+          {
+            success: false,
+            code: 'installation-changed',
+            error: body.data.number
+              ? 'Something changed meanwhile. Choose Install again.'
+              : 'Load this page again, then choose Install.',
+          },
+          409,
+        );
     }
+    return c.json({
+      success: true,
+      data: installStateView(installer.state(installId)),
+    });
   });
 
   return app;

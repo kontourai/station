@@ -27,7 +27,7 @@ export const ENVIRONMENT_ACCESS_ACTIONS: ReadonlyArray<{
   {
     action: 'approve',
     usage:
-      'station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]',
+      'station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--my-device|--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]',
     local: true,
   },
   {

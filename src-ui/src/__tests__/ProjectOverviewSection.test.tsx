@@ -177,7 +177,7 @@ test('a new project offers its three steps and removes them after the first chat
   expect(screen.getByText('Recent chats')).toBeTruthy();
 });
 
-test('a busy overview offers Review for waiting work, one status per in-progress row and a failed-chat link', () => {
+test('a busy overview says one status per row, also for waiting work, and links a failed chat', () => {
   fixture.tasks = [task('waiting'), task('running')];
   fixture.sessions = [
     chat('run-waiting', {
@@ -190,7 +190,7 @@ test('a busy overview offers Review for waiting work, one status per in-progress
   navigationStore.navigate('/projects/docs');
   renderOverview(tree());
   expect(screen.getByText('Waiting on you')).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
+  expect(screen.getByText('Claude Code needs your answer')).toBeTruthy();
   expect(screen.getByText('In progress')).toBeTruthy();
   const row = screen.getByRole('button', { name: 'Write docs' }).closest('li');
   expect(row?.querySelectorAll('.status-pill')).toHaveLength(1);

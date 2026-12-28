@@ -76,6 +76,7 @@ port.on('message', async (wire: unknown) => {
                 ...(request.projectRefs
                   ? { projectRefs: request.projectRefs }
                   : {}),
+                ...(request.taskRefs ? { taskRefs: request.taskRefs } : {}),
                 ...(request.taskId ? { taskId: request.taskId } : {}),
               },
             },

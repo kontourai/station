@@ -1,0 +1,263 @@
+/* The desktop chat list's one line: a search field that holds the filter, and
+   New chat. Every control keeps its size in every state; only what is inside
+   the field changes. Widths are the panel's own (240px to half the window). */
+.chat-list-bar {
+  --chat-list-bar-control: 36px;
+  container: chat-list-bar / inline-size;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-list-bar {
+  --chat-list-bar-control: 44px;
+}
+
+.chat-list-bar__field {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: var(--chat-list-bar-control);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
+}
+/* The field draws the ring for its input; its buttons draw their own. */
+.chat-list-bar__field:has(> input:focus-visible) {
+  border-color: var(--k-focus);
+  outline: 2px solid var(--k-focus);
+  outline-offset: 1px;
+}
+
+/* The magnifier's slot. A refresh takes its place, so nothing shifts. */
+.chat-list-bar__lead {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--k-space-6);
+  color: var(--k-text-muted);
+}
+.chat-list-bar__lead > svg {
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+}
+.chat-list-bar__lead > .list-refresh__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.chat-list-bar__lead:has(.list-refresh__status:not(:empty))
+  > svg[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.chat-list-bar__field > input {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  appearance: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--k-text-md);
+  text-overflow: ellipsis;
+}
+/* The field around it draws the ring, over the app's own rule for inputs. */
+.chat-list-bar__field > input:focus-visible {
+  outline: none !important;
+}
+/* A touch tablet: under 16px, Safari zooms the page when typing starts. */
+.chat-dock-inbox[data-coarse-pointer] .chat-list-bar__field > input {
+  font-size: var(--st-lead);
+}
+.chat-list-bar__field > input::-webkit-search-cancel-button {
+  display: none;
+}
+.chat-list-bar__field > input::placeholder {
+  color: var(--k-text-muted);
+  opacity: 1;
+}
+
+.chat-list-bar__icon,
+.chat-list-bar__scope-clear {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-control);
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+.chat-list-bar__icon {
+  inline-size: calc(var(--chat-list-bar-control) - 2px);
+}
+.chat-list-bar__icon:hover,
+.chat-list-bar__icon.is-active {
+  color: var(--k-text);
+}
+.chat-list-bar__icon svg {
+  display: block;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+}
+
+.chat-list-bar__shortcut {
+  display: none;
+  flex: none;
+}
+
+/* The chip: what the list shows now, and one press to show everything. */
+.chat-list-bar__filter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 100%;
+}
+.chat-list-bar__field[data-filtered] > .chat-list-bar__filter {
+  block-size: calc(100% - 2 * var(--k-space-1));
+  margin-inline-end: var(--k-space-1);
+  border-radius: var(--k-radius-sm);
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+}
+.chat-list-bar__filter > .chat-list-bar__scope {
+  display: block;
+  max-inline-size: 4rem;
+  min-block-size: 0;
+  block-size: 100%;
+  padding: 0 0 0 var(--k-space-2);
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-list-bar__scope-clear {
+  inline-size: 26px;
+  color: inherit;
+}
+.chat-list-bar__scope-clear svg {
+  inline-size: var(--k-space-3);
+  block-size: var(--k-space-3);
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-list-bar__scope-clear {
+  inline-size: 44px;
+}
+
+/* One of the two words shows; below both, the plus alone (named for a screen
+   reader). The breakpoints are the bar's inside width. */
+.chat-list-bar > .chat-list-bar__new {
+  min-block-size: 0;
+  block-size: var(--chat-list-bar-control);
+  min-inline-size: var(--chat-list-bar-control);
+  padding-block: 0;
+  padding-inline: var(--k-space-2);
+  white-space: nowrap;
+}
+.chat-list-bar__new > span {
+  display: none;
+}
+@container chat-list-bar (min-width: 264px) {
+  .chat-list-bar__filter > .chat-list-bar__scope {
+    max-inline-size: 5.5rem;
+  }
+  .chat-list-bar__new > span[data-short] {
+    display: inline;
+  }
+  .chat-list-bar > .chat-list-bar__new {
+    padding-inline: var(--k-space-3);
+  }
+}
+@container chat-list-bar (min-width: 320px) {
+  .chat-list-bar__new > span {
+    display: inline;
+  }
+  .chat-list-bar__new > span[data-short] {
+    display: none;
+  }
+  .chat-list-bar__shortcut {
+    display: inline-flex;
+  }
+  .chat-list-bar__filter > .chat-list-bar__scope {
+    max-inline-size: 7rem;
+  }
+}
+
+/* What a filter hides, at the end of the first section's heading. */
+.chat-list-hidden-note {
+  flex: none;
+  min-block-size: 28px;
+  padding: 0 var(--k-space-2);
+  border: 0;
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-dock-inbox[data-coarse-pointer] .chat-list-hidden-note {
+  min-block-size: 44px;
+}
+/* The heading's own width, so a narrow list keeps the count and the way back. */
+.chat-dock-inbox
+  .chat-dock-inbox__section-header:has(> .chat-list-hidden-note) {
+  container: chat-list-heading / inline-size;
+}
+@container chat-list-heading (max-width: 300px) {
+  .chat-list-hidden-note > span {
+    display: none;
+  }
+}
+
+/* A chat found by words inside it: its name, and the words. */
+.chat-list-message {
+  display: grid;
+  inline-size: 100%;
+  min-inline-size: 0;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 0;
+  border-radius: var(--k-radius-control);
+  background: transparent;
+  color: var(--k-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.chat-list-message:hover {
+  background: var(--k-panel-raised);
+}
+.chat-list-message > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-list-message > strong {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.chat-list-message > span {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

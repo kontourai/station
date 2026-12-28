@@ -192,3 +192,54 @@
     transform: scale(1.9);
   }
 }
+
+/* A notice about finished or failed chats is one short line: what happened and
+   in which chat on the left, Open and × beside it. */
+.toast-card--turn {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-1) var(--k-space-1) var(--k-space-3);
+}
+.toast-card--turn .toast-card__header {
+  display: contents;
+}
+.toast-card--turn .toast-card__content {
+  flex: 1 1 auto;
+  padding-right: 0;
+}
+/* The outcome follows the Agent and engine. A nowrap flex row clips
+   mid-letter, so give the outcome another line before truncating. */
+.toast-card--turn:not(.toast-card--provider-refusal) .toast-card__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.toast-card--turn .toast-card__conversation {
+  min-width: 0;
+  margin-top: 0;
+  font-size: var(--k-text-sm);
+}
+.toast-card--turn .toast-card__conversation > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toast-card.toast-card--turn:has(.toast-card__icon) .toast-card__actions {
+  order: 1;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.toast-card--turn .toast-card__action {
+  flex: 0 0 auto;
+}
+.toast-card.toast-card--turn .toast-card__dismiss {
+  order: 2;
+  margin: 0 calc(-1 * var(--k-space-1)) 0 0;
+}
+
+/* Two short lines never scroll, so nothing has to cut off their shadow. */
+.toast-stack:not(:has(.toast-card:not(.toast-card--turn))) {
+  overflow: visible;
+}

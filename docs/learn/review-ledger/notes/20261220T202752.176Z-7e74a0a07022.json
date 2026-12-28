@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Rechecked against the panel test additions (owner choice cases); this page's claims are unaffected.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]}
+  ]
+}

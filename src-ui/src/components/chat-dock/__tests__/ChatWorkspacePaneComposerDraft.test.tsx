@@ -2548,6 +2548,7 @@ test.each([false, true])(
       }),
     );
     try {
+      dockProbe.mobile = true;
       navigationStore.setLayout('pulse', 'workbench');
       navigationStore.setActiveChat('chat-a');
       // Entering Pulse's workspace chose Pulse for new chats.
@@ -2563,12 +2564,8 @@ test.each([false, true])(
           },
         ),
       );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'More dock actions' }),
-      );
-      fireEvent.click(
-        await screen.findByRole('menuitem', { name: /^Open chat/ }),
-      );
+      // Without a list beside the chat (a phone here), finding one is a dialog.
+      fireEvent.keyDown(document, { key: 'o', ctrlKey: true });
       await screen.findByRole('dialog', { name: 'Open chat' });
       fireEvent.click(
         screen.getByRole('button', { name: /Other Project conversation/ }),
@@ -3390,121 +3387,6 @@ test('a Project-requested draft over the dock’s own draft dismisses as a reque
   );
   await act(async () => {});
   expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
-});
-
-test('opening conversation history replaces the dock’s own draft', async () => {
-  deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
-  navigationStore.navigate('/', { dock: 'open' });
-  renderDockedPane();
-  await act(async () => {});
-  await screen.findByRole('region', { name: 'New chat picker' });
-
-  fireEvent.click(
-    within(screen.getByRole('complementary', { name: 'Chats' })).getByRole(
-      'button',
-      { name: 'Browse all conversations' },
-    ),
-  );
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('region', { name: 'New chat picker' }),
-    ).toBeNull(),
-  );
-  // History holds the pane; the dock's own draft does not come back under it.
-  await act(async () => {});
-  expect(screen.queryByRole('region', { name: 'New chat picker' })).toBeNull();
-  expect(createChatSession).not.toHaveBeenCalled();
-});
-
-test('History opens the saved title and selects that chat from an empty dock', async () => {
-  const conversation: ConversationListItem = {
-    id: 'saved-conversation',
-    source: 'runtime',
-    agentSlug: agentId('assistant'),
-    title: 'Saved conversation',
-    createdAt: '2026-12-06T12:00:00.000Z',
-    updatedAt: '2026-12-06T12:01:00.000Z',
-    messageCount: 1,
-    mutable: true,
-    answerability: { answerable: true },
-  };
-  const resolution: ConversationOpenResolution = {
-    status: 'resolved',
-    conversation,
-    currentSessionId: conversation.id,
-    transcript: { available: true, owner: 'runtime', messageCount: 1 },
-    canContinue: true,
-    answerability: { answerable: true },
-    recoveryActions: [],
-  };
-  const fetchBefore = globalThis.fetch;
-  let replyToOpen: ((response: Response) => void) | undefined;
-  const openResponse = new Promise<Response>((resolve) => {
-    replyToOpen = resolve;
-  });
-  vi.stubGlobal(
-    'fetch',
-    vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).endsWith('/api/conversations/saved-conversation/open')
-        ? openResponse
-        : fetchBefore(input, init),
-    ),
-  );
-  openConversationAction.mockImplementationOnce(async (...args) => {
-    const tabId = 'late-saved-tab';
-    dockProbe.sessions.push({
-      ...chatSession(tabId),
-      conversationId: conversation.id,
-      title: 'New chat',
-    });
-    activeChatsStore.initChat(tabId, {
-      agentSlug: conversation.agentSlug,
-      agentName: 'Assistant',
-      title: 'New chat',
-      conversationId: conversation.id,
-    });
-    args[8]?.initialized(tabId);
-    return tabId;
-  });
-  updateChat.mockImplementation((id, patch) =>
-    activeChatsStore.updateChat(id, patch),
-  );
-  try {
-    deviceSettingsStore.set('chatDockProjectSlug', 'pulse');
-    navigationStore.navigate('/', { dock: 'open' });
-    renderDockedPane();
-    await screen.findByRole('region', { name: 'New chat picker' });
-    act(() =>
-      paneQueryClient!.setQueryData(conversationQueries.inventory().queryKey, {
-        pages: [{ items: [conversation], hasMore: false }],
-        pageParams: [undefined],
-      }),
-    );
-    fireEvent.click(
-      within(
-        await screen.findByRole('complementary', { name: 'Chats' }),
-      ).getByRole('button', { name: 'Browse all conversations' }),
-    );
-    const saved = await screen.findByRole('button', {
-      name: 'Open conversation Saved conversation',
-    });
-    fireEvent.click(saved);
-    expect(saved.isConnected).toBe(true);
-    expect(
-      screen.queryByRole('region', { name: 'New chat picker' }),
-    ).toBeNull();
-
-    replyToOpen!(Response.json({ success: true, data: resolution }));
-    await waitFor(() => {
-      expect(activeChatsStore.getSnapshot()['late-saved-tab']?.title).toBe(
-        'Saved conversation',
-      );
-      expect(navigationStore.getSnapshot().activeChat).toBe(conversation.id);
-      expect(saved.isConnected).toBe(false);
-    });
-  } finally {
-    vi.stubGlobal('fetch', fetchBefore);
-  }
 });
 
 // Customize's "Ask Station to set something up" opens a draft carrying its
@@ -4539,19 +4421,6 @@ describe('side chats', () => {
       // The same as an ordinary chat: the tab goes, no request deletes anything.
       expect(sideChats.deleted).toEqual([]);
 
-      // The dock's own list of every conversation, read after the Close: the
-      // parent is one row and its side chat is still listed under it, not gone
-      // and not a row of its own.
-      const rail = await screen.findByRole('complementary', { name: 'Chats' });
-      fireEvent.click(
-        within(rail).getByRole('button', { name: 'Browse all conversations' }),
-      );
-      expect(await screen.findByText('Side chats')).toBeTruthy();
-      const listed = screen.getAllByRole('button', {
-        name: 'Fork of Pulse chat',
-      });
-      // One entry, under its parent's row: the side chat has no top-level row.
-      expect(listed).toHaveLength(1);
       expect(openConversationAction).not.toHaveBeenCalled();
     });
   });
@@ -4609,38 +4478,52 @@ test.each([
   },
 );
 
-describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
-  async function openChatSettings(chat: Record<string, unknown>) {
+describe('Session goals in Details with the Chat workspace preview off (#6294)', () => {
+  // Details' Setup draws the Goal block for an engine that offers goals.
+  async function openDetails(chat: Record<string, unknown>) {
     sessionGoals.enabled = true;
-    dockProbe.sessions = [{ ...chatSession('chat-a'), ...chat }];
+    dockProbe.sessions = [
+      { ...chatSession('chat-a'), provider: 'codex', ...chat },
+    ];
     activeChatsStore.initChat('chat-a', {
       agentSlug: 'assistant',
       agentName: 'Assistant',
       title: 'Pulse chat',
       projectSlug: 'pulse',
+      provider: 'codex',
       ...chat,
     } as Parameters<typeof activeChatsStore.initChat>[1]);
     navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
     renderDockedPane();
     await screen.findByTestId('active-chat-body');
-    fireEvent.click(screen.getByRole('button', { name: 'Chat settings' }));
-    return within(await screen.findByRole('dialog', { name: 'Chat settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat details' }));
+    const details = within(
+      await screen.findByRole('dialog', { name: 'Details' }),
+    );
+    // Details opens short: the goal is in Setup, unfolded as a person does.
+    const setup = details.getByRole('button', { name: 'Setup' });
+    if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
+    return details;
   }
 
-  test("this Station's chat reaches its exact Session goal from Chat settings", async () => {
-    const settings = await openChatSettings({
+  test("this Station's chat reaches its exact Session goal from Details", async () => {
+    const details = await openDetails({
       currentSessionId: 'host-session',
     });
-    expect(settings.getByRole('region', { name: 'Session goal' })).toBeTruthy();
+    expect(
+      await details.findByRole('region', { name: 'Session goal' }),
+    ).toBeTruthy();
     expect(new Set(sessionGoals.reads)).toEqual(new Set(['host-session']));
   });
 
   test("a chat another Station owns never asks this host for its Session's goal", async () => {
-    const settings = await openChatSettings({
+    const details = await openDetails({
       currentSessionId: 'peer-session',
       stationBinding: conversationConnection('relay').binding,
     });
-    expect(settings.queryByRole('region', { name: 'Session goal' })).toBeNull();
+    // Setup has drawn its rows, so the Goal block had its chance to read.
+    expect(await details.findByText('Model')).toBeTruthy();
+    expect(details.queryByRole('region', { name: 'Session goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);
   });
 });

@@ -158,13 +158,12 @@ describe('work row timing', () => {
     expect(within(row).queryByText(/^(?:just )?now$/)).toBeNull();
   });
 
-  it.each<[string, WorkFacts, boolean]>([
-    ['Working', {}, false],
-    ['2 sub-agents', { activity: { childWorkCount: 2 } }, false],
-    ['Stopping', { ownedWorkState: 'stopping' }, true],
+  it.each<[string, WorkFacts]>([
+    ['Working', {}],
+    ['Stopping', { ownedWorkState: 'stopping' }],
   ])(
-    'shows recency for %s only when appropriate in mobile Chats',
-    (status, facts, showsRecency) => {
+    'shows no recency for %s in mobile Chats: work has not ended',
+    (status, facts) => {
       const item = workItem({ updatedAt: NOW - 500 });
       renderSheetHost(item, new Map([[item.id, facts]]));
 
@@ -172,7 +171,7 @@ describe('work row timing', () => {
         name: new RegExp(`Shared row title.*${status}`),
         description: '',
       });
-      expect(Boolean(within(row).queryByText('just now'))).toBe(showsRecency);
+      expect(within(row).queryByText('now')).toBeNull();
     },
   );
 
@@ -234,6 +233,33 @@ describe('work row timing', () => {
     expect(within(row).queryByText('12m')).toBeNull();
   });
 
+  it.each(['mobile Inbox', 'desktop Inbox'])(
+    'shows recency for sub-agent work with no open turn in %s (#6137)',
+    (surface) => {
+      const item = workItem({ updatedAt: NOW - 3 * 60_000 });
+      const fact = { activity: { childWorkCount: 2 } };
+      if (surface === 'mobile Inbox')
+        renderSheetHost(item, new Map([[item.id, fact]]));
+      else
+        render(
+          <InboxRow
+            item={item}
+            now={NOW}
+            facts={fact}
+            isCurrent={false}
+            isSnoozed={false}
+            onActivate={vi.fn()}
+          />,
+        );
+
+      const row = screen.getByRole('button', {
+        name: /Shared row title.*2 sub-agents/,
+      });
+      // One compact form on both devices: never "3m ago" (#6137).
+      expect(row.querySelector('.inbox-row__time')?.textContent).toBe('3m');
+    },
+  );
+
   it.each(['Chats', 'mobile Inbox', 'desktop Inbox'])(
     'shows elapsed and quiet time in %s',
     (surface) => {
@@ -269,7 +295,15 @@ describe('work row timing', () => {
         name: /Shared row title/,
         description: 'Running for 34 minutes, quiet for 5 minutes',
       });
-      expect(within(row).getByText('34m · quiet 5m')).not.toBeNull();
+      if (surface !== 'mobile Inbox') {
+        expect(within(row).getByText('34m · quiet 5m')).not.toBeNull();
+        return;
+      }
+      // A list's row says it once: how long it has been quiet.
+      expect(row.querySelector('.chat-row__timing')?.textContent).toMatch(
+        /^Quiet · 5m/,
+      );
+      expect(within(row).queryByText(/34m/)).toBeNull();
     },
   );
 

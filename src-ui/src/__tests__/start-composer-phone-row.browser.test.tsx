@@ -6,8 +6,7 @@
  * ends in an ellipsis, never narrower than seven digit widths (a shorter name
  * shows wherever it fits whole); below that the control is its marks and
  * caret, as the reply composer's is on a phone. The
- * control's accessible name and tooltip keep the whole label, and where the
- * control does not show the whole name the line under the box does.
+ * control's accessible name and tooltip keep the whole label.
  *
  * Where the chat runs (the Station, the checkout or worktree, the folder) is
  * under the box. The workspace choice used to sit in the bar, where on a
@@ -57,6 +56,7 @@ const fixture = `
   document.head.append(entry);
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   const noop = () => {};
+  const claude = {slug:'claude', name:'Claude Code', engineId:'claude'};
   const opencode = {slug:'opencode', name:'OpenCode', engineId:'opencode'};
   // A second engine's mark beside the Agent's, and Full access.
   const marked = {executionAgent: {slug:'codex', name:'Codex', engineId:'codex'}};
@@ -75,7 +75,7 @@ const fixture = `
         layout="draft"
         prompt=""
         onPromptChange={noop}
-        agent={{status: 'ready', needsSetup: false, agent: opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
+        agent={{status: 'ready', needsSetup: false, agent: start.claude ? claude : opencode, modelLabel: start.model, ...(start.marked ? marked : {})}}
         modelRow={start.marked ? fullAccess : undefined}
         project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}
         onOpenAgents={noop}
@@ -119,41 +119,6 @@ const NAMES = {
   },
 } as const;
 const WIDTHS = [320, 360, 390, 525, 1440] as const;
-// What the control shows of the name with three tools beside it: all of it,
-// its start and an ellipsis, or the marks and caret alone.
-const SHOWS: Record<
-  keyof typeof NAMES,
-  Record<(typeof WIDTHS)[number], 'whole' | 'ellipsis' | 'marks'>
-> = {
-  tiny: {
-    320: 'marks',
-    360: 'whole',
-    390: 'whole',
-    525: 'whole',
-    1440: 'whole',
-  },
-  short: {
-    320: 'marks',
-    360: 'marks',
-    390: 'whole',
-    525: 'whole',
-    1440: 'whole',
-  },
-  route: {
-    320: 'marks',
-    360: 'marks',
-    390: 'whole',
-    525: 'whole',
-    1440: 'whole',
-  },
-  long: {
-    320: 'marks',
-    360: 'marks',
-    390: 'ellipsis',
-    525: 'ellipsis',
-    1440: 'whole',
-  },
-};
 
 /** Two frames: one for React, one for what its observers reported. */
 const settled = (page: import('@playwright/test').Page) =>
@@ -196,6 +161,13 @@ const readBar = (page: import('@playwright/test').Page) =>
     const start = one('.start-composer__start');
     const model = one('.composer-run-control__model');
     // Seven digit widths in the label's own font: the least of a name shown.
+    const line = rect(one('.composer-run-control__label'));
+    // What the name leaves no room for wraps onto a line the label clips.
+    const shows = (element: Element) => {
+      const box = rect(element);
+      return box.width > 0 && line.width > 0 && box.top < line.bottom - 2;
+    };
+    const agent = one('.composer-run-control__agent');
     const probe = document.createElement('span');
     probe.style.cssText = 'position:absolute;visibility:hidden;width:7ch';
     model.parentElement!.append(probe);
@@ -227,8 +199,16 @@ const readBar = (page: import('@playwright/test').Page) =>
         swatch.remove();
         return ink;
       })(),
+      agent: {
+        text: agent.textContent,
+        shown: shows(agent),
+        right: rect(agent).right,
+        width: rect(agent).width,
+        cut: agent.scrollWidth > agent.clientWidth,
+      },
       model: {
         text: model.textContent,
+        shown: shows(model),
         width: rect(model).width,
         cut: model.scrollWidth > model.clientWidth,
         least,
@@ -253,8 +233,63 @@ const readBar = (page: import('@playwright/test').Page) =>
     };
   });
 
+test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    for (const width of [390, 360, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      let caret: number | undefined;
+      for (const name of [
+        'Opus 4.1',
+        'Sonnet 5.6',
+        'Sonnet 5.6 Extended',
+        'Opus 4.1',
+      ]) {
+        const model = `Claude ${name}`;
+        await page.evaluate((model) => {
+          Reflect.get(window, 'setStart')({ model, claude: true });
+        }, model);
+        await settled(page);
+        const bar = await readBar(page);
+        expect(bar.name).toBe(`Claude Code · ${model}`);
+        expect(bar.title).toBe(bar.name);
+        expect(bar.overlap).toBe(false);
+        const at = `${name}, ${width}px: ${JSON.stringify(bar)}`;
+        // The Agent leads, and its name is never given up for the model's.
+        expect(bar.agent.shown, at).toBe(true);
+        expect(bar.agent.cut, at).toBe(false);
+        if (width === 360) {
+          expect(bar.model.shown, at).toBe(false);
+          continue;
+        }
+        expect(bar.model.shown, at).toBe(true);
+        caret ??= bar.caret.left;
+        expect(bar.caret.left, at).toBeCloseTo(caret, 0);
+        const label = page.locator('.composer-run-control__model');
+        expect(await label.allInnerTexts(), at).toEqual([
+          ` · ${width === 1440 ? model : name}`,
+        ]);
+        const cut = width === 390 && name === 'Sonnet 5.6 Extended';
+        expect(bar.model.cut, at).toBe(cut);
+        if (!cut) {
+          const ink = await label.evaluate((label) => {
+            const words = document.createRange();
+            words.selectNodeContents(label);
+            return words.getBoundingClientRect().width;
+          });
+          expect(bar.model.width).toBeCloseTo(ink, 0);
+        }
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 for (const theme of ['dark', 'light'] as const)
-  test(`(${theme}) one control row at every width; the model's name gives way before the row does`, async () => {
+  test(`(${theme}) one control row at every width; the Agent leads and the model gives way first`, async () => {
     const { browser, page, errors } = await scrollBrowserFixture(fixture);
     try {
       await page.evaluate((value) => {
@@ -315,22 +350,25 @@ for (const theme of ['dark', 'light'] as const)
           expect(bar.startText, at).toBe('Start');
           expect(bar.startCut, at).toBe(false);
 
-          // The name is the model's short name, and the control shows all of
-          // it, its start down to seven digit widths, or none of it.
-          const shows = SHOWS[name][width];
-          expect(bar.model.text, at).toBe(NAMES[name].shown);
-          expect(
-            bar.model.width === 0
-              ? 'marks'
-              : bar.model.cut
-                ? 'ellipsis'
-                : 'whole',
-            at,
-          ).toBe(shows);
-          if (shows === 'ellipsis')
-            expect(bar.model.width, at).toBeGreaterThanOrEqual(
+          // The Agent leads. The model stands beside it only where the
+          // whole of the Agent's name does; it is the one that gives way.
+          expect(bar.agent.text, at).toBe('OpenCode');
+          expect(bar.model.text, at).toBe(` · ${NAMES[name].shown}`);
+          if (bar.model.shown) {
+            expect(bar.agent.shown, at).toBe(true);
+            expect(bar.agent.cut, at).toBe(false);
+          }
+          if (bar.agent.shown && bar.agent.cut)
+            expect(bar.agent.width, at).toBeGreaterThanOrEqual(
               bar.model.least - 0.5,
             );
+          // Alone, the Agent's name has the caret right behind it.
+          if (bar.agent.shown && !bar.model.shown)
+            expect(bar.caret.left - bar.agent.right, at).toBeLessThanOrEqual(
+              12,
+            );
+          const whole = bar.model.shown && !bar.model.cut;
+          if (width === 1440) expect(whole, at).toBe(true);
           // The marks and the caret stay, inside the control, in every step.
           expect(bar.marks.width, at).toBe(24);
           expect(bar.marks.left, at).toBeGreaterThanOrEqual(bar.setup.left);
@@ -368,11 +406,10 @@ for (const theme of ['dark', 'light'] as const)
         expect(bar.name, at).toBe(
           'OpenCode · zai-coding-plan/GLM-5.4; Full access',
         );
-        // The label is whole or gone, never cut below its least width.
-        // A whole short name may itself be narrower than seven digits:
-        // on Linux CI, "GLM-5.4" is about 54px where 7ch is about 58px.
-        if (bar.model.width > 0 && bar.model.cut)
-          expect(bar.model.width, at).toBeGreaterThanOrEqual(
+        // The Agent's name in front of both marks and the badge is whole or
+        // gone, never cut below its least width.
+        if (bar.agent.shown && bar.agent.cut)
+          expect(bar.agent.width, at).toBeGreaterThanOrEqual(
             bar.model.least - 0.5,
           );
         expect(bar.engineMark, at).not.toBeNull();
@@ -515,6 +552,7 @@ for (const theme of ['dark', 'light'] as const)
           return {
             items,
             fieldEdge: edge(field),
+            bottom: location.getBoundingClientRect().bottom,
             select: {
               fontSize: Number.parseFloat(getComputedStyle(select).fontSize),
               fills:
@@ -542,6 +580,11 @@ for (const theme of ['dark', 'light'] as const)
         // The two choices keep their words whole at every width.
         expect(station.cut, at).toBe(false);
         expect(choice.cut, at).toBe(false);
+        // The last line has room under its words, also when it is the folder's.
+        expect(
+          row.bottom - Math.max(...row.items.map(({ baseline }) => baseline)),
+          at,
+        ).toBeGreaterThanOrEqual(5);
         // Items that share a line share its centre, and every line starts on
         // the field's own text edge.
         const lines = new Map<number, typeof row.items>();
@@ -704,7 +747,7 @@ const helpFixture = fixture
     "useState({model: 'Default (recommended)', marked: false})",
   );
 
-test('Home says where a chat runs on one line, and a phone shows more of the model', async () => {
+test('Home says where a chat runs on one line, and a phone gives the names more room', async () => {
   expect(helpFixture).toContain('folderIsHelp: true');
   expect(helpFixture).not.toContain('workspace={{mode');
   const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
@@ -721,7 +764,7 @@ test('Home says where a chat runs on one line, and a phone shows more of the mod
         const measure = () => ({
           station: rect('.start-composer__location .start-composer__station'),
           tip: rect('.start-composer__location .info-tip'),
-          name: rect('.composer-run-control__model').width,
+          room: rect('.start-composer__chips').width,
           tool: rect('.start-composer__tools button').width,
           inside:
             document
@@ -751,11 +794,97 @@ test('Home says where a chat runs on one line, and a phone shows more of the mod
         expect(lines, at).not.toContain('Default (recommended)');
         expect(inside, at).toBe(true);
       }
-      // The name takes the gaps' room; every icon keeps its touch target.
+      // The names take the gaps' room; every icon keeps its touch target.
       if (width === 390)
-        expect(row.touch.name - row.mouse.name, at).toBeGreaterThanOrEqual(20);
+        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(16);
       expect(row.touch.tool, at).toBeGreaterThanOrEqual(44);
     }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+// Where the Agent's name leaves the model no room, the effort goes with it:
+// alone it would say nothing. The control's own name keeps all three.
+const ownFixture = fixture.replace(
+  'agent: start.claude ? claude : opencode,',
+  "agent: {slug: 'own-agent', name: start.own ?? 'Writer'}, effortLabel: start.effort,",
+);
+
+test("the model leaves the agent's name together with its effort, and the control still names both", async () => {
+  expect(ownFixture).toContain('own-agent');
+  const { browser, page, errors } = await scrollBrowserFixture(ownFixture);
+  try {
+    await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    const seen = { beside: 0, gone: 0, effort: 0 };
+    for (const start of [
+      { own: 'Claude Code', model: 'Default', effort: 'High' },
+      { own: 'Writer', model: 'o3', effort: 'High' },
+      { own: 'Release notes writer', model: 'llama3.2:3b', effort: 'High' },
+    ])
+      for (let width = 320; width <= 860; width += 20) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(
+          (next) =>
+            (
+              window as unknown as { setStart: (start: unknown) => void }
+            ).setStart(next),
+          { ...start, marked: false },
+        );
+        await settled(page);
+        await page.waitForTimeout(60);
+        const read = await page.evaluate(() => {
+          const label = document.querySelector('.composer-run-control__label')!;
+          const line = label.getBoundingClientRect();
+          const shows = (part: string) => {
+            const box = label
+              .querySelector(`.composer-run-control__${part}`)
+              ?.getBoundingClientRect();
+            return Boolean(
+              box &&
+                box.width > 0 &&
+                line.width > 0 &&
+                box.top < line.bottom - 2,
+            );
+          };
+          const left = (part: string) =>
+            label
+              .querySelector(`.composer-run-control__${part}`)!
+              .getBoundingClientRect().left;
+          return {
+            agent: shows('agent'),
+            model: shows('model'),
+            effort: shows('effort'),
+            inOrder:
+              left('agent') < left('model') && left('model') < left('effort'),
+            name: document
+              .querySelector('[data-testid="run-setup-trigger"]')!
+              .getAttribute('aria-label'),
+          };
+        });
+        const at = `${start.own}, ${width}px: ${JSON.stringify(read)}`;
+        expect(read.name, at).toBe(`${start.own} · ${start.model} · High`);
+        if (read.model) {
+          seen.beside += 1;
+          expect(read.agent, at).toBe(true);
+          if (read.effort) {
+            seen.effort += 1;
+            expect(read.inOrder, at).toBe(true);
+          }
+        } else {
+          seen.gone += 1;
+          expect(read.effort, at).toBe(false);
+        }
+        if ([380, 420, 520, 860].includes(width))
+          await page.screenshot({
+            path: `${OUT}/${width}-${start.own.replaceAll(' ', '-')}.png`,
+          });
+      }
+    // Every case was met, or the sweep proves nothing.
+    expect(seen.beside).toBeGreaterThan(0);
+    expect(seen.effort).toBeGreaterThan(0);
+    expect(seen.gone).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

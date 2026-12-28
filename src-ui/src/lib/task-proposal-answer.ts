@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
+
 const KEY = 'station-task-proposals-not-now';
 /** Enough for the chats a person still reads; the oldest answers go first. */
 const LIMIT = 200;
@@ -36,4 +39,53 @@ export function setTaskProposalDeclined(
   } catch {
     // Without storage the answer holds until the chat is opened again.
   }
+}
+
+const ACCEPTED = 'station-task-proposals-accepted';
+
+function acceptedAnswers() {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(ACCEPTED) ?? '[]');
+    if (Array.isArray(saved)) {
+      return new Map(
+        saved.filter(
+          (item): item is [string, string] =>
+            Array.isArray(item) &&
+            item.length === 2 &&
+            typeof item[0] === 'string' &&
+            typeof item[1] === 'string',
+        ),
+      );
+    }
+  } catch {
+    // Storage can be blocked on this device.
+  }
+  return new Map<string, string>();
+}
+
+/** A hint for the host card's shape only. Navigation always needs a live Task id. */
+export function useTaskProposalAcceptance(sessionId: string, turnId: string) {
+  const { namespace } = useAuthorityPersistence();
+  const key = namespace && JSON.stringify([namespace, sessionId, turnId]);
+  return useMemo(
+    () => ({
+      remembered: key ? acceptedAnswers().get(key) : undefined,
+      remember(taskId: string | undefined) {
+        if (!key) return;
+        const answers = acceptedAnswers();
+        if (answers.get(key) === taskId) return;
+        answers.delete(key);
+        if (taskId) answers.set(key, taskId);
+        try {
+          localStorage.setItem(
+            ACCEPTED,
+            JSON.stringify([...answers].slice(-LIMIT)),
+          );
+        } catch {
+          // The confirmed answer still works in this chat.
+        }
+      },
+    }),
+    [key],
+  );
 }

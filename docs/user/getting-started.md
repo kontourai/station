@@ -8,7 +8,9 @@ and keeping Station updated. To share a Project with someone, read the
 ## Quickstart
 
 This walkthrough goes from a fresh install to a Task you can answer from your
-phone. Each step links to the section that explains it in full.
+phone. Follow it as the Station owner. If someone invited you to a Project,
+open their invitation to see the work they shared. Your Inbox shows mentions
+of you in your Projects.
 
 ### 1. Install and open Station
 
@@ -66,8 +68,8 @@ describes each one. For an existing Codex account, follow
 Type a request such as “Give me three questions to check before I review a
 documentation change. Use no tools.” Choose **Start** to open a direct chat,
 then read the answer. If an approval or question appears, inspect it before
-responding. To inspect the recorded inputs, choose **Basis** on the answer. On
-a phone, open the answer’s **⋯** menu to find **Basis**.
+responding. To inspect the recorded inputs, open the answer’s **⋯** menu and
+choose **About this answer**.
 
 ### 4. Open a Project and create a Task
 
@@ -88,7 +90,7 @@ Choose **Preview brief** to see the saved text the request will include.
 If it changes before you send, choose **Use updated brief** or **Leave out brief**.
 Send the request. The Task moves from **To do** to **In progress**. If the Agent
 needs approval, review it on the Task’s **Overview** or in **Inbox**. Return to
-**Chat** to read the answer or reply in the same thread. **Linked chats** on
+**Chat** to read the answer or reply in the same thread. **Chats** on
 **Overview** lists the conversations attached to the Task.
 
 Agents asked in Tasks share the Project's folder, so only one of them works in
@@ -149,10 +151,14 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project** and watch the clone progress.
+   until you edit it. If the Station host has no Git, New Project says so first.
+   Choose **Create project** and watch the clone progress.
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
+   For a folder or a clone, **Copy chats from other tools** says that Station
+   copies the full text of chats you have there with Claude Code, Codex and
+   other tools. Turn it off before you create the Project to keep them out.
    The new Project opens with its message box ready to type in. Add documents
    or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
@@ -183,6 +189,33 @@ workspace**, set **Workspace → Folder** in Project settings, then choose
 choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
+
+If the folder has no history yet, **Changes** offers **Track changes**. The card
+says how many files are saved and what stays out: files that often hold secrets,
+such as `.env` or a private key, very large files, and what your `.gitignore`
+names. One press saves exactly that and shows what your agents change from then
+on. If the folder looks different by then, the card shows it again first. A
+password in an ordinary file isn't recognized and is saved too.
+
+The history is kept in the folder, where only you can open it. If the folder is
+synced or shared, so is the history, and an upload sends the first snapshot too.
+Until something else is saved, **Stop tracking** moves the history to a folder
+called `.station-history` and the date. Your files stay as they are.
+
+If the computer has no Git, **Changes** offers **Install Git** and goes on by
+itself once it is there. It says beforehand what else is downloaded or accepted.
+It never asks for your computer's password: the system's own window does, or you
+run the command yourself.
+
+If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
+offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
+sign in. If you have the tool already or install it later, Station uses yours.
+To sign out, open **Customize → Engines** and look under **Tools on** your computer.
+
+With the copy Station fetched, Station itself can clone and push. Agents can't use
+that sign-in in their own commands, such as a `git push` of theirs over HTTPS. If
+they should, install [GitHub's tool](https://cli.github.com/) yourself and sign in
+once more.
 
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
@@ -216,20 +249,20 @@ Station settings** turns this off.
 
 ## Inspect what a chat used
 
-With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
-**More → Work** in Chats for a chat you can edit on this Station.
-Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+Open **Details** from the chat header (or press ⌘I) and expand **Work**. A chat
+that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
-their **Inspect output** action. Items that cannot be read show an unavailable
-state rather than an empty result. For a single answer, choose **Basis** from
-its footer on desktop or its **⋯** menu on a phone.
+their **Inspect output** action. If a delivered file was changed, moved or
+deleted since, the window says so. Items that cannot be read show an unavailable
+state rather than an empty result. For a single answer, an assessed answer's
+**Basis** chip opens Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
-beside Send under the message box, or choose **⋯** then **Conversation
-stats** in the phone chat header, which names the share used. Either opens the
-chat's stats.
+beside Send under the message box, or choose **⋯** then **Usage** in the
+phone chat header, which names the share used. Either opens the chat's
+**Usage** view.
 
 ## MCP app previews in chat
 
@@ -289,6 +322,25 @@ replies, continue chats, and review work. Start on your computer:
 4. The phone says what it may do on the Station. It is listed under **Devices
    with access** on the computer (and in the desktop tray), where **Remove**
    ends its access.
+
+Every device you approve is yours unless you say otherwise. A phone that
+signed in through Tailscale with a sign-in that isn't known as yours asks
+**Whose device is this?**: **This is my device**, or that person's device.
+Their device uses Station as them, with only the Projects they're added to.
+Station remembers the answer for that sign-in. This computer's own Tailscale
+sign-in asks nothing while nobody else ever used this Station.
+
+After an update, **Needs you** may ask **Is <sign-in> you?**, once for each
+Tailscale sign-in that devices, chats or automations came under. **It's me**
+makes all of them yours at once. Until you answer you can read those chats but
+not write in them. Once Tailscale on this computer has answered, a device under
+that sign-in opens none of your Projects until you answer; one with limited
+access waits even before that. **Somebody else's** asks once more: Station then
+treats that sign-in as another person, its chats leave your list, and its
+automations stay but don't run. Nothing is deleted. If somebody else uses this
+Station, or somebody connected through Tailscale while Station can't tell which
+Tailscale sign-in this computer has, **Devices with access** may also ask about
+a device you connected with a code: **This is my device**.
 
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
@@ -351,7 +403,11 @@ Full device access under **More options** before creating the invitation. When
 the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
-Removing a device ends access it already received.
+Removing a device ends access it already received. It also ends what the
+device prepared that nobody has used yet: invitations it created, requests it
+approved that have not finished pairing, and tokens it made. Devices it
+approved stay with their person; remove them separately if they should go
+too.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -401,14 +457,17 @@ settings. Device grants and Station policy still control what may execute.
 Appearance, chat display, answer delivery, diff preferences and model-picker
 choices follow the same signed-in person across devices connected to this
 Station. They are saved as you change them, and other clients refresh on focus
-or reconnect. **Import previous preferences** brings over this browser's older
-portable choices without replacing settings your account already has. **Use
+or reconnect. If this browser still holds older portable choices your account
+lacks, **Import previous preferences** brings them over. **Use
 default** removes a personal display choice; choosing **Default** for a
 new-chat approval mode returns it to the Agent, Station or engine setting.
 
 While offline, changes wait on this page and are not saved yet. Keep the page
-open until saving finishes. If another device changed a composite preference,
-**Reload saved preferences** shows the current choice before you try again.
+open until saving finishes. If Station's answer gets lost, the row says **Still
+saving…** while Station finds out by itself and sends the choice again if it has
+to. If another device chose something else in the meantime, that choice stays and
+the row says so. A choice that isn't saved says so on its own row, with **Try
+again** beside it.
 
 Microphone/output providers, push permission, haptics, keyboard behavior and
 shortcuts, screen layout and device access stay on the device. Settings labels
@@ -431,10 +490,14 @@ Claude Code first and resumes the same conversation. A chat that is waiting on
 you or still running background work, or one on a Station running as root
 outside a sandbox, needs a restart.
 
+If someone else started all or part of a chat, you may be able to read it
+as the Station owner but you can't send or approve anything there. You can
+still deny a request. Start a new chat to continue the work.
+
 ## Read recent conversations offline
 
-In the browser, open **Settings › Privacy & sharing** and enable **Save offline
-reading copies**. It starts off. Then open conversations while connected to save
+In the browser, open **Settings › Privacy & sharing** and turn on **Read chats
+without a connection**. It starts off. Then open conversations while connected to save
 text from their most recent history read: at most 20 conversations, 10 recent
 turns per conversation, 256 KiB per conversation and 2 MiB in total. Copies expire
 after 24 hours or a build change. Tools, reasoning, attachments and provider
@@ -444,7 +507,8 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
+Turning the switch off removes the local text; **Clear** below it removes the
+copies and leaves the switch on. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
@@ -765,9 +829,9 @@ show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
   effort you chose, such as **Opus · High**. A model reached through a
-  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). A
-  model without a name of its own shows its ID in readable words, the same on
-  every screen. On
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`).
+  When a model has no name of its own, Station makes one from its ID, such
+  as **Claude Opus 5.5** for `claude-opus-5-5`. On
   a narrow screen the control shows the icon alone and the line under the
   box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
@@ -888,7 +952,10 @@ channel name to switch, and people who can edit can add, rename or archive
 channels. React to a message with an emoji, and tap a reaction to add or take
 back yours. You can edit or delete your own messages (press ↑ in an empty
 composer to edit your last one); a deleted message leaves "Message deleted" so
-replies still make sense. Use **Bring an Agent** for an explicit request whose answer returns
+replies still make sense. When the connection breaks, your messages wait in the
+channel and go by themselves, in their order. One that Station didn't take, or
+that was waiting when you closed the window, stays there on this device until you
+retry or discard it. Only you see it. Use **Bring an Agent** for an explicit request whose answer returns
 to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
@@ -909,12 +976,21 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-On a personal Station, enable **Work map** in
-[Feature previews](settings.md#feature-previews). In a Project's Overview,
-open **Work map** and select a Task to see its subtasks. Choose **Open room**
-for the conversation or **Plan** for decisions and the brief. On narrow screens use
-**Back to list** to return to the same filters. A Task's Overview also offers
-the map with that Task selected.
+Choose **All Tasks** on Home or in command search to see open Tasks across
+Projects. **Needs you** shows Tasks with an open request for you in the
+bell. Those Tasks come first. Choose **Waiting** for blocked Tasks and
+Tasks ready for review when no agent is working and nobody has asked
+you to act. Search by title or filter by Project and state.
+**All states** includes done and canceled Tasks. The
+count includes every matching Task, even before you choose **Show more**.
+Select a title to open the Task. If you have no Tasks yet, **Choose a Project**
+opens the new Task form in the Project you select. If there are no Projects
+you can use, start with **New Project**.
+
+On a personal Station with the **Work map** preview enabled, **Follow-ups**
+on All Tasks opens your saved reminders and linked work. Choose a Project
+first to use its saved grouping. Choose **Open room** for a Task’s
+conversation or **Plan** for the goal and decisions.
 
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
@@ -928,8 +1004,9 @@ seek its recorded result, or its start if the result is missing. Unknown
 durations include calls without a confirmed end. These are replay timestamps,
 so they can include delivery delays.
 
-- Choose **All work** and group by **Tracker item** to see references alongside
-  ready GitHub issues from the Project's configured board. **Start Task**
+- In **Follow-ups**, choose **All work** and group by **Tracker item** to see
+  references alongside ready GitHub issues from the Project's configured board.
+  **Start Task**
   opens the active Task for that issue in this Project or creates one. If another
   Project has the open Task, Station tells you and leaves you on the map.
   If Station can’t copy the description and comments, it warns you and opens
@@ -942,24 +1019,36 @@ so they can include delivery delays.
   review when status is unavailable or old.
 - For a completed answer on the current Station, open **More answer actions**
   and choose **Keep follow-up**. For a chat on another Station, open that
-  Station first. You can also choose **Add follow-up** in the map. Review
+  Station first. You can also choose **Add follow-up** in **Follow-ups**. Review
   the next action before saving. The owner and resume text are private
   notes. Saving them does not assign work or send a message.
-- In the **Inbox**, open **Work map** for **Needs attention** across
-  Projects. Choose **Notifications** inside the map to opt into alerts or a
+- In **All Tasks**, open **Follow-ups** with **All Projects** selected.
+  Choose **Notifications** to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.
 
 In **Tasks**, use **Board** or **List** to see To do, In progress, In review
 and Done. Open a shelf for Blocked, Backlog or Canceled. On a phone, swipe or
-choose a lane. **Needs you** filters either view to Tasks waiting on you.
+choose a lane. **Needs you** filters either view to Tasks waiting on you, and
+opens a shelf that holds one.
 The view refreshes when Task-bound sessions change and when you return to the
 window.
 
 Open a Task to see its current status and the Agent’s activity. The status menu
 offers the moves available from that status. Marking a Task done or canceling it
-asks for confirmation. **Overview** puts a pending execution approval first and
-shows the plan’s goal, checklist, recent Activity and Linked chats. **Chat**
+asks for confirmation. Right-click a Task on the board or list, or press
+Shift+F10 on it, for the same moves under **Move to**, its next step and **Copy
+link**. **Overview** shows the plan’s
+goal and checklist, and beside them the one thing that is next:
+
+- **Ask an agent**, while nobody is working on the Task.
+- The agent at work, what it is doing, **Open chat** and **Stop**.
+- Its question, to answer in place, or **See the request** for an approval.
+  When several agents are on the Task, the one that needs you comes first.
+- What came of it: answers, files and pull requests.
+
+On a phone this comes first as soon as an agent is on the Task. **Chats** lists
+the Task's conversations; choose **Link a chat** to add one. **Chat**
 opens the Task discussion. Use **Edit plan** to change the shared Plan and
 **Details** to see workspace and run information. On the operator page, select
 **Share** to see how to share the Task or what setup is needed.
@@ -1047,7 +1136,7 @@ started. If you close the dock's draft instead, the message comes back to Home
 as you left it in the dock, the same way as a draft from setup (below). If no
 chat dock is open to take it, Home keeps the message and says so.
 
-In the chat dock, the **New chat** button (the conversation-plus icon on the collapsed dock),
+In the chat dock, the **New chat** button (on a phone also the conversation-plus icon of the closed dock),
 **⌘T**, and the floating button in the phone's Chats list open the same composer.
 Text you leave there without starting comes back the next time you open New chat
 for the same Project.
@@ -1111,13 +1200,12 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
-file or pull request to inspect it or keep it in a Task. Choose **Before
-handoff** for earlier outputs. Open a file under **Changed files** to see
-its turns. Select a tool outcome or a message count to find the related
+file or pull request to inspect it or keep it in a Task. Open a file under
+**Changed files** to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
-In **Work** or **Jump to a turn…**, choose **First new message** to return to the
+In **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -1131,31 +1219,45 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
-Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked changes. **Checks** shows GitHub pull requests and GitLab merge
-requests with their reported CI status. Open a title to visit the change.
-Empty Checks and Lineage sections stay out of the way. **Customize** lets
-you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a
-position, or focus the grip and use the arrow keys.
+Open **Details** for the chat. It opens short: when the chat started, its
+engine and model, its folder (with **Open in Chats** when the Chat workspace
+preview is off, and **Open files**), its branch and changed files, then one
+line each for **Background tasks**, where the chat came from and **Chat
+inventory**, then **Setup**, **Usage** and **Work** folded.
+Each folded section shows its main figure on its line: the bound account,
+the account's week left (or this chat's tokens), and failing checks or the
+chat's pull requests. Unfold a section to keep it open on this device.
+**Setup** shows the chat's agent, model, effort and approvals, that its
+account is the engine's (change it in **Engines**), its tool servers with
+**Manage tool servers**, and links to **Settings › Chat**. **Usage** shows the context, the
+account's limits, tokens by agent with delegated work included, and engine
+history. **Work** lists checks on linked pull requests, delegated work, what
+the chat produced and the files its answers changed. **Copy chat ID**,
+**Copy session ID** and **Copy folder path** are in the chat's menu. In Chats the inspector also holds **Files**, **Changes** and
+**Terminal**. From an answer with a
+recorded patch, choose **Open turn patch** to review it under Changes.
 
-**Context** shows the current engine’s window. **Usage** keeps turns and tokens
-by engine across the chat, including when you return to an earlier engine.
-A missing reading means the engine hasn’t reported it. In **Engine history**,
-use the session range to revisit older sessions, three at a time. Model changes
-within a session and subagent activity cover recent turns.
+**Checks** in Work shows GitHub pull requests and GitLab merge requests with
+their reported CI status; open a title to visit the change. Empty Checks and
+**Where it came from** blocks stay out of the way. **Customize**, at the end of Details, lets
+you hide or reorder these blocks on this device: drag a block by its grip, tap
+the grip and choose a position, or focus the grip and use the arrow keys.
+
+**Context** in Usage shows the current engine’s window. **Usage** keeps turns
+and tokens by engine across the chat, including when you return to an earlier
+engine. A missing reading means the engine hasn’t reported it. In **Engine
+history**, use the session range to revisit older sessions, three at a time.
+Model changes within a session and subagent activity cover recent turns.
 
 Use **Open files** to browse the chat’s checkout. In the desktop app, when
 this Station runs locally, **Open in** also offers the system file manager
 and supported editors found in standard install locations. Confirm the
 folder in the desktop prompt. Remote Stations keep file browsing in Station.
 
-**Project remote base** shows how many commits the
-checkout is ahead of and behind the repository's locally recorded `origin`
-default branch. The comparison is unavailable when Station cannot resolve that
-branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat settings**. The inspector also
-holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
-with a recorded patch, choose **Open turn patch** to review it under Changes.
+**Project remote base** shows how many commits the checkout is ahead of and
+behind the repository's locally recorded `origin` default branch. The
+comparison is unavailable when Station cannot resolve that branch in the
+Project repository.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
@@ -1203,19 +1305,11 @@ also available when you reopen an older side chat from a link.
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
 status group for its own work. With **Chat workspace** on, the chat palette
 lists it beneath its parent when both chats are visible.
-History lists it under **Side chats** on its parent's row. A side chat in another
-Project than the one History is
-scoped to has no entry, as its row would not be listed. Closing a side chat
-closes its tab, exactly as closing any fork's tab does, and it stays listed with
-its chat. A side chat with nothing sent in it stays listed until you delete it,
+Closing a side chat
+closes its tab, exactly as closing any fork's tab does, and it stays in the list. A side chat with nothing sent in it stays listed until you delete it,
 like any unsent fork, and Home does not list it until something is sent in it.
-To delete a side chat with nothing sent in it, choose the **×** beside its
-entry under **Side chats** in History. It asks the same question and deletes the
-same way as the **×** on any History row; the chat it was asked from is not
-changed, and its entry leaves the list. **Clear all** in History deletes such a
-side chat with the rest, as it would with the preview off. Once something has
-been sent in a side chat it has run, and no chat that has run can be deleted, so
-its entry has no **×**, as the row of a fork that has run has none. What someone
+To delete a side chat, choose **Delete chat…** in its row's **⋯** menu. The chat
+it was asked from is not changed. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
 its source. Turning the preview off keeps a side chat's **Fork of …** title but
 lists it as an ordinary chat: Station's lists show no line saying which chat it
@@ -1244,19 +1338,16 @@ engine. Those engines run on the computer hosting your Station, including when
 you use a phone.
 An agent's setup warning names that agent; other ready agents can still run.
 
-You can start from Home while usage sharing is still undecided. On a new
-Station, one card under the message field asks about it, with your current
-setting selected and **See exactly what is sent**. **Save choice** keeps what you
-picked. Closing the card with × decides nothing and records nothing. If Station
-has not shown its usage notice yet, it sends no anonymous usage counts until
-you save a choice, here or in **Settings → Privacy & sharing**; detailed usage
-you already confirmed is not held back by that notice. A Station started from a
-terminal shows that notice when it starts. If saving fails, Station puts back what it had recorded for the choice and your earlier setting, so no usage is sent on it; if it cannot, it sends nothing until your next choice or the next start sets that right, and the card says so. After it, Home can offer
+You can start from Home without deciding about usage numbers. A card under the
+message field asks once: **Send nothing** or **Send the daily report**. Nothing is
+marked beforehand, and nothing is sent until you choose. Closing the card with ×
+decides nothing, and it does not come back; the choice stays in **Settings →
+Privacy & sharing → Usage numbers**. If you said yes when the report was still
+called “anonymous”, Station asks once more. A Station started from a terminal also
+prints how to choose. After the card, Home can offer
 to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
-with **Discover apps**. Each card shows once. Recent work shows this
-Station's saved conversations under **Earlier in Station**. Read-only
-conversations discovered from other tools appear under **From other apps**.
+with **Discover apps**. Each card shows once.
 
 Once you connect to a new Station, you start on Home. Under the message
 field it lists the coding engines Station found on the
@@ -1398,18 +1489,20 @@ screen, about three quarters, or full screen, and a quick flick down closes it.
 The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
-Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
-the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. In the coding inspector,
-use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. With the **Station tools in chats** preview on,
-it also says which Station tools the chat has, or why it has none, with a link
-to the Agent's tools. On a computer, a wide dock
+Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
+the chat's engine and folder, its running background tasks, inventory,
+setup, usage and work, in one scroll. The chat's state and pending messages
+stay in the chat list and the message box, and its copy actions in the
+three-dot menu. With the **Station tools in chats** preview on, Setup
+also says which Station tools the chat has, or why it has none, with a link to
+the Agent's tools. In the coding inspector,
+use the section picker beside the close button to switch between **Details**
+and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-In **Details**, **This chat and delegated work** combines recorded tokens and
+In **Details**, **With delegated work** combines recorded tokens and
 costs for the conversation and its children. The weekly limit belongs to the
 engine account shown above the bar. It covers that account across chats.
 If the provider supplies a reset time, it appears below the bar. Switching
@@ -1418,19 +1511,17 @@ For a chat on another Station, open **Usage** on that Station to check its
 account limits. A matching connection name here can refer to a different account.
 
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
-ring fills. On Home this refreshes **Continue** and **Recent work** together.
-You can also use **Refresh chats** in **Actions for Chats** or the refresh
-button beside **Recent work** on Home. When Home shows only **Continue**,
-the button appears there.
+ring fills. You can also use **Refresh chats** in **Actions for Chats**. Home
+keeps itself up to date.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
-visible with their age and a **Refresh** button (**From 4:52 PM · Refresh**).
+visible with their age (**From 4:52 PM**). Chats adds a **Refresh** button;
+Home tries again by itself.
 While the device is offline the note reads **Offline · from 4:52 PM**.
 
-Each chat appears once in Chats and on Home, under the group its status puts it
-in. When this device sent a message whose delivery Station can't confirm, the
-row keeps that status and adds **Last message may not have arrived** with **Check**,
+Each chat appears once in Chats, under the group its status puts it in. When
+this device sent a message whose delivery Station can't confirm, the row keeps that status and adds **Last message may not have arrived** with **Check**,
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
@@ -1448,8 +1539,7 @@ work runs. **Task** marks delegated work. Open it to see the result.
 - With **Paired Station chats** on, you can open the receiving Station’s
   conversation if you have access. Reply in the same chat. A lock means
   this connection can only read the conversation. To see the original task
-  status and session ID, open **Details** or **This chat** and look under
-  **Task**.
+  status and session ID, open **Details** and look under **Task**.
 
 The task keeps its original outcome. Approvals and questions have separate
 permissions.
@@ -1464,19 +1554,21 @@ Expand the subtask count to read the children; children that need you stay
 visible. Authorized work chats appear under their Task, including independent
 Agent requests and linked conversations. A chat associated with several Tasks
 stays separate. Select a Task to reveal Overview or a work chat to read its
-conversation. Running counts include actual chats, not the Task's status. **Show work**
-filters by project or Station and stays selected on this device. Until you choose
-a scope, it follows the project whose page you are on and shows all work anywhere
-else. The control shows **This project: <name>** on its page and **All work**
-elsewhere. **Always <name> · <Station>** pins a project across navigation. An
-explicit choice such as **All work** stays selected as you navigate. If work needs
-you outside the filter, choose **Show all** from the notice; on a computer, a
-count badge on the scope picker does the same. On a computer the scope picker
-sits beside search, **Browse all conversations** is at the end of the list,
-and each card shows the title above its project. Read the status and time on the
-right. Click a task row to open it, or expand its work-chat count to see the linked
-conversations. Hover an agent icon to read its name. To browse
-chats from a side dock, open **More dock actions** and choose **Open chat…**.
+conversation. Running counts include actual chats, not the Task's status. **Filter
+chats** shows one project or Station and stays selected on this device. Until you
+choose, it follows the project whose page you are on and shows all work anywhere
+else. **Always <name>** keeps a project across pages, and **All work** stays
+selected as you navigate. On a computer the filter is inside the search field. While
+it hides anything, its name stands there with an **×** that shows everything again.
+If work needs you outside the filter, the list says how many: choose **Show**, or
+**Show all** on a phone. The list goes on as you scroll. On a computer, search also
+finds words inside messages and says when more chats match in other projects.
+Each card shows the title above its project, and a low dock shows one line for each
+chat. Read the status and time on the right. Click a task row to open it, or expand its work-chat count to see the linked
+conversations. Hover an agent icon to read its name. A row's **⋯** menu renames the
+chat where you may. Chats kept as files, such as those an agent had over the API, are
+in the list by their own date. You can read or delete them, but not continue them. To
+browse chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
 With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
@@ -1501,19 +1593,24 @@ Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
 now** once snoozed), and **Discard draft** when the row has a draft. On a phone
-the same actions are in the row's Details sheet. Enable **Inbox row actions
-preview** under Settings → Advanced → Developer tools to try pinning and
-copying IDs. Right-click a row or press Shift+F10 on a focused row to open
-its menu. You can pin it, see its details,
-copy its chat, session, or task ID, or close its open chat. The Pinned section
-stays at the top of Chats. Pins are saved on this browser, and pinning a snoozed
-row wakes it.
+the same actions are in the row's Details sheet. On a computer, right-click
+anywhere on the row, or press Shift+F10 while it has focus, for the same actions
+and to close an open chat. When the item has a browser link, you can also choose
+**Open in a new tab** or **Copy link**. Right-click a chat title to open its
+**More** menu. Use Shift+right-click for the browser's menu.
+
+Enable **Inbox row actions preview** under Settings → Advanced → Developer
+tools to pin a row, see its details, and copy its chat, session, or task ID. The
+Pinned section stays at the top of Chats. With the Open and Settled inbox preview
+on, a pin is yours on all your devices; pins from this browser move over by
+themselves. Pins of third-party sessions and of work on another Station stay on
+this device. Pinning a snoozed row wakes it.
 
 On mobile, hold a row or choose **Select conversations** from **Actions for
 Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
-**Unpin** for the selection when the Inbox row actions preview is on. With
-one row selected, choose **Details** to see its metadata and actions. With
-the preview on, you can copy its ID from the tray. Use **Filter chats**
+**Unpin** for the selection when the Inbox row actions preview is on. **More**
+holds the rest: **Delete…** for the selected chats and, with one row selected,
+**Details** and, with the preview on, copying its ID. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
 **Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
 Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
@@ -1534,14 +1631,19 @@ finishes, does not bring it back unless that turn fails, stops or needs you.
 Hidden **Third-party** sessions stay hidden through external updates until you
 reopen them or bring them into Station.
 
-To bring a chat back early, open **Recent work → Snoozed** on Home and
-choose **Wake**, or choose **Wake now** in Chats. With **Open and Settled
-inbox** on, the change follows your Station chat across devices. An approval,
-question, failure or stop also wakes the chat. If you lose connection, your
+To bring a chat back early, choose **Wake now** in Chats or in the Inbox. There
+is one snooze: made on
+Home, in Chats or in the Inbox, it takes the chat or Task out of **Needs you**
+everywhere and on all your devices, and waking it anywhere brings it back. An
+approval, question, failure or stop also wakes the chat; a finished answer does
+not. Until then the chat sends nothing to your phone or computer and is off the
+phone's activity card. If you lose connection, your
 choice takes effect here and syncs when you reconnect. A newer choice on
 Station wins.
 
-Tasks, third-party sessions and chats from another Station stay local.
+Snoozes of third-party sessions and of work on another Station stay on this
+device. Their menu says **Snooze on this device until**. Without the Open and
+Settled inbox preview, every snooze stays on the device.
 Other tabs of this browser share local snoozes. If the browser cannot save a
 choice, it still holds for this page session.
 
@@ -1689,7 +1791,7 @@ an unsent next stage. Secret questions and tool approvals use the ordinary
 conversation controls.
 
 
-### Station status, updates, and recent messages
+### Station status, updates, and alerts
 
 Open the Station control in the toolbar, then **Station details**, for connection
 repair, pairing requests, local-service recovery, and recovered-copy information.
@@ -1707,10 +1809,59 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
-recall survive a reload, on this device and for the selected Station. Actions and
-raw error details are never saved in that recall. Approvals keep their existing
-durable request flow.
+Station keeps no list of past alerts. What needs you later has its own entry in
+**Inbox**, such as a failed chat or a message that was not sent.
+
+### See what needs you
+
+Open **Inbox** with the bell and **Open inbox**, or search for it. It has three
+parts:
+
+- **Needs you:** approvals and questions first, then what failed or stopped.
+  You answer a request right there. A failed chat, an automation that keeps
+  failing or a message that was not sent is one row with one button. Several
+  chats stopped by one restart are one row, and **Show** lists them; the number
+  counts each of them. A question an agent left on a Task stands here too, and
+  so do your automations while Station can't run them.
+- **Working now:** what is running, with **Stop**. On a phone it is one line
+  that you can open.
+- **Finished:** what is done and what came of it, such as "6 files changed". What
+  failed and is over is here too, with a warning mark and its time. A
+  dot marks a chat you have not opened yet, on any of your devices.
+
+The number on the bell is the number of things under **Needs you**. A failed
+chat leaves it when you open it, continue it or mark it done. Chats that failed
+before you updated to this version are listed apart and are not counted. A
+question on a Task counts until it is answered.
+
+Right-click a row, or hold it on a touch screen, for **Mark done** and the
+snooze choices. With **Swipe actions** on, a phone also shows them when you
+swipe a row to the left. Marking a finished entry done also marks its chat as
+opened, so it leaves Home and your other devices. **Undo** brings both back.
+
+A snoozed entry waits behind one line, such as **2 snoozed**, and is not
+counted. **Wake now** brings it back early.
+
+Choose a Project beside the heading to see only its entries; Station remembers
+the choice on this device. The search in the top bar finds entries by title,
+text and Project, snoozed ones too.
+
+If something new arrives while you are on a list, its rows stay where they are
+and the heading offers **Show 1 new**. An entry that is over, for example because
+you answered it elsewhere, leaves once you are no longer on the list. On a large
+screen the entry you choose opens between the two lists.
+
+**Notification settings** are behind the gear, on a phone in the **⋯** menu.
+
+A chat stands here once, however many things are open in it. Its card names each
+of them, and every request keeps its own text and buttons. Choose the chat's name
+to open it. While Station can't be reached, you can go on writing an answer; you
+can send it, or allow and deny requests, once it is back.
+
+If a message could not be sent, its text is kept on this device. **Open chat**
+leads to where you can send it. **Send again** and **Discard message** are in the
+row's menu; sent again, it cannot arrive twice. While Station is still finding out whether a message arrived, you
+do not have to do anything.
 
 ### Finish setup and return
 
@@ -1796,7 +1947,8 @@ recorded sits at that prompt and appears once; one it has not recorded yet
 follows the latest messages. An instruction sent by someone else, or from
 another app, names its sender or app. **Show later instructions** at the end of
 the transcript reads instructions beyond the first ten. An unconfirmed
-instruction you sent is the last message, with **Check** and **Discard**.
+instruction you sent is the last message, with **Check if it arrived**, and
+**Discard** in its **⋯** menu.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap
@@ -1806,7 +1958,8 @@ next safe boundary. An ACP engine with interrupting steering stops the running
 step before continuing with your instruction. A steer appears with an outline
 while waiting for acknowledgement.
 
-Open the Queue count to review waiting messages. Use the grip to move a
+Select the count in the message box to open **Waiting**, the list of messages
+that have not gone yet. Use the grip to move a
 message, tap its text to edit it, or swipe left to reveal the trash icon. The
 More button reveals the same action. On a supported running turn, the green
 arrow on a queued text message steers with that message. **Stop** remains
@@ -1816,6 +1969,23 @@ message with files is queued: Station keeps the files with it and sends them
 when the turn ends, and the pending row names them. On a Station that cannot
 hold files yet, they wait in the draft, which says why, until you send it after
 the turn ends.
+
+If the engine stops offering the model a waiting message asked for, Station does
+not send it on another one. The chat's status says how many messages are waiting
+and leads to **Choose a model**, above the same list. The nearest model is
+selected there. Use it for all waiting messages or only the first. New messages
+wait behind it. To drop a message instead, cancel it. If the model comes back,
+the messages go by themselves. With Station's own engine they also wait while
+the model's provider can't be reached, for example when Ollama isn't running.
+Nothing is sent meanwhile, and they go by themselves once it answers.
+
+If Station can't send a message at all, the status says **1 message wasn't sent**
+instead, and the list shows it first, with the reason and what you can do.
+Pressing **Not sent** in a list of chats, on Home or in the Inbox leads straight
+to that message.
+**Send again** puts it at the end of the messages that wait. A message whose
+engine needs a new chat goes there without its files: the list names the ones
+that stay, so you can attach them again.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the
@@ -1834,10 +2004,12 @@ page never loaded, such as one with a quote, returns to the box and says so. If 
 replaced the page itself, the words stay in the box and the notice offers **Reload**.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
-**May have reached the agent** and pauses those checks. **Check** asks what
+**May have reached the agent** and pauses those checks. **Check if it arrived**
+asks what
 happened and shows the result without resending. If Station confirms it never
 received the message, **Retry** sends it with the same identity. **Copy message**
-is in **More delivery actions**; **Discard…** removes the saved row after confirmation.
+and **Discard…** are in **More delivery actions**; Discard removes the saved row
+after confirmation.
 
 Once Station confirms a turn started, a late network error does not queue that
 message again.
@@ -1861,25 +2033,23 @@ When something needs your attention instead, the bubble opens one short line:
   says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
-  sent once only if it never arrived
+  sent once only if it never arrived. There is nothing to press
 - **Waits for the unsent message above**: messages in a chat go in order, so a
   message waits until an earlier one that was not sent is retried or discarded
 - **Waits for its own Station**, for a message written for another Station
 - **Not sent**, with **Retry** (the same message again, never a second copy) and
   **Edit** (the text goes back to the composer); **Discard unsent message** is in
   the message's **⋯** menu (on a phone, listed in its sheet)
-- **May have reached the agent**, with **Check**, which asks Station again and
-  never resends
+- **May have reached the agent**, with **Check if it arrived**, which asks
+  Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station
   (for example a send that was stopped)
 
 A message that may have reached the agent, or got no answer, is never discarded
 automatically:
-**Discard…**, on the message, in the queued-message notice or in **Queue**,
-states the risk and removes it from every open window only after **I checked,
-discard it**. In a short chat dock, look for **Discard…** by the composer
-controls if the transcript has too little room. The unconfirmed message does
-not hold back later messages.
+**Discard…**, in the **⋯** menu on the message or in **Waiting**, states the
+risk and removes it from every open window only after **I checked, discard it**.
+The unconfirmed message does not hold back later messages.
 
 The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
@@ -1904,7 +2074,7 @@ Editing or clearing a message keeps drafts already saved in other chats.
 Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
 merge edits made at the same time.
 
-Choose **Chat settings → Return in chat** to change
+Choose **Settings › Chat › Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1944,7 +2114,7 @@ The pull requests linked to this chat come first, then the repository's
 recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
 an older pull request. Arrow keys move through the list; Enter or Tab
 chooses. The draft shows a chip, and the sent message links to the pull
-request's page. When the chat is not linked to that pull request yet, Station
+request's page. A GitLab merge request reads `!4242` rather than `#4242`. When the chat is not linked to that pull request yet, Station
 offers **Link** so it appears in the chat's pull requests; **Not now** leaves
 it unlinked. The menu says so when the project has no repository remote or
 no supported forge. Each search reads the repository through the host's
@@ -2058,9 +2228,17 @@ unavailable.
 
 ## Start Your First Task
 
-1. Open a Project and choose **New Task**. The normal chat composer opens in **New Task** mode, focused for your idea. Use its Project control or **Run settings** to change the Agent, Model or Approval settings.
+Open **Tasks** in a Project and choose **New task**, or choose **New task**
+from the Project’s sidebar menu. Enter a title and choose **Create**. This
+adds the Task to the list and leaves the title field ready for the next one.
+The agent waits until you start work. **More** lets you add a plan and
+choose from the Project’s agents. Folding these options keeps your changes.
+
+To work out the plan with an agent first, follow these steps.
+
+1. Choose **More**, then open **Task options** (⋯) and choose **Plan in chat**. Review the draft before sending it. Use the chat’s Project control or **Run settings** to change the Agent, Model or Approval settings.
 2. Refine the idea in chat, or accept an immediate proposal for a clear one-liner.
-3. Choose **Create Task** on the proposal to keep its brief and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Linked chats**, where you can unlink it.
+3. Choose **Create Task** on the proposal to keep its plan and link the chat, or **Not now** to go on without a Task. You stay in the chat; **Open Task** on the card leads to the Task. Accepting does not assign an Agent or start an execution Session. The Task lists the chat under **Chats**, where you can unlink it.
 4. To start work, [ask an agent inside the Task](#5-ask-an-agent-inside-the-task). You can choose a different Agent from the one that proposed it.
 
 In new chats and New Task conversations, drop an image onto the composer or paste
@@ -2124,7 +2302,7 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
   To undo them, choose **Restore defaults** and save again.
 - Review the goal, checklist and first step. If the proposal omits the
   original issue or names a different one, choose whether to link the original
-  or create without a link. Ask for a correction if the brief itself is wrong.
+  or create without a link. Ask for a correction if the plan itself is wrong.
   Only **Create Task** accepts a proposal. One open Task can use the issue
   as its primary source.
 - To keep a second link, choose **Attach to an existing Task**.
@@ -2193,7 +2371,7 @@ issue before doing anything else. Station blocks another copy.
 
 There is no background polling or automatic write on a Task change. To remove
 a credential, choose **Disconnect** in the board settings and confirm. This
-keeps the Task, brief, links and history. Revoke the API key with the provider
+keeps the Task, plan, links and history. Revoke the API key with the provider
 if it is no longer needed.
 
 ### Work with a linked Task
@@ -2202,10 +2380,12 @@ On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.
 
-After reload, an accepted card offers **Open Task**. The Task description is the Goal sentence. Its shared Task document keeps the complete accepted brief. If saving that document fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
+After reload, an accepted card offers **Open Task**. The complete accepted proposal becomes the Task's plan. If saving the plan fails after creation, the proposal shows a recovery error: retry **Create Task** to finish saving the same Task.
 
 The Task opens on **Overview**, where you can read its goal, checklist and
-Activity. Choose **Chat** to open the Task room. Press Enter to send, or
+Activity. **Plan** holds the one text that says what to do. If a Task was made
+with a description only, that stands there until somebody changes it; the first
+change makes it the plan. An agent that starts on the Task reads the same text. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
 button sends. You can write the next message while one is being sent; a reload
 keeps it. If Station doesn't take a message, its text comes back into the box
@@ -2222,23 +2402,21 @@ history. A Project channel keeps the latest 500 messages in view: at that point
 it says so instead of offering more, and when new messages unload older ones,
 a note says so above **Load earlier messages**. A failed agent request stays in the room
 with **Retry** and **Open run**. When you ask an agent, the latest saved brief is included by default.
-Clear **Include brief** to leave it out of the request. Saved answers appear under **Ready to review** on Overview. Open
-**Answer details** in Details for their source and evidence. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
+Clear **Include brief** to leave it out of the request. Saved answers appear on Overview, under **What came of it so far** or, once the Task is in review, **Waiting for review**. Open
+**Answer details** in Details for their source and evidence. **Details › History** shows where the Task was and for how long, who had it, and who changed what; everybody who can read the Task sees it, with the texts from before. For the plan, one line covers half an hour of one person's changes. A plan longer than 12,000 characters is not kept twice, and the line says so. It names the sign-in a change came from, which does not prove who was at the keyboard. If something was written there that should not be, open the **⋯** of that line and choose **Remove this text…**. For engines that can resume, idle agent threads remain available after restarting Station. Ended or replaced runs still require a new agent request.
 
 Create Tasks from a Project; Home no longer offers a first-task card.
 Existing guided starter links keep their focused title entry and dispatch receipt. If the Agent is unavailable, Station
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When an Agent reports a plan, a full-size local Session row on Home shows
-**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
-board card and Project task row. Home refreshes the plan every few seconds
-while the Session is running or needs you. **Earlier turn** means the latest
-available plan predates the current turn.
-
-**Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval.
-Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+When an Agent reports a plan, its row under **Working now** on Home shows how
+many steps are done (**3/5**) and a thin bar, except for work on another
+Station. A running Task also shows the step it is on (**Step 4 of 5**) on its
+board card and Project task row. Home refreshes the plan every few seconds. On
+those two, **Earlier turn** means the latest available plan predates the current
+turn, and **Canceled** or **Failed** follows the step when a turn ends with steps
+open.
 Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
@@ -2287,6 +2465,9 @@ you ran in a terminal or another app on this machine. Station reads them; it
 never controls them. These conversations do not raise Station sounds, popups,
 desktop notifications or mobile alerts, and do not appear on mobile activity
 cards. A new conversation you continue in Station has its ordinary alerts.
+Deleting one removes only Station's copy; the original stays in its own tool.
+Copied chats whose folder belongs to several Projects are not deleted with the
+others of a Project. Delete them one by one.
 Station looks in four places:
 
 - Claude Code transcripts under `projects` in `CLAUDE_CONFIG_DIR`, or
@@ -2364,9 +2545,9 @@ Each conversation is filed under a Project by the folder it ran in:
    repository takes that same subfolder in every worktree.
 3. Otherwise, **No project**. These conversations have no Project assignment.
 
-Rows can show a folder mark and the folder's own name, or **Chat workspace** for
-a folder Station made for the chat, when a working folder is recorded without a
-Project label. The label provides folder context and leaves Project membership
+Rows can show a folder mark and the folder's own name when you chose a working
+folder without a Project. In a folder Station made for the chat they say nothing
+about it; the chat's Details say **No project**. The label provides folder context and leaves Project membership
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
@@ -2479,8 +2660,9 @@ the drive responds, the conversation moves to its Project.
 
 Station copies what it reads into its own history and search index, so a
 conversation stays in history and in search after the original transcript is
-gone. You can open these conversations, and so can every device you have
-paired with session read access, including a phone.
+gone. On a personal Station you can open these conversations on your own
+paired devices with session read access. Sharing the Project doesn't give
+members access to these chats.
 
 To stop reading conversations from folders outside your Projects, turn off
 **Conversations outside projects** in **Settings → Advanced** (under Host options), then **Save**
@@ -2488,7 +2670,30 @@ To stop reading conversations from folders outside your Projects, turn off
 next check, including for conversations it already lists: new messages in
 them no longer arrive. What it already read stays in history, in search and
 readable from your paired devices; turning the setting off removes nothing.
-Conversations inside a Project are read either way.
+
+Conversations inside a Project are read whatever that setting says. To keep
+them out, turn off **Copy chats from other tools** in **Project settings →
+Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
+its repository. Where one Project's folder lies inside another's, the inner
+Project decides; where two Projects share a folder, one that has it off is
+enough. What Station already copied stays, and Station has no way to delete a
+copied conversation. Turning it on again also brings in what was written
+meanwhile. You can still import a single conversation
+yourself under **Third-party history**. Turning it on takes the same permission
+as choosing the Project's folder.
+
+While at least one Project has it off, Station reads a conversation outside
+your Projects only once it is sure where it belongs. Until then it waits and
+looks again by itself:
+
+- A folder doesn't answer, or no longer exists.
+- A `.git` entry in the folder or above it can't be followed. In a Git submodule
+  outside your Projects that never changes, so those conversations are not read.
+- The folder of the Project that has it off is gone. Conversations in other
+  repositories outside your Projects then wait until it is back or the Project
+  is removed.
+
+Conversations already listed under another Project go on.
 
 A hosted Station never reads conversations outside your Projects. It reads the
 ones inside a Project, but no account can open them there.
@@ -2498,7 +2703,7 @@ ones inside a Project, but no account can open them there.
 Turn on **Browse other tools’ history** in **Settings → Advanced → Host
 options → Third-party history**, then turn on each engine Station may read
 ([details](settings.md#third-party-history)).
-Open global **History** and choose **Third-party history**. Choose an engine to
+In the Chats list, open **Filter chats** and choose **Import from other tools…**. Choose an engine to
 browse older pages, or search the recent results by engine or folder. Every
 engine is listed; one you have not turned on says where to turn it on, and
 **All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local
@@ -2583,8 +2788,8 @@ engine, the continuation is still created and you continue it from
 
 See [continuation and recovery details](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#continue-an-attached-session).
 
-If **Recent work** can’t load sessions from another Station, Home shows an
-explanation alongside any work it could load locally.
+If Home can’t read work on another Station, it says so beside **Needs you**,
+shows the work it has here, and tries again by itself.
 
 ## Arrange Work You Already Own
 
@@ -2608,9 +2813,51 @@ reported there, with whether the change is still pending.
 Reading a receipt does not satisfy a gate. See
 [how the inspection keeps the exact target](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#inspect-approval-and-review-evidence).
 
-Home keeps unattributed chats visible in its activity chart. Its work counters
-show states such as Running and Needs you; activity groups are not a count of
-configured Projects.
+## Read Home At A Glance
+
+Under the message box, Home answers three questions in order: what needs you,
+where to pick up, and how it has been going. Each thing is listed once.
+
+- **Needs you** lists what asks something of you: questions, approvals, devices
+  that want access, chats and automations that failed, and an engine that must
+  be signed in again. **Sign in** does that right there. Its number is the
+  one on the bell, and the numbers beside the Projects and Chats are parts of
+  it. Each row has one button that leads there; Home never allows anything
+  itself. If a chat on another Station waits, a quiet line under the list says
+  how many and leads there. A paired Station that can't be reached is named
+  beside the heading until it answers again.
+- **Working now** lists what is running and for how long.
+- **Finished** appears when a chat finished something you have not opened yet.
+  It names the newest three, with how many files changed where the engine
+  reports that. Open a chat on any of your devices and its line leaves. Chats
+  you stopped and chats an automation started are not listed here, and a chat
+  that failed is under **Needs you**.
+- **Your projects** shows, for each Project, the turns recorded on each of the
+  last 14 days, its open Tasks and what you last worked on. A Task that is
+  blocked or ready for review is **waiting**; the number leads to the Tasks.
+  **Continue** opens that work. Chats without a Project have a row of their own.
+- **The last 14 days** shows the tokens of each day by engine, the cost engines
+  reported, and how the latest runs of each automation ended. An estimated cost
+  stands beside the reported one, unless you turned off **Show estimates** in
+  Usage. Different currencies are never added together.
+
+A long list shows five rows and **Show all**. Right-click a row, or hold it on
+a phone, for its menu. Point at, touch or use the arrow keys on the tokens chart
+to read one day; **Show tables** turns both charts into tables.
+
+Idle, older, snoozed and done chats are in **Chats**. A Project's Tasks open
+from its count of open Tasks. On a wide window the parts stand side by side.
+
+Station says when it has no answer: **No usage recorded**, **No tokens
+reported** or **not loaded**, never zero. If only some turns reported usage, the
+chart says how many. When something could not be read, Home says so beside its
+name and reads it again until it answers; you don't need to press anything.
+
+If you were invited to a Project, Home shows what you can do there. **For you**
+lists messages that mention you. **Shared with you** lists each Project, whether
+its channels have something new, and the first three of its open Tasks.
+**Your chats** comes last, with your three newest chats and a way to all of them.
+Without a chat of your own it isn't there.
 
 ## Run A Scheduled Readiness Check
 
@@ -2637,7 +2884,7 @@ The session reader and coding tabs use the same reply controls as the dock.
 Chats search, snooze, Mark done and Undo work across desktop and mobile layouts.
 
 When you open a shared Task as a guest, a dot on **Chat** signals a new
-message while you read the Brief. Choose **New messages** or press **End**
+message while you read the plan. Choose **New messages** or press **End**
 with the message list focused to reach the last loaded message. It stays
 in view as formatting finishes. Scroll up to keep reading earlier messages.
 In a long Chat, use **Load more messages** at
@@ -2647,8 +2894,8 @@ stay visible.
 
 Each prompt under **Ask Station** in the help menu, such as **Check my
 Station**, starts a new chat with the built-in **Station Assistant**. When the
-Station Assistant has no engine to run on, the prompt starts on the first agent
-that can.
+Station Assistant can't start, for example because its engine is signed out, the
+prompt opens as a draft that says what it needs. Nothing is sent to another agent.
 
 Open the help menu and choose **Troubleshoot with an agent**, or search the
 command palette for **Troubleshoot an issue**. It is also under Settings →
@@ -2686,7 +2933,8 @@ this Station's logs and diagnostics don't cover it.
    configuration only through Station's approval prompts, after you agree. It
    will not restart the Station it runs in; it gives you the steps instead.
 4. To file, it shows the complete redacted report first and waits for your
-   yes. It posts the issue itself only when you are the Station owner and this
+   yes. It posts the issue itself only when you're the Station owner using
+   this computer or one of your own devices with full access, and this
    computer's GitHub CLI can label issues in kontourai/station. Otherwise it
    gives you a prefilled link to submit as yourself.
 
@@ -2788,29 +3036,20 @@ promotion or retirement action.
 
 ## Return to a decision
 
-Open the bell to see the work that needs you and the latest updates. The badge
-counts pending decisions you can see on this Station. Choose **Open inbox** for
-the full list. Filter by Project or search, and switch between **All**,
-**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
-snooze preview is on.
+Open the bell to see what needs you and what finished last. **Open inbox** opens
+the [full list](#see-what-needs-you).
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
 When the engine and your access allow it, **Allow for this session** offers the
 session grants. **Deny** remains available for a verified request that can be
 declined. **Open chat** takes you to requests requiring fuller review. A
-confirmed answer stays in place in the list until it refreshes. Answer a local
+confirmed answer stays in its place while you are on the list. Answer a local
 question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Inbox opens on **Needs attention**. Select a row to review it beside
-the list. On a phone, use **Back to list** to return. **All** includes your
-mentions and activity. Choose **Group by Project** to keep related rows
-together. Opening a mention in its room marks it read.
-
-With this preview, choose **Settings → Notifications → Show alerts** on each
-device. **Important only** keeps requests and failures. **Quiet** keeps
-approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
+approvals, Undo and anything you did that failed. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
 checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
@@ -2818,20 +3057,19 @@ checkmark; Expressive also animates page changes, dialogs and menus. Your device
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
 sideways or choose **×** to hide an alert. This minimizes Undo for the time
-left. Find quiet and grouped updates under **Recent app messages** in the
-Inbox while the Station is open.
+left. News of your chats and automations stays in the **Inbox**.
 
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
-the bell’s visible updates. You can also mark a single update done from its
-row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
-Reloading, closing the tab, or changing Stations or accounts during the hold
-cancels the write. A failed chat and its matching failed turn share a row,
-while a general automation notice keeps its own **Open Automations** action.
+Use **Mark all done** beside **Finished** in the Inbox, or **Mark these done** in
+the bell for the entries it shows. You can also mark a single entry done from its
+row menu. The row says **Marking done…** while **Undo** or **⌘Z** can still take it
+back. Reloading or closing the tab finishes it at once; what can't reach Station
+then stays as it was. Changing Stations or accounts during that time cancels it. A failed chat and its matching failed turn
+share a row, and an automation whose runs fail is one row that opens it.
 
 A conversation’s Chats row also shows the request on one line when Station
 can inspect one exact request and you can answer it. **Review** unfolds the
@@ -2840,7 +3078,7 @@ grants; answering keeps you where you are. Open the chat from its row to
 review an approval when those controls are unavailable.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
-actions preview, swipe an update row to reveal its available actions. Use
+actions preview, swipe a row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
 
 With **Station Fleet** enabled, look in **Updates** for the outcome of a

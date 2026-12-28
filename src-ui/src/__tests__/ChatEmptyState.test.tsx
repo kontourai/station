@@ -123,7 +123,7 @@ describe('ChatEmptyState', () => {
 
     expect(screen.getByText('Start a chat')).toBeTruthy();
     expect(
-      screen.getByText('Type a message below to chat with Dev Agent'),
+      screen.getByText('Write a message below to chat with Dev Agent'),
     ).toBeTruthy();
     expect(screen.queryByTestId('chat-empty-state-unconfigured')).toBeNull();
   });

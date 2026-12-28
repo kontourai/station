@@ -314,6 +314,20 @@ describe('lifecycle event journal', () => {
       try {
         writeFileSync(file, original, { mode: 0o600 });
         const encodedPath = Buffer.from(file).toString('base64');
+        // Run as administrator, as over SSH, Windows gives a new file to the
+        // Administrators. Only the owner is set here, so the list stays inherited.
+        const owned = runWindowsTrustCommand(
+          windowsSystemUtilityPath('powershell'),
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-EncodedCommand',
+            encodePowerShellCommand(
+              `$ErrorActionPreference='Stop'; $file=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedPath}')); $acl=New-Object Security.AccessControl.FileSecurity; $acl.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User); [IO.File]::SetAccessControl($file,$acl)`,
+            ),
+          ],
+        );
+        expect(owned.status, owned.stderr).toBe(0);
         const inspect = () => {
           const result = runWindowsTrustCommand(
             windowsSystemUtilityPath('powershell'),

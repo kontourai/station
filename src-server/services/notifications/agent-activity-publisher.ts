@@ -53,7 +53,12 @@ import type { NativePushSealedData } from '@kontourai/station-contracts/native-p
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
+import {
+  isRecordedInterruption,
+  sessionAttentionDisposition,
+  sessionAttentionKind,
+} from '@kontourai/station-contracts/session-attention';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import { errorMessage } from '../../utils/error-message.js';
 import { KeyedCoalescingWorker } from '../infra/keyed-coalescing-worker.js';
 import type { EventBus } from '../orchestration/event-bus.js';
@@ -263,6 +268,19 @@ export function agentActivityRowFromSummary(
       ? { lifecycleState: summary.lifecycleState }
       : {}),
     status: summary.status,
+    ...(isRecordedInterruption(summary)
+      ? {
+          transitionReason: summary.transitionReason,
+          transitionSource: summary.transitionSource,
+          ...(summary.interruptedWork
+            ? { interruptedWork: summary.interruptedWork }
+            : {}),
+          threadId: summary.threadId,
+          ...(summary.currentSessionId
+            ? { currentSessionId: summary.currentSessionId }
+            : {}),
+        }
+      : {}),
     ...(summary.turnObservationLost
       ? { turnObservationLost: true as const }
       : {}),
@@ -278,6 +296,9 @@ export function agentActivityRowFromSummary(
       : {}),
     isLoaded: summary.isLoaded,
     ...(summary.draft !== undefined ? { draft: summary.draft } : {}),
+    ...(sessionAttentionKind(summary) === 'answer'
+      ? { asksQuestion: true as const }
+      : {}),
     ...(summary.lastEventAt ? { lastEventAt: summary.lastEventAt } : {}),
     ...(summary.lastTurnCutOff ? { cutOff: true as const } : {}),
   };
@@ -373,10 +394,23 @@ function phaseEntryFromEvents(
   if (phase === 'waiting_for_approval' || phase === 'waiting_for_input') {
     const wantInput = phase === 'waiting_for_input';
     const open = [...collectOpenRequests([...events]).values()].filter(
-      (request) => (request.requestType === 'input') === wantInput,
+      (request) => isInputRequestEvent(request) === wantInput,
     );
     event = latestOf(open, ['request.opened']);
     if (event?.method === 'request.opened') key = `request:${event.requestId}`;
+    else if (wantInput) {
+      // No open question: recovery's own record, so a later restart does not
+      // raise the same interruption again.
+      event = latestOf(
+        events.filter(
+          (candidate) =>
+            candidate.method === 'session.state-changed' &&
+            candidate.interruptedTurnBoundary !== undefined,
+        ),
+        ['session.state-changed'],
+      );
+      if (event) key = `event:${event.eventId}`;
+    }
   } else if (phase === 'running' || phase === 'starting') {
     event = latestOf(events, ['turn.started']);
     if (event) key = `turn:${event.turnId ?? event.eventId}`;
@@ -801,6 +835,14 @@ export function wireAgentActivityPublisher(
           row.finishQuiet === true ||
           (row.finishReleased === true && row.finishRelease?.key !== entryKey))
           ? { quietFinish: true as const }
+          : {}),
+        ...(phase === 'waiting_for_input' && isRecordedInterruption(row)
+          ? {
+              interrupted: row.interruptedWork ?? ('unknown' as const),
+            }
+          : {}),
+        ...(phase === 'waiting_for_input' && row.asksQuestion
+          ? { asksQuestion: true as const }
           : {}),
         ...(phase === 'completed' && row.cutOff === true
           ? { cutOff: true as const }

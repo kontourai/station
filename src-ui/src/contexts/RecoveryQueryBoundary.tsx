@@ -130,8 +130,7 @@ export function useRecoveryScope(): RecoveryScope {
 /**
  * The recovery scope when the caller renders inside the stable recovery
  * shell, `null` in the protected tree. Shared components owned by BOTH
- * trees (`UsageTelemetryDisclosure`: the recovery gate's first-run modal
- * AND the protected Settings section / first-run chapter) must use this:
+ * trees must use this:
  * the recovery shell reads its captured scope while protected consumers
  * retain the protected client/context path. Throwing here would make the
  * shared component unmountable in the tree that owns most of its

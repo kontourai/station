@@ -32,6 +32,7 @@ import {
   within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { rightClickItems } from '../../../__tests__/helpers/overflow-menu';
 import type { NativeStationProfileRepository } from '../../../platform/native/stationProfileStorage';
 
 const mocks = vi.hoisted(() => ({
@@ -820,9 +821,11 @@ describe('RelayRouteProfiles', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'More actions for Home Station' }),
-    );
+    expect(await rightClickItems(screen.getByText('Home Station'))).toEqual([
+      { name: 'Edit', danger: false },
+      { name: 'Copy setup link', danger: false },
+      { name: 'Remove', danger: true },
+    ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     const confirm = within(
       screen.getByRole('alertdialog', { name: 'Remove Home Station?' }),
@@ -973,10 +976,10 @@ describe('RelayRouteProfiles', () => {
       'Invitation saved on this device. This does not confirm a live connection or current Station access.',
     );
     const expiryDetails = screen
-      .getByText('Expiry details')
+      .getByText('Access')
       .closest('details') as HTMLDetailsElement;
     expect(expiryDetails.open).toBe(false);
-    fireEvent.click(screen.getByText('Expiry details'));
+    fireEvent.click(screen.getByText('Access'));
     expect(expiryDetails.open).toBe(true);
     expect(expiryDetails.textContent).toContain(
       'This is its local expiry, not a live check of Station availability.',
@@ -2284,7 +2287,7 @@ describe('RelayRouteProfiles', () => {
     );
   });
 
-  test('explains foreground grant renewal and route cap on mobile', () => {
+  test('explains how to choose a Station while renewal is paused on mobile', () => {
     mocks.isDesktop = false;
     const template = mocks.profiles[0];
     mocks.profiles = Array.from({ length: 65 }, (_, index) => ({
@@ -2297,9 +2300,10 @@ describe('RelayRouteProfiles', () => {
     );
     expect(
       screen.getByText(
-        /approved routing grants renew while this app is awake/i,
+        'Choose a Station, then finish its steps to see shared Projects.',
       ),
     ).toBeTruthy();
+    expect(screen.queryByText(/While this app is open/)).toBeNull();
     expect(screen.getByText(/automatic grant renewal is paused/i)).toBeTruthy();
   });
 

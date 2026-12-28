@@ -36,8 +36,8 @@ export function ToastSettings() {
           </Select>
         </label>
         <p className="settings__notification-sounds-help">
-          Important alerts include failures and requests. Quiet keeps approvals
-          and Undo.
+          Important alerts include failures and requests. Quiet keeps approvals,
+          Undo and anything you did that failed.
         </p>
         <p className="settings__notification-sounds-help">
           <InlineLink className="tap-target" to="/appearance?section=motion">

@@ -578,7 +578,7 @@ describe('RegionToolbarControls', () => {
    * #2155 D4 adds the third state to it. Hidden-and-holding is not
    * hidden-and-empty: the fixture puts both on screen at once (right holds
    * two panes, bottom holds none, both hidden), and `is-holding` is what
-   * tells them apart — the class AND the glyph's outlined edge, from the one
+   * tells them apart — the class AND the glyph's faint edge, from the one
    * fact. Deleting the `is-holding` branch reds the class assertion; deleting
    * the pane-list half of the tooltip reds the title.
    */
@@ -610,13 +610,17 @@ describe('RegionToolbarControls', () => {
     expect(right.classList.contains('is-holding')).toBe(true);
     expect(right.classList.contains('is-pressed')).toBe(false);
     expect(bottom.classList.contains('is-holding')).toBe(false);
-    // The edge is drawn in every state, so two empty panels never share one
-    // glyph; how solid it is tells holding from empty.
+    // The edge is faintly filled for the holding region and unfilled for the
+    // empty one; a solid edge is the visible state's.
     const edgeOf = (button: HTMLElement) =>
       [...button.querySelectorAll('rect')][1];
     expect(edgeOf(right)?.getAttribute('fill')).toBe('currentColor');
     expect(edgeOf(right)?.getAttribute('fill-opacity')).toBe('0.35');
     expect(edgeOf(bottom)?.getAttribute('fill')).toBe('none');
+    // The dividing line says which side it is, in every state: an empty
+    // region must not be a bare frame.
+    expect(right.querySelector('path')?.getAttribute('d')).toBe('M13 1v14');
+    expect(bottom.querySelector('path')?.getAttribute('d')).toBe('M1 9h18');
 
     fireEvent.click(right);
     expect(harness.setRegion).toHaveBeenCalledWith('right', {
@@ -1583,8 +1587,8 @@ describe('the bottom button of a closed panel without a bar', () => {
 
   test('says how many chats work and that one needs the person', () => {
     render(<RegionToolbarControls />);
-    // One needs the person and two work, so the two are never one sign.
-    expect(turning()).toBe(true);
+    // The tooltip keeps both facts, but attention takes priority.
+    expect(turning()).toBe(false);
     // The one number on a screen is the bell's.
     expect(button().textContent).toBe('');
     expect(mark()?.textContent).toBe('');

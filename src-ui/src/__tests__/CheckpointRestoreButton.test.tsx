@@ -37,6 +37,7 @@ vi.mock('../contexts/ToastContext', () => ({
 }));
 
 import { CheckpointRestoreButton } from '../components/chat/CheckpointRestoreButton';
+import TurnActionsMenu from '../components/chat/TurnActionsMenu';
 import { ConversationConnectionContext } from '../components/conversation/ConversationConnectionContext';
 
 function mount() {
@@ -184,7 +185,9 @@ test('a busy folder requires a fresh preview before another restore', async () =
   await act(async () => finish());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(toast).toHaveBeenCalledWith('Workspace restored.');
+  expect(toast).toHaveBeenCalledWith('Workspace restored.', {
+    tone: 'success',
+  });
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(confirm.mock.calls[1]?.[3]).toEqual(fresh);
 });
@@ -204,6 +207,25 @@ test('keeps an uncertain transport failure outcome unconfirmed', async () => {
   );
   expect(screen.getByRole('alert').textContent).not.toContain(
     'No files were changed',
+  );
+});
+
+test("in a chat with a part of somebody else's, a restore says why not and that nothing changed", async () => {
+  const words =
+    'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+  confirm.mockRejectedValueOnce(
+    new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+  );
+  mount();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Restore workspace to here…' }),
+  );
+  await screen.findByRole('alertdialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Restore workspace' }));
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Somebody else started all or part of this chat, so you can’t restore files from it. No files were changed.',
+    ),
   );
 });
 
@@ -332,6 +354,62 @@ test('a late confirmation from an expired authority cannot invalidate or reopen 
   expect(invalidate).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+function openAnswerMenu() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TurnActionsMenu
+        restorePoint={{ sessionId: 'session-1', turnId: 'turn-1' }}
+        redesigned
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More answer actions' }));
+  return screen.getByRole('menuitem', { name: 'Restore files to here…' });
+}
+
+test('opening and focusing Restore in the answer menu do not request a preview', async () => {
+  preview.mockResolvedValueOnce({
+    ...result,
+    repoRoot: '/private-workspace',
+    paths: [{ status: 'M', path: 'https://file-names.example.test/x' }],
+  });
+  const button = openAnswerMenu();
+  fireEvent.mouseEnter(button);
+  fireEvent.focus(button);
+  expect(preview).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  fireEvent.click(button);
+  const dialog = await screen.findByRole('alertdialog');
+  expect(preview).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain('https://file-names.example.test/x');
+  expect(dialog.innerHTML).not.toContain('/private-workspace');
+  expect(dialog.querySelector('a')).toBeNull();
+  host.currentAuthorityKey = 'reader';
+  fireEvent.click(screen.getByRole('button', { name: 'Restore 1 file' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledWith(
+    expect.stringContaining('authority changed'),
+    'error',
+  );
+});
+
+test('a refused preview leaves the confirmation closed and explains why', async () => {
+  preview.mockRejectedValueOnce(
+    Object.assign(new StationHttpError(409, 'Checkpoint missing'), {
+      reason: 'checkpoint_missing',
+    }),
+  );
+  fireEvent.click(openAnswerMenu());
+  await waitFor(() =>
+    expect(toast).toHaveBeenCalledWith(
+      'That checkpoint is no longer available. Choose another checkpoint. No files were changed.',
+      'error',
+    ),
+  );
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 test.each([

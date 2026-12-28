@@ -76,8 +76,14 @@ function serve(
       };
       calls.push(call);
       const custom = respond(call, view) as
-        | { view?: Record<string, unknown>; attempt?: unknown; data?: unknown }
+        | {
+            view?: Record<string, unknown>;
+            attempt?: unknown;
+            data?: unknown;
+            answer?: Response;
+          }
         | undefined;
+      if (custom?.answer) return custom.answer;
       if (custom?.view) view = custom.view;
       if (custom && 'data' in custom) return reply(custom.data);
       if (custom && 'attempt' in custom) attempt = custom.attempt;
@@ -121,6 +127,110 @@ const baseView = {
   credentials: [],
   allowed: { signIn: true, terminal: true },
 };
+
+test('sign-out requires confirmation and the result remains visible when Google sign-in becomes available', async () => {
+  const status = {
+    state: 'authenticated',
+    source: 'status-command',
+    checkable: true,
+  };
+  const calls = serve(
+    {
+      ...baseView,
+      engineName: 'Kiro',
+      status,
+      methods: [
+        {
+          id: 'station:cli-sign-out',
+          name: 'Sign out',
+          kind: 'terminal',
+          operation: 'sign-out',
+          accountName: 'Kiro CLI',
+        },
+        {
+          id: 'station:google-sign-in',
+          name: 'Sign in with Google',
+          kind: 'terminal',
+        },
+      ],
+    },
+    (call, view) => {
+      if (call.path.endsWith('/sign-in/start')) {
+        return {
+          view: { ...view, status: { ...status, state: 'unauthenticated' } },
+          attempt: {
+            id: 'switch-1',
+            methodId: 'station:cli-sign-out',
+            kind: 'terminal',
+            operation: 'sign-out',
+            state: 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        };
+      }
+    },
+  );
+  const onSignedIn = vi.fn();
+  renderPanel({ onSignedIn });
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  expect(
+    await screen.findByText(
+      /Other programs that use Kiro CLI’s sign-in are signed out, too/,
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(calls.some((call) => call.path.endsWith('/sign-in/start'))).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: 'Sign out of Kiro CLI on studio?',
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
+  expect(await screen.findByText('Signed out of Kiro.')).toBeTruthy();
+  expect(await screen.findByText('Sign in with Google')).toBeTruthy();
+  expect(screen.getByText('Signed out')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  const checks = () =>
+    calls.filter((call) => call.path.endsWith('/sign-in/check')).length;
+  const beforeRefresh = checks();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(checks()).toBe(beforeRefresh + 1));
+  expect(onSignedIn).not.toHaveBeenCalled();
+  expect(
+    calls.filter((call) => call.path.endsWith('/sign-in/start')),
+  ).toHaveLength(1);
+  expect(calls.find((call) => call.path.endsWith('/sign-in/start'))?.body).toBe(
+    JSON.stringify({
+      methodId: 'station:cli-sign-out',
+      confirmedSignOut: true,
+    }),
+  );
+});
+
+test('a paired device explains the shared terminal once above the sign-in choices', async () => {
+  presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
+  serve({
+    ...baseView,
+    methods: ['Device code', 'Google', 'GitHub'].map((name) => ({
+      id: name,
+      name,
+      kind: 'terminal',
+    })),
+  });
+  renderPanel();
+  const list = await screen.findByRole('list');
+  expect(within(list).getAllByRole('button', { name: 'Sign in' })).toHaveLength(
+    3,
+  );
+  expect(screen.getByText(/terminal on Studio Mac/)).toBe(
+    list.previousElementSibling,
+  );
+});
 
 test('shows Not checked, the terms note, and starts a terminal sign-in by method id only', async () => {
   const calls = serve(baseView, (call) =>
@@ -720,6 +830,7 @@ const bundleView = {
       installId: 'kiro-kas',
       version: '0.66.104',
       state: { kind: 'not-installed' },
+      number: 'fixture.1',
     },
     allowed: { install: true },
   },
@@ -769,7 +880,7 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   await waitFor(() =>
     expect(
       calls.find((call) => call.path.endsWith('/managed-install'))?.body,
-    ).toBe(JSON.stringify({ consent: true })),
+    ).toBe(JSON.stringify({ consent: true, number: 'fixture.1' })),
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
@@ -783,6 +894,97 @@ test('an engine Station signs in: install with consent, then a Builder ID sign-i
   expect(openLink).toHaveBeenCalledWith(
     'https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH',
   );
+});
+
+test('an engine Station downloads waits for another installation: said at the press, and free again by itself', async () => {
+  const { install } = bundleView.hostAuth;
+  const says = 'Goose is being installed. Wait for it to finish.';
+  let other: string | undefined = 'Goose';
+  const view = () => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: { ...install, number: 'fixture.2', ...(other ? { other } : {}) },
+    },
+  });
+  const calls = serve(bundleView, (call) => {
+    if (call.path.endsWith('/managed-install'))
+      return refusal(409, { success: false, error: says });
+    if (call.path.endsWith('/sign-in')) return { data: view() };
+    return undefined;
+  });
+  renderPanel();
+  const button = await screen.findByRole('button', { name: 'Install' });
+  expect(screen.queryByText(says)).toBeNull();
+  fireEvent.click(button);
+  expect(await screen.findByText(says)).toBeTruthy();
+  other = undefined;
+  await waitFor(() => expect(screen.queryByText(says)).toBeNull(), {
+    timeout: 5_000,
+  });
+  expect(
+    calls.filter((call) => call.path.endsWith('/managed-install')),
+  ).toHaveLength(1);
+});
+
+test('a download this device may not start says what Station answered', async () => {
+  const says = 'This device is not allowed to install engines.';
+  serve(bundleView, (call) =>
+    call.path.endsWith('/managed-install')
+      ? refusal(403, {
+          success: false,
+          code: 'engine-install-not-granted',
+          error: says,
+        })
+      : undefined,
+  );
+  renderPanel();
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  expect(await screen.findByText(says)).toBeTruthy();
+});
+
+test('a download shows how far it is, also after leaving the page and coming back', async () => {
+  const { install } = bundleView.hostAuth;
+  const at = (receivedBytes: number, totalBytes?: number) => ({
+    ...bundleView,
+    hostAuth: {
+      ...bundleView.hostAuth,
+      install: {
+        ...install,
+        state: {
+          kind: 'installing',
+          startedAt: '2026-11-13T10:00:01.000Z',
+          receivedBytes,
+          ...(totalBytes ? { totalBytes } : {}),
+        },
+      },
+    },
+  });
+  // Its size isn't known yet: a bar without a number.
+  let now = at(0);
+  const calls = serve(bundleView, (call) =>
+    call.path.endsWith('/sign-in') ? { data: now } : undefined,
+  );
+  const page = renderPanel();
+  const bar = () =>
+    screen.findByRole<HTMLProgressElement>('progressbar', {
+      name: 'Download of Kiro (KAS, no CLI)',
+    });
+  expect((await bar()).hasAttribute('value')).toBe(false);
+  expect(screen.queryByText(/ MB$/)).toBeNull();
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^(Install|Stop)/ })).toBeNull();
+  now = at(3_400_000, 54_000_000);
+  expect(
+    await screen.findByText('3 of 54 MB', undefined, { timeout: 5_000 }),
+  ).toBeTruthy();
+  page.unmount();
+  now = at(20_000_000, 54_000_000);
+  renderPanel();
+  expect(await screen.findByText('20 of 54 MB')).toBeTruthy();
+  expect((await bar()).value).toBe(20_000_000);
+  expect(screen.getByText('This finishes by itself.')).toBeTruthy();
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
 
 test('Identity Center needs a start URL and region before it can start', async () => {
@@ -1005,3 +1207,62 @@ test('a social sign-in that timed out says what to do instead', async () => {
     await screen.findByText(/did not finish\. No answer came back/),
   ).toBeTruthy();
 });
+
+const refusal = (status: number, body: unknown) => ({
+  answer: new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  }),
+});
+
+test.each([
+  [
+    'a turned-down sign-in',
+    409,
+    {
+      success: false,
+      code: 'engine-sign-in-refused',
+      error: 'A sign-in for this engine is already running.',
+    },
+    'A sign-in for this engine is already running.',
+  ],
+  [
+    'a device without the right',
+    403,
+    {
+      success: false,
+      code: 'engine-login-not-granted',
+      error: 'Sign-in access is disabled for this device.',
+    },
+    'Sign-in access is disabled for this device.',
+  ],
+  [
+    'a guard in front of the routes',
+    403,
+    { success: false, error: 'insufficient_scope' },
+    'Station refused this change.',
+  ],
+  [
+    'a proxy in between',
+    502,
+    '<html>Bad gateway</html>',
+    'Try again in a moment.',
+  ],
+])(
+  '%s says why, and never shows a machine word',
+  async (_, status, body, sentence) => {
+    serve(
+      {
+        ...baseView,
+        methods: [],
+        credentials: [{ name: 'PI_KEY', configured: false }],
+      },
+      (call) => (call.method === 'PUT' ? refusal(status, body) : undefined),
+    );
+    renderPanel();
+    const field = await screen.findByLabelText('PI_KEY');
+    fireEvent.change(field, { target: { value: 'typed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(sentence);
+  },
+);

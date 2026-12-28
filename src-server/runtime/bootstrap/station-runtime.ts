@@ -1,3 +1,4 @@
+import { UNKNOWN_CLIENT_ORIGIN } from '@kontourai/station-contracts/client-origin';
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
@@ -15,6 +16,8 @@ import { CodexRolloutSessionSource } from '../../providers/sessions/codex-rollou
 import { GrokSessionSource } from '../../providers/sessions/grok-session-source.js';
 import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session-source.js';
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
+import type { StationPeopleSources } from '../../services/access/station-people.js';
+import { stationPeopleSources } from '../../services/access/station-people-sources.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
 import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
@@ -38,7 +41,6 @@ import {
   loadDeploymentAuthentication,
   readDeploymentAuthenticationConfiguration,
 } from '../../services/identity/deployment-authentication-loader.js';
-import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
 import {
   type LoadedLocalAccounts,
   type LocalAccountConfiguration,
@@ -46,7 +48,9 @@ import {
   readLocalAccountConfiguration,
 } from '../../services/identity/local-account-runtime.js';
 import { NativeRelayEnrollmentService } from '../../services/identity/native-relay-enrollment-service.js';
+import { isOperatorOwner } from '../../services/identity/operator-owner.js';
 import { OperatorSessionService } from '../../services/identity/operator-sessions.js';
+import { heldToProjectRoles } from '../../services/identity/principal-kinds.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createRelayEnrollmentRuntime } from '../../services/identity/relay-enrollment-service.js';
 import { stationHomeRecoveryId } from '../../services/orchestration/stream-epoch-recovery.js';
@@ -106,6 +110,7 @@ import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { recordManagedModelContext } from '../context-efficiency-runtime.js';
 import { currentNativeForegroundRelay } from '../conversation/native-foreground-invocation.js';
+import { learningMayReadProject } from '../learning-project-read.js';
 import {
   composeLearningReviewRuntime,
   type LearningReviewRuntime,
@@ -123,7 +128,10 @@ import {
   nativeDeviceProofPilotEnabled,
 } from './native-device-proof-runtime.js';
 import { orchestrationUsageRefFor } from './orchestration-usage-ref.js';
-import { parseSecureDeviceSessionCookie } from './runtime-http.js';
+import {
+  parseDeviceSessionCookie,
+  parseSecureDeviceSessionCookie,
+} from './runtime-http.js';
 /**
  * VoltAgent runtime integration for Station
  * Handles dynamic agent loading, switching, and MCP tool management
@@ -302,8 +310,11 @@ import type { ProposedChangeService } from '../../services/projects/proposed-cha
 import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import {
+  type AuthoredTaskGraph,
+  TaskGraphService,
+} from '../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
@@ -332,6 +343,7 @@ import {
   resolveLogLevel,
 } from '../../utils/logger.js';
 import { expandTilde, resolveHomeDir } from '../../utils/paths.js';
+import { narrowPrivateHomeState } from '../../utils/private-home-state.js';
 import type { VoiceSessionService } from '../../voice/voice-session.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
 import {
@@ -573,6 +585,7 @@ import { getCachedUser } from '../../routes/system/auth.js';
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
+import { createTailscaleRunner } from '../../services/connections/tailscale-serve-exposure.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
 import type { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
 import { DiscordGatewayService } from '../../services/discord/discord-gateway-service.js';
@@ -663,6 +676,11 @@ import {
   createEventStoreWorkItemPrincipalLiveness,
   WorkItemCapture,
 } from '../work-item-capture.js';
+import {
+  ownLoginReader,
+  readHostTailnetLogin,
+  settleDeviceOwnersAtStartup,
+} from './device-owner-migration.js';
 import {
   assertHostedPersistenceBeforeSchemaSync,
   prepareHostedPersistenceAfterSchemaSync,
@@ -805,6 +823,8 @@ export class StationRuntime {
   private localAccountConfiguration?: LocalAccountConfiguration;
   /** #4305: process configuration that decides sharing; empty when Settings does. */
   private readonly accountSharingLockedBy: readonly string[];
+  /** What others could open in this home until this start (`private-home-state`). */
+  private narrowedHomeState: readonly string[] = [];
   /** #4305: this boot is trying a staged Settings change. */
   private accountSharingApplying = false;
   /** #4305: why the stored Settings choice is not in effect this boot. */
@@ -1524,7 +1544,7 @@ export class StationRuntime {
   private knowledgeService!: KnowledgeService;
   private knowledgeStoreProvider!: KnowledgeStoreProvider;
   private fileTreeService!: FileTreeService;
-  private readonly taskGraphService: TaskGraphService;
+  private readonly taskGraphService: AuthoredTaskGraph;
   private runtimeSearch?: RuntimeSearch;
   private searchAdmissionStopped = false;
   private searchRetirementRequired = false;
@@ -1533,7 +1553,7 @@ export class StationRuntime {
     'claim' | 'release' | 'status'
   >;
   private readonly resolveTaskDispatchWorkspace: WorkspacePathResolver;
-  private taskDispatcher!: TaskDispatcher;
+  private taskDispatcher!: AuthoredTaskDispatcher;
   /** #4003: the one exact-identity tracker reader (host `gh` login). */
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
@@ -2204,6 +2224,10 @@ export class StationRuntime {
         `${projectHomeDir}/data`,
         orchestrationDatabasePath,
       );
+      // Before the first private file is read. A hosted home was just held to
+      // exact rights instead.
+      if (!isHostedTenantExecutionRequired())
+        this.narrowedHomeState = narrowPrivateHomeState(projectHomeDir);
       if (this.accountSharingLockedBy.length === 0) {
         // Never throws for stored state: a staged change a previous boot
         // never committed is rolled back here, before anything uses it.
@@ -2472,8 +2496,8 @@ export class StationRuntime {
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
         const routePublications = this.routePublications;
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
-          routePublications.nearbyAppOrigin(),
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver((look) =>
+          routePublications.nearbyAppOrigin(look),
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
@@ -2675,7 +2699,9 @@ export class StationRuntime {
           const orchestrationService = this.orchestrationService;
           return runAsStationServer(() =>
             continueExecutionTargetMessage(
-              input,
+              // A Discord account is no device Station could ask, not even the
+              // owner's own: as an unknown sender it never gets full access.
+              { ...input, clientOrigin: UNKNOWN_CLIENT_ORIGIN },
               orchestrationService,
               remoteStations,
             ),
@@ -2719,9 +2745,14 @@ export class StationRuntime {
         projects: () => this.projectService.listProjects(),
         resolveDirectory: this.resolveTaskDispatchWorkspace,
         canRead: (projectId, principalId) =>
-          // Personal Device principals follow the canonical personal Project
-          // rule; account-bound callers still need current Project membership.
-          !isDeploymentAccountPrincipalId(principalId) ||
+          // v2: the operator (and Station's own work) reads every Project;
+          // every other principal needs current Project membership.
+          !heldToProjectRoles(
+            principalId,
+            (id) =>
+              this.environmentSecurityService.isOperatorOwnedPrincipalId(id),
+            isHostedTenantExecutionRequired(),
+          ) ||
           Boolean(
             this.projectMembership?.service
               .admissionsForResolvedPrincipal(principalId)
@@ -2824,6 +2855,15 @@ export class StationRuntime {
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
+        stationId: () => this.stationEnvironmentId,
+        recordedChanges: {
+          store: this.orchestrationEventStore.recordedChangesStore(),
+          stationId: () => {
+            if (!this.stationEnvironmentId)
+              throw new Error('Station has not read its identity yet.');
+            return this.stationEnvironmentId;
+          },
+        },
       });
       this.promptSuggestions = new PromptSuggestions(
         () => this.configLoader.readAppConfigSync().promptSuggestions === true,
@@ -2844,6 +2884,11 @@ export class StationRuntime {
       const conversationTitles = new ConversationTitleGeneration({
         eventStore: this.orchestrationEventStore,
         enabled: () => resolveTitleModel(this.appConfig ?? {}) !== undefined,
+        // The owner's title model names only the owner's own chats.
+        ownersChat: (threadId) =>
+          isOperatorOwner(
+            this.orchestrationService?.sessionRecordedOwnerId(threadId),
+          ),
         generate: (input) =>
           generateConversationTitle({
             ctx: this.buildRuntimeContext(),
@@ -2874,6 +2919,11 @@ export class StationRuntime {
         : undefined;
       // Emit diagnostics before scheduling boot writers. If construction
       // throws, its synchronous cleanup can still close the store and lease.
+      if (this.narrowedHomeState.length > 0)
+        this.logger.warn(
+          'Other users of this computer could open private files in this Station home. They no longer can.',
+          { narrowed: this.narrowedHomeState },
+        );
       this.logger.info('Station Runtime initializing', {
         voltagentCore: '1.1.37',
         aiSdkBedrock: '3.0.56',
@@ -3207,38 +3257,33 @@ export class StationRuntime {
     appConfig: AppConfig,
     connections: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
-    const readyExternalEngines = connections
-      .filter(
-        (seed) =>
-          seed.enabled &&
-          seed.status === 'ready' &&
-          seed.capabilities.includes('agent-runtime'),
-      )
-      .map((seed) => ({
-        connectionId: seed.id,
-        matrix: resolveEngineCapabilityMatrix(seed.id, {
-          type: seed.type,
-          engineId: seed.engineId,
-        }),
-        controlPlaneObservation: seed.controlPlaneObservation,
-      }))
-      .filter((engine) => engine.matrix.engineId !== 'station');
+    const externalEngines = (ready: boolean) =>
+      connections
+        .filter(
+          (seed) =>
+            seed.enabled &&
+            (seed.status === 'ready') === ready &&
+            seed.capabilities.includes('agent-runtime'),
+        )
+        .map((seed) => ({
+          connectionId: seed.id,
+          matrix: resolveEngineCapabilityMatrix(seed.id, {
+            type: seed.type,
+            engineId: seed.engineId,
+          }),
+          controlPlaneObservation: seed.controlPlaneObservation,
+        }))
+        .filter((engine) => engine.matrix.engineId !== 'station');
 
     // An unchosen default is decided only once every engine it could be has
     // answered; until then Station's own engine runs, and nothing is recorded.
-    // A chosen engine already in use stays in use: a check that did not answer
-    // is no reason to move the person to another one.
-    if (this.builtinEngineAwaitsCheck(appConfig, connections))
-      return appConfig.builtinAgentEngineConnectionId !== undefined &&
-        this.boundBuiltinEngine?.connectionId ===
-          appConfig.builtinAgentEngineConnectionId
-        ? this.boundBuiltinEngine
-        : null;
+    if (this.builtinEngineAwaitsCheck(appConfig, connections)) return null;
 
     return resolveBuiltinAgentEngineBinding({
       explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
       stationChatReady: this.stationChatReady(appConfig),
-      readyExternalEngines,
+      readyExternalEngines: externalEngines(true),
+      unreadyExternalEngines: externalEngines(false),
     });
   }
 
@@ -5446,6 +5491,41 @@ export class StationRuntime {
     }
   }
 
+  /** Whether a Task is shared. A read that fails says that it may be. */
+  private taskReadByOthers(taskId: string): boolean {
+    try {
+      return (
+        this.projectMembership?.sharedTasks.admission(taskId) !== undefined
+      );
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Whether a person other than the owner belongs to this Project now. No
+   * sharing means nobody does, and a read that fails is no yes.
+   */
+  private personMayReadProject(
+    principalId: string,
+    projectSlug: string,
+  ): boolean {
+    try {
+      return (
+        this.projectMembership?.service
+          .admissionsForResolvedPrincipal(principalId)
+          .some(
+            ({ scope, member }) =>
+              scope.localProjectSlug === projectSlug &&
+              member.status === 'active' &&
+              member.actions.includes('view'),
+          ) ?? false
+      );
+    } catch {
+      return false;
+    }
+  }
+
   /** Project membership, then the built-in account provider when configured. */
   private async loadProjectSharing(stationId: string): Promise<void> {
     if (this.projectSharingEnabled && !this.projectMembership) {
@@ -5475,6 +5555,56 @@ export class StationRuntime {
     this.environmentSecurityService.devicePairing.setAccountDirectory(
       this.localAccounts.accountDirectory,
     );
+  }
+
+  /**
+   * The people facts behind "does this Station have another person?"
+   * (`station-people.ts`), for the startup migration and the pairing inbox
+   * alike. Membership that failed to load this boot throws, which the
+   * shared rule reads as another person.
+   */
+  private stationPeopleSources(): StationPeopleSources {
+    return (this.stationPeople ??= stationPeopleSources({
+      home: this.configLoader.getProjectHomeDir(),
+      chatMakers: () => this.orchestrationEventStore.recordedSessionOwnerIds(),
+      membership: () => this.projectMembership?.service,
+      localAccounts: () => this.localAccounts?.administration,
+      groupPrincipalIds: () =>
+        this.environmentSecurityService
+          .knownGroupAssignments()
+          .map((assignment) => assignment.principalId),
+      failed: () => this.accountSharingStartupFailure !== undefined,
+    }));
+  }
+  private stationPeople?: StationPeopleSources;
+  /** Set while a personal Station runs; asks only while an answer is owed. */
+  private readOwnLogin?: () => Promise<void>;
+
+  /**
+   * RD-2 one-time migration for devices paired before every device had a
+   * principal (`runDeviceOwnerMigration`): stored facts and this host's own
+   * Tailscale login only, before any listener serves. Membership that failed
+   * to load this boot reads as unknown, which decides as if another person
+   * exists.
+   */
+  private async reconcileDeviceOwners(): Promise<void> {
+    await settleDeviceOwnersAtStartup({
+      devicePairing: this.environmentSecurityService.devicePairing,
+      ...this.stationPeopleSources(),
+      // The one-time decision also counts disabled guest accounts.
+      localAccountList: () => this.localAccounts?.administration.list() ?? [],
+      hostTailnetLogin: () => readHostTailnetLogin(createTailscaleRunner()),
+      logger: this.logger,
+    });
+    this.readOwnLogin = ownLoginReader(
+      this.environmentSecurityService.devicePairing,
+      () => readHostTailnetLogin(createTailscaleRunner()),
+      Date.now,
+      this.timers,
+    );
+    // A failure anywhere decides fail closed, and a decision whose write
+    // failed still applies to this boot and is written again on the next
+    // start (`settleDeviceOwnersAtStartup`).
   }
 
   /** #4305: what the account-sharing settings route reports. */
@@ -5512,6 +5642,10 @@ export class StationRuntime {
     const identity = await this.environmentSecurityService.initialize();
     this.logManagedCredentialSuspension();
     this.stationEnvironmentId = identity.environmentId;
+    // Not in the constructor: a history's entries name this Station.
+    this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, () =>
+      this.taskGraphService.settleRecordedChanges(),
+    );
     try {
       await this.loadProjectSharing(identity.environmentId);
     } catch (error) {
@@ -5540,6 +5674,7 @@ export class StationRuntime {
         }
       }
     }
+    await this.reconcileDeviceOwners();
     // Local accounts and a module are exclusive (checked in the constructor).
     if (
       !this.localAccountConfiguration &&
@@ -5832,6 +5967,14 @@ export class StationRuntime {
           coordinatorSessionPreview: this.coordinatorSessionPreview,
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
+          // A hosted tenant's people have their own way in.
+          ...(isHostedTenantExecutionRequired()
+            ? {}
+            : {
+                personMayReadProject: (principalId, projectSlug) =>
+                  this.personMayReadProject(principalId, projectSlug),
+                taskReadByOthers: (taskId) => this.taskReadByOthers(taskId),
+              }),
           projectCoordinatorEffort: (projectSlug) => {
             if (this.projectCoordination?.enabled() !== true) return undefined;
             try {
@@ -5912,12 +6055,6 @@ export class StationRuntime {
           agentLeftOut: (slug, error) => this.agentLeftOut(slug, error),
           replaceTemplateVariables: (text, agentName) =>
             this.replaceTemplateVariables(text, agentName),
-          checkBedrockCredentials: async () => {
-            const { checkBedrockCredentials } = await import(
-              '../../providers/llm/bedrock.js'
-            );
-            return checkBedrockCredentials();
-          },
           createDefaultSkillRegistryProvider: async () => {
             const { FilesystemSkillRegistryProvider } = await import(
               '../../providers/registries/filesystem-skill-registry.js'
@@ -5999,6 +6136,10 @@ export class StationRuntime {
                 this.storageAdapter,
               );
               const readLearningTaskSource = createCanonicalTaskSourceReader({
+                isOperatorOwnerId: (id) =>
+                  this.environmentSecurityService.isOperatorOwnedPrincipalId(
+                    id,
+                  ),
                 readTask: (id) => this.taskGraphService.readTaskView(id),
                 projects: () => this.projectService.listProjects(),
                 shares: this.projectMembership?.sharedTasks,
@@ -6022,19 +6163,17 @@ export class StationRuntime {
                   projects: () => this.projectService.listProjects(),
                   readTask: (id) => this.taskGraphService.readTaskView(id),
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
+                  // v2 (RD-7): the operator (or history recorded under a
+                  // device bound to them) reads every Project; any other
+                  // person is held to Project roles, however they signed in.
                   mayReadProject: (projectId, actorId) =>
-                    actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    (isDeploymentAccountPrincipalId(actorId) &&
-                      Boolean(
-                        this.projectMembership?.service
-                          .admissionsForResolvedPrincipal(actorId)
-                          .some(
-                            (entry) =>
-                              entry.scope.localProjectId === projectId &&
-                              entry.member.status === 'active' &&
-                              entry.member.actions.includes('view'),
-                          ),
-                      )),
+                    learningMayReadProject(projectId, actorId, {
+                      isOperatorOwnedPrincipalId: (id) =>
+                        this.environmentSecurityService.isOperatorOwnedPrincipalId(
+                          id,
+                        ),
+                      membership: this.projectMembership?.service,
+                    }),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -6604,6 +6743,10 @@ export class StationRuntime {
           provider: 'task-dispatch',
           sourceSurface: 'e2e-task-room-control',
           fullAccessGrant: null,
+          author: {
+            kind: 'person',
+            person: { id: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
           ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         if (dispatched.kind !== 'dispatched')
@@ -6749,6 +6892,26 @@ export class StationRuntime {
     return this.operatorSessions;
   }
 
+  /**
+   * The person gate's rule, for the listener that gate doesn't stand before:
+   * an account counts wherever its cookie is sent, except beside the
+   * operator's own proof (their credential, or the browser on this computer).
+   */
+  private accountSignedInForConsent(request: Request): boolean {
+    if (this.deploymentAuthentication?.service.hasCredential(request) !== true)
+      return false;
+    const security = this.environmentSecurityService;
+    const own = (credential: string) =>
+      security.verifyOperatorCredential(credential) ||
+      security.credentialLocality(credential) === 'home-possession';
+    // Several can arrive together: a jar is shared by every port of a host.
+    const credential = parseDeviceSessionCookie(
+      request.headers.get('cookie') ?? undefined,
+      own,
+    );
+    return credential === undefined || !own(credential);
+  }
+
   private async startConsentListenerOrReport(): Promise<void> {
     if (isHostedTenantExecutionRequired()) {
       // Same posture as the terminal listener above: hosted ingress is
@@ -6782,6 +6945,7 @@ export class StationRuntime {
         logger: this.logger,
         passkeys: this.getOperatorPasskeys(),
         sessions: this.getOperatorSessions(),
+        accountSignedIn: (request) => this.accountSignedInForConsent(request),
       }),
       port,
       host: this.host,
@@ -6864,6 +7028,8 @@ export class StationRuntime {
       },
       relayInvitationOwner: this.relayInvitationOwner,
       projectMembership: this.projectMembership?.service,
+      stationPeople: this.stationPeopleSources(),
+      readOwnLogin: this.readOwnLogin,
       projectSharedTasks: this.projectMembership?.sharedTasks,
       ...(this.nativeDeviceProofPilot
         ? {
@@ -6981,10 +7147,12 @@ export class StationRuntime {
       eventLogPath: this.eventLogPath,
       queryEventsFromDisk: (start, end, userId, options) =>
         this.eventLog.queryEvents(start, end, userId, options ?? {}),
+      forgetMonitoredChats: (ids) => this.eventLog.forget(ids),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      getAgentConfigurationQueue: () => this.agentConfigurationMutationQueue,
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailure(slug),
       reloadAgents: async () => this.reloadAgents(),
@@ -7509,6 +7677,8 @@ export class StationRuntime {
           this.orchestrationService.stationControlOwnTaskGrant(threadId),
         firstStartedMetadataOfThread: (threadId) =>
           this.orchestrationService.firstStartedMetadataOfThread(threadId),
+        isTurnNarrowed: (threadId) =>
+          this.orchestrationService.isTurnNarrowed(threadId),
       },
       eventStore: this.orchestrationEventStore,
       getProject: (slug) => this.storageAdapter.getProject(slug),

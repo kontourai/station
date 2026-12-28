@@ -40,6 +40,7 @@ import {
   relative,
   resolve,
 } from 'node:path';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import {
   MANAGED_POLICY_INVALID_MARKER,
   type ManagedPolicyUpdatesLimit,
@@ -95,6 +96,7 @@ import {
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
 import {
+  agreedToEarlierLiteWording,
   liteTelemetryNoticeText,
   liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
@@ -5737,10 +5739,35 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         const config = JSON.parse(
           readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
         );
-        hasSavedChoices =
-          (config.telemetryTier?.kontour !== undefined &&
-            config.telemetryTier?.operator !== undefined) ||
-          typeof config.telemetryEnabled === 'boolean';
+        let daily: unknown;
+        try {
+          daily = JSON.parse(
+            readFileSync(
+              join(projectHome, 'config', 'telemetry-daily.json'),
+              'utf8',
+            ),
+          );
+        } catch {
+          // No receipts yet, so no yes from under earlier words either.
+        }
+        // A yes given under earlier words is asked about once more; the server
+        // may not have taken it back out of the settings yet.
+        const answered = (
+          publisher: 'kontour' | 'operator',
+          choice: unknown,
+        ): boolean =>
+          choice !== undefined &&
+          (choice === 'off' || !agreedToEarlierLiteWording(daily, publisher));
+        const legacy =
+          typeof config.telemetryEnabled === 'boolean'
+            ? config.telemetryEnabled
+              ? 'lite'
+              : 'off'
+            : undefined;
+        hasSavedChoices = (['kontour', 'operator'] as const).every(
+          (publisher) =>
+            answered(publisher, config.telemetryTier?.[publisher] ?? legacy),
+        );
         if (choiceUnfinished) hasSavedChoices = false;
       } catch {
         // The running server also reports outstanding choices in its log.
@@ -6119,7 +6146,7 @@ export function describeRunningTurns(
   ];
   for (const turn of report.turns.slice(0, RUNNING_TURN_TITLES_SHOWN)) {
     lines.push(
-      `  · ${terminalSafeText(turn.title ?? 'Untitled session')} (${terminalSafeText(turn.engine)})`,
+      `  · ${terminalSafeText(turn.title ?? UNTITLED_CHAT_TITLE)} (${terminalSafeText(turn.engine)})`,
     );
   }
   const unlisted = report.turns.length - RUNNING_TURN_TITLES_SHOWN;

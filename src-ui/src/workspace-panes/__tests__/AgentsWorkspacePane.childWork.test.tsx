@@ -25,7 +25,7 @@ import {
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
 } from '../../app-shell/chat-workspace-preview';
 import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import { CheckGlyph, InfoGlyph } from '../../components/icons/Glyph';
 import { stationPartitionKey } from '../../connections/station-state';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 
@@ -1058,7 +1058,7 @@ test('All chats names a cut-off child apart from the finished ones, in the row, 
     const status = row?.querySelector('.child-work-row__status');
     expect(status?.textContent).toContain('Cut off');
     expect(status?.querySelector('svg')?.outerHTML).toBe(
-      renderToStaticMarkup(<WarningGlyph />),
+      renderToStaticMarkup(<InfoGlyph />),
     );
     expect(status?.querySelector('svg')?.outerHTML).not.toBe(
       renderToStaticMarkup(<CheckGlyph />),

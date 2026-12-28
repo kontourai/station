@@ -13,7 +13,9 @@ import {
   useConversationWorkState,
 } from '../components/chat-dock/useConversationWorkState';
 import { useInboxGroups } from '../components/chat-dock/useInboxGroups';
+import { useSnoozeOnlyHere } from '../components/chat-dock/useWorkSnoozes';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { readSnoozes, writeSnooze } from '../utils/activity-snooze-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../views/home/work-facts';
@@ -50,12 +52,13 @@ const chat: HomeWorkItem = {
 let records: Record<string, { until: number | null; revision: number }>;
 let online: boolean;
 let supportsSnoozes: boolean;
+let supportsTasks: boolean;
 let writes: string[];
 beforeEach(() => {
   localStorage.clear();
   records = {};
   online = true;
-  host.enabled = supportsSnoozes = true;
+  host.enabled = supportsSnoozes = supportsTasks = true;
   writes = [];
   vi.spyOn(globalThis, 'setInterval');
   vi.spyOn(globalThis, 'clearInterval');
@@ -75,12 +78,12 @@ beforeEach(() => {
             settled: {},
             hidden: {},
             ...(supportsSnoozes && { snoozes: records, snoozeSnapshot: 12345 }),
+            ...(supportsTasks && { keepsTasks: true }),
           },
         });
-      if (
-        path === '/api/conversations/conversation/work-state' &&
-        request.method === 'PUT'
-      ) {
+      const put = /^\/api\/conversations\/([^/]+)\/work-state$/.exec(path);
+      if (put && request.method === 'PUT') {
+        const id = decodeURIComponent(put[1]);
         const { snoozeUntil, expectedRevision, snapshot } =
           (await request.json()) as {
             snapshot: number;
@@ -91,13 +94,13 @@ beforeEach(() => {
         if (!online) throw new TypeError('Disconnected');
         if (
           snapshot !== 12345 ||
-          (records.conversation?.revision ?? 0) !== expectedRevision
+          (records[id]?.revision ?? 0) !== expectedRevision
         )
           return Response.json(
             { success: false, error: 'Snooze changed' },
             { status: 409 },
           );
-        records.conversation = {
+        records[id] = {
           until: snoozeUntil,
           revision: expectedRevision + 1,
         };
@@ -127,6 +130,7 @@ function mount(namespace: string, item = chat, facts?: WorkFactsById) {
       return {
         work,
         home,
+        onlyHere: useSnoozeOnlyHere(row, facts?.get(row.id)),
         shelf: inbox.find((group) => group.items.length)?.id,
       };
     },
@@ -260,11 +264,53 @@ test('a network failure retries on reconnect while the same page stays mounted',
   );
 });
 
+test('a Task is put off on the Station, like a chat', async () => {
+  const task = { ...chat, id: 't1', kind: 'task' as const };
+  const view = mount('desktop', task);
+  await waitFor(() => expect(view.result.current.work.snoozes).toBeDefined());
+  const until = Date.now() + 60_000;
+  act(() => view.result.current.home.snooze('t1', until));
+  await waitFor(() =>
+    expect(records).toEqual({ 'task:t1': { until, revision: 1 } }),
+  );
+  expect(view.result.current.shelf).toBe('snoozed');
+  expect(view.result.current.onlyHere).toBe(false);
+});
+
+test.each([
+  ['nothing', undefined, 'device'],
+  ['a shorter snooze', 30_000, 'device'],
+  ['a longer snooze', 90_000, 'station'],
+  ['a chat somebody woke', null, 'awake'],
+] as const)(
+  'what this device kept moves to a Station that holds %s',
+  async (_, held, wins) => {
+    const now = Date.now();
+    const kept = now + 60_000;
+    writeSnooze(chat.id, kept, now, 'desktop');
+    const until = held && now + held;
+    if (until !== undefined) records.conversation = { until, revision: 4 };
+    const view = mount('desktop');
+    await waitFor(() => expect(readSnoozes(now, 'desktop')).toEqual({}));
+    await waitFor(() =>
+      expect(records.conversation.until).toBe(wins === 'device' ? kept : until),
+    );
+    expect(writes).toHaveLength(wins === 'device' ? 1 : 0);
+    await waitFor(() =>
+      expect(view.result.current.shelf).toBe(
+        wins === 'awake' ? 'running' : 'snoozed',
+      ),
+    );
+  },
+);
+
 test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
   '%s keeps snoozes local',
   async (kind) => {
     host.enabled = kind !== 'disabled';
     supportsSnoozes = kind !== 'older';
+    // A Station from before Tasks could be put off there.
+    supportsTasks = kind !== 'task';
     const row = { ...chat };
     if (kind === 'task') row.kind = 'task';
     if (kind === 'third-party') row.controlMode = 'read-only-attached';
@@ -280,5 +326,37 @@ test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
     act(() => view.result.current.home.snooze(chat.id, Date.now() + 60_000));
     expect(view.result.current.shelf).toBe('snoozed');
     expect(writes).toEqual([]);
+    // Said where the others are not local too.
+    expect(view.result.current.onlyHere).toBe(
+      ['peer', 'task', 'third-party'].includes(kind),
+    );
   },
 );
+
+test('a chat asked in a channel comes back when its snooze is over, on Home and in the list', async () => {
+  const facts: WorkFactsById = new Map([
+    [
+      'row',
+      {
+        askedIn: {
+          kind: 'channel',
+          projectSlug: 'island',
+          channelId: 'general',
+          messageId: 'question',
+        },
+      },
+    ],
+  ]);
+  const never = mount('never', chat, facts);
+  await waitFor(() => expect(never.result.current.work.snoozes).toBeDefined());
+  expect(never.result.current.shelf).toBeUndefined();
+  expect(never.result.current.home.running).toEqual([]);
+
+  // Its time is over, or the person woke it early.
+  for (const until of [Date.now() - 1_000, null]) {
+    records = { conversation: { until, revision: 1 } };
+    const after = mount(`after-${until}`, chat, facts);
+    await waitFor(() => expect(after.result.current.shelf).toBe('running'));
+    expect(after.result.current.home.running).toHaveLength(1);
+  }
+});

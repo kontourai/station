@@ -20,20 +20,20 @@ tab to reach the current board.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
-The **Plan** tab below shows the **Brief** after a single user saved it
-through autosave and reopened it, above the Task's memory. The Brief does
+The **Plan** tab below shows a Task's plan after a single user saved it
+through autosave and reopened it, above the Task's memory. The plan does
 not indicate whether the operator has published the Task. Check **Share**
 on the Task to see its audience. The autosave hint appears when editing a
-writable Brief.
+plan you may change.
 
-![The Plan tab showing a saved Brief with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
+![The Plan tab showing a saved plan with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
 
 The screenshot shows no revision history. Current saves retain an unlinked
 candidate. A [revision reference](../design/revision-bound-evidence.md#freeze-and-retention-decision)
 requests an immutable receipt.
 
 The current Task workspace opens on **Overview**. **Chat** opens the
-discussion and **Plan** opens the brief. **Linked chats** on Overview lists
+discussion and **Plan** opens the plan. **Chats** on Overview lists
 separately authorized Agent conversations. **Details › Task identity and workspace**
 holds technical identity and the **Local workspace** section.
 See [Getting started](../user/getting-started.md) for current controls.
@@ -83,7 +83,8 @@ The Inbox can show an exact pending approval. Read the full command or tool
 arguments before choosing **Allow once**, an **Allow for this session** grant
 or **Deny**. Expand a clipped command with **Show all**. **Details** shows who
 asked and when. When the row needs more information, **Open chat** takes you to
-the request's review path.
+the request's review path. If somebody else started all or part of the chat,
+Station refuses approval and leaves **Deny** available.
 
 The capture shows a pending file read in the Inbox with its arguments, who
 asked and when, and the decision controls; **⋯** holds **Allow for this

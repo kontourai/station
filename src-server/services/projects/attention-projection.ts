@@ -1,24 +1,33 @@
 import type { FlowConsoleGateProjection } from '@kontourai/flow';
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
+  type AccessTokensWaitingAttentionItem,
   type AttentionItem,
   type AttentionProjection,
   type AttentionSourceUnavailable,
+  AUTOMATIONS_NOT_RUNNING,
   type AutomationStoppedAttentionItem,
-  attentionProjectCounts,
+  type AutomationsHeldAttentionItem,
+  canMarkAttentionItemDone,
   type DevicePairingAttentionItem,
+  type FollowUpDueAttentionItem,
   type GateExceptionAttentionItem,
   type GateReviewAttentionItem,
   isAcknowledgeableAttentionKind,
-  isNeedsYouAttentionItem,
+  isEngineRequest,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  type LoginOwnerAttentionItem,
+  type NoticeAttentionItem,
+  needsYou,
   type PluginLifecycleProposalAttentionItem,
   type ProposedChangeAttentionItem,
   type PullRequestFeedbackAttentionItem,
   parseAttentionSnoozeUntil,
   type SessionFailedAttentionItem,
   type SetupIncompleteAttentionItem,
+  type TaskQuestionAttentionItem,
+  taskWorkKey,
 } from '@kontourai/station-contracts/attention';
 import {
   eventRequestInstance,
@@ -32,6 +41,7 @@ import {
   registryRequestInstance,
   toolRequestInstance,
 } from '@kontourai/station-contracts/attention-request-instance';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import type { DevicePairingRequest } from '@kontourai/station-contracts/environment-security';
 import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
@@ -40,10 +50,16 @@ import {
   publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
+import type { PersonalAccessToken } from '@kontourai/station-contracts/personal-tokens';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
+  INTERRUPTION_SENTENCES,
+  type InterruptedWork,
+  isRecordedInterruption,
+  SESSION_STATUS_WORDS,
   type SessionAwaitingVia,
   sessionAttentionDisposition,
 } from '@kontourai/station-contracts/session-attention';
@@ -55,6 +71,11 @@ import {
   activityDeepLink,
   INBOX_PATH,
 } from '@kontourai/station-contracts/surface-deep-link';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import {
+  type TaskMemoryRecord,
+  taskQuestionTarget,
+} from '@kontourai/station-contracts/task-memory';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -78,8 +99,10 @@ import {
   type StoppedFlowRun,
   stoppedFlowRunAttention,
 } from '../flow/stopped-flow-runs.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
 import { resolveNotificationOpenHref } from '../notifications/notification-deep-link.js';
 import type { NotificationService } from '../notifications/notification-service.js';
+import { CHAT_COMMANDS_PATH } from '../orchestration/chat-command-access.js';
 import {
   type ConversationAcknowledgementStore,
   conversationAcknowledgementKey,
@@ -98,6 +121,7 @@ import {
   displayRequestText,
   MAX_DESCRIPTION_LENGTH,
   presentOpenRequest,
+  presentQuestion,
   truncateRequestText as truncate,
 } from '../orchestration/request-presentation.js';
 import {
@@ -113,9 +137,16 @@ import {
   pullRequestFeedbackNoticeTag,
 } from '../pull-requests/pull-request-feedback-attention.js';
 import { DEVICE_PAIRING_NOTIFICATION_SOURCE } from '../ssh/device-pairing-notifications.js';
-import type { FileAttentionSnoozeStore } from './attention-snooze-store.js';
+import {
+  entrySnoozeKey,
+  type PersonalSnoozes,
+  type SnoozeSubject,
+} from './personal-snoozes.js';
 import type { ProposedChangeService } from './proposed-change-service.js';
+import type { DueFollowUp } from './work-follow-up.js';
 
+/** The Station page's People section, where tokens are kept or revoked. */
+const PEOPLE_PATH = '/station/people';
 const logger = createLogger({ name: 'attention-projection' });
 
 const ACTIVE_NOTIFICATION_STATUSES = ['delivered', 'pending'];
@@ -216,6 +247,19 @@ async function readableStoppedAutomations(
   }
 }
 
+/** None while Task memory can't be read, for the same reason. */
+async function readableTaskQuestions(
+  read: (() => Promise<readonly OpenTaskQuestion[]>) | undefined,
+): Promise<readonly OpenTaskQuestion[]> {
+  if (!read) return [];
+  try {
+    return await read();
+  } catch (error) {
+    logger.warn('Task questions could not be read for Needs you', { error });
+    return [];
+  }
+}
+
 function stoppedAutomationItem(
   stopped: StoppedAutomation,
 ): AutomationStoppedAttentionItem {
@@ -234,6 +278,60 @@ function stoppedAutomationItem(
   };
 }
 
+/** Listed only while it is true, so it leaves by itself once they run again. */
+function automationsStandStillItem(since: string): NoticeAttentionItem {
+  return {
+    id: 'automations-not-running',
+    kind: 'notice',
+    title: "Automations aren't running",
+    body: 'Nothing scheduled starts until they run again.',
+    createdAt: since,
+    updatedAt: since,
+    source: { kind: AUTOMATIONS_NOT_RUNNING },
+    openHref: '/automations',
+  };
+}
+
+/** A question an agent left open on a Task, for a person who may answer it. */
+export interface OpenTaskQuestion {
+  task: Pick<TaskRecord, 'id' | 'title' | 'createdAt' | 'sessionId'>;
+  projectSlug?: string;
+  record: Pick<TaskMemoryRecord, 'key' | 'version' | 'text' | 'createdAt'>;
+}
+
+function taskQuestionItem({
+  task,
+  projectSlug,
+  record,
+}: OpenTaskQuestion): TaskQuestionAttentionItem {
+  const target = taskQuestionTarget(task.createdAt, record);
+  return {
+    id: `task-question:${task.id}:${target}`,
+    kind: 'task-question',
+    title: task.title,
+    body: record.text,
+    createdAt: record.createdAt,
+    updatedAt: record.createdAt,
+    ...(projectSlug ? { projectSlug } : {}),
+    ...(task.sessionId ? { sessionId: task.sessionId } : {}),
+    source: { taskId: task.id, key: record.key, version: record.version },
+    openHref: `/tasks/${encodeURIComponent(task.id)}?taskView=plan&taskQuestion=${encodeURIComponent(target)}`,
+  };
+}
+type PairingDecisionFor = (request: {
+  kind: 'device' | 'delegation';
+  scope: string;
+  requireAccountBinding?: boolean;
+  pairingRequest?: DevicePairingRequest;
+}) => {
+  approve: boolean;
+  deny: boolean;
+  numberEntry?: 'here' | 'passkey-page';
+  mayShareLoad?: true;
+  deviceOwner?: DevicePairingRequest['deviceOwner'];
+  ownerHostLogin?: true;
+};
+
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
     string,
@@ -251,7 +349,10 @@ export class AttentionProjectionService {
    */
   private readonly openRequestsCache = new Map<
     string,
-    { requests: Map<string, RequestOpenedEvent>; expiresAt: number }
+    {
+      requests: Map<string, RequestOpenedEvent>;
+      expiresAt: number;
+    }
   >();
 
   /**
@@ -341,13 +442,22 @@ export class AttentionProjectionService {
    * about this requirement and not about this process's uptime.
    */
   private setupRequirementFirstObserved?: { identity: string; at: string };
+  private heldAutomationsFirstObserved?: { identity: string; at: string };
+  private readonly openLoginsFirstObserved = new Map<string, string>();
+  private accessTokensFirstObserved?: { identity: string; at: string };
 
   constructor(
     private readonly notificationService: Pick<NotificationService, 'list'>,
     private readonly orchestrationService: Pick<
       OrchestrationService,
       'listSessionReadModel' | 'readSessionFlowRun' | 'readSession'
-    >,
+    > &
+      Partial<
+        Pick<
+          OrchestrationService,
+          'canUserReadSession' | 'sessionHasNamedOwner'
+        >
+      >,
     private readonly flowRunService: Pick<FlowRunService, 'getRunConsole'> &
       Partial<Pick<FlowRunService, 'decisionCount'>>,
     /**
@@ -450,7 +560,7 @@ export class AttentionProjectionService {
     > | null,
     private readonly toolLibrary?: Pick<ToolLibraryService, 'requests'>,
     private readonly snoozing?: {
-      store: FileAttentionSnoozeStore;
+      store: PersonalSnoozes;
       preview: FeaturePreviewSelector;
       now?: () => number;
     },
@@ -462,6 +572,13 @@ export class AttentionProjectionService {
       pullRequestFeedback?: {
         attentionSources(): readonly PullRequestFeedbackAttentionSource[];
       };
+      /** Every automation, as its list reads it. Absent (hosted): none. */
+      automations?: () => Promise<readonly SchedulerJob[]>;
+      /** Access tokens that wait for the owner. Absent (hosted): none. */
+      accessTokensWaiting?: () => readonly PersonalAccessToken[];
+      /** Tailscale logins nobody has answered for. Absent (hosted): none. */
+      openLogins?: () => readonly string[];
+      ownLogin?: () => string | undefined;
       /**
        * Flow runs that are out of attempts, over the live project inventory
        * the composition root owns. Every Project's: {@link
@@ -479,8 +596,49 @@ export class AttentionProjectionService {
       ) => { id: string; name: string; signInRefused: boolean } | undefined;
       /** Whether the turn a chat's latest error ended had used a tool. */
       errorCutOffWork?: (threadId: string) => boolean;
+      /** When this Station began to count failures; absent counts them all. */
+      failuresSince?: () => string;
     } = {},
   ) {}
+
+  private projectDueFollowUps(
+    read: (() => readonly DueFollowUp[]) | undefined,
+  ): FollowUpDueAttentionItem[] {
+    let due: readonly DueFollowUp[];
+    try {
+      due = read?.() ?? [];
+    } catch {
+      // Follow-ups are read from a file of their own; the rest still lists.
+      return [];
+    }
+    return due.map((followUp) => ({
+      id: `follow-up-due:${followUp.id}`,
+      kind: 'follow-up-due',
+      title: truncate(followUp.next, MAX_DESCRIPTION_LENGTH),
+      ...(followUp.about
+        ? { body: truncate(followUp.about, MAX_DESCRIPTION_LENGTH) }
+        : {}),
+      createdAt: followUp.createdAt,
+      // When it became due, so moving it to a later date is a new entry.
+      updatedAt: followUp.due,
+      ...(followUp.project ? { projectSlug: followUp.project } : {}),
+      source: { followUpId: followUp.id },
+      due: followUp.due,
+      owner: followUp.owner,
+      openHref: followUp.taskId
+        ? `/tasks/${encodeURIComponent(followUp.taskId)}`
+        : notificationSessionHref({ sessionId: followUp.sessionId ?? '' }),
+    }));
+  }
+
+  /** An unreadable record must not take the whole list down with it. */
+  private failuresSince(): string | undefined {
+    try {
+      return this.sources.failuresSince?.();
+    } catch {
+      return undefined;
+    }
+  }
 
   /**
    * Compatibility only for internal/non-HTTP consumers. Public routes pass
@@ -515,16 +673,7 @@ export class AttentionProjectionService {
        * delegation is not a host-issued browser's to decide). Absent reads as
        * the coarse answer above for both.
        */
-      pairingDecisionFor?: (request: {
-        kind: 'device' | 'delegation';
-        scope: string;
-        requireAccountBinding?: boolean;
-      }) => {
-        approve: boolean;
-        deny: boolean;
-        numberEntry?: 'here' | 'passkey-page';
-        mayShareLoad?: true;
-      };
+      pairingDecisionFor?: PairingDecisionFor;
       /**
        * The slugs of the Projects the caller may read, asked at the HTTP seam
        * and only when an item needs it. Absent means unknown, which projects
@@ -546,6 +695,8 @@ export class AttentionProjectionService {
        * absent means unknown, which projects none.
        */
       isOperator?: boolean;
+      /** The follow-ups that are due and this person may see. */
+      dueFollowUps?: () => readonly DueFollowUp[];
       /**
        * Whether the caller passes this Station's HTTP boundary and
        * station-control dispatch scope for `POST /delegations/:taskId/respond`
@@ -570,6 +721,16 @@ export class AttentionProjectionService {
        * none.
        */
       stoppedAutomations?: () => Promise<readonly StoppedAutomation[]>;
+      taskQuestions?: () => Promise<readonly OpenTaskQuestion[]>;
+      /** When automations last ran, while they don't and the caller can help. */
+      automationsStandStillSince?: () => string | undefined;
+      /**
+       * Whether the caller may answer, allow or continue in this chat: the
+       * chat routes' own rule. Absent means nobody asked, and claims nothing.
+       */
+      mayCommandChat?: (threadId: string) => boolean;
+      /** Whether the caller's request may POST to this path at all. */
+      mayPost?: (path: string) => boolean;
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -600,12 +761,33 @@ export class AttentionProjectionService {
       // otherwise a bravo notification would survive simply because its
       // session was filtered before this projection built its lookup map.
       .filter((notification) => {
-        if (readAuthority.mode !== 'hosted') return true;
         const metadata = notification.metadata ?? {};
         const sessionId =
           stringValue(metadata.sessionId) ??
           stringValue(metadata.conversationId) ??
           stringValue(metadata.threadId);
+        if (readAuthority.mode !== 'hosted') {
+          // RD-7, personal: a row about a chat is for whoever may read that
+          // chat (the reader's listed Sessions, else the Session read rule);
+          // a row whose chat Station knows no owner of is the owner's alone.
+          if (sessionId && sessionsById.has(sessionId)) return true;
+          try {
+            const known =
+              sessionId !== undefined &&
+              this.orchestrationService.sessionHasNamedOwner?.(sessionId) ===
+                true;
+            if (!sessionId || !known)
+              return isOperatorOwner(readAuthority.userId);
+            return (
+              this.orchestrationService.canUserReadSession?.(
+                sessionId,
+                readAuthority,
+              ) === true
+            );
+          } catch {
+            return false;
+          }
+        }
         // Approval and notification rows without a session are never generic
         // inbox data in hosted mode. Registry approvals additionally require
         // their private registry binding to authorize this exact request.
@@ -684,6 +866,7 @@ export class AttentionProjectionService {
       gateItems,
     );
 
+    const standStillSince = viewer?.automationsStandStillSince?.();
     const undecorated = [
       ...approvals,
       ...foldSupersededFailures(
@@ -700,6 +883,13 @@ export class AttentionProjectionService {
       )),
       ...proposedChangeItems,
       ...pluginProposalItems,
+      ...(viewer?.isOperator
+        ? [
+            ...(await this.projectHeldAutomations(readAuthority)),
+            ...this.projectAccessTokensWaiting(readAuthority),
+            ...this.projectOpenLogins(readAuthority),
+          ]
+        : []),
       ...(viewer?.isOperator &&
       !isHostedSessionReadAuthority(readAuthority) &&
       this.toolLibrary
@@ -727,7 +917,12 @@ export class AttentionProjectionService {
       ...(await readableStoppedAutomations(viewer?.stoppedAutomations)).map(
         stoppedAutomationItem,
       ),
+      ...(await readableTaskQuestions(viewer?.taskQuestions)).map(
+        taskQuestionItem,
+      ),
+      ...(standStillSince ? [automationsStandStillItem(standStillSince)] : []),
       ...setupItems,
+      ...this.projectDueFollowUps(viewer?.dueFollowUps),
     ];
     // The inventory's key (`conversationAcknowledgementKey`), so a person's
     // acknowledgement on one device holds on every device they use.
@@ -735,51 +930,115 @@ export class AttentionProjectionService {
       readAuthority,
       this.acknowledgementStore?.isOwnerDevice,
     );
+    const now = this.snoozing?.now?.() ?? Date.now();
     const snoozes = this.snoozeEnabled()
-      ? this.snoozing?.store.getMany(
-          readAuthority.userId,
-          undecorated.map((item) => item.id),
+      ? this.snoozing?.store.read(
+          readAuthority,
+          undecorated.map((item) => snoozeSubject(item, sessionsById)),
+          now,
         )
       : undefined;
-    const now = this.snoozing?.now?.() ?? Date.now();
+    // A failure is dealt with once the person opens the chat: the view the chat
+    // records is read here, on whichever device it was. Work that was cut off
+    // is not. Only its own Mark done counts, until a turn is cut off again.
+    const viewedSessions = new Map(
+      undecorated.flatMap((item) => {
+        const session =
+          (item.kind === 'session-failed' &&
+            // Only signing in ends this one, however often it is opened.
+            item.failureCode !== ENGINE_SIGN_IN_REQUIRED_CODE) ||
+          (item.kind === 'needs_input' && item.interrupted)
+            ? sessionsById.get(item.source.threadId)
+            : undefined;
+        return session ? [[item.id, session] as const] : [];
+      }),
+    );
+    const failuresSince = this.failuresSince();
+    // One read for both: what was marked done, and which chats were opened.
     const acknowledgements = acknowledgementKey
-      ? this.acknowledgementStore?.getMany(
-          acknowledgementKey,
-          undecorated.map((item) => item.id),
-        )
+      ? this.acknowledgementStore?.getMany(acknowledgementKey, [
+          ...undecorated.map((item) => item.id),
+          ...[...viewedSessions.values()].map(sessionConversationId),
+        ])
       : undefined;
     const decorated = undecorated.map((item) => {
-      const version = acknowledgements?.get(item.id);
-      const snooze = snoozes?.get(item.id);
+      const session = viewedSessions.get(item.id);
+      const view =
+        session &&
+        acknowledgements?.get(
+          item.kind === 'needs_input'
+            ? item.id
+            : sessionConversationId(session),
+        );
+      // When it failed or was cut off, not when the chat last changed.
+      const since = session?.lifecycleChangedAt ?? item.updatedAt;
+      const version =
+        view && Date.parse(view) >= Date.parse(since)
+          ? item.updatedAt
+          : acknowledgements?.get(item.id);
+      const snoozedUntil = snoozes?.get(item.id);
+      const conversationId = this.otherConversationId(item, sessionsById);
+      const ownSession =
+        'sessionId' in item && item.sessionId
+          ? sessionsById.get(item.sessionId)
+          : undefined;
+      const engineName =
+        ownSession?.provider === 'acp'
+          ? this.sources.connectedEngine?.(ownSession.threadId)?.name
+          : undefined;
       return {
+        ...(engineName ? { engineName } : {}),
         ...item,
+        ...(conversationId ? { conversationId } : {}),
+        ...(failuresSince &&
+        canMarkAttentionItemDone(item) &&
+        Date.parse(since) < Date.parse(failuresSince)
+          ? { earlier: true as const }
+          : {}),
         ...(version && version >= item.updatedAt
           ? { acknowledgedAt: version }
           : {}),
-        ...(snooze &&
-        snooze.version >= item.updatedAt &&
-        Date.parse(snooze.until) > now
-          ? { snoozedUntil: snooze.until }
+        ...(snoozedUntil ? { snoozedUntil } : {}),
+        ...(viewer && viewerMayAct(item, viewer) === false
+          ? { viewerCanAct: false as const }
           : {}),
       };
     });
-    const items = decorated.sort(compareAttentionItems);
+    const items = markRestarts(decorated).sort(compareAttentionItems);
     // Acked items stay IN `items` (history, never deleted) but drop out of
     // the actionable count — the whole point of archive#1914's
     // acknowledge-not-dismiss design for a kind with nothing to delete.
     const pendingCount = items.filter(isPendingAttentionItem).length;
     attentionProjectionResults.record(items.length);
+    const needs = needsYou({ items });
     return {
       items,
       pendingCount,
-      needsYouCount: items.filter(isNeedsYouAttentionItem).length,
-      needsYouCountByProject: Object.fromEntries(attentionProjectCounts(items)),
+      needsYouCount: needs.requests,
+      needsYouCountByProject: Object.fromEntries(needs.requestsByProject),
       // #2064 review (c): absent when the read covered everything, so a
       // consumer cannot mistake an empty array for "not reported".
       ...(gateReviews.unavailable.length > 0
         ? { unavailableSources: gateReviews.unavailable }
         : {}),
     };
+  }
+
+  /**
+   * The conversation behind an item's Session when its id is a different one.
+   * A task on a paired Station carries that Station's conversation id, which
+   * names nothing here.
+   */
+  private otherConversationId(
+    item: AttentionItem,
+    sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  ): string | undefined {
+    const session = item.sessionId && sessionsById.get(item.sessionId);
+    return session &&
+      session.delegation?.environmentKind !== 'peer' &&
+      session.conversationId !== item.sessionId
+      ? session.conversationId
+      : undefined;
   }
 
   private snoozeEnabled(): boolean {
@@ -811,28 +1070,52 @@ export class AttentionProjectionService {
     const now = snoozing.now?.() ?? Date.now();
     const snoozedUntil = parseAttentionSnoozeUntil(until, now);
     const readAuthority = authority ?? this.defaultReadAuthority();
-    const { items } = await this.list(readAuthority, viewer);
-    const item = items.find((candidate) => candidate.id === itemId);
-    if (!item) return undefined;
-    this.requireSnoozing().store.set(
-      {
-        userId: readAuthority.userId,
-        itemId,
-        version: item.updatedAt,
-        until: snoozedUntil,
-      },
-      now,
-    );
-    return snoozedUntil;
+    const subject = await this.snoozeSubjectOf(itemId, readAuthority, viewer);
+    return subject &&
+      this.requireSnoozing().store.change(
+        readAuthority,
+        subject.key,
+        Date.parse(snoozedUntil),
+        now,
+      )
+      ? snoozedUntil
+      : undefined;
   }
 
-  unsnooze(itemId: string, authority?: SessionReadAuthority): void {
+  async unsnooze(
+    itemId: string,
+    authority?: SessionReadAuthority,
+    viewer?: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<void> {
     const snoozing = this.requireSnoozing();
     const readAuthority = authority ?? this.defaultReadAuthority();
-    snoozing.store.delete(
-      readAuthority.userId,
-      itemId,
-      snoozing.now?.() ?? Date.now(),
+    const subject = await this.snoozeSubjectOf(itemId, readAuthority, viewer);
+    // An entry that is gone has nothing left to wake.
+    if (subject)
+      snoozing.store.change(
+        readAuthority,
+        subject.key,
+        null,
+        snoozing.now?.() ?? Date.now(),
+      );
+  }
+
+  /** What the listed entry `itemId` is snoozed under, for this reader. */
+  private async snoozeSubjectOf(
+    itemId: string,
+    authority: SessionReadAuthority,
+    viewer: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<SnoozeSubject | undefined> {
+    const { items } = await this.list(authority, viewer);
+    const item = items.find((candidate) => candidate.id === itemId);
+    if (!item) return undefined;
+    const sessions = await this.orchestrationService.listSessionReadModel(
+      authority,
+      { purpose: 'attention' },
+    );
+    return snoozeSubject(
+      item,
+      new Map(sessions.map((session) => [session.threadId, session])),
     );
   }
 
@@ -863,9 +1146,7 @@ export class AttentionProjectionService {
     if (!item) return false;
     if (
       expectedUpdate !== undefined &&
-      (item.updatedAt !== expectedUpdate ||
-        !isPendingAttentionItem(item) ||
-        isNeedsYouAttentionItem(item))
+      (item.updatedAt !== expectedUpdate || !canMarkAttentionItemDone(item))
     )
       return false;
     // Two disjoint refusals, one declaration each, both in the contract: a
@@ -878,7 +1159,37 @@ export class AttentionProjectionService {
       conversationId: item.id,
       updatedAt: item.updatedAt,
     });
+    if (item.kind === 'needs_input' && item.interrupted)
+      this.acknowledgementStore.acknowledge({
+        userId: acknowledgementKey,
+        conversationId: item.interrupted.conversationId,
+        updatedAt: item.updatedAt,
+      });
     return true;
+  }
+
+  /**
+   * Marks these chats' cut-off work done for this reader, as "Mark done" on
+   * its entry does. A question or an approval that is open there stays, and so
+   * does whatever is cut off later.
+   */
+  async acknowledgeCutOffChats(
+    conversationIds: readonly string[],
+    authority?: SessionReadAuthority,
+    viewer?: Parameters<AttentionProjectionService['list']>[1],
+  ): Promise<void> {
+    if (conversationIds.length === 0) return;
+    const { items } = await this.list(
+      authority ?? this.defaultReadAuthority(),
+      viewer,
+    );
+    for (const item of items)
+      if (
+        item.kind === 'needs_input' &&
+        item.interrupted &&
+        conversationIds.includes(item.interrupted.conversationId)
+      )
+        await this.acknowledge(item.id, authority, item.updatedAt, viewer);
   }
 
   /**
@@ -1005,7 +1316,7 @@ export class AttentionProjectionService {
       // presents both `needs_input` and `review_pending` items, so it wants
       // the unfiltered set. The shared derivation buries no filter — see
       // `open-requests.ts`.
-      return detail ? collectOpenRequests(detail.events) : new Map();
+      return collectOpenRequests(detail?.events ?? []);
     } catch {
       return new Map();
     }
@@ -1083,30 +1394,10 @@ export class AttentionProjectionService {
     // the SESSION, not a claim about an outstanding request, and the old
     // pass preserved it too (the resting-state guard existed for that case).
     //
-    // archive#1914 ADDS ONE MORE GATE, in the SAME shape as the
-    // `provider_absent` arm above (a condition inside this method's kind
-    // selection, not a second terminality pass): a session whose engine BINDING is
-    // `dead` (archive#1827/#1904 — the SDK/adapter gave a structured,
-    // terminal answer about this exact `--resume`d binding) has nothing left
-    // to act on either, for the same reason `provider_absent` sessions do
-    // not project `needs_input`/`review_pending` — no retry, no config
-    // change, no answer reaches it, only a fresh session. This is NOT the
-    // same fact `answerable` already carries: `answerable` is about whether
-    // an OPEN REQUEST can still be answered, and `session-failed` sessions
-    // by definition carry no open request for this method to have reached
-    // this arm at all. `status: 'dead'` is a distinct, session-level fact —
-    // see `ProviderSession.status`'s doc for why it must stay distinct from
-    // `status: 'error'` (a `dead` binding must never be conflated with a
-    // recoverable one). A dead-binding failure is still visible everywhere
-    // else the session itself is rendered; only the actionable attention
-    // item stops being projected for it.
-    //
-    // A session-failed item that is NOT hopeless (binding still `error`, or
-    // simply `idle`/`closed` short of dead) but that the user has already
-    // SEEN and cannot usefully act on further is the other half of the
-    // archive#1914 fix, and it is deliberately NOT a suppression: see
-    // acknowledgement decoration above, which drops an ACKNOWLEDGED item out
-    // of `pendingCount` without ever un-projecting it here.
+    // A `dead` binding (the engine no longer knows its own session) is listed
+    // like any other failure: the chat list calls it failed, and the person
+    // can go on, because the next message opens a new engine session with the
+    // transcript (`conversation-lineage.ts`).
     //
     // NOT EXACTLY THE OLD PASS'S POPULATION, and the difference is stated
     // rather than glossed (delta review, M2). The boot pass short-circuited
@@ -1122,9 +1413,8 @@ export class AttentionProjectionService {
     // whether the prompt came from a request event or a state change. It is
     // pinned by its own test rather than left to inference.
     //
-    // THE ORIGINAL DELIBERATE `answerable`-KEYED SUPPRESSION IN THE SYSTEM,
-    // now joined by the archive#1914 `status !== 'dead'` gate below — both
-    // on the same principle: every other
+    // THE ORIGINAL DELIBERATE `answerable`-KEYED SUPPRESSION IN THE SYSTEM:
+    // every other
     // consumer annotates; the bell badge is a count of ACTIONABLE items, and
     // it subtracts INTO the notification popover (which renders
     // notifications minus attention-projected), where the row is annotated
@@ -1142,7 +1432,7 @@ export class AttentionProjectionService {
     // count; no `closed` short-circuit here, so the bell counted sessions
     // every client surface filed under Recently finished). What stays local
     // is exactly what the two consumers deliberately do differently — the
-    // `answerable` suppression above, the `dead` gate, and the
+    // `answerable` suppression above and the
     // request-outranks-failure exception below — each pinned by its own
     // test.
     const disposition = sessionAttentionDisposition(session);
@@ -1159,14 +1449,13 @@ export class AttentionProjectionService {
       // outstanding, and the item says what to DO where the client's label
       // says what HAPPENED (its fold reads the same shape 'Failed'; both are
       // documented in the shared fold's docblock).
-      if (!(answerable && session.pendingReview)) {
-        return session.status !== 'dead'
-          ? buildSessionFailedItem(session)
-          : null;
-      }
+      if (!(answerable && session.pendingReview))
+        return buildSessionFailedItem(session);
       via = 'review_pending';
     } else {
-      if (!answerable) return null;
+      // Continuing does not need the engine that was interrupted, so a chat
+      // whose engine is out of reach after the restart is listed too.
+      if (!answerable && !isRecordedInterruption(session)) return null;
       via = disposition.via;
     }
 
@@ -1177,6 +1466,8 @@ export class AttentionProjectionService {
     // dock-composer intervention `needs_input` already routes to — while
     // `gate-blocked` is a Flow-gate verdict with a run/gate source shape
     // that does not exist here. See `NeedsInputAttentionItem`'s doc.
+    const interrupted =
+      via === 'needs_input' && isRecordedInterruption(session);
     const kind: 'needs_input' | 'review_pending' =
       via === 'blocked' ? 'needs_input' : via;
 
@@ -1195,15 +1486,21 @@ export class AttentionProjectionService {
     // same `presentOpenRequest` wording a local request gets.
     const peerOpenRequest = peerOpenRequestForPresentation(session);
     const peerBody = session.delegation?.peerPendingRequest?.body;
+    const question = openRequest && presentQuestion(openRequest);
     const presentation = openRequest
-      ? presentOpenRequest(openRequest)
+      ? (question ?? presentOpenRequest(openRequest))
       : peerOpenRequest
         ? {
             ...presentOpenRequest(peerOpenRequest),
             // The paired Station's own presented question, when it sent one.
             ...(peerBody ? { body: peerBody } : {}),
           }
-        : fallbackLifecyclePresentation(via, session.blockedReason);
+        : fallbackLifecyclePresentation(
+            via,
+            session.blockedReason,
+            interrupted,
+            session.interruptedWork,
+          );
 
     const requestReference =
       kind === 'review_pending' && openRequest
@@ -1266,8 +1563,12 @@ export class AttentionProjectionService {
       id: `${kind}:${session.threadId}`,
       kind,
       ...(requestInstanceId ? { requestInstanceId } : {}),
-      title: presentation.title,
+      title:
+        interrupted && !openRequest && session.displayTitle?.trim()
+          ? truncate(session.displayTitle.trim(), MAX_SESSION_TITLE_LENGTH)
+          : presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
+      ...(question ? { asksQuestion: true as const } : {}),
       ...(openRequest ? { requestType: openRequest.requestType } : {}),
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -1277,6 +1578,9 @@ export class AttentionProjectionService {
       ...(projectSlug ? { projectSlug } : {}),
       ...sessionDestination(session),
       source: { threadId: session.threadId },
+      ...(kind === 'needs_input' && interrupted && !openRequest
+        ? { interrupted: { conversationId: sessionConversationId(session) } }
+        : {}),
       ...(peerRequestReference ? { peerRequestReference } : {}),
       ...(viewerCanRespond !== undefined ? { viewerCanRespond } : {}),
       ...(kind === 'needs_input' &&
@@ -1350,8 +1654,9 @@ export class AttentionProjectionService {
       notification,
       authority,
     );
+    const question = openRequest && presentQuestion(openRequest);
     const presentation = openRequest
-      ? presentOpenRequest(openRequest)
+      ? (question ?? presentOpenRequest(openRequest))
       : storedApprovalPresentation(notification);
 
     const guardianReason =
@@ -1388,6 +1693,7 @@ export class AttentionProjectionService {
       ...(guardianReason ? { guardianReason } : {}),
       title: presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
+      ...(question ? { asksQuestion: true as const } : {}),
       createdAt: notification.createdAt,
       updatedAt: notification.updatedAt,
       ...(sessionId ? { sessionId } : {}),
@@ -1470,6 +1776,134 @@ export class AttentionProjectionService {
           agentSlug: requirement.agentSlug,
         },
         openHref: '/connections/models',
+      },
+    ];
+  }
+
+  /**
+   * The automations that are on but won't run. One that is paused waits for
+   * nobody. A scheduler that can't be read says so on its own page; the rest of
+   * the inbox stays.
+   */
+  private async projectHeldAutomations(
+    authority: SessionReadAuthority,
+  ): Promise<AutomationsHeldAttentionItem[]> {
+    const { automations } = this.sources;
+    if (!automations || isHostedSessionReadAuthority(authority)) return [];
+    const held = (await automations().catch(() => [])).filter(
+      (job) => job.wontRun && job.enabled,
+    );
+    if (held.length === 0) {
+      this.heldAutomationsFirstObserved = undefined;
+      return [];
+    }
+    const jobIds = held.map(
+      (job) => job.unattendedPrincipal?.jobId ?? job.name,
+    );
+    const identity = [...jobIds].sort().join(' ');
+    if (this.heldAutomationsFirstObserved?.identity !== identity)
+      this.heldAutomationsFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.heldAutomationsFirstObserved;
+    const names = held.slice(0, 3).map((job) => job.displayName ?? job.name);
+    const more = held.length - names.length;
+    return [
+      {
+        id: 'automations-held',
+        kind: 'automations-held',
+        title:
+          held.length === 1
+            ? "An automation won't run"
+            : `${held.length} automations won't run`,
+        body: `${names.join(', ')}${more > 0 ? ` and ${more} more` : ''}. Take over what you want to keep.`,
+        createdAt: at,
+        updatedAt: at,
+        source: { jobIds },
+        openHref:
+          held.length === 1
+            ? `/automations/${encodeURIComponent(held[0]!.name)}`
+            : '/automations',
+      },
+    ];
+  }
+
+  /** One question per Tailscale login that nobody has answered for. */
+  private projectOpenLogins(
+    authority: SessionReadAuthority,
+  ): LoginOwnerAttentionItem[] {
+    const read = this.sources.openLogins;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    const logins = read();
+    for (const login of this.openLoginsFirstObserved.keys())
+      if (!logins.includes(login)) this.openLoginsFirstObserved.delete(login);
+    return logins.map((login) => {
+      const at =
+        this.openLoginsFirstObserved.get(login) ?? new Date().toISOString();
+      this.openLoginsFirstObserved.set(login, at);
+      return {
+        id: `login-owner:${login}`,
+        kind: 'login-owner' as const,
+        title: `Is ${login} you?`,
+        body: 'Devices, chats or automations on this Station came under this Tailscale sign-in. If it is yours, so are they, and they work as before.',
+        createdAt: at,
+        updatedAt: at,
+        source: {
+          login,
+          ...(login === this.sources.ownLogin?.()
+            ? { ownLogin: true as const }
+            : {}),
+        },
+        openHref: PEOPLE_PATH,
+      };
+    });
+  }
+
+  /**
+   * A script whose token stopped working fails without its owner seeing it, so
+   * this says so. Never for somebody alone on their Station: their tokens go
+   * on.
+   */
+  private projectAccessTokensWaiting(
+    authority: SessionReadAuthority,
+  ): AccessTokensWaitingAttentionItem[] {
+    const read = this.sources.accessTokensWaiting;
+    if (!read || isHostedSessionReadAuthority(authority)) return [];
+    let tokens: readonly PersonalAccessToken[];
+    try {
+      tokens = read();
+    } catch {
+      // The People page says so when tokens can't be read.
+      return [];
+    }
+    if (tokens.length === 0) {
+      this.accessTokensFirstObserved = undefined;
+      return [];
+    }
+    const tokenIds = tokens.map((token) => token.id);
+    const identity = [...tokenIds].sort().join(' ');
+    if (this.accessTokensFirstObserved?.identity !== identity)
+      this.accessTokensFirstObserved = {
+        identity,
+        at: new Date().toISOString(),
+      };
+    const { at } = this.accessTokensFirstObserved;
+    const subject = tokens.length === 1 ? 'it' : 'them';
+    return [
+      {
+        id: 'access-tokens-waiting',
+        kind: 'access-tokens-waiting',
+        title:
+          tokens.length === 1
+            ? 'An access token stopped working: Station can’t tell which device made it'
+            : `${tokens.length} access tokens stopped working: Station can’t tell which device made them`,
+        body: `Keep or revoke ${subject} under People in the Station app on its computer, or replace your own in Settings on your phone.`,
+        tokenNames: tokens.map((token) => token.name),
+        createdAt: at,
+        updatedAt: at,
+        source: { tokenIds },
+        openHref: PEOPLE_PATH,
       },
     ];
   }
@@ -1741,16 +2175,7 @@ export class AttentionProjectionService {
     authority: SessionReadAuthority,
     activeNotifications: Notification[],
     viewerCanDecide: boolean,
-    decisionFor?: (request: {
-      kind: 'device' | 'delegation';
-      scope: string;
-      requireAccountBinding?: boolean;
-    }) => {
-      approve: boolean;
-      deny: boolean;
-      numberEntry?: 'here' | 'passkey-page';
-      mayShareLoad?: true;
-    },
+    decisionFor?: PairingDecisionFor,
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1782,6 +2207,7 @@ export class AttentionProjectionService {
           // direction of a delegation.
           const decision = viewerCanDecide
             ? (decisionFor?.({
+                pairingRequest: request,
                 kind: request.kind ?? 'device',
                 scope: request.scope,
                 ...(request.requireAccountBinding
@@ -1792,24 +2218,24 @@ export class AttentionProjectionService {
           // Decidable when either action is open: a viewer who can do neither
           // is told one is waiting, not whose or what.
           const decidable = decision.approve || decision.deny;
+          // Only the connect dialog offers the choice of whose device it is.
+          const reviewAccount =
+            request.requireAccountBinding ||
+            request.accountCandidate !== undefined;
           return {
             id: `device-pairing:${request.requestId}`,
             kind: 'device-pairing' as const,
             requestInstanceId: pairingRequestInstance(request.requestId),
-            title: request.requireAccountBinding
-              ? 'A browser is asking for access'
-              : 'A device is asking to connect',
-            body: request.requireAccountBinding
-              ? 'A browser is waiting for approval on this Station.'
+            title: 'A device is asking to connect',
+            body: reviewAccount
+              ? 'A device is waiting for approval on this Station.'
               : decidable
                 ? `${request.deviceName} is waiting for approval on this Station.`
                 : 'A device is waiting for approval on this Station.',
             createdAt: timestamp,
             updatedAt: timestamp,
             deviceName: decidable ? request.deviceName : 'A device',
-            ...(request.requireAccountBinding
-              ? { requiresAccountBinding: true as const }
-              : {}),
+            ...(reviewAccount ? { requiresAccountBinding: true as const } : {}),
             // What it asks for, to a viewer who can decide it. Only an
             // ordinary device request may be trimmed, so only it carries
             // `requestedScope` (a client that reads that field offers the
@@ -1817,7 +2243,7 @@ export class AttentionProjectionService {
             // for a delegation). A delegation is approved as asked: it is
             // marked as one and its scope goes in a field no older client
             // edits. An account-bound grant is reviewed in the connect dialog.
-            ...(decidable && !request.requireAccountBinding
+            ...(decidable && !reviewAccount
               ? {
                   ...(request.kind === 'delegation'
                     ? {
@@ -1835,6 +2261,17 @@ export class AttentionProjectionService {
             // `viewer` option. The card renders each action only when its own
             // flag is true; a viewer who can do neither gets the remedy
             // instead of dead buttons.
+            ...(decidable && decision.deviceOwner
+              ? { deviceOwner: decision.deviceOwner }
+              : {}),
+            ...(decidable && decision.deviceOwner && request.requester
+              ? {
+                  requesterLogin: request.requester.login,
+                  ...(decision.ownerHostLogin
+                    ? { ownerHostLogin: true as const }
+                    : {}),
+                }
+              : {}),
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
             ...(decision.approve &&
@@ -2049,12 +2486,101 @@ function peerOpenRequestForPresentation(
   };
 }
 
+/**
+ * How far apart the chats of one restart can lie: Station settles those it cut
+ * off one after another as it starts.
+ */
+const ONE_RESTART_MS = 2 * 60_000;
+
+/** Gives the chats that one restart cut off the same mark, so a list can show them as one row. */
+function markRestarts<Item extends AttentionItem>(
+  items: readonly Item[],
+): Item[] {
+  const marks = new Map<string, string>();
+  let together: Item[] = [];
+  let last = Number.NEGATIVE_INFINITY;
+  const close = () => {
+    const [first] = together;
+    if (first && together.length > 1)
+      for (const { id } of together) marks.set(id, first.updatedAt);
+    together = [];
+  };
+  const cutOff = items
+    .filter((item) => item.kind === 'needs_input' && item.interrupted)
+    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  for (const item of cutOff) {
+    const at = Date.parse(item.updatedAt);
+    if (at - last > ONE_RESTART_MS) close();
+    together.push(item);
+    last = at;
+  }
+  close();
+  return items.map((item) => {
+    const restart = marks.get(item.id);
+    return restart ? { ...item, restart } : item;
+  });
+}
+
+/** Entries that say what state a chat is in, not what else it holds. */
+const CHAT_STATE_KINDS: ReadonlySet<AttentionItem['kind']> = new Set([
+  'needs_input',
+  'review_pending',
+  'session-failed',
+]);
+
+/**
+ * An entry about a chat, or a Task without one, is put off with it, as Home
+ * and the chat list do it. A chat that asks or failed has waited since it came to do so, not since
+ * it last changed. Every other entry has a time of its own: a chat that only
+ * finished an answer must not end the snooze. An engine that needs a sign-in
+ * only names the chat it was found in: the two are put off apart.
+ */
+function snoozeSubject(
+  item: AttentionItem,
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): SnoozeSubject {
+  const threadId =
+    item.sessionId ??
+    ('threadId' in item.source ? item.source.threadId : undefined);
+  if (!threadId)
+    return {
+      id: item.id,
+      key:
+        item.kind === 'task-question'
+          ? taskWorkKey(item.source.taskId)
+          : entrySnoozeKey(item.id),
+      since: item.updatedAt,
+    };
+  const session = sessionsById.get(threadId);
+  return {
+    id: item.id,
+    key: isEngineRequest(item)
+      ? entrySnoozeKey(item.id)
+      : (item.conversationId ?? session?.conversationId ?? threadId),
+    since:
+      (CHAT_STATE_KINDS.has(item.kind) && session?.lifecycleChangedAt) ||
+      item.updatedAt,
+  };
+}
+
+function sessionConversationId(session: OrchestrationSessionSummary): string {
+  return session.conversationId ?? session.threadId;
+}
+
 function fallbackLifecyclePresentation(
   via: SessionAwaitingVia,
   blockedReason?: string,
+  interrupted = false,
+  work?: InterruptedWork,
 ): { title: string; body?: string } {
   switch (via) {
     case 'needs_input':
+      // Recovery stamps a cut-off turn `needs_input`: nobody asked anything.
+      if (interrupted)
+        return {
+          title: SESSION_STATUS_WORDS.interrupted,
+          ...(work ? { body: INTERRUPTION_SENTENCES[work] } : {}),
+        };
       return {
         title: 'Input needed',
         body: 'Waiting on this session — no request details are available.',
@@ -2167,7 +2693,7 @@ function projectGateOutcome(
  * `'Session failed'`, which `attentionKindLabel` already renders as the row's
  * eyebrow — so the reported tray showed those three words twice per row and
  * three failures from three sessions were indistinguishable. It falls back to
- * `'Untitled session'`, never a thread id (archive#3139).
+ * `UNTITLED_CHAT_TITLE`, never a thread id (archive#3139).
  *
  * The fallback deliberately does NOT re-derive `sessionTitle`'s engine-named
  * branch ("Claude Code session") from src-ui/src/utils/sessionDisplay.ts: that
@@ -2198,7 +2724,7 @@ export function buildSessionFailedItem(
       : {}),
     title: displayTitle
       ? truncate(displayTitle, MAX_SESSION_TITLE_LENGTH)
-      : 'Untitled session',
+      : UNTITLED_CHAT_TITLE,
     ...(session.blockedReason
       ? { body: truncate(session.blockedReason, MAX_DESCRIPTION_LENGTH) }
       : {}),
@@ -2221,6 +2747,56 @@ export function buildSessionFailedItem(
       ? { failure: session.terminalFailure }
       : {}),
   };
+}
+
+/**
+ * Whether this reader can do what the item asks for. A kind whose routes have
+ * their own rule was judged by it when the item was built; what belongs to a
+ * chat goes by the chat's one rule. Undefined claims nothing: the item is sent
+ * only to those who can act on it, or nobody asked.
+ */
+function viewerMayAct(
+  item: AttentionItem,
+  viewer: {
+    mayDecidePairingRequests?: boolean;
+    mayChangePullRequestFeedback?: unknown;
+    mayCommandChat?: (threadId: string) => boolean;
+    mayPost?: (path: string) => boolean;
+  },
+): boolean | undefined {
+  switch (item.kind) {
+    case 'device-pairing':
+      return viewer.mayDecidePairingRequests === undefined
+        ? undefined
+        : item.viewerCanDecide;
+    case 'pull-request-feedback':
+      return viewer.mayChangePullRequestFeedback
+        ? item.viewerMayChange
+        : undefined;
+    case 'proposed-change':
+      return viewer.mayPost?.(
+        `/api/proposed-changes/${encodeURIComponent(item.source.proposedChangeId)}/approve`,
+      );
+    case 'gate-review':
+      return viewer.mayPost?.(
+        `/api/projects/${encodeURIComponent(item.source.projectSlug)}/flow/runs/run/reviews/continue`,
+      );
+    case 'approval':
+    case 'needs_input':
+    case 'review_pending':
+    case 'session-failed':
+    case 'gate-blocked':
+      // The engine's sign-in, and sent only to whoever can do that.
+      if (item.kind === 'session-failed' && item.signInNeeded) return undefined;
+      // Another Station's request has the rule of the route that answers it.
+      if ('viewerCanRespond' in item && item.viewerCanRespond !== undefined)
+        return item.viewerCanRespond;
+      return item.sessionId
+        ? viewer.mayCommandChat?.(item.sessionId)
+        : viewer.mayPost?.(CHAT_COMMANDS_PATH);
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -2257,6 +2833,27 @@ function foldSignInRefusals(
 }
 
 /**
+ * The entry each cut-off chat keeps. A restart in the middle of Continue cuts
+ * off the chat's next Session too; that is one chat to continue, not two.
+ */
+function newestCutOff(
+  items: readonly (AttentionItem | null)[],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): ReadonlyMap<string, string> {
+  const newest = new Map<string, { id: string; at: string }>();
+  for (const item of items) {
+    if (item?.kind !== 'needs_input' || !item.interrupted) continue;
+    const at =
+      sessionsById.get(item.source.threadId)?.lifecycleChangedAt ??
+      item.updatedAt;
+    const known = newest.get(item.interrupted.conversationId);
+    if (!known || at > known.at)
+      newest.set(item.interrupted.conversationId, { id: item.id, at });
+  }
+  return new Map([...newest].map(([chat, { id }]) => [chat, id]));
+}
+
+/**
  * Only a readable current Session can supersede a failure. If it recovered,
  * the old failure leaves attention. If it failed too, its row also represents
  * the earlier threads' stored notifications. Keep the current id and version
@@ -2268,8 +2865,11 @@ function foldSupersededFailures(
 ): AttentionItem[] {
   const earlier = new Map<string, string[]>();
   const visible: AttentionItem[] = [];
+  const cutOff = newestCutOff(items, sessionsById);
   for (const item of items) {
     if (!item) continue;
+    const chat = item.kind === 'needs_input' && item.interrupted;
+    if (chat && cutOff.get(chat.conversationId) !== item.id) continue;
     if (item.kind === 'session-failed') {
       const { threadId } = item.source;
       const current = sessionsById.get(threadId)?.currentSessionId;

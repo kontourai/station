@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { createServer, get } from 'node:http';
-import { type AddressInfo, connect, type Socket } from 'node:net';
+import { type AddressInfo, connect, Server, type Socket } from 'node:net';
 import {
   afterEach,
   beforeEach,
@@ -8,8 +8,13 @@ import {
   expect,
   it,
   type TestContext,
+  vi,
 } from 'vitest';
-import { refuseRunningStation } from '../no-running-station.js';
+import {
+  freeTestPort,
+  isStationPort,
+  refuseRunningStation,
+} from '../no-running-station.js';
 
 /**
  * The shared setup has already called `refuseRunningStation`. Each refusal is
@@ -144,6 +149,27 @@ describe('a server of the test’s own', () => {
       expect(await read(port, '[::1]')).toBe('mine');
       for (const host of ['localhost', '127.0.0.1', '0.0.0.0'])
         await refused(port, host);
+    });
+  });
+
+  it('gets a port for later use that no Station usually has', async (context) => {
+    await onUsualPort(context, async (port) => {
+      const listen = vi.spyOn(Server.prototype, 'listen');
+      const asked: unknown[] = [];
+      listen.mockImplementation(function (this: Server, ...args: unknown[]) {
+        // The system chooses the usual port first, another one after that.
+        asked.push(args[0]);
+        listen.mockRestore();
+        return (this.listen as (...args: unknown[]) => Server)(
+          port,
+          ...args.slice(1),
+        );
+      });
+      const chosen = await freeTestPort();
+      expect(asked).toEqual([0]);
+      expect(chosen).not.toBe(port);
+      expect(isStationPort(port)).toBe(true);
+      expect(isStationPort(chosen)).toBe(false);
     });
   });
 

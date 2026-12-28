@@ -98,6 +98,11 @@ const loadShortcutsCheatsheet = () =>
     default: module.ShortcutsCheatsheet,
   }));
 
+const loadHomeWaitingDeviceNotice = () =>
+  import('./views/home/HomeWaitingDeviceNotice').then((module) => ({
+    default: module.HomeWaitingDeviceNotice,
+  }));
+
 const loadHomeRouteHostFailure = () =>
   import('./app-shell/HomeRouteHostFailure');
 
@@ -109,6 +114,11 @@ const loadChatWorkspaceGeometry = () =>
 
 const loadStationLaunchChecks = () =>
   import('./components/StationLaunchChecks');
+// After first view and not on demand: once Station is away it cannot serve this.
+const loadStationEvidence = () =>
+  import('./components/StationEvidenceSource').then((module) => ({
+    default: module.StationEvidenceSource,
+  }));
 
 const loadOutboundQueueFlushMount = () =>
   import('./hooks/OutboundQueueFlushMount').then((module) => ({
@@ -132,6 +142,7 @@ import { useNotificationOsAlerts } from './hooks/useNotificationOsAlerts';
 import { usePushNotifications } from './hooks/usePushNotifications';
 import { useQueryCacheReconnectSync } from './hooks/useQueryCacheReconnectSync';
 import { useServerEventsListener } from './hooks/useServerEventsListener';
+import { useDeviceWaitsForOwner } from './hooks/useStationPolicyReadOnly';
 import { useTurnNotificationReads } from './hooks/useTurnNotificationReads';
 import { checkServerHealth, probeServerConnection } from './lib/serverHealth';
 import type { NavigationView } from './types';
@@ -269,6 +280,7 @@ function App({
     isPending: projectsLoading,
     isError: projectsError,
   } = useScopedProjectsQuery();
+  const awaitingOwner = useDeviceWaitsForOwner();
   const appConfig = useConfig();
   const { settings: featureSettings } = useFeatureSettings();
   const pushNotifications = usePushNotifications({
@@ -404,7 +416,7 @@ function App({
   const projectSelectApplied = useRef(false);
   useEffect(() => {
     if (projectSelectApplied.current) return;
-    if (!requestedProject) return;
+    if (awaitingOwner || !requestedProject) return;
     if (projectsLoading) return;
 
     if (!matchedRequestedProject) {
@@ -427,6 +439,7 @@ function App({
       navigate(`/projects/${matchedRequestedProject.slug}`);
     }
   }, [
+    awaitingOwner,
     requestedProject,
     matchedRequestedProject,
     projectsLoading,
@@ -596,6 +609,8 @@ function App({
       (dockHeldChat.current && !isMobileViewport)) &&
     (!pageOwnsChat ||
       (chatWorkspace.enabled && availableDockSlotPlacements.length > 1));
+  const showChatLayer =
+    !isPanePopOut && pageOwnsChat && availableDockSlotPlacements.length === 1;
   useEffect(() => {
     dockHeldChat.current =
       showAmbientChatDock && layoutChatPlacement === 'none';
@@ -612,7 +627,9 @@ function App({
       isDockMaximized: renderedDockState
         ? renderedDockState.maximized
         : isDockMaximized,
-      isDockOwnedView: isDockOwnedViewType(displayCurrentView.type),
+      isDockOwnedView:
+        isDockOwnedViewType(displayCurrentView.type) ||
+        Boolean(regionModel?.phoneLayer),
     });
   const isMobileDockFullscreen =
     isAmbientMobileDockFullscreen ||
@@ -627,7 +644,7 @@ function App({
   }, [firstProjectSlug, queryClient]);
 
   const handleSettingsSaved = () => {
-    showToast('Settings saved successfully');
+    showToast('Settings saved successfully', { tone: 'success' });
   };
 
   // Keyboard shortcuts
@@ -777,7 +794,13 @@ function App({
   // shell through `MainRegionSurface`, which is where a null or `home`
   // occupant lands.
   const renderHomeRoute = () =>
-    homeSurface.status === 'pending' && !homeSurfaceSettled ? (
+    awaitingOwner ? (
+      <LazyBoundary
+        load={loadHomeWaitingDeviceNotice}
+        pending={null}
+        componentProps={{}}
+      />
+    ) : homeSurface.status === 'pending' && !homeSurfaceSettled ? (
       <HomeRoutePendingSkeleton />
     ) : homeSurface.status === 'host-unavailable' ? (
       <HomeRouteHostUnavailable
@@ -876,6 +899,14 @@ function App({
                       showNavigationHistory={showNavigationHistory}
                     />
                   )}
+                  <AfterFirstView>
+                    <LazyBoundary
+                      load={loadStationEvidence}
+                      componentProps={{}}
+                      pending={null}
+                      unavailable={() => null}
+                    />
+                  </AfterFirstView>
                   <ConnectionBannerSource />
                   <HomeRecoveryBannerSource />
                   <StationDetailsHost />
@@ -950,7 +981,9 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {showAmbientChatDock && <RegionShells />}
+                  {(showAmbientChatDock || showChatLayer) && (
+                    <RegionShells layerOnly={showChatLayer} />
+                  )}
                   {!isPanePopOut && (
                     <>
                       <CommandPaletteHost />

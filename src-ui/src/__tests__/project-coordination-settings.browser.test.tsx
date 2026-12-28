@@ -17,6 +17,8 @@ const fixture = `
   import React, {useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {setShowEstimatedCosts} from './src-ui/src/lib/cost-formatting';
   import {InstructionsCard} from './src-ui/src/views/project-settings/InstructionsCard';
   import {MemorySection} from './src-ui/src/views/project-settings/MemorySection';
   import {ProjectUsageSection} from './src-ui/src/views/project-settings/ProjectUsageSection';
@@ -44,6 +46,7 @@ const fixture = `
     return <InstructionsCard slug="export" form={form} setField={setField} canAdoptRules={false}/>;
   }
   let root;
+  window.setShowEstimatedCosts = setShowEstimatedCosts;
   window.mount = (section) => {
     root?.unmount();
     document.body.dataset.theme = document.documentElement.dataset.theme;
@@ -52,7 +55,7 @@ const fixture = `
       ? <div className="project-page project-page--space"><div className="project-page__inner"><ProjectPageHeader project={project} goal={project.goal} gitStatus={null} navigateToSettings={()=>{}}/></div></div>
       : <div className="page page--full"><div className="section-nav-rail__body project-settings__body">
           {section === 'memory' ? <MemorySection slug="export"/>
-            : section === 'usage' ? <ProjectUsageSection slug="export"/>
+            : section === 'usage' ? <NavigationProvider><ProjectUsageSection slug="export"/></NavigationProvider>
             : <Form/>}
         </div></div>;
     root.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{body}</QueryClientProvider>);
@@ -306,6 +309,38 @@ test('the Project instructions, memory and usage render at 390 and 1440 in both 
                 }),
               ),
             ).toEqual([]);
+            const estimates = (show: boolean) =>
+              page.evaluate((value) => {
+                (
+                  window as unknown as {
+                    setShowEstimatedCosts: (enabled: boolean) => void;
+                  }
+                ).setShowEstimatedCosts(value);
+              }, show);
+            await estimates(false);
+            const link = page.getByRole('link', {
+              name: 'Settings › Chat › Under each answer',
+            });
+            await link.waitFor();
+            const box = (await link.boundingBox())!;
+            if (width === 390) expect(box.height).toBeGreaterThanOrEqual(44);
+            expect(box.x + box.width).toBeLessThanOrEqual(width);
+            await page.screenshot({
+              path: `${out}/usage-hidden-${theme}-${width}.png`,
+              fullPage: true,
+            });
+            const start = page.url();
+            await link.click();
+            await page.waitForURL((url) => url.pathname === '/settings');
+            const target = new URL(page.url());
+            expect(target.searchParams.get('view')).toBe('chat');
+            expect(target.searchParams.get('highlight')).toBe(
+              'under-each-answer',
+            );
+            await page.goBack();
+            await page.waitForURL(start);
+            await estimates(true);
+            await link.waitFor({ state: 'detached' });
           }
           if (section === 'memory') {
             const title = (await page

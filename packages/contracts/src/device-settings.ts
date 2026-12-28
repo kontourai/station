@@ -39,43 +39,15 @@ export interface FeatureSettings {
    * no pane shows it. Absent means ON: the default the owner chose.
    */
   autoFloatAgentBrowserSessions?: boolean;
-  /** Per-category foreground notification sounds for this device. */
+  /** Foreground sound for requests and failures on this device. */
   notificationSounds: NotificationSoundPreferences;
 }
 
-/** A short synthesized sound; `none` keeps a category visually notified but quiet. */
-export type NotificationSound = 'chime' | 'bell' | 'pulse' | 'none';
-
-/**
- * Categories that Station currently delivers to the foreground notification
- * seam. New or third-party categories deliberately fall back to `chime`
- * rather than making an unconfigured notification silent.
- */
-export const NOTIFICATION_SOUND_CATEGORIES = [
-  'approval-request',
-  'pairing-request',
-  'job-failure',
-  'job-missed',
-  'scheduler-unhealthy',
-  'turn-failed',
-  'turn-completed',
-  'turn-stopped',
-] as const;
-
-export type NotificationSoundCategory =
-  (typeof NOTIFICATION_SOUND_CATEGORIES)[number];
-
-export type NotificationSoundPreferences = Record<
-  NotificationSoundCategory,
-  NotificationSound
->;
-
-export const NOTIFICATION_SOUND_VALUES = [
-  'chime',
-  'bell',
-  'pulse',
-  'none',
-] as const satisfies readonly NotificationSound[];
+export type NotificationSound = 'chime' | 'bell' | 'pulse';
+export interface NotificationSoundPreferences {
+  enabled: boolean;
+  tone: NotificationSound;
+}
 
 /**
  * #4405 (A36): the inbox scope that follows the project page on screen, and
@@ -439,6 +411,7 @@ export interface DeviceSettings {
     engine: boolean;
   };
   chatDetailsCollapsed: Partial<Record<'setup' | 'usage' | 'work', boolean>>;
+  chatUsageView: 'chart' | 'table';
   /** archive#3314: sidebar "Open chats"/"Drafts" collapse + removal state. */
   sidebarSections: SidebarSectionsState;
   projectSidebarCollapsed: boolean;
@@ -452,9 +425,11 @@ export interface DeviceSettings {
   shortcutOverrides: ShortcutOverrides;
   skillShortcuts: SkillShortcuts;
   modelPickerPreferences: ModelPickerPreferences;
-  showEstimatedCosts: boolean;
   replySignature: Partial<
-    Record<'model' | 'cost' | 'duration' | 'tokens' | 'time', boolean>
+    Record<
+      'model' | 'cost' | 'duration' | 'tokens' | 'time' | 'estimates',
+      boolean
+    >
   >;
   /**
    * Chat message font size in px. `null` means "follow the Station-configured
@@ -494,19 +469,6 @@ export interface DeviceSettings {
    * Never had a prior key — the guided first run is new.
    */
   firstRunProgress: FirstRunProgress;
-  /**
-   * Whether deleting a conversation asks first on this device (epic #2144
-   * slice 6 item E). Default true — the delete is not undoable, so the
-   * confirm is the honest default and turning it off is an explicit choice.
-   *
-   * Consumer: `src-ui/src/components/chat/ConversationHistory.tsx` resolves
-   * the pending delete immediately instead of parking it in the confirm
-   * modal. It deliberately covers ONE action: "Clear all conversations" and
-   * every other destructive confirm keep asking, because nothing here says
-   * otherwise and a setting named for one action must not widen to others.
-   * Never had a prior key: the confirm was unconditional.
-   */
-  confirmConversationDelete: boolean;
   /**
    * archive#3313: show the Developer surface (logs, system, telemetry,
    * memory, archive) in this device's sidebar and command palette. Gates
@@ -657,16 +619,7 @@ function defineDeviceSetting<K extends keyof DeviceSettings>(
 }
 
 export const DEFAULT_NOTIFICATION_SOUND_PREFERENCES: NotificationSoundPreferences =
-  {
-    'approval-request': 'bell',
-    'pairing-request': 'bell',
-    'job-failure': 'pulse',
-    'job-missed': 'pulse',
-    'scheduler-unhealthy': 'pulse',
-    'turn-failed': 'pulse',
-    'turn-completed': 'chime',
-    'turn-stopped': 'chime',
-  };
+  { enabled: true, tone: 'bell' };
 
 const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
   ttsReadbackEnabled: false,
@@ -676,9 +629,10 @@ const DEFAULT_FEATURE_SETTINGS: FeatureSettings = {
   notificationSounds: DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
 };
 
+/** A chat at rest is in Earlier after minutes: folded, the list would be empty. */
 const DEFAULT_INBOX_SECTIONS: InboxSectionsState = {
   snoozed: false,
-  earlier: false,
+  earlier: true,
 };
 
 const DEFAULT_SIDEBAR_SECTIONS: SidebarSectionsState = {
@@ -938,7 +892,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     // smaller honest change than splitting a composite every consumer,
     // migration and `priorStorageKey` reads as one value.
     label: 'Features, including notification sounds',
-    help: 'Only the optional features turned on here are active on this device, and this is where each notification category’s sound is kept.',
+    help: 'Optional features and the Needs you sound on this device.',
     description: 'Per-device feature toggles.',
     priorStorageKey: 'station-feature-settings',
     // Confirmed against useFeatureSettings.ts's own DEFAULTS: all off
@@ -1068,7 +1022,6 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'Chats sections keep their order and expanded state on this device.',
     description: 'Order and expanded state of the sections in Chats.',
     priorStorageKey: 'station.inbox.sections',
-    // Confirmed against ChatDockInboxPanel.tsx's DEFAULT_SECTION_STATE.
     defaultValue: DEFAULT_INBOX_SECTIONS,
   }),
   defineDeviceSetting({
@@ -1094,6 +1047,15 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'Setup, Usage and Work reopen as you left them on this device.',
     description: 'Collapsed sections in chat Details.',
     defaultValue: {},
+  }),
+  defineDeviceSetting({
+    key: 'chatUsageView',
+    scope: 'device',
+    descriptor: { kind: 'enum', values: ['chart', 'table'] },
+    label: 'Chat usage view',
+    help: 'Remember whether chat usage opens as a chart or a table.',
+    description: 'Chart or table display in chat Details.',
+    defaultValue: 'chart',
   }),
   defineDeviceSetting({
     key: 'sidebarSections',
@@ -1215,21 +1177,12 @@ export const DEVICE_SETTINGS_REGISTRY = [
   // tool-detail toggles are retired: reasoning rows are headlined and expand
   // inline, and every tool row expands, so neither choice remains.
   defineDeviceSetting({
-    key: 'showEstimatedCosts',
-    scope: 'device',
-    descriptor: { kind: 'boolean' },
-    label: 'Show estimated costs',
-    help: 'Show estimated costs alongside reported costs on this device.',
-    description: 'Display cost estimates marked est.',
-    defaultValue: true,
-  }),
-  defineDeviceSetting({
     key: 'replySignature',
-    scope: 'device',
+    scope: 'account',
     descriptor: { kind: 'composite' },
-    label: 'Reply signature',
-    help: 'Choose reply fields.',
-    description: 'Choose reply fields.',
+    label: 'Under each answer',
+    help: 'Choose which details appear below answers, including estimates also shown in Usage.',
+    description: 'Model, cost, estimates, duration, tokens and time.',
     defaultValue: {},
   }),
   defineDeviceSetting({
@@ -1328,21 +1281,6 @@ export const DEVICE_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineDeviceSetting({
-    key: 'confirmConversationDelete',
-    scope: 'account',
-    descriptor: { kind: 'boolean' },
-    label: 'Ask before deleting a conversation',
-    // Renders beside the control in BOTH states, so it cannot describe only
-    // the on state (#2144 slice 6 fix round 1).
-    help: 'When on, deleting a conversation in your interface asks for confirmation first; deleting is not undoable either way.',
-    description:
-      'Show a confirmation before deleting a conversation. Turning this off deletes immediately, which cannot be undone. Clearing all conversations always asks.',
-    // #2144 slice 6: default on. The delete is not undoable and the confirm
-    // was previously unconditional, so `false` here is a choice somebody
-    // made rather than a state a fresh device can fall into.
-    defaultValue: true,
-  }),
-  defineDeviceSetting({
     key: 'developerToolsEnabled',
     scope: 'account',
     descriptor: { kind: 'boolean' },
@@ -1358,9 +1296,9 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'accountDisplay',
     scope: 'device',
     descriptor: { kind: 'composite' },
-    label: 'Account appearance and usage views',
-    help: 'Keep display preferences and saved usage views on this device.',
-    description: 'Local account appearance and saved usage views.',
+    label: 'Account appearance',
+    help: 'Change your display name and picture on this device.',
+    description: 'Local account appearance.',
     defaultValue: {},
   }),
   defineDeviceSetting({
@@ -1559,6 +1497,7 @@ export const DIRECT_MANIPULATION_DEVICE_KEYS = [
   'inboxOpen',
   'inboxSections',
   'chatDetailsCollapsed',
+  'chatUsageView',
   'projectSidebarCollapsed',
   'projectSidebarWidth',
   'deviceFoldBentView',
@@ -1603,7 +1542,6 @@ export const PREFERENCE_DEVICE_KEYS = [
   'shortcutOverrides',
   'skillShortcuts',
   'modelPickerPreferences',
-  'showEstimatedCosts',
   'replySignature',
   'chatFontSize',
   'chatAnswerWidth',
@@ -1623,7 +1561,6 @@ export const PREFERENCE_DEVICE_KEYS = [
   'experimentalSheetGesturesEnabled',
   'experimentalInboxRowActionsEnabled',
   'experimentalLinkedPullRequestsEnabled',
-  'confirmConversationDelete',
 ] as const satisfies readonly (keyof DeviceSettings)[];
 
 type RegisteredDeviceKey = (typeof DEVICE_SETTINGS_REGISTRY)[number]['key'];

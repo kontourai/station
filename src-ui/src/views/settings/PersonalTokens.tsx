@@ -7,14 +7,17 @@ import {
   MAX_PERSONAL_TOKENS_PER_PERSON,
   type MintedPersonalAccessToken,
   type PersonalAccessToken,
+  type PersonalTokenWaiting,
+  tokenWaitsForOwner,
 } from '@kontourai/station-contracts/personal-tokens';
 import {
   isOperatorCredentialRequired,
   type PersonalTokenInput,
   StationAccessError,
 } from '@kontourai/station-sdk';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { WarningGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Empty } from '../../components/state';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -72,14 +75,35 @@ export function sameScope(left: string, right: string): boolean {
   return a.size === b.size && [...a].every((token) => b.has(token));
 }
 
-/** The guidance for a refused People change made without the operator credential. */
-export const OPERATOR_CREDENTIAL_REQUIRED_MESSAGE =
-  'Use the Station host CLI to change groups and tokens.';
+/**
+ * What to do when a People change is refused because Station can't tell that
+ * the owner makes it. The Station app settles only tokens that wait; for every
+ * other change it is refused as well, so it is not named there.
+ */
+export function OwnerNeeded({ waitingToken }: { waitingToken?: boolean }) {
+  return (
+    <>
+      {waitingToken
+        ? 'Open the Station app on the computer Station runs on, or sign in with a passkey in the browser.'
+        : 'To change this, sign in with a passkey in the browser.'}{' '}
+      <a
+        href="https://github.com/kontourai/station/blob/main/docs/guides/operator-passkeys.md"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        How to set up a passkey
+      </a>
+    </>
+  );
+}
 
 /** A refused token action, said as what to do next. */
-function tokenActionMessage(error: unknown): string {
+export function tokenActionMessage(
+  error: unknown,
+  waitingToken = false,
+): ReactNode {
   if (isOperatorCredentialRequired(error))
-    return OPERATOR_CREDENTIAL_REQUIRED_MESSAGE;
+    return <OwnerNeeded waitingToken={waitingToken} />;
   if (error instanceof StationAccessError) {
     switch (error.code) {
       case 'token_limit_reached':
@@ -113,19 +137,35 @@ function expiryText(token: PersonalAccessToken, now: number): string {
   return token.expiresAt <= now ? `Expired ${date}` : `Expires ${date}`;
 }
 
+/** Why a token opens nothing for now, to who can settle it and to who can't. */
+const WAITING_WORDS = {
+  'maker-not-recorded':
+    'Doesn’t work: Station doesn’t know which device made it, so it can’t tell whether it’s still wanted.',
+  'maker-not-found':
+    'Doesn’t work: Station can’t tell what became of the device that made it.',
+  'maker-unconfirmed':
+    'Doesn’t work: this token waits for the answer about the device that made it. On Station’s computer, open Devices with access.',
+  'maker-narrowed':
+    'Doesn’t work: the device that made it may not read here any more.',
+} satisfies Record<PersonalTokenWaiting, string>;
+
 function TokenRow({
   token,
   limitedBy,
   busy,
+  onKeep,
   onRevoke,
 }: {
   token: PersonalAccessToken;
   limitedBy?: string;
   busy: boolean;
+  /** Absent for somebody who can't answer for it. */
+  onKeep?: () => void;
   onRevoke: () => void;
 }) {
   const now = Date.now();
-  const limited = !sameScope(token.scope, token.effectiveScope);
+  const { waiting } = token;
+  const limited = !waiting && !sameScope(token.scope, token.effectiveScope);
   return (
     <li className="people__row">
       <div className="people__row-text">
@@ -136,6 +176,14 @@ function TokenRow({
             ? 'Never used'
             : `Last used ${relativeTimeAgo(token.lastUsedAt, now)}`}
         </span>
+        {waiting && (
+          <span className="people__waiting">
+            <WarningGlyph /> {WAITING_WORDS[waiting]}
+            {!onKeep &&
+              tokenWaitsForOwner(token) &&
+              ' This Station’s owner can keep it.'}
+          </span>
+        )}
       </div>
       {limited && limitedBy && (
         <span
@@ -144,6 +192,17 @@ function TokenRow({
         >
           Limited by {limitedBy} group
         </span>
+      )}
+      {tokenWaitsForOwner(token) && onKeep && (
+        <Button
+          size="sm"
+          className="people__compact"
+          disabled={busy}
+          onClick={onKeep}
+          aria-label={`Keep token ${token.name}`}
+        >
+          Keep
+        </Button>
       )}
       <Button
         size="sm"
@@ -358,6 +417,7 @@ export function PersonalTokens({
   minted,
   mint,
   onDone,
+  keep,
   revoke,
   onEditingChange,
   newDisabledReason,
@@ -377,6 +437,8 @@ export function PersonalTokens({
   /** Mints and hands the answer to the caller, which then passes `minted`. */
   mint: (input: PersonalTokenInput) => Promise<void>;
   onDone: () => void;
+  /** The operator answers for a waiting token. Absent for anybody else. */
+  keep?: (token: PersonalAccessToken) => Promise<void>;
   revoke: (token: PersonalAccessToken) => Promise<void>;
   /** Told when the New token form opens or closes, so a caller can keep it shown. */
   onEditingChange?: (editing: boolean) => void;
@@ -388,14 +450,18 @@ export function PersonalTokens({
   const [pendingRevoke, setPendingRevoke] =
     useState<PersonalAccessToken | null>(null);
   const [revoking, setRevoking] = useState(false);
+  const [keeping, setKeeping] = useState<PersonalAccessToken | null>(null);
+  const [keepPending, setKeepPending] = useState(false);
+  const [keepError, setKeepError] = useState<ReactNode>(null);
   // Busy: a form, a revoke confirmation, or a revoke in flight. A caller
   // keeps this list shown while it is, so none of them unmounts mid-way.
-  const busy = creating || pendingRevoke !== null || revoking;
+  const busy =
+    creating || pendingRevoke !== null || revoking || keeping !== null;
   useEffect(() => {
     onEditingChange?.(busy);
   }, [busy, onEditingChange]);
-  const [error, setError] = useState<string | null>(null);
-  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
+  const [revokeError, setRevokeError] = useState<ReactNode>(null);
   // Leaving the form or the secret returns focus to "+ New".
   const newRef = useRef<HTMLButtonElement>(null);
   const [focusNew, setFocusNew] = useState(false);
@@ -428,9 +494,25 @@ export function PersonalTokens({
       await revoke(pendingRevoke);
       setPendingRevoke(null);
     } catch (cause) {
-      setRevokeError(tokenActionMessage(cause));
+      setRevokeError(
+        tokenActionMessage(cause, tokenWaitsForOwner(pendingRevoke)),
+      );
     } finally {
       setRevoking(false);
+    }
+  }
+
+  async function confirmKeep() {
+    if (!keeping || !keep) return;
+    setKeepError(null);
+    setKeepPending(true);
+    try {
+      await keep(keeping);
+      setKeeping(null);
+    } catch (cause) {
+      setKeepError(tokenActionMessage(cause, true));
+    } finally {
+      setKeepPending(false);
     }
   }
 
@@ -477,7 +559,15 @@ export function PersonalTokens({
               key={token.id}
               token={token}
               {...(limitedBy ? { limitedBy } : {})}
-              busy={revoking}
+              busy={revoking || keepPending}
+              {...(keep
+                ? {
+                    onKeep: () => {
+                      setKeepError(null);
+                      setKeeping(token);
+                    },
+                  }
+                : {})}
               onRevoke={() => {
                 setRevokeError(null);
                 setPendingRevoke(token);
@@ -514,6 +604,19 @@ export function PersonalTokens({
           {error}
         </p>
       )}
+      <ConfirmModal
+        isOpen={keeping !== null}
+        title={`Keep token “${keeping?.name ?? ''}”?`}
+        message={`It works again: anything that has it acts as ${ownerLabel}, with ${tokenAccessLabel(keeping?.scope ?? READ_SCOPE)} access. Keep it only if you know what uses it.`}
+        confirmLabel="Keep"
+        pending={keepPending}
+        error={keepError}
+        onConfirm={() => void confirmKeep()}
+        onCancel={() => {
+          setKeeping(null);
+          setKeepError(null);
+        }}
+      />
       <ConfirmModal
         isOpen={pendingRevoke !== null}
         title={`Revoke token “${pendingRevoke?.name ?? ''}”?`}

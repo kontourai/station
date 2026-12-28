@@ -3,7 +3,7 @@ import { Button } from '../Button';
 import { Empty } from './Empty';
 
 export function FilteredEmpty({
-  query,
+  query = '',
   noun = 'items',
   title,
   // The action says it ("Clear filter"); a line repeating it is a second
@@ -14,7 +14,8 @@ export function FilteredEmpty({
   onClear,
   clearLabel = 'Clear filter',
 }: {
-  query: string;
+  /** The words searched for; none where only a filter hides the rows. */
+  query?: string;
   noun?: string;
   title?: string;
   description?: string;

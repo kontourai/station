@@ -16,7 +16,12 @@ import {
 import { MS_PER_MINUTE } from '@kontourai/station-contracts/time';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { approvalDuration, approvalOps } from '../../telemetry/metrics.js';
+import { isOperatorOwner } from '../identity/operator-owner.js';
 import type { EventBus } from '../orchestration/event-bus.js';
+import {
+  SOMEBODY_ELSES_PART_APPROVAL_COPY,
+  SomebodyElsesPartError,
+} from '../orchestration/somebody-elses-part.js';
 
 interface ApprovalRequestMetadata {
   agentName?: string;
@@ -80,6 +85,24 @@ interface HostedApprovalAuthorization {
     sessionId: string,
     authority: SessionReadAuthority,
   ) => boolean;
+  /**
+   * Personal mode: whether Station knows whose chat this id is. A frame whose
+   * chat it does not know (an agent's own conversation id, or an earlier
+   * version's chat stored without its owner) is treated as naming no chat.
+   * Absent: every id is taken as a Session's.
+   */
+  isKnownSession?: (sessionId: string) => boolean;
+  /**
+   * Personal: whether a reader of `sessionId` may also answer its approvals
+   * (the chat's owner, or a Project role with `approve`). Absent: only the
+   * Station owner answers.
+   */
+  mayAnswerFor?: (
+    sessionId: string,
+    authority: SessionReadAuthority,
+  ) => boolean;
+  /** Personal: whether nothing is approved in this chat (declining is). */
+  approvesNothing?: (sessionId: string) => boolean;
 }
 
 /**
@@ -299,8 +322,52 @@ export class ApprovalRegistry {
     clientOrigin?: ClientOrigin,
   ): boolean {
     const entry = this.pending.get(approvalId);
-    if (!entry || !this.canRead(approvalId, authority)) return false;
+    if (
+      !entry ||
+      !this.canRead(approvalId, authority) ||
+      !this.mayAnswer(entry, authority)
+    )
+      return false;
+    if (approved) this.assertApproves(approvalId);
     return this.settle(approvalId, entry, approved, clientOrigin);
+  }
+
+  /** Throws the reason when a part of the approval's chat is somebody else's. */
+  assertApproves(approvalId: string): void {
+    const entry = this.pending.get(approvalId);
+    const chat = entry?.binding?.sessionId ?? entry?.metadata?.conversationId;
+    if (
+      typeof chat === 'string' &&
+      this.hostedAuthorization?.approvesNothing?.(chat)
+    )
+      throw new SomebodyElsesPartError(SOMEBODY_ELSES_PART_APPROVAL_COPY);
+  }
+
+  /**
+   * Personal: who may answer an approval of a chat. A caller who may read
+   * the chat, and is its owner or holds the Project's `approve`; an approval
+   * that names no chat Station knows is the Station owner's alone. Anyone
+   * else is answered exactly as for an approval that does not exist. With no
+   * rule installed (an in-process caller with no request), unchanged.
+   */
+  private mayAnswer(
+    entry: PendingApproval,
+    authority: SessionReadAuthority | undefined,
+  ): boolean {
+    const rules = this.hostedAuthorization;
+    if (!rules || rules.isHosted()) return true;
+    if (!authority) return false;
+    const chat = entry.binding?.sessionId ?? entry.metadata?.conversationId;
+    if (
+      typeof chat !== 'string' ||
+      !chat ||
+      rules.isKnownSession?.(chat) === false
+    )
+      return isOperatorOwner(authority.userId);
+    if (rules.canReadSession(chat, authority) !== true) return false;
+    return rules.mayAnswerFor
+      ? rules.mayAnswerFor(chat, authority)
+      : isOperatorOwner(authority.userId);
   }
 
   isPendingForSession(approvalId: string, sessionId: string): boolean {
@@ -349,7 +416,30 @@ export class ApprovalRegistry {
    * event metadata rather than retain a settled-entry tombstone.
    */
   canReadEvent(data: unknown, authority?: SessionReadAuthority): boolean {
-    if (this.hostedAuthorization?.isHosted() !== true) return true;
+    const conversationId =
+      typeof data === 'object' && data !== null
+        ? (data as Record<string, unknown>).conversationId
+        : undefined;
+    if (this.hostedAuthorization?.isHosted() !== true) {
+      // RD-7, personal: a frame about a chat's approval reaches whoever may
+      // read that chat (the Session read rule the runtime installs with
+      // `setHostedAuthorization`, in personal mode too);
+      // a frame that names no chat Station knows is the Station owner's alone. No
+      // authority, or no installed rule, reaches no one.
+      if (!authority) return false;
+      if (
+        typeof conversationId === 'string' &&
+        conversationId &&
+        this.hostedAuthorization?.isKnownSession?.(conversationId) !== false
+      )
+        return (
+          this.hostedAuthorization?.canReadSession(
+            conversationId,
+            authority,
+          ) === true
+        );
+      return isOperatorOwner(authority.userId);
+    }
     if (
       !authority ||
       !isHostedSessionReadAuthority(authority) ||
@@ -357,10 +447,6 @@ export class ApprovalRegistry {
     ) {
       return false;
     }
-    const conversationId =
-      typeof data === 'object' && data !== null
-        ? (data as Record<string, unknown>).conversationId
-        : undefined;
     return (
       typeof conversationId === 'string' &&
       this.hostedAuthorization.canReadSession(conversationId, authority) ===

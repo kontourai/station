@@ -17,18 +17,40 @@ import {
 import './AttachedNotice.css';
 
 export interface AttachedNoticeMessage {
+  /**
+   * One meaning each. `warning`: it didn't happen, and trying again or the
+   * action beside it can still make it happen. `danger`: something is lost or
+   * can't be done, and trying again won't change that. `success`: it happened.
+   * `info`: news, nothing to do.
+   */
   tone: 'warning' | 'danger' | 'success' | 'info';
   /** What happened, in a few words. Lists of names belong behind the action. */
   text: string;
   detail?: ReactNode;
   /** The next step. */
-  action?: { label: string; onClick: () => void; pending?: boolean };
+  action?: {
+    label: string;
+    onClick: () => void;
+    pending?: boolean;
+    variant?: 'primary' | 'link';
+  };
   onDismiss?: () => void;
   /**
    * How often the person has tried. It marks the notice as an answer to them:
    * it is brought into view, and a second failure is seen and heard.
    */
   attempt?: number;
+}
+
+/**
+ * The person's tries at a read, for `attempt`. Its automatic tries do not
+ * count: `pressedAt` is the read's failure count when Retry was first pressed.
+ */
+export function triesFrom(
+  pressedAt: number | undefined,
+  failures: number,
+): number | undefined {
+  return pressedAt === undefined ? undefined : failures - pressedAt + 1;
 }
 
 const TONE_GLYPH = {
@@ -56,6 +78,7 @@ export function AttachedNotice({
   notice,
   place = 'line',
   side = 'bottom',
+  id,
   className,
   children,
 }: {
@@ -63,6 +86,8 @@ export function AttachedNotice({
   place?: 'line' | 'over';
   /** For `over`: the edge of the parent it hangs from. */
   side?: 'top' | 'bottom';
+  /** Of the text, for the control it is about to be described by. */
+  id?: string;
   className?: string;
   children?: ReactNode;
 }) {
@@ -74,6 +99,7 @@ export function AttachedNotice({
       strip.current?.scrollIntoView?.({ block: 'nearest' });
   }, [shown, attempt]);
   const Glyph = notice && TONE_GLYPH[notice.tone];
+  const primary = notice?.action?.variant === 'primary';
   const failed = notice?.tone === 'warning' || notice?.tone === 'danger';
   return (
     <div
@@ -95,6 +121,7 @@ export function AttachedNotice({
         ref={strip}
         className="attached-notice__strip"
         data-tone={notice?.tone}
+        data-action={notice?.action?.variant}
       >
         {/* Replays with each attempt, apart from the region that is read out. */}
         {shown && (
@@ -109,7 +136,7 @@ export function AttachedNotice({
             <Glyph />
           </span>
         )}
-        <div className="attached-notice__text" role="status">
+        <div className="attached-notice__text" role="status" id={id}>
           {notice && (
             <>
               <span
@@ -130,9 +157,9 @@ export function AttachedNotice({
         </div>
         {notice?.action && (
           <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
+            variant={primary ? 'primary' : 'ghost'}
+            tone={primary ? undefined : 'link'}
+            size={primary ? undefined : 'sm'}
             pending={notice.action.pending}
             onClick={notice.action.onClick}
           >

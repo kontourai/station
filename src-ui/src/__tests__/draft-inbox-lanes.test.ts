@@ -66,7 +66,8 @@ const SERVER_AFTER_FIRST_TURN: OrchestrationSessionSummary = {
 /**
  * A session with history and no open turn — the archive#1069 shape a restart
  * resume produces (`session.configured` re-attaches, `running`, no turn in
- * flight). The server says `draft: false`; it must stay live, as Idle.
+ * flight). The server says `draft: false`: it was begun, so it is filed by
+ * its age and never as Not started.
  */
 const SERVER_READY_WITH_HISTORY: OrchestrationSessionSummary = {
   ...SERVER_DRAFT,
@@ -91,7 +92,7 @@ function inboxGroups(
   const groups = groupMobileActivity(items, NOW, {});
   const idsIn = (id: string) =>
     groups.find((group) => group.id === id)?.items.map((item) => item.id) ?? [];
-  /** Every live group (Needs you / Running / Idle) — "is it live at all". */
+  /** Every live group (Needs you / Running / Not started) — "is it live at all". */
   const liveIds = () => [
     ...idsIn('needsYou'),
     ...idsIn('running'),
@@ -101,7 +102,7 @@ function inboxGroups(
 }
 
 describe('Draft sessions are not live work (#2310)', () => {
-  test('the recorded never-prompted session is a Draft in Open, without claiming it is working', () => {
+  test('the recorded never-prompted session is a Draft under Not started, without claiming it is working', () => {
     const { items, idsIn } = inboxGroups([SERVER_DRAFT]);
     expect(items[0]?.lifecycleLabel).toBe('Draft');
     expect(idsIn('running')).toEqual([]);
@@ -111,9 +112,10 @@ describe('Draft sessions are not live work (#2310)', () => {
     expect(sessionWorkStatus(SERVER_DRAFT, [], NOW).word).toBe('Draft');
   });
 
-  test('a session with history and no open turn is Idle', () => {
-    const { idsIn } = inboxGroups([SERVER_READY_WITH_HISTORY]);
-    expect(idsIn('idle')).toEqual([SERVER_READY_WITH_HISTORY.threadId]);
+  test('a session with history and no open turn rests under Earlier', () => {
+    const { idsIn, liveIds } = inboxGroups([SERVER_READY_WITH_HISTORY]);
+    expect(liveIds()).toEqual([]);
+    expect(idsIn('earlier')).toEqual([SERVER_READY_WITH_HISTORY.threadId]);
     expect(idsIn('drafts')).toEqual([]);
     expect(sessionWorkStatus(SERVER_READY_WITH_HISTORY, [], NOW).word).toBe(
       'Idle',
@@ -131,7 +133,8 @@ describe('Draft sessions are not live work (#2310)', () => {
     const { draft: _draft, ...undecided } = SERVER_DRAFT;
     const { items, idsIn } = inboxGroups([undecided]);
     expect(items[0]?.lifecycleLabel).toBe('Ready');
-    expect(idsIn('idle')).toEqual([THREAD]);
+    expect(idsIn('idle')).toEqual([]);
+    expect(idsIn('earlier')).toEqual([THREAD]);
   });
 
   test('a Draft that failed or is waiting on the user keeps the more specific state', () => {

@@ -5,6 +5,7 @@ import type {
   RefObject,
 } from 'react';
 import { useContext, useId, useRef, useState } from 'react';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import {
   ArrowDownGlyph,
@@ -21,7 +22,6 @@ import {
 } from './ChildChatNavigationContext';
 import '../NewChatAction.css';
 import './ChatDockHeader.css';
-import type { ContextPercentageSource } from '../conversation-stats/ContextPercentage';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { ChatsBackMark } from './ChatsBackMark';
 import { dockChromeActions, dockSizeLabel } from './dockChromeActions';
@@ -48,7 +48,6 @@ export interface ChatDockMobileOverflowActions {
   turnIntoTaskLabel?: string;
   onOpenConversation: () => void;
   onOpenInbox?: () => void;
-  onBrowseConversations?: () => void;
   onOpenChatSettings: () => void;
   /**
    * Opens this chat in the Project's Coding layout. The phone bar no longer
@@ -78,12 +77,6 @@ export interface ChatDockMobileOverflowActions {
   sideChatParent?: SideChatParentLink;
   onOpenProfile: () => void;
   onOpenAppSettings: () => void;
-  /**
-   * Chat inventory, a row of the sheet like the session context below: a
-   * third trailing control in the bar wrapped it onto a second line (#4192).
-   * The trigger passed is ⋯, where focus returns when the reader closes.
-   */
-  onOpenInventory?: (trigger: HTMLElement) => void;
   sessionInventory?: {
     sessionId: string;
     chatStoreId: string;
@@ -123,15 +116,7 @@ export interface ChatDockMobileOverflowActions {
   onOpenSessionContext?: (returnFocus: HTMLElement | null) => void;
   /** The chat's ladder line, named on the row ("This chat — Running"). */
   sessionContextStatus?: string;
-  /**
-   * The composer's context meter, again as a row of this sheet. On a phone
-   * the meter is the last chip of a row that scrolls sideways with its
-   * scrollbar hidden, and that row is hidden altogether while typing on a
-   * short screen, so it is easy never to see. The row names the share used
-   * and opens the same Conversation stats panel the meter does. Absent: no
-   * row (ChatDock offers it exactly where it shows the meter).
-   */
-  conversationStats?: ContextPercentageSource & { onOpen: () => void };
+  menuActions?: readonly OverflowAction[];
 }
 
 export interface ChatDockMobileDockToggle {
@@ -188,6 +173,8 @@ export interface ChatDockMobileHeaderProps {
    * chats behind it, so it leaves that one out.
    */
   activeChatWorking?: boolean;
+  /** Chats behind the one on screen that need the person. */
+  othersNeedYou?: number;
   unreadCount: number;
   inboxTriggerRef: RefObject<HTMLButtonElement | null>;
   onToggleInbox: () => void;
@@ -228,6 +215,7 @@ export function ChatDockMobileHeader({
   projectScope,
   activeCount,
   activeChatWorking = false,
+  othersNeedYou = 0,
   unreadCount,
   inboxTriggerRef,
   onToggleInbox,
@@ -280,21 +268,32 @@ export function ChatDockMobileHeader({
   });
   // Drawn in `actions.order`, which is also their order in the document.
   const controls = {
-    menu: (
-      <button
-        key="menu"
-        ref={chatActionsTriggerRef}
-        type="button"
-        className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
-        aria-haspopup="dialog"
-        aria-expanded={isOverflowOpen}
-        aria-label={chatActionsSurface.label}
-        data-no-dock-drag=""
-        onClick={() => setIsOverflowOpen((open) => !open)}
-      >
-        <span aria-hidden="true">⋯</span>
-      </button>
-    ),
+    menu:
+      overflow.menuActions && !childTrail ? (
+        <ActionOverflowMenu
+          key="menu"
+          actions={overflow.menuActions}
+          label={chatActionsSurface.label}
+          presentation="sheet"
+          sheetTitle="Actions"
+          triggerRef={chatActionsTriggerRef}
+          triggerClassName="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
+        />
+      ) : (
+        <button
+          key="menu"
+          ref={chatActionsTriggerRef}
+          type="button"
+          className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={isOverflowOpen}
+          aria-label={chatActionsSurface.label}
+          data-no-dock-drag=""
+          onClick={() => setIsOverflowOpen((open) => !open)}
+        >
+          <span aria-hidden="true">⋯</span>
+        </button>
+      ),
     newChat: (
       <button
         key="newChat"
@@ -327,7 +326,12 @@ export function ChatDockMobileHeader({
   };
   // What the chats behind this one are doing, said on the way back to them:
   // the Back to Chats button's description, and the mark it wears.
-  const behind = chatsBehind(activeCount, activeChatWorking, unreadCount);
+  const behind = chatsBehind({
+    needsYou: othersNeedYou,
+    working: activeCount,
+    frontWorking: activeChatWorking,
+    unread: unreadCount,
+  });
   const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
@@ -375,8 +379,7 @@ export function ChatDockMobileHeader({
             onClick={onToggleInbox}
           >
             <ChatsBackMark
-              working={behind.working}
-              unread={unreadCount}
+              mark={behind.mark}
               status={behind.label}
               statusId={chatsStatusId}
             />
@@ -506,7 +509,6 @@ export function ChatDockMobileHeader({
           componentProps={{
             entry: currentChild,
             trigger: chatActionsTriggerRef.current,
-            fullscreen: !!extentToggle?.maximized,
             onInbox: onToggleInbox,
             onClose: () => setIsOverflowOpen(false),
           }}

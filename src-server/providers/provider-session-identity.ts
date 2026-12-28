@@ -45,6 +45,23 @@ export function providerNativeSessionIdentity(
   }
 }
 
+/**
+ * The id an engine files a Session under, for recognizing its own copy later.
+ * An ACP Session has no identity of its own to prove a resume with, only the
+ * id in its cursor.
+ */
+export function engineSessionId(
+  adapter: ProviderAdapterShape | undefined,
+  resumeCursor: unknown,
+): string | undefined {
+  const own = providerNativeSessionIdentity(adapter, resumeCursor)?.sessionId;
+  if (own) return own;
+  if (typeof resumeCursor !== 'object' || resumeCursor === null)
+    return undefined;
+  const id = 'acpSessionId' in resumeCursor && resumeCursor.acpSessionId;
+  return typeof id === 'string' && id.trim() ? id : undefined;
+}
+
 /** Match an owned native identity to a discovered source without crossing known homes. */
 export function nativeSessionIdentityMatchesSource(
   identity: Readonly<ProviderNativeSessionIdentity> | undefined,

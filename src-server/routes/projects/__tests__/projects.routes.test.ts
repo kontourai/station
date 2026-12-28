@@ -446,6 +446,9 @@ describe('Project Routes', () => {
       defaultProviderId: 'provider-a',
       defaultApprovalMode: 'auto',
       defaultApprovalModeSelection: 'last-used',
+      // #5873: the saved default Agent travels with the other new-chat
+      // defaults, so an engine's Default for row can name this Project.
+      defaultAgent: agentId('writer'),
       position: 0,
       createdAt: '2026-08-01T00:00:00.000Z',
       updatedAt: '2026-08-01T00:00:00.000Z',
@@ -507,6 +510,7 @@ describe('Project Routes', () => {
           defaultProviderId: 'provider-a',
           defaultApprovalMode: 'auto',
           defaultApprovalModeSelection: 'last-used',
+          defaultAgent: 'writer',
           position: 0,
         },
         {
@@ -1892,10 +1896,7 @@ describe('Project Routes', () => {
     ).toMatchObject({ state: 'available', reason: { code: 'ready' } });
     expect(
       paneAvailability(nonGitProject, WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID),
-    ).toMatchObject({
-      state: 'not-configured',
-      reason: { code: 'missing-git-repository', source: 'context' },
-    });
+    ).toMatchObject({ state: 'available', reason: { code: 'ready' } });
 
     const withoutWorkspace = await requestCatalog();
     expect(

@@ -166,6 +166,9 @@ export class FileStorageAdapter implements IStorageAdapter {
           description: config.description,
           hasWorkingDirectory: !!config.workingDirectory,
           workingDirectory: config.workingDirectory,
+          ...(config.copyEngineChats === false
+            ? { copyEngineChats: false }
+            : {}),
           layoutCount,
           hasKnowledge: hasLocalKnowledgeMetadata(this.projectHomeDir, name),
           ...(config.views ? { views: config.views } : {}),
@@ -173,6 +176,7 @@ export class FileStorageAdapter implements IStorageAdapter {
             withoutLockedProjectOverrides(config).defaultProviderId,
           defaultApprovalMode: config.defaultApprovalMode,
           defaultApprovalModeSelection: config.defaultApprovalModeSelection,
+          ...(config.defaultAgent ? { defaultAgent: config.defaultAgent } : {}),
           ...(config.position !== undefined
             ? { position: config.position }
             : {}),

@@ -25,7 +25,10 @@ import {
 const mocks = vi.hoisted(() => ({
   addLayoutApp: vi.fn(async () => ({ slug: 'enterprise' })),
   addPaneApp: vi.fn(async () => ({ slug: 'drops' })),
-  layoutAppsCapability: true as boolean | null,
+  layoutAppsCapability: { data: true } as {
+    data?: boolean;
+    isError?: boolean;
+  },
   featurePreviews: undefined as unknown,
   installMutate: vi.fn(),
   previewMutate: vi.fn(),
@@ -138,7 +141,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   // #5462: the install review's "Where it goes" placement.
   useAddPluginLayoutAppMutation: () => ({ mutateAsync: mocks.addLayoutApp }),
   useAddPluginPaneAppMutation: () => ({ mutateAsync: mocks.addPaneApp }),
-  usePluginLayoutAppsCapability: () => ({ data: mocks.layoutAppsCapability }),
+  usePluginLayoutAppsCapability: () => mocks.layoutAppsCapability,
   usePluginPaneAppsCapability: () => ({ data: true }),
   useFeaturePreviewsQuery: () => ({ data: mocks.featurePreviews }),
   useConversationsQuery: () => ({ data: undefined }),
@@ -243,7 +246,9 @@ describe('usePluginManagementViewModel', () => {
     mocks.previewMutate.mockReset().mockImplementation((_source, options) => {
       mocks.previewOnSuccess = options.onSuccess;
     });
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.revokePermission.mockReset().mockResolvedValue({
       granted: [],
@@ -501,6 +506,48 @@ describe('usePluginManagementViewModel', () => {
     expect(mocks.deselectPlugin).not.toHaveBeenCalled();
   });
 
+  test('opens the repaired app and says when a part of it could not start', async () => {
+    mocks.selectedId = 'rejected:repairable';
+    mocks.pluginsData = [
+      {
+        status: 'rejected',
+        name: 'repairable',
+        displayName: 'repairable',
+        rejection: {
+          code: 'malformed-json',
+          reason: 'plugin.json contains malformed JSON.',
+          recovery: {
+            kind: 'repair-manifest',
+            instruction: 'Repair plugin.json, then choose Reload plugins.',
+          },
+        },
+      },
+    ];
+    mocks.reloadPlugins.mockResolvedValueOnce({
+      success: true,
+      loaded: 0,
+      notLoaded: ['repairable'],
+    });
+    mocks.refetchPlugins.mockResolvedValueOnce({
+      data: [
+        { name: 'repairable', displayName: 'Reading list', version: '2.0.0' },
+      ],
+      isError: false,
+      error: null,
+    });
+    const { result } = renderViewModel();
+
+    await act(async () => {
+      await result.current.reloadRejectedPlugin();
+    });
+
+    expect(mocks.selectPlugin).toHaveBeenCalledWith('repairable');
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: "Part of Reading list could not start. Station's log says why.",
+    });
+  });
+
   test('does not overwrite user navigation while repaired selection reconciliation is in flight', async () => {
     mocks.selectedId = 'rejected:repairable';
     mocks.pluginsData = [
@@ -682,8 +729,8 @@ describe('usePluginManagementViewModel', () => {
     let releaseCollectionReload!: () => void;
     mocks.reloadPlugins.mockImplementationOnce(
       () =>
-        new Promise<void>((resolve) => {
-          releaseServerReload = resolve;
+        new Promise((resolve) => {
+          releaseServerReload = () => resolve({ success: true, loaded: 1 });
         }),
     );
     mocks.reloadClientRegistry.mockImplementationOnce(
@@ -1263,8 +1310,9 @@ describe('usePluginManagementViewModel', () => {
       [
         { permission: 'network.fetch', tier: 'active' },
         {
-          permission: 'shared-providers: providers.register',
+          permission: 'providers.register',
           tier: 'trusted',
+          dependency: 'shared-providers',
         },
       ],
     );
@@ -1918,7 +1966,9 @@ describe('#2323 S4 reinstall from source', () => {
     });
     mocks.installOnSuccess = null;
     mocks.previewOnSuccess = null;
-    mocks.reloadPlugins.mockReset().mockResolvedValue(undefined);
+    mocks.reloadPlugins
+      .mockReset()
+      .mockResolvedValue({ success: true, loaded: 1 });
     mocks.reloadClientRegistry.mockReset().mockResolvedValue('ready');
     mocks.proposal = null;
     mocks.proposalError = null;
@@ -2206,6 +2256,54 @@ describe('InstallPreviewModal', () => {
       }),
     );
   });
+
+  test.each([
+    { state: 'not known yet', answer: {}, no: false },
+    { state: 'asked and failed', answer: { isError: true }, no: false },
+    { state: 'really no', answer: { data: false }, no: true },
+  ])(
+    'the sidebar, $state: asks for an update only on a real no',
+    async ({ answer, no }) => {
+      mocks.featurePreviews = [{ id: 'pane-apps', enabled: true }];
+      mocks.layoutAppsCapability = answer;
+      const onConfirm = vi.fn();
+      render(
+        <InstallPreviewModal
+          previewData={{
+            valid: true,
+            manifest: {
+              name: 'enterprise-layout',
+              version: '1.0.0',
+              layout: { slug: 'enterprise' },
+            } as never,
+            components: [{ type: 'layout', id: 'enterprise' }],
+            conflicts: [],
+          }}
+          previewSkips={new Set()}
+          installPending={false}
+          onClose={vi.fn()}
+          onToggleSkip={vi.fn()}
+          onConfirm={onConfirm}
+        />,
+      );
+      expect(
+        !!screen.queryByText('Update Station to add it to your sidebar.'),
+      ).toBe(no);
+      expect(
+        !!screen.queryByRole('checkbox', {
+          name: 'Your sidebar, under Apps · only you',
+        }),
+      ).toBe(!no);
+      fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+      await waitFor(() =>
+        expect(onConfirm).toHaveBeenLastCalledWith('preserve', undefined, {
+          sidebar: no ? null : { kind: 'layout', layoutSlug: 'enterprise' },
+          project: null,
+        }),
+      );
+      mocks.layoutAppsCapability = { data: true };
+    },
+  );
 
   test('asks nothing about placement while Plugin apps is off', () => {
     mocks.featurePreviews = [];

@@ -610,13 +610,24 @@ async function seedStationAccess(page: Page) {
       return;
     }
     const relatedTaskRead = path.match(
-      /^\/api\/tasks\/(answer-support-ui|pinned-input-ui|pinned-input-revoked)\/(children|work-chats)$/,
+      /^\/api\/tasks\/(answer-support-ui|pinned-input-ui|pinned-input-revoked)\/(children|work-chats|history)$/,
     );
     if (route.request().method() === 'GET' && relatedTaskRead) {
       const [, taskId, resource] = relatedTaskRead;
       const task = { taskId, taskCreatedAt: '2026-08-24T00:00:00.000Z' };
       const data =
-        resource === 'children' ? { task, children: [] } : { task, chats: [] };
+        resource === 'children'
+          ? { task, children: [] }
+          : resource === 'work-chats'
+            ? { task, chats: [] }
+            : {
+                task,
+                entries: [],
+                total: 0,
+                states: [],
+                complete: false,
+                canRemoveTexts: false,
+              };
       return route.fulfill(json({ success: true, data }));
     }
     if (
@@ -838,9 +849,12 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
             sessionId,
             turnId: 'turn-ui',
             answer: {
+              id: 'message-ui',
               role: 'assistant',
-              content: 'Exact answer with explicit support.',
-              turnId: 'turn-ui',
+              parts: [
+                { type: 'text', text: 'Exact answer with explicit support.' },
+              ],
+              metadata: { turnId: 'turn-ui' },
             },
             support: {
               state: 'available',
@@ -1447,7 +1461,7 @@ test('renders an exact answer-support projection in the real Task workspace DOM'
   await replace.click();
   const dialog = page.getByRole('dialog', { name: 'Replace answer support' });
   await expect(
-    dialog.getByText(`Session ${sessionId} · turn turn-ui`),
+    dialog.getByText('Exact answer with explicit support.'),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'opaque-A' }).click();
   await expect(

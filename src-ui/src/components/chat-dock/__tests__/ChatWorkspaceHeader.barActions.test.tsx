@@ -40,9 +40,11 @@ interface Scene {
   /** Chats working, and whether the one on screen is among them. */
   working?: number;
   workingHere?: boolean;
+  othersNeedYou?: number;
   unread?: number;
   /** A phone host puts a control of its own at the bar's start. */
   hostLeading?: boolean;
+  untitled?: boolean;
 }
 
 const onNewChat = vi.fn();
@@ -72,7 +74,8 @@ function renderBar(scene: Scene) {
     >
       <ChatWorkspaceHeader
         chrome={chrome}
-        title="A chat"
+        title={scene.untitled ? 'New chat' : 'A chat'}
+        untitled={scene.untitled}
         isMobile={scene.phone ?? false}
         fullscreen={scene.fullscreen ?? false}
         paletteAnchor={createRef()}
@@ -80,6 +83,7 @@ function renderBar(scene: Scene) {
           column: scene.inboxColumn ?? false,
           open: scene.inboxOpen ?? false,
           needsYou: 0,
+          othersNeedYou: scene.othersNeedYou,
           working: scene.working ?? 0,
           workingHere: scene.workingHere,
           unread: scene.unread ?? 0,
@@ -126,6 +130,23 @@ const bar = () =>
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+test('beside its list an empty chat has no name, and a named one is set off from “Chats”', () => {
+  const beside = { inboxColumn: true, inboxOpen: true };
+  const zone = () =>
+    document.querySelector<HTMLElement>('.chat-workspace-header__title-zone')!;
+  renderBar({ ...beside, untitled: true });
+  expect(zone().textContent).toBe('');
+  expect(zone().dataset.besideList).toBeUndefined();
+  cleanup();
+  renderBar(beside);
+  expect(zone().textContent).toBe('A chat');
+  expect(zone().dataset.besideList).toBeDefined();
+  cleanup();
+  // Without the list beside it, the name is all that says what this is.
+  renderBar({ untitled: true });
+  expect(zone().textContent).toBe('New chat');
 });
 
 describe('the Chat workspace bar’s actions in each state of the dock', () => {
@@ -299,51 +320,50 @@ describe('a phone’s Back to chats says what the chats behind this one are doin
   const described = () =>
     document.getElementById(back().getAttribute('aria-describedby') ?? '')
       ?.textContent;
-  const dot = () => back().querySelector('[data-kind="working"]');
-  const count = () => back().querySelector('.count-pill')?.textContent;
+  const mark = () =>
+    back().querySelector('.chats-mark')?.getAttribute('data-mark');
 
-  test('another chat working draws the turning mark and says so', () => {
+  test('another chat working draws a working row’s ring and says so', () => {
     renderBar({ phone: true, working: 1 });
-    expect(dot()).not.toBeNull();
-    expect(dot()?.closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(count()).toBeUndefined();
-    expect(described()).toBe('1 other chat is working');
+    expect(mark()).toBe('working');
+    expect(described()).toBe('1 other chat working');
     expect(back().getAttribute('title')).toBe(
-      'Back to chats, 1 other chat is working',
+      'Back to chats, 1 other chat working',
     );
   });
 
   test('the chat on screen working alone draws no mark', () => {
     renderBar({ phone: true, working: 1, workingHere: true });
-    expect(dot()).toBeNull();
+    expect(mark()).toBeUndefined();
     expect(back().getAttribute('aria-describedby')).toBeNull();
     expect(back().getAttribute('title')).toBe('Back to chats');
   });
 
-  test('this chat and two others working, with unread replies: one mark, then the count', () => {
+  test('this chat and two others working, with unread replies: one mark, for the working ones', () => {
     renderBar({ phone: true, working: 3, workingHere: true, unread: 4 });
-    const mark = back().querySelectorAll('.chats-back__behind');
-    expect(mark).toHaveLength(1);
-    expect(
-      Array.from(mark[0].children).map((child) => child.className),
-    ).toEqual(['working-mark', 'chats-back__unread']);
-    expect(count()).toBe('4');
-    // Grey: only what needs the person has the caution colour.
-    expect(back().querySelector('.count-pill--attention')).toBeNull();
-    expect(described()).toBe('2 other chats are working, 4 unread chats');
+    expect(mark()).toBe('working');
+    expect(back().querySelectorAll('.chats-mark')).toHaveLength(1);
+    expect(back().querySelector('.chats-mark')?.textContent).toBe('');
+    expect(described()).toBe('2 other chats working, 4 have new replies');
   });
-});
 
-test('on a computer the ring leaves out the chat on screen, as on a phone', () => {
-  renderBar({ working: 1, workingHere: true });
-  const alone = screen.getByRole('button', { name: 'Show chats' });
-  expect(alone.querySelector('[data-kind="working"]')).toBeNull();
-  cleanup();
-  renderBar({ working: 2, workingHere: true });
-  const toggle = screen.getByRole('button', {
-    name: 'Show chats, 1 chat is working',
+  test('another chat that needs the person comes before all else', () => {
+    renderBar({ phone: true, othersNeedYou: 2, working: 1, unread: 9 });
+    expect(mark()).toBe('needs-you');
+    expect(described()).toBe(
+      '2 other chats need you, 1 working, 9 have new replies',
+    );
   });
-  expect(toggle.querySelector('[data-kind="working"]')).not.toBeNull();
-  // Nobody has an unread reply, so the ring is empty.
-  expect(toggle.textContent).toBe('');
+
+  test('a computer’s toggle leaves out the open chat in words, and draws one mark', () => {
+    renderBar({ working: 1, workingHere: true, unread: 3 });
+    const toggle = screen.getByRole('button', {
+      name: 'Show chats, 3 unread',
+    });
+    const marks = [...toggle.querySelectorAll('.chats-mark')];
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual([
+      'unread',
+    ]);
+    expect(toggle.textContent).toBe('');
+  });
 });

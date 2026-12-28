@@ -1,7 +1,13 @@
 /** @vitest-environment jsdom */
 import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { TaskPullRequestWatchPanel } from '../TaskPullRequestWatchPanel';
 
@@ -137,6 +143,36 @@ test('names each watched pull request’s state and the refused actions', () => 
   expect(screen.getByText('gh pr merge 42 --auto')).toBeTruthy();
 });
 
+// #4834: a watched GitLab merge request is `!n`; the list names its kinds.
+test('a watched GitLab merge request reads !n under “Watched merge requests”', () => {
+  const mr = { ...identity('42'), provider: 'gitlab', host: 'gitlab.com' };
+  state.view = {
+    ...watching,
+    pullRequests: [{ ...watching.pullRequests[0]!, identity: mr }],
+  };
+  const { rerender } = render(<TaskPullRequestWatchPanel task={task} />);
+  const list = screen.getByRole('list', { name: 'Watched merge requests' });
+  expect(within(list).getByText('acme/widgets !42')).toBeTruthy();
+  state.view = {
+    ...watching,
+    pullRequests: [
+      { ...watching.pullRequests[0]!, identity: mr },
+      watching.pullRequests[1]!,
+    ],
+  };
+  rerender(<TaskPullRequestWatchPanel task={task} />);
+  const mixed = screen.getByRole('list', {
+    name: 'Watched pull and merge requests',
+  });
+  expect(within(mixed).getByText('acme/widgets #57')).toBeTruthy();
+});
+
+test('a GitHub-only watch list keeps “Watched pull requests”', () => {
+  render(<TaskPullRequestWatchPanel task={task} />);
+  const list = screen.getByRole('list', { name: 'Watched pull requests' });
+  expect(within(list).getByText('acme/widgets #42')).toBeTruthy();
+});
+
 test('Stop watching sends off; a Task off by its own choice can follow its Project again', () => {
   const { rerender } = render(<TaskPullRequestWatchPanel task={task} />);
   fireEvent.click(screen.getByRole('button', { name: 'Stop watching' }));
@@ -181,7 +217,7 @@ test('a head waiting for review or needing recovery never says Ready for you', (
     ],
   };
   rerender(<TaskPullRequestWatchPanel task={task} />);
-  expect(screen.getByText('Review needs you')).toBeTruthy();
+  expect(screen.getByText('Waiting for review')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(state.navigate).toHaveBeenCalledWith(
     '/tasks/task-1?taskView=conversation',

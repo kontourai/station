@@ -1,0 +1,9 @@
+{
+  "revision": "f395735eb85bd73f84e414d8440a5efe0d1f49ab",
+
+  "notes": [
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the rule's links after the split: hiddenTabRules.ts holds the policy, hiddenTabKeeper.ts who stays connected, and hiddenTabStreams.ts what a tab does before the policy has loaded. The described behaviour is unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/lib/hiddenTabStreams.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The ADR 0018 constraint it cites, resume through Last-Event-ID over SSE, is unchanged; only file links in the hidden-tab amendment moved.","inputs":["docs/architecture/abstraction-review.md","docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]}
+  ]
+}

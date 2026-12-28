@@ -11,8 +11,10 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { UndoneRow } from '../components/needs/UndoneRow';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import {
@@ -136,7 +138,6 @@ test.each([true, false])(
     fireEvent.click(
       screen.getByRole('button', { name: 'Minimize undo notice' }),
     );
-    act(() => toastStore.clearRecentMessages(true));
     advance(UNDO_WINDOW_MS - 2001);
     expect(commit).not.toHaveBeenCalled();
     const undo = screen.getByRole('button', { name: 'Undo' });
@@ -211,6 +212,34 @@ test('closing the notice commits rather than discarding the action', async () =>
   mount();
   const { commit } = offer();
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+  await flush();
+  expect(commit).toHaveBeenCalledTimes(1);
+});
+
+test('a row that offers the same Undo holds the window open too, and lets go when it leaves', async () => {
+  mount();
+  const row = render(
+    <ul>
+      <UndoneRow of="finished-row" phase="pending" undoKeys={['record:a']} />
+    </ul>,
+  );
+  const { commit } = offer();
+  const item = within(row.container).getByRole('listitem');
+  advance(UNDO_WINDOW_MS - 1);
+  // Undo can't leave under the pointer, however long the click takes.
+  fireEvent.mouseEnter(item);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+  // The keyboard alone holds it too, also when the mouse goes.
+  act(() => within(item).getByRole('button', { name: 'Undo' }).focus());
+  fireEvent.mouseLeave(item);
+  advance(UNDO_WINDOW_MS * 3);
+  await flush();
+  expect(commit).not.toHaveBeenCalled();
+  // The panel closes with the keyboard still on the row.
+  row.unmount();
+  advance(1);
   await flush();
   expect(commit).toHaveBeenCalledTimes(1);
 });

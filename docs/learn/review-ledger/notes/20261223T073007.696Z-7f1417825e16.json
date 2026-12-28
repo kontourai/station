@@ -1,0 +1,7 @@
+{
+  "revision": "84ea539319c4cd6f417545ba403a8adab961c848",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Edited: turn standing (RD-1) paragraph. Checked against orchestration-service.ts isTurnNarrowed, station-control-caller.ts and thread-inbox.ts.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/ssh/device-pairing-service.ts","src-server/services/ssh/environment-security-service.ts"]}
+  ]
+}

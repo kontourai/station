@@ -134,101 +134,43 @@ describe('selectHelpPromptTarget', () => {
   } as any;
 
   test('starts on the Station Assistant even when another chat-ready Agent is listed first', () => {
-    const agentConnections = [kiroConnection, stationConnection];
-
-    expect(
-      selectHelpPromptTarget({ agents: [kiro, station], agentConnections }),
-    ).toEqual(station);
-    // The Assistant is global, so a Project the header is inside keeps it.
     expect(
       selectHelpPromptTarget({
         agents: [kiro, station],
-        agentConnections,
-        selectedProjectSlug: 'project-a',
+        agentConnections: [kiroConnection, stationConnection],
       }),
-    ).toEqual(station);
+    ).toEqual({ agent: station, canStart: true });
   });
 
-  const assistantCannotStart: Array<[string, AgentData[], ConnectionConfig[]]> =
+  const unavailable = { ...station, available: false } as AgentData;
+  test.each<[string, AgentData, ConnectionConfig[]]>([
     [
+      'the server marks it unavailable',
+      unavailable,
+      [kiroConnection, stationConnection],
+    ],
+    [
+      'its engine connection is not selectable',
+      station,
       [
-        'the server marks it unavailable',
-        [kiro, { ...station, available: false } as AgentData],
-        [kiroConnection, stationConnection],
+        kiroConnection,
+        { ...stationConnection, status: 'degraded' } as ConnectionConfig,
       ],
-      [
-        'its engine connection is not selectable',
-        [kiro, station],
-        [
-          kiroConnection,
-          { ...stationConnection, status: 'degraded' } as ConnectionConfig,
-        ],
-      ],
-      ['it is not in the catalog', [kiro], [kiroConnection]],
-    ];
-
-  test.each(assistantCannotStart)(
-    'falls back to the first Agent that can start a chat when %s',
-    (_case, agents, agentConnections) => {
-      expect(selectHelpPromptTarget({ agents, agentConnections })).toEqual(
-        kiro,
-      );
+    ],
+  ])(
+    'stays on the Assistant beside an Agent that can start when %s',
+    (_case, agent, agentConnections) => {
+      expect(
+        selectHelpPromptTarget({ agents: [kiro, agent], agentConnections }),
+      ).toEqual({ agent, canStart: false });
     },
   );
 
-  describe('with a preferred Agent', () => {
-    const codexConnection: ConnectionConfig = {
-      ...readyConnection,
-      id: 'codex',
-      type: 'acp',
-      name: 'Codex',
-    } as any;
-    const codex: AgentData = {
-      slug: 'codex',
-      name: 'Codex',
-      execution: { agentConnectionId: 'codex' },
-    } as any;
-
-    test('the Assistant still wins when it can start', () => {
-      expect(
-        selectHelpPromptTarget({
-          agents: [codex, kiro, station],
-          agentConnections: [
-            codexConnection,
-            kiroConnection,
-            stationConnection,
-          ],
-          preferredAgentSlug: 'kiro-cli',
-        }),
-      ).toEqual(station);
-    });
-
-    test('when the Assistant cannot start, the preferred Agent is chosen over one listed first', () => {
-      expect(
-        selectHelpPromptTarget({
-          agents: [codex, kiro],
-          agentConnections: [codexConnection, kiroConnection],
-          preferredAgentSlug: 'kiro-cli',
-        }),
-      ).toEqual(kiro);
-    });
-
-    test('a preferred Agent that cannot start falls back to the first that can', () => {
-      expect(
-        selectHelpPromptTarget({
-          agents: [codex, kiro],
-          agentConnections: [codexConnection],
-          preferredAgentSlug: 'kiro-cli',
-        }),
-      ).toEqual(codex);
-    });
-  });
-
-  test('has no target when neither the Assistant nor any other Agent can start a chat', () => {
+  test('has no target when this Station lists no Assistant', () => {
     expect(
       selectHelpPromptTarget({
-        agents: [station],
-        agentConnections: [],
+        agents: [kiro],
+        agentConnections: [kiroConnection],
       }),
     ).toBeUndefined();
   });

@@ -30,6 +30,7 @@ import {
 } from '../../hooks/useScheduler';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { AwaitedText } from '../../views/schedule/AwaitedText';
 import { automationDestination } from '../../views/schedule/automationRow';
 import { ScheduleReadBack } from '../../views/schedule/ScheduleReadBack';
@@ -237,6 +238,8 @@ export function JobFormModal({
     // status is not one: a proxy answers 409 and 404 too.
     refusal: (error) => {
       if (!(error instanceof StationHttpError)) return undefined;
+      const elses = somebodyElsesPart(error);
+      if (elses) return { said: elses, retryable: false };
       if (
         error.persisted === false &&
         error.code === SCHEDULER_JOB_NAME_TAKEN

@@ -116,8 +116,10 @@ test('publication before a lost response is recovered without recreating, and de
   }, f.complete);
   expect(publications).toBe(1);
   const receipt = join(f.home, 'project-creation-requests', id);
-  for (const name of ['operation.json', 'operation.json.previous'])
-    expect(readFileSync(join(receipt, name), 'utf8')).not.toContain('research');
+  expect(readFileSync(join(receipt, 'operation.json'), 'utf8')).not.toContain(
+    'research',
+  );
+  expect(existsSync(join(receipt, 'operation.json.previous'))).toBe(false);
   expect(restarted.get(id)?.phase).toBe('unavailable');
   expect(
     (
@@ -315,6 +317,22 @@ test('a start between Delete and its cleanup never makes the deleted Project aga
   await restarted.finishInterrupted(publish, f.complete);
   expect(publish).not.toHaveBeenCalled();
   expect(f.storage.listProjects()).toHaveLength(0);
+});
+
+test("a creation finished at the next start still leaves other tools' chats out", async () => {
+  const f = fixture();
+  const id = randomUUID();
+  await cutOff(f, id, { ...f.request, copyEngineChats: false });
+  await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+    requestedProjectPublisher(f.projects, {
+      projectSource: async () => {
+        throw new Error('nothing was cloned');
+      },
+    }),
+    f.complete,
+  );
+  expect(f.service.get(id)?.phase).toBe('created');
+  expect(f.storage.getProject('research').copyEngineChats).toBe(false);
 });
 
 test.each([

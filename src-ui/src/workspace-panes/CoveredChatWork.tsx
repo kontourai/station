@@ -3,11 +3,9 @@ import {
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { useLayoutEffect } from 'react';
-import {
-  useInboxNeedsYouCount,
-  useInboxWorking,
-} from '../components/chat-dock/useInboxGroups';
+import { useInboxWorking } from '../components/chat-dock/useInboxGroups';
 import { useCoarseNow } from '../hooks/useCoarseNow';
+import { useNeedsYou } from '../hooks/useNeedsYou';
 import { reportPanelChat } from '../regions/panel-marks';
 import type { DockRegionId } from '../regions/region-model';
 import type { AgentSummary } from '../types';
@@ -27,7 +25,7 @@ export function CoveredChatWork({ region }: { region: DockRegionId }) {
   const items = useInboxWorkItems(NO_AGENTS, sessions);
   const facts = useWorkFacts(items, sessions);
   const now = useCoarseNow();
-  const needsYou = useInboxNeedsYouCount(items, now, facts) > 0;
+  const needsYou = useNeedsYou().chats > 0;
   const working = useInboxWorking(items, now, facts).size;
   useLayoutEffect(() => {
     reportPanelChat({ region, needsYou, working });

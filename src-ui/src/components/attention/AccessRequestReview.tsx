@@ -7,10 +7,18 @@ import {
   RequestedScopeChecklist,
   ShareMachineLoadChoice,
 } from '@kontourai/station-connect';
+import {
+  confirmDeviceLogin,
+  ownLoginWarning,
+} from '@kontourai/station-connect/device-owner-card';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { MATCH_NUMBER_PATTERN } from '@kontourai/station-contracts/environment-security';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  pairingLoginCopy,
+  pairingLoginRefusal,
+} from '@kontourai/station-contracts/pairing-login-copy';
 import {
   DevicePairingRequestActionError,
   StationStepUpRequiredError,
@@ -54,6 +62,7 @@ export function AccessRequestReview({
   const recordDecision = useRecordInboxDecision();
   const requested = request.requestedScope ?? request.delegationScope ?? '';
   const [kept, setKept] = useState(() => defaultKeptScope(requested));
+  const [answer, setAnswer] = useState<boolean>();
   const [shareLoad, setShareLoad] = useState(true);
   const [mode, setMode] = useState(request.numberEntry ?? 'here');
   const [number, setNumber] = useState('');
@@ -61,11 +70,21 @@ export function AccessRequestReview({
   const [result, setResult] = useState<'mismatch' | 'stale' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const firstChoice = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const formId = useId();
   const pending = useRef(requestIsPending);
   const viewResult = result ?? (requestIsPending ? null : 'stale');
-  const canApprove = request.viewerCanApprove ?? request.viewerCanDecide;
+  const login = request.requesterLogin;
+  const ask = request.deviceOwner === 'ask' && mode === 'here';
+  const needsAnswer = ask && answer === undefined;
+  const canApprove =
+    (request.viewerCanApprove ?? request.viewerCanDecide) &&
+    request.deviceOwner !== 'operator-required' &&
+    !(
+      mode === 'passkey-page' &&
+      (request.deviceOwner === 'ask' || request.deviceOwner === 'person')
+    );
   const canDeny = request.viewerCanDeny ?? request.viewerCanDecide;
   const busy = confirm.isPending || deny.isPending;
   const scope = request.requestedScope
@@ -155,6 +174,11 @@ export function AccessRequestReview({
         );
         return;
       }
+      const refusal = pairingLoginRefusal(failure.code);
+      if (refusal) {
+        setError(refusal);
+        return;
+      }
       if (failure.status === 403 && action === 'approve') {
         setError(
           approvalRefusalRemedy({
@@ -172,7 +196,7 @@ export function AccessRequestReview({
   }
 
   function approve() {
-    if (!canApprove || busy || viewResult) return;
+    if (!canApprove || busy || viewResult || needsAnswer) return;
     if (mode === 'here' && !MATCH_NUMBER_PATTERN.test(number)) {
       setFieldError(fieldError ?? pairingApprovalCopy.incomplete);
       input.current?.focus();
@@ -191,6 +215,9 @@ export function AccessRequestReview({
               requestId,
               scope,
               matchNumber: number,
+              ...(ask || request.deviceOwner === 'person'
+                ? { bindVerifiedIdentity: ask ? answer : true }
+                : {}),
               ...(request.offersLoadSharing && shareLoad
                 ? { shareMachineLoad: true as const }
                 : {}),
@@ -218,14 +245,16 @@ export function AccessRequestReview({
     <Dialog
       title={
         request.requestKind === 'delegation'
-          ? request.deviceName + ' asks to send work here'
-          : request.deviceName + ' is asking to connect'
+          ? `${request.deviceName} asks to send work here`
+          : `${request.deviceName} is asking to connect`
       }
       closeLabel={busy ? undefined : 'Close access request'}
       overlayClassName="responsive-sheet"
       onClose={onClose}
       dismissible={!busy}
-      initialFocusRef={mode === 'here' ? input : undefined}
+      initialFocusRef={
+        ask && canApprove ? firstChoice : mode === 'here' ? input : undefined
+      }
       initialFocusPolicy={mode === 'here' && !viewResult ? 'always' : 'panel'}
       footer={
         viewResult ? (
@@ -258,7 +287,7 @@ export function AccessRequestReview({
                 variant="primary"
                 type="submit"
                 form={formId}
-                disabled={busy}
+                disabled={busy || needsAnswer}
               >
                 {mode === 'here' ? 'Approve' : 'Continue'}
               </Button>
@@ -296,6 +325,51 @@ export function AccessRequestReview({
               {pendingCount} devices are asking right now. Type the number from{' '}
               {request.deviceName} only.
             </p>
+          )}
+          {login && <p>Asking as {login}</p>}
+          {login &&
+            !canApprove &&
+            (request.deviceOwner === 'operator-required' ||
+              mode === 'passkey-page') && (
+              <p>{pairingLoginCopy.answerElsewhere}</p>
+            )}
+          {login && ask && canApprove && (
+            <fieldset disabled={busy}>
+              <legend>Whose device is this?</legend>
+              <p>Your answer applies to everything under this sign-in.</p>
+              {needsAnswer && <p>Choose whose device this is first.</p>}
+              <label>
+                <input
+                  type="radio"
+                  name={formId}
+                  ref={firstChoice}
+                  checked={answer === false}
+                  onChange={() => setAnswer(false)}
+                />
+                This is my device
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name={formId}
+                  checked={answer === true}
+                  onChange={() => setAnswer(true)}
+                />
+                <span>Somebody else’s device</span>
+              </label>
+              {answer === false && !request.ownerHostLogin && (
+                <p>{confirmDeviceLogin(login)}</p>
+              )}
+              {answer === true && request.ownerHostLogin && (
+                <p>{ownLoginWarning(login)}</p>
+              )}
+            </fieldset>
+          )}
+          {login && request.deviceOwner === 'person' && canApprove && (
+            <p>This device will belong to {login}.</p>
+          )}
+          {canApprove && request.deviceOwner === 'operator' && !login && (
+            <p>{pairingApprovalCopy.operatorDevice}</p>
           )}
           {canApprove &&
             (mode === 'here' ? (

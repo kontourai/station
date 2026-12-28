@@ -3,6 +3,7 @@ import type {
   AutomationPollStream,
   AutomationPollStreamReason,
   AutomationRefusalReason,
+  AutomationRuleChatRefusal,
   AutomationStartFailure,
   AutomationSuppressionReason,
 } from '@kontourai/station-contracts/automation';
@@ -83,6 +84,16 @@ const AUTOMATION_DELIVERY_REASON_WORDS: Readonly<
   'agent-own-approval-required': 'Agent uses its own approval settings',
   'task-not-canceled': 'Task could not be canceled',
   'untrusted-marks-unavailable': 'Chat could not be marked untrusted',
+};
+
+/** Why a rule that writes in a chat writes nothing there now. */
+export const AUTOMATION_CHAT_REFUSAL_WORDS: Readonly<
+  Record<AutomationRuleChatRefusal, string>
+> = {
+  'chat-missing': 'Writes nothing: the chat no longer exists.',
+  'chat-not-owners': 'Writes nothing: the chat isn’t yours.',
+  'chat-unknown':
+    'Writes nothing right now: Station can’t tell whose chat this is.',
 };
 
 /** A delivery reason's words, or the reason itself if it is unknown here. */

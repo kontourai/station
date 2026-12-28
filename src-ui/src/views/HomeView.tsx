@@ -11,6 +11,8 @@ import {
 import { Button } from '../components/Button';
 import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
+import { useApiBase } from '../contexts/ApiBaseContext';
+import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
 import { RequiredSlotHost } from '../workspace-panes/RequiredSlotHost';
@@ -20,14 +22,23 @@ import {
   HomeWorkspacePane,
   HomeWorkspacePaneBindingProvider,
 } from './home/HomeWorkspacePane';
+import { useHomeViewer } from './home/home-viewer';
 import { useHomeViewModel } from './home/useHomeViewModel';
 import {
   useRevokeWorkspaceHomeRole,
   useWorkspaceHomeRoleStatus,
 } from './home/useWorkspaceHomeRole';
+import { settingsStationAccess } from './settings/SettingsStationAccess';
 import './HomeView.css';
 
 const homeRecovery = registerBuiltinRecovery('Home');
+
+// Only an invited person's Home; the owner's never loads it.
+const InvitedHome = lazy(() =>
+  import('./home/invited/InvitedHome').then((module) => ({
+    default: module.InvitedHome,
+  })),
+);
 
 // Lazy for the same reason `getBuiltinWorkspacePaneRenderer` is not imported
 // here: the granted path exists only after an explicit grant, so the root
@@ -90,13 +101,14 @@ interface HomeViewProps {
   onNavigate: (view: NavigationView) => void;
 }
 
-function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
+function BuiltinHome({ onNavigate }: Pick<HomeViewProps, 'onNavigate'>) {
   const model = useHomeViewModel(onNavigate);
   return (
-    <HomeWorkspacePaneBindingProvider
-      binding={{ model, continuation, onNavigate }}
-    >
-      <WorkListsUpdatingProbe source={model.workUpdating} />
+    <HomeWorkspacePaneBindingProvider binding={{ model, onNavigate }}>
+      <WorkListsUpdatingProbe
+        source={model.workUpdating}
+        streamApiBase={model.apiBase}
+      />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
         instance={WORKSPACE_HOME_PANE_INSTANCE}
@@ -105,7 +117,30 @@ function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
   );
 }
 
-export function HomeView({ continuation, onNavigate }: HomeViewProps) {
+/**
+ * Home shows what the person who is looking can do. Station has answered who
+ * that is, or failed to, before any page mounts (`AuthorityQueryProvider`), so
+ * neither Home is shown for a moment to the other.
+ */
+export function HomeView(props: HomeViewProps) {
+  const { observation } = useAuthorityPersistence();
+  const { apiBase } = useApiBase();
+  if (useHomeViewer(apiBase, settingsStationAccess(observation)) !== 'Member')
+    return <OwnerHome {...props} />;
+  return (
+    <section className="home-view" aria-label="Home">
+      <Suspense
+        fallback={
+          <SkeletonList count={3} label="Loading what is shared with you" />
+        }
+      >
+        <InvitedHome onNavigate={props.onNavigate} />
+      </Suspense>
+    </section>
+  );
+}
+
+function OwnerHome({ continuation, onNavigate }: HomeViewProps) {
   const config = useConfig();
   // The built-in is mounted directly rather than looked up through
   // `getBuiltinWorkspacePaneRenderer`, and only that lookup is skipped —
@@ -123,7 +158,7 @@ export function HomeView({ continuation, onNavigate }: HomeViewProps) {
   const closeHome = () => onNavigate(continuation ?? { type: 'settings' });
   const builtinHome = builtinSelected ? (
     <RequiredSlotRenderBoundary registration={homeRecovery}>
-      <BuiltinHome continuation={continuation} onNavigate={onNavigate} />
+      <BuiltinHome onNavigate={onNavigate} />
     </RequiredSlotRenderBoundary>
   ) : null;
 

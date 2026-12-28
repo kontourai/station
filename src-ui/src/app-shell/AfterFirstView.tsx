@@ -10,7 +10,14 @@ let passed = false;
  * (`idleAfterFirstView`), so its chunks and reads are not among what Home's
  * first view waits on.
  */
-export function AfterFirstView({ children }: { children: ReactNode }) {
+export function AfterFirstView({
+  children,
+  before = null,
+}: {
+  children: ReactNode;
+  /** What holds the place until then. */
+  before?: ReactNode;
+}) {
   const [shown, setShown] = useState(passed);
   useEffect(() => {
     if (shown) return;
@@ -19,5 +26,5 @@ export function AfterFirstView({ children }: { children: ReactNode }) {
       setShown(true);
     });
   }, [shown]);
-  return shown ? children : null;
+  return shown ? children : before;
 }

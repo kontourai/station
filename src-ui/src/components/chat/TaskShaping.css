@@ -1,7 +1,14 @@
+.task-proposal,
+.task-proposal__link-notice {
+  max-inline-size: 40rem;
+}
+/* The compact card already reserves the same space as its loading state. */
+.task-proposal__link-notice.attached-notice--line {
+  min-block-size: 0;
+}
 .task-proposal {
   display: grid;
   gap: var(--k-space-3);
-  max-inline-size: 40rem;
   padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);
@@ -30,10 +37,22 @@
   align-items: center;
   padding-block: var(--k-space-1);
 }
-.task-proposal--created {
+/* Reserve the confirmed label's width while the link is checked. */
+.task-proposal__result {
+  display: inline-grid;
+}
+.task-proposal__result::before,
+.task-proposal__result > span {
+  grid-area: 1 / 1;
+}
+.task-proposal__result::before {
+  content: attr(data-confirmed);
+  visibility: hidden;
+}
+.task-proposal--created[data-confirmed="true"] {
   border-color: color-mix(in srgb, var(--k-positive) 45%, var(--k-line));
 }
-.task-proposal--created .live-status-glyph {
+.task-proposal--created[data-confirmed="true"] .live-status-glyph {
   color: var(--k-positive);
 }
 .task-proposal--declined {

@@ -101,3 +101,13 @@ export function ScheduleEmptyState({
     </div>
   );
 }
+
+/** The same page for somebody whose automations wouldn't run. */
+export function OwnerSetsThemUp() {
+  return (
+    <Empty
+      label="Automations are set up by this Station's owner"
+      description="An automation runs an agent, and an agent answers only its owner."
+    />
+  );
+}

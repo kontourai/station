@@ -1,6 +1,8 @@
+import type { DeleteConversationResult } from '@kontourai/station-contracts/orchestration';
 import {
   useInfiniteQuery,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -10,6 +12,7 @@ import {
   acknowledgeConversation as acknowledgeConversationRaw,
   deleteConversation as deleteConversationRaw,
   forkConversation as forkConversationRaw,
+  getConversationDeletionPreview,
   getConversationMessages,
   listAgentConversationPage,
   listAgentConversations,
@@ -31,6 +34,7 @@ import {
   useCancelWhenInactive,
 } from '../query-core';
 import { conversationQueries } from '../queryFactories';
+import { dispatchOrchestrationCommand } from './chatRuntimeOrchestration';
 import { mapConversationMessages } from './chatRuntimeStream';
 import type {
   ConversationListItem,
@@ -257,7 +261,11 @@ export async function fetchMessageSearch(
     error?: string;
   };
   if (!response.ok || !result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to search messages'));
+    // With its status, so a caller can tell a refusal from an outage.
+    throw Object.assign(
+      new Error(apiErrorMessage(result, 'Failed to search messages')),
+      { status: response.status },
+    );
   }
   return {
     matches: result.data ?? [],
@@ -306,6 +314,7 @@ export async function fetchConversationInventory(
     limit?: number;
     signal?: AbortSignal;
     requestScope?: ApiRequestScope;
+    source?: 'store';
   },
 ): Promise<{
   items: ConversationListItem[];
@@ -319,6 +328,7 @@ export async function fetchConversationInventory(
   const page = (await listConversationInventory(resolvedApiBase, {
     limit: options?.limit ?? 100,
     ...(options?.cursor ? { cursor: options.cursor } : {}),
+    ...(options?.source ? { source: options.source } : {}),
     ...(options?.signal ? { signal: options.signal } : {}),
     ...(options?.requestScope ? { requestScope: options.requestScope } : {}),
   })) as {
@@ -327,7 +337,9 @@ export async function fetchConversationInventory(
     nextCursor?: string;
   };
   return {
-    items: page.items.map(withNormalizedAnswerability),
+    items: page.items
+      .filter((item) => !options?.source || item.source === options.source)
+      .map(withNormalizedAnswerability),
     hasMore: page.hasMore,
     ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
   };
@@ -337,13 +349,14 @@ export async function acknowledgeConversation(
   conversationId: string,
   updatedAt: string,
   readVersion?: number,
+  options?: { keepalive?: boolean },
 ): Promise<void> {
   const apiBase = await _getApiBase();
   await acknowledgeConversationRaw(
     apiBase,
     conversationId,
     updatedAt,
-    undefined,
+    options,
     readVersion,
   );
 }
@@ -513,11 +526,18 @@ export function useConversationsQuery(
 }
 
 export function useConversationInventoryQuery(
-  config?: QueryConfig<ConversationListItem[]>,
+  config?: QueryConfig<ConversationListItem[]> & {
+    /** Only the chats saved as files (see `ConversationInventoryOptions`). */
+    source?: 'store';
+  },
 ) {
   const readTarget = captureConnectionReadTarget(config?.readTarget);
   const queryClient = useQueryClient();
-  const queryKey = conversationQueries.inventory(readTarget).queryKey;
+  const source = config?.source;
+  const read = source
+    ? conversationQueries.fileChats(readTarget)
+    : conversationQueries.inventory(readTarget);
+  const { queryKey } = read;
   const enabled = config?.enabled ?? true;
   const query = useInfiniteQuery({
     queryKey,
@@ -525,11 +545,12 @@ export function useConversationInventoryQuery(
       fetchConversationInventory(readTarget?.targetApiBase, {
         ...(readTarget ? { requestScope: readTarget.requestScope } : {}),
         ...(typeof pageParam === 'string' ? { cursor: pageParam } : {}),
+        ...(source ? { source, limit: 50 } : {}),
         signal,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => (page.hasMore ? page.nextCursor : undefined),
-    staleTime: config?.staleTime ?? conversationQueries.inventory().staleTime,
+    staleTime: config?.staleTime ?? read.staleTime,
     gcTime:
       config?.gcTime ??
       queryClient.getQueryDefaults(queryKey)?.gcTime ??
@@ -561,6 +582,8 @@ export interface AcknowledgeConversationVariables {
   conversationId: string;
   updatedAt: string;
   readVersion?: number;
+  /** Lets the write outlive the page, for one sent while it is closing. */
+  keepalive?: boolean;
 }
 
 export function useAcknowledgeConversationMutation(
@@ -574,8 +597,13 @@ export function useAcknowledgeConversationMutation(
     AcknowledgeConversationVariables,
     InventorySnapshot | undefined
   >({
-    mutationFn: ({ conversationId, updatedAt, readVersion }) =>
-      acknowledgeConversation(conversationId, updatedAt, readVersion),
+    mutationFn: ({ conversationId, updatedAt, readVersion, keepalive }) =>
+      acknowledgeConversation(
+        conversationId,
+        updatedAt,
+        readVersion,
+        keepalive ? { keepalive } : undefined,
+      ),
     // #3075: the row reads as read the moment it is opened, by the server's
     // own rule; a refusal restores it. Only the rendered content version can
     // say what was read; without one the server's answer decides.
@@ -623,6 +651,9 @@ export function useRenameConversationMutation(
       queryClient.invalidateQueries({
         queryKey: conversationQueries.inventory().queryKey,
       });
+      queryClient.invalidateQueries({
+        queryKey: conversationQueries.fileChats().queryKey,
+      });
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
@@ -662,10 +693,72 @@ export function useRegenerateConversationTitleMutation(
       queryClient.invalidateQueries({
         queryKey: conversationQueries.inventory().queryKey,
       });
+      queryClient.invalidateQueries({
+        queryKey: conversationQueries.fileChats().queryKey,
+      });
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) =>
       options?.onError?.(error as Error, variables),
+  });
+}
+
+const RETRY_LONGEST_MS = 15_000;
+
+/** Deleted meanwhile, or somewhere else: asking again changes nothing. */
+const isGone = (error: unknown) =>
+  [404, 410].includes(Number((error as { status?: unknown } | null)?.status));
+
+/**
+ * What deleting each of these chats would take, stop and leave, as it stands
+ * now. One that can't be read is asked again by itself, until the question is
+ * closed.
+ */
+export function useConversationDeletionPreviews(
+  conversationIds: readonly string[],
+) {
+  return useQueries({
+    queries: conversationIds.map((conversationId) => ({
+      queryKey: ['conversation-deletion', conversationId],
+      queryFn: async () =>
+        getConversationDeletionPreview(await _getApiBase(), conversationId),
+      // Never an earlier answer: a person decides by this one.
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+      refetchInterval: ({
+        state,
+      }: {
+        state: { status: string; error: unknown; errorUpdateCount: number };
+      }) =>
+        state.status === 'error' && !isGone(state.error)
+          ? Math.min(1_000 * 2 ** state.errorUpdateCount, RETRY_LONGEST_MS)
+          : (false as const),
+    })),
+    combine: (results) =>
+      results.map(({ data, isError, error }) => ({
+        data,
+        isError,
+        gone: isError && isGone(error),
+      })),
+  });
+}
+
+/** Deletes a chat that Station keeps, for good. */
+export function useDeleteChatMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (threadId: string) =>
+      dispatchOrchestrationCommand<DeleteConversationResult>({
+        type: 'deleteConversation',
+        threadId,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      void queryClient.invalidateQueries({
+        queryKey: conversationQueries.inventory().queryKey,
+      });
+    },
   });
 }
 
@@ -690,6 +783,9 @@ export function useDeleteConversationMutation(
       });
       queryClient.invalidateQueries({
         queryKey: conversationQueries.inventory().queryKey,
+      });
+      queryClient.invalidateQueries({
+        queryKey: conversationQueries.fileChats().queryKey,
       });
       queryClient.removeQueries({
         queryKey: ['messages', variables.agentSlug, variables.conversationId],

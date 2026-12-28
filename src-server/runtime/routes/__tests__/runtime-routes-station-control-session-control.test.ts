@@ -266,6 +266,13 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         canUserReadSession: (threadId: string, authority: { userId: string }) =>
           ownerOf(threadId) !== undefined &&
           ownerOf(threadId) === authority.userId,
+        ownerWritesInSomebodyElses: () => false,
+        canUserMutateSession: (
+          threadId: string,
+          userId: string | undefined,
+          _tenant: unknown,
+          narrowed: boolean,
+        ) => !narrowed && userId !== undefined && ownerOf(threadId) === userId,
         hasActiveTurn: (threadId: string) => support.busy.has(threadId),
         dispatchWithReceipt: async (command: Record<string, unknown>) => {
           support.commands.push(command);

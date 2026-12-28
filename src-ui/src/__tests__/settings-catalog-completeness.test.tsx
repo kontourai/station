@@ -19,7 +19,10 @@ import {
   authenticatedFetch,
   type CoreUpdateStatus,
 } from '@kontourai/station-sdk';
-import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import {
+  listProjectViews,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -31,6 +34,10 @@ import {
 } from '@testing-library/react';
 import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  accountConflict,
+  signedInOwnerDevice,
+} from '../../../tests/helpers/account-replies';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -47,9 +54,15 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
 } from '../views/settings/settings-catalog';
-import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
+import {
+  RESETTABLE_STATION_SETTING_KEYS,
+  TERMINAL_HISTORY_OVERRIDES,
+} from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ provider: 'test', user: { alias: 'river' } }),
+}));
 const deliveryObservation = {
   scope: 'current-process',
   observedAt: '2026-12-10T12:00:00.000Z',
@@ -400,13 +413,17 @@ vi.mock('@kontourai/station-sdk', async () => {
     useConfigProvenanceQuery: (slug?: string) => ({
       data: slug ? projectProvenance : configProvenance,
     }),
-    useProjectsQuery: () => ({ data: projectList }),
+    useProjectsQuery: () => ({
+      data: projectList,
+      error: projectsError,
+      refetch: vi.fn(),
+    }),
     useProjectQuery: (slug: string) => ({
       data: slug ? projectRecord : undefined,
       dataUpdatedAt: projectReadAt,
     }),
     useUpdateProjectMutation: () => ({ mutateAsync: updateProjectAsync }),
-    // Settings mounts `UsageTelemetryDisclosure`, and #1608 made its decision
+    // Settings mounts the usage choice, and #1608 made its decision
     // hook read the shared `['config']` query and its write path so the offered
     // choice cannot contradict a setting changed since the inventory was
     // fetched. Both are reached before the disclosure's own early return, so
@@ -418,15 +435,11 @@ vi.mock('@kontourai/station-sdk', async () => {
     // about.
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
-    useTelemetryDeliveryStatusQuery: () => {
-      if (!projectSharingPreviewEnabled)
-        throw new Error('Catalog fixture has no captured telemetry authority');
-      return {
-        data: catalogTelemetryDelivery,
-        isFetching: false,
-        isError: false,
-      };
-    },
+    useTelemetryDeliveryStatusQuery: () => ({
+      data: catalogTelemetryDelivery,
+      isFetching: false,
+      isError: false,
+    }),
     useCheckTelemetryConnectionMutation: () => ({
       isError: false,
       isPending: false,
@@ -637,6 +650,7 @@ let configProvenance: Record<string, { source: string }> = {};
 // selector offers. Mutable for the same reason `configProvenance` is — which
 // keys a project overrides is what every assertion below varies.
 let projectProvenance: Record<string, { source: string; scope?: string }> = {};
+let projectsError: unknown;
 let projectList: { slug: string; name?: string }[] = [];
 let projectRecord: Record<string, unknown> | undefined;
 let projectReadAt = 1;
@@ -665,20 +679,15 @@ let deviceChatFontSize: number | null = 14;
 const setDeviceSetting = vi.fn();
 const resetDeviceSetting = vi.fn();
 const resetDeviceSettings = vi.fn();
-/**
- * #2144 slice 6 item D: what the disclosure query reports about a telemetry
- * DESTINATION. Partial mock — only the shared hook is replaced, so the real
- * `UsageTelemetryDisclosure` card and the real summary function still run.
- */
+/** What the read about usage numbers answers; only the hook is replaced. */
 let telemetryEndpointConfigured: boolean | undefined;
 let telemetryDisclosureRevision = 'settings-revision';
 let telemetryAuthorDestination: string | undefined;
 /** The read's own state, which the row must not speak ahead of. */
 let telemetryDisclosureSettled = true;
-let telemetryDisclosureIsError = false;
 /** What the disclosure reports this caller may choose; absent = older host. */
 let telemetryCapabilities: TelemetryChoiceCapabilities | undefined;
-/** Only the MAIN disclosure read failed (`isError` also covers the author read). */
+/** The main read failed. */
 let telemetryDisclosureReadError = false;
 let telemetryDnt = false;
 let telemetryStatusFailed = false;
@@ -701,7 +710,15 @@ vi.mock('../hooks/useTelemetryStatus', async (importOriginal) => {
                 id,
                 {
                   tier: telemetryDnt ? 'off' : 'lite',
-                  reason: telemetryDnt ? 'DNT' : 'user',
+                  reason: telemetryDnt
+                    ? 'DNT'
+                    : (
+                          configSnapshot.config?.telemetryTier as
+                            | TelemetryTierChoices
+                            | undefined
+                        )?.[id as 'kontour' | 'operator'] === 'full'
+                      ? 'disclosure'
+                      : 'user',
                   fullAvailable:
                     id === 'operator' || !!telemetryAuthorDestination,
                   userChoice: (
@@ -716,14 +733,12 @@ vi.mock('../hooks/useTelemetryStatus', async (importOriginal) => {
     }),
   };
 });
-vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
+vi.mock('../hooks/useUsageSharing', async (importOriginal) => {
   const actual =
-    await importOriginal<
-      typeof import('../components/UsageTelemetryDisclosure')
-    >();
+    await importOriginal<typeof import('../hooks/useUsageSharing')>();
   return {
     ...actual,
-    useUsageTelemetryDisclosureState: () => ({
+    useUsageSharing: () => ({
       data:
         telemetryEndpointConfigured === undefined
           ? undefined
@@ -744,15 +759,16 @@ vi.mock('../components/UsageTelemetryDisclosure', async (importOriginal) => {
                 : {}),
               events: {
                 station_started: {
-                  description: 'Station completed startup.',
+                  description: 'Station started.',
                   properties: { platform: { domain: ['linux'] } },
                 },
               },
             },
-      isError: telemetryDisclosureIsError,
       readError: telemetryDisclosureReadError,
       settled: telemetryDisclosureSettled,
-      outstanding: false,
+      question: [],
+      askedAgain: false,
+      questionId: '',
     }),
   };
 });
@@ -780,7 +796,6 @@ function deviceDefault<T>(key: string): T {
     .defaultValue as unknown as T;
 }
 let deviceChatSettings = {
-  showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
   diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -794,8 +809,6 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     hapticsEnabled: true,
     accentColor: null,
     developerToolsEnabled,
-    // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
-    confirmConversationDelete: true,
     sidebarSections: {
       openChatsCollapsed: false,
       openChatsHidden: false,
@@ -936,14 +949,20 @@ vi.mock('../views/settings/CoreUpdateCheck', () => ({
 }));
 
 /**
- * The save error's own Retry. A settings section that failed to load shows a
- * Retry of its own on the same page, so the save one is asked for by its alert.
+ * Saving again after a refusal: the bar that says so also holds Save.
  */
 const saveRetry = () =>
-  within(screen.getByRole('alert', { name: 'Settings save error' })).getByRole(
+  within(screen.getByRole('group', { name: 'Save settings' })).getByRole(
     'button',
-    { name: 'Retry' },
+    { name: 'Save' },
   );
+
+/** Rows keep an empty status region ready, so the page has several. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join(' ');
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
@@ -979,6 +998,7 @@ describe('settings catalog completeness', () => {
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     configProvenance = {};
     projectProvenance = {};
+    projectsError = undefined;
     projectList = [{ slug: 'atlas', name: 'Atlas' }];
     projectRecord = undefined;
     projectReadAt = 1;
@@ -988,14 +1008,12 @@ describe('settings catalog completeness', () => {
     deviceChatFontSize = 14;
     deviceFeatureSettings = DEFAULT_DEVICE_FEATURE_SETTINGS;
     deviceChatSettings = {
-      showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
       diffWrap: deviceDefault<boolean>('diffWrap'),
     };
     telemetryEndpointConfigured = undefined;
     telemetryDisclosureSettled = true;
-    telemetryDisclosureIsError = false;
     telemetryCapabilities = undefined;
     telemetryDisclosureReadError = false;
     setDeviceSetting.mockClear();
@@ -1021,7 +1039,7 @@ describe('settings catalog completeness', () => {
           value={{
             status: settingsObservation ? 'verified' : 'unavailable',
             observation: settingsObservation,
-            namespace: null,
+            namespace: 'catalog-fixture',
           }}
         >
           <Suspense
@@ -1045,14 +1063,6 @@ describe('settings catalog completeness', () => {
       </QueryClientProvider>
     );
     const result = render(tree());
-    // Catalog evidence includes explicitly expanded Advanced controls.
-    const advanced = result.container.querySelector(
-      '[data-catalog-id="usage-telemetry"] > details > summary',
-    );
-    if (advanced?.parentElement?.tagName === 'DETAILS') {
-      advanced.parentElement.setAttribute('open', '');
-      fireEvent(advanced.parentElement, new Event('toggle'));
-    }
     return {
       container: result.container,
       unmount: result.unmount,
@@ -1137,23 +1147,19 @@ describe('settings catalog completeness', () => {
     ).toBe('/customize');
     expect(facts.getByText('Devices with access')).toBeTruthy();
     expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
-    expect(
-      device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
-        ?.textContent,
-    ).toContain('On');
     const destinations = [
       [account, 'Account', 'account-status'],
       [account, 'Theme', 'theme'],
       [device, 'Notifications', 'push-notifications'],
       [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
       [account, 'Chat', 'model-picker-preferences'],
-      [device, 'Show estimates', 'show-estimated-costs'],
+      [account, 'Under each answer', 'under-each-answer'],
       [device, 'Chat layout', 'chat-dock-position'],
       [device, 'Sounds', null],
       [device, 'Voice', 'speech-to-text'],
       [station, 'Permissions and safety', 'default-approval-mode'],
       [station, 'Workspaces and terminals', 'default-workspace-isolation'],
-      [station, 'Privacy & sharing', 'usage-telemetry'],
+      [station, 'Privacy & sharing', null],
       [station, 'Memory', 'knowledge-conversation-history'],
       [station, 'Updates and backup', 'core-app-updates'],
     ] as const;
@@ -1180,25 +1186,14 @@ describe('settings catalog completeness', () => {
         );
         if (title !== 'Permissions and safety')
           expect(new URL(href).searchParams.get('highlight')).toBe(setting);
-      } else {
-        const sounds = screen.getByText('Notification sounds', {
-          selector: 'summary',
-        });
-        fireEvent.click(sounds);
+      } else if (title === 'Privacy & sharing') {
         expect(
-          screen.getByRole('combobox', { name: 'Approval requests sound' }),
+          await screen.findByRole('link', { name: 'Usage numbers' }),
         ).toBeTruthy();
-      }
-      if (title === 'Show estimates') {
-        const showCosts = screen.getByRole('switch', {
-          name: 'Show estimated costs',
-        });
-        expect(showCosts.getAttribute('aria-checked')).toBe('true');
-        fireEvent.click(showCosts);
-        expect(setDeviceSetting).toHaveBeenCalledWith(
-          'showEstimatedCosts',
-          false,
-        );
+      } else {
+        expect(
+          screen.getByRole('switch', { name: 'Needs you sound' }),
+        ).toBeTruthy();
       }
       page.unmount();
     }
@@ -1228,7 +1223,7 @@ describe('settings catalog completeness', () => {
   });
 
   test.each([true, false])(
-    'a Member can explore permission settings but cannot edit them with Overview %s',
+    'a Member sees only their own settings, not the Station’s permissions, with Overview %s',
     async (overviewEnabled) => {
       overviewPreviewEnabled = overviewEnabled;
       permissionsPreviewEnabled = true;
@@ -1252,48 +1247,19 @@ describe('settings catalog completeness', () => {
         dataUpdatedAt: 2,
       };
       window.history.replaceState({}, '', '/settings?view=permissions');
-      await renderSettings();
-      const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
-        name: 'Default approval mode',
-      });
-      expect(approval.value).toBe('ask');
-      expect(approval.matches(':disabled')).toBe(true);
-      const info = screen.getByRole('button', { name: 'More about This chat' });
-      expect(info.matches(':disabled')).toBe(false);
-      fireEvent.click(info);
-      expect(screen.getByRole('tooltip').textContent).toContain(
-        'picked in the composer',
+      const { container } = await renderSettings();
+      // Their own sections stay; the Station's approval settings, and the
+      // preview that lists the owner's Projects and agents, are the owner's.
+      await waitFor(() =>
+        expect(screen.getAllByText('Appearance').length).toBeGreaterThan(0),
       );
+      expect(container.querySelector('#section-permissions')).toBeNull();
       expect(
-        screen
-          .getByRole('link', { name: 'Permissions and safety' })
-          .getAttribute('aria-current'),
-      ).toBe('location');
+        screen.queryByRole('combobox', { name: 'Default approval mode' }),
+      ).toBeNull();
       expect(
-        screen
-          .getByRole('combobox', { name: 'Preview engine' })
-          .matches(':disabled'),
-      ).toBe(false);
-      expect(
-        (
-          await screen.findByRole('combobox', { name: 'Guardian mode' })
-        ).matches(':disabled'),
-      ).toBe(true);
-      const guardianInfo = screen.getByRole('button', {
-        name: 'More about Approval guardian',
-      });
-      expect(guardianInfo.matches(':disabled')).toBe(false);
-      fireEvent.click(guardianInfo);
-      expect(
-        screen
-          .getAllByRole('tooltip')
-          .some((tip) => tip.textContent?.includes('Judges each call')),
-      ).toBe(true);
-      expect(
-        screen.getByText(
-          'Members can view Station settings. Owners can change them.',
-        ),
-      ).toBeTruthy();
+        screen.queryByRole('combobox', { name: 'Preview engine' }),
+      ).toBeNull();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       expect(updateConfig).not.toHaveBeenCalled();
     },
@@ -1459,22 +1425,16 @@ describe('settings catalog completeness', () => {
         name: 'Project sharing with local accounts',
       });
     }
-    const view = new URLSearchParams(window.location.search).get('view');
-    if (view === 'overview' || view === 'telemetry') {
-      await screen.findByRole('group', { name: 'Usage sharing' });
-      const advanced = container.querySelector(
-        '[data-catalog-id="usage-telemetry"] > details',
-      );
-      if (!advanced) throw new Error('Missing sharing Advanced controls');
-      advanced.setAttribute('open', '');
-      fireEvent(advanced, new Event('toggle'));
-    }
     return [
       ...container.querySelectorAll<HTMLElement>('[data-catalog-id]'),
     ].map((node) => node.dataset.catalogId!);
   }
 
-  function expectExactCatalog(rendered: string[], expected: string[]) {
+  // Shown only while this device holds choices its account does not have; the
+  // account preferences test proves both sides.
+  const ONLY_WHEN_NEEDED = ['account-preference-sync'];
+  function expectExactCatalog(rendered: string[], catalog: string[]) {
+    const expected = catalog.filter((id) => !ONLY_WHEN_NEEDED.includes(id));
     const renderedWithoutCatalog = rendered.filter(
       (id) => !expected.includes(id),
     );
@@ -1511,6 +1471,128 @@ describe('settings catalog completeness', () => {
         });
       } finally {
         invoke.mockRestore();
+      }
+    },
+  );
+
+  test.each([
+    { view: 'default', projectsRefused: true },
+    { view: 'default', projectsRefused: false },
+    { view: 'overview', projectsRefused: false },
+    { view: 'advanced', projectsRefused: false },
+    { view: 'chat', projectsRefused: false },
+  ])(
+    'Settings limits the paired phone account action to missing Station settings in $view (Project list refused $projectsRefused)',
+    async ({ view, projectsRefused }) => {
+      const sdk = await vi.importActual<
+        typeof import('@kontourai/station-sdk')
+      >('@kontourai/station-sdk');
+      const apiBase = 'http://station.test';
+      sdk._setApiBase(apiBase);
+      settingsObservation = {
+        schemaVersion: 'station.authority-observation/v1',
+        environmentId: 'local-station',
+        principal: { kind: 'human', id: 'human:account:member' },
+        grant: {
+          kind: 'device',
+          deviceId: 'phone',
+          grantedScopes: ['orchestration:read'],
+        },
+      };
+      configSnapshot = {
+        config: null,
+        dataUpdatedAt: 0,
+        error: new Error(signedInOwnerDevice.body.error),
+        retry: vi.fn(),
+      };
+      // Chat and Advanced can still be open before the member's access
+      // has been verified. Afterwards only the device sections are selectable.
+      if (view === 'chat' || view === 'advanced') settingsObservation = null;
+      overviewPreviewEnabled = view === 'overview';
+      window.history.replaceState(
+        {},
+        '',
+        view === 'default' ? '/settings' : `/settings?view=${view}`,
+      );
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: RequestInfo | URL) => {
+          const path = new URL(url instanceof Request ? url.url : url).pathname;
+          if (path === '/api/projects')
+            return Response.json(accountConflict.body, {
+              status: accountConflict.status,
+            });
+          if (path === '/api/plugins/visibility')
+            return Response.json(signedInOwnerDevice.body, {
+              status: signedInOwnerDevice.status,
+            });
+          return Response.json({}, { status: 404 });
+        }),
+      );
+      try {
+        if (projectsRefused)
+          projectsError = await listProjectViews(apiBase).catch(
+            (error: unknown) => error,
+          );
+        const refusal = await sdk
+          .fetchPluginVisibility()
+          .catch((error: unknown) => error);
+        if (
+          !sdk.isPluginVisibilityForbidden(refusal) ||
+          !(refusal instanceof Error)
+        )
+          throw new Error('Expected operator access to be refused');
+        pluginVisibilityStale = { error: refusal };
+        const { container } = await renderSettings();
+        expect(
+          await screen.findByText(
+            projectsRefused
+              ? 'Sign out to go on using Station here.'
+              : 'Only this Station’s owner can do this',
+          ),
+        ).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: 'Sign out on this device' }),
+        ).toBeTruthy();
+        expect(screen.queryByText('Unable to load settings')).toBeNull();
+
+        if (view === 'overview') {
+          expect(await screen.findByText('Connected')).toBeTruthy();
+          window.history.replaceState({}, '', '/settings?view=appearance');
+          fireEvent(window, new PopStateEvent('popstate'));
+          await waitFor(() =>
+            expect(container.querySelector('#section-appearance')).toBeTruthy(),
+          );
+          expect(
+            screen.queryByText('Only this Station’s owner can do this'),
+          ).toBeNull();
+          expect(
+            screen.queryByRole('button', { name: 'Sign out on this device' }),
+          ).toBeNull();
+        } else if (view === 'advanced') {
+          expect(
+            container.querySelector('#section-developer-tools'),
+          ).toBeTruthy();
+          expect(
+            container.querySelector('[aria-label="This Station settings"]'),
+          ).toBeNull();
+        } else if (view === 'chat') {
+          const chat = container.querySelector<HTMLElement>('#section-chat');
+          if (!chat) throw new Error('Chat settings missing');
+          const action = within(chat).getByRole('button', {
+            name: 'Sign out on this device',
+          });
+          expect(action.closest('.empty--compact')).toBeTruthy();
+          expect(
+            within(chat).queryByText("Couldn't load Station chat settings"),
+          ).toBeNull();
+          fireEvent.change(within(chat).getByRole('slider'), {
+            target: { value: '18' },
+          });
+          expect(setDeviceSetting).toHaveBeenCalledWith('chatFontSize', 18);
+        }
+      } finally {
+        vi.unstubAllGlobals();
       }
     },
   );
@@ -1597,7 +1679,7 @@ describe('settings catalog completeness', () => {
       error: new Error('config read failed'),
       retry,
     };
-    deviceChatSettings = { ...deviceChatSettings, showEstimatedCosts: false };
+    deviceChatSettings = { ...deviceChatSettings, chatDockAutoHide: false };
     window.history.replaceState({}, '', '/settings?view=chat');
 
     const { container } = await renderSettings();
@@ -1616,9 +1698,9 @@ describe('settings catalog completeness', () => {
     fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Show estimated costs' }),
+      screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
     );
-    expect(setDeviceSetting.mock.calls).toEqual([['showEstimatedCosts', true]]);
+    expect(setDeviceSetting.mock.calls).toEqual([['chatDockAutoHide', true]]);
   });
 
   test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
@@ -1726,7 +1808,10 @@ describe('settings catalog completeness', () => {
       try {
         window.history.replaceState({}, '', '/settings?view=host-runtime');
         const { container } = await renderSettings();
-        expect(container.querySelector('#section-host-runtime')).toBeTruthy();
+        // Host options are the Station owner's: a Member doesn't see them.
+        expect(Boolean(container.querySelector('#section-host-runtime'))).toBe(
+          role === 'owner',
+        );
         expect(
           Boolean(screen.queryByLabelText('Per-engine memory (MiB)')),
         ).toBe(visible);
@@ -1899,15 +1984,17 @@ describe('settings catalog completeness', () => {
         (entry) => [entry.configKeys?.[0] as string, entry.id],
       ),
     );
-    const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.map(
-      (key) => idForKey.get(key as string) as string,
-    ).filter(
-      (id) =>
-        id !== 'surface-trust' &&
-        id !== 'station-routes' &&
-        // Hidden for the first release (Developer tools).
-        id !== 'device-helper-url',
-    );
+    const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.filter(
+      (key) => !TERMINAL_HISTORY_OVERRIDES.some((limit) => key === limit),
+    )
+      .map((key) => idForKey.get(key as string) as string)
+      .filter(
+        (id) =>
+          id !== 'surface-trust' &&
+          id !== 'station-routes' &&
+          // Hidden for the first release (Developer tools).
+          id !== 'device-helper-url',
+      );
     expect(expected.filter(Boolean)).toHaveLength(expected.length);
     const domOrder = () =>
       [...container.querySelectorAll('[data-catalog-id]')]
@@ -2052,23 +2139,27 @@ describe('settings catalog completeness', () => {
       ).toBeNull();
     });
 
-    test('a per-run ceiling heals to Agent runs and is focused', async () => {
+    test('a Workspace checkpoints link opens Agent runs and focuses its row', async () => {
       window.history.replaceState(
         {},
         '',
-        '/settings?view=station-config&highlight=default-max-turns',
+        '/settings?view=station-config&highlight=workspace-checkpoints',
       );
       const { container } = await renderSettings();
 
       await waitFor(() =>
         expect(window.location.search).toBe('?view=agent-runs'),
       );
-      expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-      await waitFor(() =>
-        expect(document.activeElement).toBe(
-          screen.getByLabelText('Default max turns'),
-        ),
+      const row = container.querySelector(
+        '#section-agent-runs #workspace-checkpoints',
       );
+      expect(row).toBeTruthy();
+      const toggle = screen.getByRole('switch', {
+        name: 'Workspace checkpoints',
+      });
+      expect(row?.contains(toggle)).toBe(true);
+      // A deep link focuses the row when its only control is a button.
+      await waitFor(() => expect(document.activeElement).toBe(row));
       expect(
         screen.queryByText('That Settings target is no longer available.'),
       ).toBeNull();
@@ -2134,8 +2225,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2145,7 +2236,7 @@ describe('settings catalog completeness', () => {
       ),
     ).toBeTruthy();
     expect(updateConfig).toHaveBeenCalledWith(
-      expect.objectContaining({ defaultMaxTurns: 201 }),
+      expect.objectContaining({ defaultChatFontSize: 18 }),
     );
     expect(sdk.updateAppLogLevel).toHaveBeenCalledWith(
       'http://station.test',
@@ -2180,8 +2271,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2205,8 +2296,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2333,17 +2424,42 @@ describe('settings catalog completeness', () => {
     updateConfig.mockResolvedValueOnce(undefined);
     await renderedCatalogIds();
 
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-    expect(updateConfig).toHaveBeenCalledWith({ defaultMaxTurns: 201 });
+    expect(updateConfig).toHaveBeenCalledWith({
+      defaultChatFontSize: 18,
+    });
     expect(sdk.updateAppLogLevel).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
     );
+  });
+
+  test('saving the address of an own receiver reads again who gets something', async () => {
+    window.history.replaceState({}, '', '/settings?view=own-monitoring');
+    updateConfig.mockResolvedValueOnce(undefined);
+    await renderSettings();
+    invalidateQuery.mockClear();
+    fireEvent.change(await screen.findByLabelText('Product receiver address'), {
+      target: { value: 'https://counts.example.com/events' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({
+        productTelemetryEndpoint: 'https://counts.example.com/events',
+      }),
+    );
+    for (const read of [
+      'telemetry-status',
+      'usage-telemetry-disclosure',
+      'telemetry-delivery',
+      'telemetry-outbox',
+    ])
+      await waitFor(() => expect(invalidateQuery).toHaveBeenCalledWith([read]));
   });
 
   describe('Past conversations in Knowledge (knowledgeStores)', () => {
@@ -2428,7 +2544,7 @@ describe('settings catalog completeness', () => {
               status: 'skipped',
               skippedAt: '2026-10-01T00:00:00.000Z',
             },
-            defaultMaxTurns: 201,
+            defaultChatFontSize: 18,
           },
         }),
     });
@@ -2440,7 +2556,9 @@ describe('settings catalog completeness', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-    expect(updateConfig).toHaveBeenCalledWith({ defaultMaxTurns: 201 });
+    expect(updateConfig).toHaveBeenCalledWith({
+      defaultChatFontSize: 18,
+    });
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
     );
@@ -2449,7 +2567,7 @@ describe('settings catalog completeness', () => {
   test('a snapshot that arrives while the form is dirty is adopted once it is clean', async () => {
     const sdk = await import('@kontourai/station-sdk/app-config');
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: 1000,
     };
     vi.mocked(sdk.updateAppLogLevel).mockRejectedValueOnce(
@@ -2466,7 +2584,7 @@ describe('settings catalog completeness', () => {
     // Another client edits a key this form never touched, while the draft is
     // still pending. The snapshot must be remembered, not consumed.
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 500 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 22 },
       dataUpdatedAt: 2000,
     };
     applyServerSnapshot();
@@ -2474,8 +2592,9 @@ describe('settings catalog completeness', () => {
       (screen.getByLabelText('Log Level') as HTMLSelectElement).value,
     ).toBe('debug');
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('100');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('12');
 
     vi.mocked(sdk.updateAppLogLevel).mockResolvedValueOnce({
       value: 'debug',
@@ -2486,8 +2605,9 @@ describe('settings catalog completeness', () => {
 
     await waitFor(() =>
       expect(
-        (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-      ).toBe('500'),
+        (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+          .value,
+      ).toBe('22'),
     );
     // The retry's own write is newer than that snapshot, so it survives it.
     expect(
@@ -2499,35 +2619,37 @@ describe('settings catalog completeness', () => {
   test('adopts a newer snapshot whose values equal an older one', async () => {
     const now = Date.now();
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: now - 60_000,
     };
     updateConfig.mockResolvedValueOnce(undefined);
     const { applyServerSnapshot } = await renderSettings();
 
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
     );
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('201');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('18');
 
     // Another client restores the original value. The payload is byte-identical
     // to the first snapshot, so only the fetch generation says it is new.
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: now + 60_000,
     };
     applyServerSnapshot();
 
     await waitFor(() =>
       expect(
-        (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-      ).toBe('100'),
+        (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+          .value,
+      ).toBe('12'),
     );
   });
 
@@ -2581,8 +2703,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(/Log Level could not be saved/);
@@ -2592,8 +2714,9 @@ describe('settings catalog completeness', () => {
       (screen.getByLabelText('Log Level') as HTMLSelectElement).value,
     ).toBe('info');
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('201');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('18');
   });
 
   // archive#3313: nothing pinned that `?view=` resolves at all. The
@@ -2613,6 +2736,53 @@ describe('settings catalog completeness', () => {
       expect(document.activeElement).toBe(
         document.getElementById('section-feature-previews'),
       ),
+    );
+  });
+
+  test('You comes before project defaults in General and saves the display name on this device', async () => {
+    window.history.replaceState({}, '', '/settings?view=general');
+    const { container } = await renderSettings();
+    const card = await screen.findByRole('region', { name: 'You' });
+    expect(
+      card.compareDocumentPosition(
+        container.querySelector('.settings__project-scope')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(card).getByText('river')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Change…' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Change name and picture',
+    });
+    const picker = within(dialog).getByLabelText('Profile picture');
+    expect(picker.hasAttribute('hidden')).toBe(true);
+    const choose = vi.fn();
+    picker.addEventListener('click', choose);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Change picture' }),
+    );
+    expect(choose).toHaveBeenCalledOnce();
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const status = within(dialog).getByRole('status');
+    expect(status.textContent).toBe('');
+    fireEvent.change(picker, {
+      target: {
+        files: [new File(['example'], 'notes.txt', { type: 'text/plain' })],
+      },
+    });
+    await waitFor(() =>
+      expect(status.textContent).toBe('Choose a JPEG, PNG or WebP picture.'),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }));
+    expect(status.textContent).toBe('');
+    expect(within(dialog).getByText('Only on this device.')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Display name'), {
+      target: { value: 'River Lake' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(card).getByText('River Lake')).toBeTruthy();
+    expect(within(card).getByText('RL')).toBeTruthy();
+    await waitFor(() =>
+      expect(window.history.state?.__stationDialog).toBeUndefined(),
     );
   });
 
@@ -3109,8 +3279,7 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=chat');
     await renderSettings();
     const search = screen.getByRole('searchbox', { name: 'Filter settings' });
-    const costs = () =>
-      screen.queryByRole('switch', { name: 'Show estimated costs' });
+    const costs = () => screen.queryByText('Under each answer');
     expect(costs()).toBeTruthy();
     fireEvent.change(search, { target: { value: 'auto-hide the chat panel' } });
     const autoHide = screen.getByRole('switch', {
@@ -3155,11 +3324,11 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
       fireEvent.change(filter, { target: { value: title } });
-      expect(screen.getByRole('status').textContent).toContain(reason);
+      expect(statusText()).toContain(reason);
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
-        screen.getByRole('switch', { name: 'Show estimated costs' }),
+        screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
       ).toBeTruthy();
     },
   );
@@ -3227,7 +3396,7 @@ describe('settings catalog completeness', () => {
     const { container } = await renderSettings();
     fireEvent.change(
       screen.getByRole('searchbox', { name: 'Filter settings' }),
-      { target: { value: 'defaultMaxTurns' } },
+      { target: { value: 'workspaceCheckpoints' } },
     );
     await waitFor(() =>
       expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
@@ -3236,9 +3405,7 @@ describe('settings catalog completeness', () => {
       screen.getByRole('searchbox', { name: 'Filter settings' }),
       { target: { value: 'nothing-matches-this-setting' } },
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'No settings match',
-    );
+    expect(statusText()).toContain('No settings match');
     const picker = screen.getByRole('combobox', {
       name: 'Settings section',
     }) as HTMLSelectElement;
@@ -3401,7 +3568,7 @@ describe('settings catalog completeness', () => {
     window.history.pushState(
       {},
       '',
-      '/settings?view=agent-runs&highlight=default-max-turns',
+      '/settings?view=agent-runs&highlight=workspace-checkpoints',
     );
     fireEvent(window, new PopStateEvent('popstate'));
     await waitFor(() =>
@@ -3578,8 +3745,8 @@ describe('settings catalog completeness', () => {
       configProvenance = { terminalShell: { source: 'file' } };
       await renderSettings();
 
-      fireEvent.change(screen.getByLabelText('Default max turns'), {
-        target: { value: '201' },
+      fireEvent.change(screen.getByLabelText('Default chat font size'), {
+        target: { value: '18' },
       });
       await waitFor(() => expect(screen.getByText('Unsaved changes')));
 
@@ -3682,26 +3849,10 @@ describe('settings catalog completeness', () => {
    * having both is that they write the SAME device key with the same
    * meaning rather than two controls that happen to look alike.
    */
-  /**
-   * #2144 slice 4. Each of these had a device-settings contract row and no
-   * Settings row, so nothing on this page could change them.
-   * `chatDockAutoHide` was reachable only from the in-chat gear panel (the
-   * reasoning and tool-detail toggles that shared it are retired); the two
-   * diff keys were
-   * reachable only from `DiffPanel`'s own toolbar, which is why this file
-   * covers both directions for every one of them rather than trusting the
-   * other surface's test. Both directions per row, because either half alone
-   * passes for a broken control: a write-only assertion passes for a row
-   * that ignores what is stored, and a read-only one passes for a row that
-   * writes NOTHING — or, the failure an orchestrator injection actually
-   * produced here, writes its NEIGHBOUR's key, which every other test in this
-   * file was blind to.
-   */
   describe('Chat section device rows', () => {
     test.each([
       // label, stored value to seed, device key, value the click must write
       ['Auto-hide the chat panel', 'chatDockAutoHide', true, false],
-      ['Diff line wrap', 'diffWrap', true, false],
     ] as const)(
       '%s reads %s and writes it back',
       async (label, key, stored, written) => {
@@ -3720,33 +3871,31 @@ describe('settings catalog completeness', () => {
       },
     );
 
-    test('Diff view style reads and writes diffStyle in both directions', async () => {
-      deviceChatSettings = { ...deviceChatSettings, diffStyle: 'split' };
-      const { unmount } = await renderSettings();
-
-      const select = screen.getByLabelText(
-        'Diff view style',
-      ) as HTMLSelectElement;
-      expect(select.value).toBe('split');
-      expect([...select.options].map((option) => option.value)).toEqual([
-        'unified',
-        'split',
-      ]);
-
-      fireEvent.change(select, { target: { value: 'unified' } });
-      expect(setDeviceSetting.mock.calls).toEqual([['diffStyle', 'unified']]);
-      unmount();
-
-      setDeviceSetting.mockClear();
-      deviceChatSettings = { ...deviceChatSettings, diffStyle: 'unified' };
-      const second = await renderSettings();
-      const reopened = screen.getByLabelText(
-        'Diff view style',
-      ) as HTMLSelectElement;
-      expect(reopened.value).toBe('unified');
-      fireEvent.change(reopened, { target: { value: 'split' } });
-      expect(setDeviceSetting.mock.calls).toEqual([['diffStyle', 'split']]);
-      second.unmount();
+    test('diff preferences stay in the diff and Settings search explains where to find them', async () => {
+      window.history.replaceState({}, '', '/settings?view=chat');
+      deviceChatSettings = {
+        ...deviceChatSettings,
+        diffStyle: 'split',
+        diffWrap: true,
+      };
+      await renderSettings();
+      expect(
+        screen.getByRole('switch', { name: 'Auto-hide the chat panel' }),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText('Diff view style')).toBeNull();
+      expect(screen.queryByLabelText('Diff line wrap')).toBeNull();
+      const hint = /Open a diff and choose Split view or Wrap lines/;
+      expect(screen.queryByText(hint)).toBeNull();
+      const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+      for (const value of ['split', 'wrap', 'diff style']) {
+        fireEvent.change(search, { target: { value } });
+        expect((await screen.findByText(hint)).getAttribute('role')).toBe(
+          'status',
+        );
+        fireEvent.change(search, { target: { value: '' } });
+        await waitFor(() => expect(screen.queryByText(hint)).toBeNull());
+      }
+      expect(setDeviceSetting).not.toHaveBeenCalled();
     });
 
     test('the two rows that moved out of Appearance render under Chat, not Appearance', async () => {
@@ -3805,32 +3954,39 @@ describe('settings catalog completeness', () => {
     });
   });
 
-  /**
-   * #2144 slice 6 item D. The toggle beside this row decides whether Station
-   * WOULD send; this row says whether there is anywhere to send to. Both
-   * answers are the host's, and the host itself is never named.
-   */
-  test('saving a publisher edit excludes a stale untouched Full choice after another device withdraws it', async () => {
-    window.history.replaceState({}, '', '/settings?view=telemetry');
+  /** Usage numbers: one choice for each receiver, kept apart. */
+  const receiverChoice = (receiver: 'kontour' | 'operator', name: string) =>
+    within(
+      screen.getByRole('group', {
+        name:
+          receiver === 'kontour'
+            ? 'What Kontour gets'
+            : 'What your own receiver gets',
+      }),
+    ).getByRole('radio', { name }) as HTMLInputElement;
+  const withChoices = (telemetryTier: TelemetryTierChoices) => {
     configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'off', operator: 'full' },
-      },
+      config: { ...INITIAL_CONFIG, telemetryTier },
       dataUpdatedAt: 1,
     };
+  };
+  const acknowledgements = () =>
+    vi
+      .mocked(authenticatedFetch)
+      .mock.calls.filter(([url]) => String(url).endsWith('/acknowledgements'));
+
+  test('saving a choice leaves out a stale one that another device withdrew', async () => {
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    withChoices({ kontour: 'off', operator: 'full' });
     await renderSettings();
+    // Needed before the choice, so it stands there without a click.
+    expect(screen.getByText(/sees your network address/)).toBeTruthy();
     // Another device persists Off while this form still holds the old snapshot.
-    let persisted = { kontour: 'off', operator: 'off' };
+    let persisted: TelemetryTierChoices = { kontour: 'off', operator: 'off' };
     updateConfig.mockImplementation(async (delta) => {
       persisted = { ...persisted, ...delta.telemetryTier };
     });
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-      {
-        target: { value: 'lite' },
-      },
-    );
+    fireEvent.click(receiverChoice('kontour', 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith({
@@ -3841,29 +3997,15 @@ describe('settings catalog completeness', () => {
   });
 
   test.each([
-    { label: 'Operator telemetry', publisher: 'operator' },
-    { label: 'fixture telemetry', publisher: 'publisher:fixture' },
-  ])(
-    'viewing Privacy writes nothing; Save submits only the changed choice for $publisher',
-    async ({ label, publisher }) => {
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: {
-            kontour: 'off',
-            operator: 'off',
-            'publisher:fixture': 'off',
-          },
-        },
-        dataUpdatedAt: 1,
-      };
+    ['kontour', 'usage-numbers'],
+    ['operator', 'own-monitoring'],
+  ] as const)(
+    'opening the page writes nothing; Save sends only the changed choice for %s',
+    async (receiver, view) => {
+      window.history.replaceState({}, '', `/settings?view=${view}`);
+      withChoices({ kontour: 'off', operator: 'off' });
       await renderSettings();
-      fireEvent.click(screen.getByText('Advanced', { selector: 'summary' }));
-      const choice = screen.getByRole('combobox', {
-        name: label,
-      });
-      const telemetryPosts = () =>
+      const posts = () =>
         vi
           .mocked(authenticatedFetch)
           .mock.calls.filter(
@@ -3871,93 +4013,39 @@ describe('settings catalog completeness', () => {
               String(url).includes('/api/usage-telemetry/') &&
               init?.method === 'POST',
           );
-      expect((choice as HTMLSelectElement).value).toBe('off');
+      expect(receiverChoice(receiver, 'Send nothing').checked).toBe(true);
       expect(updateConfig).not.toHaveBeenCalled();
-      expect(telemetryPosts()).toEqual([]);
+      expect(posts()).toEqual([]);
 
-      fireEvent.change(choice, { target: { value: 'lite' } });
+      fireEvent.click(receiverChoice(receiver, 'Daily report'));
       expect(updateConfig).not.toHaveBeenCalled();
-      expect(telemetryPosts()).toEqual([]);
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
       );
       expect(updateConfig.mock.calls).toEqual([
-        [{ telemetryTier: { [publisher]: 'lite' } }],
+        [{ telemetryTier: { [receiver]: 'lite' } }],
       ]);
-      expect(telemetryPosts()).toEqual([]);
+      expect(posts()).toEqual([]);
     },
   );
 
-  test('saving two deliberate publisher edits retains both choices', async () => {
-    window.history.replaceState({}, '', '/settings?view=telemetry');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'off', operator: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
+  test('choices for both receivers are saved one by one', async () => {
+    window.history.replaceState({}, '', '/settings?view=overview');
+    withChoices({ kontour: 'off', operator: 'off' });
     await renderSettings();
-    for (const name of ['Kontour telemetry', 'Operator telemetry'])
-      fireEvent.change(screen.getByRole('combobox', { name }), {
-        target: { value: 'lite' },
-      });
+    for (const receiver of ['kontour', 'operator'] as const)
+      fireEvent.click(receiverChoice(receiver, 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'lite' },
-      }),
-    );
-    expect(updateConfig).toHaveBeenCalledWith({
-      telemetryTier: { kontour: 'lite' },
-    });
-    expect(updateConfig).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
+    expect(updateConfig.mock.calls).toEqual([
+      [{ telemetryTier: { kontour: 'lite' } }],
+      [{ telemetryTier: { operator: 'lite' } }],
+    ]);
   });
 
-  test.each([false, true])(
-    'Settings stages feedback with the publisher write and skips the offer under DNT=%s',
-    async (dnt) => {
-      telemetryDnt = dnt;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { kontour: 'lite', operator: 'full' },
-        },
-        dataUpdatedAt: 1,
-      };
-      await renderSettings();
-      fireEvent.change(
-        screen.getByRole('combobox', { name: 'Operator telemetry' }),
-        { target: { value: 'off' } },
-      );
-      if (dnt)
-        expect(
-          screen.queryByText(/(?:Why lower|Lowering) Operator/),
-        ).toBeNull();
-      else {
-        expect(updateConfig).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
-      }
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(updateConfig).toHaveBeenCalledWith({
-          telemetryTier: { operator: 'off' },
-          ...(dnt ? {} : { telemetryFeedbackReason: 'privacy' }),
-        }),
-      );
-    },
-  );
-
-  test('an unrelated setting failure does not prevent the publisher withdrawal', async () => {
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'lite', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
+  test('another setting that fails does not hold back sending nothing', async () => {
+    withChoices({ operator: 'lite', kontour: 'off' });
     updateConfig.mockImplementation(async (delta) => {
       if (!delta.telemetryTier)
         throw Object.assign(new Error('Full access refused.'), {
@@ -3965,282 +4053,108 @@ describe('settings catalog completeness', () => {
         });
     });
     await renderSettings();
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Operator telemetry' }),
-      { target: { value: 'off' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(receiverChoice('operator', 'Send nothing'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
-    expect(updateConfig.mock.calls[0][0]).toEqual({
-      telemetryTier: { operator: 'off' },
-    });
-    expect(updateConfig.mock.calls[1][0]).toEqual({ defaultMaxTurns: 201 });
+    expect(updateConfig.mock.calls).toEqual([
+      [{ telemetryTier: { operator: 'off' } }],
+      [{ defaultChatFontSize: 18 }],
+    ]);
     await screen.findByText(
       /Some settings were saved. Unsaved changes are kept here./,
     );
-    expect(screen.queryByText(/Nothing in this save was stored/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(3));
-    expect(updateConfig.mock.calls[2][0]).toEqual({ defaultMaxTurns: 201 });
+    expect(updateConfig.mock.calls[2][0]).toEqual({
+      defaultChatFontSize: 18,
+    });
   });
 
-  test('failed status with no saved choices keeps both built-in controls and disables Full', async () => {
+  test('while what is in force cannot be read, only sending nothing is offered', async () => {
     telemetryStatusFailed = true;
-    window.history.replaceState({}, '', '/settings?view=telemetry');
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    withChoices({ kontour: 'lite' });
     await renderSettings();
-    expect(screen.getByText(/Couldn't load the sharing status/)).toBeTruthy();
-    for (const name of ['Kontour telemetry', 'Operator telemetry']) {
-      const select = screen.getByRole('combobox', { name });
-      expect(
-        (
-          within(select).getByRole('option', {
-            name: 'Detailed usage to help improve Station (unavailable)',
-          }) as HTMLOptionElement
-        ).disabled,
-      ).toBe(true);
-      expect(
-        (
-          within(select).getByRole('option', {
-            name: "Don't share",
-          }) as HTMLOptionElement
-        ).disabled,
-      ).toBe(false);
-    }
-  });
-
-  test('a draft raise followed by Lite compares with saved Off and sends no lowering reason', async () => {
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'off', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
-    await renderSettings();
-    const select = screen.getByRole('combobox', { name: 'Operator telemetry' });
-    fireEvent.change(select, { target: { value: 'full' } });
-    fireEvent.change(select, { target: { value: 'lite' } });
-    expect(screen.queryByText(/(?:Why lower|Lowering) Operator/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'lite' },
-      }),
+    expect(receiverChoice('kontour', 'Send nothing').disabled).toBe(false);
+    expect(receiverChoice('kontour', 'Daily report').disabled).toBe(true);
+    expect(screen.getByTestId('usage-sharing-limit').textContent).toBe(
+      "Couldn't load the choices. You can still choose to send nothing. Try again",
     );
   });
 
-  test.each(['button', 'Escape'])(
-    'cancelling a Settings reason with %s restores the draft and sends nothing',
-    async (method) => {
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { operator: 'full', kontour: 'off' },
-        },
-        dataUpdatedAt: 1,
-      };
-      await renderSettings();
-      const select = screen.getByRole('combobox', {
-        name: 'Operator telemetry',
-      }) as HTMLSelectElement;
-      fireEvent.change(select, { target: { value: 'off' } });
-      expect(select.value).toBe('off');
-      const heading = screen.getByRole('heading', {
-        name: "Changing sharing with Operator to “Don't share” — why? (optional)",
-      });
-      if (method === 'Escape') fireEvent.keyDown(heading, { key: 'Escape' });
-      else fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
-      expect(screen.queryByText(/(?:Why lower|Lowering) Operator/)).toBeNull();
-      expect(select.value).toBe('full');
-      expect(document.activeElement).toBe(select);
-      expect(screen.queryByText('Unsaved changes')).toBeNull();
-      expect(updateConfig).not.toHaveBeenCalled();
-    },
-  );
-
-  test('discarding an optional reason does not attach it to an imported tier change', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { operator: 'lite', kontour: 'off' },
-      },
-      dataUpdatedAt: 1,
-    };
-    const { container } = await renderSettings();
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Operator telemetry' }),
-      { target: { value: 'off' } },
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    const file = new File([], 'station-settings.json', {
-      type: 'application/json',
-    });
-    Object.defineProperty(file, 'text', {
-      value: async () =>
-        JSON.stringify({
-          version: 2,
-          station: { telemetryTier: { operator: 'off' } },
-        }),
-    });
-    fireEvent.change(container.querySelector('input[type="file"]')!, {
-      target: { files: [file] },
-    });
-    await screen.findByText('Unsaved changes');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(updateConfig).toHaveBeenCalledWith({
-        telemetryTier: { operator: 'off' },
-      }),
-    );
-  });
-
-  test.each([
-    ['combined', 200],
-    ['combined', 403],
-    ['kontour-only', 200],
-    ['kontour-stale-sibling', 200],
-    ['advanced-kontour-first', 200],
-    ['advanced-operator-first', 200],
-  ] as const)(
-    'Settings %s Detailed binds author acknowledgement; response %s',
-    async (mode, status) => {
+  test.each([200, 403] as const)(
+    'Detailed for Kontour is confirmed with its address before it is saved; answer %s',
+    async (answer) => {
       telemetryEndpointConfigured = true;
       telemetryAuthorDestination = 'https://kontour.test/counts';
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: {
-            kontour: 'lite',
-            operator: mode === 'kontour-stale-sibling' ? 'full' : 'off',
-          },
-        },
-        dataUpdatedAt: 1,
-      };
-      let remoteOperator: string = 'off';
+      window.history.replaceState({}, '', '/settings?view=usage-numbers');
+      withChoices({ kontour: 'lite', operator: 'full' });
       const order: string[] = [];
       vi.mocked(authenticatedFetch).mockImplementation(async (url, init) => {
-        if (String(url).endsWith('/acknowledgements')) {
-          const body = JSON.parse(String(init?.body));
-          order.push(body.publisher ?? 'operator');
-          return new Response(null, {
-            status: body.publisher === 'kontour' ? status : 200,
-          });
-        }
-        return new Response(null, { status: 503 });
+        if (!String(url).endsWith('/acknowledgements'))
+          return new Response(null, { status: 503 });
+        order.push(JSON.parse(String(init?.body)).publisher ?? 'operator');
+        return new Response(null, { status: answer });
       });
-      updateConfig.mockImplementation(async (patch) => {
+      updateConfig.mockImplementation(async () => {
         order.push('config');
-        if (patch.telemetryTier?.operator)
-          remoteOperator = patch.telemetryTier.operator;
         return {};
       });
       await renderSettings();
-      if (mode === 'combined')
-        fireEvent.click(
-          screen.getByRole('radio', {
-            name: 'Detailed usage to help improve Station',
-          }),
-        );
-      else if (mode.startsWith('advanced-')) {
-        const names =
-          mode === 'advanced-kontour-first'
-            ? ['Kontour telemetry', 'Operator telemetry']
-            : ['Operator telemetry', 'Kontour telemetry'];
-        for (const name of names)
-          fireEvent.change(screen.getByRole('combobox', { name }), {
-            target: { value: 'full' },
-          });
-      } else
-        fireEvent.change(
-          screen.getByRole('combobox', { name: 'Kontour telemetry' }),
-          { target: { value: 'full' } },
-        );
+      fireEvent.click(receiverChoice('kontour', 'Detailed'));
       expect(
-        screen.getByRole('region', { name: "What's included" }),
+        screen.getByText('Read this, then select Save to confirm'),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('region', { name: 'What detailed adds' }),
       ).toBeTruthy();
       expect(order).toEqual([]);
-      expect(
-        screen.getByText('Changes wait until you select Save.'),
-      ).toBeTruthy();
-      expect(
-        screen.getByText(
-          "Review what's included, then select Save to confirm detailed sharing.",
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(/You can change this in Privacy & sharing/),
-      ).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(authenticatedFetch).toHaveBeenCalledWith(
-          'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-          expect.objectContaining({
-            body: JSON.stringify({
-              acknowledgementProtocol: 2,
-              inventoryRevision: 'settings-revision',
-              publisher: 'kontour',
-              destination: 'https://kontour.test/counts',
-            }),
-          }),
-        ),
-      );
-      if (status === 403) {
+      await waitFor(() => expect(acknowledgements()).toHaveLength(1));
+      expect(acknowledgements()[0][1]).toMatchObject({
+        body: JSON.stringify({
+          acknowledgementProtocol: 2,
+          inventoryRevision: 'settings-revision',
+          publisher: 'kontour',
+          destination: 'https://kontour.test/counts',
+        }),
+      });
+      if (answer === 403) {
         await screen.findByText(
           'Some settings could not be saved. Your changes are kept here until you retry.',
         );
-        expect(updateConfig).not.toHaveBeenCalled();
         expect(order).toEqual(['kontour']);
       } else {
         await waitFor(() =>
-          expect(updateConfig).toHaveBeenCalledWith({
-            telemetryTier: { kontour: 'full' },
-          }),
-        );
-        await waitFor(() =>
           expect(screen.queryByRole('button', { name: 'Save' })).toBeNull(),
         );
-        expect(order).toEqual(
-          mode === 'combined' || mode.startsWith('advanced-')
-            ? ['kontour', 'operator', 'config', 'config']
-            : ['kontour', 'config'],
-        );
-        if (mode === 'kontour-stale-sibling')
-          expect(remoteOperator).toBe('off');
+        expect(order).toEqual(['kontour', 'config']);
+        expect(updateConfig.mock.calls).toEqual([
+          [{ telemetryTier: { kontour: 'full' } }],
+        ]);
       }
     },
   );
 
   test.each([
     [200, 'lite'],
-    [403, 'lite'],
     [409, 'lite'],
     [200, 'full'],
   ] as const)(
-    'Settings Detailed save acknowledges the displayed revision before config; acknowledgement status %s, saved %s',
-    async (status, savedTier) => {
+    'Detailed for the own receiver is confirmed before it is saved; answer %s, saved %s',
+    async (answer, saved) => {
       telemetryEndpointConfigured = false;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          telemetryTier: { kontour: 'lite', operator: savedTier },
-        },
-        dataUpdatedAt: 1,
-      };
+      window.history.replaceState({}, '', '/settings?view=own-monitoring');
+      withChoices({ kontour: 'lite', operator: saved });
       const order: string[] = [];
       vi.mocked(authenticatedFetch).mockImplementation(async (url) => {
-        if (String(url).endsWith('/acknowledgements')) {
-          order.push('acknowledge');
-          return new Response(null, { status });
-        }
-        return new Response(null, { status: 503 });
+        if (!String(url).endsWith('/acknowledgements'))
+          return new Response(null, { status: 503 });
+        order.push('confirm');
+        return new Response(null, { status: answer });
       });
       updateConfig.mockImplementation(async () => {
         order.push('config');
@@ -4248,53 +4162,37 @@ describe('settings catalog completeness', () => {
       });
       await renderSettings();
       fireEvent.click(
-        screen.getByRole('radio', {
-          name: 'Detailed usage to help improve Station',
-        }),
+        saved === 'full'
+          ? screen.getByRole('button', { name: 'Confirm this choice' })
+          : receiverChoice('operator', 'Detailed'),
       );
-      expect(
-        screen.getByRole('region', { name: "What's included" }),
-      ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() =>
-        expect(authenticatedFetch).toHaveBeenCalledWith(
-          'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-          expect.objectContaining({
-            method: 'POST',
-            body: JSON.stringify({
-              acknowledgementProtocol: 2,
-              inventoryRevision: 'settings-revision',
-            }),
-          }),
-        ),
-      );
-      if (status === 200) {
+      await waitFor(() => expect(acknowledgements()).toHaveLength(1));
+      expect(acknowledgements()[0][1]).toMatchObject({
+        body: JSON.stringify({
+          acknowledgementProtocol: 2,
+          inventoryRevision: 'settings-revision',
+        }),
+      });
+      if (answer === 200) {
         await waitFor(() =>
-          expect(updateConfig).toHaveBeenCalledWith({
-            telemetryTier: { operator: 'full' },
-          }),
+          expect(updateConfig.mock.calls).toEqual([
+            [{ telemetryTier: { operator: 'full' } }],
+          ]),
         );
-        expect(order).toEqual(['acknowledge', 'config', 'config']);
+        expect(order).toEqual(['confirm', 'config']);
       } else {
         await screen.findByText(
           'Some settings could not be saved. Your changes are kept here until you retry.',
         );
-        expect(updateConfig).not.toHaveBeenCalled();
-        expect(order).toEqual(['acknowledge']);
+        expect(order).toEqual(['confirm']);
       }
-      vi.mocked(authenticatedFetch).mockReset();
     },
   );
 
-  test('importing Detailed from Advanced saves a latent choice without acknowledging unseen details', async () => {
+  test('importing Detailed saves the choice without confirming what nobody has read', async () => {
     window.history.replaceState({}, '', '/settings?view=advanced');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'lite', operator: 'lite' },
-      },
-      dataUpdatedAt: 1,
-    };
+    withChoices({ kontour: 'lite', operator: 'lite' });
     updateConfig.mockResolvedValue({});
     const { container } = await renderSettings();
     const file = new File([], 'sharing.json', { type: 'application/json' });
@@ -4315,25 +4213,13 @@ describe('settings catalog completeness', () => {
         telemetryTier: { operator: 'full' },
       }),
     );
-    expect(
-      vi
-        .mocked(authenticatedFetch)
-        .mock.calls.filter(([url]) =>
-          String(url).endsWith('/acknowledgements'),
-        ),
-    ).toHaveLength(0);
+    expect(acknowledgements()).toHaveLength(0);
   });
 
-  test('a changed disclosure requires another explicit Detailed choice before Settings can acknowledge it', async () => {
+  test('when what Detailed sends has changed, nothing is confirmed until it was read and saved again', async () => {
     telemetryEndpointConfigured = false;
-    window.history.replaceState({}, '', '/settings?view=telemetry');
-    configSnapshot = {
-      config: {
-        ...INITIAL_CONFIG,
-        telemetryTier: { kontour: 'lite', operator: 'lite' },
-      },
-      dataUpdatedAt: 1,
-    };
+    window.history.replaceState({}, '', '/settings?view=own-monitoring');
+    withChoices({ kontour: 'lite', operator: 'lite' });
     updateConfig.mockResolvedValue({});
     vi.mocked(authenticatedFetch).mockImplementation(
       async (url) =>
@@ -4342,335 +4228,35 @@ describe('settings catalog completeness', () => {
         }),
     );
     const view = await renderSettings();
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: 'Detailed usage to help improve Station',
-      }),
-    );
+    fireEvent.click(receiverChoice('operator', 'Detailed'));
     telemetryDisclosureRevision = 'changed-revision';
     view.applyServerSnapshot();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(
-      'Sharing details changed. Choose Detailed again to review and save. Your unsaved changes are kept here.',
+      'What Detailed sends has changed. Read it again, then select Save. Your changes are kept here.',
     );
     expect(updateConfig).not.toHaveBeenCalled();
-    expect(
-      vi
-        .mocked(authenticatedFetch)
-        .mock.calls.filter(([url]) =>
-          String(url).endsWith('/acknowledgements'),
-        ),
-    ).toHaveLength(0);
-    fireEvent.click(
-      screen.getByRole('radio', {
-        name: 'Detailed usage to help improve Station',
-      }),
-    );
+    expect(acknowledgements()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(authenticatedFetch).toHaveBeenCalledWith(
-        'http://station.test/api/usage-telemetry/disclosure/acknowledgements',
-        expect.objectContaining({
-          body: JSON.stringify({
-            acknowledgementProtocol: 2,
-            inventoryRevision: 'changed-revision',
-          }),
-        }),
-      ),
-    );
     await waitFor(() =>
       expect(updateConfig).toHaveBeenCalledWith({
         telemetryTier: { operator: 'full' },
       }),
     );
-  });
-
-  /**
-   * Settings offers a usage-sharing choice only once the disclosure has
-   * settled successfully, because its capabilities say what this caller may
-   * choose. A host that settles WITHOUT capabilities is an older host and
-   * keeps every choice, as before.
-   */
-  describe('usage-sharing choices wait for the disclosure', () => {
-    const radios = () =>
-      [
-        "Don't share",
-        'Anonymous usage counts',
-        'Detailed usage to help improve Station',
-      ].map(
-        (name) =>
-          (screen.getByRole('radio', { name }) as HTMLInputElement).disabled,
-      );
-
-    test.each([
-      {
-        state: 'still loading',
-        settled: false,
-        isError: false,
-        disabled: [true, true, true],
-      },
-      {
-        // Nothing has ever answered. Withdrawing stays possible (the server
-        // still enforces), and nothing else is offered.
-        state: 'the first main read failed',
-        settled: true,
-        isError: true,
-        readError: true,
-        noData: true,
-        disabled: [false, true, true],
-        limit:
-          "Couldn't load the sharing options. You can try turning sharing off, or try again. Retry loading",
-      },
-      {
-        // An older host already answered without capabilities; a failed
-        // background refetch keeps that answer.
-        state: 'a refetch failed after an older host answered',
-        settled: true,
-        isError: true,
-        readError: true,
-        disabled: [false, false, false],
-      },
-      {
-        state: 'a refetch failed after capabilities were reported',
-        settled: true,
-        isError: true,
-        readError: true,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-      },
-      {
-        // An older host that reports no capabilities keeps every choice even
-        // when its Kontour author read fails: that read is not the main one.
-        state: 'only the Kontour author read failed, on an older host',
-        settled: true,
-        isError: true,
-        readError: false,
-        disabled: [false, false, false],
-      },
-      {
-        // The author read says nothing about what this caller may choose.
-        state: 'only the Kontour author read failed',
-        settled: true,
-        isError: true,
-        readError: false,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-        limit:
-          'This device can keep or reduce sharing. More sharing is chosen on the host computer.',
-      },
-      {
-        state: 'settled on an older host',
-        settled: true,
-        isError: false,
-        disabled: [false, false, false],
-      },
-      {
-        state: 'settled for a standard device',
-        settled: true,
-        isError: false,
-        capabilities: {
-          acknowledge: false,
-          recordNotice: false,
-          lower: true,
-          raise: false,
-          defaults: { kontour: 'lite', operator: 'lite' },
-        } satisfies TelemetryChoiceCapabilities,
-        disabled: [false, false, true],
-      },
-    ] as {
-      state: string;
-      settled: boolean;
-      isError: boolean;
-      readError?: boolean;
-      noData?: boolean;
-      capabilities?: TelemetryChoiceCapabilities;
-      disabled: boolean[];
-      limit?: string;
-    }[])(
-      '$state',
-      async ({
-        settled,
-        isError,
-        readError = false,
-        noData = false,
-        capabilities,
-        disabled,
-        limit,
-      }) => {
-        // `undefined` makes the mocked state carry no data at all.
-        telemetryEndpointConfigured = noData ? undefined : false;
-        telemetryDisclosureSettled = settled;
-        telemetryDisclosureIsError = isError;
-        telemetryDisclosureReadError = readError;
-        telemetryCapabilities = capabilities;
-        window.history.replaceState({}, '', '/settings?view=telemetry');
-        configSnapshot = {
-          config: {
-            ...INITIAL_CONFIG,
-            telemetryTier: { kontour: 'lite', operator: 'lite' },
-          },
-          dataUpdatedAt: 1,
-        };
-        await renderSettings();
-        expect(radios()).toEqual(disabled);
-        if (limit)
-          expect(screen.getByTestId('usage-sharing-limit').textContent).toBe(
-            limit,
-          );
-      },
-    );
-
-    test('after a failed main read, Retry loading re-reads the disclosure', async () => {
-      telemetryEndpointConfigured = undefined;
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = true;
-      window.history.replaceState({}, '', '/settings?view=telemetry');
-      await renderSettings();
-      invalidateQuery.mockClear();
-      fireEvent.click(
-        within(screen.getByTestId('usage-sharing-limit')).getByRole('button', {
-          name: 'Retry loading',
-        }),
-      );
-      expect(invalidateQuery).toHaveBeenCalledWith([
-        'usage-telemetry-disclosure',
-      ]);
+    expect(acknowledgements()[0][1]).toMatchObject({
+      body: JSON.stringify({
+        acknowledgementProtocol: 2,
+        inventoryRevision: 'changed-revision',
+      }),
     });
   });
 
-  describe('Telemetry destination', () => {
-    test('a failed Kontour author read alone still reports the destination', async () => {
-      // `isError` also covers the author read; the destination is the main
-      // read's answer, which arrived.
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = false;
-      telemetryEndpointConfigured = false;
-      await renderSettings();
-      expect(
-        screen.getByText('No additional destination configured.'),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(
-          'Could not read whether a destination is configured.',
-        ),
-      ).toBeNull();
-    });
-
-    test('reports a configured destination without naming it', async () => {
-      telemetryEndpointConfigured = true;
-      await renderSettings();
-      expect(
-        screen.getByText('Additional destination configured.'),
-      ).toBeTruthy();
-    });
-
-    test('reports that nothing is sent when no destination exists', async () => {
-      telemetryEndpointConfigured = false;
-      await renderSettings();
-      expect(
-        screen.getByText('No additional destination configured.'),
-      ).toBeTruthy();
-    });
-
-    test('a host that did not report the field is not folded into either answer', async () => {
-      telemetryEndpointConfigured = undefined;
-      await renderSettings();
-      expect(
-        screen.getByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText('No additional destination configured.'),
-      ).toBeNull();
-    });
-
-    test('an in-flight read claims nothing about the host', async () => {
-      // Fix round 1: every fresh Settings mount starts here, and the row
-      // used to state "has not reported" before the request had landed.
-      telemetryDisclosureSettled = false;
-      telemetryEndpointConfigured = undefined;
-      const { container } = await renderSettings();
-
-      expect(
-        screen.queryByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeNull();
-      expect(
-        screen.queryByText('No additional destination configured.'),
-      ).toBeNull();
-      // The row itself stays, so the catalog still enumerates it.
-      expect(
-        container.querySelector('[data-catalog-id="telemetry-destination"]'),
-      ).toBeTruthy();
-    });
-
-    test('a failed read says the read failed, not what the host holds', async () => {
-      telemetryDisclosureIsError = true;
-      telemetryDisclosureReadError = true;
-      telemetryEndpointConfigured = undefined;
-      await renderSettings();
-
-      expect(
-        screen.getByText('Could not read whether a destination is configured.'),
-      ).toBeTruthy();
-      expect(
-        screen.queryByText(
-          'This Station has not reported whether a destination is configured.',
-        ),
-      ).toBeNull();
-    });
-  });
-
-  /**
-   * #2144 slice 6 item E. The consumer half — that ConversationHistory
-   * actually skips the modal — is in ConversationHistory.test.tsx; this is
-   * the control that writes it.
-   */
-  describe('Ask before deleting a conversation', () => {
-    test('renders on by default under a Confirmations group in Chat and round-trips', async () => {
-      const { container } = await renderSettings();
-      // #2182 moved the group out of Appearance and into Chat. The SECTION
-      // is asserted, not merely the heading's existence: a heading that
-      // stayed behind in Appearance would satisfy a page-wide search while
-      // the row's own `?view=` said `chat`.
-      const chat = container.querySelector('#section-chat');
-      expect(chat).toBeTruthy();
-      expect(
-        [...(chat?.querySelectorAll('.settings__group-title') ?? [])].map(
-          (node) => node.textContent,
-        ),
-      ).toContain('Confirmations');
-      expect(
-        [
-          ...(container
-            .querySelector('#section-appearance')
-            ?.querySelectorAll('.settings__group-title') ?? []),
-        ].map((node) => node.textContent),
-      ).not.toContain('Confirmations');
-      const toggle = screen.getByRole('switch', {
-        name: 'Ask before deleting a conversation',
-      });
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-      fireEvent.click(toggle);
-      expect(setDeviceSetting).toHaveBeenCalledWith(
-        'confirmConversationDelete',
-        false,
-      );
-    });
+  test('a page one click behind Privacy keeps Privacy marked and leads back to it', async () => {
+    window.history.replaceState({}, '', '/settings?view=usage-numbers');
+    const { container } = await renderSettings();
+    const back = container.querySelector('.settings__back');
+    expect(back?.textContent?.trim()).toBe('Privacy & sharing');
+    expect(back?.getAttribute('href')).toBe('/settings?view=privacy');
   });
 
   /**
@@ -5297,30 +4883,29 @@ describe('settings catalog completeness', () => {
       unmount();
     }
   });
-  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+  test('one answer dialog controls reply fields and estimates', async () => {
     window.history.replaceState(
       {},
       '',
-      '/settings?view=chat&highlight=reply-signature',
+      '/settings?view=chat&highlight=under-each-answer',
     );
-    const regular = await renderSettings();
-    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
-    regular.unmount();
-
     await renderSettings(true);
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Reply signature',
+      name: 'Under each answer',
     });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Estimated costs' }),
+    ).toBeTruthy();
     expect(
       within(dialog).getByRole('switch', { name: 'Duration' }),
     ).toBeTruthy();
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+      within(dialog).getByRole('button', { name: 'Close answer details' }),
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Reply signature' }),
+        screen.queryByRole('dialog', { name: 'Under each answer' }),
       ).toBeNull(),
     );
   });

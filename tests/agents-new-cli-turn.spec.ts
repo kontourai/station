@@ -295,7 +295,7 @@ for (const cli of proxyEngines) {
     await composer.fill(firstQueued);
     await queue.click();
     await expect(
-      page.getByRole('button', { name: 'Queue · 1 pending' }),
+      page.getByRole('button', { name: 'Waiting · 1' }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Send mode: Queue' }).click();
     await expect(
@@ -311,7 +311,7 @@ for (const cli of proxyEngines) {
     await composer.fill(secondQueued);
     await queue.click();
     await expect(
-      page.getByRole('button', { name: 'Queue · 2 pending' }),
+      page.getByRole('button', { name: 'Waiting · 2' }),
     ).toBeVisible();
 
     const assistant = transcript.locator('.message.assistant');

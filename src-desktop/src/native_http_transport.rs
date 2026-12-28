@@ -8,6 +8,30 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use ureq::unversioned::transport::{Buffers, ConnectionDetails, Connector, NextTimeout, Transport};
 
+/// Ends a connection so that a read another thread waits in returns at once.
+///
+/// On Windows ending it alone wakes that read only when the other side closes
+/// too, so a frozen Station or a lost network would hold the request, and a
+/// stream has no time limit. The waiting read is cancelled there as well. The
+/// caller holds this connection and the lock its reader leaves the list under,
+/// so the handle is still this connection's.
+fn end_connection(socket: &TcpStream) {
+    // First, so that no later read can wait again.
+    let _ = socket.shutdown(Shutdown::Both);
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawSocket;
+        // SAFETY: the borrowed stream keeps the socket open during the call. A
+        // null pointer names every operation this process has pending on it.
+        unsafe {
+            windows_sys::Win32::System::IO::CancelIoEx(
+                socket.as_raw_socket() as _,
+                std::ptr::null(),
+            );
+        }
+    }
+}
+
 static RESPONSE_WAITS: Mutex<Vec<Arc<ResponseWait>>> = Mutex::new(Vec::new());
 
 #[derive(Debug)]
@@ -83,7 +107,7 @@ pub(crate) fn cancel_body_read(cancel: &Arc<AtomicBool>) {
         .iter()
         .filter(|read| Arc::ptr_eq(&read.cancel, cancel))
     {
-        let _ = read.socket.shutdown(Shutdown::Both);
+        end_connection(&read.socket);
     }
 }
 pub(crate) fn read_body(
@@ -125,7 +149,7 @@ pub(crate) fn network_changed() {
     NETWORK_EPOCH.fetch_add(1, Ordering::AcqRel);
     for wait in waits.iter() {
         wait.interrupted.store(true, Ordering::Release);
-        let _ = wait.socket.shutdown(Shutdown::Both);
+        end_connection(&wait.socket);
     }
 }
 
@@ -698,6 +722,93 @@ except BlockingIOError:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A Station that froze: every stream to it is cancelled, the other side
+    /// never answers, and the next stream must still find a place.
+    #[test]
+    fn cancelled_streams_to_a_silent_station_leave_room_for_the_next() {
+        let cancellations = NativeHttpCancellation::default();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let reserve = |name: &str, cancel: &Arc<AtomicBool>| {
+            reserve_native_http_request(
+                &cancellations,
+                name,
+                &origin,
+                true,
+                Arc::clone(cancel),
+                None,
+            )
+        };
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let mut silent_peers = Vec::new();
+        let mut names = Vec::new();
+        for index in 0..NATIVE_HTTP_PER_ORIGIN_STREAM_LIMIT {
+            let cancel = Arc::new(AtomicBool::new(false));
+            let name = format!("frozen-{index}");
+            let slot = reserve(&name, &cancel).unwrap();
+            names.push(name);
+            let url = origin.clone();
+            let done = done_tx.clone();
+            let worker_cancel = Arc::clone(&cancel);
+            std::thread::spawn(move || {
+                let result = run_admitted_native_http_exchange(
+                    slot,
+                    &worker_cancel,
+                    move || native_http_agent().get(&url).call(),
+                    |response| {
+                        let mut response = response.unwrap();
+                        let mut reader = response.body_mut().as_reader();
+                        let read = read_body(Arc::clone(&worker_cancel), &mut reader, &mut [0; 16]);
+                        assert!(read.is_err(), "nothing was ever sent");
+                        Err(NativeHttpBrokerFailure::coded("cancelled"))
+                    },
+                );
+                let _ = done.send(result.unwrap_err().code);
+            });
+            let (mut peer, _) = listener.accept().unwrap();
+            peer.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                let mut byte = [0];
+                peer.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            peer.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n")
+                .unwrap();
+            silent_peers.push(peer);
+            let deadline = Instant::now() + Duration::from_secs(3);
+            while !BODY_READS
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|read| Arc::ptr_eq(&read.cancel, &cancel))
+            {
+                assert!(Instant::now() < deadline, "the stream must be reading");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        }
+        // Long enough for the last reader to really wait in its read.
+        std::thread::sleep(Duration::from_millis(100));
+
+        let next = Arc::new(AtomicBool::new(false));
+        assert_eq!(
+            reserve("one-too-many", &next).unwrap_err().code,
+            "transport_capacity",
+            "every place is taken"
+        );
+        for name in &names {
+            cancel_native_http_request(&cancellations, name).unwrap();
+        }
+        for _ in &names {
+            let code = done_rx
+                .recv_timeout(Duration::from_secs(3))
+                .expect("a cancelled stream must give its place back");
+            assert_eq!(code, "cancelled");
+        }
+        reserve("the-next", &next).expect("the next stream must find a place");
+        drop(silent_peers);
+    }
 
     #[test]
     fn cancelled_silent_sse_body_releases_stream_slot() {

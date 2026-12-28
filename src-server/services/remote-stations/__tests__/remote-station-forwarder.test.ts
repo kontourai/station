@@ -259,6 +259,8 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
       );
       expect({ ...target.requestOptions.headers }).toEqual({
         Authorization: `Bearer ${SECRET}`,
+        // RD-10: this Station reads its own station principal in answers.
+        'X-Station-Principal-Kinds': 'station',
       });
       await peers.upsert({
         environmentId: ENV,

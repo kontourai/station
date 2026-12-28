@@ -6,6 +6,7 @@ import { createServer as createTcpServer } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { buildUiServerScript } from '../commands/lifecycle.js';
 
@@ -15,22 +16,11 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-/** An OS-assigned port, so parallel files spawning UI servers never collide. */
-async function freePort(): Promise<number> {
-  const probe = createTcpServer();
-  probe.listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const address = probe.address();
-  const port = typeof address === 'object' && address ? address.port : 0;
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  return port;
-}
-
 /** Spawns the generated UI server as the real `node -e` child. */
 async function spawnUiServer(upstreamPort: number) {
   const uiDir = temp('station-ui-upgrade-');
   writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
-  const uiPort = await freePort();
+  const uiPort = await freeTestPort();
   const child = spawn(
     process.execPath,
     ['-e', buildUiServerScript({ uiDir, upstreamPort, uiPort })],
@@ -149,7 +139,7 @@ it('forwards only the terminal socket upgrade through the spawned UI proxy, stri
 // socket: an unhandled socket 'error' would take the whole UI server down.
 it('survives a refused and a reset upstream, ending only the terminal socket', async () => {
   // Refused: nothing listens on the upstream port.
-  const refused = await spawnUiServer(await freePort());
+  const refused = await spawnUiServer(await freeTestPort());
   await attemptUpgrade(refused.uiPort);
   await attemptUpgrade(refused.uiPort);
   await new Promise((resolve) => setTimeout(resolve, 200));

@@ -147,9 +147,11 @@ function relayProfileMatchesEvidence(
 
 function NativeRelayGrantControls({
   profile,
+  onRemove,
   onInvitationAccepted,
 }: {
   profile: StationProfile;
+  onRemove?: () => void;
   onInvitationAccepted?: InvitationAcceptedCallback;
 }) {
   const [enrollmentStarted, setEnrollmentStarted] = useState(false);
@@ -285,7 +287,12 @@ function NativeRelayGrantControls({
           Routing grant status is unavailable. Retry before using an invitation.
         </p>
       ) : null}
-      {status.data ? <NativeRelayGrantSummary state={status.data} /> : null}
+      {status.data ? (
+        <NativeRelayGrantSummary
+          state={status.data}
+          onRemove={cleanupPending ? undefined : onRemove}
+        />
+      ) : null}
       {cleanupPending ? (
         <p role="status">
           A previous grant cleanup is still pending on this device.
@@ -723,7 +730,13 @@ function NativeRelayAccountSessionPanel({
   );
 }
 
-function NativeRelayGrantSummary({ state }: { state: NativeRelayGrantState }) {
+function NativeRelayGrantSummary({
+  state,
+  onRemove,
+}: {
+  state: NativeRelayGrantState;
+  onRemove?: () => void;
+}) {
   const grant = state.grants[0];
   if (!grant) return <p>Connection invitation needed.</p>;
   const expired = grant.expired || grant.metadata.expiresAt <= Date.now();
@@ -736,7 +749,18 @@ function NativeRelayGrantSummary({ state }: { state: NativeRelayGrantState }) {
         This does not confirm a live connection or current Station access.
       </p>
       <details>
-        <summary>Expiry details</summary>
+        <summary>Access</summary>
+        {!expired && onRemove && (
+          <>
+            <p>
+              While this app is open, it keeps its access at{' '}
+              {new URL(grant.metadata.route.brokerOrigin).host} valid.
+            </p>
+            <Button size="sm" onClick={onRemove}>
+              Remove
+            </Button>
+          </>
+        )}
         <p>
           This saved credential expires{' '}
           <time dateTime={new Date(grant.metadata.expiresAt).toISOString()}>
@@ -933,8 +957,6 @@ export function RelayRouteProfiles({
             <RelaySetupHelp label="About your Stations">
               <p>
                 Choose a Station, then finish its steps to see shared Projects.
-                Approved routing grants renew while this app is awake. Remove a
-                Station to stop maintaining its connection.
               </p>
             </RelaySetupHelp>
           </>
@@ -1022,6 +1044,11 @@ export function RelayRouteProfiles({
           <NativeRelayGrantControls
             key={`grant:${profile.name.toLowerCase()}:${profile.endpoint}:${profile.relayRoute!.brokerOrigin}:${profile.relayRoute!.stationId}:${profile.relayRoute!.enrollmentId}`}
             profile={profile}
+            onRemove={
+              profiles.length <= MAX_NATIVE_RELAY_ROUTES_TO_SUPERVISE
+                ? () => setRemoveTarget(profile)
+                : undefined
+            }
             onInvitationAccepted={onInvitationAccepted}
           />
         </PageRow>

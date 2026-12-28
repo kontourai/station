@@ -158,7 +158,7 @@ export function ChatEmptyState({
       label="Start a chat"
       description={
         <>
-          <span>Type a message below to chat with {agentName}</span>
+          <span>Write a message below to chat with {agentName}</span>
           <span className="chat-empty-state__hint">
             <LightbulbGlyph /> Type <code>/</code> to see available commands
           </span>

@@ -26,6 +26,7 @@ import {
   recaptureLoginShellPath,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import { listProviders } from '../../providers/registries/registry.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
@@ -962,13 +963,22 @@ export function createACPRoutes(
     const allConnections = await installedACPConnections(ctx.configLoader);
     const status = ctx.acpBridge.getStatus();
     const builtIns = builtInAcpEntries();
-    const connections = allConnections.map((cfg) => ({
-      ...connectionStatusView(cfg, status),
-      ...builtInConnectionPresentation(cfg, builtIns),
-      ...(acpApprovalControl(cfg.command) === 'requests'
-        ? { stationApprovalRequests: true as const }
-        : {}),
-    }));
+    const operator =
+      isOperatorInPersonNotAgent(c.req.raw) &&
+      stationControlRequestAuthority(c.req.raw)?.kind !== 'caller';
+    const connections = allConnections.map((cfg) => {
+      const failure = ctx.acpBridge.lastChatStartFailure?.(cfg.id);
+      return {
+        ...connectionStatusView(cfg, status),
+        ...(failure
+          ? { lastChatStartFailure: operator ? failure : { at: failure.at } }
+          : {}),
+        ...builtInConnectionPresentation(cfg, builtIns),
+        ...(acpApprovalControl(cfg.command) === 'requests'
+          ? { stationApprovalRequests: true as const }
+          : {}),
+      };
+    });
     return c.json({ success: true, data: connections });
   });
 
@@ -1212,6 +1222,8 @@ export function createACPRoutes(
     // The check has given up (its deadline passed or its caller left) while a
     // read was stuck: nothing is left to look for.
     throwIfAborted(signal);
+    // This look must run each program itself, not read an answer from before.
+    forgetCliProbes();
     beginLook();
     // Without a current PATH the look would search the one held from before
     // the install, and its miss would not be the engine's.

@@ -1,3 +1,4 @@
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import { isContentlessAssistantMessage } from '../../adapters/file/memory-adapter-prompt-view.js';
 import type { ChatMessage } from './chat-request-preparation.js';
 import { extractChatUserText } from './chat-request-preparation.js';
@@ -10,7 +11,6 @@ export function createChatTraceId(conversationId: string): string {
   return `${conversationId}:${Date.now()}:${Math.random().toString(36).substr(2, 9)}`;
 }
 
-const NEW_CHAT_TITLE = 'New chat';
 const INITIAL_TITLE_MAX_CHARS = 50;
 
 /**
@@ -25,7 +25,7 @@ export function deriveInitialConversationTitle(
     .replace(/\s+/g, ' ')
     .trim();
   if (!text) {
-    return NEW_CHAT_TITLE;
+    return UNTITLED_CHAT_TITLE;
   }
   return text.length > INITIAL_TITLE_MAX_CHARS
     ? `${text.slice(0, INITIAL_TITLE_MAX_CHARS)}...`
@@ -81,7 +81,7 @@ export async function ensureChatConversation(options: {
   const titleSource = explicitTitle ? 'provider' : 'prompt';
   const resolvedTitle = explicitTitle || deriveInitialConversationTitle(input);
   const generatedWithoutPrompt =
-    !explicitTitle && resolvedTitle === NEW_CHAT_TITLE;
+    !explicitTitle && resolvedTitle === UNTITLED_CHAT_TITLE;
 
   await conversationStorage.createConversation({
     id: conversationId,

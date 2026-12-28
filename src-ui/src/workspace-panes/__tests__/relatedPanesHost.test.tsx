@@ -24,6 +24,7 @@ import type {
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import {
   type FramePaneHost,
   type FramePaneHostOutboundMessage,
@@ -342,6 +343,7 @@ async function mount(initial: Authority = { station: 'station-a' }) {
       <NavigationProvider>
         <AuthorityHarness initial={initial}>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <PaneRelationsProvider>
               <Probe />
             </PaneRelationsProvider>

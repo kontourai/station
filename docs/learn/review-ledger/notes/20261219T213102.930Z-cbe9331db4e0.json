@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Unified search service now accepts an optional short-text provider on a result (linked pull request forge). The module map's ownership of search composition, providers and routes is unchanged.","inputs":["docs/architecture/module-map.md","src-server/services/search/unified-search-service.ts"]}
+  ]
+}

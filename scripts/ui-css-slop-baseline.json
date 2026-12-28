@@ -85,10 +85,6 @@
       "heavy-weight": 1,
       "radius-literal": 3
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "heavy-weight": 1,
-      "radius-literal": 2
-    },
     "src-ui/src/components/chat-start/ChatStart.css": {
       "numeric-z-index": 1
     },
@@ -231,9 +227,6 @@
       "shadow-literal": 3,
       "heavy-weight": 1
     },
-    "src-ui/src/components/notifications/PersonMentionsSection.css": {
-      "heavy-weight": 2
-    },
     "src-ui/src/components/page-frame/page-frame.css": {
       "radius-literal": 2
     },
@@ -264,10 +257,6 @@
     },
     "src-ui/src/components/room/RoomReactions.css": {
       "shadow-literal": 1
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "radius-literal": 1,
-      "font-size-relative": 1
     },
     "src-ui/src/components/status/StatusGlyph.css": {
       "heavy-weight": 1
@@ -322,9 +311,6 @@
     "src-ui/src/pages/AppearancePage.css": {
       "shadow-literal": 9,
       "radius-literal": 6
-    },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "radius-literal": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
       "radius-literal": 3
@@ -397,9 +383,6 @@
       "heavy-weight": 1,
       "radius-literal": 20,
       "shadow-literal": 5
-    },
-    "src-ui/src/views/home/blocks/activity-bars.css": {
-      "radius-literal": 1
     },
     "src-ui/src/views/page-layout.css": {
       "radius-literal": 8,

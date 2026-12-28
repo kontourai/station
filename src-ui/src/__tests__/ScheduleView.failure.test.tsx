@@ -126,6 +126,7 @@ vi.mock('../components/scheduler/scheduleValue', async (importOriginal) => {
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [
     { slug: 'helper', name: 'Release helper', engineDisplayName: 'Codex' },
+    { slug: 'opencode', name: 'OpenCode', engineDisplayName: 'Opencode' },
   ],
 }));
 
@@ -1292,6 +1293,15 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     expect(screen.queryByText(/success rate|total runs/i)).toBeNull();
   });
 
+  test('a row says the agent name only once when the engine has the same name', () => {
+    schedulerHooks.jobs.data = [
+      job({ target: { kind: 'dedicated', agent: 'opencode' } }),
+    ];
+    render(<ScheduleView />);
+    const row = screen.getByTestId('job-row-digest');
+    expect(within(row).getByText('OpenCode · its own chat')).toBeTruthy();
+  });
+
   test('a row says the schedule, the next run, recent outcomes, status and who runs it', () => {
     schedulerHooks.jobs.data = [
       job({
@@ -1553,7 +1563,9 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     const pauseError = within(screen.getByRole('alert')).getByText(
       /^Couldn't pause 'On job': /,
     );
-    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent);
+    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent, {
+      tone: 'error',
+    });
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for Off job' }),
     );
@@ -1775,6 +1787,24 @@ describe('Next 7 days', () => {
       schedulerHooks.weeks[start] = { data, isLoading: false, isError: false };
   }
 
+  test('an empty week has one message for both layouts', () => {
+    vi.setSystemTime(new Date('2026-11-23T12:00:00.000Z'));
+    const digest = {
+      name: 'digest',
+      provider: 'built-in',
+      enabled: false,
+      prompt: 'Summarize',
+      weekOccurrences: { times: [], truncated: false },
+    };
+    seed([digest], { '2026-11-23': [digest] });
+    render(<ScheduleView />);
+    expect(
+      screen.getByText('Nothing scheduled in the next 7 days'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Next 7 days' })).toBeNull();
+    expect(screen.queryByText('Nothing scheduled')).toBeNull();
+  });
+
   test('reads this week and next, starts today, names automations by display name, and bounds each day', () => {
     // Saturday 21 November 2026, noon UTC.
     vi.setSystemTime(new Date('2026-11-21T12:00:00.000Z'));
@@ -1840,7 +1870,7 @@ describe('Next 7 days', () => {
     expect(within(today).getByRole('time').getAttribute('datetime')).toBe(
       '2026-11-21T16:00:00.000Z',
     );
-    expect(within(days[1]!).getByText('Nothing scheduled')).toBeTruthy();
+    expect(days[1]!.getAttribute('aria-label')).toMatch(/Nothing scheduled$/);
     // Five runs on Tuesday: three shown, then "2 more".
     const tuesday = days[3]!;
     expect(within(tuesday).getAllByText(/^Busy /)).toHaveLength(3);
@@ -1873,11 +1903,11 @@ describe('Next 7 days', () => {
     seed([job], { '2026-11-16': [job], '2026-11-23': [job] });
     render(<ScheduleView />);
     expect(screen.getByText("The next 7 days can't be shown")).toBeTruthy();
-    expect(screen.queryByText('Nothing scheduled')).toBeNull();
+    expect(screen.queryByText(/Nothing scheduled/)).toBeNull();
     expect(screen.getByRole('link', { name: 'older' })).toBeTruthy();
   });
 
-  test('a day chip opens its automation’s page', async () => {
+  test('one run keeps the week, labels six empty days and opens its automation’s page', async () => {
     vi.setSystemTime(new Date('2026-11-21T12:00:00.000Z'));
     const digest = {
       name: 'digest',
@@ -1901,9 +1931,15 @@ describe('Next 7 days', () => {
       ],
     });
     render(<ScheduleView />);
-    const chip = within(
-      screen.getByRole('list', { name: 'Next 7 days' }),
-    ).getByRole('button', { name: /Daily repo digest/ });
+    const week = screen.getByRole('list', { name: 'Next 7 days' });
+    expect(week.children).toHaveLength(7);
+    expect(
+      within(week).getAllByRole('listitem', { name: /Nothing scheduled$/ }),
+    ).toHaveLength(6);
+    expect(screen.queryByText(/Nothing scheduled/)).toBeNull();
+    const chip = within(week).getByRole('button', {
+      name: /Daily repo digest/,
+    });
     expect(chip.getAttribute('title')).toMatch(/ Daily repo digest$/);
     // Its name says the day, so a week of the same automation is told apart.
     expect(chip.textContent).toMatch(/^Today, .* Daily repo digest$/);

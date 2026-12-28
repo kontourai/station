@@ -16,7 +16,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   captureOwnedProcessOutput,
   executeOwnedProcess,
+  terminateSuiteExecution,
+  waitForSuiteSettlement,
 } from '../../../../scripts/lib/owned-process.mjs';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
 import {
   plannedHomeAdmissionIdentifier,
@@ -256,8 +259,7 @@ function rewriteCommittedRecord(
   db.close();
 }
 afterEach(() => {
-  for (const directory of directories.splice(0))
-    rmSync(directory, { recursive: true, force: true });
+  removeTempDirs(directories.splice(0));
 });
 
 describe('ProjectTaskRoomHistory v2', () => {
@@ -2491,14 +2493,21 @@ describe('ProjectTaskRoomHistory v2', () => {
     }
   });
 
-  it('uses EventStore composition for cross-process duplicate and equivocation', async () => {
-    const path = databasePath();
-    const initial = history(path);
-    await initial.open({ grant: grant('discover') });
-    await initial.close();
-    const eventStorePath = new URL('../event-store.ts', import.meta.url)
-      .pathname;
-    const source = `import { EventStore } from ${JSON.stringify(eventStorePath)};
+  // The three cold starts are serial. The first two writes run together,
+  // followed by a separate equivocation attempt.
+  const roomChildReadyMs = 30_000;
+  const roomWriteMs = 10_000;
+  const roomProcessTestMs = 3 * roomChildReadyMs + 2 * roomWriteMs + 5_000;
+  it(
+    'uses EventStore composition for cross-process duplicate and equivocation',
+    async () => {
+      const path = databasePath();
+      const initial = history(path);
+      await initial.open({ grant: grant('discover') });
+      await initial.close();
+      const eventStorePath = new URL('../event-store.ts', import.meta.url)
+        .pathname;
+      const source = `import { EventStore } from ${JSON.stringify(eventStorePath)};
       const scope={projectId:'7188ca57-2ddc-4b70-9792-bb7f9a5f76a1',projectSlug:'canonical-project',taskId:'task-a'};
       const capability=Object.freeze({schemaVersion:'station.project-task-room-grant/v1',capability:'message-write',opaqueToken:'valid'});
       const store=new EventStore(process.argv[1]);
@@ -2506,115 +2515,167 @@ describe('ProjectTaskRoomHistory v2', () => {
       process.stdout.write('ready\\n');await new Promise((resolve)=>process.stdin.once('data',resolve));
       const result=await room.append({grant:capability,intent:{proposalId:'shared-proposal',occurredAt:'2026-08-16T00:00:00.000Z',body:{kind:'human-message',text:process.argv[2]}}});
       const closed=await room.close();store.close();process.stdout.write(JSON.stringify({result,closed}),()=>process.exit(0));`;
-    const run = (text: string) => {
-      const execution = executeOwnedProcess(
-        process.execPath,
-        ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
-        undefined,
-        `project task room ${text}`,
-        { stdio: ['pipe', 'pipe', 'pipe'] },
-      );
-      let readyOutput = '';
-      const ready = new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          void execution.terminate();
-          reject(new Error(`owned room child did not become ready: ${text}`));
-        }, 10_000);
-        const onData = (chunk: Buffer) => {
-          readyOutput += chunk.toString('utf8');
-          if (readyOutput.includes('ready\n')) {
+      const run = (text: string) => {
+        const execution = executeOwnedProcess(
+          process.execPath,
+          ['--import', 'tsx', '--input-type=module', '-e', source, path, text],
+          undefined,
+          `project task room ${text}`,
+          {
+            stdio: ['pipe', 'pipe', 'pipe'],
+            // Only the writer opens the room, not tsx's esbuild helper.
+            // On Windows count the writer's exit even if it failed before ready.
+            treeSettled: (): boolean =>
+              execution.child.pid === undefined ||
+              execution.child.exitCode !== null ||
+              execution.child.signalCode !== null,
+          },
+        );
+        const capture = captureOwnedProcessOutput(execution);
+        const ready = new Promise<void>((resolve, reject) => {
+          let output = '';
+          const timeout = setTimeout(() => {
+            reject(new Error(`owned room child did not become ready: ${text}`));
+          }, roomChildReadyMs);
+          const onData = (chunk: Buffer) => {
+            output += chunk.toString('utf8');
+            if (!output.includes('ready\n')) return;
             execution.child.stdout?.off('data', onData);
             clearTimeout(timeout);
             resolve();
-          }
+          };
+          execution.child.stdout?.on('data', onData);
+          void execution.promise.then(({ status, signal, error }) => {
+            if (output.includes('ready\n')) return;
+            clearTimeout(timeout);
+            reject(
+              error ??
+                new Error(
+                  `owned room child exited before ready (${signal ?? status}): ${capture.finish().stderr.text}`,
+                ),
+            );
+          });
+        });
+        return {
+          execution,
+          capture,
+          ready,
+          release: () => execution.child.stdin?.write('go'),
         };
-        execution.child.stdout?.on('data', onData);
-      });
-      return {
-        execution,
-        capture: captureOwnedProcessOutput(execution),
-        ready,
-        release: () => execution.child.stdin?.write('go'),
       };
-    };
-    const firstExecution = run('same-content');
-    await firstExecution.ready;
-    const secondExecution = run('same-content');
-    await secondExecution.ready;
-    const executions = [firstExecution, secondExecution];
-    for (const execution of executions) execution.release();
-    const completions = await Promise.all(
-      executions.map(async ({ execution }) => {
-        const timeout = setTimeout(() => void execution.terminate(), 10_000);
+      const start = async (...texts: string[]) => {
+        const children: ReturnType<typeof run>[] = [];
         try {
-          return await execution.promise;
-        } finally {
-          clearTimeout(timeout);
-          if (execution.isAlive()) await execution.forceTerminate();
+          for (const text of texts) {
+            const child = run(text);
+            children.push(child);
+            await child.ready;
+          }
+          return children;
+        } catch (error) {
+          // A sibling may already be waiting on stdin when a later start fails.
+          const cleanup = await Promise.allSettled(
+            children.map(async ({ execution }) => {
+              const result = await terminateSuiteExecution(execution, {
+                waitForSuiteSettlement,
+                terminationGraceMs: 1_000,
+                terminationForceMs: 1_000,
+              });
+              expect(result).toMatchObject({ settled: true, errors: [] });
+            }),
+          );
+          const failures = cleanup.flatMap((result) =>
+            result.status === 'rejected' ? [result.reason] : [],
+          );
+          if (failures.length)
+            throw new AggregateError(
+              [error, ...failures],
+              'Room child startup and cleanup failed',
+              { cause: error },
+            );
+          throw error;
         }
-      }),
-    );
-    const outputs = executions.map(({ capture }) => capture.finish());
-    for (const [index, completion] of completions.entries())
-      expect(completion, outputs[index]?.stderr.text).toMatchObject({
-        status: 0,
-        signal: null,
-      });
-    for (const output of outputs) {
-      expect(output.truncated).toBe(false);
-      expect(output.invalidUtf8).toBe(false);
+      };
+      const executions = await start('same-content', 'same-content');
+      for (const execution of executions) execution.release();
+      const completions = await Promise.all(
+        executions.map(async ({ execution }) => {
+          const timeout = setTimeout(
+            () => void execution.terminate(),
+            roomWriteMs,
+          );
+          try {
+            return await execution.promise;
+          } finally {
+            clearTimeout(timeout);
+            if (execution.isAlive()) await execution.forceTerminate();
+          }
+        }),
+      );
+      const outputs = executions.map(({ capture }) => capture.finish());
+      for (const [index, completion] of completions.entries())
+        expect(completion, outputs[index]?.stderr.text).toMatchObject({
+          status: 0,
+          signal: null,
+        });
+      for (const output of outputs) {
+        expect(output.truncated).toBe(false);
+        expect(output.invalidUtf8).toBe(false);
+        expect(
+          JSON.parse(output.stdout.text.trim().split('\n').at(-1)!),
+        ).toMatchObject({
+          closed: { kind: 'closed' },
+        });
+        expect(output.stderr.text).toBe('');
+      }
       expect(
-        JSON.parse(output.stdout.text.trim().split('\n').at(-1)!),
-      ).toMatchObject({
-        closed: { kind: 'closed' },
+        outputs
+          .map(
+            (output) =>
+              JSON.parse(output.stdout.text.trim().split('\n').at(-1)!).result
+                .kind,
+          )
+          .sort(),
+      ).toEqual(['committed', 'duplicate']);
+      for (const { execution } of executions)
+        expect(execution.isAlive()).toBe(false);
+      const [equivocation] = await start('different-content');
+      equivocation.release();
+      const equivocationTimeout = setTimeout(
+        () => void equivocation.execution.terminate(),
+        roomWriteMs,
+      );
+      let equivocationResult:
+        | { status: number | null; signal: string | null; error?: unknown }
+        | undefined;
+      try {
+        equivocationResult = await equivocation.execution.promise;
+      } finally {
+        clearTimeout(equivocationTimeout);
+        if (equivocation.execution.isAlive())
+          await equivocation.execution.forceTerminate();
+      }
+      const equivocationOutput = equivocation.capture.finish();
+      expect(equivocationResult).toMatchObject({ status: 0, signal: null });
+      expect(
+        JSON.parse(equivocationOutput.stdout.text.trim().split('\n').at(-1)!)
+          .result,
+      ).toEqual({
+        kind: 'rejected',
+        reason: 'idempotency-conflict',
       });
-      expect(output.stderr.text).toBe('');
-    }
-    expect(
-      outputs
-        .map(
-          (output) =>
-            JSON.parse(output.stdout.text.trim().split('\n').at(-1)!).result
-              .kind,
-        )
-        .sort(),
-    ).toEqual(['committed', 'duplicate']);
-    for (const { execution } of executions)
-      expect(execution.isAlive()).toBe(false);
-    const equivocation = run('different-content');
-    await equivocation.ready;
-    equivocation.release();
-    const equivocationTimeout = setTimeout(
-      () => void equivocation.execution.terminate(),
-      10_000,
-    );
-    let equivocationResult:
-      | { status: number | null; signal: string | null; error?: unknown }
-      | undefined;
-    try {
-      equivocationResult = await equivocation.execution.promise;
-    } finally {
-      clearTimeout(equivocationTimeout);
-      if (equivocation.execution.isAlive())
-        await equivocation.execution.forceTerminate();
-    }
-    const equivocationOutput = equivocation.capture.finish();
-    expect(equivocationResult).toMatchObject({ status: 0, signal: null });
-    expect(
-      JSON.parse(equivocationOutput.stdout.text.trim().split('\n').at(-1)!)
-        .result,
-    ).toEqual({
-      kind: 'rejected',
-      reason: 'idempotency-conflict',
-    });
-    expect(equivocation.execution.isAlive()).toBe(false);
-    const reopened = history(path);
-    const replay = await reopened.read({ grant: grant('history-read') });
-    expect(replay.kind).toBe('available');
-    if (replay.kind === 'available')
-      expect(replay.records.map((record) => record.envelope.seq)).toEqual([1]);
-    await reopened.close();
-  }, 45_000);
+      expect(equivocation.execution.isAlive()).toBe(false);
+      const reopened = history(path);
+      const replay = await reopened.read({ grant: grant('history-read') });
+      expect(replay.kind).toBe('available');
+      if (replay.kind === 'available')
+        expect(replay.records.map((record) => record.envelope.seq)).toEqual([
+          1,
+        ]);
+      await reopened.close();
+    },
+    roomProcessTestMs,
+  );
 
   it('composes from the current EventStore without changing populated old tables', async () => {
     const path = databasePath();

@@ -1,0 +1,29 @@
+{
+  "revision": "ca8ccc43357924f194653188293d08a8d66b2c1d",
+
+  "notes": [
+    {"path":"docs/design/first-release-first-run.md","note":"Checked item 6 against useUsageTelemetryDisclosureState and isTelemetryDestination: the card needs a destination that has an address and that neither Do Not Track nor a policy forbids.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Counted the entries of BESPOKE_HEADER_EXCEPTIONS: four, with InvitedHome.tsx, whose heading is only read out.","inputs":["docs/design/shell-skeletons.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked Run, Just finished and Home's Finished against finished-chats.ts, home-lane-model.ts and work-facts.ts: Home lists the root of a run without its subtasks and keeps an unread chat in Finished without a time window; the folding of equal Tasks is gone from the code and now from the entry. The other entries were not reviewed again.","inputs":["docs/glossary.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the added clause against useSharedWithMe and InvitedHome: Home reads the same published shared work through the same query options as the member Project page. Transport and admission were not reviewed again.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Home row against the manifest: home-dashboard and home-invited are both extended.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked against HomeView: a Member gets InvitedHome before the Home role is read, everybody else gets the granted or built-in Home as before.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked against claudeToolKind, codexToolKind and the digest SQL: only the calls that edit files carry a kind, so a turn of commands alone is still marked filesReported: false.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Home paragraphs against the journey profile: refreshing is a pull or automatic, and aged rows are measured but not listed on Home. No profile was run for this review.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked HomeView.css and InvitedHome.css: the headings of Home's parts use --st-title.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked when Home's card is not shown against useUsageTelemetryDisclosureState, and that the callout about Do Not Track now stands only in Settings (UsageSharingChoices). Sending and storage were not reviewed again.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Corrected how Home shows Tasks: checked against projectTaskRows and HomeProjects, which count open and waiting Tasks and list none; pull requests are not read. The rest of the guide was not reviewed again.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the added sentence against InvitedHome: Projects shared with a person stand under Shared with you.","inputs":["docs/user/settings.md"]}
+  ]
+}

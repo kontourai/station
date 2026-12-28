@@ -71,7 +71,11 @@ export function MemberProjectPage({
   const settings = canManageMembers && pathname.endsWith('/settings');
   const overview = destination === 'overview' && !settings;
   const tasks = destination === 'tasks' && !settings;
-  const [selectedShareId, setSelectedShareId] = useState<string | null>(null);
+  // A link can name one shared Task (`?share=`). One that is no longer in the
+  // list opens nothing.
+  const [selectedShareId, setSelectedShareId] = useState(() =>
+    new URLSearchParams(window.location.search).get('share'),
+  );
   const [toolsProjectId, setToolsProjectId] = useState<string>();
   const [rosterProjectId, setRosterProjectId] = useState<string>();
   const sharedWork = useScopedMemberProjectSharedTasksQuery(

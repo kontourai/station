@@ -33,6 +33,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/tailscale` — Node-only Tailscale access shared by the server and CLI: the reviewed executable list (the macOS app bundle, then `tailscale` on PATH), a bounded non-throwing runner, and the MagicDNS and Serve-status readers, including `parseServeOwnedOrigins`, the rule for which Serve addresses serve only this Station
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
+- `@kontourai/station-shared/model-names` — browser-safe comparison of two names for a model, so a short name and its full name count as the same, and whether a list of models offers a name
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
 - `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
 - `@kontourai/station-shared/display-text` — re-exports `@kontourai/station-contracts/display-text` unchanged for existing callers: the browser-safe display form for untrusted text on a one-line surface (bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation)
@@ -82,7 +83,7 @@ See [transcript previews](../design/mcp-ui-host.md#transcript-previews).
 `@kontourai/station-shared/product-telemetry` is a Node-only leaf. It renders and
 exports `PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION` for the canonical data
 inventory and `FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION` for that inventory plus
-the Full disclosure wording revision. `USAGE_TELEMETRY_INVENTORY_REVISION`
+the Full disclosure wording revision and the sentence shown for each event. `USAGE_TELEMETRY_INVENTORY_REVISION`
 is the deprecated acknowledgement compatibility export; use the explicit
 acknowledgement name. Wording changes leave batch
 and probe compatibility unchanged. It provides
@@ -200,6 +201,9 @@ person a structured question" source maps into. Types come from
 - `approvalDecisionBody` derives an approval's `decision` body (allow once,
   an optional session allow, deny) from what a session answer would grant;
   `decisionOptionResponse` maps an option to the respond decision.
+- `inputRequestFormRecord` supplies the same text for live and replayed form
+  records. An agent's questions contribute their prompts in order, without
+  answers. Plan reviews and tool server forms keep their message summary.
 - `inputRequestOutcome` maps a `request.resolved` status to the transcript
   record's outcome.
 
@@ -692,6 +696,7 @@ interface ProjectConfig {
   repositoryDisplay?: string; // full canonical remote of primary resource
   description?: string;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // only false keeps other tools' chats out
   defaultProviderId?: string;
   defaultModel?: string;
   defaultAgent?: AgentId;
@@ -744,17 +749,21 @@ interface ProjectMetadata {
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
+  copyEngineChats?: boolean; // see ProjectConfig
   layoutCount: number;
   hasKnowledge: boolean;
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  defaultAgent?: AgentId; // saved Agent new chats here start on
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
 
-The operator's Project list includes saved approval fields when set. Read
+The operator's Project list includes saved approval fields and the saved
+default Agent when set; an engine page's **Default for** reads that Agent to
+name the Projects that start on the engine. Read
 `GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
 including their last-used mode when the Project uses that setting.
 
@@ -953,12 +962,13 @@ interface SchedulerLogEntry {
   output?: string;
   error?: string;
   state?: 'running' | 'completed' | 'failed' | 'indeterminate';
-  skipped?: 'late'; // a targeted occurrence recorded missed, not a failure
+  skipped?: 'late' | 'chat-waiting' | 'chat-busy'; // recorded missed, or taken out of its chat's queue; not a failure
+  interrupted?: 'waiting' | 'working'; // Station restarted during it; state is 'indeterminate', not a failure
 }
 
 interface SchedulerEvent {
   event: 'job.started' | 'job.completed' | 'job.failed' | 'job.retrying'
-    | 'job.deferred' | 'job.missed' | 'monitor.observed' | 'monitor.actionable'
+    | 'job.deferred' | 'job.missed' | 'job.skipped' | 'job.interrupted' | 'monitor.observed' | 'monitor.actionable'
     | 'monitor.blocked' | 'monitor.terminal' | 'monitor.restarted' | 'monitor.resolved';
   job: string;
   provider?: string;
@@ -1040,8 +1050,6 @@ interface AppConfig {
   invokeModel: string;
   structureModel: string;
   runtime?: 'voltagent' | 'strands';
-  defaultMaxTurns?: number;
-  defaultMaxOutputTokens?: number;
   systemPrompt?: string;
   templateVariables?: TemplateVariable[];
   defaultChatFontSize?: number;
@@ -1313,8 +1321,11 @@ stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
 exist, so starting it fails with `ENOENT` as on a computer without git and
 macOS opens no "install the command line developer tools" window. The tool
 folders are looked at on each call, so tools installed later in Apple's
-standard places are used without a restart. Everything in Station that starts
-git names it through this function.
+standard places are used without a restart. The first `git` on the search path
+that can be started decides, with links followed (`programAt(path)`): a link to
+the stand-in counts as the stand-in, and a relative folder doesn't count.
+Everything in Station that starts git names it through this function.
+`gitProgram(env)` is that program by its full path, except on Windows.
 
 ### `resolveGitInfo(hint?: string)`
 

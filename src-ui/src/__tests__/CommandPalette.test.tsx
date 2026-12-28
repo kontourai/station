@@ -103,6 +103,15 @@ vi.mock('../components/command-palette-utils', async (importOriginal) => {
   };
 });
 
+/** Whether the viewer is known to be somebody else than the Station's owner. */
+let viewerIsMember = false;
+vi.mock('../hooks/useStationPolicyReadOnly', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useStationPolicyReadOnly')
+  >()),
+  useIsStationMember: () => viewerIsMember,
+}));
+
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useAgentsQuery: () => ({ data: agentsMock }),
@@ -318,6 +327,7 @@ afterEach(() => {
   openInRegionMock.mockReset();
   projectsMock = [];
   skillsMock = [];
+  viewerIsMember = false;
   pluginsMock = [];
   pluginCommandRunMock.mockReset();
   paneCatalogMock = { descriptors: [], instances: [], availability: [] };
@@ -455,7 +465,7 @@ test('opens the command palette when cached attention has no items field', async
 });
 
 test.each([false, true])(
-  'reads cached attention only in an open palette with Chat workspace %s',
+  'reads cached attention, which its Inbox results need, only once the palette is open (Chat workspace %s)',
   async (chatWorkspace) => {
     const readItems = vi.fn(() => []);
     attentionProjection = {
@@ -468,7 +478,7 @@ test.each([false, true])(
 
     await open();
     expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
-    expect(readItems.mock.calls.length > 0).toBe(chatWorkspace);
+    expect(readItems).toHaveBeenCalled();
   },
 );
 
@@ -2033,6 +2043,25 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     });
   });
 
+  test("a member isn't offered an app's command: running one is the owner's", async () => {
+    viewerIsMember = true;
+    pluginsMock = [
+      {
+        name: 'demo',
+        version: '1.0.0',
+        installationGeneration: 'gen-1',
+        commands: [NAVIGATE_COMMAND],
+        permissions: { granted: [] },
+      },
+    ];
+    await renderCommandPalette();
+    await open();
+    await typeQuery('Open Agents (demo)');
+    expect(
+      screen.queryByRole('option', { name: /^Open Agents \(demo\)/ }),
+    ).toBeNull();
+  });
+
   // The ids of the places Apps and Customize replaced are published; a
   // command naming one stays available and opens its successor.
   test.each([
@@ -2474,6 +2503,26 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     expect(navigateMock).toHaveBeenCalledWith('/settings');
   });
 
+  test('Devices with access opens from the words people use to find a phone', async () => {
+    await renderCommandPalette();
+    await open();
+    for (const value of [
+      'devices',
+      'devices with access',
+      'phone',
+      'who has access',
+    ]) {
+      fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+      expect(
+        screen.getByRole('option', { name: /^Devices with access/ }),
+      ).toBeTruthy();
+    }
+    fireEvent.click(
+      screen.getByRole('option', { name: /^Devices with access/ }),
+    );
+    expect(navigateMock).toHaveBeenCalledWith('/station/devices');
+  });
+
   // Change 3: the Station page by its name.
   test('the Station page is reached by the Station’s own name, and by the word station', async () => {
     stationNameMock = 'Studio Mac';
@@ -2746,9 +2795,11 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       await open();
 
       expect(rowsOf('Actions')).toContain('New chat');
-      expect(document.querySelectorAll('.command-palette__key')).toHaveLength(
-        0,
-      );
+      expect(
+        screen
+          .getByRole('dialog', { name: 'Command palette' })
+          .querySelectorAll('kbd'),
+      ).toHaveLength(0);
       expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
       // A row with no kind tag shows nothing on the right.
       const row = screen.getByRole('option', { name: /^New chat/ });
@@ -2764,14 +2815,11 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     const row = screen.getByRole('option', { name: /^New chat/ });
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
-    expect(chord?.className).toBe('command-palette__key');
+    expect(chord?.className).toBe('keycap');
     await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
-    // The palette's `command-palette__key` is the shared Keycap rule's alias.
-    for (const keycap of keycaps) {
-      expect(['keycap', 'command-palette__key']).toContain(keycap.className);
-    }
+    for (const keycap of keycaps) expect(keycap.className).toBe('keycap');
   });
 
   // Change 6: the footer's hints.

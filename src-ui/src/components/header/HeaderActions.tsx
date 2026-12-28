@@ -11,6 +11,7 @@ import { pendingMatchNumberDescription } from '@kontourai/station-contracts/matc
 import { telemetry } from '@kontourai/station-sdk';
 import {
   type ComponentProps,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -85,7 +86,7 @@ const helpLaunch = {
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
-    outcome: 'no-target' | 'launched' | 'send-failed',
+    outcome: 'no-target' | 'draft-opened' | 'launched' | 'send-failed',
     projectScoped: boolean,
   ) =>
     telemetry.track('ui.chat.entry', {
@@ -96,6 +97,9 @@ const helpLaunch = {
 };
 interface HeaderActionsProps {
   currentView?: NavigationView;
+  /** A phone's search button. The Station button stands before it, so that
+      "Offline" grows into the page's name and moves no button. */
+  search?: ReactNode;
   showHelp: boolean;
   /** Where focus goes when Help closes and its opener is gone. */
   helpOpener?: HTMLElement | null;
@@ -234,6 +238,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 
 export function HeaderActions({
   currentView,
+  search,
   showHelp,
   helpOpener,
   showNotifications,
@@ -318,6 +323,9 @@ export function HeaderActions({
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
+
+  // The notification tray opens anchored to the bell (#6215).
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
@@ -556,7 +564,10 @@ export function HeaderActions({
         />
       )}
 
+      {search}
+
       <HeaderBell
+        buttonRef={bellRef}
         showNotifications={showNotifications}
         onOpenNotifications={onOpenNotifications}
         onCloseNotifications={onCloseNotifications}
@@ -568,6 +579,8 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            severalStations: connections.length > 1,
+            anchorRef: bellRef,
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.

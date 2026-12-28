@@ -10,8 +10,16 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import {
+  type ContextMenuPoint,
+  useContextMenuGesture,
+} from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
+import {
+  requestsContextMenu,
+  rowMenuPoint,
+} from '../../lib/native-context-menu';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -19,6 +27,8 @@ import {
 } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import { useInProjectRoom } from '../../views/project-page/project-room-navigation';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
@@ -26,7 +36,6 @@ import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonList } from '../state';
 import type { ProjectSidebarView } from './ProjectSidebarViewRows';
 import { sidebarLayoutPaneId } from './pill-region-placement';
-import { SidebarPopover } from './SidebarPopover';
 import type { ProjectRowReorderProps } from './useProjectListReorder';
 
 /**
@@ -52,6 +61,33 @@ const loadProjectSidebarConversations = () =>
   import('./ProjectSidebarConversations').then((module) => ({
     default: module.ProjectSidebarConversations,
   }));
+
+// Dismiss only the pending request. Once loaded, the menu owns its layer.
+function PendingActions({
+  cancel,
+  label,
+  className,
+}: {
+  cancel: () => void;
+  label: string;
+  className: string;
+}) {
+  const ref = useMenuFocus<HTMLButtonElement>(true, cancel, undefined, {
+    focusOnOpen: false,
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={className}
+      aria-label={label}
+      disabled
+    >
+      ⋯
+    </button>
+  );
+}
 
 export function ProjectSidebarRow({
   project,
@@ -84,6 +120,8 @@ export function ProjectSidebarRow({
   // paths before any consumer sees them); reading `window.location` here
   // instead meant depending on a whole-store subscription to refresh it.
   const pathname = useNavigation((state) => state.pathname);
+  // The channels are the Project's page with another section.
+  const inRoom = useInProjectRoom();
   // Which page the path names comes from the route parser, never from the
   // path's text: a project whose slug is `session-board` has its own page at
   // `/projects/session-board`, and that is not the Session Board.
@@ -94,7 +132,9 @@ export function ProjectSidebarRow({
   // Layout and sidecar reads are demand-driven, including rail popups.
   const [expanded, setExpanded] = useState<boolean>();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuRequest, setMenuRequest] = useState(0);
+  const [menuRequest, setMenuRequest] = useState<{
+    point?: ContextMenuPoint | null;
+  }>();
   const phone = useIsMobile();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -102,7 +142,7 @@ export function ProjectSidebarRow({
   useEffect(() => {
     setMenuOpen(false);
     setExpanded(undefined);
-    setMenuRequest(0);
+    setMenuRequest(undefined);
   }, [collapsed, pathname]);
   const viewsExpanded = expanded ?? isActive;
   const showProjectViews = !collapsed && viewsExpanded;
@@ -136,10 +176,7 @@ export function ProjectSidebarRow({
     {
       key: 'shortcut:overview',
       name: 'Overview',
-      current:
-        isActive &&
-        routeView.type === 'project' &&
-        !window.location.search.includes('section=room'),
+      current: isActive && routeView.type === 'project' && !inRoom,
       activate: activate(() => setProject(project.slug)),
     },
     ...(member
@@ -191,14 +228,49 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
-  // The page is this project's own when no view or Board inside it is the
-  // current one; then that chip carries `aria-current` instead, as it does for
-  // every other destination in the rail.
-  const openActions = () => setMenuRequest((value) => value + 1);
-  const holdActions = useLongPress({
-    onLongPress: openActions,
-    onClick: handleClick,
+  const openActions = () => setMenuRequest({});
+  const hasActions = !member && !collapsed;
+  // The button owns the hold. The rest of the row also takes a right-click.
+  const gesture = useContextMenuGesture({
+    enabled: hasActions,
+    onOpen: (_, point, held) => {
+      setMenuRequest(held || phone ? {} : { point });
+      return true;
+    },
   });
+  // The app-wide Mac key listener may still be loading on the first press.
+  const bindMenu = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (!row || !hasActions) return;
+      const requestMenu = (event: MouseEvent | KeyboardEvent) => {
+        let point: ContextMenuPoint | null;
+        if ('key' in event) {
+          if (!requestsContextMenu(event)) return;
+          point = null;
+        } else {
+          if (
+            phone ||
+            (event.target instanceof Node &&
+              triggerRef.current?.contains(event.target))
+          )
+            return;
+          const at = rowMenuPoint(event, row);
+          if (at === undefined) return;
+          point = at;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuRequest({ point });
+      };
+      row.addEventListener('contextmenu', requestMenu);
+      row.addEventListener('keydown', requestMenu);
+      return () => {
+        row.removeEventListener('contextmenu', requestMenu);
+        row.removeEventListener('keydown', requestMenu);
+      };
+    },
+    [hasActions, phone],
+  );
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
 
@@ -275,7 +347,7 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      <div className="sidebar__project-row-main">
+      <div className="sidebar__project-row-main" ref={bindMenu}>
         <button
           type="button"
           className={btnClass}
@@ -286,20 +358,12 @@ export function ProjectSidebarRow({
           }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
+          onClick={handleClick}
+          {...gesture}
           onPointerDown={(event) => {
             if (collapsed && menuOpen) event.preventDefault();
+            else gesture.onPointerDown(event);
           }}
-          onClick={handleClick}
-          {...(!member && !collapsed
-            ? phone
-              ? holdActions
-              : {
-                  onContextMenu: (event: React.MouseEvent) => {
-                    event.preventDefault();
-                    openActions();
-                  },
-                }
-            : {})}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
@@ -342,14 +406,11 @@ export function ProjectSidebarRow({
             <LazyBoundary
               load={loadProjectRowMenu}
               pending={
-                <button
-                  type="button"
+                <PendingActions
                   className={actionsClass}
-                  aria-label={actionsLabel}
-                  disabled
-                >
-                  ⋯
-                </button>
+                  label={actionsLabel}
+                  cancel={() => setMenuRequest(undefined)}
+                />
               }
               componentProps={{
                 project,
@@ -407,7 +468,7 @@ export function ProjectSidebarRow({
         />
       )}
       {showProjectViews && conversations}
-      <SidebarPopover
+      <AnchoredMenu
         className="sidebar__popover"
         role="dialog"
         placement="beside"
@@ -436,7 +497,7 @@ export function ProjectSidebarRow({
         >
           Open project
         </button>
-      </SidebarPopover>
+      </AnchoredMenu>
     </div>
   );
 }

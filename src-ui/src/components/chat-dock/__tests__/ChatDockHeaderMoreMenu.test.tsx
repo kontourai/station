@@ -144,8 +144,7 @@ describe('ChatDockHeaderMoreMenu', () => {
 
   /**
    * A row that opens an anchored surface is handed the MENU'S TRIGGER, not the
-   * row: the row is gone by the time the surface renders, and the trigger is
-   * also where `SessionInventoryHost` stamps its `focusFullBasis` handle.
+   * row, which unmounts when the menu closes.
    */
   test('hands a row the trigger element, not the row that was pressed', () => {
     const onSelect = vi.fn();

@@ -135,7 +135,31 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
     __resetStationServerSelfAttestationForTests();
     const app = new Hono();
     const context = deepStub({
-      projectMembership: undefined,
+      // RD-7: every person is held to Project roles. This suite's other
+      // person stands where main put a person who is not an account: a
+      // member of every Project, with every action but approve.
+      projectMembership: deepStub({
+        admissionsForResolvedPrincipal: (principalId: string) =>
+          principalId === 'human:local:someone-else'
+            ? ['project-a', 'project-b'].map((localProjectId) => ({
+                scope: { localProjectId, localProjectSlug: localProjectId },
+                member: {
+                  status: 'active',
+                  actions: [
+                    'view',
+                    'discuss',
+                    'edit',
+                    'execute',
+                    'manage-members',
+                    'manage-extensions',
+                    'manage-layouts',
+                    'manage-compute',
+                  ],
+                },
+              }))
+            : [],
+        activeMemberPrincipalIds: () => ['human:local:someone-else'],
+      }),
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
       localAccounts: undefined,
@@ -199,7 +223,12 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
         currentConversationSessionId: (conversationId: string) =>
           conversationId,
         canUserReadSession: () => true,
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: () => true,
         canUserMutateSession: () => true,
+        // The route asks before it stores an adoption. A Session Station runs
+        // follows the change rule (`canUserAdoptSession`), as above.
+        canUserAdoptSession: () => true,
         // The real `/commands` route's hand-off: "reached the service".
         dispatchWithReceipt: async (
           command: {
@@ -685,7 +714,21 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
       (option) => option.shape.type.value,
     );
     expect(types.length).toBeGreaterThan(0);
-    for (const type of types) {
+    // Deleting a chat is refused before anybody's scope is asked: it is a
+    // person's own act, so no agent deletes a chat of any Project, its own
+    // included.
+    expect(types).toContain('deleteConversation');
+    for (const threadId of ['op-thread-b', 'op-thread']) {
+      const refused = await fetch(`${base}/api/orchestration/commands`, {
+        method: 'POST',
+        headers: callerFor('op-codex', 'url-token'),
+        body: JSON.stringify({ type: 'deleteConversation', threadId }),
+      });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toMatchObject({ code: 'person_only' });
+    }
+    expect(support.dispatched).toEqual([]);
+    for (const type of types.filter((type) => type !== 'deleteConversation')) {
       const thread = (threadId: string) =>
         type === 'adoptSession'
           ? { sourceThreadId: threadId }

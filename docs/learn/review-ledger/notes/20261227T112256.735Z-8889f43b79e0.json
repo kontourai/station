@@ -1,0 +1,7 @@
+{
+  "revision": "b99a47b40113c5e4202bca3913755b5656f9fefd",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the scheduler status and take-over changes since 2137373af4. The startup suite compares the caller flag with the write for browser, app, phone, member and agent requests. Real route responses verify the two 409 codes and three 403 codes through the SDK. The page offers take-over only on an explicit grant. No live device or hosted deployment was exercised.","inputs":["docs/reference/api.md","packages/contracts/src/scheduler.ts","packages/sdk/src/client/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

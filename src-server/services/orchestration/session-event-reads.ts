@@ -78,6 +78,11 @@ interface SessionEventReadsDeps {
     threadId: string,
     authority: SessionReadScope,
   ) => boolean;
+  /**
+   * The owner recorded for a Session (its row or its own start record),
+   * undefined when none was ever recorded.
+   */
+  recordedSessionOwnerId?: (threadId: string) => string | undefined;
   readTurnProgress: TurnProgressTracker['read'];
   /** #4568: a person's engine start queued behind another, by thread. */
   readEngineStartWait?: (
@@ -416,7 +421,7 @@ export class SessionEventReads {
     },
   ): Promise<OrchestrationConversationEventWindow | null> {
     options.signal?.throwIfAborted();
-    const lineages =
+    let lineages =
       this.deps.eventStore?.conversationSessions(conversationId) ?? [];
     options.signal?.throwIfAborted();
     // A pre-lineage record is still a one-session conversation.
@@ -455,27 +460,37 @@ export class SessionEventReads {
     }
     const currentLineage = lineages.at(-1)!;
     const missingIndex = details.indexOf(null);
-    const missingOnlyLatestSuccessor =
-      missingIndex === details.length - 1 &&
-      currentLineage.predecessorSessionId !== undefined &&
-      this.deps.eventStore?.readSessionByThread(currentLineage.sessionId) ===
-        undefined &&
-      this.deps.loadedSessionForThread(currentLineage.sessionId) ===
-        undefined &&
-      this.isActiveUnmaterializedConversationSuccessor(
-        conversationId,
-        currentLineage.sessionId,
-        currentLineage.predecessorSessionId,
-      );
-    // An active reservation appends its child before a provider Session
-    // exists. Fold that exact latest child through its already-authorized
-    // predecessor for transcript reads, while retaining the child as the
-    // conversation's current identity. Any other absent lineage member stays
-    // fail-closed: it is not evidence that the predecessor is authorized.
-    if (missingIndex !== -1 && !missingOnlyLatestSuccessor) return null;
-    const current = missingOnlyLatestSuccessor
-      ? details.at(-2)!
-      : details.at(-1)!;
+    if (missingIndex !== -1) {
+      const { sessionId, predecessorSessionId } = currentLineage;
+      const store = this.deps.eventStore!;
+      if (
+        missingIndex !== details.length - 1 ||
+        !predecessorSessionId ||
+        store.readSessionByThread(sessionId) ||
+        this.deps.loadedSessionForThread(sessionId) ||
+        // A successor whose owner was recorded (a start that failed, someone
+        // else continuing) is folded only for a reader of that Session too:
+        // a chat continued by someone else is not read through its earlier
+        // part. One that never recorded an owner was never started.
+        !this.successorReadable(sessionId, options.authority)
+      )
+        return null;
+      // A boundary or handoff is itself part of the transcript. An ordinary
+      // continuation reserves its id before starting the engine. Until the
+      // child exists, show only the already-authorized history, leaving the
+      // reservation in place for the next attempt.
+      if (
+        !this.isActiveUnmaterializedConversationSuccessor(
+          conversationId,
+          sessionId,
+          predecessorSessionId,
+        )
+      ) {
+        if (!this.hasEmptyContinuation(lineages)) return null;
+        lineages = lineages.slice(0, -1);
+      }
+    }
+    const current = missingIndex === -1 ? details.at(-1)! : details.at(-2)!;
     const window = this.deps.eventStore!.listConversationEventWindowByTurn(
       lineages.map((lineage) => lineage.sessionId),
       options,
@@ -551,6 +566,53 @@ export class SessionEventReads {
       ...(window.turnStartDetached ? { turnStartDetached: true as const } : {}),
       watermark: window.watermark,
     };
+  }
+
+  private successorReadable(
+    successorSessionId: string,
+    authority: SessionReadScope,
+  ): boolean {
+    const owner = this.deps.recordedSessionOwnerId?.(successorSessionId);
+    return (
+      owner === undefined ||
+      this.deps.canUserReadSession(successorSessionId, authority)
+    );
+  }
+
+  /** Whether `authority` reads this conversation without its empty end. */
+  foldsEmptyContinuation(
+    lineage: ReturnType<EventStore['conversationSessions']>,
+    authority: SessionReadScope,
+  ): boolean {
+    return (
+      this.hasEmptyContinuation(lineage) &&
+      this.successorReadable(lineage.at(-1)!.sessionId, authority)
+    );
+  }
+
+  /** Only a plain id reserved by resolveConversationContinuation may
+   * be absent. Every preceding Session still needs its own read check. */
+  hasEmptyContinuation(
+    lineage: ReturnType<EventStore['conversationSessions']>,
+  ): boolean {
+    const store = this.deps.eventStore;
+    const tail = lineage.at(-1);
+    if (!store || !tail?.predecessorSessionId) return false;
+    const { conversationId, sessionId, predecessorSessionId } = tail;
+    const prefix = `${conversationId}:session:`;
+    return (
+      lineage.at(-2)?.sessionId === predecessorSessionId &&
+      sessionId.startsWith(prefix) &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+        sessionId.slice(prefix.length),
+      ) &&
+      !this.deps.loadedSessionForThread(sessionId) &&
+      !store.readSessionByThread(sessionId) &&
+      !store.conversationContextBoundaryForSuccessor(sessionId) &&
+      !store.conversationHandoffForSession(sessionId) &&
+      store.countEventsByThread(sessionId) === 0 &&
+      store.conversationSessions(conversationId).at(-1)?.sessionId === sessionId
+    );
   }
 
   private isActiveUnmaterializedConversationSuccessor(

@@ -39,7 +39,7 @@ interface ProvenanceBadgeProps {
 export function ProvenanceBadge({ provenance }: ProvenanceBadgeProps) {
   if (provenance?.source !== 'env') return null;
   return (
-    <Tag className="provenance-badge">
+    <Tag className="provenance-badge tag--wrap">
       {provenance.envVar
         ? `Set by operator: ${provenance.envVar}`
         : 'Set by operator'}

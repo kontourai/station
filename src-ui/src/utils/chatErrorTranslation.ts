@@ -38,6 +38,7 @@ import {
   WORKTREE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
+import { modelInMessage } from '@kontourai/station-shared/model-label';
 
 /**
  * Client-side translation layer for chat/provider-connection failures — archive#191
@@ -136,6 +137,8 @@ interface ChatErrorInput {
   code?: string;
   /** What the person calls the engine, when the caller knows it. */
   engineName?: string;
+  /** What the person calls the provider that went away, when known. */
+  providerName?: string;
 }
 
 /**
@@ -329,7 +332,7 @@ export const STATION_AGENT_TURN_FAILED_CODE = 'station_agent_turn_failed';
  * generic copy rather than being shown.
  */
 const STATION_AGENT_CLASSIFIED_REASON =
-  /^The model provider (rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
+  /^The model provider (stopped answering|rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
 
 /**
  * archive#3299: the stream ended without a well-formed body — the client
@@ -455,7 +458,7 @@ const SESSION_START_INDETERMINATE_SUFFIX =
 export function translateChatError(
   input: ChatErrorInput,
 ): ChatErrorTranslation {
-  const { status, message, code, engineName } = input;
+  const { status, message, code, engineName, providerName } = input;
   const text = message || '';
 
   if (text === 'The requested conversation is unavailable.') {
@@ -674,9 +677,16 @@ export function translateChatError(
   // working from a stale snapshot looks like once the engine behind an Agent
   // changed; the client re-reads those snapshots.
   if (code === MODEL_NOT_ADVERTISED_CODE) {
+    // Only the quoted selector belongs to the model. Other refusals carry
+    // the same code and may have no model in their message.
+    const reason = text.replace(
+      /did not advertise '([^']+)' for this session\.$/,
+      (_, id: string) =>
+        `did not advertise '${modelInMessage(id)}' for this session.`,
+    );
     return {
       title: "This engine doesn't offer that model",
-      body: `${text || 'The engine did not offer the selected model.'} Nothing was sent.`,
+      body: `${reason || 'The engine did not offer the selected model.'} Nothing was sent.`,
       hint: 'Choose a model this engine offers and send again.',
       retryable: false,
     };
@@ -841,6 +851,15 @@ export function translateChatError(
     code === STATION_AGENT_TURN_FAILED_CODE || code === undefined
       ? STATION_AGENT_CLASSIFIED_REASON.exec(text.trim())
       : null;
+  if (classifiedReason?.[1] === 'stopped answering') {
+    // Messages that wait go by themselves once it is back; this one doesn't.
+    return {
+      title: 'This answer was cut off',
+      body: `${providerName ?? 'The model provider'} stopped answering.`,
+      hint: 'Send again asks the same question once more.',
+      callerHints: { noNewChat: true, noSend: null, neither: null },
+    };
+  }
   if (classifiedReason) {
     return {
       title: 'This turn did not complete',

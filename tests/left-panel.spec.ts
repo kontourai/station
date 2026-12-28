@@ -224,15 +224,8 @@ for (const width of [1440, 390]) {
       const dock = chatDockShell(page);
       const list = chatList(page, phone);
       if (phone) await dock.getByRole('button', { name: /^Chats/ }).click();
-      else {
-        // The first press opens the closed dock, the second one its list.
-        const show = dock.getByRole('button', { name: /^Show chats/ });
-        await show.click();
-        await expect(
-          dock.getByRole('textbox', { name: 'What would you like done?' }),
-        ).toBeVisible();
-        await show.click();
-      }
+      // The closed dock opens with its list.
+      else await dock.getByRole('button', { name: /^Show chats/i }).click();
       await expect(list).toBeVisible();
       await findOld(page, list, phone);
     });
@@ -278,9 +271,20 @@ test('a mouse press in a Project row reaches the button it points at', async ({
   expect((await drawn(rows.nth(1))).ring).toBe('solid');
   await page.keyboard.press('Tab');
   expect((await drawn(rows.nth(1))).ring).toBe('none');
-  await page
-    .getByRole('button', { name: 'Billing API actions', exact: true })
-    .click();
-  await expect(page.getByRole('menu')).toBeVisible();
+  const actions = page.getByRole('button', {
+    name: 'Billing API actions',
+    exact: true,
+  });
+  const owner = rows.filter({ has: actions });
+  await page.mouse.move(1, 1);
+  const rest = await drawn(owner);
+  await actions.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(owner).not.toHaveCSS('background-color', rest.fill);
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(owner).toHaveCSS('background-color', rest.fill);
   await expect(page).toHaveURL(/\/$/);
 });

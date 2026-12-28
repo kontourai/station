@@ -1,4 +1,3 @@
-import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   isProjectRoomUuid,
   PROJECT_ROOM_DEFAULT_CHANNEL_NAME,
@@ -22,7 +21,6 @@ import {
   type ProjectRoomMessageIntent,
   ProjectRoomProtocolError,
   parseProjectRoomAgentIntent,
-  parseProjectRoomMessageIntent,
   uploadProjectRoomAttachments,
   useProjectRoom,
   useProjectRoomAgent,
@@ -93,12 +91,24 @@ import {
   roomMentionsIn,
   roomTypingLabel,
 } from '../../components/room/roomMentions';
+import {
+  CopyWords,
+  OnlyKeptHere,
+  UnsentChannelNotes,
+  unsentReason,
+} from '../../components/room/UnsentChannelNotes';
 import { useMarkRoomRead } from '../../components/room/useMarkRoomRead';
 import {
   roomDraftIsSaved,
   useRoomDraftValue,
 } from '../../components/room/useRoomDraft';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { useUnsentChannelMessages } from '../../components/room/useUnsentChannelMessages';
+import {
+  Empty,
+  ErrorState,
+  LastingState,
+  SkeletonBlock,
+} from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
@@ -115,6 +125,7 @@ import {
 } from '../../lib/personalDraft';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { isUnfinishedProject } from '../../lib/unfinished-project';
+import type { UnsentChannelMessage } from '../../lib/unsentChannelMessages';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
@@ -764,8 +775,17 @@ function ProjectRoomSession({
         : revised(current),
     );
   }, [unrevised, setDraft]);
-  const [proposal, setProposal] = useState<ProjectRoomMessageIntent>();
-  const [restored, setRestored] = useState(false);
+  const { apiBase } = requestScope;
+  const unsent = useUnsentChannelMessages({
+    partition: somebodyElse
+      ? undefined
+      : (requestScope.draftRecoveryKey ?? requestScope.authorityKey),
+    project: projectId,
+    old: useMemo(
+      () => (actorId ? { apiBase, slug, actorId } : undefined),
+      [apiBase, slug, actorId],
+    ),
+  });
   const [notice, setNotice] = useState('');
   const [noteDraft, setNoteDraft] = useState<{
     markdown: string;
@@ -886,10 +906,6 @@ function ProjectRoomSession({
     variant === 'full' && !!view,
     compact && keyboardOpen,
   );
-  const clearProposal = () => {
-    sessionStorage.removeItem(storageKey);
-    setProposal(undefined);
-  };
   // Words whose writer is not confirmed are only in this page's memory, so a
   // reload asks first. Moving around the app keeps them.
   const onlyOnPage = !!text && draftAwaitsPerson(draftKey);
@@ -900,23 +916,13 @@ function ProjectRoomSession({
     return () => window.removeEventListener('beforeunload', ask);
   }, [onlyOnPage]);
   // The message draft is kept per room (`useRoomDraft`), so leaving only
-  // asks about what would be lost: an unconfirmed send or a notes draft.
-  const { guard, DiscardModal } = useUnsavedGuard(
-    !!proposal || !!noteDraft,
-    () => {
-      try {
-        clearProposal();
-      } catch {
-        return false;
-      }
-      setText('');
-      setReplyTo(undefined);
-      setNoteDraft(undefined);
-      return true;
-    },
-  );
+  // asks about what would be lost: a notes draft.
+  const { guard, DiscardModal } = useUnsavedGuard(!!noteDraft, () => {
+    setNoteDraft(undefined);
+    return true;
+  });
   // Switching channels is a local state change, so it asks through the same
-  // guard when an unconfirmed send or a notes draft would be left behind.
+  // guard when a notes draft would be left behind.
   const phone = variant === 'full' && screen ? screen : undefined;
   /** The phone's bar (#4795): back, then the channel; `extra` adds faces and commands. */
   const screenBar = (
@@ -956,35 +962,13 @@ function ProjectRoomSession({
       />
     </div>
   );
-  useEffect(() => {
-    if (!view || restored) return;
-    setRestored(true);
-    try {
-      const retained = sessionStorage.getItem(storageKey);
-      if (!retained) return;
-      const input = parseProjectRoomMessageIntent(JSON.parse(retained));
-      if (
-        input.expectedProjectId !== projectId ||
-        input.expectedRoomId !== view.roomId ||
-        input.expectedActorId !== view.actor.id
-      ) {
-        sessionStorage.removeItem(storageKey);
-        return;
-      }
-      setProposal(input);
-    } catch {
-      setNotice('The retained message could not be recovered.');
-    }
-  }, [view, restored, storageKey, projectId]);
   // Its content is hidden already. The draft stays under its writer, whom alone
   // it is offered to: the refusal may be about somebody else who signed in here.
   useEffect(() => {
     if (!room.stopped) return;
-    setProposal(undefined);
     setNoteDraft(undefined);
     setEditing(undefined);
     try {
-      sessionStorage.removeItem(storageKey);
       sessionStorage.removeItem(`${storageKey}:agent`);
     } catch {
       /* Content is already hidden and sending stopped. */
@@ -1003,14 +987,12 @@ function ProjectRoomSession({
   useEffect(() => {
     if (!actorId) return;
     if (discoveredActor.current && discoveredActor.current !== actorId) {
-      setProposal(undefined);
       setNoteDraft(undefined);
       setEditing(undefined);
       try {
-        sessionStorage.removeItem(storageKey);
         sessionStorage.removeItem(`${storageKey}:agent`);
       } catch {
-        /* Sending still requires storage. */
+        /* The Agent request is gone from the page either way. */
       }
     }
     discoveredActor.current = actorId;
@@ -1174,26 +1156,76 @@ function ProjectRoomSession({
     fetchNextPage,
   ]);
   // A send whose acknowledgement was lost is settled once the room shows it.
-  const committed =
-    !!proposal &&
-    messages.some(
-      (message) =>
-        message.intentId === proposal.intentId &&
-        message.actor.id === proposal.expectedActorId,
-    );
+  const arrived = useMemo(
+    () =>
+      new Set(messages.map((m) => JSON.stringify([m.actor.id, m.intentId]))),
+    [messages],
+  );
+  // The default channel has one name here, whichever way it was opened.
+  const unsentIn = channel?.isDefault ? undefined : channelId;
+  const unsentHere = unsent.all.filter(
+    (kept) =>
+      kept.channelId === unsentIn &&
+      !arrived.has(
+        JSON.stringify([kept.message.expectedActorId, kept.message.intentId]),
+      ),
+  );
+  // Their channel was deleted: #general is where its readers land.
+  const unsentElsewhere =
+    unsentIn === undefined && (channels.unsupported || channels.list.data)
+      ? unsent.all.filter(
+          (kept) =>
+            kept.channelId &&
+            !channels.list.data?.some(
+              (known) => known.channelId === kept.channelId,
+            ),
+        )
+      : [];
+  const { all: allUnsent, drop: dropUnsent } = unsent;
   useEffect(() => {
-    if (!committed || room.send.isPending) return;
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {
-      /* The proposal is settled either way. */
-    }
-    setProposal(undefined);
-  }, [committed, room.send.isPending, storageKey]);
+    for (const kept of allUnsent)
+      if (
+        arrived.has(
+          JSON.stringify([kept.message.expectedActorId, kept.message.intentId]),
+        )
+      )
+        void dropUnsent(kept);
+  }, [allUnsent, arrived, dropUnsent]);
+  // One press sends once, and holds its box only until the message is kept.
+  // The next one need not wait for Station's answer: they go one by one. A
+  // file still uploading in a thread doesn't hold the channel's box, nor a
+  // message that is sent again from its row.
+  const pressed = useRef(new Set<string>());
+  const [keepingIn, setKeepingIn] = useState<readonly string[]>([]);
+  const keeping = keepingIn.includes(files.destination);
+  // After the drawing that emptied the box.
+  useEffect(() => {
+    pressed.current = new Set(keepingIn);
+  }, [keepingIn]);
   async function send(retry?: ProjectRoomMessageIntent) {
-    if (!view || room.stopped || !restored || unrevised || room.send.isPending)
-      return;
-    if (proposal && !retry) return;
+    const from = retry?.intentId ?? files.destination;
+    if (!view || room.stopped || !unsent.ready || unrevised) return;
+    if (pressed.current.has(from)) return;
+    pressed.current.add(from);
+    setKeepingIn((places) => [...places, from]);
+    // Once only: by its second call another message may be under way there.
+    let held = true;
+    const free = () => {
+      if (!held || !mounted.current) return;
+      held = false;
+      setKeepingIn((places) => places.filter((place) => place !== from));
+    };
+    try {
+      await sendOne(view, free, retry);
+    } finally {
+      free();
+    }
+  }
+  async function sendOne(
+    view: ProjectRoomBrowserView,
+    free: () => void,
+    retry?: ProjectRoomMessageIntent,
+  ) {
     // Files upload first; the message then names them by their stored ids.
     // The files are the ones staged where this send started, even if the
     // reader moves to another thread or channel before the upload finishes.
@@ -1228,48 +1260,41 @@ function ProjectRoomSession({
       ...(attachments.length ? { attachments } : {}),
       ...withMentions(text, draft.people),
     };
-    try {
-      // Persist the exact immutable payload before the network can commit it.
-      sessionStorage.setItem(storageKey, JSON.stringify(input));
-      setProposal(input);
-    } catch {
-      setNotice(
-        `${currentDeviceNoun().sentenceStart} cannot retain the message safely. Enable session storage before sending.`,
-      );
-      return;
-    }
-    if (!retry) {
-      // The message now lives in the conversation as a pending row. What was
-      // typed while its files uploaded is the next one's.
-      setText((current) =>
-        current.startsWith(text) ? current.slice(text.length) : current,
-      );
-      setPeople(undefined);
-      setReplyTo(undefined);
-      room.notifyTyping(false);
-      files.clear(filesFor);
-    }
     setNotice('');
-    try {
-      await room.send.mutateAsync(input);
-      if (!mounted.current) return;
-      clearProposal();
-    } catch {
-      /* The pending row turns into "Send not confirmed" with Retry. */
-    }
+    await unsent.send(
+      {
+        projectId,
+        slug,
+        message: input,
+        channelName,
+        ...(unsentIn ? { channelId: unsentIn } : {}),
+      },
+      (message) => room.send.mutateAsync(message),
+      () => {
+        free();
+        if (retry || !mounted.current) return;
+        // The message now lives in the conversation as a pending row. What was
+        // typed while its files uploaded is the next one's.
+        setText((current) =>
+          current.startsWith(text) ? current.slice(text.length) : current,
+        );
+        setPeople(undefined);
+        // One that was chosen meanwhile is the next one's, too.
+        setReplyTo((current) => (current === replyTo ? undefined : current));
+        room.notifyTyping(false);
+        files.clear(filesFor);
+      },
+    );
   }
-  function discardProposal() {
-    if (!proposal) return;
-    const retained = proposal;
-    clearProposal();
+  function discardUnsent(kept: UnsentChannelMessage) {
+    void unsent.drop(kept);
+    const { text: words, replyTo: target } = kept.message;
     // Nothing typed is lost: an empty composer takes the text back.
-    setText((current) => current || retained.text);
+    setText((current) => current || words);
     // An open thread's root comes from the route; only a channel reply is
     // restored to the draft.
     setReplyTo(
-      (current) =>
-        current ??
-        (retained.replyTo === threadRoot ? undefined : retained.replyTo),
+      (current) => current ?? (target === threadRoot ? undefined : target),
     );
   }
   async function saveNote() {
@@ -1296,6 +1321,10 @@ function ProjectRoomSession({
     }
   }
   const roomClass = `project-room${phone ? ' project-room--screen' : ''}`;
+  // Where the channel can't show them, their author still finds the words.
+  const unsentNotes = (messages: readonly UnsentChannelMessage[]) => (
+    <UnsentChannelNotes messages={messages} onDiscard={unsent.drop} />
+  );
   if (room.stopped)
     return (
       <section className={roomClass} aria-label="Project room">
@@ -1306,6 +1335,7 @@ function ProjectRoomSession({
             ' Your draft is kept in this tab for you.'}
         </p>
         <Button onClick={room.recover}>Check access</Button>
+        {unsentNotes(unsentHere)}
       </section>
     );
   // A refresh after takeover clears the original 404 while the room loads.
@@ -1357,6 +1387,7 @@ function ProjectRoomSession({
       <section className={roomClass} aria-label="Project room">
         {phone && channelHeader()}
         <Empty variant="compact" label="This Project isn't on this Station." />
+        {unsentNotes(unsent.all)}
       </section>
     );
   const followControl = view && variant === 'full' && !room.stopped && (
@@ -1369,7 +1400,7 @@ function ProjectRoomSession({
       threadId={threadRoot}
       busy={
         !!(
-          proposal ||
+          unsentHere.length ||
           noteDraft ||
           editing ||
           trackedRequest ||
@@ -1410,6 +1441,7 @@ function ProjectRoomSession({
             }
           />
         )}
+        {unsentNotes(unsentHere)}
         {followControl}
       </section>
     );
@@ -1794,7 +1826,6 @@ function ProjectRoomSession({
               key: 'reply',
               label: replyLabel,
               glyph: <ReturnGlyph />,
-              disabled: room.send.isPending,
               onSelect: reply,
             },
             ...(canAct && isOwn(message)
@@ -1803,7 +1834,6 @@ function ProjectRoomSession({
                     key: 'edit',
                     label: 'Edit',
                     glyph: <EditGlyph />,
-                    disabled: !!proposal,
                     onSelect: () => startEdit(message),
                   },
                   {
@@ -1853,7 +1883,6 @@ function ProjectRoomSession({
             </IconButton>
           )}
           <IconButton
-            disabled={room.send.isPending}
             aria-label={`Reply to ${name}`}
             title={replyLabel}
             onClick={reply}
@@ -1865,7 +1894,6 @@ function ProjectRoomSession({
               <IconButton
                 aria-label="Edit message"
                 title="Edit"
-                disabled={!!proposal}
                 onClick={() => startEdit(message)}
               >
                 <EditGlyph />
@@ -1883,64 +1911,85 @@ function ProjectRoomSession({
       ) : undefined,
     };
   };
-  const proposalRoot =
-    proposal?.replyTo && byId.has(proposal.replyTo)
-      ? rootOf(proposal.replyTo)
-      : undefined;
-  const proposalInThread =
-    !!openThread && threadsOn && proposalRoot === threadRoot;
-  const proposalRow = (inThread: boolean): RoomConversationRow | undefined =>
-    proposal && !committed
-      ? {
-          id: `proposal:${proposal.intentId}`,
-          kind: 'message',
-          author: {
-            id: view.actor.id,
-            label: view.actor.displayName,
-            agent: view.actor.kind === 'agent',
-          },
-          reply: !inThread && !!proposal.replyTo,
-          context:
-            !inThread && proposal.replyTo
-              ? replyContext(proposal.replyTo)
-              : undefined,
-          text: proposal.text,
-          attachments: proposal.attachments?.length ? (
-            <ul className="room-attachments" aria-label="Attached files">
-              {proposal.attachments.map((file) => (
-                <li key={file.id}>
-                  <span>{file.name}</span>
-                </li>
-              ))}
-            </ul>
-          ) : undefined,
-          own: true,
-          tone: room.send.isPending ? 'pending' : 'failed',
-          footer: room.send.isPending ? (
-            <span className="project-room__delivery">Sending…</span>
-          ) : (
-            <span className="project-room__delivery project-room__delivery--failed">
-              <span>Send not confirmed.</span>
+  const isInThread = ({ message: { replyTo } }: UnsentChannelMessage) =>
+    !!openThread &&
+    threadsOn &&
+    !!replyTo &&
+    byId.has(replyTo) &&
+    rootOf(replyTo) === threadRoot;
+  const unsentRow = (
+    kept: UnsentChannelMessage,
+    inThread: boolean,
+  ): RoomConversationRow => {
+    const { message } = kept;
+    const state = unsent.stateOf(kept);
+    const onlyHere = unsent.isOnlyHere(kept);
+    const mayWrite = view.capabilities.discuss;
+    return {
+      id: `proposal:${message.intentId}`,
+      kind: 'message',
+      author: {
+        id: view.actor.id,
+        label: view.actor.displayName,
+        agent: view.actor.kind === 'agent',
+      },
+      reply: !inThread && !!message.replyTo,
+      context:
+        !inThread && message.replyTo
+          ? replyContext(message.replyTo)
+          : undefined,
+      text: message.text,
+      attachments: message.attachments?.length ? (
+        <ul className="room-attachments" aria-label="Attached files">
+          {message.attachments.map((file) => (
+            <li key={file.id}>
+              <span>{file.name}</span>
+            </li>
+          ))}
+        </ul>
+      ) : undefined,
+      own: true,
+      tone: state === 'failed' ? 'failed' : 'pending',
+      footer:
+        state === 'sending' ? (
+          <span className="project-room__delivery">Sending…</span>
+        ) : (
+          <span
+            className={`project-room__delivery${state === 'failed' ? ' project-room__delivery--failed' : ''}`}
+          >
+            <span>
+              {state === 'waiting'
+                ? 'Waiting for the connection. Goes by itself.'
+                : unsentReason(kept, mayWrite)}
+            </span>
+            {state === 'failed' && mayWrite && (
               <Button
                 variant="ghost"
                 size="sm"
                 aria-label="Retry same message"
-                onClick={() => void send(proposal)}
+                onClick={() => void send(message)}
               >
                 Retry
               </Button>
-              <Button variant="ghost" size="sm" onClick={discardProposal}>
-                Discard
-              </Button>
-            </span>
-          ),
-        }
-      : undefined;
+            )}
+            {!mayWrite && !onlyHere && <CopyWords text={message.text} />}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => discardUnsent(kept)}
+            >
+              Discard
+            </Button>
+            <OnlyKeptHere now={onlyHere} text={message.text} />
+          </span>
+        ),
+    };
+  };
   const rows: RoomConversationRow[] = visibleMessages.map((message) =>
     toRow(message),
   );
-  const pendingRow = proposalRow(proposalInThread);
-  if (pendingRow && !proposalInThread) rows.push(pendingRow);
+  for (const kept of unsentHere)
+    if (!isInThread(kept)) rows.push(unsentRow(kept, false));
   const threadReplies = openThread
     ? (repliesByRoot.get(openThread.messageId) ?? [])
     : [];
@@ -1958,7 +2007,7 @@ function ProjectRoomSession({
             ]
           : []),
         ...threadReplies.map((message) => toRow(message, true)),
-        ...(pendingRow && proposalInThread ? [pendingRow] : []),
+        ...unsentHere.filter(isInThread).map((kept) => unsentRow(kept, true)),
       ]
     : [];
   const shownMessages = openThread
@@ -2216,6 +2265,17 @@ function ProjectRoomSession({
               }}
             />
           )}
+          {/* The page is covered while Station finds out; this is for after. */}
+          {somebodyElse && (
+            <LastingState>
+              <p className="project-room__notice" role="status">
+                Station can’t tell if you’re still the person who opened this
+                page, so your drafts and unsent messages are hidden. Reload to
+                see them.
+              </p>
+            </LastingState>
+          )}
+          {!threadRoot && unsentNotes(unsentElsewhere)}
           {threadRoot && !openThread ? null : view.capabilities.discuss ? (
             <ProjectRoomComposer
               id={`message-${editorId}`}
@@ -2250,9 +2310,10 @@ function ProjectRoomSession({
               lastSeq={room.lastSeq}
               // Hold sends until a legacy draft's migrated revision has
               // rendered, so an immediate Enter submits the revised draft.
-              restored={restored && !unrevised}
-              blocked={!!proposal || room.send.isPending}
-              sending={room.send.isPending}
+              restored={!unrevised}
+              ready={unsent.ready}
+              blocked={keeping}
+              sending={keeping}
               composer={composer}
               send={() => void send()}
               prepareRecap={() => {
@@ -2438,6 +2499,7 @@ function ProjectRoomComposer({
   setRecipient,
   participants,
   restored,
+  ready,
   blocked,
   sending,
   composer,
@@ -2492,6 +2554,8 @@ function ProjectRoomComposer({
   setRecipient(value: Update<ProjectRoomDraft['recipient']>): void;
   participants: ProjectRoomBrowserView['actor'][];
   restored: boolean;
+  /** What waits is known, so a new message can't jump ahead of it. */
+  ready: boolean;
   blocked: boolean;
   sending: boolean;
   composer: RefObject<HTMLTextAreaElement | null>;
@@ -2623,6 +2687,7 @@ function ProjectRoomComposer({
       (!!editing.text.trim() || editing.hasFiles) &&
       !tooLong
     : restored &&
+      ready &&
       !blocked &&
       (!!text.trim() || (hasFiles && !recipient)) &&
       !files?.busy &&
@@ -2704,7 +2769,10 @@ function ProjectRoomComposer({
             : undefined
         }
         inputProps={{
-          'aria-controls': mention.open ? `${id}-mentions` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-mentions`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-mentions-option-${mention.selected}`
@@ -2782,8 +2850,10 @@ function ProjectRoomComposer({
         tools={
           <>
             <IconButton
-              aria-label="Mention a person or agent"
-              title="Mention a person or agent"
+              aria-label={
+                agents ? 'Mention a person or agent' : 'Mention a person'
+              }
+              title={agents ? 'Mention a person or agent' : 'Mention a person'}
               className="room-composer__tool"
               disabled={blocked || !!recipient || !!editing}
               onClick={() => {
@@ -2805,6 +2875,7 @@ function ProjectRoomComposer({
         below={
           <>
             <RoomMentionPicker
+              agents={agents}
               id={`${id}-mentions`}
               state={mention}
               loading={agents && catalog.isPending}
@@ -2823,7 +2894,7 @@ function ProjectRoomComposer({
             <p className="sr-only" id={`${id}-help`}>
               {editing
                 ? 'Enter to save, Escape to cancel the edit.'
-                : 'Enter to send, Shift+Enter for a new line. Type @ to mention a person or agent.'}
+                : `Enter to send, Shift+Enter for a new line. Type @ to mention a person${agents ? ' or agent' : ''}.`}
             </p>
             {waiting && (
               <p className="room-composer__status" role="status">

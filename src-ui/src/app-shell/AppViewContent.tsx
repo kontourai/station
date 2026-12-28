@@ -100,9 +100,9 @@ const AppearancePage = routeLazy(() =>
     default: module.AppearancePage,
   })),
 );
-const NotificationsPage = routeLazy(() =>
-  import('../pages/NotificationsPage').then((module) => ({
-    default: module.NotificationsPage,
+const InboxPage = routeLazy(() =>
+  import('../pages/inbox/InboxPage').then((module) => ({
+    default: module.InboxPage,
   })),
 );
 const SkillsPage = routeLazy(() =>
@@ -155,6 +155,7 @@ const SettingsView = preloadableLazy(() =>
     default: module.SettingsView,
   })),
 );
+const AllWorkPage = routeLazy(() => import('../views/AllWorkPage'));
 const TaskWorkspaceView = routeLazy(() =>
   import('../views/TaskWorkspaceView').then((module) => ({
     default: module.TaskWorkspaceView,
@@ -524,6 +525,7 @@ function AppViewContentBody({
       />
     );
   }
+  if (currentView.type === 'all-work') return <AllWorkPage />;
   if (currentView.type === 'task') {
     return <TaskWorkspaceView taskId={currentView.taskId} />;
   }
@@ -553,7 +555,7 @@ function AppViewContentBody({
     return <AppearancePage />;
   }
   if (currentView.type === 'notifications') {
-    return <NotificationsPage />;
+    return <InboxPage onNavigate={onNavigate} />;
   }
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;

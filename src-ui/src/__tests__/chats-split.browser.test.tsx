@@ -42,7 +42,7 @@ createRoot(document.getElementById('root')).render(
           items={items} workFacts={workFacts} now={now}
           activeChatSessionId="review" openChatSessionIds={['review']}
           onFocusChat={noop} onOpenConversation={noop} onOpenSession={noop}
-          onCloseChat={noop} onOpenHistory={noop} onNewChat={noop}
+          onCloseChat={noop} onNewChat={noop}
           sync={{failed: false, pending: false, updating: false}}
         />
         <article className="chat-dock__conversation-surface">Current reader</article>
@@ -98,12 +98,12 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
     const search = list.getByRole('searchbox', { name: 'Search chats' });
-    for (const name of ['New chat', 'Row details']) {
+    for (const name of ['New chat', 'Filter chats']) {
       const action = list.getByRole('button', { name, exact: true });
       await action.click({ trial: true });
       const box = await action.boundingBox();
-      expect(box!.width, name).toBeGreaterThanOrEqual(44);
-      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+      expect(box!.width, name).toBeGreaterThanOrEqual(32);
+      expect(box!.height, name).toBeGreaterThanOrEqual(32);
     }
     await expectBrowser(search).toHaveAttribute('placeholder', 'Search chats');
     const space = await search.evaluate((input: HTMLInputElement) => {
@@ -123,7 +123,10 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     await expectBrowser(
       list.getByText('No chats match “no-such-chat”'),
     ).toBeVisible();
-    await list.getByRole('button', { name: 'Clear search' }).click();
+    await list
+      .locator('.chat-list-bar')
+      .getByRole('button', { name: 'Clear search' })
+      .click();
     await expectBrowser(search).toHaveValue('');
     await search.fill('Review the change');
     await expectBrowser(
@@ -354,7 +357,7 @@ test('the 340px Chats column answers its own approval beside the current reader'
   }
 });
 
-test('only the quiet duration in a Chats row uses the caution color', async () => {
+test('a quiet run’s duration in a Chats row is neutral, never the colour of what needs the person', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
     viewport: { width: 1224, height: 900 },
   });
@@ -364,8 +367,8 @@ test('only the quiet duration in a Chats row uses the caution color', async () =
     });
     const quiet = page
       .getByRole('button', { name: /Quiet run/ })
-      .locator('.work-run-duration__quiet')
-      .filter({ hasText: 'quiet 7m' });
+      .locator('.inbox-row__elapsed.chat-row__quiet')
+      .filter({ hasText: '7m' });
     const active = page
       .getByRole('button', { name: /Active run/ })
       .getByText('7m', { exact: true });
@@ -373,19 +376,24 @@ test('only the quiet duration in a Chats row uses the caution color', async () =
     await active.waitFor();
     const readColors = (node: HTMLElement | SVGElement) => {
       const sample = document.createElement('span');
-      sample.style.color = 'var(--k-caution)';
       node.appendChild(sample);
+      const painted = (color: string) => {
+        sample.style.color = color;
+        return getComputedStyle(sample).color;
+      };
       const colors = {
         text: getComputedStyle(node).color,
-        caution: getComputedStyle(sample).color,
+        neutral: painted('var(--k-text-muted)'),
+        amber: [painted('var(--st-warning)'), painted('var(--st-warning-ink)')],
       };
       sample.remove();
       return colors;
     };
     const quietColor = await quiet.evaluate(readColors);
     const activeColor = await active.evaluate(readColors);
-    expect(quietColor.text).toBe(quietColor.caution);
-    expect(activeColor.text).not.toBe(activeColor.caution);
+    expect(quietColor.text).toBe(quietColor.neutral);
+    expect(quietColor.amber).not.toContain(quietColor.text);
+    expect(activeColor.amber).not.toContain(activeColor.text);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

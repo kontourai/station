@@ -1,0 +1,9 @@
+{
+  "revision": "47f74bbc7eba923226e95d1a3387e19418fc2088",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Test-only: the relay goal test now waits for the classic Workspace row (always drawn in Setup) instead of the preview's Agent and model row before asserting no goal read; station-connection's claims do not depend on it.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Test-only: the relay goal test now waits for the classic Workspace row (always drawn in Setup) instead of the preview's Agent and model row before asserting no goal read; station-connection's claims do not depend on it.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

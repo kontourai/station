@@ -293,7 +293,7 @@ session, or client-turn id alone across Stations.
 | Child-work and background-task snapshot reconciliation | Forget/stale only entries owned by that stream's Station; preserve foreign reporters and tasks even with colliding ids. |
 | `WorkObservation` | Partition epochs, sequence fences, readers, failures, and open-generation tokens by runtime key, within the existing QueryClient. A B epoch cannot cancel A opens or erase A failures/watermarks. |
 | React Query | Keep root first: `[root, targetApiBase, authorityKey, ...parameters]`. Include route generation where needed to fence replacement. Fix fetch target as well as key. Scope invalidations to that prefix. |
-| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix `OfflineSessionIndex` and all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
+| Query consumers | Migrate sessions, inventory, inbox head, agents/tools, model-picker/engine catalogs, Project defaults and Projects. Fix all `work-observation` prefix matches. Ambient SDK hooks remain for other host surfaces; conversation hooks use explicit targets. |
 | Already base-scoped stream owners | Reuse sequenced events, semantic buffers, query-client registry, child-work store, stream status/listeners, replay capture, approval toast and queue-drain owners; audit composite ids inside them. Register each peer's stream with the host authority's QueryClient. Retire route state before reusing a base under new authority. |
 | Outbound queue | Every beginLive, held-intent sync, queue drain, lookup, check and replay supplies `{station}` with the target's environment id, target base, and principal namespace. No global `currentStation` fallback on conversation paths. Legacy rows without a Station are host-only; bind them from their original host storage namespace before starting peer flushers, or hold them when that identity cannot be established. Never retain the current `!row.station => true` membership rule for peer replay. |
 | Queue supervisors | One stably keyed flushing/flushRequested pair per connection, including overlapping-pass protection and cleanup; lookup and sending use that connection's transport and stream availability. A host flusher never sends B's row. |
@@ -448,8 +448,11 @@ R's answer as S's. Do not change that middleware's trust semantics.
 ### Failure attribution and ownership on R
 
 The [request-principal owner](../../src-server/runtime/bootstrap/orchestration-request-principal.ts)
-resolves the peer credential to R's device principal labelled with S's name,
-or an independently bound person where that resolver establishes one. S's
+resolves a delegation credential to S's remote Station principal on R
+(`station:<deviceId>`, labelled with S's name), never a person (RD-10). An S
+released before that kind does not send `X-Station-Principal-Kinds: station`,
+so R's JSON answers name it in the older `human:device:<deviceId>` form it
+parses. S's
 people generally share that owner on R. Its inventory can include S's portable
 delegated work. Do not show this as a per-person private inbox or fabricate
 person attribution, presence, personal defaults or verified human authorship.

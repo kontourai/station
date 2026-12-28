@@ -281,8 +281,10 @@ for consent and extraction limits and the route/component evidence owners.
 
 [The lifecycle check](../../../src-server/routes/plugins/plugin-operator-authority.ts)
 is the one rule for every verb that changes Station plugin code or its
-configuration: the operator in person or one of their own devices, never an
-agent. It is built on `isOperatorInPersonNotAgent` and reads only the principal
+configuration. Only the operator may do so, never an agent. On a personal
+Station, an operator's paired device needs both `orchestration:operate` and
+`terminal:operate` to act as the owner. The check uses
+`isOperatorInPersonNotAgent` and reads only the principal
 the auth boundary bound to the request.
 
 **Intent and Interface.** `stationPluginOperatorOnly(what)` is route middleware;
@@ -305,10 +307,10 @@ emits `plugins:browser-admission-changed` with its name. In the browser,
 once a Station lists a plugin, treats a plugin whose code may have run in the
 window and that a successfully read listing no longer admits (turned off,
 removed, hidden or not ready, but not a row still activating or unreadable)
-as withdrawn, and re-checks admission whenever
-the general stream reopens. Every successful
-install, recovery or direct update records its installer and scope in
-[the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
+as withdrawn. Whenever the general stream reopens, it re-reads the list and
+rebuilds the registry if a plugin's admission, version or permissions changed.
+Every successful install, recovery or direct update records its installer and
+scope in [the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
 display and audit data only; removal clears it. The scope is always `station`
 until user and project plugins exist.
 

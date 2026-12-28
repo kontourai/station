@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"patches/android-native-keyring-store/README.md","note":"The shell's change since the last look: the function that shortens a computer's name for the device's own name is now compiled for phones too, as the function calling it already was. The page describes the Android key store patch, which this doesn't touch.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]}
+  ]
+}

@@ -218,7 +218,7 @@ const RUNTIME_DEFAULT_AGENT_KEY = 'default';
  *  - `resolveBuiltinAgentEngineBinding` fails safe to Station "for THIS
  *    resolution only; the persisted choice itself is untouched", so writing
  *    the resolution into `agents/station/agent.json` would let one boot with
- *    an unready engine destroy the user's choice — precisely the
+ *    the engine turned off destroy the user's choice — precisely the
  *    clobber-back that `runtime-default-agent.ts` records this in metadata to
  *    avoid;
  *  - archive#1549's payoff is that the same stored choice starts resolving

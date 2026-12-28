@@ -12,7 +12,6 @@ import type {
   CliPresenceEvidence,
   ExternalEngineReadinessProjection,
 } from '@kontourai/station-contracts/system-status';
-import { gitCommand } from '@kontourai/station-shared/git';
 import { DEFAULT_SERVER_PORT } from '@kontourai/station-shared/ports';
 import {
   describeTerminalPtyLoadFailure,
@@ -27,7 +26,9 @@ import {
   isAcpConnectionBacked,
 } from '../../providers/adapter-identity.js';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
+import { hasLocalAwsCredentials } from '../../providers/llm/aws-traces.js';
 import { checkBedrockCredentials } from '../../providers/llm/bedrock.js';
+import { hasBedrockConnection } from '../../providers/llm/bedrock-credentials.js';
 import { nativeEngineInstall } from '../../providers/llm/native-engine-installs.js';
 import {
   getAllPrerequisites,
@@ -44,6 +45,7 @@ import {
 } from '../../telemetry/metrics.js';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 import { observeCliOnPath } from '../../utils/cli-detection.js';
+import { readGitPresence } from '../../utils/git-exec.js';
 import type { UnconnectedACPRegistryEntry } from '../connections/acp.js';
 import {
   readBuildProvenance,
@@ -118,6 +120,7 @@ export interface ExternalEngineReadiness {
 }
 
 interface StatusDiscoverySnapshot {
+  /** Of the Bedrock connection, or else a local trace to offer one with. */
   credentialsFound: boolean;
   cliPresence: Record<StatusCli, CliPresenceEvidence>;
   ollamaReachable: boolean;
@@ -207,7 +210,7 @@ async function discoverDeveloperServices(
   signal?: AbortSignal,
 ): Promise<DeveloperServiceStatus[]> {
   const [git, github, gitlab] = await Promise.all([
-    execStatus(gitCommand(), ['--version'], false, signal),
+    readGitPresence(signal),
     execStatus('gh', ['auth', 'status'], true, signal),
     execStatus('glab', ['auth', 'status'], true, signal),
   ]);
@@ -677,6 +680,10 @@ function buildCapabilityStates(input: {
       provider.enabled && provider.capabilities.includes('vectordb'),
   );
 
+  // Credentials nobody added a connection for are an offer, not a runtime.
+  const bedrockUsable =
+    input.credentialsFound && hasBedrockConnection(input.configuredProviders);
+
   return {
     // archive#1194: chat readiness is engine-agnostic, symmetric with
     // `runtime` below and resolved from the same signals. A ready engine
@@ -706,15 +713,12 @@ function buildCapabilityStates(input: {
             : null,
     },
     runtime: {
-      ready:
-        input.credentialsFound ||
-        input.externalEngineReady ||
-        input.acpConnected,
+      ready: bedrockUsable || input.externalEngineReady || input.acpConnected,
       source: input.acpConnected
         ? 'acp'
         : input.externalEngineReady
           ? input.externalEngineSource
-          : input.credentialsFound
+          : bedrockUsable
             ? 'bedrock-detected'
             : null,
     },
@@ -974,7 +978,11 @@ export function createStatusDiscoveryCache(
         // The Ollama probe and the credential wait end with this scan's
         // budget: a request or timer still open would otherwise run beside the
         // next scan's (#5831).
-        booleanProbe(checkBedrockCredentials({ signal: controller.signal })),
+        booleanProbe(
+          hasBedrockConnection(deps.listProviderConnections?.() ?? [])
+            ? checkBedrockCredentials({ signal: controller.signal })
+            : hasLocalAwsCredentials(),
+        ),
         Promise.all([
           observePresence('kiro-cli'),
           observePresence('codex'),

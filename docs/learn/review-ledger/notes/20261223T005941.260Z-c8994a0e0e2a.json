@@ -1,0 +1,91 @@
+{
+  "revision": "02d65afe699fafba96baef63832558b9928c218f",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Says the Chats row is always there, that App.tsx gates its page, and that chat-placement.ts carries the request to a phone dock. Checked against those files.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The registry's sidebar field is its order again. Checked against destination-registry.ts.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The shipped bundle was regenerated for the edited pages and validates. The tools this page describes are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"A phone's sidebar can ask the dock for its chat list, and the dock runs its own Chats control in answer. Placement, sizes, shortcuts, the palette and phone layout are unchanged. Checked with the phone and dock browser specs against main.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Chats entry no longer carries the Chat workspace preview, because its sidebar row always shows. App.tsx still serves /chats only with the preview on. Other places, routes, gates and names are unchanged.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"The code that opens the dock from the Chats row now loads when the row is pressed. What the row opens, its count and every other sidebar row are as last reviewed.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Builds the Chats row's accessible name in fewer steps, with the same words. The map's sidebar and registry ownership text still holds.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Chats row cases wait for its code to load. The ownership and Board rows this page describes are unchanged.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Home counts as painted whether or not the dock holds the composer, so the rest of the page does not wait. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Home counts as painted whether or not the dock holds the composer, so the rest of the page does not wait. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Home counts as painted whether or not the dock holds the composer, so the rest of the page does not wait. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Home counts as painted whether or not the dock holds the composer, so the rest of the page does not wait. The form's fields, layout and start behaviour are unchanged, as are the Project start stills.","inputs":["src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Names Home's lists once and reads the Continue rule from can-continue.ts. What Home shows and in what order is as these pages say.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Names Home's lists once and reads the Continue rule from can-continue.ts. What Home shows and in what order is as these pages say.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reads the Continue rule from can-continue.ts. The model's reads, order and fields are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reads the Continue rule from can-continue.ts. The model's reads, order and fields are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds the case that Continue is never a Task that is over, which chat-composer.md states.","inputs":["src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"One step of the desktop workspace case opens the chat palette with its shortcut, since the sidebar button is gone. The evidence these pages cite from this spec is unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"One step of the desktop workspace case opens the chat palette with its shortcut, since the sidebar button is gone. The evidence these pages cite from this spec is unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"One step of the desktop workspace case opens the chat palette with its shortcut, since the sidebar button is gone. The evidence these pages cite from this spec is unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/decisions/user-color-themes.md","note":"The bundling check skips stylesheets, which the theme applier now reaches. What it proves about the catalog is unchanged.","inputs":["src-ui/src/__tests__/color-theme-artifacts.test.ts"]}
+  ]
+}

@@ -76,6 +76,56 @@ describe('Run Routes', () => {
     );
   });
 
+  test.each([
+    ['the owner', false, ['orchestration', 'schedule', 'invoke', 'voice']],
+    ['a person held to Project roles', true, ['orchestration', 'schedule']],
+    ['a caller whose check fails', 'throws', ['orchestration', 'schedule']],
+  ] as const)(
+    'GET / gives %s the owner’s direct invocations and voice turns only when it is the owner',
+    async (_label, held, sources) => {
+      const run = (source: string) => ({
+        runId: `${source}:run`,
+        providerId: 'codex',
+        source,
+        sourceId: `${source}-1`,
+        status: 'completed',
+        startedAt: '2026-04-25T12:00:00.000Z',
+        updatedAt: '2026-04-25T12:00:03.000Z',
+        retryEligible: false,
+        attempt: 1,
+      });
+      const service = {
+        listRuns: vi
+          .fn()
+          .mockResolvedValue(
+            ['orchestration', 'schedule', 'invoke', 'voice'].map(run),
+          ),
+        readRun: vi.fn(),
+        readOutput: vi.fn(),
+      };
+      const app = createRunRoutes(
+        service as any,
+        logger as any,
+        () =>
+          sessionReadAuthorityFromRequest('test-user', undefined, undefined),
+        async () => () => true,
+        async () => {
+          if (held === 'throws') throw new Error('membership unavailable');
+          return held;
+        },
+      );
+      for (const query of ['', '?source=invoke', '?source=voice']) {
+        const body = await readJson<{ data: { source: string }[] }>(
+          await app.request(`/${query}`),
+        );
+        expect(
+          body.data.map((item) => item.source),
+          query || 'every source',
+        ).toEqual(sources);
+      }
+    },
+  );
+
   test('GET / accepts the canonical voice run source filter', async () => {
     const service = {
       listRuns: vi.fn().mockResolvedValue([]),

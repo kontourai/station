@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   FileSessionSummaryStore,
   isStoredSessionSummary,
@@ -17,6 +18,7 @@ import {
 } from '../session-summary-store.js';
 
 const roots: string[] = [];
+const makeTempDir = trackTempDirs();
 afterEach(() => {
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
@@ -601,5 +603,32 @@ describe('FileSessionSummaryStore', () => {
     await store.show(coordinate);
 
     expect(existsSync(join(root, 'conversation-intent-summaries'))).toBe(false);
+  });
+
+  test('forgets a deleted chat’s summaries, whoever’s and from either version, and keeps the others', async () => {
+    const root = makeTempDir('station-session-summary-');
+    const store = new FileSessionSummaryStore(root);
+    // Nothing was ever summed up here, so nothing is created either.
+    await store.forget(['claude:1']);
+    expect(existsSync(join(root, 'conversation-intent-summaries'))).toBe(false);
+    const of = (ownerScope: string, conversationId: string) => ({
+      ownerScope,
+      conversationId,
+      agentSlug: 'station',
+    });
+    const going = of('user:a', 'claude:1');
+    const theirs = of('user:b', 'claude:1');
+    const staying = of('user:a', 'claude:11');
+    for (const coordinate of [going, theirs, staying])
+      await store.write(coordinate, byteFixtureSummary());
+    const earlier = join(root, 'session-summaries', 'user%3Aa', 'station');
+    mkdirSync(earlier, { recursive: true });
+    writeFileSync(join(earlier, 'claude%3A1.json'), '{"text":"first"}');
+    await store.forget(['claude:1']);
+    expect(await store.read(going)).toBeNull();
+    expect(await store.read(theirs)).toBeNull();
+    expect(existsSync(join(earlier, 'claude%3A1.json'))).toBe(false);
+    expect(await store.read(staying)).toMatchObject({ text: 'first' });
+    await store.forget(['claude:1']);
   });
 });

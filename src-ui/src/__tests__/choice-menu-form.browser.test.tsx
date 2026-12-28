@@ -157,6 +157,38 @@ test('a form choice matches the inputs beside it and is easy to tap on a phone',
   }
 }, 60_000);
 
+test('phone filters use the same text size with or without a searchable list', async () => {
+  const { page, browser, errors } = await mount(
+    { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+    `
+      import {createRoot} from 'react-dom/client';
+      import {ChoiceMenu} from './src-ui/src/components/ChoiceMenu';
+      import {SearchableChoice} from './src-ui/src/components/SearchableChoice';
+      const choices = {
+        options: [{ id: 'all', label: 'All Projects' }, { id: 'app', label: 'App' }],
+        value: 'all', onChange: () => {},
+      };
+      createRoot(document.getElementById('root')).render(<>
+        <SearchableChoice {...choices} label="Project" noun="projects" />
+        <ChoiceMenu {...choices} label="Project filter" />
+      </>);
+    `,
+  );
+  try {
+    const size = (name: string) =>
+      page
+        .getByRole('button', { name, exact: true })
+        .getByText('All Projects')
+        .evaluate((value) => getComputedStyle(value).fontSize);
+    expect(await size('Project, All Projects')).toBe(
+      await size('Project filter, All Projects'),
+    );
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
 const agentFixture = `
   import {useState} from 'react';
   import {createRoot} from 'react-dom/client';

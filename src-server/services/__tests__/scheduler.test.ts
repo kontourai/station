@@ -583,20 +583,20 @@ describe('BuiltinScheduler', () => {
     restarted.start();
     restarted.stop();
 
-    const failed = events.find((event) => event.event === 'job.failed');
-    expect(failed).toMatchObject({
+    expect(events.map(({ event }) => event)).not.toContain('job.failed');
+    const told = events.find((event) => event.event === 'job.interrupted');
+    expect(told).toMatchObject({
       job: 'abandoned',
       id: `${claimed.receipt.id}-1`,
-      error:
-        'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+      error: 'Station restarted while this was running.',
     });
     expect(schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({
-        category: 'job-failure',
+        category: 'job-interrupted',
         // Read when the recovered run is announced: the name people read.
         title: 'Abandoned check',
-        body: 'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+        body: 'Station restarted while this was running.',
       }),
       { endsEarlierWithSame: 'jobName' },
     );
@@ -670,7 +670,8 @@ describe('BuiltinScheduler', () => {
     return {
       scheduler,
       schedule,
-      failures: () => events.filter((event) => event.event === 'job.failed'),
+      failures: () =>
+        events.filter((event) => event.event === 'job.interrupted'),
     };
   }
 
@@ -712,13 +713,12 @@ describe('BuiltinScheduler', () => {
     expect(booted.failures()[0]).toMatchObject({
       job: 'crashed-before-announcing',
       id: runId,
-      error:
-        'Scheduler process stopped after this run was claimed; invocation was not replayed automatically.',
+      error: 'Station restarted while this was running.',
     });
     expect(booted.schedule).toHaveBeenCalledWith(
       'scheduler',
       expect.objectContaining({
-        category: 'job-failure',
+        category: 'job-interrupted',
         title: 'crashed-before-announcing',
       }),
       { endsEarlierWithSame: 'jobName' },

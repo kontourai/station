@@ -218,7 +218,10 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 The context-compaction preview offers a manual action and `/compact` only when
 Station owns that operation. Declared native and ACP commands take precedence.
-Engine-owned compaction stays attributed to its engine.
+Engine-owned compaction stays attributed to its engine. Station checks that
+the caller can change the current Session. Before sending chat history
+to a summary model, it also checks that the engine may run for the chat's
+owner. If that check fails, Station sends nothing to the model.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
 Task brief without calling a summary model. It also works before the first turn
@@ -283,7 +286,7 @@ after a restart.
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
-coordinator is designated, open an existing chat from **Linked chats** or use
+coordinator is designated, open an existing chat from **Chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
 Open Task Details to set the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not

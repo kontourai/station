@@ -25,9 +25,13 @@ describe('client origin propagation', () => {
     expect(early).toBeUndefined();
     const started = propagation.settle('thread-1', 'turn-1', origin);
     expect(started?.clientOrigin).toEqual(origin);
+    // Station's own stamped start passes through as it is.
+    expect(propagation.apply(started!)?.clientOrigin).toEqual(origin);
+    // A copy that arrives from an engine is the engine's word, not
+    // Station's, so its origin is not believed.
     expect(
       propagation.apply({ ...started!, eventId: 'event-2' })?.clientOrigin,
-    ).toEqual(origin);
+    ).toBeUndefined();
     expect(
       withClientOrigin(
         { clientOrigin: origin },
@@ -74,6 +78,35 @@ describe('client origin propagation', () => {
       authoredBy: 'person',
     });
     expect(claimed && 'authoredBy' in claimed).toBe(false);
+  });
+
+  it('never believes an adapter-supplied origin or principal on a turn start', () => {
+    const propagation = new ClientOriginTurnPropagation();
+    const claimed = propagation.apply({
+      eventId: 'e-claimed',
+      provider: 'test',
+      threadId: 'thread-c',
+      createdAt: '2026-12-23T00:00:00.000Z',
+      method: 'turn.started',
+      turnId: 'turn-c',
+      clientOrigin: origin,
+      principal: { kind: 'human', id: 'human:local:operator', display: 'x' },
+    } as never);
+    expect(claimed && 'clientOrigin' in claimed).toBe(false);
+    expect(claimed && 'principal' in claimed).toBe(false);
+    // A send's own origin is still stamped on the start it caused.
+    propagation.begin('thread-d', origin);
+    propagation.settle('thread-d', 'turn-d', origin);
+    const sent = propagation.apply({
+      eventId: 'e-sent',
+      provider: 'test',
+      threadId: 'thread-d',
+      createdAt: '2026-12-23T00:00:00.000Z',
+      method: 'turn.started',
+      turnId: 'turn-d',
+      clientOrigin: { ...origin, actor: { kind: 'operator' as const } },
+    } as never);
+    expect(sent?.clientOrigin).toEqual(origin);
   });
 
   it('#4827: stamps an admitted MCP prompt as such and drops an adapter-supplied prompt source', () => {

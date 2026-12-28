@@ -23,6 +23,8 @@
  * indeterminate run, and a restart that re-hands the same key gets the
  * inbox's existing entry back, so a run never yields a second turn.
  */
+
+import { ORCHESTRATION_SHUTDOWN_EXIT_REASON } from '@kontourai/monument/session-boundary';
 import type { ConversationAutomation } from '@kontourai/station-contracts/agent-schedule';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
@@ -39,6 +41,10 @@ import {
   type SchedulerAutomationTarget,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
+import {
+  ENGINE_ERROR_LEAD,
+  RESTART_INTERRUPTION_SENTENCES,
+} from '@kontourai/station-contracts/session-attention';
 import { errorMessage } from '../../utils/error-message.js';
 import { UnavailableAgentProviderAmbiguousError } from '../execution-target/execution-target-resolver.js';
 import {
@@ -71,7 +77,13 @@ export type ScheduledConversationRunOutcome =
       error: string;
       skipped: NonNullable<SchedulerLogEntry['skipped']>;
     }
-  | { kind: 'indeterminate'; error: string; conversationId?: string };
+  | {
+      kind: 'indeterminate';
+      error: string;
+      conversationId?: string;
+      /** Station is stopping under it: see `SchedulerLogEntry.interrupted`. */
+      interrupted?: NonNullable<SchedulerLogEntry['interrupted']>;
+    };
 
 export interface ScheduledConversationRunInput {
   readonly jobId: string;
@@ -228,6 +240,10 @@ const SKIPPED_ERRORS = {
     'Skipped: its chat was still busy, so this run was taken out of the queue.',
 } as const;
 
+/** The turn is over, and Station could not store how. */
+export const UNRECORDED_TURN_ENDING =
+  'Station could not record how the run’s turn ended; open the conversation to check.';
+
 const RUN_KEY = /(?:^|:)scheduler:[^:]+$/;
 const TOO_OLD_CODE = 'automation_run_too_old';
 
@@ -311,6 +327,10 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
             : {}),
           ...(input.createdBy.principal
             ? { principal: input.createdBy.principal }
+            : {}),
+          // RD-1: each run keeps the standing its creator had.
+          ...(input.createdBy.standing === 'narrowed'
+            ? { standing: 'narrowed' as const }
             : {}),
         },
       });
@@ -454,18 +474,10 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           entry.sessionId,
           entry.turnId,
         );
-      if (entry?.state === 'refused' && entry.reasonCode === TOO_OLD_CODE)
-        return this.skipped(conversationId);
-      if (entry?.state === 'refused')
-        return {
-          kind: 'definitely-not-invoked',
-          error: entry.reason ?? 'Station could not send this run.',
-        };
-      if (entry?.state === 'cancelled' && !entry.turnId)
-        return {
-          kind: 'definitely-not-invoked',
-          error: 'The queued run was withdrawn before it was sent.',
-        };
+      const refusal = queuedRunRefusal(entry);
+      if (refusal?.kind === 'skipped') return this.skipped(conversationId);
+      if (refusal)
+        return { kind: 'definitely-not-invoked', error: refusal.error };
       if (entry?.state === 'unconfirmed' || entry?.state === 'cancelled')
         return {
           kind: 'indeterminate',
@@ -490,12 +502,12 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
         deadline = this.now() + this.deadlineMs();
         continue;
       }
+      if (waited === 'stopped')
+        return interruptedRun('working', conversationId);
       return {
         kind: 'indeterminate',
         error:
-          waited === 'stopped'
-            ? 'Scheduler stopped while the run waited in the conversation’s queue.'
-            : 'Station could not see whether the run was sent; open the conversation to check.',
+          'Station could not see whether the run was sent; open the conversation to check.',
         conversationId,
       };
     }
@@ -533,8 +545,7 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
       if (terminal?.kind === 'unknown')
         return {
           kind: 'indeterminate',
-          error:
-            'Station could not record how the run’s turn ended; open the conversation to check.',
+          error: UNRECORDED_TURN_ENDING,
           conversationId,
         };
       let waited = await this.wait(input.signal, deadline);
@@ -556,13 +567,18 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           waited = 'again';
         }
       }
+      if (waited === 'stopped')
+        return interruptedRun(
+          this.ports.personWait(sessionId).waitingSince === undefined
+            ? 'working'
+            : 'waiting',
+          conversationId,
+        );
       if (waited !== 'again')
         return {
           kind: 'indeterminate',
           error:
-            waited === 'stopped'
-              ? 'Scheduler stopped while the run’s turn was still running.'
-              : 'The run’s turn was still running at its deadline; it continues in the conversation.',
+            'The run’s turn was still running at its deadline; it continues in the conversation.',
           conversationId,
         };
     }
@@ -601,6 +617,52 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
   private deadlineMs(): number {
     return this.ports.deadlineMs ?? AUTOMATION_RUN_POLICY.turnDeadlineMs;
   }
+}
+
+function interruptedRun(
+  by: NonNullable<SchedulerLogEntry['interrupted']>,
+  conversationId: string,
+): ScheduledConversationRunOutcome {
+  return {
+    kind: 'indeterminate',
+    error: RESTART_INTERRUPTION_SENTENCES[by],
+    conversationId,
+    interrupted: by,
+  };
+}
+
+/**
+ * Why a run left its chat's queue without being sent; undefined while it
+ * waits there, and for one that was or may have been sent.
+ */
+export function queuedRunRefusal(
+  entry: ConversationInboxEntry | undefined,
+):
+  | { kind: 'skipped'; skipped: 'chat-busy'; error: string; at?: string }
+  | { kind: 'failed'; error: string; neverSent: true; at?: string }
+  | undefined {
+  if (entry?.state === 'refused' && entry.reasonCode === TOO_OLD_CODE)
+    return {
+      kind: 'skipped',
+      skipped: 'chat-busy',
+      error: SKIPPED_ERRORS['chat-busy'],
+      at: entry.updatedAt,
+    };
+  if (entry?.state === 'refused')
+    return {
+      kind: 'failed',
+      neverSent: true,
+      error: entry.reason ?? 'Station could not send this run.',
+      at: entry.updatedAt,
+    };
+  if (entry?.state === 'cancelled' && !entry.turnId)
+    return {
+      kind: 'failed',
+      neverSent: true,
+      error: 'The queued run was withdrawn before it was sent.',
+      at: entry.updatedAt,
+    };
+  return undefined;
 }
 
 function errorText(error: unknown): string {
@@ -656,6 +718,7 @@ export function readStoredScheduledTurnTerminal(
   store: ScheduledTurnStore,
   sessionId: string,
   turnId: string,
+  options: { ignoreStationStop?: boolean } = {},
 ): ScheduledTurnTerminal | undefined {
   let cursor = 0;
   let lost = false;
@@ -674,7 +737,7 @@ export function readStoredScheduledTurnTerminal(
     if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT)
       return lost
         ? { kind: 'unknown' }
-        : endedWithItsEngine(store, sessionId, turnId);
+        : endedWithItsEngine(store, sessionId, turnId, options);
     cursor = rows[rows.length - 1]!.sequence;
   }
 }
@@ -688,6 +751,7 @@ function endedWithItsEngine(
   store: ScheduledTurnStore,
   sessionId: string,
   turnId: string,
+  { ignoreStationStop }: { ignoreStationStop?: boolean },
 ): ScheduledTurnTerminal | undefined {
   const [started] = store.listTurnEventsByMethods(
     sessionId,
@@ -707,7 +771,13 @@ function endedWithItsEngine(
   )) {
     if (payload.method === 'runtime.error' && !payload.turnId)
       error = payload.message;
-    if (payload.method === 'session.exited')
+    if (
+      payload.method === 'session.exited' &&
+      !(
+        ignoreStationStop &&
+        payload.reason === ORCHESTRATION_SHUTDOWN_EXIT_REASON
+      )
+    )
       return {
         kind: 'failed',
         reason: error
@@ -719,7 +789,7 @@ function endedWithItsEngine(
 }
 
 function engineErrorReason(message: string | undefined): string {
-  return `The engine reported an error: ${message ?? 'unknown error'}`;
+  return `${ENGINE_ERROR_LEAD}${message ?? 'unknown error'}`;
 }
 
 type TurnTerminalEvent = {

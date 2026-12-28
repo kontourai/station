@@ -19,6 +19,7 @@ import {
 } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { LayoutChatPlacementContext } from '../../app-shell/chat-placement';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
@@ -27,8 +28,17 @@ import {
   RegionModelProvider,
   useRegionModel,
 } from '../../contexts/RegionModelContext';
+import { openDeviceInRegion } from '../../contexts/useOpenDeviceInRegion';
+import { openBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+
+vi.mock('../BrowserPreviewWorkspacePane', () => ({
+  BrowserPreviewWorkspacePane: () => <p>Browser session</p>,
+}));
+vi.mock('../DeviceWorkspacePane', () => ({
+  DeviceWorkspacePane: () => <p>Device session</p>,
+}));
 
 /** Whether the Agents pane's stand-in holds an unsaved edit (gap G2). */
 const activityDirty = vi.hoisted(() => ({ value: false }));
@@ -148,18 +158,68 @@ afterEach(() => {
   delete (globalThis.navigator as { locks?: unknown }).locks;
 });
 
-function renderShells() {
+function renderShells(placement: 'center' | 'viewport' | 'none' = 'none') {
   return render(
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
           <Probe />
-          <RegionShells />
+          <LayoutChatPlacementContext.Provider value={placement}>
+            <RegionShells layerOnly={placement !== 'none'} />
+          </LayoutChatPlacementContext.Provider>
         </RegionModelProvider>
       </NavigationProvider>
     </KeyboardShortcutsProvider>,
   );
 }
+
+test.each(['center', 'viewport'] as const)(
+  'a %s Chat page shows browser and device opens over Chat with one way back',
+  async (placement) => {
+    renderShells(placement);
+    const page = currentModel();
+    expect(page.canRenderRegionSurfaces).toBe(false);
+    expect(page.openSurfaceInRegion('device', { region: 'bottom' })).toEqual({
+      ok: false,
+      reason: 'region-unavailable',
+    });
+    expect(page.openSurfaceInRegion('chat')).toEqual({
+      ok: false,
+      reason: 'region-unavailable',
+    });
+    for (const target of ['Device session', 'Browser session']) {
+      act(() => {
+        const model = currentModel();
+        const opened =
+          target === 'Device session'
+            ? openDeviceInRegion(
+                model,
+                { apiBase: 'https://station.test', authorityKey: 'a' },
+                { hostId: 'local', platform: 'ios', deviceId: 'phone-1' },
+                { region: 'right' },
+              )
+            : openBrowserSessionInRegion(
+                model,
+                {
+                  projectId: 'camp-id',
+                  browserSessionId: 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77',
+                },
+                { region: 'right' },
+              );
+        expect(opened).toMatchObject({ ok: true, region: 'bottom' });
+      });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+      expect(await screen.findByText(target)).toBeTruthy();
+      expect(screen.queryByTestId('ambient-chat-occupant')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Chat' }));
+      await waitFor(() => expect(currentModel().phoneLayer).toBeNull());
+      expect(screen.queryByText(target)).toBeNull();
+      expect(document.querySelector('.dock-slot')).toBeNull();
+    }
+  },
+);
 
 test('a pane open over Chat on a phone shows "‹ Chat" in its bar, and pressing it returns to Chat', async () => {
   renderShells();

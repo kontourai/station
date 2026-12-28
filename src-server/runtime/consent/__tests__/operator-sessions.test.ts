@@ -1,7 +1,8 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import {
+  type DevicePairingCodeRequestResponse,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_ADDRESS_STATUS_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
@@ -55,11 +56,19 @@ import {
   OPERATOR_SESSION_IDLE_MS,
   OperatorSessionService,
 } from '../../../services/identity/operator-sessions.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
+import { DEVICE_OWNER_REVIEW_FILE } from '../../../services/ssh/device-owner-review.js';
+import type { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
+  INTERNAL_INGRESS_IDENTITY_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import type { Logger } from '../../../utils/logger.js';
@@ -101,16 +110,23 @@ async function build(
     resolveOrigin?: () => string | null;
     /** Mounts the allowed-address routes over this store. */
     allowedAddresses?: AllowedAddressStore;
+    /**
+     * RD-2: reopen the home as an upgrade from a Station older than the
+     * device owner review does, deciding as if another person exists, so the
+     * paired devices await the operator's answer.
+     */
+    legacyOwnerReview?: boolean;
+    earlierCasey?: 'mine' | 'theirs';
   } = {},
 ) {
   const home = makeTemp('station-operator-session-');
   const clock = { now: 1_800_000_000_000 };
-  const security = new EnvironmentSecurityService({
+  let security = new EnvironmentSecurityService({
     homeDir: home,
     now: () => clock.now,
   });
   const operator = await security.initialize();
-  const pairing = security.devicePairing;
+  let pairing = security.devicePairing;
   // `authenticateCalls` counts how often account authentication actually ran.
   const account = {
     disabled: false,
@@ -178,6 +194,27 @@ async function build(
     options.accountBound,
   );
   const second = pair('Other browser');
+  // An earlier home kept the device binding but had no login answers.
+  const earlierCasey = options.earlierCasey
+    ? pairCasey(pairing, options.earlierCasey)
+    : undefined;
+  if (options.legacyOwnerReview || earlierCasey) {
+    rmSync(join(home, 'security', DEVICE_OWNER_REVIEW_FILE));
+    security = new EnvironmentSecurityService({
+      homeDir: home,
+      now: () => clock.now,
+    });
+    await security.initialize();
+    pairing = security.devicePairing;
+    pairing.setAccountDirectory({
+      issuer,
+      standing: () => (account.disabled ? 'disabled' : 'current'),
+      list: () => [],
+    });
+    pairing.reconcileDeviceOwners({ otherPeopleExist: true });
+    // The operator's own browser, already confirmed; the other one waits.
+    pairing.answerDeviceOwner(first.device.id, 'owners');
+  }
   const registry = new LazyOperatorPasskeyRegistry(home, () => clock.now);
   registries.push(registry);
   const origin = options.origin === undefined ? ORIGIN : options.origin;
@@ -233,7 +270,7 @@ async function build(
           : {
               kind: 'authenticated',
               session: {
-                subject: 'operator',
+                subject: account.subject,
                 displayName: 'Operator',
                 sessionId: 'account-session',
                 authenticatedAt: new Date(clock.now - 1000).toISOString(),
@@ -306,6 +343,7 @@ async function build(
     // above, then the public CORS wrapper, then the public pairing routes.
     configurePublicDiscoveryCors(api as never, new Set([APP]));
     configureDevicePairingPublicRoutes(api as never, pairing, {
+      accountAuthentication,
       originPolicy: addressPolicy(options.allowedAddresses),
     });
   }
@@ -387,7 +425,11 @@ async function build(
   // The two reads a device makes to finish connecting: the public handshake
   // (compatibility) and the authority read.
   api.get(PUBLIC_STATION_HANDSHAKE_PATH, (c) =>
-    c.json({ compatibility: { serverVersion: 'fixture' } }),
+    c.json({
+      compatibility: { serverVersion: 'fixture' },
+      environmentId: 'fixture-environment',
+      cookie: c.req.header('cookie') ?? null,
+    }),
   );
   // What the voice-port read says about the address asking, as the gate marks it.
   api.get('/api/system/voice-port', (c) =>
@@ -515,6 +557,7 @@ async function build(
     pairing,
     first,
     second,
+    earlierCasey,
     pair,
     registry,
     sessionService,
@@ -1474,6 +1517,67 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
     },
   );
 
+  test('RD-2: an operator session answers whose an older device is with a passkey, and nothing changes until it commits', async () => {
+    const h = await build({ legacyOwnerReview: true });
+    const owner = () =>
+      h.pairing.listDevices().find((device) => device.id === h.second.device.id)
+        ?.ownerConfirmation;
+    expect(owner()).toBe('unconfirmed');
+    const signed = await h.signIn();
+    const response = await h.api.request(
+      `/api/pairing/devices/${h.second.device.id}/owner`,
+      {
+        method: 'POST',
+        headers: {
+          cookie: signed.cookie,
+          origin: APP,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ decision: 'mine' }),
+      },
+    );
+    expect(response.status).toBe(202);
+    const result = await readJson<{ transaction: { id: string } }>(response);
+    expect(result).toMatchObject({
+      status: 'step_up_required',
+      transaction: { reviewUrl: expect.stringContaining(ORIGIN) },
+    });
+    const review = await reviewChange(h, signed, result.transaction.id);
+    expect(review.html).toContain(
+      `Make “Other browser” (${h.second.device.id}) your device.`,
+    );
+    // The passkey confirmation commits it; the session alone changed nothing.
+    expect(owner()).toBe('unconfirmed');
+  });
+
+  test.each([
+    ['theirs', 'mine'],
+    ['mine', 'mine'],
+    ['theirs', 'keep'],
+  ] as const)(
+    'passkey review names the earlier sign-in (%s) and the effect of %s',
+    async (answer, decision) => {
+      const h = await build({ earlierCasey: answer });
+      const signed = await h.signIn();
+      h.pairing.ownLoginRead('owner@example.test');
+      const { device } = h.earlierCasey!;
+      expect(h.pairing.whoseLogin('casey')).toBe('open');
+      const transaction = await requestChange(
+        h,
+        signed,
+        'POST',
+        `/api/pairing/devices/${device.id}/owner`,
+        { decision },
+      );
+      const review = await reviewChange(h, signed, transaction.id);
+      expect(review.html).toContain(
+        decision === 'mine'
+          ? `Make everything under “casey” yours, including “Casey” (${device.id}).`
+          : `Keep “Casey” (${device.id}) as casey. Chats under this sign-in leave your list.`,
+      );
+    },
+  );
+
   test('app-origin operator-session writes return 202 and no mutation; unrelated mutations refuse', async () => {
     const h = await build();
     const signed = await h.signIn();
@@ -1665,6 +1769,38 @@ describe('operator sign-in and device-bound reads (#3257 S3)', () => {
 
 type StepUpHarness = Awaited<ReturnType<typeof build>>;
 type SignedOperator = Awaited<ReturnType<StepUpHarness['signIn']>>;
+function pairCasey(pairing: DevicePairingService, answer: 'mine' | 'theirs') {
+  const offer = pairing.createOffer({
+    endpoint: APP,
+    scope: 'orchestration:read',
+  });
+  const pending = pairing.requestPairing({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    deviceName: 'Casey',
+    source: 'tailnet',
+    requesterPosition: 'off-box',
+    requester: { provider: 'tailscale-serve', login: 'casey' },
+  });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    answer === 'theirs'
+      ? { kind: 'verified-ingress', principalId: LOCAL_OPERATOR_PRINCIPAL_ID }
+      : undefined,
+    {
+      matchNumber: pending.matchNumber,
+      mayDeny: true,
+      loginAnswer: answer === 'theirs' ? 'anothers' : 'owners',
+    },
+  );
+  return pairing.exchange({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    requestId: pending.requestId,
+  });
+}
+
 async function requestChange(
   h: StepUpHarness,
   signed: SignedOperator,
@@ -1931,6 +2067,55 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
         .listRequests()
         .find((item) => item.requestId === pending.requestId)?.status,
     ).toBe('confirmed');
+  });
+
+  test('a passkey review cannot approve an unanswered login and the request stays pending', async () => {
+    const h = await build();
+    const signed = await h.signIn();
+    const offer = h.pairing.createOffer({
+      endpoint: APP,
+      scope: 'orchestration:read',
+    });
+    const code = { offerId: offer.offerId, proof: offer.challenge };
+    const pending = h.pairing.requestPairing({
+      ...code,
+      deviceName: 'New phone',
+      source: 'tailnet',
+      requesterPosition: 'off-box',
+      requester: { provider: 'tailscale-serve', login: 'casey' },
+    });
+    const transaction = await requestChange(
+      h,
+      signed,
+      'POST',
+      `/api/pairing/requests/${pending.requestId}/confirm`,
+      {},
+    );
+    const review = await reviewChange(h, signed, transaction.id);
+    const result = await commitChange(
+      h,
+      signed,
+      transaction.id,
+      review,
+      2,
+      {},
+      pending.matchNumber,
+    );
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({
+      error: 'commit_refused',
+      detail:
+        'Choose whose device this is. Reload this page, or approve it on the computer Station runs on.',
+    });
+    expect(h.pairing.listRequests()).toContainEqual(
+      expect.objectContaining({
+        requestId: pending.requestId,
+        status: 'pending',
+      }),
+    );
+    expect(() =>
+      h.pairing.exchange({ ...code, requestId: pending.requestId }),
+    ).toThrow('request_not_confirmed');
   });
 
   test('the consent decision checks proofs before the number', async () => {
@@ -2335,29 +2520,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       const h = await build(),
         signed = await h.signIn();
       const principalId = 'human:tailscale-serve:casey';
-      const offer = h.pairing.createOffer({
-        endpoint: APP,
-        scope: 'orchestration:read',
-      });
-      const pending = h.pairing.requestPairing({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        deviceName: 'Casey',
-        source: 'tailnet',
-        requesterPosition: 'off-box',
-        requester: { provider: 'tailscale-serve', login: 'casey' },
-      });
-      h.pairing.confirmRequest(
-        pending.requestId,
-        { kind: 'presented-credential' },
-        { kind: 'verified-ingress', principalId },
-        { matchNumber: pending.matchNumber, mayDeny: true },
-      );
-      const personDevice = h.pairing.exchange({
-        offerId: offer.offerId,
-        proof: offer.challenge,
-        requestId: pending.requestId,
-      });
+      const personDevice = pairCasey(h.pairing, 'theirs');
       const existing = await h.pairing.mintPersonalToken({
         name: 'Existing',
         ownerPrincipalId: principalId,
@@ -3180,29 +3343,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
   test('D12 group and D13 tokens use expected state; a token secret appears once only in the initiating commit response', async () => {
     const h = await build(),
       signed = await h.signIn();
-    const offer = h.pairing.createOffer({
-      endpoint: APP,
-      scope: 'orchestration:read',
-    });
-    const pending = h.pairing.requestPairing({
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      deviceName: 'Casey',
-      source: 'tailnet',
-      requesterPosition: 'off-box',
-      requester: { provider: 'tailscale-serve', login: 'casey' },
-    });
-    h.pairing.confirmRequest(
-      pending.requestId,
-      { kind: 'presented-credential' },
-      { kind: 'verified-ingress', principalId: 'human:tailscale-serve:casey' },
-      { matchNumber: pending.matchNumber, mayDeny: true },
-    );
-    h.pairing.exchange({
-      offerId: offer.offerId,
-      proof: offer.challenge,
-      requestId: pending.requestId,
-    });
+    pairCasey(h.pairing, 'theirs');
     const principalId = 'human:tailscale-serve:casey',
       groupPath = `/api/pairing/people/${principalId}/group`;
     const stale = await requestChange(h, signed, 'PUT', groupPath, {
@@ -3305,6 +3446,62 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
       scope: 'orchestration:read',
       expiresAt: null,
     });
+    // Keeping one Station can't tell the maker of takes the same step.
+    const keepPath = `/api/pairing/people/${principalId}/tokens/${token2.token.id}/keep`;
+    const list = h.pairing.listPersonalTokens.bind(h.pairing);
+    const waits = vi
+      .spyOn(h.pairing, 'listPersonalTokens')
+      .mockImplementation((owner) =>
+        list(owner).map((entry) => ({
+          ...entry,
+          waiting: 'maker-not-recorded' as const,
+        })),
+      );
+    const kept = vi
+      .spyOn(h.pairing, 'keepPersonalToken')
+      .mockResolvedValue(true);
+    // An agent's call starts no review, not even on the owner's session.
+    for (const [method, path, body] of [
+      ['POST', keepPath, undefined],
+      [
+        'POST',
+        '/api/pairing/waiting-tokens/keep',
+        { tokenIds: [token2.token.id] },
+      ],
+      ['DELETE', keepPath.replace(/\/keep$/, ''), undefined],
+    ] as const) {
+      const refused = await h.api.request(path, {
+        method,
+        headers: {
+          cookie: signed.cookie,
+          origin: APP,
+          'content-type': 'application/json',
+          [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      expect([401, 403], `${method} ${path}`).toContain(refused.status);
+    }
+    const keep = await requestChange(h, signed, 'POST', keepPath);
+    expect(kept).not.toHaveBeenCalled();
+    expect(
+      (
+        await commitChange(
+          h,
+          signed,
+          keep.id,
+          await reviewChange(h, signed, keep.id),
+          7,
+        )
+      ).status,
+    ).toBe(200);
+    expect(kept).toHaveBeenCalledWith(
+      token2.token.id,
+      principalId,
+      expect.any(Function),
+    );
+    waits.mockRestore();
+    kept.mockRestore();
     const staleRevoke = await requestChange(
       h,
       signed,
@@ -3314,7 +3511,7 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     const staleRevokeReview = await reviewChange(h, signed, staleRevoke.id);
     await h.pairing.revokePersonalToken(token2.token.id, principalId);
     expect(
-      (await commitChange(h, signed, staleRevoke.id, staleRevokeReview, 7))
+      (await commitChange(h, signed, staleRevoke.id, staleRevokeReview, 8))
         .status,
     ).toBe(409);
   });
@@ -4304,6 +4501,44 @@ describe('allowed addresses (first-release 2.5)', () => {
       );
     });
 
+    test('a page on an allowed address may read which Station answers without an access, and only that', async () => {
+      const h = await composed();
+      const answer = await h.api.request(PUBLIC_STATION_HANDSHAKE_PATH, {
+        headers: {
+          origin: NEW_APP,
+          accept: 'application/json',
+          cookie: `__Host-station-device=${h.operator.credential}`,
+        },
+      });
+      expect(answer.status).toBe(200);
+      noCredentials(answer, NEW_APP);
+      expect(await answer.json()).toMatchObject({
+        environmentId: 'fixture-environment',
+        cookie: null,
+      });
+      // No other request goes with it: not another method on the same address,
+      // nothing below it, and not for a page that was never added.
+      const without = { origin: NEW_APP, accept: 'application/json' };
+      for (const [path, init] of [
+        [PUBLIC_STATION_HANDSHAKE_PATH, { method: 'POST' }],
+        [`${PUBLIC_STATION_HANDSHAKE_PATH}/proof`, { method: 'POST' }],
+        [`${PUBLIC_STATION_HANDSHAKE_PATH}/`, {}],
+        ['/api/system/identity', {}],
+      ] as const) {
+        const refused = await h.api.request(path, {
+          ...init,
+          headers: without,
+        });
+        expect(refused.status, path).toBe(403);
+        expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+      }
+      const stranger = await h.api.request(PUBLIC_STATION_HANDSHAKE_PATH, {
+        headers: { origin: 'http://never-added.example.test' },
+      });
+      expect(stranger.status).toBe(403);
+      expect(stranger.headers.get('access-control-allow-origin')).toBeNull();
+    });
+
     test('the exchange receipt tells a device what it may use now, and whether it acts as an owner device', async () => {
       const h = await composed();
       const standard = pairingScopePresetString('standard');
@@ -4499,11 +4734,7 @@ describe('allowed addresses (first-release 2.5)', () => {
     test('an added address is never honoured with a cookie: a cookie without a bearer is refused with no credentialed CORS, and one beside a bearer is never seen', async () => {
       const h = await composed();
       const { credential } = await connectFrom(h, NEW_APP);
-      for (const path of [
-        PUBLIC_STATION_HANDSHAKE_PATH,
-        '/api/auth/authority',
-        '/api/projects',
-      ]) {
+      for (const path of ['/api/auth/authority', '/api/projects']) {
         // The device's own session cookie, and the operator's, are both
         // worthless here without the bearer.
         for (const secret of [credential, h.operator.credential]) {
@@ -4731,6 +4962,117 @@ describe('allowed addresses (first-release 2.5)', () => {
         expect(read.status).toBe(200);
         expect(h.account.authenticateCalls).toBe(0);
       });
+
+      test.each(['tailnet', 'pairing-code'] as const)(
+        'a signed-in account needs the number for a code approved in advance (%s)',
+        async (source) => {
+          const h = await composed();
+          h.account.subject = 'guest';
+          const offer = h.pairing.createOffer({
+            endpoint: APP,
+            approval: 'on-create',
+            scope: 'orchestration:read orchestration:operate terminal:operate',
+          });
+          const code = { offerId: offer.offerId, proof: offer.challenge };
+          const requester = {
+            provider: 'tailscale-serve',
+            login: 'guest@example.test',
+          };
+          const asked = await h.api.request(
+            PUBLIC_DEVICE_PAIRING_REQUEST_PATH,
+            {
+              method: 'POST',
+              headers: {
+                origin: APP,
+                ...json,
+                ...withAccountCookie,
+                ...(source === 'tailnet'
+                  ? {
+                      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+                      [INTERNAL_INGRESS_IDENTITY_HEADER]: Buffer.from(
+                        JSON.stringify(requester),
+                      ).toString('base64url'),
+                    }
+                  : {}),
+              },
+              body: JSON.stringify({
+                ...code,
+                deviceName: 'Guest phone',
+                showsMatchNumber: true,
+              }),
+            },
+            { incoming: { socket: { remoteAddress: '127.0.0.1' } } },
+          );
+          expect(asked.status).toBe(202);
+          const pending =
+            await readJson<DevicePairingCodeRequestResponse>(asked);
+          expect(pending).toMatchObject({
+            status: 'pending',
+            matchNumber: expect.stringMatching(/^\d{6}$/),
+            accountCandidate: { subject: 'guest' },
+            source,
+            ...(source === 'tailnet' ? { requester } : {}),
+          });
+          const exchange = () =>
+            h.pairing.exchange({ ...code, requestId: pending.requestId });
+          expect(exchange).toThrow('request_not_confirmed');
+          const approved = await h.api.request(
+            `/api/pairing/requests/${pending.requestId}/confirm`,
+            {
+              method: 'POST',
+              headers: {
+                ...json,
+                authorization: `Bearer ${h.operator.credential}`,
+              },
+              body: JSON.stringify({
+                matchNumber: pending.matchNumber,
+                bindAccountIdentity: true,
+              }),
+            },
+          );
+          if (source === 'tailnet') {
+            expect(approved.status).toBe(409);
+            expect(await approved.json()).toEqual({
+              error: 'person_binding_unavailable',
+            });
+            expect(exchange).toThrow('request_not_confirmed');
+            const loginApproval = await h.api.request(
+              `/api/pairing/requests/${pending.requestId}/confirm`,
+              {
+                method: 'POST',
+                headers: {
+                  ...json,
+                  authorization: `Bearer ${h.operator.credential}`,
+                },
+                body: JSON.stringify({
+                  matchNumber: pending.matchNumber,
+                  bindVerifiedIdentity: true,
+                }),
+              },
+            );
+            expect(loginApproval.status, await loginApproval.text()).toBe(200);
+            expect(exchange().device.principalBinding).toMatchObject({
+              provider: requester.provider,
+              subject: requester.login,
+            });
+            return;
+          }
+          expect(approved.status, await approved.text()).toBe(200);
+          const { credential, device } = exchange();
+          const cookie = `__Host-station-device=${credential}`;
+          const path = '/api/auth/authority';
+          expect(
+            (await h.read(`${cookie}; ${withAccountCookie.cookie}`, path))
+              .status,
+          ).toBe(200);
+          const signedOut = await h.read(cookie, path);
+          expect(signedOut.status).toBe(401);
+          expect(await signedOut.json()).toMatchObject({
+            error: { code: 'account_authentication_required' },
+          });
+          expect(h.pairing.deviceOwner(device.id)?.kind).toBe('person');
+        },
+      );
 
       test('still runs for a configured address, where account pairing is required', async () => {
         const h = await composed();

@@ -3,12 +3,13 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { getProject } from '@kontourai/station-sdk/client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
@@ -31,19 +32,12 @@ export function ProjectRowMenu({
 }: {
   project: ProjectMetadata;
   reorder?: ProjectRowReorderProps;
-  request: number;
+  request: { point?: ContextMenuPoint | null };
   phone: boolean;
   onNavigate?: () => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
-  const handled = useRef(0);
-  useEffect(() => {
-    if (handled.current === request) return;
-    handled.current = request;
-    menu.current?.open();
-  }, [request]);
-
-  const { navigate } = useNavigationActions();
+  const { navigate, setLayout } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
   const lifecycle = useProjectLifecycleMutation(project.slug, scope);
@@ -52,6 +46,12 @@ export function ProjectRowMenu({
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement>();
   const archived = project.lifecycle?.state === 'archived';
   const path = `/projects/${encodeURIComponent(project.slug)}`;
+  const showMenu = useEffectEvent(({ point }: typeof request) => {
+    menu.current?.open(point, point === undefined || phone ? [] : { path });
+  });
+  useEffect(() => {
+    showMenu(request);
+  }, [request]);
   const rename = useConfirmedWrite({
     write: (name: string) =>
       update.mutateAsync({ slug: project.slug, name, requestScope: scope }),
@@ -77,11 +77,13 @@ export function ProjectRowMenu({
           restore
             ? undefined
             : [{ label: 'Undo', onClick: () => changeArchive(true) }],
+          'success',
         );
       },
       () =>
         toast?.showToast(
           restore ? "Couldn't restore project" : "Couldn't archive project",
+          { tone: 'error' },
         ),
     );
   }
@@ -101,7 +103,7 @@ export function ProjectRowMenu({
       label: 'New task',
       onSelect: () => {
         onNavigate?.();
-        navigate(path, { compose: 'task' });
+        setLayout(project.slug, 'tasks', { newTask: true });
       },
     },
     {
@@ -128,8 +130,12 @@ export function ProjectRowMenu({
               void navigator.clipboard
                 .writeText(project.workingDirectory!)
                 .then(
-                  () => toast?.showToast('Folder path copied'),
-                  () => toast?.showToast("Couldn't copy folder path"),
+                  () =>
+                    toast?.showToast('Folder path copied', { tone: 'success' }),
+                  () =>
+                    toast?.showToast("Couldn't copy folder path", {
+                      tone: 'error',
+                    }),
                 );
             },
           },
@@ -200,7 +206,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }
@@ -215,7 +223,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }

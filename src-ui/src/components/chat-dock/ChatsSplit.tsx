@@ -6,6 +6,7 @@ import {
   useKeyboardShortcut,
   useShortcutDisplay,
 } from '../../hooks/useKeyboardShortcut';
+import { CHATS_PAGE_SHORTCUTS } from '../../settings/chats-page-shortcuts';
 import { Button } from '../Button';
 import { SidebarGlyph } from '../icons/Glyph';
 import {
@@ -35,6 +36,14 @@ function writeHidden(hidden: boolean) {
   } catch {
     /* Storage is optional presentation state. */
   }
+}
+
+function useChatsPageShortcut(
+  name: keyof typeof CHATS_PAGE_SHORTCUTS,
+  handler: () => void | boolean,
+) {
+  const { id, key, modifiers, description } = CHATS_PAGE_SHORTCUTS[name];
+  useKeyboardShortcut(id, key, modifiers, description, handler);
 }
 
 export function ChatsSplit(props: ChatDockInboxPanelProps) {
@@ -100,33 +109,12 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     return true;
   };
 
-  useKeyboardShortcut(
-    'chats.previous',
-    'ArrowUp',
-    ['alt'],
-    'Previous chat',
-    () => move(-1),
-  );
-  useKeyboardShortcut('chats.next', 'ArrowDown', ['alt'], 'Next chat', () =>
-    move(1),
-  );
-  useKeyboardShortcut(
-    'chats.nextNeedsYou',
-    'j',
-    ['cmd'],
-    'Next chat that needs you',
-    () => move(1, true),
-  );
-  useKeyboardShortcut(
-    'chats.toggleList',
-    '\\',
-    ['cmd'],
-    'Show or hide Chats',
-    toggle,
-  );
+  useChatsPageShortcut('previous', () => move(-1));
+  useChatsPageShortcut('next', () => move(1));
+  useChatsPageShortcut('nextNeedsYou', () => move(1, true));
+  useChatsPageShortcut('toggleList', toggle);
   const showKeys = !useCoarsePointer();
-  const shortcut = useShortcutDisplay('chats.toggleList');
-  // Every pixel is the chat's then: one icon, no words.
+  const shortcut = useShortcutDisplay(CHATS_PAGE_SHORTCUTS.toggleList.id);
   const strip = narrow && !open;
 
   return (
@@ -151,7 +139,7 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
                 'aria-label': 'Show chats',
                 title: withShortcutHint(
                   'Show chats',
-                  'chats.toggleList',
+                  CHATS_PAGE_SHORTCUTS.toggleList.id,
                   () => shortcut,
                 ),
               }

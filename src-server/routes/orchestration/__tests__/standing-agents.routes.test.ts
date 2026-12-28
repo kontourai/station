@@ -1069,7 +1069,7 @@ test('a signed event wakes only its enabled routine in the existing chat', async
   expect(await scheduler.listBuiltinJobs()).toEqual([]);
 });
 
-test('restarts simultaneous routines with one interruption notice, no repeat handoff and only the completed checkpoint', async ({
+test('restarts simultaneous routines with the interruption left to their chat, no repeat handoff and only the completed checkpoint', async ({
   onTestFinished,
 }) => {
   const f = fixture(CONVERSATION);
@@ -1144,17 +1144,13 @@ test('restarts simultaneous routines with one interruption notice, no repeat han
     world.adapter.complete();
     await running;
   }
-  expect(schedule).toHaveBeenCalledOnce();
-  const notices = await notifications.list();
-  expect(notices).toMatchObject([
-    { status: 'delivered', title: 'An automation failed' },
-  ]);
+  expect(schedule).not.toHaveBeenCalled();
   await notifications.shutdown();
   f.restart();
   const restarted = startScheduler();
   const reopened = restarted.scheduler;
   expect(await reopened.getJobLogs(event.name)).toMatchObject([
-    { state: 'indeterminate' },
+    { state: 'indeterminate', interrupted: 'working' },
   ]);
   const jobs = await reopened.listBuiltinJobs();
   const checkpoint = jobs.find((job) => job.name === digest.id)?.lastSuccessAt;
@@ -1180,7 +1176,7 @@ test('restarts simultaneous routines with one interruption notice, no repeat han
   ).toBe(4);
   await restarted.notifications.drainAsyncDispatch();
   expect(restarted.schedule).not.toHaveBeenCalled();
-  expect(await restarted.notifications.list()).toEqual(notices);
+  expect(await restarted.notifications.list()).toEqual([]);
 });
 
 test('a signed event cannot wake a routine created by someone other than the Standing Agent owner', async () => {

@@ -41,6 +41,7 @@ const pendingSchema = z
             }),
           ])
           .optional(),
+        copyEngineChats: z.boolean().optional(),
       })
       .strict(),
     starterLayoutId: z.string().nullable().optional(),

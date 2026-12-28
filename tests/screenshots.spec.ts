@@ -47,8 +47,9 @@ import { OPEN_CONNECTIONS_MODAL_EVENT } from '../src-ui/src/lib/connectionModalE
 import { buildLongSessionTurns } from './fixtures/long-session';
 import { assertGalleryScreenSourcesCover } from './gallery-screen-sources.mjs';
 import {
-  openDesktopChatInventory,
-  phoneChatInventoryControls,
+  desktopChatDetailsTrigger,
+  openChatDetailsInputs,
+  phoneChatDetailsControls,
 } from './helpers/chat-inventory';
 import { contrastRatio } from './helpers/color-contrast';
 import {
@@ -90,12 +91,16 @@ import {
 } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
+  appErrorSummary,
   captureScreens,
   failedScreenFields,
+  type LostFileRecord,
+  MAX_LOST_FILE_CAPTURES,
   MAX_SECOND_CAPTURES,
   readSettleWindow,
   requireEveryScreen,
   type SecondCaptureRecord,
+  withLostFiles,
 } from './helpers/gallery-screen-attempt';
 import {
   assertScreenTheme,
@@ -354,6 +359,14 @@ function fulfillGalleryEngineInstallSetup(route: Route): Promise<void> {
         terminal: null,
       },
     },
+  });
+}
+
+/** `GET /acp/installation` for the same host: nothing is being installed. */
+function fulfillGalleryInstallation(route: Route): Promise<void> {
+  if (route.request().method() !== 'GET') return route.fallback();
+  return route.fulfill({
+    json: { success: true, data: { state: 'none', number: 'gallery.1' } },
   });
 }
 
@@ -1346,6 +1359,8 @@ async function withRoute(
 function orchestrationSessionFixture(session: {
   threadId: string;
   cwd?: string;
+  /** Where a delegated chat came from (its Details' From line). */
+  inputOrigin?: { kind: 'delegation'; taskId: string };
 }): (route: Route) => Promise<void> {
   return (route) =>
     route.fulfill({
@@ -1363,6 +1378,9 @@ function orchestrationSessionFixture(session: {
             isPersisted: true,
             eventCount: 1,
             cwd: session.cwd,
+            ...(session.inputOrigin
+              ? { inputOrigin: session.inputOrigin }
+              : {}),
             createdAt: new Date(0).toISOString(),
             updatedAt: new Date(0).toISOString(),
           },
@@ -1814,22 +1832,21 @@ function projectLayoutsFixture(
 }
 
 /**
- * Home offers "Last project" only once it has resolved the first project from
- * that project's layouts, so the card proves the workspace loaded: a loading,
- * failed or empty Home has none. A phone's full-screen dock hides Home but
- * keeps it mounted, so only a wider screen can show the card.
+ * Home lists its Projects once they have been read, so the row proves the
+ * workspace loaded: a loading, failed or empty Home has none. A phone's
+ * full-screen dock hides Home but keeps it mounted, so only a wider screen can
+ * show the row.
  */
 async function expectGalleryHomeResolved(
   page: Page,
   project: GalleryProjectFixture,
 ): Promise<void> {
-  const lastProject = page
-    .locator('#station-main .home-view__action')
-    .filter({ hasText: 'Last project' })
-    .filter({ hasText: project.name });
-  if ((page.viewportSize()?.width ?? 0) > 600)
-    await expect(lastProject).toBeVisible();
-  else await expect(lastProject).toBeAttached();
+  const row = page
+    .locator('#station-main .home-projects__name')
+    .filter({ hasText: project.name })
+    .first();
+  if ((page.viewportSize()?.width ?? 0) > 600) await expect(row).toBeVisible();
+  else await expect(row).toBeAttached();
   // Absent from the document, not only covered by a dialog or the dock.
   await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
 }
@@ -1933,10 +1950,7 @@ function overlayDockProjectMismatchHooks(
         if ((page.viewportSize()?.width ?? 0) > 600) {
           const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            inbox.getByRole('button', {
-              name: 'Browse all conversations',
-              exact: true,
-            }),
+            inbox.getByRole('button', { name: /^Filter chats/ }),
           ).toBeVisible();
           await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
@@ -1956,22 +1970,38 @@ function overlayDockProjectMismatchHooks(
         page.locator('.chat-dock-inbox__item').first(),
       ).toContainText('Mismatch demo chat', { timeout: 10_000 });
       // Choosing the next chat's Project must not reassign the open chat.
-      const context = page.locator(
-        '.session-context-card:not(.session-context-card--sheet)',
-      );
+      const details = page.getByRole('button', { name: /^Details(?:$| —)/ });
+      const context = page.getByRole('dialog', {
+        name: 'Details',
+        exact: true,
+      });
+      const closeDetails = context.getByRole('button', {
+        name: 'Close details',
+      });
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       const draft = await openGalleryNewChatDraft(page);
       await chooseGalleryNewChatProject(page, draft, 'Project A');
-      await draft.press('Escape');
+      // The picker hands focus back into the draft a frame after it closes;
+      // Escape reaches the draft only from there (the region takes no focus).
+      await expect
+        .poll(() => draft.evaluate((el) => el.contains(document.activeElement)))
+        .toBe(true);
+      await page.keyboard.press('Escape');
       await expect(draft).toBeHidden();
+      await details.click();
       await expect(
         context.getByText('Project B', { exact: true }),
       ).toBeVisible();
       await expect(context.getByText('Project A', { exact: true })).toHaveCount(
         0,
       );
+      await closeDetails.click();
+      await expect(context).toBeHidden();
       await expect(page.locator('.chat-dock__project-badge')).toHaveCount(0);
       await expect(
         page.getByRole('button', {
@@ -2249,619 +2279,230 @@ async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-async function assertSharingRowRhythm(surface: Locator) {
-  const labels = surface.locator(
-    '.usage-telemetry-disclosure__choices > label',
-  );
-  await expect(labels).toHaveCount(3);
-  const boxes = await labels.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const { top, height, bottom } = node.getBoundingClientRect();
-      return { top, height, bottom };
-    }),
-  );
-  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(
-    Math.max(...boxes.map((box) => box.height)) -
-      Math.min(...boxes.map((box) => box.height)),
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom)),
-  ).toBeLessThanOrEqual(1);
-  for (const label of await labels.all())
-    await expect(label.locator('small')).toBeVisible();
-}
+/** Home's question about usage numbers and the Privacy pages in Settings. */
+const PRIVACY_SCREENS = {
+  'dialog-default': '/',
+  settings: '/settings?view=privacy',
+  'settings-dnt': '/settings?view=usage-numbers',
+} as const;
 
-/**
- * Home's card lays its three choices out by viewport: side by side on a wide
- * screen (one row, equal heights), and one per row on a phone (full width,
- * each as tall as its own text, so the short Don't share box is shorter than
- * the Anonymous one). Either way each is at least 44px and shows its
- * description.
- */
-async function assertSharingCardChoices(
-  card: Locator,
-  layout: 'row' | 'stack',
-) {
-  const labels = card.locator('.usage-telemetry-disclosure__choices > label');
-  await expect(labels).toHaveCount(3);
-  const boxes = await labels.evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const { top, left, width, height, bottom } = node.getBoundingClientRect();
-      return { top, left, width, height, bottom };
-    }),
-  );
-  for (const box of boxes) expect(box.height).toBeGreaterThanOrEqual(44);
-  if (layout === 'row') {
-    for (const box of boxes) {
-      expect(Math.abs(box.top - boxes[0].top)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.height - boxes[0].height)).toBeLessThanOrEqual(1);
-    }
-    expect(boxes[1].left).toBeGreaterThan(boxes[0].left);
-    expect(boxes[2].left).toBeGreaterThan(boxes[1].left);
-  } else {
-    for (let index = 1; index < boxes.length; index += 1) {
-      expect(boxes[index].top).toBeGreaterThanOrEqual(
-        boxes[index - 1].bottom - 1,
-      );
-      expect(Math.abs(boxes[index].left - boxes[0].left)).toBeLessThanOrEqual(
-        1,
-      );
-      expect(Math.abs(boxes[index].width - boxes[0].width)).toBeLessThanOrEqual(
-        1,
-      );
-    }
-    // Content-fit: the one-line Don't share box is shorter than Anonymous.
-    expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
-    // Equal gaps between the stacked boxes.
-    expect(
-      Math.abs(
-        boxes[1].top - boxes[0].bottom - (boxes[2].top - boxes[1].bottom),
-      ),
-    ).toBeLessThanOrEqual(1);
-  }
-  for (const label of await labels.all())
-    await expect(label.locator('small')).toBeVisible();
-}
-
-/**
- * Frames Home's inline sharing card on purpose. Its controls were scrolled
- * into view one by one, which leaves the page wherever the last one fitted:
- * the card hard against the route's bottom edge, under the collapsed dock. On
- * the desktop layout the card is the subject of the photograph, so it is
- * centred in the route scroller (or aligned to its top when it is taller than
- * half of it). The phone layout keeps the framing its controls left.
- *
- * A healthy fresh Station has no Recent work section on first-run Home (it
- * shows one only for a remote-work notice), so there is no Refresh below the
- * card to frame or to test against the dock in these scenes.
- */
-async function frameSharingCard(card: Locator, desktop: boolean) {
-  if (!desktop) return;
-  await card.evaluate((element) => {
-    const scroller = element.closest('.content-view') ?? document.body;
-    const tall =
-      element.getBoundingClientRect().height > scroller.clientHeight / 2;
-    element.scrollIntoView({ block: tall ? 'start' : 'center' });
-  });
-  await expect(card).toBeInViewport();
-}
-
-function telemetryConsentScreens(): Screen[] {
+function privacyScreens(): Screen[] {
   return [DESKTOP, MOBILE].flatMap((viewport) =>
-    (
-      [
-        'dialog-default',
-        'dialog-mixed',
-        'dialog-dnt',
-        'dialog-endpoint',
-        'dialog-detailed',
-        'dialog-light',
-        'settings',
-        'settings-dnt',
-        'outbox',
-        'feedback',
-        ...(viewport === MOBILE
-          ? (['settings-dnt-after-fix', 'settings-detailed-expanded'] as const)
-          : []),
-      ] as const
-    ).map((mode) => {
-      const dialogVisible = mode.startsWith('dialog-');
-      const dnt = mode.includes('dnt');
-      const endpoint =
-        mode === 'dialog-mixed' ||
-        mode === 'dialog-endpoint' ||
-        mode === 'dialog-detailed' ||
-        mode === 'dialog-dnt' ||
-        mode === 'settings-dnt-after-fix' ||
-        mode === 'settings-detailed-expanded';
-      // Kontour's own destination takes Lite only, as an official build's does,
-      // and the sharing choices then disable Detailed ("Available for an
-      // additional receiver in Advanced settings"). These three screens are the
-      // Detailed choice itself (selected, explained, or saved), so their
-      // Kontour destination accepts Detailed too, as a self-hosted build's does.
-      const kontourTakesDetailed =
-        mode === 'dialog-detailed' ||
-        mode === 'settings-dnt-after-fix' ||
-        mode === 'settings-detailed-expanded';
-      const additionalEndpoint = endpoint
-        ? new URL('https://counts.example.test/events')
-        : undefined;
-      const routes: Array<[RegExp, (route: Route) => Promise<void>]> = [];
-      let ownPage: Page;
-      const device = viewport === MOBILE ? 'mobile' : 'desktop';
-      return {
-        name: `telemetry-${mode}-${device}`,
-        title: `Usage sharing — ${mode} (${device})`,
-        path: dialogVisible ? '/' : '/settings?view=telemetry',
-        viewport,
-        beforeGoto: async (page) => {
-          ownPage = page;
-          const apiBase = resolveE2EApiBase();
-          const request = createAuthenticatedE2ERequest(page.request);
-          const read = async (path: string) => {
-            const response = await request.get(new URL(path, apiBase).href);
-            expect(
-              response.ok(),
-              `Telemetry gallery prerequisite ${path}`,
-            ).toBe(true);
-            const body = (await response.json()) as {
-              success: boolean;
-              data: Record<string, unknown>;
+    (Object.keys(PRIVACY_SCREENS) as (keyof typeof PRIVACY_SCREENS)[]).map(
+      (mode) => {
+        const asking = mode === 'dialog-default';
+        const dnt = mode === 'settings-dnt';
+        const own = mode === 'settings';
+        const routes: Array<[RegExp, (route: Route) => Promise<void>]> = [];
+        let ownPage: Page;
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        return {
+          name: `telemetry-${mode}-${device}`,
+          title: `Privacy — ${mode} (${device})`,
+          path: PRIVACY_SCREENS[mode],
+          viewport,
+          beforeGoto: async (page) => {
+            ownPage = page;
+            const apiBase = resolveE2EApiBase();
+            const request = createAuthenticatedE2ERequest(page.request);
+            const read = async (path: string) => {
+              const response = await request.get(new URL(path, apiBase).href);
+              expect(
+                response.ok(),
+                `Privacy gallery prerequisite ${path}`,
+              ).toBe(true);
+              const body = (await response.json()) as {
+                success: boolean;
+                data: Record<string, unknown>;
+              };
+              expect(body.success).toBe(true);
+              expect(body.data).toBeTruthy();
+              return body;
             };
-            expect(body.success).toBe(true);
-            expect(body.data).toBeTruthy();
-            return body;
-          };
-          const [configSnapshot, disclosureSnapshot, statusSnapshot] =
-            await Promise.all([
+            const [config, disclosure, status, delivery] = await Promise.all([
               read('/config/app'),
               read('/api/usage-telemetry/disclosure'),
               read('/api/usage-telemetry/status'),
+              read('/api/usage-telemetry/delivery-status'),
             ]);
-          expect(typeof disclosureSnapshot.data.inventoryRevision).toBe(
-            'string',
-          );
-          expect(typeof statusSnapshot.data.liteInventoryRevision).toBe(
-            'string',
-          );
-          const choices = dialogVisible
-            ? mode === 'dialog-mixed'
-              ? { kontour: 'off' as const }
-              : {}
-            : { kontour: 'lite' as const, operator: 'lite' as const };
-          const publishers = {
-            kontour: {
-              tier: dnt ? 'off' : (choices.kontour ?? 'lite'),
-              reason: dnt ? 'DNT' : choices.kontour ? 'user' : 'default',
-              userChoice: choices.kontour,
-              endpointConfigured: true,
-              confirmationTier: choices.kontour,
-              fullAvailable: kontourTakesDetailed,
-              source: choices.kontour ? 'config' : 'default',
-            },
-            operator: {
-              tier: dnt ? 'off' : 'lite',
-              reason: dnt ? 'DNT' : choices.operator ? 'user' : 'default',
-              userChoice: choices.operator,
-              confirmationTier: choices.operator,
-              // The additional destination has an address only where the scenario shows one.
-              endpointConfigured: endpoint,
-              fullAvailable: true,
-              source: choices.operator ? 'config' : 'default',
-            },
-          };
-          routes.push(
-            [
-              /\/config\/app(?:\?.*)?$/,
-              async (route) => {
-                const body = structuredClone(configSnapshot);
-                body.data.telemetryTier = choices;
-                body.data.productTelemetryEndpoint =
-                  additionalEndpoint?.href ?? '';
-                delete body.data.telemetryEnabled;
-                delete body.data.firstRun;
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/disclosure$/,
-              async (route) => {
-                const body = structuredClone(disclosureSnapshot);
-                Object.assign(body.data, {
-                  acknowledged: !dialogVisible,
-                  telemetryEnabled: false,
-                  endpointConfigured: endpoint,
-                  additionalHost: additionalEndpoint?.host,
+            const choices = asking
+              ? {}
+              : { kontour: 'lite' as const, operator: 'off' as const };
+            const receiver = (id: 'kontour' | 'operator', address: boolean) => {
+              const choice = asking ? undefined : choices[id];
+              return {
+                tier: dnt || choice === 'off' ? 'off' : 'lite',
+                reason: dnt ? 'DNT' : choice ? 'user' : 'default',
+                ...(choice
+                  ? { userChoice: choice, confirmationTier: choice }
+                  : {}),
+                endpointConfigured: address,
+                // Kontour's own receiver takes only the daily report, as in an
+                // official build.
+                fullAvailable: id === 'operator',
+                source: choice ? 'config' : 'default',
+              };
+            };
+            const publishers = {
+              kontour: receiver('kontour', true),
+              operator: receiver('operator', own),
+            };
+            const today = (hour: number, minute: number) => {
+              const at = new Date();
+              at.setHours(hour, minute, 0, 0);
+              return at.toISOString();
+            };
+            const taken = {
+              lastResult: 'accepted',
+              attempts: 41,
+              accepted: 41,
+              failed: 0,
+              lastAttemptAt: today(0, 1),
+              lastAcceptedAt: today(0, 1),
+              lastFailureAt: null,
+              failingSince: null,
+            };
+            const answer =
+              (data: unknown) =>
+              async (route: Route): Promise<void> =>
+                route.fulfill({ json: { success: true, data } });
+            const configured = structuredClone(config.data);
+            configured.telemetryTier = choices;
+            delete configured.telemetryEnabled;
+            delete configured.firstRun;
+            if (own)
+              configured.otelTelemetryEndpoint = 'https://otel.example.com';
+            routes.push(
+              [
+                /\/config\/app(?:\?.*)?$/,
+                async (route) =>
+                  route.fulfill({ json: { ...config, data: configured } }),
+              ],
+              // The page takes its settings from the bundled first answer.
+              [
+                /\/api\/boot$/,
+                async (route) => {
+                  const response = await route.fetch();
+                  const boot = await response.json();
+                  boot.sections.config = {
+                    data: { ...config, data: configured },
+                  };
+                  await route.fulfill({ response, json: boot });
+                },
+              ],
+              [
+                /\/api\/usage-telemetry\/disclosure(?:\?.*)?$/,
+                answer({ ...disclosure.data, publishers }),
+              ],
+              [
+                /\/api\/usage-telemetry\/status$/,
+                answer({
+                  ...status.data,
                   publishers,
-                });
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/status$/,
-              async (route) => {
-                const body = structuredClone(statusSnapshot);
-                body.data.publishers = publishers;
-                // Where Kontour's destination points, as in an official build.
-                // Without any address Home has nothing to ask.
-                body.data.authorEndpoint = 'https://usage.example.test/events';
-                body.data.liteConfirmations = dialogVisible
-                  ? {}
-                  : Object.fromEntries(
-                      ['kontour', 'operator'].map((publisher) => [
-                        publisher,
-                        {
-                          publisher,
-                          inventoryRevision: body.data.liteInventoryRevision,
-                          tier: 'lite',
-                          confirmedAt: '2026-10-19T00:00:00Z',
-                          via: 'settings',
-                        },
-                      ]),
-                    );
-                await route.fulfill({ json: body });
-              },
-            ],
-            [
-              /\/api\/usage-telemetry\/outbox\?publisher=.+$/,
-              async (route) => {
-                await route.fulfill({
-                  json: {
-                    success: true,
-                    data: route.request().url().includes('publisher=kontour')
-                      ? []
-                      : [
-                          {
-                            publisher: 'operator',
-                            tier: 'lite',
-                            recordedAt: '2026-10-19T08:00:00Z',
-                            outcome: 'dropped',
-                            reason: 'notice',
-                            payload: { event: 'telemetry_dropped', count: 3 },
-                          },
-                          {
-                            publisher: 'operator',
-                            tier: 'lite',
-                            recordedAt: '2026-10-19T08:01:00Z',
-                            outcome: 'sent',
-                            reason: 'acknowledged',
-                            payload: {
-                              event: 'station_daily',
-                              platform: 'darwin',
-                            },
-                          },
-                        ],
+                  liteNotices: {},
+                }),
+              ],
+              [
+                /\/api\/usage-telemetry\/delivery-status$/,
+                answer({
+                  ...delivery.data,
+                  otel: {
+                    ...(delivery.data.otel as object),
+                    ...(own
+                      ? {
+                          phase: 'initialized',
+                          endpointConfigured: true,
+                          identity: 'ready',
+                          metrics: taken,
+                          traces: taken,
+                        }
+                      : {}),
                   },
-                });
-              },
-            ],
-          );
-          for (const [pattern, handler] of routes)
-            await page.route(pattern, handler);
-          await page.addInitScript(() => {
-            localStorage.removeItem(
-              'station.usage-telemetry-disclosure.snoozed',
-            );
-            // Home's card is closed per browser; each screen starts with none closed.
-            for (const key of Object.keys(localStorage))
-              if (key.includes('station.home-cards.dismissed'))
-                localStorage.removeItem(key);
-          });
-        },
-        afterGoto: async (page) => {
-          if (dialogVisible) {
-            // Home's usage-sharing card, in the slot under the composer.
-            const card = page.getByTestId('usage-sharing-card');
-            await expect(card).toBeVisible();
-            await card.scrollIntoViewIfNeeded();
-            if (viewport === MOBILE) {
-              // The shared touch floor, in both dimensions, for the card's own controls.
-              const dismissBox = await card
-                .getByRole('button', {
-                  name: 'Dismiss usage sharing',
-                  exact: true,
-                })
-                .boundingBox();
-              expect(dismissBox?.width).toBeGreaterThanOrEqual(44);
-              expect(dismissBox?.height).toBeGreaterThanOrEqual(44);
-            }
-            if (mode !== 'dialog-mixed') {
-              await expect(
-                card.getByRole('radio', {
-                  name: 'Anonymous usage counts',
-                  exact: true,
                 }),
-              ).toBeChecked();
-            }
-            for (const name of [
-              "Don't share",
-              'Anonymous usage counts',
-              'Detailed usage to help improve Station',
-            ])
-              await expect(
-                card.getByRole('radio', { name, exact: true }),
-              ).toBeVisible();
-            if (dnt)
-              await expect(
-                card.getByText(/Do Not Track is on, so nothing is shared/),
-              ).toBeVisible();
-            if (endpoint)
-              await expect(
-                card.getByText('Additional destination: counts.example.test'),
-              ).toBeVisible();
-            if (mode === 'dialog-detailed') {
-              await card
-                .getByRole('radio', {
-                  name: 'Detailed usage to help improve Station',
-                })
-                .check();
-              const included = card.getByRole('region', {
-                name: "What's included",
-              });
-              await expect(
-                included.getByText(
-                  /A random installation code changes monthly/,
+              ],
+              [
+                /\/api\/usage-telemetry\/outbox\?publisher=.+$/,
+                answer([
+                  {
+                    publisher: 'kontour',
+                    tier: 'lite',
+                    recordedAt: today(0, 1),
+                    outcome: 'sent',
+                    reason: 'acknowledged',
+                    payload: { event: 'station_daily', platform: 'darwin' },
+                  },
+                ]),
+              ],
+            );
+            for (const [pattern, handler] of routes)
+              await page.route(pattern, handler);
+            await page.addInitScript(() => {
+              // Closed per browser; each screen starts with none closed.
+              for (const key of Object.keys(localStorage))
+                if (key.includes('station.home-cards.dismissed'))
+                  localStorage.removeItem(key);
+            });
+          },
+          afterGoto: async (page) => {
+            const touch = async (control: Locator) => {
+              await control.scrollIntoViewIfNeeded();
+              await expect(control).toBeInViewport();
+              await control.click({ trial: true });
+              if (viewport === MOBILE)
+                expect(
+                  (await control.boundingBox())?.height,
+                ).toBeGreaterThanOrEqual(44);
+            };
+            if (asking) {
+              const card = page.getByTestId('usage-numbers-card');
+              await expect(card).toBeVisible();
+              // Quiet: it takes no focus and marks nothing.
+              expect(
+                await card.evaluate((node) =>
+                  node.contains(document.activeElement),
                 ),
-              ).toBeVisible();
-              const technical = included.locator(
-                '.usage-telemetry-disclosure__technical',
+              ).toBe(false);
+              await expect(card.getByRole('radio')).toHaveCount(0);
+              for (const name of [
+                'Close without choosing',
+                'Send nothing',
+                'Send the daily report',
+              ])
+                await touch(card.getByRole('button', { name, exact: true }));
+              await card.evaluate((node) =>
+                node.scrollIntoView({ block: 'center' }),
               );
-              await expect(technical).not.toHaveAttribute('open', '');
-              await expect(technical.locator('li').first()).not.toBeVisible();
-              await technical
-                .getByText('Technical details', { exact: true })
-                .click();
-              await expect(technical.locator('li').first()).toBeVisible();
-              await technical
-                .getByText('Technical details', { exact: true })
-                .click();
-              await expect(technical.locator('li').first()).not.toBeVisible();
-            }
-            if (mode === 'dialog-light')
-              await page.evaluate(() =>
-                document.documentElement.setAttribute('data-theme', 'light'),
-              );
-            await assertSharingCardChoices(
-              card,
-              viewport === MOBILE ? 'stack' : 'row',
-            );
-            if (mode === 'dialog-mixed') {
-              await expect(card.getByText(/choices differ/)).toBeVisible();
-              for (const radio of await card.getByRole('radio').all())
-                await expect(radio).not.toBeChecked();
-              await expect(
-                card.getByRole('button', {
-                  name: 'Save choice',
-                  exact: true,
-                }),
-              ).toBeDisabled();
-              const dismiss = card.getByRole('button', {
-                name: 'Dismiss usage sharing',
-                exact: true,
-              });
-              await dismiss.scrollIntoViewIfNeeded();
-              await expect(dismiss).toBeInViewport();
-              await frameSharingCard(card, viewport === DESKTOP);
               return;
             }
-            for (const name of ['Dismiss usage sharing', 'Save choice']) {
-              const button = card.getByRole('button', { name, exact: true });
-              // Scroll each control itself: the card can be taller than the
-              // viewport, so its box being on screen says nothing about them.
-              await button.scrollIntoViewIfNeeded();
-              await expect(button).toBeInViewport();
-              await button.click({ trial: true });
+            if (mode === 'settings') {
+              for (const name of [
+                'Usage numbers',
+                'Links to your answers',
+                'Your own monitoring',
+              ])
+                await expect(
+                  page.getByRole('link', { name, exact: true }),
+                ).toBeVisible();
+              await expect(page.getByText('To otel.example.com')).toBeVisible();
+              return;
             }
-            await frameSharingCard(card, viewport === DESKTOP);
-            return;
-          }
-          const choice = page
-            .getByRole('region', { name: 'Usage sharing choices' })
-            .getByRole('radio', {
-              name: 'Anonymous usage counts',
-              exact: true,
+            const choicesGroup = page.getByRole('group', {
+              name: 'What Kontour gets',
             });
-          await choice.scrollIntoViewIfNeeded();
-          await expect(choice).toBeChecked();
-          const main = page.getByRole('region', {
-            name: 'Usage sharing choices',
-          });
-          await expect(
-            main.getByText('Changes wait until you select Save.'),
-          ).toBeVisible();
-          await expect(
-            main.getByText(/You can change this in Privacy & sharing/),
-          ).toHaveCount(0);
-          await assertSharingRowRhythm(main);
-          if (
-            mode === 'settings-dnt-after-fix' ||
-            mode === 'settings-detailed-expanded'
-          ) {
-            await main
-              .getByRole('radio', {
-                name:
-                  mode === 'settings-dnt-after-fix'
-                    ? "Don't share"
-                    : 'Detailed usage to help improve Station',
-                exact: true,
-              })
-              .check();
-            const save = page.getByRole('button', {
-              name: 'Save',
-              exact: true,
-            });
-            await expect(save).toBeInViewport();
-            await save.click({ trial: true });
-            if (mode === 'settings-dnt-after-fix') {
-              await main
-                .getByText('Changes wait until you select Save.')
-                .hover();
-              // Check end-of-page clearance independently of the scroll
-              // position left by radio selection and hover auto-scrolling.
-              const content = page.locator('.content-view');
-              await page.mouse.wheel(
-                0,
-                await content.evaluate((element) => element.scrollHeight),
-              );
-              await expect
-                .poll(() =>
-                  content.evaluate(
-                    (element) =>
-                      element.scrollHeight -
-                      element.clientHeight -
-                      element.scrollTop,
-                  ),
-                )
-                .toBeLessThanOrEqual(1);
-              const explanation = main.getByText(
-                'Feature use. Monthly code. No account or content.',
-                { exact: true },
-              );
-              await expect(explanation).toBeInViewport({ ratio: 1 });
-              await expect
-                .poll(async () => {
-                  const [text, bar] = await Promise.all([
-                    explanation.boundingBox(),
-                    page.locator('.settings__save-pill').boundingBox(),
-                  ]);
-                  if (!text || !bar)
-                    throw new Error(
-                      'Choice description or Save bar did not render.',
-                    );
-                  return text.y + text.height <= bar.y - 4;
-                })
-                .toBe(true);
-              await save.click({ trial: true });
-            }
-            if (mode === 'settings-detailed-expanded') {
-              const included = main.getByRole('region', {
-                name: "What's included",
-              });
-              await included
-                .getByRole('heading', { name: "What's included" })
-                .hover();
-              await page.mouse.wheel(0, 600);
-              const confirmation = included.getByText(
-                /Review what's included, then select Save/,
-              );
-              await expect(confirmation).toBeVisible();
-              await expect
-                .poll(async () => {
-                  const [text, bar] = await Promise.all([
-                    confirmation.boundingBox(),
-                    page.locator('.settings__save-pill').boundingBox(),
-                  ]);
-                  if (!text || !bar)
-                    throw new Error(
-                      'Detailed confirmation or Save bar did not render.',
-                    );
-                  return text.y + text.height <= bar.y - 4;
-                })
-                .toBe(true);
-              await expect(
-                included.locator('.usage-telemetry-disclosure__technical'),
-              ).not.toHaveAttribute('open', '');
-            }
-          }
-          if (dnt)
             await expect(
-              page.getByRole('region', { name: 'Do Not Track' }),
+              choicesGroup.getByRole('radio', { name: 'Daily report' }),
+            ).toBeChecked();
+            await expect(
+              page.getByText('Do Not Track is on, so nothing is sent'),
             ).toBeVisible();
-          if (mode === 'outbox' || mode === 'feedback') {
-            await page
-              .locator(
-                '[data-catalog-id="usage-telemetry"] > details > summary',
-              )
-              .click();
-            if (mode === 'feedback') {
-              await page
-                .getByRole('combobox', { name: 'Operator telemetry' })
-                .selectOption('off');
-              await expect(
-                page.getByRole('heading', {
-                  name: /Changing sharing with Operator/,
-                }),
-              ).toBeFocused();
-              await page
-                .locator('.telemetry-feedback')
-                .scrollIntoViewIfNeeded();
-            } else {
-              await page
-                .getByText('What was sent to Operator', { exact: true })
-                .click();
-              const outbox = page.getByRole('region', {
-                name: 'What was sent to Operator',
-              });
-              await outbox.getByText('View sent payload JSON').click();
-              await outbox.scrollIntoViewIfNeeded();
-              await expect(outbox.locator('pre')).toContainText(
-                'station_daily',
-              );
-              // Rest the Operator select just below the pinned toolbar, so no
-              // control is left partly behind it (the judge credits no
-              // scroll position).
-              await page
-                .getByRole('combobox', { name: 'Operator telemetry' })
-                .evaluate((select) => {
-                  const bar = document.querySelector('.app-toolbar');
-                  const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
-                  let scroller: Element | null = select.parentElement;
-                  while (
-                    scroller &&
-                    !(
-                      /(auto|scroll)/.test(
-                        getComputedStyle(scroller).overflowY,
-                      ) && scroller.scrollHeight > scroller.clientHeight
-                    )
-                  )
-                    scroller = scroller.parentElement;
-                  (scroller ?? document.scrollingElement)?.scrollBy(
-                    0,
-                    select.getBoundingClientRect().top - barBottom - 8,
-                  );
-                  // The same for the collapsed dock bar pinned at the bottom
-                  // of a phone: a control left straddling its top edge is
-                  // partly behind it. Lower the content by the smallest step
-                  // that leaves no control across either bar's edge (the
-                  // select only moves further below the toolbar).
-                  const dock = document.querySelector(
-                    '[data-testid="chat-dock-mobile-header"]',
-                  );
-                  if (!dock) return;
-                  const dockTop = dock.getBoundingClientRect().top;
-                  const boxes = [
-                    ...document.querySelectorAll<HTMLElement>(
-                      '.content-view :is(input, select, textarea, button, a[href], summary)',
-                    ),
-                  ]
-                    .map((control) => control.getBoundingClientRect())
-                    .filter((box) => box.height > 0);
-                  const across = (edge: number, shift: number) =>
-                    boxes.some(
-                      (box) =>
-                        box.top + shift < edge && box.bottom + shift > edge,
-                    );
-                  for (let lower = 0; lower <= 240; lower += 2) {
-                    if (!across(barBottom, lower) && !across(dockTop, lower)) {
-                      if (lower > 0)
-                        (scroller ?? document.scrollingElement)?.scrollBy(
-                          0,
-                          -lower,
-                        );
-                      return;
-                    }
-                  }
-                });
-            }
-          }
-        },
-        cleanup: async () => {
-          for (const [pattern, handler] of routes)
-            await ownPage.unroute(pattern, handler);
-        },
-      } satisfies Screen;
-    }),
+          },
+          cleanup: async () => {
+            for (const [pattern, handler] of routes)
+              await ownPage.unroute(pattern, handler);
+          },
+        } satisfies Screen;
+      },
+    ),
   );
 }
 
@@ -2871,7 +2512,10 @@ const galleryInventory = JSON.parse(
     join(process.cwd(), 'tests/fixtures/gallery-session-inventory.json'),
     'utf8',
   ),
-) as { inventory: unknown; input: { input: { prompt: string } } };
+) as {
+  inventory: { scope: unknown; groups: { id: string }[] };
+  input: { input: { prompt: string } };
+};
 
 /**
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
@@ -2970,6 +2614,35 @@ function inventoryDrilldownScreens(): Screen[] {
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
                 json(galleryInventory.inventory),
               ),
+              // Details' Usage reads the execution group page beside Work. The
+              // live server does not know this fixture chat and would answer
+              // 404, which the client treats as lost authority over the whole
+              // inventory; serve the fixture's own group, as the server would.
+              await withRoute(
+                page,
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory/groups/**`,
+                async (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const id = new URL(route.request().url()).pathname
+                    .split('/')
+                    .at(-1);
+                  const group = galleryInventory.inventory.groups.find(
+                    (candidate) => candidate.id === id,
+                  );
+                  if (!group) return rejectUnexpectedFixtureRequest(route);
+                  await route.fulfill({
+                    json: {
+                      success: true,
+                      data: {
+                        version: 'station.session-inventory/v1',
+                        scope: galleryInventory.inventory.scope,
+                        group,
+                      },
+                    },
+                  });
+                },
+              ),
               await withRoute(
                 page,
                 `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inputs/**`,
@@ -2995,20 +2668,15 @@ function inventoryDrilldownScreens(): Screen[] {
             await expect(
               page.getByText('Inventory fixture answered.', { exact: true }),
             ).toBeVisible({ timeout: 20_000 });
-            // Both layouts open the full reader through conversation overflow;
-            // the context card's button opens compact answer inspection.
             if (viewport === MOBILE) {
-              const { chatActions, inventoryRow } =
-                phoneChatInventoryControls(page);
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
               await chatActions.click();
-              await inventoryRow.click();
+              await detailsRow.click();
             } else {
-              await openDesktopChatInventory(page);
+              await desktopChatDetailsTrigger(page).click();
             }
-            const reader = page.getByRole('dialog', {
-              name: 'Chat inventory',
-              exact: true,
-            });
+            const reader = await openChatDetailsInputs(page);
             await expect(reader).toBeVisible();
             const toggle = reader.getByRole('button', {
               name: /^Authored message (View|Hide) details$/,
@@ -3045,6 +2713,119 @@ function inventoryDrilldownScreens(): Screen[] {
             // The drawer must have finished opening before the shot.
             await expect
               .poll(async () => (await reader.boundingBox())?.x ?? -1)
+              .toBeGreaterThanOrEqual(0);
+          },
+          cleanup: async () => {
+            await runCleanups(cleanups.splice(0));
+          },
+        };
+      }),
+    ),
+  );
+}
+
+/**
+ * #6791: chat Details on its first screen for three kinds of chat: a normal
+ * chat, a delegated chat (its From line says where it came from) and
+ * somebody else's chat, which this person can read but not continue. At 390
+ * and 1440 in both themes, opened the way a person opens it: the header's
+ * Details control on a computer, Chat actions › Details on a phone.
+ */
+function chatDetailsCasesScreens(): Screen[] {
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      (['normal', 'delegated', 'someone-else'] as const).map((kind): Screen => {
+        let cleanups: (() => Promise<void>)[] = [];
+        const device = viewport === MOBILE ? 'mobile' : 'desktop';
+        const json = (data: unknown) => async (route: Route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          await route.fulfill({ json: { success: true, data } });
+        };
+        return {
+          name: `chat-details-${kind}-${theme}-${device}`,
+          title: `Chat Details — ${kind}, ${theme} (${device})`,
+          path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
+          viewport,
+          expectedTheme: theme,
+          beforeGoto: async (page) => {
+            await clearDockGalleryStorage(page);
+            await seedActiveChatSession(page, {
+              conversationId: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+            });
+            await mockRuntimeConversation(page, {
+              id: INVENTORY_CONVERSATION,
+              agentSlug: 'demo-agent',
+              title: 'Details demo chat',
+              provider: 'claude',
+              model: 'test-model',
+              // Somebody else's chat: readable here, not continued here.
+              canContinue: kind !== 'someone-else',
+              turns: () =>
+                buildLongSessionTurns({
+                  threadId: INVENTORY_CONVERSATION,
+                  provider: 'claude',
+                  turnCount: 1,
+                  replyText: () => 'Details fixture answered.',
+                }),
+            });
+            cleanups = [
+              await withRoute(
+                page,
+                '**/api/orchestration/sessions/read-model',
+                orchestrationSessionFixture({
+                  threadId: INVENTORY_CONVERSATION,
+                  ...(kind === 'delegated'
+                    ? {
+                        inputOrigin: {
+                          kind: 'delegation',
+                          taskId: INVENTORY_CONVERSATION,
+                        },
+                      }
+                    : {}),
+                }),
+              ),
+              await withRoute(
+                page,
+                `**/api/orchestration/sessions/${INVENTORY_CONVERSATION}/inventory?**`,
+                json(galleryInventory.inventory),
+              ),
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, true, {}),
+              ),
+            ];
+          },
+          afterGoto: async (page) => {
+            await applyScreenTheme(page, theme);
+            await expect(
+              page.getByText('Details fixture answered.', { exact: true }),
+            ).toBeVisible({ timeout: 20_000 });
+            if (viewport === MOBILE) {
+              const { chatActions, detailsRow } =
+                phoneChatDetailsControls(page);
+              await chatActions.click();
+              await detailsRow.click();
+            } else {
+              await desktopChatDetailsTrigger(page).click();
+            }
+            const details = page.getByRole('dialog', {
+              name: 'Details',
+              exact: true,
+            });
+            await expect(details).toBeVisible();
+            // Details opens short: its sections start folded.
+            await expect(
+              details.getByRole('button', { name: 'Setup', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            if (kind === 'delegated')
+              await expect(
+                details.getByText('Driven from a delegated task'),
+              ).toBeVisible();
+            // The sheet must have finished opening before the shot.
+            await expect
+              .poll(async () => (await details.boundingBox())?.y ?? -1)
               .toBeGreaterThanOrEqual(0);
           },
           cleanup: async () => {
@@ -3413,7 +3194,7 @@ function pullRequestWatchScreens(): Screen[] {
           });
           await expect(panel).toBeVisible();
           await expect(panel.getByText('Ready for you')).toBeVisible();
-          await expect(panel.getByText('Review needs you')).toBeVisible();
+          await expect(panel.getByText('Waiting for review')).toBeVisible();
           await expect(
             panel.getByText('Still failing: ci / unit-tests, ci / lint'),
           ).toBeVisible();
@@ -4862,12 +4643,14 @@ function projectOverviewScreens(): Screen[] {
             );
             if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                page.getByText('This Project isn’t here any more', {
+                page.getByText('This Project can’t be opened here', {
                   exact: true,
                 }),
               ).toBeVisible();
               await expect(
-                page.getByText('It was deleted, or you no longer have access.'),
+                page.getByText(
+                  'It was deleted, or you don’t have access to it on this device.',
+                ),
               ).toBeVisible();
               return;
             }
@@ -5423,6 +5206,12 @@ function projectRepositorySourceScreens(): Screen[] {
                     .locator('details[open] > summary')
                     .filter({ hasText: label }),
                 ).toHaveCount(1);
+                // Pressing the line itself scrolls nothing, and its last pixel may
+                // lie under the chat bar, which "if needed" takes for visible.
+                // "Review checkout" below does scroll by itself.
+                await summary.evaluate((line) =>
+                  line.scrollIntoView({ block: 'center' }),
+                );
                 await expect(summary).toBeInViewport({ ratio: 1 });
                 if (label === 'Add a repository') {
                   await expect(
@@ -5496,9 +5285,16 @@ function projectRepositorySourceScreens(): Screen[] {
             ).toBeGreaterThanOrEqual(
               pinnedHeader!.y + pinnedHeader!.height - 1,
             );
+            // The page runs on under the closed dock's button and keeps room
+            // at its end, so its last line still comes clear of it.
+            const room = await page
+              .locator('.content-view')
+              .evaluate((view) =>
+                Number.parseFloat(getComputedStyle(view).paddingBottom),
+              );
             expect(
-              scroller!.y + scroller!.height,
-              'Sources scroll above the collapsed dock',
+              scroller!.y + scroller!.height - room,
+              'Sources scroll clear of the closed dock',
             ).toBeLessThanOrEqual(dock!.y + 1);
             if (accessDetails) {
               await expect(
@@ -6565,7 +6361,7 @@ function channelNavigationScreens(): Screen[] {
               cleanups.push(conversations.cleanup);
             }
             if (scene === 'rail' || scene === 'attention') {
-              const pattern = '**/api/attention';
+              const pattern = '**/api/attention*';
               const handler = (route: Route) =>
                 route.request().method() !== 'GET'
                   ? rejectUnexpectedFixtureRequest(route)
@@ -7985,20 +7781,18 @@ function personMentionScreens(): Screen[] {
           );
         },
         async afterGoto(page) {
-          const section = page.getByRole('region', { name: 'For you' });
+          const section = page.getByRole('region', { name: /^For you/ });
           await expect(section).toBeVisible();
           await expect(
             section.getByRole('button', {
-              // The visually hidden ", unread" is its own box, so the
-              // accessible name may carry a space before its comma.
-              name: /Priya Natarajan mentioned you in #general\s*, unread/,
+              name: /^New:\s*Priya Natarajan mentioned you in #general/,
             }),
           ).toBeVisible();
-          const read = section.getByRole('button', {
-            name: /^Jonas Berg mentioned you in #design/,
-          });
-          await expect(read).toBeVisible();
-          await expect(read).not.toHaveAccessibleName(/unread/);
+          await expect(
+            section.getByRole('button', {
+              name: /^Jonas Berg mentioned you in #design/,
+            }),
+          ).toBeVisible();
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -9220,7 +9014,7 @@ function externalHistoryScreens(): Screen[] {
                 },
               ]),
             ),
-            // A host that serves the setting: History offers only the
+            // A host that serves the setting: the import offers only the
             // engines turned on there.
             await withRoute(
               page,
@@ -9286,10 +9080,11 @@ function externalHistoryScreens(): Screen[] {
             viewport === MOBILE ? 'region' : 'complementary',
             { name: 'Chats', exact: true },
           );
-          const browse = inbox.getByRole('button', {
-            name: 'Browse all conversations',
-            exact: true,
-          });
+          // The desktop list's filter is in the list; the phone's is in the bar.
+          const filter = (viewport === MOBILE ? dock : inbox).getByRole(
+            'button',
+            { name: /^Filter chats/ },
+          );
           await expect(dock).toBeVisible();
           const toggle = dock.getByRole('button', {
             name: /^(Show )?Chats(?: [—·].*)?$/i,
@@ -9297,16 +9092,19 @@ function externalHistoryScreens(): Screen[] {
           await expect
             .poll(
               async () =>
-                (await browse.isVisible()) || (await toggle.isVisible()),
+                (await filter.isVisible()) || (await toggle.isVisible()),
             )
             .toBe(true);
-          if (!(await browse.isVisible())) await toggle.click();
-          await browse.click();
+          if (!(await filter.isVisible())) await toggle.click();
+          await filter.click();
           await page
-            .getByRole('button', { name: 'Third-party history', exact: true })
+            .getByRole(viewport === MOBILE ? 'button' : 'menuitem', {
+              name: 'Import from other tools…',
+              exact: true,
+            })
             .click();
           const dialog = page.getByRole('dialog', {
-            name: 'Third-party history',
+            name: 'Import from other tools',
           });
           await dialog.getByRole('button', { name: /^Claude Code/ }).click();
           await expect(
@@ -9327,7 +9125,7 @@ function externalHistoryScreens(): Screen[] {
 
 function pairingReviewScreens(): Screen[] {
   const requestId = 'gallery-access-request';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${requestId}/confirm`;
   const deviceName = 'Phone · Safari';
   const states = [
@@ -9639,9 +9437,11 @@ function pairingRequesterScreens(): Screen[] {
           viewport,
           captureTheme: theme,
           connectionAccessibleName:
-            state !== 'waiting'
-              ? undefined
-              : `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+            state === 'waiting'
+              ? `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., needs a look, Station menu`
+              : state === 'legacy-pending' || state === 'chrome-mismatch'
+                ? `${GALLERY_CONNECTION_NAME}, needs a look, Station menu`
+                : undefined,
           beforeGoto: async (page) => {
             const {
               origin,
@@ -9887,7 +9687,7 @@ function pairingRequesterScreens(): Screen[] {
 function pairingManagerScreens(): Screen[] {
   const targetId = 'gallery-account-review';
   const requestsPath = '**/api/pairing/requests';
-  const attentionPath = '**/api/attention';
+  const attentionPath = '**/api/attention*';
   const decisionPath = `**/api/pairing/requests/${targetId}/confirm`;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -10039,7 +9839,7 @@ function pairingManagerScreens(): Screen[] {
               ).toBeVisible();
               await requests
                 .getByRole('radio', {
-                  name: /Use Sample account’s Project access/,
+                  name: /Sample account’s device/,
                 })
                 .check();
               await expect(
@@ -10264,7 +10064,7 @@ function shareAnswerPairingScreens(): Screen[] {
         path: `/?dock=open&chat=${sessionId}`,
         viewport,
         captureTheme: theme,
-        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., Station menu`,
+        connectionAccessibleName: `${GALLERY_CONNECTION_NAME}, Waiting for approval. Your number is 4 8 2, 9 1 3., needs a look, Station menu`,
         beforeGoto: async (page) => {
           const {
             origin,
@@ -10493,7 +10293,7 @@ const SCREENS: Screen[] = [
   ...appsLibraryScreens(true),
   ...projectRepositorySourceScreens(),
   ...projectOverviewScreens(),
-  ...telemetryConsentScreens(),
+  ...privacyScreens(),
   ...[DESKTOP, MOBILE].map((viewport): Screen => {
     const slug = 'gallery-project-retry-board';
     const layout = {
@@ -12032,7 +11832,7 @@ const SCREENS: Screen[] = [
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');
-          await expect(model).toHaveText('Mini');
+          await expect(model).toHaveText(/Mini$/);
           const modelBox = await model.boundingBox();
           const triggerBox = await trigger.boundingBox();
           expect(modelBox).not.toBeNull();
@@ -12212,17 +12012,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
-            // The picker owns its styles: opened from New chat (no reply chip
-            // loaded), its Agent rail is still a narrow column beside the
-            // models, not full-width rows.
+            // New chat loads the picker without the reply chip. Its named
+            // agent must still sit above the models on a phone.
             const rail = picker.getByRole('navigation', { name: 'Agents' });
             const railBox = (await rail.boundingBox())!;
             const modelsBox = (await picker
               .getByRole('region', { name: 'Models', exact: true })
               .boundingBox())!;
-            expect(railBox.width).toBeLessThan(80);
-            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
-              modelsBox.x + 0.5,
+            await expect(
+              rail.getByText('Station', { exact: true }),
+            ).toBeVisible();
+            expect(railBox.y + railBox.height).toBeLessThanOrEqual(
+              modelsBox.y + 0.5,
             );
           },
           true,
@@ -12532,6 +12333,7 @@ const SCREENS: Screen[] = [
     } satisfies Screen;
   })(),
   ...inventoryDrilldownScreens(),
+  ...chatDetailsCasesScreens(),
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
@@ -12864,7 +12666,8 @@ test('build gallery — capture key screens', async ({ page }) => {
       90_000,
       selectedScreens.length *
         ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
-        MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
+        (MAX_SECOND_CAPTURES + MAX_LOST_FILE_CAPTURES) *
+          (7_000 + settleWindowMs),
     ),
   );
 
@@ -12905,6 +12708,7 @@ test('build gallery — capture key screens', async ({ page }) => {
     assets,
   });
   const secondCaptures: SecondCaptureRecord[] = [];
+  const lostFileCaptures: LostFileRecord[] = [];
   // The attempt the fault injection acts on, and the photo it may wait for.
   let faultAttempt: {
     screen: string;
@@ -13037,6 +12841,7 @@ test('build gallery — capture key screens', async ({ page }) => {
     '**/api/environments/ssh/sessions',
     fulfillGalleryRemoteSessions,
   );
+  await page.route('**/acp/installation', fulfillGalleryInstallation);
   await page.route(
     /\/acp\/registry\/(claude|codex)\/install-terminal(\?|$)/,
     fulfillGalleryEngineInstallSetup,
@@ -13474,6 +13279,7 @@ test('build gallery — capture key screens', async ({ page }) => {
             return {
               failedRequests: records,
               omitted,
+              lostOwnFiles: failedRequests.lostOwnFiles(),
               consoleErrors: [...browserErrors],
             };
           },
@@ -13496,6 +13302,7 @@ test('build gallery — capture key screens', async ({ page }) => {
       screenCaptured: (screen, result) => {
         const file = `${screen.name}.png`;
         if (result.record) secondCaptures.push(result.record);
+        if (result.lostFiles) lostFileCaptures.push(result.lostFiles);
         const { final } = result;
         const shot: Shot = final.ok
           ? {
@@ -13511,7 +13318,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               })),
               layout,
               rasterDiagnostic,
-              uiAudit: final.audit,
+              uiAudit: withLostFiles(final.audit, result),
               controlsAfterPhoto: final.controlsAfterPhoto,
               controlMovement: final.controlMovement,
               sha256: createHash('sha256')
@@ -13603,6 +13410,9 @@ test('build gallery — capture key screens', async ({ page }) => {
           // and how its single second capture went; `second: "passed"` is a
           // transient. Counted, never hidden.
           secondCaptures,
+          // Every screen that came up without one of Station's own files, and
+          // whether a second capture got them all. Counted, never hidden.
+          lostFileCaptures,
           // Only when an investigation widened the control record's window.
           ...(settleWindowMs > 0 ? { settleWindowMs } : {}),
           faultInjection:
@@ -13657,13 +13467,8 @@ test('build gallery — capture key screens', async ({ page }) => {
       settleWindowMs,
     ))
       console.log(line);
-    if (secondCaptures.length > 0) {
-      const count = (second: SecondCaptureRecord['second']) =>
-        secondCaptures.filter((record) => record.second === second).length;
-      console.log(
-        `Gallery app error surfaces with a failed chunk request: ${secondCaptures.length} screen(s); ${count('passed')} passed a second capture (transient), ${secondCaptures.length - count('passed') - count('budget-exhausted')} failed it, ${count('budget-exhausted')} not captured again (budget of ${MAX_SECOND_CAPTURES}).`,
-      );
-    }
+    const appErrors = appErrorSummary(secondCaptures, lostFileCaptures);
+    if (appErrors) console.log(appErrors);
   }
 
   requireEveryScreen(shots, selectedScreens.length, (line) =>

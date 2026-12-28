@@ -6,7 +6,7 @@ import {
   type ReactNode,
   Suspense,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
 } from 'react';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
@@ -190,7 +190,11 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
  * `main-provider-order.test.ts` pins the provider's tag order, and the
  * no-provider branch keeps App-level tests on the legacy mount.
  */
-export function RegionShells() {
+export function RegionShells({
+  layerOnly = false,
+}: {
+  layerOnly?: boolean;
+} = {}) {
   // The Coding layout's centre renders Chat itself; the region shells then
   // render every OTHER pane where the user put it, and Chat nowhere. App
   // derives the placement at render time from the layout it renders, so the
@@ -200,23 +204,26 @@ export function RegionShells() {
   const centerOwnsChat = usePageOwnsChat();
   return (
     <ShellSurfaceSuspension>
-      <RegionShellHosts centerOwnsChat={centerOwnsChat} />
+      <RegionShellHosts centerOwnsChat={centerOwnsChat} layerOnly={layerOnly} />
     </ShellSurfaceSuspension>
   );
 }
 
-function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
+function RegionShellHosts({
+  centerOwnsChat,
+  layerOnly,
+}: {
+  centerOwnsChat: boolean;
+  layerOnly: boolean;
+}) {
   const model = useRegionModelOptional();
   const bottomOnly = availablePlacements(useDockSlotDevice()).length === 1;
-  // This component IS "a region surface can render right now": App mounts it
-  // only while `showAmbientChatDock` holds, and a Chat workspace layout owns
-  // the whole view instead. Registering from here — rather than handing the
-  // model a copy of App's predicate — is what keeps the two from drifting;
-  // the deleted navigation fallback this restores was guarded on a condition
-  // that could never fire (#928). `useShowSurface` navigates while nothing is
-  // registered, so a commanded reveal is never dropped on the floor.
-  const registerRegionSurfaceHost = model?.registerRegionSurfaceHost;
-  useEffect(() => registerRegionSurfaceHost?.(), [registerRegionSurfaceHost]);
+  // Register before commands from effects run. A layer-only host leaves
+  // ordinary reveals on their navigation fallback (useShowSurface).
+  const register = model?.registerRegionSurfaceHost;
+  const mode = layerOnly ? 'layer' : centerOwnsChat ? 'panels' : 'ambient';
+  useLayoutEffect(() => register?.(mode), [register, mode]);
+  if (layerOnly && !model?.phoneLayer) return null;
   // The model-less mount IS Chat's dock, so it has nothing to show while the
   // centre owns Chat.
   if (!model)
@@ -230,6 +237,11 @@ function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
   return (
     <>
       {DOCK_REGION_IDS.filter((id) => {
+        if (layerOnly)
+          return (
+            id === model.phoneLayer?.region &&
+            model.regions[id].occupant === model.phoneLayer.surfaceId
+          );
         if (!bottomOnly) return true;
         return id === foldedDockRegion(model.regions, model.lastShownRegion);
       }).map((id) => {

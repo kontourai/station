@@ -127,6 +127,27 @@ function checkedRepository(
 /** Uses the same neutral, hardened CLI ownership as the forge PR adapters. No token is read or retained. */
 export class RepositoryProviderCatalog {
   constructor(private readonly transport: Transport = hostTransport) {}
+
+  /**
+   * The account the GitHub list is read with. `null`: nobody is signed in.
+   * `undefined`: GitHub could not be asked.
+   */
+  async gitHubAccount(): Promise<string | null | undefined> {
+    try {
+      const { stdout } = await this.transport('gh', [
+        'api',
+        'user',
+        '--hostname',
+        'github.com',
+      ]);
+      return userSchema.parse(JSON.parse(stdout)).login;
+    } catch (error) {
+      return catalogFailure(error).code === 'repository_catalog_unavailable'
+        ? undefined
+        : null;
+    }
+  }
+
   async list(
     provider: RepositoryProvider,
     page: number,

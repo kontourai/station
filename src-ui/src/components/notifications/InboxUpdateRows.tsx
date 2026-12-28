@@ -1,26 +1,26 @@
 import type { PullRequestFeedbackAttentionItem } from '@kontourai/station-contracts/attention';
-import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
-import { useEngineSignInQuery } from '@kontourai/station-sdk/engine-sign-in';
 import { type ReactNode } from 'react';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useMaySignInEngine } from '../../hooks/useMaySignInEngine';
 import { explainSessionFailure, isFlowGateKind } from '../../utils/attention';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { attentionKindLabel } from '../../utils/notificationLabels';
 import { describeStationFailure } from '../../utils/stationFailure';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
 import { SessionFailureFacts } from '../attention/SessionFailureFacts';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
-import { Button } from '../Button';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
-import { undoPendingAction } from '../undo/undoable-actions';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
-import type { InboxUpdate, useInboxUpdateCompletion } from './inbox-updates';
+import {
+  type InboxUpdate,
+  type useInboxUpdateCompletion,
+} from './inbox-updates';
 import {
   InboxContextLine,
   type InboxContextPart,
@@ -30,7 +30,6 @@ import { attentionKindMark, withEngineMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
 import { NotificationHistoryItem, UpdateLink } from './NotificationHistoryItem';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
-import type { RowMenuItem } from './RowMenu';
 import {
   isDeferredNotification,
   snoozeMenuItems,
@@ -44,48 +43,23 @@ export function InboxUpdateRows({
   rows,
   inbox,
   completion,
-  inlineUndo = false,
   onOpen,
   onManagementStart,
 }: {
   rows: readonly InboxUpdate[];
   inbox: AttentionInboxController;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
-  inlineUndo?: boolean;
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
   const context = useInboxContext();
   const snooze = useInboxSnooze();
   const authority = inbox.authority;
-  const { flow } = useDeveloperFeatures();
   if (!authority?.isCurrent()) return null;
   return rows.map((row) => {
     const key = completion.key(row);
-    const phase = completion.phase(row);
-    if (phase) {
-      return inlineUndo ? (
-        <div className="notification-history__done" key={key}>
-          <span className="notification-history__done-label" role="status">
-            {phase === 'pending' ? 'Marking done…' : 'Saving…'}
-          </span>
-          {phase === 'pending' && (
-            <Button
-              variant="ghost"
-              tone="link"
-              size="sm"
-              onClick={() => {
-                onManagementStart?.();
-                undoPendingAction(key);
-              }}
-            >
-              Undo
-            </Button>
-          )}
-        </div>
-      ) : null;
-    }
-    const menuItems: RowMenuItem[] = [];
+    if (completion.phase(row)) return null;
+    const menuItems: AnchoredMenuAction[] = [];
     if (completion.eligible(row)) {
       menuItems.push({
         id: 'dismiss',
@@ -148,47 +122,35 @@ export function InboxUpdateRows({
     }
     const canReevaluate =
       item.kind === 'gate-route-back' || item.kind === 'gate-blocked';
-    if (canReevaluate && flow) {
-      menuItems.unshift({
-        id: 'open-flow',
-        label: 'Open flow console',
-        onSelect: () => {
-          if (!authority.isCurrent()) return;
-          navigateToAttentionTarget(item.openHref);
-          onOpen?.();
-        },
-      });
-    }
     const failure =
       item.kind === 'session-failed' ? explainSessionFailure(item) : undefined;
-    const chat =
-      'openHref' in item && (flow || !isFlowGateKind(item.kind))
-        ? item.openHref
-        : undefined;
+    const chat = 'openHref' in item ? item.openHref : undefined;
     const action = chat
       ? {
           href: chat,
           label:
             item.kind === 'setup-incomplete'
               ? 'Open providers'
-              : 'environmentKind' in item && item.environmentKind === 'peer'
-                ? 'Open task'
-                : isFlowGateKind(item.kind)
-                  ? 'Open run'
-                  : 'Open chat',
+              : ['follow-up-due', 'notice'].includes(item.kind)
+                ? 'Open'
+                : 'environmentKind' in item && item.environmentKind === 'peer'
+                  ? 'Open task'
+                  : isFlowGateKind(item.kind)
+                    ? 'Open the run'
+                    : 'Open chat',
         }
       : undefined;
     const next = action ? (
       <UpdateLink {...action} authority={authority} onOpen={onOpen} />
     ) : undefined;
-    const mark = attentionKindMark(item.kind);
+    const mark = attentionKindMark(item);
     return (
       <NotificationHistoryRow
         key={key}
         items={menuItems}
         onManagementStart={onManagementStart}
         title={item.title}
-        label={attentionKindLabel(item.kind)}
+        label={attentionKindLabel(item)}
         mark={
           item.kind === 'session-failed'
             ? withEngineMark(mark, item.engine)
@@ -197,11 +159,19 @@ export function InboxUpdateRows({
         updatedAt={item.updatedAt}
         openAction={
           canReevaluate ? (
-            <GateReEvaluateAction
-              item={item}
-              showConsoleLink={false}
-              authority={authority}
-            />
+            <>
+              <GateReEvaluateAction
+                item={item}
+                showRunLink={false}
+                authority={authority}
+              />
+              <UpdateLink
+                href={item.openHref}
+                label="Open the run"
+                authority={authority}
+                onOpen={onOpen}
+              />
+            </>
           ) : failure?.recovery === 'providers' ? (
             <ProviderAmbiguityRecovery
               target="active-station"
@@ -263,7 +233,7 @@ function PullRequestFeedbackUpdate({
   item: PullRequestFeedbackAttentionItem;
   authority: Scope;
   context: readonly InboxContextPart[];
-  menuItems: readonly RowMenuItem[];
+  menuItems: readonly AnchoredMenuAction[];
   onOpen?: () => void;
   onManagementStart?: () => void;
 }) {
@@ -303,8 +273,8 @@ function PullRequestFeedbackUpdate({
     <NotificationHistoryRow
       items={items}
       title={item.title}
-      label={attentionKindLabel(item.kind)}
-      mark={attentionKindMark(item.kind)}
+      label={attentionKindLabel(item)}
+      mark={attentionKindMark(item)}
       updatedAt={item.updatedAt}
       onManagementStart={onManagementStart}
       openAction={
@@ -357,27 +327,7 @@ function EngineSignInStep({
   authority: Scope;
   fallback: ReactNode;
 }) {
-  const credential = ['codex', 'claude', 'muse'].includes(engine);
-  const current = authority.isCurrent();
-  const accounts = useEngineAccountsQuery(
-    engine,
-    authority,
-    credential && current,
-  );
-  const signIn = useEngineSignInQuery(
-    engine,
-    authority,
-    !credential && current,
-  );
-  const allowed = credential
-    ? !accounts.isError &&
-      accounts.data?.accounts.some(
-        (account) =>
-          account.ref === accounts.data?.activeProfileRef &&
-          account.signInAllowed === true,
-      )
-    : !signIn.isError && signIn.data?.allowed.signIn === true;
-  return allowed && current ? (
+  return useMaySignInEngine(engine, authority) ? (
     <EngineSignInButton engineId={engine} size="sm" fallback={fallback} />
   ) : (
     fallback

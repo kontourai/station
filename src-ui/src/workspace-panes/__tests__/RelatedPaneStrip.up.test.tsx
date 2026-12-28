@@ -11,6 +11,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 const layouts = vi.hoisted(() => ({
   bySlug: {} as Record<string, { slug: string; type: string }[]>,
@@ -108,6 +109,7 @@ function mount() {
       <NavigationProvider>
         <AuthorityHarness initial={{ station: 'station-a' }}>
           <RegionModelProvider>
+            <RegionSurfaceHost />
             <PaneRelationsProvider>
               <ModelProbe />
               <RelatedPaneStrip instanceId={ID} />

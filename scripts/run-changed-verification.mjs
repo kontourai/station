@@ -72,6 +72,7 @@ import {
   readVitestErrorReport,
   vitestErrorIdentity,
 } from './lib/vitest-error-reporter.mjs';
+import { observeProcessFiles } from './lib/vitest-process-progress.mjs';
 import { groupFiles, VITEST_CORPUS_GROUPS } from './run-vitest-corpus.mjs';
 import {
   buildTestImpactManifest,
@@ -473,6 +474,7 @@ export async function runOwnedChangedCommand(
     env,
     execute = executeOwnedCommand,
     emitOutput = false,
+    processFiles = undefined,
     maxBytes = CHANGED_CHILD_OUTPUT_LIMIT_BYTES,
     processLabel,
     signal,
@@ -498,7 +500,9 @@ export async function runOwnedChangedCommand(
       // child inherits this process's. Either way the selector's discovery
       // deadline (#2855) is its own, and no child inherits it.
       env: withoutChangedDeadline(env ?? process.env),
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: processFiles
+        ? ['ignore', 'pipe', 'pipe', 'ipc']
+        : ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
   } catch (error) {
@@ -542,6 +546,16 @@ export async function runOwnedChangedCommand(
     maxBytes,
     onOverflow: () => void cancel(`output exceeded ${maxBytes} bytes`),
   });
+  const stopProgress =
+    processFiles && launch.started
+      ? observeProcessFiles(execution.child, processFiles, (line) => {
+          const safe = boundedRedactedText(line.trimEnd(), 1024).replace(
+            /[\p{Cc}\p{Cf}]/gu,
+            ' ',
+          );
+          process.stderr.write(`${safe}\n`);
+        })
+      : undefined;
   const abort = () => void cancel(signal?.reason ?? 'aborted');
   signal?.addEventListener?.('abort', abort, { once: true });
   let timer;
@@ -606,6 +620,7 @@ export async function runOwnedChangedCommand(
                 : undefined),
     };
   } finally {
+    stopProgress?.();
     clearTimeout(timer);
     signal?.removeEventListener?.('abort', abort);
   }
@@ -1610,12 +1625,26 @@ async function runVitest(
       }
       const reportPath = join(reportDirectory, `${index}.json`);
       const structuredPath = `${reportPath}.errors.json`;
+      // Hosted shards run on Ubuntu. On Windows the job launcher owns IPC.
+      const processFiles =
+        process.platform !== 'win32' &&
+        execution.kind === 'shard' &&
+        execution.resourceGroup === 'process-heavy'
+          ? selection.groups.find(
+              (group) => group.resourceGroup === 'process-heavy',
+            ).files
+          : undefined;
       let child;
       try {
         child = await run(
           process.execPath,
           [
             ...execution.command,
+            ...(processFiles
+              ? [
+                  `--reporter=${fileURLToPath(new URL('./lib/vitest-process-progress.mjs', import.meta.url))}`,
+                ]
+              : []),
             '--reporter=json',
             `--reporter=${fileURLToPath(new URL('./lib/vitest-error-reporter.mjs', import.meta.url))}`,
             `--outputFile=${reportPath}`,
@@ -1624,6 +1653,7 @@ async function runVitest(
           {
             cwd: root,
             emitOutput: true,
+            ...(processFiles ? { processFiles } : {}),
             processLabel: `Changed Vitest ${execution.resourceGroup}`,
             signal: selection.signal,
             ...(env ? { env } : {}),

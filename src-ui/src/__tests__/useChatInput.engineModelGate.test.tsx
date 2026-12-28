@@ -50,7 +50,7 @@ vi.mock('@kontourai/station-sdk/client/session-engine-mode', () => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useSkillsQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useProviderCommandsQuery: () => ({ data: [] }),
+  useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   useRunSkill: () => ({ mutateAsync: vi.fn() }),
   useSkillDetailReader: () => vi.fn(),
   agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],
@@ -223,6 +223,7 @@ describe('useChatInput engine capability model gate', () => {
       ['gpt-5', 'gpt-5'],
       ['gpt-5.1', 'gpt-5-1'],
       ['claude-opus-5', 'opus-5'],
+      ['claude-opus-5-5', 'claude-opus-5.5'],
     ])('stays quiet when %s is still running as %s', (droppedModel, model) => {
       chosen({ requestedModel: null, droppedModel, model });
       expect(renderChatInput({}).result.current.modelNotice).toBeUndefined();
@@ -280,7 +281,7 @@ describe('useChatInput engine capability model gate', () => {
         runtimeConnection: opencodeConnection,
       });
       expect(result.current.modelNotice).toBe(
-        'Opus 5 is no longer offered. Using Sonnet 5.6.',
+        'Claude Opus 5 is no longer offered. Using Claude Sonnet 5.6.',
       );
       act(() => result.current.handleModelSelect(bigPickle));
       rerender();

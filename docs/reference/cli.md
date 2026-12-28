@@ -896,7 +896,7 @@ publisher's choice through its authenticated configuration API:
 station telemetry status
 station telemetry confirm --station=<name>
 station telemetry confirm --tier off --station=<name>
-station telemetry set kontour anonymous
+station telemetry set kontour daily
 station telemetry set kontour off
 station telemetry set operator full
 station telemetry outbox --publisher operator
@@ -925,11 +925,11 @@ for permitted characters, reserved keys, and the retained legacy form.
 
 Plugin publishers default Off. Choose Lite or Full explicitly after reviewing the opt-in prompt; a notice receipt does not enable sending. Plugin Lite contains plugin-chosen counts which can encode identifiers.
 
-For `kontour` and `operator`, `anonymous` is an alias for `lite`; both inputs
-save `lite`. Plugin publishers accept `off|lite|full`, never `anonymous`.
+For `kontour` and `operator`, `daily` is the word for `lite`; both inputs
+save `lite`. Plugin publishers accept `off|lite|full`.
 
 Status prints each destination's plain sharing label, with built-in Lite shown
-as `Anonymous usage counts (anonymous)`. Plugin Lite remains
+as `Daily report (daily)`. Plugin Lite remains
 `Plugin usage counts (lite)`. Off and Full retain `off` and `full` in parentheses.
 Do Not Track and pending review use readable explanations. Kontour Detailed saving requires its own current acknowledgement when its build
 destination is configured. The CLI does not create that acknowledgement. The normal target and credential flags apply; `--json`
@@ -942,9 +942,9 @@ Operator environment-limited status also explains that restoring Full delivery r
 explicit config choice (`station telemetry set operator full`) and acknowledgement
 in Settings; a legacy environment true plus a receipt no longer enables Full.
 The outbox command prints the local 30-day/5-MiB payload ledger, optionally
-filtered by publisher. Non-desktop `station start` and `service run` print one combined anonymous-usage
-notice in the terminal after readiness when the pre-launch state lacks a current
-receipt; unattended starts retain the first-start notice in
+filtered by publisher. Non-desktop `station start` and `service run` print one
+notice about the daily report in the terminal after readiness while nobody has
+chosen, or while an earlier yes is asked about once more; unattended starts retain the first-start notice in
 their logs. These commands do not configure a receiver. See [Usage telemetry](usage-telemetry.md).
 
 `station telemetry producers` manages the tokens external telemetry producers
@@ -1623,7 +1623,8 @@ condition holds or `--timeout` (1–86400 seconds, default 3600) runs out.
 | 130 | `cancelled` (Ctrl-C) |
 
 A turn that a Station restart cut off is reported as `restart-interrupted`,
-with its `interruptedTurn`. It is never reported as settled, and never as a
+with its `interruptedTurn`, and says so in the words the chat uses ("Station
+restarted before you answered."). It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
@@ -2735,7 +2736,12 @@ station monitoring events [--start=<epoch-ms|iso>] [--end=<epoch-ms|iso>] [--use
 
 Without `--start`/`--end`, `station monitoring events` streams live monitoring
 events as JSON lines. `--limit` applies to a bounded read only — passing it
-alone does not turn the live stream into a historical query.
+alone does not turn the live stream into a historical query. The CLI sends
+`--user-id` only on bounded reads. On a personal Station, only the operator
+acting in person with full standing can select
+another person's events with `--user-id`. Callers limited to Project roles
+must omit `--user-id` on those reads or Station returns 403.
+The stream ends if the caller's identity or access changes.
 
 ### `setup-bundle`
 
@@ -3195,7 +3201,10 @@ The unit keeps the ports it was installed with: an installer run that names
 another port explicitly refuses rather than ignoring it. A registered unit
 that is not running (stopped, or waiting to be restarted after a crash) is
 stopped for the switch and left stopped, and the installer starts no separate
-Station beside it; `service start` starts it on the new version. Every unit
+Station beside it; `service start` starts it on the new version. The installer
+looks for services in the data folder it recorded. If the service launcher runs
+from this install root for another data folder, `station upgrade`, the installer
+and its `uninstall` change nothing and say how to go on. Every unit
 sets `STATION_SERVICE_MANAGED=1`, and systemd waits 165 seconds
 (`TimeoutStopSec`) before it kills the unit: the launcher gives `service run`
 65 seconds to stop, then kills it and runs that version's own `station stop`.
@@ -3215,7 +3224,8 @@ restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
-directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
+directories at `repository-acquisitions/<request UUID>/checkout-N` with their
+separate copies in `checkout-N-worktrees`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
 Station state. Checkout edits and new attempts made during a trial remain in
@@ -3998,13 +4008,13 @@ station environment show
 station environment credential show
 station environment credential rotate [--force]
 station environment reset [--force]
-station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>] [--client-channel=<stable|nightly>] [--payload-only]
+station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person|--payload-only] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>] [--client-channel=<stable|nightly>]
 station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
 station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
 station environment access list [--api-base=<loopback-url>|--station=<name>]
-station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
+station environment access approve <request-id> [--number=<six digits> --force] [--scope=<scope,…>] [--my-device|--bind-person|--bind-account|--personal-device] [--api-base=<loopback-url>|--station=<name>]
 station environment access deny [<request-id-or-offer-id>|--latest] [--force] [--api-base=<loopback-url>|--station=<name>]
 station environment access devices [--json] [--api-base=<url>|--station=<name>]
 station environment access scope <device-id|id-prefix|name> (--add=<scope,…>|--remove=<scope,…>|--set=<scope,…>) [--dry-run] [--api-base=<url>|--station=<name>]
@@ -4085,17 +4095,21 @@ station environment peers remove <environment-id>
   such as `relay:manage`, `access:approve` or `consent:decide`; those permissions
   need their separate operator promotion. Running commands and full Device
   access remain supported explicit grants.
-  Creating the invitation approves its selected access: the recipient can
-  redeem it once before expiry without a second approval. `--scope` replaces
-  Standard with the named space- or comma-separated scopes. `--browser-url`
+  The CLI asks whose phone it is. Type `mine` to approve your own device in
+  advance or `theirs` to review the request on the host. Enter cancels.
+  For a non-interactive offer, pass `--my-device` or `--bind-person` for the
+  same choices. Choosing `theirs` leaves the identity decision to approval.
+  Even with advance approval, a signed-in account or a Tailscale sign-in
+  that Station hasn't confirmed as yours needs review.
+  `--scope` replaces Standard with the named space- or comma-separated scopes. `--browser-url`
   adds an HTTP(S) browser invitation pointing at the web UI address you supply,
   keeping its one-time proof in the fragment. Supply the web address, which can
   differ from the API listener but must proxy that same Station. Browser
   invitations pair through the web origin; the command does not guess a port.
-  `--require-approval` retains the request-and-host-confirmation flow. Neither form gives an invited
-  Device the host's private browser-administration authority.
+  `--require-approval` skips the question and requires host confirmation.
+  An invitation never gives a Device the host's private browser-administration authority.
   `--payload-only` is the desktop SSH launcher's machine flow: it names no
-  scope, so the Station issues its default grant.
+  scope, skips the question and still requires approval.
 - `environment access request` is the requester side of device pairing: it asks a
   remote Station for access, waits for an operator to approve it there, then
   stores the issued bearer credential in the OS keyring and registers a
@@ -4125,7 +4139,8 @@ station environment peers remove <environment-id>
   each request asks for (`asksFor`), and `approve` names it before confirming.
   `approve --scope=<scope,…>` keeps only those of the requested scopes; it can
   only narrow the request, and cannot be combined with `--bind-account`.
-  Without `--scope`, the device gets what it asked for.
+  Without `--scope`, the device gets what it asked for. For the sign-in
+  choices, see [Recognize a verified person across devices](#recognize-a-verified-person-across-devices).
 - `access devices`/`scope` manage what each paired device may do. A local
   operator uses the proved host channel; a saved paired Station uses its own
   device credential, including at a loopback endpoint. Remote administration
@@ -4136,6 +4151,10 @@ station environment peers remove <environment-id>
   changing other scopes (including `approval:full-access`), revocation and
   removing revoked records. Its holder cannot grant or remove `access:devices`
   on any device, create offers, administer people/accounts or provision peers.
+  A holder acting for a person cannot change a device of the operator's, and a
+  holder without owner standing (other than the host browser) cannot give a
+  device of the operator's both `orchestration:operate` and `terminal:operate`
+  (`approval_requires_operator`).
   `access scopes` needs no Station and prints the local vocabulary. `access devices` lists the live
   paired devices with id, name, last seen and scopes. `access scope` adds,
   removes or sets scopes on one device, named by its id, a unique id prefix,
@@ -4320,8 +4339,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Interrupted when Station restarted**
-afterwards.
+the swap, and each of those chats shows **Station restarted while this was running**
+or **Station restarted before you answered** afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance
@@ -5670,7 +5689,13 @@ local Station before presenting its operator credential, and the confirmation
 names the verified subject. Type the number shown on the requesting device. Non-interactive use requires `--number` and `--force`.
 
 The option is valid only for approval of a server-verified identity. It adds no
-Project membership or device scope. Without it, approval remains device-only.
+Project membership or device scope. For a Tailscale request without an
+account candidate, Station uses the answer already recorded for that sign-in.
+If it needs an answer, type `mine` (`--my-device`) or `theirs` (`--bind-person`).
+Enter cancels. Without a terminal, supply the flag as well as `--number` and
+`--force`. Choose `mine` only for your own sign-in. Everything under that
+sign-in acts as you and can run commands on the host. An ordinary request
+without either identity pairs the device as yours.
 The CLI requires the server's binding acknowledgment and reports older servers
 that approved access without recognizing the option. Revoke the paired device
 to revoke its binding; existing grants are not silently linked.
@@ -5681,12 +5706,14 @@ and issuer; neither value is accepted from a CLI flag. Account binding requires
 that account to sign in again on the requesting Device. The current pilot can
 view Projects the account may access; editing and running work are unavailable.
 It does not grant Project membership or personal access.
-For a request with an account candidate, the operator must choose exactly one
-of `--bind-account`, `--bind-person` (when verified Tailscale identity is also
-available), or `--personal-device`. The last choice grants an ordinary Device
-the selected scope until revocation; it does not require account relogin and is
-not limited by that account's Project membership. A stale or revoked account
-candidate fails without retrying as ordinary device approval.
+If the request requires account binding, use `--bind-account`. Otherwise,
+when both an account and a verified Tailscale sign-in appear, use
+`--bind-person` for the sign-in or ask the person to open the invitation
+without Tailscale to bind the account. For your own device only, you may
+choose `--personal-device` instead when account binding is optional. After
+sign-out the device acts as you with the approved scopes until revoked.
+A stale or revoked account candidate fails without retrying as ordinary
+device approval.
 
 
 ### Portable Project identity and attachment

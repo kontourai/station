@@ -38,20 +38,25 @@ import { installVisualViewportFixture } from './helpers/visual-viewport';
 
 /**
  * Opens the dock's start composer through the dock's own New chat action
- * (the collapsed bar's icon, the open dock's New, or a phone header's): the
+ * (the open dock's New, or a phone header's), after opening a closed dock: the
  * same composer Home renders inline. It opens on the remembered Agent and
  * project; choosing an Agent, Model or project never starts an engine, only
  * Start does.
  */
 async function openNewChatDraft(page: Page) {
-  await page
-    .locator(
-      '.chat-dock__header, .chat-dock__tab-actions, .chat-dock__no-chat, .chat-dock__mobile-header',
-    )
-    .getByRole('button', { name: 'New chat', exact: true })
-    .first()
-    .click();
   const dialog = page.getByRole('region', { name: 'New chat', exact: true });
+  const closedDock = page.locator('.closed-dock');
+  const newChat = page
+    .locator('#chat-dock')
+    .getByRole('button', { name: 'New chat', exact: true })
+    .first();
+  await expect(closedDock.or(newChat).first()).toBeVisible();
+  if (await closedDock.isVisible()) {
+    await closedDock.click();
+    await expect(closedDock).toHaveCount(0);
+    await expect(dialog.or(newChat).first()).toBeVisible();
+  }
+  if (!(await dialog.isVisible())) await newChat.click();
   await expect(dialog).toBeVisible();
   return {
     dialog,
@@ -151,7 +156,7 @@ async function completeStartedTurn(
   });
   await expect(page.locator('.chat-dock textarea')).toHaveAttribute(
     'placeholder',
-    /^Type a message/,
+    /^Write a message/,
   );
 }
 
@@ -431,7 +436,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         const form = page.getByRole('form', { name: 'Start work' });
         const start = form.getByRole('button', { name: 'Start', exact: true });
         const loading = page.getByRole('status', {
-          name: 'Loading recent work',
+          name: 'Checking what needs you',
         });
         const history = page
           .getByText('History session 0', { exact: true })
@@ -474,7 +479,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
               exact: true,
             });
             await expect(
-              home.getByText('Nothing here yet', { exact: true }),
+              home.getByText('Nothing needs you', { exact: true }),
             ).toBeVisible();
           } else {
             await expect(history).toBeVisible();
@@ -535,7 +540,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         form.getByRole('button', { name: 'Choose agent' }),
       ).toBeEnabled();
       await expect(
-        page.getByRole('status', { name: 'Loading recent work' }),
+        page.getByRole('status', { name: 'Checking what needs you' }),
       ).toBeVisible();
       await expect(start).toBeDisabled();
       releaseHistory();
@@ -724,7 +729,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await picker.getByRole('button', { name: /^Claude Code/ }).click();
       await expect(picker).toHaveCount(0);
       await closeRunSetup(page);
-      const loading = page.getByRole('status', { name: 'Loading recent work' });
+      const loading = page.getByRole('status', {
+        name: 'Checking what needs you',
+      });
       await expect(loading).toBeVisible();
       await expect(
         form.getByRole('button', { name: 'Start', exact: true }),
@@ -965,7 +972,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const maximize = { click: () => chooseChatRegionRow(page, 'Maximize') };
     const restore = { click: () => chooseChatRegionRow(page, 'Restore size') };
     const dock = page.locator('#chat-dock');
-    await expect(dock).toHaveClass(/is-collapsed/);
+    // Leaving the draft closed the dock again: it is one button now.
+    await page.locator('.closed-dock').click();
     await dock.getByRole('button', { name: /^More dock actions/ }).click();
     const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
     await expect(
@@ -1261,7 +1269,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       await page.goto('/');
       expect(await (await initialLayouts).finished()).toBeNull();
       const continuation = page
-        .getByRole('region', { name: 'Continue', exact: true })
+        .getByRole('region', { name: 'Your projects', exact: true })
         .getByRole('button', {
           name: /^Worker task · task first home\b/,
         });
@@ -1368,15 +1376,12 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       page.getByRole('heading', { name: "What's next?" }),
     ).toHaveCount(0);
-    // The card is labelled exactly "Continue", and it is the work row itself,
-    // reading like the inbox's: the work's agent and project (owner, 2026-10).
-    const continueCard = page.getByRole('region', {
-      name: 'Continue',
-      exact: true,
-    });
-    const continuation = continueCard.getByRole('button', {
-      name: /^Worker task · task first home .+ Idle · Station Codex$/,
-    });
+    // Its Project offers the work to go on with.
+    const continuation = page
+      .getByRole('region', { name: 'Your projects', exact: true })
+      .getByRole('button', {
+        name: /^Worker task · task first home .+ Continue$/,
+      });
     await expect(continuation).toBeVisible();
     // With work on the page the start composer is the compact one: no
     // "Using …" caption (design round 2026-10, V1); the Agent chip names
@@ -1405,11 +1410,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
         .getByRole('button', { name: 'New chat', exact: true }),
     ).toHaveCount(0);
     const newProject = page
-      .getByRole('region', { name: 'Work actions', exact: true })
-      .getByRole('button', {
-        name: 'Project New Project Repository, folder, documents or tools',
-        exact: true,
-      });
+      .getByRole('region', { name: 'Your projects', exact: true })
+      .getByRole('button', { name: 'New project', exact: true });
     await expect(newProject).toBeVisible();
     await expect(page.getByText('Default Model')).toHaveCount(0);
 
@@ -1431,7 +1433,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     });
     await expect(
       dockChat.getByRole('button', {
-        name: /^Worker task · task first home Station Codex Idle .+$/,
+        name: /^Worker task · task first home (?=.*Codex).*Station Idle .+$/,
       }),
     ).toHaveAttribute('aria-current', 'true');
 
@@ -2220,9 +2222,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
           .click();
         await expect(dock).not.toHaveClass(/is-maximized/);
         const home = page.getByRole('region', { name: 'Home', exact: true });
-        const draftedChat = home.getByRole('button', {
-          name: /Prepare the release summary.*unsent draft/,
-        });
+        const draftedChat = home
+          .getByRole('region', { name: 'Working now 1' })
+          .getByRole('button', {
+            name: /Prepare the release summary.*unsent draft/,
+          });
         await expect(draftedChat).toBeInViewport();
         await draftedChat.click();
         await expect(composer).toHaveValue(draft);
@@ -3252,7 +3256,9 @@ for (const surface of ['Home', 'Task'] as const) {
                 Number.parseFloat(style.lineHeight) * 5 +
                 Number.parseFloat(style.paddingTop) +
                 Number.parseFloat(style.paddingBottom);
-              return Math.abs(field.clientHeight - fiveLines);
+              // Home's box grows as far as a chat's, in a 900px window.
+              const most = field.closest('[data-rest]') ? 160 : fiveLines;
+              return Math.abs(field.clientHeight - most);
             }),
           )
           .toBeLessThanOrEqual(1);
@@ -3264,22 +3270,28 @@ for (const surface of ['Home', 'Task'] as const) {
         await expect
           .poll(async () => (await composer.boundingBox())?.height)
           .toBe(44);
-        const resizeBounds = await composer.boundingBox();
-        if (!resizeBounds) throw new Error('Composer has no layout');
-        await page.mouse.move(
-          resizeBounds.x + resizeBounds.width - 3,
-          resizeBounds.y + resizeBounds.height - 3,
-        );
-        await page.mouse.down();
-        await page.mouse.move(
-          resizeBounds.x + resizeBounds.width - 3,
-          resizeBounds.y + resizeBounds.height + 45,
-          { steps: 5 },
-        );
-        await page.mouse.up();
-        await expect
-          .poll(async () => (await composer.boundingBox())?.height)
-          .toBeGreaterThan(44);
+        // Home's box rests as one line and grows by itself: no grip to drag.
+        expect(
+          await composer.evaluate((field) => getComputedStyle(field).resize),
+        ).toBe(surface === 'Home' ? 'none' : 'vertical');
+        if (surface !== 'Home') {
+          const resizeBounds = await composer.boundingBox();
+          if (!resizeBounds) throw new Error('Composer has no layout');
+          await page.mouse.move(
+            resizeBounds.x + resizeBounds.width - 3,
+            resizeBounds.y + resizeBounds.height - 3,
+          );
+          await page.mouse.down();
+          await page.mouse.move(
+            resizeBounds.x + resizeBounds.width - 3,
+            resizeBounds.y + resizeBounds.height + 45,
+            { steps: 5 },
+          );
+          await page.mouse.up();
+          await expect
+            .poll(async () => (await composer.boundingBox())?.height)
+            .toBeGreaterThan(44);
+        }
         await composer.fill('');
         await expect
           .poll(async () => (await composer.boundingBox())?.height)
@@ -3332,7 +3344,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     }, historyUpdatedAt);
     await installJourneyProfile(page);
     const historyRefresh: HomeHistoryRefresh = {
-      rowTitle: 'History session 1',
+      rowTitle: 'History session 0',
       failTasks: false,
     };
     await mockTaskFirstHome(page, {
@@ -3414,25 +3426,6 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
             Date.parse(sessions[0].updatedAt) -
               Date.parse(sessions[4].updatedAt),
           ).toBe(8 * 86_400_000);
-          const agedLabel = await page.evaluate((stamp: string) => {
-            const date = new Date(stamp);
-            return new Intl.DateTimeFormat(undefined, {
-              month: 'short',
-              day: 'numeric',
-              ...(date.getFullYear() === new Date().getFullYear()
-                ? {}
-                : { year: 'numeric' as const }),
-            }).format(date);
-          }, sessions[4].updatedAt);
-          await expect(
-            page
-              .locator('.inbox-row')
-              .filter({
-                has: page.getByText('History session 4', { exact: true }),
-              })
-              .first()
-              .locator('.inbox-row__time'),
-          ).toContainText(agedLabel);
         }
       },
     );
@@ -3456,7 +3449,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const composer = page
       .getByRole('form', { name: 'Start work' })
       .getByRole('textbox', { name: 'What would you like done?' });
-    const draft = 'Keep this draft while I browse recent work';
+    const draft = 'Keep this draft while I look around';
     await profileJourney(
       page,
       testInfo,
@@ -3476,8 +3469,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     const bounds = await composer.boundingBox();
     expect(bounds?.height).toBeGreaterThanOrEqual(44);
     await page
-      .getByText('History session 0', { exact: true })
-      .first()
+      .getByRole('heading', { name: 'The last 14 days' })
       .scrollIntoViewIfNeeded();
     await expect(composer).toBeFocused();
     await composer.scrollIntoViewIfNeeded();
@@ -3493,36 +3485,50 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    const recentWork = page.getByRole('region', {
-      name: 'Recent work',
-      exact: true,
-    });
-    const refresh = recentWork.getByRole('button', {
-      name: 'Refresh recent work',
+    const projects = page.getByRole('region', {
+      name: 'Your projects',
       exact: true,
     });
     const freshTitle = 'Refreshed history session';
-    await expect(recentWork.getByText(freshTitle, { exact: true })).toHaveCount(
+    await expect(projects.getByText(freshTitle, { exact: true })).toHaveCount(
       0,
     );
-    await refresh.scrollIntoViewIfNeeded();
-    const observeRefreshClick = () =>
-      refresh.evaluateHandle((element) => {
+    // Home reads itself again; pulling it down asks for that now.
+    const touch = await page.context().newCDPSession(page);
+    const pull = async () => {
+      const x = viewport.width / 2;
+      const to = (type: string, y?: number) =>
+        touch.send('Input.dispatchTouchEvent', {
+          type: type as 'touchStart',
+          touchPoints: y === undefined ? [] : [{ x, y }],
+        });
+      await page
+        .getByRole('heading', { name: /^Needs you/ })
+        .scrollIntoViewIfNeeded();
+      await page
+        .locator('.content-view')
+        .evaluate((element) => element.scrollTo({ top: 0 }));
+      await to('touchStart', 200);
+      for (const y of [240, 300, 360, 420]) await to('touchMove', y);
+      await to('touchEnd');
+    };
+    const observePull = () =>
+      page.locator('.home-view').evaluateHandle((element) => {
         const observation = {
-          clickedAt: Number.POSITIVE_INFINITY,
+          pulledAt: Number.POSITIVE_INFINITY,
           documentTimeOrigin: performance.timeOrigin,
           documentUrl: location.href,
         };
         element.addEventListener(
-          'click',
+          'touchend',
           () => {
-            observation.clickedAt = performance.timeOrigin + performance.now();
+            observation.pulledAt = performance.timeOrigin + performance.now();
           },
           { capture: true, once: true },
         );
         return observation;
       });
-    const measuredClick = await observeRefreshClick();
+    const measuredPull = await observePull();
     historyRefresh.rowTitle = freshTitle;
     historyRefresh.task = {
       id: 'home-refresh-task',
@@ -3547,24 +3553,21 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       { ...historyWorkload, tasks: 1, authoritativeReads: 4 },
       async () => {
         const refreshedReads = waitForRefreshReads(() =>
-          measuredClick.evaluate((observation) => observation.clickedAt),
+          measuredPull.evaluate((observation) => observation.pulledAt),
         );
-        await refresh.click();
+        await pull();
         refreshedAuthority.push(...(await refreshedReads));
         await expect(
-          recentWork.getByText(freshTitle, { exact: true }),
+          projects.getByText(freshTitle, { exact: true }),
         ).toBeVisible();
         await expect(
-          recentWork.getByText('History session 1', { exact: true }),
+          projects.getByText('History session 0', { exact: true }),
         ).toHaveCount(0);
         await expect(
-          recentWork.getByText('Cached refresh task', { exact: true }),
-        ).toBeVisible();
-        await expect(
-          recentWork.getByText('Updated', { exact: true }),
+          projects.getByRole('link', { name: /^1 (Task )?open$/ }),
         ).toBeVisible();
         await expect(composer).toHaveValue(draft);
-        await expect(refresh).toBeFocused();
+        await expect(composer).toBeFocused();
       },
     );
     const refreshedCorpusPath = testInfo.outputPath(
@@ -3583,7 +3586,7 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       path: refreshedCorpusPath,
       contentType: 'application/json',
     });
-    const refreshClock = await measuredClick.evaluate((observation) => ({
+    const refreshClock = await measuredPull.evaluate((observation) => ({
       ...observation,
       completedDocumentTimeOrigin: performance.timeOrigin,
       completedDocumentUrl: location.href,
@@ -3613,80 +3616,37 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
       contentType: 'application/json',
     });
     expect(refreshClock.fixedDateNow).toBe(historyUpdatedAt);
-    await measuredClick.dispose();
+    await measuredPull.dispose();
+    // A Task read that fails leaves the page as it was and says so; it comes
+    // back without anybody pressing anything.
     historyRefresh.failTasks = true;
-    let releaseTaskResponse = () => {};
-    historyRefresh.taskResponse = new Promise<void>((resolve) => {
-      releaseTaskResponse = resolve;
-    });
-    const pendingTaskRead = page.waitForRequest((request) => {
-      const url = new URL(request.url());
-      return (
-        request.method() === 'GET' &&
-        url.pathname === '/api/tasks' &&
-        url.search === ''
-      );
-    });
     const failedRead = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === '/api/tasks' &&
         response.status() === 503,
     );
-    await refresh.click();
-    await pendingTaskRead;
-    try {
-      await expect(
-        recentWork.getByText('Refreshing recent work…', { exact: true }),
-      ).toBeVisible();
-      await expect(
-        recentWork.getByText(freshTitle, { exact: true }),
-      ).toBeVisible();
-      await expect(
-        recentWork.getByText('Cached refresh task', { exact: true }),
-      ).toBeVisible();
-      await expect(composer).toHaveValue(draft);
-    } finally {
-      releaseTaskResponse();
-    }
+    await pull();
     await failedRead;
-    const heldRead = recentWork.getByRole('status').filter({
-      has: page.getByRole('button', { name: 'Refresh', exact: true }),
-    });
+    const heldRead = projects.getByRole('status').filter({ hasText: /^From / });
     await expect(heldRead).toBeVisible();
+    await expect(projects.getByText(freshTitle, { exact: true })).toBeVisible();
     await expect(
-      heldRead.getByText(/^From \d{1,2}:\d{2}\s*[AP]M$/),
-    ).toBeVisible();
-    await expect(
-      heldRead.getByRole('button', { name: 'Refresh', exact: true }),
-    ).toBeEnabled();
-    await expect(
-      recentWork.getByText(freshTitle, { exact: true }),
+      projects.getByRole('link', { name: /^1 (Task )?open$/ }),
     ).toBeVisible();
     await expect(composer).toHaveValue(draft);
     await expect(
-      recentWork.getByText('Cached refresh task', { exact: true }),
-    ).toBeVisible();
+      page
+        .locator('.home-board')
+        .getByRole('button', { name: /\b(Retry|Refresh)\b/ }),
+    ).toHaveCount(0);
     historyRefresh.failTasks = false;
-    historyRefresh.taskResponse = undefined;
+    await expect(heldRead).toHaveCount(0, { timeout: 30_000 });
     historyRefresh.rowTitle = 'Recovered history session';
-    const recoveredClick = await observeRefreshClick();
-    const recoveredReads = waitForRefreshReads(() =>
-      recoveredClick.evaluate((observation) => observation.clickedAt),
-    );
-    await refresh.click();
-    await recoveredReads;
-    await recoveredClick.dispose();
+    await pull();
     await expect(
-      recentWork.getByText('Recovered history session', { exact: true }),
-    ).toBeVisible();
-    await expect(recentWork.getByText(freshTitle, { exact: true })).toHaveCount(
-      0,
-    );
-    await expect(
-      recentWork.getByText('Updated', { exact: true }),
+      projects.getByText('Recovered history session', { exact: true }),
     ).toBeVisible();
     await expect(composer).toHaveValue(draft);
-    await expect(refresh).toBeFocused();
   });
 }
 
@@ -4046,6 +4006,7 @@ test.describe('boot placeholders', () => {
         await expect(skeleton).toBeVisible();
         // What the placeholder draws first stands where the composer will.
         const skeletonStart = await box(skeleton.locator(':scope > *').first());
+        const skeletonWork = await box(skeleton.locator(':scope > *').nth(1));
         const loadingRow = desktop
           ? await box(
               nav
@@ -4066,6 +4027,9 @@ test.describe('boot placeholders', () => {
         expect(
           Math.abs(composer.height - skeletonStart.height),
         ).toBeLessThanOrEqual(8);
+        // The work under it does not jump either.
+        const work = await box(page.locator('.home-view__dash'));
+        expect(Math.abs(work.y - skeletonWork.y)).toBeLessThanOrEqual(8);
         if (!loadingRow) return;
         // A loading project row is a project row's height.
         const projectRow = nav.getByRole('button', {

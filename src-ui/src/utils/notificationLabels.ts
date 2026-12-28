@@ -1,4 +1,5 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 
 /**
  * Human labels for notification categories and attention kinds.  Categories
@@ -6,9 +7,9 @@ import type { AttentionItem } from '@kontourai/station-contracts/attention';
  * presentation map rather than two almost-identical local switches.
  */
 const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
-  approval: 'Needs approval',
-  'approval-request': 'Needs approval',
-  needs_input: 'Needs input',
+  approval: SESSION_STATUS_WORDS.approval,
+  'approval-request': SESSION_STATUS_WORDS.approval,
+  needs_input: SESSION_STATUS_WORDS.answer,
   review_pending: 'Waiting on you',
   'turn-completed': 'Done',
   'turn-failed': 'Failed',
@@ -19,20 +20,27 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   'gate-exception': 'Needs a decision',
   // The attention kind and the notification category for the same fact
   // (#765 D5) — one map so the two surfaces cannot drift.
-  'device-pairing': 'Needs approval',
-  'pairing-request': 'Needs approval',
+  'device-pairing': SESSION_STATUS_WORDS.approval,
+  'pairing-request': SESSION_STATUS_WORDS.approval,
   // #1536 D8: Station's own Agent cannot run yet.
   'setup-incomplete': 'Blocked',
+  'automations-held': "Won't run",
+  'access-tokens-waiting': 'Access tokens',
+  'login-owner': 'Your sign-ins',
   // #2064 D4: the two kinds Review used to own alone. Verdict vocabulary
   // applies here too — a proposed change is DECIDED (approve/reject), a gate
   // review is READ, and neither is an "approval request".
-  'proposed-change': 'Needs approval',
+  'proposed-change': SESSION_STATUS_WORDS.approval,
   'gate-review': 'Gate review',
   // #2323 S5: an agent asked a person to install, update or remove a plugin.
-  'plugin-lifecycle-proposal': 'Needs approval',
-  'tool-request': 'Needs approval',
+  'plugin-lifecycle-proposal': SESSION_STATUS_WORDS.approval,
+  'tool-request': SESSION_STATUS_WORDS.approval,
   // Each of its runs stops until its owner moves or changes it.
   'automation-stopped': 'Needs a decision',
+  // An agent left a question on a Task.
+  'task-question': SESSION_STATUS_WORDS.answer,
+  'follow-up-due': 'Follow-up due',
+  notice: 'Notice',
   // The attention kind and the notification category for the same fact:
   // pull request feedback paused, or its chat's agent stopped with it
   // waiting.
@@ -40,6 +48,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   // The scheduler's own notices speak of automations, never the scheduler.
   'scheduler-unhealthy': 'Automations',
   'job-failure': 'Failed',
+  'job-interrupted': 'Interrupted',
 };
 
 export function notificationCategoryLabel(category: string): string {
@@ -52,6 +61,16 @@ export function notificationCategoryLabel(category: string): string {
   );
 }
 
-export function attentionKindLabel(kind: AttentionItem['kind']): string {
-  return notificationCategoryLabel(kind);
+/** The part of an item its label and mark read. */
+export type AttentionKindFacts = Pick<AttentionItem, 'kind'> & {
+  interrupted?: unknown;
+  asksQuestion?: boolean;
+};
+
+export function attentionKindLabel(item: AttentionKindFacts): string {
+  if (item.interrupted) return SESSION_STATUS_WORDS.interrupted;
+  // However it arrived: a question isn't something to approve.
+  return notificationCategoryLabel(
+    item.asksQuestion ? 'needs_input' : item.kind,
+  );
 }

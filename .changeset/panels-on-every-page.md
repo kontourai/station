@@ -8,7 +8,7 @@ A closed bottom panel keeps a bar with its tabs, so you can open it again there.
 
 **⌘D** (Ctrl+D on Windows and Linux) puts the cursor in the chat's message box. Pressed there, it hides the chat again. A chat list you hide in Chats stays hidden the next time you open Station. The open chat stays in sight in that list, also when a panel takes its height.
 
-On a phone, the folded chat bar shows a small turning mark while chats work, also after a reload. Inside a chat, the number of unread chats beside the way back is grey, and the mark turns around it.
+With the bar off, a button in the corner opens the panel. Chat buttons show one mark for attention, work in progress or unread replies. Hover for the counts.
 
 An address you typed in the Browser and haven't opened yet is still there after you move its panel or look at another tab.
 

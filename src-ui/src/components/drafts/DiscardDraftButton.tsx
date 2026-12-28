@@ -232,6 +232,9 @@ export function DiscardDraftButton({
   onDiscarded?: (action: HTMLButtonElement) => void;
 }) {
   const discard = useDiscardDraft(threadId, onDiscarded, closeSessionIds);
+  const disabledReason = discard.available
+    ? undefined
+    : 'Connect to this Station to discard the draft';
   return (
     <>
       <Button
@@ -245,10 +248,10 @@ export function DiscardDraftButton({
         title={
           discard.waiting
             ? 'Undo draft discard'
-            : discard.available
-              ? 'Discard draft'
-              : 'Connect to this Station to discard the draft'
+            : (disabledReason ?? 'Discard draft')
         }
+        data-disabled-reason={disabledReason}
+        data-draft-action={discard.waiting ? 'undo' : 'discard'}
         // aria-disabled, not disabled: a disabled button drops focus, and the
         // inbox shows its row actions only while the row holds focus or hover
         // — the pending state and a failure would vanish with it.

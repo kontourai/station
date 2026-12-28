@@ -44,6 +44,65 @@ export interface RepositoryProviderPage {
   observedAt: string;
 }
 
+/**
+ * What Station runs to sign in to GitHub: GitHub's own tool, without a
+ * terminal. `workflow` is what the tool adds by itself in a terminal when Git
+ * may use the sign-in, so that pushing a workflow file works.
+ */
+export const GITHUB_SIGN_IN_COMMAND = [
+  'gh',
+  'auth',
+  'login',
+  '--hostname',
+  'github.com',
+  '--web',
+  '--scopes',
+  'workflow',
+] as const;
+/** Where GitHub asks for the code. Never read from the tool's output. */
+export const GITHUB_SIGN_IN_URL = 'https://github.com/login/device';
+export type GitHubSignInFailure =
+  /** GitHub's tool isn't on this computer. */
+  | 'tool-missing'
+  /** Git isn't, and the tool needs it. */
+  | 'git-missing'
+  | 'not-started'
+  /** The tool ended, or a minute passed, without a code. */
+  | 'no-code'
+  | 'expired'
+  /** The tool ended, and GitHub doesn't confirm a sign-in. */
+  | 'not-confirmed';
+/** A sign-in to GitHub on the Station's computer, for its operator only. */
+export interface GitHubSignIn {
+  phase:
+    | 'starting'
+    | 'awaiting-approval'
+    | 'checking'
+    | 'completed'
+    | 'failed'
+    | 'cancelled';
+  expiresAt: string;
+  /** Only while it is to be entered at GitHub. */
+  userCode?: string;
+  /** Only with `failed`. */
+  reason?: GitHubSignInFailure;
+}
+export interface GitHubSignInView {
+  /** The running or the last one; `null` before the first. */
+  signIn: GitHubSignIn | null;
+  /**
+   * Git's settings on the Station's computer name another sign-in for exactly
+   * GitHub's address (a company's helper, say). Station leaves it alone, so
+   * Git won't use this one. Absent when the settings can't be read.
+   */
+  gitKeepsOwnSignIn?: boolean;
+  /**
+   * The tool is Station's own copy: only Station uses the sign-in, and the
+   * person's Git settings aren't touched.
+   */
+  onlyForStation?: true;
+}
+
 /** An immutable, explicitly shared read-only source registration. AWS credentials stay on the host. */
 export interface ProjectS3Source {
   id: string;
@@ -184,6 +243,12 @@ export interface ProjectConfig {
   /** Reasoning effort for a Task this Project dispatches. */
   taskEffort?: ProjectEffort;
   workingDirectory?: string;
+  /**
+   * Whether Station copies the chats you have in this Project's folder with
+   * Claude Code, Codex and other tools into its own history. Only `false`
+   * keeps them out; absent copies them. Chats already copied stay.
+   */
+  copyEngineChats?: boolean;
   repositorySource?: ProjectRepositorySource;
   /** Default workspace mode for newly started project threads. */
   defaultWorkspaceIsolation?: WorkspaceIsolationMode;
@@ -282,6 +347,8 @@ export interface ProjectMetadata {
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
+  /** See {@link ProjectConfig.copyEngineChats}. */
+  copyEngineChats?: boolean;
   layoutCount: number;
   /** A local document metadata file exists in the current or legacy layout. */
   hasKnowledge: boolean;
@@ -289,6 +356,12 @@ export interface ProjectMetadata {
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  /**
+   * The saved Agent new chats here start on ({@link ProjectConfig.defaultAgent}),
+   * with the other new-chat defaults, so a list (an engine's **Default for**)
+   * can name the Projects that start on an engine without reading each one.
+   */
+  defaultAgent?: AgentId;
   /** See {@link ProjectConfig.position}; the list route returns projects sorted by it. */
   position?: number;
   /** See {@link ProjectConfig.lifecycle}. */
@@ -650,6 +723,11 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  /**
+   * Set when the address is not at fault: the Station computer has no git, or
+   * its git has no sign-in at all for GitHub, which this repository needs.
+   */
+  cause?: 'git-missing' | 'github-sign-in';
   interrupted?: true;
   cleanup?: 'pending';
   updatedAt: string;

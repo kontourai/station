@@ -8,7 +8,7 @@ function routeAttention(
   page: import('@playwright/test').Page,
   items: unknown[],
 ) {
-  return page.route('**/api/attention', (route) =>
+  return page.route('**/api/attention*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -436,8 +436,7 @@ test.describe('Attention inbox — gate items (station#612)', () => {
     const row = page
       .locator('.notification-history__row')
       .filter({ hasText: 'Blocked: test' });
-    await row.getByRole('button', { name: 'More actions' }).click();
-    await page.getByRole('menuitem', { name: 'Open flow console' }).click();
+    await row.getByRole('link', { name: 'Open the run' }).click();
     expect((await exactConsole).ok()).toBe(true);
 
     await page.waitForURL(

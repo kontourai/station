@@ -38,6 +38,10 @@ import type {
   EngineAccountEngine,
 } from '@kontourai/station-contracts/engine-accounts';
 import { PROVIDER_ALLOWANCE_NOTICE_REVISION } from '@kontourai/station-contracts/engine-accounts';
+import {
+  keychainRefused,
+  noteKeychainRefusal,
+} from '../../providers/auth/shared-cli-probe.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import { projectUsageMetadata } from './credential-usage-metadata.js';
 
@@ -68,6 +72,8 @@ async function readClaudeSecureCredentials(
     ? ['Claude Code-credentials']
     : [`Claude Code-credentials-${suffix}`];
   for (const service of services) {
+    const login = JSON.stringify([service, account]);
+    if (keychainRefused(login)) continue;
     try {
       const { stdout } = await execFileAsync(
         '/usr/bin/security',
@@ -75,8 +81,10 @@ async function readClaudeSecureCredentials(
         { timeout: 5000, maxBuffer: 65536, windowsHide: true },
       );
       return stdout;
-    } catch {
-      /* This namespace has no readable Keychain entry. */
+    } catch (error) {
+      // 44: this namespace has no Keychain entry. Anything else is a refusal
+      // or an unanswered dialog, which must not come back every minute.
+      if ((error as { code?: unknown }).code !== 44) noteKeychainRefusal(login);
     }
   }
   return undefined;

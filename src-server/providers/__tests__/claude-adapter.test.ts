@@ -1425,7 +1425,10 @@ describe('ClaudeAdapter', () => {
     });
     const promptQueue = mockQuery.mock.calls[0][0].prompt;
     const iterator = promptQueue[Symbol.asyncIterator]();
-    await iterator.next();
+    // A turn's text reaches Claude unchanged (a filled-in command, too).
+    expect((await iterator.next()).value).toMatchObject({
+      message: { role: 'user', content: 'initial' },
+    });
     await events.next();
     await events.next();
     await events.next();
@@ -1441,6 +1444,9 @@ describe('ClaudeAdapter', () => {
     await expect(events.next()).resolves.toMatchObject({
       value: {
         method: 'turn.started',
+        // The id Claude Code writes the message down under, so that deleting
+        // the chat can tell it from one a person typed there.
+        eventId: steered.value!.uuid,
         turnId: turn.turnId,
         prompt: 'course correct',
         inputKind: 'steer',

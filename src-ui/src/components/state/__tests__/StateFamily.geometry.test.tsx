@@ -8,7 +8,9 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { Button } from '../../Button';
 import { HeldReadNote } from '../AttachedNotice';
+import { Empty } from '../Empty';
 import { ErrorState } from '../ErrorState';
 import { ReadFailure } from '../ReadFailure';
 
@@ -62,6 +64,27 @@ function markup() {
           variant="compact"
           title="Couldn't refresh the chats."
           onRetry={() => {}}
+        />
+      </div>
+      <div data-case="plain">
+        <ErrorState
+          variant="compact"
+          title="Couldn't load rules"
+          action={<button type="button">Retry</button>}
+        />
+      </div>
+      <div data-case="tap-target">
+        <Empty
+          variant="compact"
+          label="No chats yet"
+          action={<Button className="tap-target">Start a chat</Button>}
+        />
+      </div>
+      <div data-case="surface">
+        <Empty
+          variant="compact"
+          label="Nothing here"
+          action={<button type="button">Its own height</button>}
         />
       </div>
       <div data-case="held">
@@ -131,6 +154,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       for (const [name, scope, label] of [
         ['sidebar Retry', 'sidebar', 'Retry'],
         ['dock Retry', 'dock', 'Retry'],
+        ['a plain Retry', 'plain', 'Retry'],
         ['held Refresh', 'held', 'Refresh'],
       ] as const) {
         const box = await page
@@ -171,6 +195,27 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         heights[scope] = Math.round(box?.height ?? 0);
       }
       expect(heights).toEqual({ sidebar: small, dock: small, held: small });
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('the slot never makes a button smaller than it asks, or its surface asks, to be', async () => {
+    const page = await open(1440);
+    try {
+      await page.addStyleTag({
+        content: '[data-case="surface"] button { min-height: 44px }',
+      });
+      for (const [scope, label] of [
+        ['tap-target', 'Start a chat'],
+        ['surface', 'Its own height'],
+      ] as const) {
+        const box = await page
+          .locator(`[data-case="${scope}"]`)
+          .getByRole('button', { name: label, exact: true })
+          .boundingBox();
+        expect.soft(box?.height, scope).toBeGreaterThanOrEqual(44);
+      }
     } finally {
       await page.close();
     }
@@ -362,7 +407,7 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
       // The widest status the list shows, in the real markup, beside the 44px
       // actions box, in the 288px a 320px phone leaves a section.
       await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:288px"><div class="home-view__section-heading"><h2 id="t">Recent work</h2><div class="list-refresh__status"><div class="list-refresh__pill"><svg width="14" height="14"></svg><span id="s">Waiting for connection</span></div></div><span class="list-refresh__actions"><button type="button">Refresh</button></span></div></div>`,
+        `<!doctype html><style>${css}</style><div style="width:288px"><div class="home-view__section-heading"><h2 id="t">Recent work</h2><div class="list-refresh__status"><div class="list-refresh__pill"><svg width="14" height="14"></svg><span id="s">Waiting for connection</span></div></div><span style="display:inline-flex;inline-size:44px;block-size:44px"><button type="button">Refresh</button></span></div></div>`,
       );
       const lines = await page.evaluate(() => {
         const linesOf = (id: string) => {

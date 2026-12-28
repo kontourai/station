@@ -15,6 +15,17 @@ export function useProjectSearch() {
   return useSyncExternalStore(subscribeSearch, () => window.location.search);
 }
 
+/**
+ * Whether the page is a Project's channels. Each Project's row in the sidebar
+ * asks, so only the answer draws it again, not every change of the address.
+ */
+export function useInProjectRoom() {
+  return useSyncExternalStore(
+    subscribeSearch,
+    () => new URLSearchParams(window.location.search).get('section') === 'room',
+  );
+}
+
 export function projectPath(slug: string) {
   return `/projects/${encodeURIComponent(slug)}`;
 }

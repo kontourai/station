@@ -6,10 +6,10 @@ import {
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { useMemo } from 'react';
-import { subagentSummaryPreview } from '../../components/chat/DelegatedWorkCard';
 import { LinkedPullRequestMark } from '../../components/pull-requests/LinkedPullRequestMark';
 import { PULL_REQUEST_CHECKS_LABEL } from '../../components/pull-requests/pull-request-checks-label';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
+import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { sessionFailureText } from '../../utils/sessionFailure';
 import { latestReplyText } from './chatRollup';
 
@@ -39,7 +39,7 @@ export function DelegateOutcome({
     const reply =
       failure ??
       latestReplyText(events ?? [], entry.delegateThreadId ?? entry.id);
-    return reply ? subagentSummaryPreview(reply) : undefined;
+    return reply ? markdownPreviewLine(reply) : undefined;
   }, [entry, session, events]);
   const primary = pullRequests?.[0];
   const checks = primary && linkedPullRequestChecks(primary);

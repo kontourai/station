@@ -115,11 +115,11 @@ export function ChatStatusPill({
   activeTurnSince,
   stopControl,
   onRevealApproval,
+  onShowWaiting,
   onRepair,
   onResync,
   onRecoveryFocus,
   onOpenAgents,
-  onHost,
 }: {
   status: ChatStatus | undefined;
   checkBack?: ContextType<typeof ScheduledCheckBackContext>;
@@ -127,6 +127,8 @@ export function ChatStatusPill({
   activeTurnSince?: number;
   stopControl?: ReactNode;
   onRevealApproval?: () => void;
+  /** Opens the list of messages that wait or weren't sent. */
+  onShowWaiting?: () => void;
   onRepair?: () => void;
   /** Re-reads this conversation's status and history from the Station. */
   onResync?: () => void;
@@ -138,20 +140,11 @@ export function ChatStatusPill({
    * than its own popover, so there is one list of agent work.
    */
   onOpenAgents?: () => void;
-  /** Receives the pill's host element, so its owner can tell whether it is on screen. */
-  onHost?: (element: HTMLElement | null) => void;
 }) {
   useEffect(trackPageVisibilityForStatusMotion, []);
   const covered = useIsChildChatCovered();
   const detailsId = useId();
   const hostRef = useRef<HTMLElement>(null);
-  const setHost = useCallback(
-    (element: HTMLElement | null) => {
-      hostRef.current = element;
-      onHost?.(element);
-    },
-    [onHost],
-  );
   const resyncControl = useRef<HTMLButtonElement | null>(null);
   const recoveryPending = useRef(false);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
@@ -179,6 +172,7 @@ export function ChatStatusPill({
     const was = previousKind.current;
     previousKind.current = status?.kind;
     if (
+      status?.kind === 'stopping' ||
       status?.kind === 'approval' ||
       status?.kind === 'answer' ||
       status?.kind === 'blocked'
@@ -196,16 +190,17 @@ export function ChatStatusPill({
     );
   }, [status?.kind]);
 
-  const shown: ChatStatus | undefined = celebrating
-    ? {
-        kind: 'resumed',
-        tone: 'active',
-        glyph: 'done',
-        label: 'Resumed',
-        details: [],
-        action: undefined,
-      }
-    : status;
+  const shown: ChatStatus | undefined =
+    celebrating && status?.kind !== 'stopping'
+      ? {
+          kind: 'resumed',
+          tone: 'active',
+          glyph: 'done',
+          label: 'Resumed',
+          details: [],
+          action: undefined,
+        }
+      : status;
 
   // Presence: the last status stays on screen for the float-out, then goes.
   const lastShown = useRef<ChatStatus | undefined>(undefined);
@@ -251,7 +246,9 @@ export function ChatStatusPill({
   const announcement =
     shown?.action === 'reveal-approval' && shown.count !== undefined
       ? `${shown.label} (${shown.count})`
-      : (shown?.label ?? '');
+      : [shown?.announce ?? shown?.label, shown?.reason]
+          .filter(Boolean)
+          .join('. ');
   useEffect(() => {
     if (status?.action === 'resync') recoveryPending.current = true;
     // Blocked repair ends the attempt: a later reconnect is not its completion.
@@ -321,6 +318,7 @@ export function ChatStatusPill({
   const activate = () => {
     if (!current) return;
     if (current.action === 'reveal-approval') onRevealApproval?.();
+    else if (current.action === 'show-waiting') onShowWaiting?.();
     else if (current.action === 'repair') onRepair?.();
     else if (current.action === 'resync') onResync?.();
     else if (opensAgents) onOpenAgents?.();
@@ -330,6 +328,7 @@ export function ChatStatusPill({
     current &&
       !leaving &&
       ((current.action === 'reveal-approval' && onRevealApproval) ||
+        (current.action === 'show-waiting' && onShowWaiting) ||
         (current.action === 'repair' && onRepair) ||
         (current.action === 'resync' && onResync) ||
         (shownAction === 'details' &&
@@ -340,12 +339,15 @@ export function ChatStatusPill({
       className="chat-status-pill__body"
       // Re-keyed per state: the morph animation replays on a change of kind,
       // never on a label or clock update within one.
-      key={current.kind}
+      key={current.kind === 'stopping' ? 'working' : current.kind}
     >
       <LiveStatusGlyph kind={current.glyph} />
       <span className="chat-status-pill__label">
         {current.label}
         {current.tool && ` · ${current.tool}`}
+        {current.reason && (
+          <span className="chat-status-pill__reason">. {current.reason}</span>
+        )}
       </span>
       {/* The button is named by the words it shows, then where it goes
           (Label in Name); an `aria-label` here left the count and the clock out. */}
@@ -392,6 +394,15 @@ export function ChatStatusPill({
             {expanded ? <ArrowDownGlyph /> : <ArrowUpGlyph />}
           </span>
         )}
+      {current.action === 'show-waiting' &&
+        actionable &&
+        (current.verb ? (
+          <span className="chat-status-pill__action">{current.verb}</span>
+        ) : (
+          <span aria-hidden="true" className="chat-activity-caret">
+            <ArrowUpGlyph />
+          </span>
+        ))}
       {current.action === 'resync' && onResync && !current.pending && (
         <>
           {' '}
@@ -425,7 +436,7 @@ export function ChatStatusPill({
       )}
       <section
         className="chat-status-pill-host"
-        ref={setHost}
+        ref={hostRef}
         tabIndex={-1}
         aria-label="Conversation status"
       >
@@ -441,21 +452,29 @@ export function ChatStatusPill({
                 aria-label={
                   current.kind === 'approval'
                     ? `${current.label}${current.count !== undefined ? ` (${current.count})` : ''} · Review`
-                    : current.action === 'reveal-approval'
-                      ? current.count !== undefined
-                        ? `${current.label} (${current.count}) — show the requests`
-                        : `${current.label} — show the request`
-                      : current.action === 'repair'
-                        ? `${current.label} — repair the connection`
-                        : current.action === 'resync'
-                          ? `${current.label} — resync this conversation`
-                          : opensAgents
-                            ? undefined
-                            : hasCheckBack && current.kind === 'waiting'
-                              ? `Waiting · ${checkBack?.nextTime}`
-                              : current.tool
-                                ? `${current.label} · ${current.tool}`
-                                : current.label
+                    : current.action === 'show-waiting'
+                      ? [
+                          `${current.label}.`,
+                          current.reason,
+                          current.verb ?? 'Show the list',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')
+                      : current.action === 'reveal-approval'
+                        ? current.count !== undefined
+                          ? `${current.label} (${current.count}) — show the requests`
+                          : `${current.label} — show the request`
+                        : current.action === 'repair'
+                          ? `${current.label} — repair the connection`
+                          : current.action === 'resync'
+                            ? `${current.label} — resync this conversation`
+                            : opensAgents
+                              ? undefined
+                              : hasCheckBack && current.kind === 'waiting'
+                                ? `Waiting · ${checkBack?.nextTime}`
+                                : current.tool
+                                  ? `${current.label} · ${current.tool}`
+                                  : current.label
                 }
                 aria-expanded={
                   shownAction === 'details' && !opensAgents

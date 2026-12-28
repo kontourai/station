@@ -54,6 +54,10 @@ export interface NotificationDeliveryWiringDeps {
     deviceLocality(deviceId: string): 'home-possession' | undefined;
     /** Owner standing, so an owner device reads as its own requests do. */
     deviceHasOwnerStanding?(deviceId: string): boolean;
+    /** RD-10: its calls named it another Station, so it reads as one. */
+    isNamedAsStation?(deviceId: string): boolean;
+    /** RD-2: a recorded principal that is the operator's. */
+    isOperatorOwnedPrincipalId?(principalId: string): boolean;
     /**
      * This Station's environment id, which every OS alert link carries so a
      * client connected elsewhere opens it here. Read per delivery: an
@@ -65,6 +69,12 @@ export interface NotificationDeliveryWiringDeps {
   canUserReadSession(
     sessionId: string,
     authority: SessionReadAuthority,
+  ): boolean;
+  /** Whether this reader has put off the chat `sessionId` belongs to. */
+  isSnoozed?(
+    authority: SessionReadAuthority,
+    sessionId: string,
+    since: string | undefined,
   ): boolean;
   /** Reads the current record for an escalation re-check. */
   getNotification(id: string): Promise<Notification | undefined>;
@@ -154,8 +164,11 @@ export function wireNotificationDelivery(
           device,
           deps.devicePairing.deviceLocality(device.id),
           deps.devicePairing.deviceHasOwnerStanding?.(device.id) === true,
+          deps.devicePairing.isNamedAsStation?.(device.id) === true,
         ).id,
       operatorPrincipalId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      isOperatorOwnedPrincipal: (principalId) =>
+        deps.devicePairing.isOperatorOwnedPrincipalId?.(principalId) === true,
       // Personal mode only (delivery is off in hosted mode), minted the way
       // the session-list route mints a device's authority.
       canPrincipalReadSession: (sessionId, principalId) =>
@@ -170,6 +183,12 @@ export function wireNotificationDelivery(
     ...(deps.focus ? { focus: deps.focus } : {}),
     ...(deps.inAppLiveness ? { inAppLiveness: deps.inAppLiveness } : {}),
     readNotification: (id) => deps.getNotification(id),
+    isSnoozed: (principalId, sessionId, since) =>
+      deps.isSnoozed?.(
+        sessionReadAuthorityFromRequest(principalId, undefined, undefined),
+        sessionId,
+        since,
+      ) === true,
   });
   return { preferences, router, desktopHostChannel, isFeedDevice };
 }

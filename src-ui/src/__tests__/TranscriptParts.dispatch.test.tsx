@@ -446,9 +446,9 @@ describe('transcript dispatch and child work', () => {
     expect(
       card.getByText('Could not read docs/decisions: permission denied'),
     ).toBeTruthy();
-    expect(card.queryByText('Haiku 5')).toBeNull();
+    expect(card.queryByText('Claude Haiku 5')).toBeNull();
     fireEvent.click(card.getByRole('button', { expanded: false }));
-    expect(card.getByText('Haiku 5')).toBeTruthy();
+    expect(card.getByText('Claude Haiku 5')).toBeTruthy();
 
     const preview = await screen.findByRole('button', {
       name: 'Preview image-1.png',

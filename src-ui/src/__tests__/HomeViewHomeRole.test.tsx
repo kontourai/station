@@ -60,13 +60,14 @@ vi.mock('../views/home/HomeWorkspacePane', () => ({
 }));
 
 vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => null }));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useApiBase: () => ({ apiBase: 'https://station.test' }),
+}));
 
 // Route chrome from archive#3636, not part of the Home role; it unconditionally
 // calls `useConfigActions`, which the minimal ConfigContext mock above
 // deliberately does not provide.
-vi.mock('../components/UsageTelemetryDisclosure', () => ({
-  UsageTelemetryDisclosure: () => null,
-}));
 
 import { HomeView } from '../views/HomeView';
 

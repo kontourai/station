@@ -55,6 +55,7 @@ import {
   type Notification,
   type NotificationEnvelopeV1,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
+  TURN_FILES_CHANGED_METADATA_KEY,
 } from '@kontourai/station-contracts/notification';
 import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import {
@@ -159,6 +160,14 @@ export interface TurnCompletionNotificationOptions {
    */
   resolveProjectId?: (threadId: string) => string | undefined;
   resolveChatTitle?: (threadId: string) => string | undefined;
+  /**
+   * How many files the turn changed, stamped on the record so the Inbox can
+   * say what came of it. `undefined`: the engine did not say.
+   */
+  readTurnFilesChanged?: (
+    threadId: string,
+    turnId: string,
+  ) => number | undefined;
   /** See {@link TurnCompletionOrchestrationService.readFinishedAlertHold}. */
   readFinishedAlertHold?: (threadId: string) => readonly string[];
   /** Defaults to {@link FINISHED_ALERT_CONFIRM_MS}. */
@@ -326,6 +335,7 @@ async function deliverTurnCompletionPush(input: {
   cutOff?: boolean;
   resolveProjectId?: (threadId: string) => string | undefined;
   resolveChatTitle?: (threadId: string) => string | undefined;
+  readTurnFilesChanged?: TurnCompletionNotificationOptions['readTurnFilesChanged'];
 }): Promise<'scheduled' | 'skipped_no_recipient' | 'skipped_external'> {
   const {
     orchestrationService,
@@ -352,6 +362,13 @@ async function deliverTurnCompletionPush(input: {
   // turn to devices whose owner cannot open it.
   if (presenceSubject === undefined) return 'skipped_no_recipient';
   const chatTitle = input.resolveChatTitle?.(threadId);
+  // Decoration only, like the Project above.
+  let filesChanged: number | undefined;
+  try {
+    filesChanged = input.readTurnFilesChanged?.(threadId, turnId);
+  } catch {
+    filesChanged = undefined;
+  }
   const chat = chatTitle ? `“${chatTitle}”` : 'the chat';
   const next = {
     done: 'see the result',
@@ -425,6 +442,9 @@ async function deliverTurnCompletionPush(input: {
         turnId,
         ...(ambiguous || signIn ? { failureCode: input.failureCode } : {}),
         ...(chatTitle ? { chatTitle } : {}),
+        ...(filesChanged !== undefined
+          ? { [TURN_FILES_CHANGED_METADATA_KEY]: filesChanged }
+          : {}),
         ...(onActivityCard ? { [ON_ACTIVITY_CARD_METADATA_KEY]: true } : {}),
       },
     },
@@ -946,6 +966,7 @@ export function wireTurnCompletionNotifications(
         cutOff: writing.cutOff === true,
         resolveProjectId: options.resolveProjectId,
         resolveChatTitle: options.resolveChatTitle,
+        readTurnFilesChanged: options.readTurnFilesChanged,
       });
     } catch (error) {
       if (writingFinishes.get(threadId) !== writing) return;
@@ -1530,6 +1551,7 @@ export function wireTurnCompletionNotifications(
             ),
             resolveProjectId: options.resolveProjectId,
             resolveChatTitle: options.resolveChatTitle,
+            readTurnFilesChanged: options.readTurnFilesChanged,
           });
           turnCompletionNotificationOps.add(1, { outcome, result });
         } catch (error) {

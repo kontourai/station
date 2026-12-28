@@ -397,7 +397,37 @@ export abstract class SessionListingReader extends ConversationHistoryQuery {
         });
       }
     }
+    // Only a conversation without a turn needs its words from the prepared
+    // send, so this reads for those few and not for the whole list.
+    for (const [threadId, facts] of result) {
+      if (facts.activityObserved) continue;
+      const firstWords = this.firstPreparedWords(threadId);
+      if (firstWords) facts.firstWords = firstWords;
+    }
     return result;
+  }
+
+  /** The person's own text of the conversation's first send, without what Station adds to it. */
+  private firstPreparedWords(threadId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT substr(COALESCE(
+             json_extract(envelope_json, '$.input.personText'),
+             json_extract(envelope_json, '$.input.displayInput'),
+             json_extract(envelope_json, '$.input.text')
+           ), 1, 2000) AS words
+         FROM orchestration_prepared_turns
+         WHERE thread_id = ?1 OR thread_id IN (
+           SELECT sibling.session_id
+           FROM orchestration_conversation_sessions lineage
+           INNER JOIN orchestration_conversation_sessions sibling
+             ON sibling.conversation_id = lineage.conversation_id
+           WHERE lineage.session_id = ?1
+         )
+         ORDER BY prepared_at LIMIT 1`,
+      )
+      .get(threadId) as { words: string | null } | undefined;
+    return row?.words ?? undefined;
   }
 
   pendingCascadeStops(

@@ -15,20 +15,26 @@ export function useTaskStartedNotice(beforeNavigate: () => void) {
       const session = task.activityThreadId;
       const message = `Task started on ${stationName}.`;
       if (!session) {
-        showToast(message);
+        showToast(message, { tone: 'success' });
         return;
       }
-      showToast(message, session, 10_000, [
-        {
-          label: 'Open task',
-          opensDestination: true,
-          variant: 'primary',
-          onClick: () => {
-            beforeNavigate();
-            showSurface('chat', { session });
+      showToast(
+        message,
+        session,
+        10_000,
+        [
+          {
+            label: 'Open task',
+            opensDestination: true,
+            variant: 'primary',
+            onClick: () => {
+              beforeNavigate();
+              showSurface('chat', { session });
+            },
           },
-        },
-      ]);
+        ],
+        'success',
+      );
     },
     [beforeNavigate, showSurface, showToast],
   );

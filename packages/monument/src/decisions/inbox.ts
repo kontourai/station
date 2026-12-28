@@ -266,8 +266,10 @@ export function decideInboxCancel(
         state: 'cancelled',
         outcome:
           command.retireKey &&
-          existing.state === 'queued' &&
-          existing.placement === null
+          // A refusal proves nothing was sent even with an attempt's
+          // placement. A waiting input must still be unclaimed.
+          (existing.state === 'refused' ||
+            (existing.state === 'queued' && existing.placement === null))
             ? RETIRED_INBOX_INPUT_OUTCOME
             : existing.outcome,
         updatedAt: command.now,

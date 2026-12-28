@@ -20,9 +20,37 @@ export const CLIENT_ORIGIN_SURFACES = [
 export type ClientOriginSurface = (typeof CLIENT_ORIGIN_SURFACES)[number];
 
 export type ClientOriginActor =
-  | { kind: 'operator' }
-  | { kind: 'device'; deviceId: string }
-  | { kind: 'internal' }
+  | {
+      kind: 'operator';
+      /**
+       * The operator in person through a passkey session in a browser,
+       * recorded with the device that browser signed in on. Absent for the
+       * operator credential.
+       */
+      via?: 'passkey';
+      deviceId?: string;
+    }
+  | {
+      kind: 'device';
+      deviceId: string;
+      /**
+       * Owner decision RD-1: present when the device has no owner standing
+       * (orchestration plus the host shell). Its principal is narrowed by
+       * its scope, so the turn it sends never runs with the operator's
+       * elevated agent powers. Server-stamped from the authenticated
+       * credential; absent on records written before it existed.
+       */
+      standing?: 'narrowed';
+    }
+  | {
+      kind: 'internal';
+      /**
+       * RD-1: Station's own send of work a paired device without owner
+       * standing queued or scheduled. Server-stamped from that work's
+       * persisted record.
+       */
+      standing?: 'narrowed';
+    }
   | { kind: 'unknown' };
 
 export interface ClientReportedOrigin {
@@ -202,6 +230,80 @@ export function parseClientReportedOrigin(
   };
 }
 
+/**
+ * What an origin's actor carries beyond the shape every Station version
+ * reads: the narrowed standing of a device without owner standing (RD-1),
+ * and the passkey session and device of the operator in person.
+ */
+export interface ClientOriginStanding {
+  standing?: 'narrowed';
+  via?: 'passkey';
+  deviceId?: string;
+}
+
+/**
+ * An origin in the shape every Station version reads, with what was taken
+ * off it. A stored record must never carry an actor field an older Station
+ * refuses: going back a version would then refuse the whole record. The
+ * taken-off part is stored beside it (for an event, in its metadata under
+ * `CLIENT_ORIGIN_STANDING_METADATA_KEY`), where an older Station ignores it.
+ */
+export function storableClientOrigin(origin: ClientOrigin): {
+  origin: ClientOrigin;
+  standing?: ClientOriginStanding;
+} {
+  const actor = origin.actor as ClientOriginActor & ClientOriginStanding;
+  const standing: ClientOriginStanding = {
+    ...(actor.standing === 'narrowed' ? { standing: 'narrowed' } : {}),
+    ...(actor.kind === 'operator' && actor.via === 'passkey'
+      ? {
+          via: 'passkey' as const,
+          ...(actor.deviceId ? { deviceId: actor.deviceId } : {}),
+        }
+      : {}),
+  };
+  if (Object.keys(standing).length === 0) return { origin };
+  const plain: ClientOriginActor =
+    actor.kind === 'device'
+      ? { kind: 'device', deviceId: actor.deviceId }
+      : actor.kind === 'operator'
+        ? { kind: 'operator' }
+        : actor.kind === 'internal'
+          ? { kind: 'internal' }
+          : { kind: 'unknown' };
+  return { origin: { ...origin, actor: plain }, standing };
+}
+
+/**
+ * A copy of `value` with every client origin in it in the shape every Station
+ * version reads ({@link storableClientOrigin}). For a store that keeps origins
+ * in several fields and is written whole; a value with none is returned as is.
+ */
+export function withStorableClientOrigins<T>(value: T): T {
+  const visit = (item: unknown): unknown => {
+    if (Array.isArray(item)) {
+      let changed = false;
+      const next = item.map((entry) => {
+        const mapped = visit(entry);
+        if (mapped !== entry) changed = true;
+        return mapped;
+      });
+      return changed ? next : item;
+    }
+    if (!item || typeof item !== 'object') return item;
+    if (isClientOrigin(item)) return storableClientOrigin(item).origin;
+    let changed = false;
+    const next: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(item)) {
+      const mapped = visit(entry);
+      if (mapped !== entry) changed = true;
+      next[key] = mapped;
+    }
+    return changed ? next : item;
+  };
+  return visit(value) as T;
+}
+
 /** Validate persisted server-composed provenance without normalizing it. */
 export function isClientOrigin(value: unknown): value is ClientOrigin {
   if (!isObjectRecord(value) || value.version !== CLIENT_ORIGIN_VERSION)
@@ -213,14 +315,23 @@ export function isClientOrigin(value: unknown): value is ClientOrigin {
   const actorKeys = Object.keys(actor);
   if (
     (actor.kind === 'device' &&
-      actorKeys.length === 2 &&
+      (actorKeys.length === 2 ||
+        (actorKeys.length === 3 && actor.standing === 'narrowed')) &&
       typeof actor.deviceId === 'string' &&
       actor.deviceId.trim() === actor.deviceId &&
       actor.deviceId.length > 0) ||
     ((actor.kind === 'operator' ||
       actor.kind === 'internal' ||
       actor.kind === 'unknown') &&
-      actorKeys.length === 1)
+      actorKeys.length === 1) ||
+    (actor.kind === 'internal' &&
+      actorKeys.length === 2 &&
+      actor.standing === 'narrowed') ||
+    (actor.kind === 'operator' &&
+      actor.via === 'passkey' &&
+      actorKeys.every((key) => ['kind', 'via', 'deviceId'].includes(key)) &&
+      (actor.deviceId === undefined ||
+        (typeof actor.deviceId === 'string' && actor.deviceId.length > 0)))
   ) {
     return (
       reported.version === CLIENT_ORIGIN_VERSION &&

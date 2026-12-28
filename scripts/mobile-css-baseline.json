@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 93,
+  "pageLocalMediaQueryCeiling": 112,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -115,7 +115,7 @@
     },
     "src-ui/src/components/status/live-status.css": {
       "count": 1,
-      "reason": "The shared chat status pill owns its actionable 44px touch floor at phone width or on a coarse pointer. The host-qualified selector preserves that floor against the composer button reset. Stacked popup positioning is owned by the composer container rule in chat.css."
+      "reason": "The shared chat status pill writes its reason beside its label only where its own row has the room, which no page primitive knows. The pill's accessible name says it at every width. Its 44px touch floor is the shared --touch-target-min."
     },
     "src-ui/src/components/usage-stats/UsageRollupPanel.css": {
       "count": 1,
@@ -146,8 +146,28 @@
       "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
     },
     "src-ui/src/views/HomeView.css": {
+      "count": 4,
+      "reason": "The phone's page gutters and welcome, and the board's two steps by its own width: lists beside each other from 46rem, figures beside the Projects from 98rem. The board is narrowed by an open chat, so the window's width does not say which it needs. Under 46rem a list in the place of one line takes lower rows. The steps are in the first stylesheet because the frame drawn before the board's code has the same geometry."
+    },
+    "src-ui/src/components/chat-start/StartComposer.css": {
       "count": 1,
-      "reason": "Single-column action cards, a taller card floor and stacked task rows on the page's own bottom gutter. The second block this entry recorded \u2014 the 1024px hide of the desktop-only top-actions row \u2014 went away with #992's shell-chrome move; corrected here because the ratchet never reports an over-recorded file (#1160)."
+      "reason": "Home's message box rests as one line and becomes two rows under 44rem of its own width. It answers to its wrapper, not the window: beside an open chat it is as narrow as on a phone, which no window-width primitive can tell."
+    },
+    "src-ui/src/components/needs/needs.css": {
+      "count": 1,
+      "reason": "A list under 30rem of its own width gives its rows two lines of title and drops what does not fit after the place; Home and the Inbox give the list different widths in the same window."
+    },
+    "src-ui/src/views/home/dashboard/HomeBoard.css": {
+      "count": 3,
+      "reason": "From 46rem of the board's width a Project's facts are columns under names; below it each half of its row is a finger's target; under 30rem a heading keeps its name and drops the words beside it. Apart from HomeView.css's step at the same width because these rules load with the board and would cost the first paint there."
+    },
+    "src-ui/src/views/home/dashboard/HomeStats.css": {
+      "count": 1,
+      "reason": "In a chart narrower than 22rem an automation's runs stand under its name. It answers to the chart's own width: side by side on a wide page the charts are as narrow as on a phone."
+    },
+    "src-ui/src/views/home/invited/InvitedHome.css": {
+      "count": 1,
+      "reason": "In a list under 30rem of its own width a mention's words take two lines each and its time goes, so the message can be read. It answers to the list, which an open chat narrows as much as a phone does."
     },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,
@@ -260,6 +280,30 @@
     "src-ui/src/components/chat/ComposerAttachmentStrip.css": {
       "count": 1,
       "reason": "Chips stand two to a row on a phone, with touch-sized buttons. Moved unchanged from a shared startup stylesheet, where it stood in one block with other parts; it has to stay after its base rules, which load with this part."
+    },
+    "src-ui/src/components/needs/ListRow.css": {
+      "count": 1,
+      "reason": "Without hover the menu button of a waiting or finished row gives its room to the words, on Home and in the Inbox. A pointer capability: a finger opens the same menu by holding the row."
+    },
+    "src-ui/src/components/needs/FinishedLine.css": {
+      "count": 1,
+      "reason": "A finished row's menu button takes the place of its time while a mouse is over the row. A pointer capability: a finger has no hover and opens the same menu by holding."
+    },
+    "src-ui/src/components/attention/AttentionCard.css": {
+      "count": 2,
+      "reason": "A request card answers to its own width, which the bell's panel, a column of the Inbox and a phone all give it differently: from 40rem its one step stands beside the text and its sentence needs one line; under 20rem the buttons take two rows, and the room kept for them before they load follows."
+    },
+    "src-ui/src/components/attention/ExactRequestInline.css": {
+      "count": 1,
+      "reason": "Under 34rem of the card's own width the ways to look at a request stand above the ways to answer it, with the reason a button is locked between them. It answers to the card, as AttentionCard.css does."
+    },
+    "src-ui/src/components/chat-dock/ChatListBar.css": {
+      "count": 3,
+      "reason": "Three container queries on the chat list's own width, which the person sets by dragging (240px to half the window), so no screen breakpoint or layout primitive knows it. Two decide how much of New chat, the filter's name and the shortcut fits beside the search field; one shortens the note on what a filter hides."
+    },
+    "src-ui/src/components/inbox-row/InboxRow.css": {
+      "count": 1,
+      "reason": "`(hover: hover)`, a capability query, not responsive layout (as recorded for ChatInputArea). The finger's row also shows in a narrow window with a mouse, which needs its hover; without the query a finger leaves the hover on the row it touched last."
     }
   }
 }

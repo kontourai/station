@@ -1,4 +1,5 @@
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
+import { RESTART_INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 /**
  * @vitest-environment jsdom
  *
@@ -9,6 +10,7 @@ import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contrac
  */
 
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -19,13 +21,14 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-
+import refusals from '../../../packages/shared/src/__tests__/fixtures/automation-take-over.json';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 
 const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
   runs: [] as Array<Record<string, unknown>>,
   jobsError: false,
+  loginAnswers: undefined as { login: string; decision: string }[] | undefined,
   running: false,
   preview: undefined as string[] | undefined,
   agents: [] as Array<Record<string, unknown>>,
@@ -34,6 +37,8 @@ const state = vi.hoisted(() => ({
   accounts: undefined as unknown,
   signIn: undefined as unknown,
   readFailed: false,
+  maySetUp: undefined as boolean | undefined,
+  mayTakeOver: undefined as boolean | undefined,
   /** Whether this Station runs automations in chats. */
   chats: true as boolean | null | undefined,
   chatsLoading: false,
@@ -85,6 +90,12 @@ vi.mock('../lib/startup-presentation', async (importOriginal) => ({
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
 }));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  usePairedDeviceInventoryQuery: () => ({
+    data: { devices: [], loginAnswers: state.loginAnswers },
+  }),
+}));
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: state.accounts,
@@ -105,6 +116,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
+  useNavigationActions: () => ({ navigate }),
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
   useNavigationOptional: () => ({ navigate }),
 }));
@@ -124,7 +136,7 @@ vi.mock('../hooks/useWaitingChats', () => ({
   useWaitingChats: (_scope: unknown, enabled: boolean) =>
     enabled ? state.waiting : new Set(),
 }));
-vi.mock('../hooks/useScheduler', () => ({
+vi.mock('../hooks/useScheduler', async () => ({
   useSchedulerJobs: () => ({
     data: state.jobs,
     isLoading: false,
@@ -160,6 +172,13 @@ vi.mock('../hooks/useScheduler', () => ({
       },
     ],
   }),
+  useSchedulerStatus: () => ({
+    data:
+      state.maySetUp === undefined
+        ? undefined
+        : { maySetUp: state.maySetUp, mayTakeOver: state.mayTakeOver },
+  }),
+  useTakeOverJob: (await import('@kontourai/station-sdk')).useTakeOverJob,
   useRunJob: () => run,
   useToggleJob: () => toggle,
   useDeleteJob: () => remove,
@@ -178,6 +197,7 @@ vi.mock('../hooks/useScheduler', () => ({
 }));
 
 import {
+  _setApiBase,
   SchedulerRunFailedError,
   StationHttpError,
 } from '@kontourai/station-sdk';
@@ -242,6 +262,7 @@ beforeEach(() => {
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
+  state.loginAnswers = undefined;
   state.running = false;
   state.scope = null;
   state.fetched = true;
@@ -348,7 +369,7 @@ describe('what the page says about the automation', () => {
       screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
     );
     expect(who.getByText('Release helper')).toBeTruthy();
-    expect(who.getByText('Example Engine · large')).toBeTruthy();
+    expect(who.getByText('Example Engine · Large')).toBeTruthy();
     expect(who.getByText('Its own chat')).toBeTruthy();
     expect(who.getByText('Asks first, like any chat')).toBeTruthy();
   });
@@ -379,6 +400,196 @@ describe('what the page says about the automation', () => {
       screen.getByRole('button', { name: 'Back to Automations' }),
     );
     expect(navigate).toHaveBeenCalledWith('/automations');
+  });
+});
+
+describe('one that won’t run', () => {
+  const held = (overrides: Record<string, unknown> = {}) =>
+    job({
+      wontRun: 'another-person',
+      nextRun: undefined,
+      unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+      ...overrides,
+    });
+  beforeEach(() => {
+    Object.assign(state, refusals.ownerPermissions);
+    _setApiBase('https://station.example.test');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    _setApiBase('');
+  });
+  function showHeld(overrides: Record<string, unknown> = {}) {
+    state.jobs = [held(overrides)];
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AutomationPage name="digest" />
+      </QueryClientProvider>,
+    );
+  }
+  const off = (name: string) =>
+    (screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
+
+  const login = 'bob@example.test';
+  const createdBy = { userId: `human:tailscale-serve:${login}` };
+
+  test.each([true, false])(
+    'an unanswered sign-in replaces take-over with the question only where it can be answered (%s)',
+    (canAnswer) => {
+      state.scope = { apiBase: '', authorityKey: 'owner' };
+      if (canAnswer) state.loginAnswers = [{ login, decision: 'open' }];
+      showHeld({ wontRun: 'no-creator', createdBy });
+      const why = within(
+        screen.getByLabelText("Why this automation won't run"),
+      );
+      expect(
+        why.getByText(
+          canAnswer
+            ? 'It was made under bob@example.test. Answer whose sign-in that is first.'
+            : 'It was made under bob@example.test. Answer whose sign-in that is on Station’s computer first.',
+        ),
+      ).toBeTruthy();
+      expect(why.queryByRole('button', { name: 'Take over' })).toBeNull();
+      if (canAnswer) {
+        fireEvent.click(
+          why.getByRole('button', {
+            name: 'Manage Station › Devices with access',
+          }),
+        );
+        expect(navigate).toHaveBeenCalledWith('/station/devices', {
+          section: 'tailscale-sign-ins',
+        });
+      } else expect(why.queryByRole('button')).toBeNull();
+    },
+  );
+
+  test.each([
+    { wontRun: 'no-creator', createdBy: undefined },
+    { wontRun: 'another-person', createdBy },
+  ])('take-over stays available for $wontRun without an open login', (job) => {
+    showHeld(job);
+    expect(screen.getByRole('button', { name: 'Take over' })).toBeTruthy();
+  });
+
+  test('the owner reads why, and takes it over there', async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ success: true }));
+    vi.stubGlobal('fetch', request);
+    showHeld();
+    const why = screen.getByLabelText("Why this automation won't run");
+    expect(why.textContent).toContain(
+      'Somebody else set this up, and an agent answers only you.',
+    );
+    // What it does stands on the same page.
+    expect(
+      screen.getByText('Summarize what changed since the last run.'),
+    ).toBeTruthy();
+    expect(off('Run now')).toBe(true);
+    expect(off('Pause')).toBe(false);
+    fireEvent.click(within(why).getByRole('button', { name: 'Take over' }));
+    const ask = within(screen.getByRole('dialog'));
+    expect(
+      ask.getByText(/It runs at its next time\. It doesn't write in somebody/),
+    ).toBeTruthy();
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(ask.getByRole('button', { name: 'Take over' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(request).toHaveBeenCalledWith(
+      'https://station.example.test/scheduler/jobs/digest/take-over',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ jobId: 'job-1' }),
+      }),
+    );
+  });
+
+  const denied =
+    'Take it over on the computer Station runs on, or on a phone of yours with full access.';
+  test.each([
+    ['automation_running', 'It’s running. Take it over when it’s done.'],
+    [
+      'automation_agent_unknown',
+      'Station can’t tell which agent answers in its chat. Create it again as your own.',
+    ],
+    ['automation_owner_only', denied],
+    ['insufficient_scope', denied],
+    ['station_owner_only', denied],
+  ] as const)(
+    'a take-over refused with %s stays open and says why at the control',
+    async (code, says) => {
+      const { body, status } = refusals[code];
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(Response.json(body, { status })),
+      );
+      showHeld();
+      fireEvent.click(screen.getByRole('button', { name: 'Take over' }));
+      const dialog = screen.getByRole('dialog');
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Take over' }),
+      );
+      await waitFor(() =>
+        expect(
+          !dialog.isConnected ||
+            within(dialog).queryByRole('status')?.textContent,
+        ).toBeTruthy(),
+      );
+      expect(screen.queryByRole('dialog')).toBe(dialog);
+      expect(within(dialog).getByRole('status').textContent).toBe(says);
+    },
+  );
+
+  test.each([
+    refusals.limitedPermissions,
+    { ...refusals.limitedPermissions, mayTakeOver: undefined },
+  ])(
+    'an owner can set up jobs but sees where to take over when permission is $mayTakeOver',
+    (permissions) => {
+      Object.assign(state, permissions);
+      showHeld();
+      expect(screen.queryByRole('button', { name: 'Take over' })).toBeNull();
+      expect(
+        screen.getByLabelText("Why this automation won't run").textContent,
+      ).toContain(denied);
+    },
+  );
+
+  test('take-over directions wait for scheduler status', () => {
+    state.maySetUp = undefined;
+    state.mayTakeOver = undefined;
+    showHeld();
+    expect(
+      screen.getByLabelText("Why this automation won't run").textContent,
+    ).not.toContain(denied);
+    expect(screen.queryByRole('button', { name: 'Take over' })).toBeNull();
+  });
+
+  test('somebody else reads why, without a button that would be refused', () => {
+    state.maySetUp = false;
+    state.mayTakeOver = false;
+    showHeld();
+    expect(
+      screen.getByLabelText("Why this automation won't run").textContent,
+    ).toContain("An agent answers only this Station's owner");
+    expect(
+      screen.getByLabelText("Why this automation won't run").textContent,
+    ).not.toContain(denied);
+    expect(screen.queryByRole('button', { name: 'Take over' })).toBeNull();
+  });
+
+  test.each([
+    ['alone', 'Recorded as yours, because you were alone on this Station.'],
+    ['taken-over', 'You took this over.'],
+  ])('its history says how it became the owner’s: %s', (how, says) => {
+    state.jobs = [job({ ownerSince: { at: '2026-11-20T12:00:00.000Z', how } })];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(new RegExp(`Nov 20.* · ${says}`))).toBeTruthy();
+  });
+
+  test('one that runs says nothing of it', () => {
+    state.jobs = [job()];
+    render(<AutomationPage name="digest" />);
+    expect(screen.queryByLabelText("Why this automation won't run")).toBeNull();
+    expect(off('Run now')).toBe(false);
   });
 });
 
@@ -605,6 +816,35 @@ describe('Runs', () => {
         row!.querySelector('.automation-page__run-what')!.textContent,
       ).toBe(`Skipped${words}`);
       expect(row!.querySelector('svg')).toBeNull();
+    },
+  );
+
+  test.each([
+    ['waiting', RESTART_INTERRUPTION_SENTENCES.waiting],
+    ['working', RESTART_INTERRUPTION_SENTENCES.working],
+  ])(
+    'a run a restart cut off while it was %s says so and leads to its chat',
+    (interrupted, words) => {
+      sixteenAndFailures();
+      state.runs = [
+        logRun(
+          'r1',
+          '2026-11-20T15:00:00.000Z',
+          { status: 'failed', failureMessage: words },
+          { schedulerState: 'indeterminate', interrupted },
+        ),
+      ];
+      render(<AutomationPage name="digest" />);
+      const [row] = within(
+        screen.getByRole('list', { name: 'Runs' }),
+      ).getAllByRole('listitem');
+      expect(
+        row!.querySelector('.automation-page__run-what')!.textContent,
+      ).toBe(`Interrupted${words}`);
+      expect(
+        within(row!).getByRole('button', { name: /Open in chat|open in chat/ }),
+      ).toBeTruthy();
+      expect(row!.textContent).not.toMatch(/Failed|Outcome unknown/);
     },
   );
 
@@ -2181,6 +2421,7 @@ describe('Delete', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
+      { tone: 'success' },
     );
   });
 
@@ -2197,6 +2438,7 @@ describe('Delete', () => {
     expect(remove.mutate).toHaveBeenCalledTimes(1);
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
+      { tone: 'success' },
     );
   });
 

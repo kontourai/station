@@ -699,7 +699,7 @@ test.describe('Brief driver functional controls', () => {
       );
       await prepareRemoteApplyBrief(page, taskId);
       const editor = page.getByRole('textbox', {
-        name: 'Task brief',
+        name: 'Plan',
         exact: true,
       });
       const before = await editor.getAttribute('data-station-working-revision');
@@ -742,8 +742,9 @@ test.describe('Brief driver functional controls', () => {
       await expect(
         page
           .getByRole('region', { name: 'Task room editor' })
-          .getByRole('status'),
-      ).toHaveText('Saved');
+          .getByRole('status')
+          .filter({ hasText: /^Saved$/ }),
+      ).toBeVisible();
       await expect(
         typeRemoteApplyBrief(page, taskId, {
           iteration: 1,
@@ -759,7 +760,7 @@ test.describe('Brief driver functional controls', () => {
         }),
       ).rejects.toThrow('identity changed');
       await page
-        .getByRole('button', { name: 'View brief', exact: true })
+        .getByRole('button', { name: 'View plan', exact: true })
         .click();
       await expect(
         typeRemoteApplyBrief(page, taskId, {

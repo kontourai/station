@@ -447,7 +447,9 @@ function CodingFileBrowserPane({
           // A refused open says why; Cancel on an unsaved-changes guard is
           // the user's own answer and needs no notice.
           if (!outcome.ok && outcome.reason !== 'guard-cancelled')
-            toastStore.show(describeRelatedOpenRefusal(outcome.reason));
+            toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+              tone: 'warning',
+            });
         });
         return;
       }
@@ -486,7 +488,9 @@ function CodingFileBrowserPane({
         ),
       );
       if (!outcome.ok)
-        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason));
+        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason), {
+          tone: 'warning',
+        });
     },
     [
       layoutSlug,

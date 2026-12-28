@@ -246,6 +246,64 @@ describe('SessionEventReads conversation boundary hydration', () => {
     },
   );
 
+  test.each(['event', 'loaded', 'stored', 'middle gap'])(
+    'a plain reservation cannot substitute its predecessor for a child with %s evidence',
+    async (kind) => {
+      const store = createStore();
+      const rootId = 'conversation:history';
+      const childId = `${rootId}:session:${crypto.randomUUID()}`;
+      try {
+        seedRoot(store, rootId);
+        const createdAt = '2026-08-25T00:01:00.000Z';
+        store.reserveNextConversationSession({
+          conversationId: rootId,
+          predecessorSessionId: rootId,
+          proposedSessionId: childId,
+          createdAt,
+        });
+        const options = {
+          authority: INTERNAL_SESSION_READ_SCOPE,
+          turnLimit: 10,
+        };
+        expect(
+          await readsFor(store, rootId).readConversationEventWindow(
+            rootId,
+            options,
+          ),
+        ).toMatchObject({ currentSessionId: rootId });
+        if (kind === 'stored') seedRoot(store, childId);
+        if (kind === 'event')
+          store.appendEvent({
+            eventId: 'failure',
+            threadId: childId,
+            provider: 'acp',
+            method: 'runtime.error',
+            severity: 'error',
+            message: 'child message',
+            createdAt,
+          });
+        if (kind === 'middle gap')
+          store.reserveNextConversationSession({
+            conversationId: rootId,
+            predecessorSessionId: childId,
+            proposedSessionId: `${rootId}:session:${crypto.randomUUID()}`,
+            createdAt,
+          });
+        const reads = readsFor(store, rootId, undefined, {
+          loadedSessionForThread: (id) =>
+            kind === 'loaded' && id === childId
+              ? ({ threadId: id } as never)
+              : undefined,
+        });
+        expect(
+          await reads.readConversationEventWindow(rootId, options),
+        ).toBeNull();
+      } finally {
+        store.close();
+      }
+    },
+  );
+
   test('fails closed for a latest unmaterialized child without exact active lineage evidence', async () => {
     const store = createStore();
     const rootId = 'event-reads-unrelated';
@@ -503,6 +561,57 @@ describe('SessionEventReads host sequences on the summary', () => {
       expect(page?.session).toMatchObject({
         lastTurnTerminalSequence: expected,
       });
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('SessionEventReads process-level terminal sequence', () => {
+  // #5784: a process-level error names no turn, so the summary assigns it to
+  // none, but it still carries the store's own sequence for that error.
+  test('the event window and page name the process-level error’s own sequence with no terminal turn', async () => {
+    const store = createStore();
+    const threadId = 'process-error-child';
+    seedRoot(store, threadId);
+    const base = {
+      provider: 'claude' as const,
+      threadId,
+      createdAt: '2026-10-21T00:00:00.000Z',
+    };
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-start',
+      method: 'turn.started',
+      turnId: 'turn-1',
+      prompt: 'go',
+    } as never);
+    store.appendEvent({
+      ...base,
+      eventId: 'proc-error',
+      method: 'runtime.error',
+      message: 'the engine process died',
+    } as never);
+    const expected = store
+      .listSessionProjectionEvents(threadId)
+      .find((event) => event.payload.eventId === 'proc-error')?.globalSequence;
+    expect(expected).toBeDefined();
+    try {
+      const reads = readsFor(store, threadId);
+      const window = await reads.readSessionEventWindow(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        turnLimit: 10,
+        direction: 'newest' as const,
+      });
+      expect(window?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(window?.session).not.toHaveProperty('lastTurnTerminalTurnId');
+      const page = await reads.readSessionEventPage(threadId, {
+        authority: INTERNAL_SESSION_READ_SCOPE,
+        afterSequence: 0,
+        limit: 10,
+      } as never);
+      expect(page?.session?.lastTurnTerminalSequence).toBe(expected);
+      expect(page?.session).not.toHaveProperty('lastTurnTerminalTurnId');
     } finally {
       store.close();
     }

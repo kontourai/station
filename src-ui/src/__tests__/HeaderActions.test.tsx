@@ -383,6 +383,35 @@ describe('HeaderActions attention badge', () => {
     ).toBeTruthy();
   });
 
+  test.each([
+    ['approval', 'calm', 'count-pill--attention', 'Inbox, 1 needs you'],
+    [
+      'session-failed',
+      'red, and says so,',
+      'count-pill--danger',
+      'Inbox, 1 needs you, including a failure',
+    ],
+  ])('with a waiting %s the number is %s', (kind, _look, look, name) => {
+    pendingCount = 3;
+    const time = '2026-12-27T08:00:00.000Z';
+    attentionItems = [
+      {
+        id: `${kind}:one`,
+        kind,
+        title: 'One entry',
+        createdAt: time,
+        updatedAt: time,
+        source: { threadId: 'one', notificationId: 'one' },
+        actions: [],
+      } as unknown as AttentionItem,
+    ];
+    renderHeader();
+    expect(
+      screen.getByRole('button', { name }).querySelector('.count-pill')
+        ?.className,
+    ).toBe(`count-pill ${look}`);
+  });
+
   test('does not render a badge when no session needs attention', () => {
     renderHeader();
 
@@ -963,4 +992,31 @@ describe('HeaderActions — connection state precedence', () => {
     // supervised local server that was stopped, not a device with no Station.
     expect(button.title).toBe('No Station, Station menu');
   });
+});
+
+test('a phone’s search button stands between the Station button and the bell', () => {
+  render(
+    <HeaderActions
+      search={<button type="button">Search</button>}
+      showHelp={false}
+      showNotifications={false}
+      showOverflow={false}
+      userInitials="ST"
+      onCloseHelp={vi.fn()}
+      onCloseNotifications={vi.fn()}
+      onCloseOverflow={vi.fn()}
+      onOpenConnections={vi.fn()}
+      onOpenStation={vi.fn()}
+      onOpenProfile={vi.fn()}
+      onOpenHelp={vi.fn()}
+      onOpenNotifications={vi.fn()}
+      onToggleOverflow={vi.fn()}
+      onViewAllNotifications={vi.fn()}
+    />,
+    { wrapper: KeyboardShortcutsProvider },
+  );
+  const [station, search, bell] = screen.getAllByRole('button');
+  expect(station).toBe(screen.getByTestId('app-toolbar-connection'));
+  expect(search.textContent).toBe('Search');
+  expect(bell.getAttribute('aria-label')).toMatch(/^Inbox/);
 });

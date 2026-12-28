@@ -72,16 +72,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   fetchConversationInventory,
 }));
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
-}));
-
-vi.mock('../components/ModelSelector', () => ({
-  ModelSelectorAutocomplete: () => null,
 }));
 
 vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
@@ -416,12 +408,12 @@ describe('ChatInputArea', () => {
     expect(picker.getByRole('status').textContent).toContain('switch agents');
   });
 
-  test('agent-bound effort offers all five reported levels', async () => {
+  test('agent-bound effort offers the default and all five reported levels', async () => {
     const picker = await openPreviewPicker('Coder');
     const effort = within(picker.getByRole('group', { name: 'Effort' }));
     expect(
       effort.getAllByRole('radio').map((radio) => radio.getAttribute('value')),
-    ).toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    ).toEqual(['', 'low', 'medium', 'high', 'xhigh', 'max']);
   });
 
   test('agent-bound speed appears only when the selected model reports multiple tiers', async () => {
@@ -1240,7 +1232,7 @@ describe('ChatInputArea', () => {
     render(<ControlledComposer />, { wrapper: queryClientWrapper() });
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
     expect(textarea.getAttribute('placeholder')).toBe(
-      'Type a message — @ to mention, / for commands…',
+      'Write a message — @ to mention, / for commands…',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
@@ -1634,7 +1626,8 @@ describe('ChatInputArea', () => {
     const stop = screen.getByRole('button', {
       name: 'Stop requested — waiting for the engine',
     }) as HTMLButtonElement;
-    expect(stop.disabled).toBe(true);
+    // It keeps the keyboard, so it is told to be off and takes no press.
+    expect(stop.getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(stop);
     expect(props.onCancel).not.toHaveBeenCalled();
@@ -1782,7 +1775,7 @@ describe('ChatInputArea', () => {
             name: 'Message',
           }) as HTMLTextAreaElement
         ).placeholder,
-      ).toBe('Type a message…');
+      ).toBe('Write a message…');
       expect(
         screen.queryByRole('button', { name: 'More draft options' }),
       ).toBeNull();
@@ -1985,6 +1978,31 @@ describe('ChatInputArea', () => {
     );
   }, 7_500);
 
+  test('/model offers only the selected coding app’s models', async () => {
+    renderChatInputArea({
+      input: '/model ',
+      modelQuery: '',
+      modelAgentSlug: 'codex',
+      modelAgents: () => [
+        {
+          slug: 'codex',
+          name: 'Codex',
+          engineDefault: true,
+          models: [{ id: 'gpt', name: 'GPT-5' }],
+        },
+        {
+          slug: 'claude',
+          name: 'Claude Code',
+          engineDefault: true,
+          models: [{ id: 'sonnet', name: 'Sonnet' }],
+        },
+      ],
+    });
+    const list = within(await screen.findByRole('listbox'));
+    expect(list.getByRole('option', { name: /GPT-5/ })).toBeTruthy();
+    expect(list.queryByRole('option', { name: /Sonnet/ })).toBeNull();
+  });
+
   test('renders the direct picker without replacing the draft with /model', async () => {
     renderChatInputArea({
       modelQuery: '',
@@ -2007,7 +2025,7 @@ describe('ChatInputArea', () => {
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
-      (screen.getByPlaceholderText(/Type a message/) as HTMLTextAreaElement)
+      (screen.getByPlaceholderText(/Write a message/) as HTMLTextAreaElement)
         .value,
     ).toBe('keep this draft');
     expect(screen.getByRole('group', { name: 'Effort' })).toBeTruthy();
@@ -3480,114 +3498,6 @@ describe('ChatInputArea send-failure notice', () => {
   });
 });
 
-describe('ChatInputArea queued-retry Discard', () => {
-  test('a Discard that may withdraw a message Station has asks first, with the risk stated', () => {
-    const onDiscard = vi.fn();
-    renderChatInputArea({
-      queuedRetryNotice: {
-        text: "Send wasn't confirmed — queued to retry automatically",
-        onDiscard,
-        confirm: true,
-      },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Discard…' }));
-    const confirm = screen.getByRole('group', {
-      name: 'Discard this message?',
-    });
-    expect(confirm.textContent).toContain(
-      'It may already have reached the agent.',
-    );
-    expect(onDiscard).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'I checked, discard it' }),
-    );
-    expect(onDiscard).toHaveBeenCalledTimes(1);
-  });
-
-  test('the question follows its Discard… and takes focus; Keep it gives focus back', () => {
-    renderChatInputArea({
-      queuedRetryNotice: {
-        text: "Send wasn't confirmed — queued to retry automatically",
-        onDiscard: vi.fn(),
-        confirm: true,
-      },
-    });
-    const discard = screen.getByRole('button', { name: 'Discard…' });
-    discard.focus();
-    fireEvent.click(discard);
-    const confirm = screen.getByRole('group', {
-      name: 'Discard this message?',
-    });
-    // Its own popover (the composer clips what overflows it), after the
-    // button in reading and tab order, and named by it.
-    expect(
-      screen
-        .getByRole('alertdialog', { name: 'Discard this message?' })
-        .contains(confirm),
-    ).toBe(true);
-    expect(
-      discard.compareDocumentPosition(confirm) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(discard.getAttribute('aria-controls')).toBe(confirm.id);
-    expect(discard.getAttribute('aria-expanded')).toBe('true');
-    const keep = screen.getByRole('button', { name: 'Keep it' });
-    expect(document.activeElement).toBe(keep);
-    fireEvent.click(keep);
-    expect(
-      screen.queryByRole('group', { name: 'Discard this message?' }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(discard);
-  });
-
-  test.each([
-    [
-      'Escape',
-      (dialog: HTMLElement) =>
-        fireEvent.keyDown(
-          dialog.contains(document.activeElement)
-            ? (document.activeElement as HTMLElement)
-            : dialog,
-          { key: 'Escape' },
-        ),
-    ],
-    [
-      'a tap outside',
-      (dialog: HTMLElement) => fireEvent.pointerDown(dialog.parentElement!),
-    ],
-  ] as const)(
-    '%s keeps the message and gives focus back to Discard…',
-    async (_how, dismiss) => {
-      const onDiscard = vi.fn();
-      renderChatInputArea({
-        queuedRetryNotice: {
-          text: "Send wasn't confirmed — queued to retry automatically",
-          onDiscard,
-          confirm: true,
-        },
-      });
-      const discard = screen.getByRole('button', { name: 'Discard…' });
-      discard.focus();
-      fireEvent.click(discard);
-      const dialog = screen.getByRole('alertdialog', {
-        name: 'Discard this message?',
-      });
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Keep it' }),
-      );
-      dismiss(dialog);
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('alertdialog', { name: 'Discard this message?' }),
-        ).toBeNull(),
-      );
-      await waitFor(() => expect(document.activeElement).toBe(discard));
-      expect(discard.getAttribute('aria-expanded')).toBe('false');
-      expect(onDiscard).not.toHaveBeenCalled();
-    },
-  );
-});
-
 test('an unnamed selection uses the Agent and model label', () => {
   renderChatInputArea({
     agentSlug: '',
@@ -3598,6 +3508,32 @@ test('an unnamed selection uses the Agent and model label', () => {
   });
   expect(screen.getByRole('button', { name: 'Agent & model' })).toBeTruthy();
 });
+
+test.each(['ask', 'never'] as const)(
+  'a reply on an unmarked engine keeps the agent and describes %s without a bolt',
+  (mode) => {
+    renderChatInputArea({
+      executionMode: 'external',
+      agentConnectionId: 'codex',
+      executionEngineId: 'acp',
+      executionEngineLabel: 'Local engine',
+      agentLabel: 'Release notes',
+      agentIcon: <span>Agent mark</span>,
+      lastAppliedApprovalMode: mode,
+      onApprovalModeChange: vi.fn(),
+    });
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
+    const marks = trigger.querySelector('.agent-model-trigger__marks')!;
+    expect(marks.textContent).toContain('Agent mark');
+    expect(marks.querySelector('.brand-icon')).toBeNull();
+    expect(trigger.getAttribute('aria-description')).toContain('Local engine');
+    expect(Boolean(marks.querySelector('.agent-model-trigger__safety'))).toBe(
+      mode === 'never',
+    );
+    if (mode === 'never')
+      expect(trigger.getAttribute('aria-description')).toContain('Full access');
+  },
+);
 
 test.each([undefined, 'claude'])(
   'reply setup uses provider identity %s without connection initials',

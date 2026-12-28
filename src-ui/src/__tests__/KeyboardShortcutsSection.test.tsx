@@ -226,6 +226,77 @@ describe('KeyboardShortcutsSection', () => {
     ).not.toBe('Not set');
   });
 
+  test('the keys of the Chats page are listed away from it, say where they work, and can be changed', () => {
+    renderEditor();
+    for (const name of [
+      'Previous chat',
+      'Next chat',
+      'Next chat that needs you',
+      'Show or hide Chats',
+    ])
+      expect(
+        within(screen.getByText(name).closest('article')!).getByText(
+          'Chats page',
+        ),
+      ).toBeTruthy();
+    const next = screen.getByRole('button', {
+      name: /^Shortcut for Next chat — /,
+    });
+    fireEvent.click(next);
+    fireEvent.keyDown(next, { key: 'y', altKey: true });
+    expect(deviceSettingsStore.get('shortcutOverrides')).toEqual({
+      'chats.next': { key: 'y', modifiers: ['alt'] },
+    });
+    // From here the key does nothing, and stays with the browser.
+    expect(fireEvent.keyDown(window, { key: 'y', altKey: true })).toBe(true);
+    fireEvent.change(screen.getByLabelText('Search keyboard shortcuts'), {
+      target: { value: 'chats page' },
+    });
+    expect(screen.getAllByText('Chats page')).toHaveLength(4);
+    expect(screen.queryByText('Open Alpha')).toBeNull();
+  });
+
+  test('a key of the Chats page given to another command is noticed', () => {
+    renderEditor();
+    const alpha = screen.getByRole('button', {
+      name: /^Shortcut for Open Alpha — /,
+    });
+    fireEvent.click(alpha);
+    fireEvent.keyDown(alpha, { key: 'j', ctrlKey: true });
+    expect(
+      screen.getByRole('dialog', { name: 'Shortcut already in use' })
+        .textContent,
+    ).toContain('Next chat that needs you');
+  });
+
+  test('a Chats page that is there keeps its keys when the list opens and closes', () => {
+    const nextChat = vi.fn();
+    function ChatsPage() {
+      useKeyboardShortcut(
+        'chats.next',
+        'ArrowDown',
+        ['alt'],
+        'Next chat',
+        nextChat,
+      );
+      return null;
+    }
+    const tree = (list: boolean) => (
+      <KeyboardShortcutsProvider>
+        <ChatsPage />
+        {list && <KeyboardShortcutsSection />}
+      </KeyboardShortcutsProvider>
+    );
+    const press = () =>
+      fireEvent.keyDown(document.body, { key: 'ArrowDown', altKey: true });
+    const { rerender } = render(tree(false));
+    rerender(tree(true));
+    press();
+    rerender(tree(false));
+    press();
+    expect(nextChat).toHaveBeenCalledTimes(2);
+  });
+
   test('is read-only and touch-friendly on mobile', () => {
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,

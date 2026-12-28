@@ -440,7 +440,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
           providerService: { listProviderConnections: () => [] },
           environmentSecurityService: {
             devicePairing: { environmentId: () => 'test-environment' },
-            identifyDevice: () => undefined,
+            // A device of the owner's: one that is not known has ended.
+            identifyDevice: (credential: string) =>
+              credential === 'inference-credential'
+                ? { id: 'inference-device', kind: 'device' }
+                : null,
           },
           storageAdapter: persistence,
           knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
@@ -1406,6 +1410,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
           bindMandatoryTaskContextVerifier: vi.fn(),
           // #5069: Project Pause registers its turn admission at composition.
           registerTurnAdmission: vi.fn(() => () => {}),
+          bindConversationDeletion: vi.fn(),
+          // Composition tells the service which channel runs others may read.
+          bindChannelReaders: vi.fn(),
+          sessionRecordedOwnerId: () => undefined,
+          ownerWritesInSomebodyElses: () => false,
           canUserReadSession: (sessionId: string, authority: any) =>
             sessionId ===
             `${authority.tenantExecutionContext?.tenantId}-session`,
@@ -1570,6 +1579,9 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
             bindMandatoryTaskContextVerifier: vi.fn(),
             // #5069: Project Pause registers its turn admission at composition.
             registerTurnAdmission: vi.fn(() => () => {}),
+            bindConversationDeletion: vi.fn(),
+            // Composition tells the service which channel runs others may read.
+            bindChannelReaders: vi.fn(),
             canUserReadSession: (sessionId: string, authority: any) =>
               sessionId ===
               `${authority.tenantExecutionContext?.tenantId}-session`,

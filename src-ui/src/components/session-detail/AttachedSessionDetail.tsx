@@ -345,7 +345,7 @@ export function AttachedSessionDetail({
           if (clearance.state !== 'cleared') {
             showToast(
               'Session continued, but its saved continuation request could not be cleared. Future retries may reuse it.',
-              outcome.session.threadId,
+              { tone: 'warning', sessionId: outcome.session.threadId },
             );
           }
           if (outcome.correlation.state !== 'bound')
@@ -353,7 +353,7 @@ export function AttachedSessionDetail({
             // what happened, not with the name of the check that didn't pass.
             showToast(
               `Continued. We couldn’t confirm this links back to your first-task step (${outcome.correlation.reason}).`,
-              outcome.session.threadId,
+              { tone: 'warning', sessionId: outcome.session.threadId },
             );
           return outcome.session;
         }
@@ -482,7 +482,7 @@ export function AttachedSessionDetail({
     serverRejectedRetry;
   // archive#3227 C3: this was an inline copy of `sessionTitle`'s first and
   // last branches with its delegation branch missing, so an attached session
-  // that DID carry a delegated task id read "Claude Code session" here and
+  // that DID carry a delegated task id lost it here and read
   // "Worker task · <id>" in the list it was opened from.
   const title = sessionTitle(session);
 
@@ -574,7 +574,7 @@ export function AttachedSessionDetail({
         if (held.alive)
           showToast(
             'Could not open this conversation. Your message is still here.',
-            session.threadId,
+            { tone: 'error', sessionId: session.threadId },
           );
       } finally {
         if (held.alive) setHandoffPending(false);

@@ -1,0 +1,41 @@
+.station-tools__mark {
+  width: 24px;
+  height: 24px;
+}
+
+/* The line between two tools runs below what stands under a row, so the shared
+   row gives its spacing and its line to the tool. */
+.station-tools__tool {
+  padding-block: var(--k-space-4);
+  border-bottom: 1px solid var(--k-line);
+}
+.station-tools__tool:first-child {
+  padding-block-start: 0;
+}
+.station-tools__tool:last-child {
+  padding-block-end: 0;
+  border-bottom: 0;
+}
+.station-tools__tool > .page-row {
+  padding-block: 0;
+  border-bottom: 0;
+}
+
+/* Under a row's words, not under its mark. Nothing of it is there while there
+   is nothing to say, so the rows stay as high as an engine's. */
+.station-tools__more,
+.station-tools__notice {
+  margin-inline-start: calc(24px + var(--k-space-3));
+  max-width: 34rem;
+}
+
+.station-tools__more {
+  display: grid;
+  gap: var(--k-space-2);
+  padding-block-start: var(--k-space-3);
+}
+
+.station-tools__more progress {
+  width: 100%;
+  accent-color: var(--k-action);
+}

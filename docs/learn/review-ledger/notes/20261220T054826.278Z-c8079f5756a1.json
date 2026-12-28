@@ -1,0 +1,7 @@
+{
+  "revision": "d693a4a944f2c85e74c72e8c87e0a7d9fd86fad4",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked against the plugins guide: the new host test drives the real close path (successor named before onInstanceRemoved, so a layout's clearing wins); pane hosting, plugin messages and related-pane close are unchanged.","inputs":["src-ui/src/workspace-panes/__tests__/WorkspacePaneHost.test.tsx"]}
+  ]
+}

@@ -24,6 +24,7 @@ import { createRepositoryAcquisitionRoutes } from '../../../routes/projects/repo
 import * as gitExec from '../../../utils/git-exec.js';
 import { execGitSync } from '../../../utils/git-exec.js';
 import { checkRepositoryConfig } from '../git-repository-config.js';
+import { ProjectPlaceError, ProjectPlaces } from '../project-places.js';
 import {
   RepositoryAcquisitionInputError,
   RepositoryAcquisitionService,
@@ -73,6 +74,63 @@ function fixture() {
     service: new RepositoryAcquisitionService(home),
   };
 }
+
+test('a clone without Git on the computer says so, and works once Git is there', async () => {
+  const f = fixture();
+  const request = { requestId: randomUUID(), sourceUrl: f.source };
+  // Everything but git: Station's own file lock asks `ps`.
+  const bin = makeTempDir('station-no-git-');
+  if (process.platform !== 'win32') symlinkSync('/bin/ps', join(bin, 'ps'));
+  vi.stubEnv('PATH', bin);
+  const failed = await f.service.acquire(request);
+  expect(failed).toMatchObject({
+    phase: 'failed',
+    cause: 'git-missing',
+    error:
+      "Git isn't installed on the Station computer. Install it, then try again.",
+  });
+  // The record is read back as it was written.
+  expect(
+    new RepositoryAcquisitionService(f.home).get(request.requestId),
+  ).toEqual(failed);
+  vi.unstubAllEnvs();
+  const ready = await f.service.acquire(request, true);
+  expect(ready.phase).toBe('ready');
+  expect(ready.cause).toBeUndefined();
+});
+
+test.each([
+  ['github.com', 'github-sign-in'],
+  ['git.example.com', undefined],
+  [undefined, undefined],
+])(
+  'a clone refused for want of a sign-in to %s is recorded with the cause %s',
+  async (host, cause) => {
+    const f = fixture();
+    const original = gitExec.spawnCancellableGit;
+    const spy = vi.spyOn(gitExec, 'spawnCancellableGit');
+    spy.mockImplementation((...args) => {
+      const run = original(...args);
+      return {
+        ...run,
+        completed: run.completed
+          .catch(() => {})
+          .then(() => {
+            throw new gitExec.GitCloneIncomplete(host);
+          }),
+      };
+    });
+    const request = { requestId: randomUUID(), sourceUrl: f.source };
+    const failed = await f.service.acquire(request);
+    spy.mockRestore();
+    expect(failed.phase).toBe('failed');
+    expect(failed.cause).toBe(cause);
+    // The record is read back as it was written.
+    expect(
+      new RepositoryAcquisitionService(f.home).get(request.requestId),
+    ).toEqual(failed);
+  },
+);
 
 test('a real clone pins content and duplicate requests retain it after the source branch moves', async () => {
   const f = fixture();
@@ -241,6 +299,22 @@ test('a clone whose access ends while it gets its place is not left under a Proj
   );
   await service.reconcileInterrupted();
   expect(readdirSync(parentDirectory)).toEqual([]);
+});
+
+test('a folder that cannot be made ends the clone with the reason, and with nothing noted or left', async () => {
+  const f = fixture();
+  const parent = makeTempDir('station-clone-place-');
+  // Gone between the look at the place and the clone: a full disk, a closed
+  // folder and an unplugged drive end here in the same way.
+  const places = new ProjectPlaces(f.home, () => []);
+  vi.spyOn(places, 'prepareParent').mockResolvedValue(join(parent, 'gone'));
+  const service = new RepositoryAcquisitionService(f.home, () => [], places);
+  const requestId = randomUUID();
+  await expect(
+    service.acquire({ requestId, sourceUrl: f.source }),
+  ).rejects.toThrow(new ProjectPlaceError('not-writable').message);
+  expect(service.get(requestId)).toBeNull();
+  expect(readdirSync(parent)).toEqual([]);
 });
 
 test.each(['moved', 'claimed'])(

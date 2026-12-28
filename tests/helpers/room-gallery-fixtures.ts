@@ -1437,6 +1437,17 @@ export async function installTaskRoomFixture(
     [`**/api/tasks/${encoded}/graph`, get({ task, links: [] })],
     [`**/api/tasks/${encoded}/children*`, get({ task: taskRef, children: [] })],
     [`**/api/tasks/${encoded}/work-chats*`, get({ task: taskRef, chats: [] })],
+    [
+      `**/api/tasks/${encoded}/history*`,
+      get({
+        task: taskRef,
+        entries: [],
+        total: 0,
+        states: [],
+        complete: false,
+        canRemoveTexts: false,
+      }),
+    ],
     [`**/api/tasks/${encoded}/outputs`, get([])],
     [`**/api/tasks/${encoded}/kept-pull-requests`, get([])],
     [`**/api/tasks/${encoded}/user-input-references`, get([])],

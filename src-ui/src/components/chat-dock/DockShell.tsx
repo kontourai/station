@@ -136,8 +136,8 @@ export function DockShell({
       id={holdsChat ? 'chat-dock' : undefined}
       data-keyboard-hidden={hiddenForKeyboard ? '' : undefined}
       data-region={renderedRegion}
+      data-closed-dock={chrome.isClosedWithoutBar ? '' : undefined}
       data-region-rail={folded || undefined}
-      data-no-bar={withoutBar || undefined}
       tabIndex={preview.enabled && isSidePanel ? -1 : undefined}
       // Chat keeps the parity-pinned "Dock" landmark. A second shell needs a
       // distinct accessible name, so a non-Chat region uses its registered
@@ -233,7 +233,7 @@ export function DockShell({
               <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
             </button>
           ))
-        ) : (
+        ) : chrome.isClosedWithoutBar ? null : (
           <ChatDockResizeHandle
             ariaLabel={resizeLabel}
             mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}

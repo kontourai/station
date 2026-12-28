@@ -65,6 +65,9 @@ Station can refuse a replay whose engine or account has moved on; such a row is
 never merged under another. A replay belongs to its outbox row, not to the composer: it neither clears nor
 sends the text, attachments or staged files the composer holds by then, and a
 failed replay puts nothing back in the composer.
+Station's `chat-part-somebody-elses` response is a refusal. A live steer
+returns to the composer ahead of newer text. A queued send stops retrying.
+The Station owner must start a new chat to send the message.
 If a send had no live row (attachments or a failed pre-request storage write),
 an unanswered request creates an `invoking` row released for that same lookup,
 with its original delivery key, conversation and Station identity. It never
@@ -72,12 +75,12 @@ creates a fresh pending draft. This includes network changes, fetch/proxy
 failures, native resets and response timeouts; Edit and ordinary Discard are
 refused until delivery is settled.
 While it waits, the message reads "No answer yet · sends once Station confirms
-it never arrived" on its bubble and in the outbox list, and its chat notice's and
-the list's Discard… withdraw it only after the shared confirmation, which says
-that a message which already arrived cannot be taken back. Once the lookup has
-answered that Station never received the message, the chat notice's Discard…
-removes the row as the ordinary unsent message it now is (not gone yet, or Not
-sent), still retiring its key. Every open window
+it never arrived" on its bubble and in the outbox list, and offers no Check: it
+is looked up by itself. Discard…, in either one's menu, withdraws it only after
+the shared confirmation, which says that a message which already arrived cannot
+be taken back. Once the lookup has answered that Station never received the
+message, Discard removes the row as the ordinary unsent message it now is (not
+gone yet, or Not sent), still retiring its key. Every open window
 re-reads the queue's finished keys on the cross-window change channel and when it
 comes back into view, so a discard in one window removes the bubble in all.
 That channel refreshes what a window shows. It starts a send there only when a
@@ -94,7 +97,7 @@ without spending an attempt. Other temporary deferrals wait a moment and a half
 before retry, whatever asks. A send another window has claimed reads "Sending", with no Check,
 only while that window is proven running (it holds its renderer lock); a claim
 left by a window that closed or crashed reads "No answer yet" like its bubble,
-with Check and Discard…, and the discard checks again that the window is gone.
+with Discard… in its menu, and the discard checks again that the window is gone.
 A window's own claim reads "Sending" only while its own send is in progress.
 While any send reads "Sending" this way, or a copy is held by another window
 that may still be open, the list looks again every few seconds, since a window
@@ -133,9 +136,9 @@ For ordinary sends the lookup examines released rows, and rows whose app was clo
 launch or reconnect: never received → sent again with the same key; started →
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs
-on another Station → kept as unconfirmed, with Check that asks Station once, reports the result,
+on another Station → kept as unconfirmed, with Check if it arrived, which asks Station once, reports the result,
 and never resends. A not-received answer enables an explicit Retry. More delivery actions → Copy message
-keeps the text available for recovery. The row also offers Discard… that removes it only after the user confirms
+keeps the text available for recovery. The same menu offers Discard… that removes it only after the user confirms
 "I checked, discard it" with the risk stated (its key is retired, so it is never
 sent again).
 A replayed message Station accepted keeps its row, with nothing to do on it,
@@ -320,10 +323,8 @@ through later Session changes.
 
 Raw `orchestration-sessions` remain excluded from query persistence: they inherit
 `resumeCursor`, model routing, runtime diagnostics and prompt-derived titles.
-[OfflineSessionIndex](../../src-ui/src/components/OfflineSessionIndex.tsx) projects
-only identifiers, capped at 1,000 rows, into `offline-session-index`. The existing
-success-only whitelist, 24-hour maxAge, build buster and authority quarantine
-apply. This index is not an offline authority credential.
+Until 2026-12-26 a list of their identifiers was stored apart; only Settings
+showed it, as raw numbers, and both are gone.
 
 The web build emits `offline-shell.json` before any listener injection. Its HTML
 contains external scripts only. The [worker](../../src-ui/public/sw.js) fetches

@@ -3,32 +3,6 @@
   min-height: 0;
   padding: var(--k-space-4);
 }
-.chat-start__composer textarea {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: calc(var(--k-space-6) * 3);
-  resize: vertical;
-  background: var(--k-panel);
-  color: var(--k-text);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  padding: var(--k-space-3);
-  font: inherit;
-}
-.chat-start__controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-  align-items: center;
-  margin-block: var(--k-space-3);
-}
-.chat-start__controls .choice-trigger {
-  min-height: 44px;
-  max-width: 100%;
-}
-.chat-start__send {
-  justify-content: flex-end;
-}
 .chat-start__recent-heading {
   display: flex;
   justify-content: space-between;
@@ -212,4 +186,34 @@
 .new-chat-modal .start-composer__destination h2,
 .new-chat-modal .start-composer__without-project {
   flex-basis: auto;
+}
+
+/* From 36rem of height a line under the box hangs below it: the box stays in
+   the middle and where it is when the line comes or goes. In a shorter dock,
+   and beside the setup card, it takes its place and scrolls with the rest. */
+.new-chat-modal:not(:has(.chat-start__setup))
+  > .start-composer
+  > .start-composer__note:last-child {
+  max-block-size: clamp(0px, calc((36rem - 100cqh) * 999), 100rem);
+  margin-block-end: calc(
+    -1 *
+    clamp(0px, calc((100cqh - 36rem) * 999), var(--k-space-3))
+  );
+}
+/* The dock's landscape is too strong for small words: the line stands on the
+   box's own ground there, with its words still on the box's text edge. */
+.chat-dock__workspace:has(> .workspace-landscape)
+  .new-chat-modal
+  .start-composer__note-text {
+  display: block;
+  inline-size: fit-content;
+  margin-inline: calc(-1 * var(--k-space-2));
+  padding-inline: var(--k-space-2);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.chat-dock__workspace:has(> .workspace-landscape)
+  .new-chat-modal
+  .start-composer__note-text:not(:has(button)) {
+  padding-block: var(--k-space-1);
 }

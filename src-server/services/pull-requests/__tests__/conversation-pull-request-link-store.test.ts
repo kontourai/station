@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
@@ -84,4 +84,17 @@ test('rejects traversal, invalid actors, and over-capacity identities', async ()
   await expect(
     store.link('conversation-1', identity('bad host'), 'operator', () => true),
   ).rejects.toThrow('identity is invalid');
+});
+
+test('forgets a deleted chat’s links and keeps the others', async () => {
+  const { root, store } = create();
+  for (const id of ['going', 'staying'])
+    await store.link(id, identity('one.test'), 'operator', () => true);
+  await store.forget(['going', 'never linked']);
+  expect(store.candidates().map(([id]) => id)).toEqual(['staying']);
+  const file = join(root, 'conversation-pull-request-links.json');
+  expect(readFileSync(file, 'utf8')).not.toContain('going');
+  expect(existsSync(`${file}.previous`)).toBe(false);
+  await store.forget(['going']);
+  expect(store.list('staying')).toHaveLength(1);
 });

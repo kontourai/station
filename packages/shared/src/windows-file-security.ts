@@ -372,12 +372,32 @@ function releaseAncestors(ancestors: number[]): void {
     );
 }
 
-/** Keep the containing directories in place for a Windows pathname operation. */
+/** ERROR_FILE_NOT_FOUND and ERROR_PATH_NOT_FOUND, and nothing else. */
+function isMissingFolder(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    'windowsError' in error &&
+    (error.windowsError === 2 || error.windowsError === 3)
+  );
+}
+
+/**
+ * Keep the containing directories in place for a Windows pathname operation.
+ * One that does not exist is an ENOENT; every other refusal has no code.
+ */
 export async function withWindowsPlainAncestors<T>(
   file: string,
   use: () => Promise<T>,
 ): Promise<T> {
-  const ancestors = retainAncestors(file);
+  let ancestors: number[];
+  try {
+    ancestors = retainAncestors(file);
+  } catch (error) {
+    // Say it as Node does, so that a folder nobody has made yet is not taken
+    // for one that somebody changed.
+    if (isMissingFolder(error)) Object.assign(error, { code: 'ENOENT' });
+    throw error;
+  }
   try {
     return await use();
   } finally {
@@ -411,10 +431,15 @@ function retainAncestors(file: string, privateDirectory = false): number[] {
         0x02200000,
         0,
       ) as number;
-      if (handle === -1)
-        throw new Error(
-          `Windows private file ancestor open failed: ${functions.GetLastError()}`,
+      if (handle === -1) {
+        const windowsError = functions.GetLastError() as number;
+        throw Object.assign(
+          new Error(
+            `Windows private file ancestor open failed: ${windowsError}`,
+          ),
+          { windowsError },
         );
+      }
       ancestors.push(handle);
       const information = Buffer.alloc(52);
       if (
@@ -471,6 +496,27 @@ function privateAttributes(directory: boolean) {
 
 export function isWindowsFixedDrive(root: string): boolean {
   return api().functions.GetDriveTypeW(root) === 3;
+}
+
+let programData: string | undefined;
+
+/** Windows can place the shared application data folder on another drive. */
+export function windowsProgramDataDirectory(): string {
+  if (programData) return programData;
+  const shell = api().koffi.load('shell32.dll');
+  const getFolder = shell.func(
+    'int32_t __stdcall SHGetFolderPathW(intptr_t window, int folder, intptr_t token, uint32_t flags, _Out_ uint8_t *path)',
+  );
+  const buffer = Buffer.alloc(260 * 2);
+  // CSIDL_COMMON_APPDATA | CSIDL_FLAG_DONT_VERIFY. Only ask for the name.
+  const result = getFolder(0, 0x23 | 0x4000, 0, 0, buffer);
+  const directory = buffer.toString('utf16le').split('\0')[0];
+  if (result !== 0 || !directory || !/^[a-z]:\\/i.test(directory))
+    throw new Error(
+      'Windows could not locate the shared application data folder',
+    );
+  programData = directory;
+  return directory;
 }
 
 /** Create with the final DACL, never repair or take ownership of a pre-existing directory. */

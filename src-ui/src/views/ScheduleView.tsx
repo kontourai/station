@@ -54,7 +54,10 @@ import {
   type PendingRowAction,
   ScheduleAutomationList,
 } from './schedule/ScheduleAutomationList';
-import { ScheduleEmptyState } from './schedule/ScheduleEmptyState';
+import {
+  OwnerSetsThemUp,
+  ScheduleEmptyState,
+} from './schedule/ScheduleEmptyState';
 import { NextDaysTitle, ScheduleNextDays } from './schedule/ScheduleNextDays';
 import { selectSchedulerFailure } from './schedule/utils';
 import './ScheduleView.css';
@@ -84,6 +87,8 @@ export function ScheduleView() {
     refetch: refetchStatus,
     isFetching: fetchingStatus,
   } = useSchedulerStatus();
+  // An older Station doesn't say, and takes one from anybody.
+  const maySetUp = status?.maySetUp !== false;
   const online = useOnline();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
@@ -242,7 +247,7 @@ export function ScheduleView() {
   const runStarted = useCallback(
     (job: SchedulerJob) => {
       setRunError(null);
-      showToast(`Started a run of '${jobLabel(job)}'.`);
+      showToast(`Started a run of '${jobLabel(job)}'.`, { tone: 'success' });
     },
     [showToast],
   );
@@ -263,7 +268,7 @@ export function ScheduleView() {
       const onError = (e: Error) => {
         const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
         setRunError({ authority, title, job });
-        showToast(title);
+        showToast(title, { tone: 'error' });
       };
       toggleJob.mutate(
         {
@@ -371,15 +376,17 @@ export function ScheduleView() {
           (SHELL-11); the action travels to the frame's action cell, as the
           one shared `Button`. */}
       <PageFrameActions>
-        <Button
-          variant="primary"
-          disabled={!authority}
-          onClick={() => {
-            if (authority) schedulerJobDialogStore.open({ authority });
-          }}
-        >
-          New automation
-        </Button>
+        {maySetUp && (
+          <Button
+            variant="primary"
+            disabled={!authority}
+            onClick={() => {
+              if (authority) schedulerJobDialogStore.open({ authority });
+            }}
+          >
+            New automation
+          </Button>
+        )}
       </PageFrameActions>
 
       {firstFailure ? (
@@ -472,7 +479,8 @@ export function ScheduleView() {
           {jobs.length === 0 ? (
             <>
               {heldNote}
-              {!exactRun && (
+              {!exactRun && !maySetUp && <OwnerSetsThemUp />}
+              {!exactRun && maySetUp && (
                 <ScheduleEmptyState
                   onSelectTemplate={(template) => {
                     if (authority)
@@ -545,6 +553,7 @@ export function ScheduleView() {
                           },
                         });
                       },
+                      maySetUp,
                       onResume: (job) => changeJob(job, 'resume'),
                       onEdit: (job) => {
                         if (authority)

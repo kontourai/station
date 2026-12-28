@@ -14,9 +14,9 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Security::Authorization::{GetNamedSecurityInfoW, SE_FILE_OBJECT};
 use windows_sys::Win32::Security::{
     EqualSid, GetAce, GetSecurityDescriptorControl, GetTokenInformation, IsValidAcl,
-    IsValidSecurityDescriptor, IsValidSid, TokenUser, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL,
-    DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSID, SE_DACL_PROTECTED, TOKEN_QUERY,
-    TOKEN_USER,
+    IsValidSecurityDescriptor, IsValidSid, TokenOwner, TokenUser, ACCESS_ALLOWED_ACE, ACE_HEADER,
+    ACL, DACL_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION, PSID, SE_DACL_PROTECTED,
+    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TOKEN_USER,
 };
 use windows_sys::Win32::System::Threading::{
     GetCurrentProcess, GetCurrentThread, OpenProcessToken, OpenThreadToken,
@@ -45,6 +45,11 @@ fn os_error(label: &str) -> String {
 
 // usize storage provides TOKEN_USER alignment and owns the referenced SID.
 fn current_user() -> Result<Vec<usize>, String> {
+    token_sid(TokenUser)
+}
+
+/// TOKEN_USER and TOKEN_OWNER both begin with their SID.
+fn token_sid(class: TOKEN_INFORMATION_CLASS) -> Result<Vec<usize>, String> {
     let mut handle = null_mut();
     unsafe {
         if OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &mut handle) == 0 {
@@ -57,14 +62,14 @@ fn current_user() -> Result<Vec<usize>, String> {
         }
         let token = Token(handle);
         let mut required = 0;
-        GetTokenInformation(token.0, TokenUser, null_mut(), 0, &mut required);
-        if required < std::mem::size_of::<TOKEN_USER>() as u32 || required > 65_536 {
+        GetTokenInformation(token.0, class, null_mut(), 0, &mut required);
+        if required < std::mem::size_of::<PSID>() as u32 || required > 65_536 {
             return Err("invalid Windows user token size".into());
         }
         let mut buffer = vec![0usize; (required as usize).div_ceil(std::mem::size_of::<usize>())];
         if GetTokenInformation(
             token.0,
-            TokenUser,
+            class,
             buffer.as_mut_ptr().cast(),
             required,
             &mut required,
@@ -72,9 +77,9 @@ fn current_user() -> Result<Vec<usize>, String> {
         {
             return Err(os_error("read Windows user token"));
         }
-        let user = &*buffer.as_ptr().cast::<TOKEN_USER>();
-        if user.User.Sid.is_null() || IsValidSid(user.User.Sid) == 0 {
-            return Err("invalid Windows user SID".into());
+        let sid = *buffer.as_ptr().cast::<PSID>();
+        if sid.is_null() || IsValidSid(sid) == 0 {
+            return Err("invalid Windows token SID".into());
         }
         Ok(buffer)
     }
@@ -195,6 +200,52 @@ fn verify_descriptor(path: &Path, sid: PSID) -> Result<(), String> {
             || ace.Mask & 0x001f01ff != 0x001f01ff
         {
             return Err(format!("Station trust ACL permits an unrelated principal or lacks current-user control: {}", path.display()));
+        }
+    }
+    Ok(())
+}
+
+/// Whether the file has an owner that this process gives to its own new files:
+/// the user, or the token's default owner, which differs when Station runs as
+/// administrator. It says nothing about who else may use the file. The same
+/// question as the CLI's `current-user-owned` policy.
+pub(super) fn verify_owner(path: &Path) -> Result<(), String> {
+    // These aligned buffers own their SIDs through the entire operation.
+    let own = [current_user()?, token_sid(TokenOwner)?];
+    check_path(path, TrustKind::File)?;
+    let mut wide = path.as_os_str().encode_wide().collect::<Vec<_>>();
+    if wide.contains(&0) {
+        return Err("Windows trust path contains NUL".into());
+    }
+    wide.push(0);
+    let mut owner = null_mut();
+    let mut descriptor = null_mut();
+    // The owner belongs to the descriptor allocated by Win32, which is freed on
+    // every return below.
+    unsafe {
+        let status = GetNamedSecurityInfoW(
+            wide.as_ptr(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            &mut owner,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            &mut descriptor,
+        );
+        let descriptor = (!descriptor.is_null()).then(|| Descriptor(descriptor));
+        if status != 0
+            || descriptor.is_none()
+            || owner.is_null()
+            || IsValidSid(owner) == 0
+            || !own
+                .iter()
+                .any(|buffer| EqualSid(owner, *buffer.as_ptr().cast::<PSID>()) != 0)
+        {
+            return Err(format!(
+                "Station trust path has another owner: {}",
+                path.display()
+            ));
         }
     }
     Ok(())

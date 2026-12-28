@@ -523,7 +523,7 @@ export function ApprovalSheetProvider({
                 {question && description?.agent
                   ? `${description.agent} also asked a question`
                   : question
-                    ? 'Question'
+                    ? attentionWord('answer')
                     : 'Request'}
                 {title && ` · ${title}`}
                 {' · '}

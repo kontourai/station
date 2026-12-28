@@ -9,7 +9,10 @@ on:
       - "Main: Qualification health"
       - "Main: Container smoke"
       - "Main: Daily-driver baseline"
+      - "Main: Browser journeys"
       - "Main: Engine compatibility"
+      # Red when a vendor changed its installer, not when main is broken.
+      - "Weekly: Engine installers"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
       # Its PR and merge-group runs are not on main and are filtered out by
@@ -353,6 +356,14 @@ jobs:
                   return;
                 }
               }
+            } else if (workflowName === 'PR: iOS build') {
+              // Retry jobs are queue-only. A main push must actually build
+              // and pass its verdict on this attempt to close a tracker.
+              const required = ['iOS build attempt 1', 'build-ios-verification'];
+              if (!run.run_attempt || !required.every(name => jobs.some(job =>
+                job.name === name && job.run_id === run.id &&
+                job.run_attempt === run.run_attempt && job.conclusion === 'success'
+              ))) return;
             } else if (workflowName === 'Nightly') {
               // The incomplete-cohort receipt job and the unused half of the
               // reusable iOS workflow are intentionally skipped even in a
@@ -462,7 +473,7 @@ jobs:
                 per_page: 1,
               });
               const last = data.workflow_runs?.[0] ?? null;
-              let verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, now });
+              let verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, now });
               if (verdict.overdue) {
                 // Only then: when did this schedule take effect? The commit
                 // that last changed the file's cron lines on the default
@@ -479,7 +490,7 @@ jobs:
                   history.push(at);
                   if (at.crons.join('\n') !== crons.join('\n')) break;
                 }
-                verdict = decideOverdue({ intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
+                verdict = decideOverdue({ file, intervalMs, lastRunAt: last?.created_at ?? null, scheduleChangedAt: scheduleEffectiveSince(crons, history), now });
               }
               const title = trackerTitle(name);
               const tracker = await consolidateTracker(github, context.repo, trackers, title);

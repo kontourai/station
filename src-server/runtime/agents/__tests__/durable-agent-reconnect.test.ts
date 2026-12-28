@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createChatRuntimeFixture } from '../../../__test-utils__/chat-runtime-fixture.js';
 import { createGateTestRegistry } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readStreamUntil } from '../../../__test-utils__/sse-helpers.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
@@ -29,6 +30,8 @@ import { stationAgentRuntimeOwner } from '../durable-agent-owner.js';
 import { configureDurableAgentRecovery } from '../durable-agent-recovery.js';
 
 const temp = trackTempDirs();
+// The person whose chat reconnects is the Station's owner.
+testUsesOwnerIds('owner');
 const cleanup: Array<() => void | Promise<void>> = [];
 beforeEach(() => resetFixtureSqliteSynchronousForTest());
 afterEach(async () => {

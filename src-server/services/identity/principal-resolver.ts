@@ -189,7 +189,16 @@ export type OperatorAuthorityFact =
    * so it resolves to the same `human:local:operator`. Its acts stay
    * attributable to the device through the request's client origin (R1).
    */
-  | { readonly ownerDevice: true };
+  | { readonly ownerDevice: true }
+  /**
+   * A paired device bound to the operator (RD-2: "This is my device"), on a
+   * personal Station, verified from the pairing store at the auth boundary.
+   * It is the operator, narrowed by the device's pairing scope: unlike
+   * {@link ownerDevice} it carries no owner standing, so every check that
+   * needs the operator in person (a host shell, approvals, consent) still
+   * refuses it. Its preset may narrow the operator's powers, never widen them.
+   */
+  | { readonly operatorBoundDevice: true };
 
 /**
  * The single, well-known principal id for Station's local single-operator
@@ -271,7 +280,9 @@ export function resolvePrincipal(
       ? operatorAuthority.locality === 'home-possession'
       : 'ownerDevice' in operatorAuthority
         ? operatorAuthority.ownerDevice === true
-        : operatorAuthority.verifiedOperatorCredential === true)
+        : 'operatorBoundDevice' in operatorAuthority
+          ? operatorAuthority.operatorBoundDevice === true
+          : operatorAuthority.verifiedOperatorCredential === true)
   ) {
     // station#4075 stage 1: `humanPrincipal` REFUSES to
     // mint `LOCAL_OPERATOR_PROVIDER` for any caller — that reservation is

@@ -1,7 +1,9 @@
-import type {
-  ConversationPullRequestLinkObservation,
-  LinkedPullRequestSnapshot,
-  PullRequestLinkIdentity,
+import {
+  type ConversationPullRequestLinkObservation,
+  type LinkedPullRequestSnapshot,
+  type PullRequestLinkIdentity,
+  pullRequestListWording,
+  pullRequestWording,
 } from './conversation-pull-request-links.js';
 import type { OrchestrationSessionSummary } from './orchestration.js';
 import type {
@@ -228,7 +230,8 @@ export type TaskNextAction =
       kind: 'open-pull-request';
       pullRequest: PullRequestLinkIdentity;
       url?: string;
-      label: 'Merge…' | 'Open PR';
+      /** `Open MR` for a GitLab merge request (#4834). */
+      label: 'Merge…' | 'Open PR' | 'Open MR';
     }
   | { kind: 'mark-done'; label: 'Mark done' }
   | { kind: 'dispatch'; label: 'Start' };
@@ -284,6 +287,8 @@ export interface TaskBoardDerivation extends TaskLaneDerivation {
   activity: TaskLaneDerivation['placement'];
   board: TaskBoardPlacement;
   waitingOnYou: boolean;
+  /** Who is working on it, or needs something; absent when nothing is known. */
+  now?: TaskWorkNow;
 }
 
 export interface TaskLaneInput {
@@ -301,6 +306,159 @@ export interface TaskLaneInput {
    * claimed.
    */
   pullRequests: readonly TaskPullRequestFact[] | 'unavailable' | undefined;
+  /**
+   * The agents asked in the Task's chat or handed part of it, besides
+   * `session`: only those whose chats the reader may see. `undefined`: not
+   * read, so nothing is claimed about them.
+   */
+  chatWork?: TaskChatWork;
+}
+
+/** An agent asked to work on a Task whose work has not begun. */
+export interface TaskAgentWaiting {
+  agentId: string;
+  sessionId: string;
+  /** Other work in the Project's folder has to end first. */
+  folderBusy?: boolean;
+}
+
+export interface TaskChatWork {
+  /** The current run of each chat. */
+  runs: readonly TaskSessionFact[];
+  /** Asked, and not started yet. */
+  waiting?: readonly TaskAgentWaiting[];
+  /**
+   * Every chat of the Task was read. Only then can `nobody` be said: to
+   * someone who may not see a chat, its agent is simply not mentioned.
+   */
+  complete?: boolean;
+}
+
+/**
+ * What is happening on a Task right now, whoever is doing it. It stands beside
+ * the status a person sets and never replaces it. The most urgent one wins: an
+ * agent that needs an answer, then one at work, then one still waiting.
+ */
+export type TaskWorkNow =
+  /** `alsoWorking`: how many others are at work meanwhile, when any are. */
+  | { kind: 'answer'; run: TaskSessionFact; alsoWorking?: number }
+  | { kind: 'working'; run: TaskSessionFact; count: number }
+  | ({ kind: 'waiting' } & TaskAgentWaiting)
+  | { kind: 'nobody' };
+
+/**
+ * `undefined` when there is nothing to say: the Task has ended or was not
+ * begun, or a fact that `nobody` would need was not read.
+ */
+export function describeTaskWorkNow(
+  input: Pick<TaskLaneInput, 'task' | 'session' | 'chatWork'>,
+): TaskWorkNow | undefined {
+  const { task, session, chatWork } = input;
+  if (task.status === 'done' || task.status === 'canceled') return undefined;
+  const runs = [
+    ...(session && session !== 'unreadable' ? [session] : []),
+    ...(chatWork?.runs ?? []),
+  ].filter(
+    (run, at, all) =>
+      // A transcript attached from another app is not this Station's to report.
+      run.controlMode !== 'read-only-attached' &&
+      all.findIndex((other) => other.threadId === run.threadId) === at,
+  );
+  const labelled = (label: string) =>
+    runs.filter((run) => orchestrationLifecycleLabel(run) === label);
+  const [asking] = labelled('Needs attention');
+  const working = labelled('Running');
+  if (asking)
+    return {
+      kind: 'answer',
+      run: asking,
+      ...(working.length ? { alsoWorking: working.length } : {}),
+    };
+  if (working[0])
+    return { kind: 'working', run: working[0], count: working.length };
+  const [waiting] = chatWork?.waiting ?? [];
+  if (waiting) return { kind: 'waiting', ...waiting };
+  return task.status === 'in_progress' &&
+    chatWork?.complete &&
+    session !== 'unreadable'
+    ? { kind: 'nobody' }
+    : undefined;
+}
+
+/**
+ * The words for {@link describeTaskWorkNow}, the same on a Task's page, the
+ * board, the lists and Home. `text` stands behind the status ("In progress ·
+ * Scout is working"); `short` stands on its own where the status is above it
+ * or the lane says it. `agent` is the reader's name for the run's agent.
+ */
+export function taskWorkNowWords(
+  now: TaskWorkNow,
+  agent = 'An agent',
+): { text: string; short: string } {
+  switch (now.kind) {
+    case 'answer':
+      switch (sessionAttentionKind(now.run)) {
+        case 'approval':
+          return {
+            text: `${agent} needs your approval`,
+            short: SESSION_STATUS_WORDS.approval,
+          };
+        case 'interrupted':
+          return { text: `${agent} was interrupted`, short: 'Interrupted' };
+        case 'blocked':
+          return { text: `${agent} is blocked`, short: 'Agent blocked' };
+        default:
+          return {
+            text: `${agent} needs your answer`,
+            short: SESSION_STATUS_WORDS.answer,
+          };
+      }
+    case 'working':
+      return now.count > 1
+        ? {
+            text: `${now.count} agents are working`,
+            short: `${now.count} agents working`,
+          }
+        : { text: `${agent} is working`, short: 'Agent working' };
+    case 'waiting':
+      return now.folderBusy
+        ? {
+            text: `${agent} starts when the folder is free`,
+            short: 'Waiting for the folder',
+          }
+        : { text: `${agent} is starting`, short: 'Agent starting' };
+    case 'nobody':
+      return { text: 'nobody working', short: 'Nobody working' };
+  }
+}
+
+/**
+ * What happens on the Task now, unless something about the Task itself waits
+ * for a person: its own question, a block or its failed run says more than
+ * who is at work.
+ */
+export function shownTaskWorkNow(
+  derivation: Pick<TaskBoardDerivation, 'now' | 'rung'>,
+): TaskWorkNow | undefined {
+  const { now, rung } = derivation;
+  return now?.kind === 'answer' || !WAITING_ON_YOU_RUNGS.has(rung)
+    ? now
+    : undefined;
+}
+
+/**
+ * A Task's whole state in one line, for a row that shows nothing else. An
+ * agent's own state stands alone: a phone's row has no room for the status too.
+ */
+export function taskStateLine(
+  status: TaskStatus,
+  derivation: Pick<TaskBoardDerivation, 'now' | 'rung' | 'word'>,
+  agent?: string,
+): string {
+  const now = shownTaskWorkNow(derivation);
+  if (!now) return derivation.word;
+  const { text } = taskWorkNowWords(now, agent);
+  return now.kind === 'nobody' ? `${taskStatusLabel(status)} · ${text}` : text;
 }
 
 const MERGED = 'MERGED';
@@ -372,19 +530,43 @@ function openPullRequestRung(fact: CurrentFact): OpenPullRequestRung {
   return 'prOpen';
 }
 
-const OPEN_RUNG_WORDS: Record<OpenPullRequestRung, string> = {
-  changesRequested: 'Changes requested',
-  conflict: 'Conflicts with base',
-  checksNotPassing: 'Checks not passing',
-  draft: 'Draft PR',
-  stationReviewNeeded: 'Station review needs you',
-  stationReviewPending: 'Station review pending',
-  awaitingReview: 'Waiting for review',
-  repoBlocked: 'Blocked by repository rules',
-  behind: 'Behind base',
-  readyToMerge: 'Ready to merge',
-  prOpen: 'PR open',
-};
+/**
+ * The rung's word for the change request it names: `PR` for a pull request,
+ * `MR` for a GitLab merge request ("Draft MR", "MR open", #4834).
+ */
+const openRungWord = (
+  rung: OpenPullRequestRung,
+  abbreviation: ChangeAbbreviation,
+): string =>
+  ({
+    changesRequested: 'Changes requested',
+    conflict: 'Conflicts with base',
+    checksNotPassing: 'Checks not passing',
+    draft: `Draft ${abbreviation}`,
+    stationReviewNeeded: 'Waiting for review',
+    stationReviewPending: 'Station review pending',
+    awaitingReview: 'Waiting for review',
+    repoBlocked: 'Blocked by repository rules',
+    behind: 'Behind base',
+    readyToMerge: 'Ready to merge',
+    prOpen: `${abbreviation} open`,
+  })[rung];
+
+type ChangeAbbreviation = 'PR' | 'MR' | 'PR and MR';
+
+/** One fact's or a list's abbreviation, singular: `PR`, `MR`, `PR and MR`. */
+const changeAbbreviation = (
+  facts: readonly Pick<PullRequestLinkIdentity, 'provider'>[],
+): ChangeAbbreviation =>
+  (({ PRs: 'PR', MRs: 'MR', 'PRs and MRs': 'PR and MR' }) as const)[
+    pullRequestListWording(facts).abbreviation
+  ];
+
+/** The card's open action for the change request it opens. */
+const openAction = (fact: Pick<PullRequestLinkIdentity, 'provider'>) =>
+  changeAbbreviation([fact]) === 'MR'
+    ? ('Open MR' as const)
+    : ('Open PR' as const);
 
 const OPEN_RUNG_TONES: Record<OpenPullRequestRung, TaskLaneTone> = {
   changesRequested: 'caution',
@@ -400,7 +582,8 @@ const OPEN_RUNG_TONES: Record<OpenPullRequestRung, TaskLaneTone> = {
   prOpen: 'neutral',
 };
 
-const pullRequestLabel = (fact: PullRequestLinkIdentity) => `#${fact.ref}`;
+const pullRequestLabel = (fact: PullRequestLinkIdentity) =>
+  pullRequestWording(fact).reference;
 
 /** A pull request's feedback, only while it is about the head the provider reported. */
 const feedbackOnHead = (fact: CurrentFact) =>
@@ -493,6 +676,10 @@ const SESSION_NEEDS_LABEL = {
   interrupted: 'Resume…',
 } as const;
 
+/** What a person does next for a run that waits for them: "Approve…". */
+export const sessionNeedsLabel = (run: TaskSessionFact) =>
+  SESSION_NEEDS_LABEL[sessionAttentionKind(run)];
+
 /**
  * One Task's lane, rung, words and next action. First match wins, in the
  * numbered order below. Pure, and reads no clock: nothing here ages.
@@ -504,7 +691,10 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   if (isCurrent(fact)) {
     if (isOpen(fact)) {
       const rung = openPullRequestRung(fact);
-      return { word: OPEN_RUNG_WORDS[rung], tone: OPEN_RUNG_TONES[rung] };
+      return {
+        word: openRungWord(rung, changeAbbreviation([fact])),
+        tone: OPEN_RUNG_TONES[rung],
+      };
     }
     if (fact.status.pullRequestState === MERGED)
       return { word: 'Merged', tone: 'neutral' };
@@ -514,13 +704,29 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   return { word: 'Status unavailable', tone: 'caution' };
 }
 
+/**
+ * A Task's activity is that of the run that is at work or asks something, the
+ * Task's own or one from its chat, so every place that files or words a Task
+ * by its activity agrees. Only the Task's own failed run stays in front of
+ * another agent's work: someone still has to look at it.
+ */
 export function deriveTaskLane(input: TaskLaneInput): TaskBoardDerivation {
-  const derivation = deriveTaskActivity(input);
+  const own = deriveTaskActivity(input);
+  const now = describeTaskWorkNow(input);
+  const run = now && 'run' in now ? now.run : undefined;
+  const derivation =
+    run &&
+    run !== input.session &&
+    !(own.rung === 'failed' && now?.kind === 'working')
+      ? deriveTaskActivity({ ...input, session: run })
+      : own;
   return {
     ...derivation,
     activity: derivation.placement,
     board: taskBoardPlacement(input.task.status),
-    waitingOnYou: WAITING_ON_YOU_RUNGS.has(derivation.rung),
+    waitingOnYou:
+      WAITING_ON_YOU_RUNGS.has(derivation.rung) || now?.kind === 'answer',
+    ...(now ? { now } : {}),
   };
 }
 
@@ -707,7 +913,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       kind: 'open-pull-request' as const,
       pullRequest: identityOf(fact),
       ...(fact.url ? { url: fact.url } : {}),
-      label: 'Open PR' as const,
+      label: openAction(fact),
     },
     certainty: 'unknown' as const,
   });
@@ -727,9 +933,11 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       placement: lane('needs_you'),
       rung: 'merged',
       tone: 'neutral',
-      word: 'PR merged',
+      word: `${changeAbbreviation(merged)} merged`,
       detail:
-        merged.length > 1 ? `${merged.length} PRs` : pullRequestLabel(first),
+        merged.length > 1
+          ? `${merged.length} ${pullRequestListWording(merged).abbreviation}`
+          : pullRequestLabel(first),
       statusGlyph: 'pr-merged',
       factTime: first.observedAt,
       nextAction: { kind: 'mark-done', label: 'Mark done' },
@@ -756,10 +964,10 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
         placement: lane(ready ? 'ready_to_merge' : 'in_review'),
         rung: worst.rung,
         tone: OPEN_RUNG_TONES[worst.rung],
-        word: OPEN_RUNG_WORDS[worst.rung],
+        word: openRungWord(worst.rung, changeAbbreviation([worst.fact])),
         detail:
           ready && open.length > 1
-            ? `${open.length} PRs`
+            ? `${open.length} ${pullRequestListWording(open).abbreviation}`
             : pullRequestLabel(worst.fact),
         ...(feedbackNote ? { feedbackNote } : {}),
         ...(worst.fact.status.title ? { reason: worst.fact.status.title } : {}),
@@ -769,7 +977,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
           kind: 'open-pull-request',
           pullRequest: identityOf(worst.fact),
           ...(worst.fact.url ? { url: worst.fact.url } : {}),
-          label: ready ? 'Merge…' : 'Open PR',
+          label: ready ? 'Merge…' : openAction(worst.fact),
         },
         certainty: pullRequestCertainty,
       };
@@ -783,7 +991,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       placement: lane('in_review'),
       rung: 'prUnknown',
       tone: 'caution',
-      word: 'PR status unavailable',
+      word: `${changeAbbreviation([unread])} status unavailable`,
       detail: pullRequestLabel(unread),
       reason:
         unread.status.state !== 'current'
@@ -795,7 +1003,7 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
         kind: 'open-pull-request',
         pullRequest: identityOf(unread),
         ...(unread.url ? { url: unread.url } : {}),
-        label: 'Open PR',
+        label: openAction(unread),
       },
       certainty: 'unknown',
     };
@@ -909,13 +1117,13 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       // Its pull requests were not read: nothing here says it has none.
       certainty: factsKnown ? 'observed' : 'partial',
     };
-  // 22. Everything else is waiting to start.
+  // 22. Everything else is waiting to start. The status a person set says so.
   return {
     ...base,
     placement: lane('idle'),
     rung: 'notStarted',
     tone: 'neutral',
-    word: 'Not started',
+    word: taskStatusLabel(task.status),
     statusGlyph: glyph,
     factTime: task.updatedAt,
     nextAction: start,

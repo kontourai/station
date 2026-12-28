@@ -77,6 +77,7 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
+import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
@@ -864,6 +865,8 @@ export class ConnectionService {
     string,
     ModelCheckObservation
   >();
+  /** Checks a person asked for; a listing of the models is not one. */
+  private readonly testedModelConnections = new Map<string, string>();
   private modelInventoryEpoch = 0;
   private modelInventorySnapshot: LaunchableModelInventory | null = null;
   private modelInventoryRefresh: ModelInventoryRefreshGeneration | null = null;
@@ -1194,6 +1197,11 @@ export class ConnectionService {
     });
   }
 
+  /** When a person last checked this model connection, in this run. */
+  testedAt(connectionId: string): string | undefined {
+    return this.testedModelConnections.get(connectionId);
+  }
+
   /**
    * Write a check receipt, unless a stronger standing one already says more.
    *
@@ -1407,6 +1415,8 @@ export class ConnectionService {
   }
 
   private invalidateUnobservedMutation(): void {
+    // Its program, address or sign-in may be another one now.
+    forgetCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }
@@ -3928,6 +3938,7 @@ export class ConnectionService {
       // so the connection view, the hub card and the provider page all read
       // one derivation instead of the prerequisite guess.
       const checkedAt = new Date().toISOString();
+      this.testedModelConnections.set(id, checkedAt);
       this.recordModelCheck(id, {
         configurationFingerprint: connectionFingerprint(providerConnection),
         checkedAt,

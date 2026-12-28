@@ -490,7 +490,7 @@ describe('the region bar control set', () => {
       chrome: chromeStub({ isDockOpen: false }),
     });
     expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.getByLabelText('Show Chat')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Show/ })).toBeTruthy();
     unmount();
 
     const coarse = renderBar({
@@ -521,6 +521,36 @@ describe('the region bar control set', () => {
       chrome: chromeStub({ isDockOpen: false, isCollapsedDragPreview: true }),
     });
     expect(screen.getByRole('tablist')).toBeTruthy();
+  });
+});
+
+describe('the closed dock is one button', () => {
+  test('closed at the bottom it offers opening and nothing else', () => {
+    const { container } = renderBar({
+      chrome: chromeStub({ isDockOpen: false }),
+    });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(container.querySelector('.chat-dock__header')).toBeNull();
+  });
+
+  test('it names the pane it holds when that is not Chat', () => {
+    renderBar({
+      chrome: chromeStub({ isDockOpen: false }),
+      selected: 'workspace-agents',
+    });
+    expect(screen.getByRole('button', { name: 'Show Agents' })).toBeTruthy();
+  });
+
+  test('a drag starts on it, and the element stays while the bar takes over', () => {
+    const chrome = chromeStub({
+      isDockOpen: false,
+      onHeaderDragPointerDown: vi.fn(),
+    });
+    const { container } = renderBar({ chrome });
+    const surface = container.querySelector('.region-chrome')!;
+    fireEvent.pointerDown(screen.getByRole('button', { name: /^Show/ }));
+    expect(chrome.onHeaderDragPointerDown).toHaveBeenCalledOnce();
+    expect(surface.hasAttribute('data-dock-drag-surface')).toBe(true);
   });
 });
 
@@ -824,7 +854,7 @@ describe('the region controls (from ChatDockHeader, #795 / #1385)', () => {
 
     const collapsed = chromeStub({ isDockOpen: false, dockSnap: 'full' });
     renderBar({ chrome: collapsed });
-    fireEvent.click(screen.getByLabelText('Show Chat'));
+    fireEvent.click(screen.getByRole('button', { name: /^Show/ }));
     expect(collapsed.setRegionOpen).toHaveBeenCalledWith(true);
     expect(collapsed.applyDockSnap).not.toHaveBeenCalled();
   });
@@ -984,8 +1014,11 @@ describe('the bar’s own click surface', () => {
     expect(chrome.applyDockSnap).not.toHaveBeenCalled();
   });
 
-  test('a collapsed bar expands to Half from its surface', () => {
-    const chrome = chromeStub({ isDockOpen: false });
+  test('a collapsed bar at the side expands to Half from its surface', () => {
+    const chrome = chromeStub({
+      isDockOpen: false,
+      effectiveDockSlotPlacement: 'right',
+    });
     const { container } = renderBar({ chrome });
     fireEvent.click(container.querySelector('.chat-dock__title') as Element);
     expect(chrome.applyDockSnap).toHaveBeenCalledWith('half');

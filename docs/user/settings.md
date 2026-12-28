@@ -6,12 +6,17 @@ page in the left rail, or search for a setting by name. You can also find any
 Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-palette)
 (⌘K or Ctrl+K).
 
+Someone you added to a Project sees only their own Appearance and Keyboard
+shortcuts here. The Station's settings are yours as its owner. Their Inbox
+shows the mentions of them in their Projects, and a Task opens from its
+Project.
+
 | Section | Page | Saved |
 | --- | --- | --- |
 | Feature previews | **Advanced** | On this Station |
 | GitHub automations | **Advanced** | On this Station |
 | Developer tools | **Advanced** | To your account when you are signed in, otherwise on this device |
-| Shared answers | **Privacy & sharing** | On this Station |
+| Links to your answers | **Privacy & sharing** | On this Station |
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
 | Computer access | **Advanced** | On this Station (operator only) |
 | Device hosts | **Advanced** | On this Station |
@@ -21,6 +26,9 @@ offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
 settings saved on the Station, it says they couldn't load, says why when the
 Station can't be reached, and offers **Retry**.
+
+In **General → You**, choose **Change…** to set a display name and picture
+on this device. Without a picture, Station uses your initials or saved avatar.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
@@ -42,24 +50,23 @@ on this device. On small screens the list is read-only. See the
 [keyboard shortcut guide](../guides/keyboard-shortcuts.md).
 
 Use Settings search or the command palette to jump to **Accounts and sign-in**,
-**What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
-The usage disclosure lists what the Station reports for each sharing choice.
+**Everything a report can hold**, **Skill shortcuts**, or **Model picker preferences**.
+That row lists everything a daily report can hold.
 
-Use **Settings → Chat → Show estimated costs** to control estimated amounts
-on this device. The **Estimated costs** link under **This device** on the
-Settings overview opens the same switch. Monitoring → Usage, engine account
-activity, Profile insights, and Project Usage share that setting. Estimated
-amounts are marked **est.** Reported amounts keep their original currency or unit.
-**Restore device defaults** turns estimated costs back on if you switched them off.
+In **Settings → Chat → Under each answer**, choose **Customize** to turn
+**Estimated costs** on or off for answers and Usage. With **Chat workspace**
+enabled, you can also choose whether to show the model, cost, duration, tokens
+and time when available. Estimates are marked **est.** Reported amounts keep their
+original currency or unit. The first device with a saved choice supplies it
+to your account. When account preferences are unavailable on a device without
+a personal account, changes stay on that device.
 
-With the Chat workspace preview on, choose **Row details** to customize
-the four-corner chat rows. You can respond to eligible approvals in the
-Inbox with the preview on or off.
+Find **Row details** in the Chats list's filter menu, or under **Actions for
+Chats** on a phone, to choose what a chat's row shows: subagents, pull requests,
+issues, browser tabs and the agent's icon. You can respond to eligible approvals
+in the Inbox.
 
-Settled replies show the model, cost and duration when the engine supplies them.
-With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat → Reply signature**.
-Turn model, cost, duration, tokens and settle time on or off for this device.
+With Chat workspace enabled, **Customize** in **More answer actions** opens the same choices.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
@@ -78,8 +85,8 @@ account** or **Open layout and panes** to open the group's main settings page.
 Each individual setting still links to its own editor. Station rows show device
 names and token trends when those reads are available.
 
-Members can read the saved approval guardian status. Autopilot and delegation
-grants are visible only to the Station Owner. **Unavailable** means Station
+Only the Station owner sees the saved approval guardian status, Autopilot
+and delegation grants here. **Unavailable** means Station
 couldn’t read the status.
 
 In **Settings → Permissions and safety**, **How it is set up now** shows saved approval
@@ -90,10 +97,9 @@ exception. **Rules by agent** shows where each adapter can honor always-allowed
 rules. With the **Codex browser and device tools** preview on, **Partial**
 means a rule can apply to eligible Station browser or Station Control calls,
 including device calls. The session must offer the tool on the bound channel,
-and the usual Project and tool policy still applies. Members can use Preview
-and read the explanations. Only the Station Owner can change Station permission
-or safety settings. With the Autopilot
-preview on, the Owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
+and the usual Project and tool policy still applies. Only the Station owner can
+change Station permission or safety settings. With the Autopilot preview
+on, the owner can pick 1, 4, 6, or 24 hours in Home’s Permissions
 picker for a chat on this Station. The duration starts when Station creates
 the grant before the first turn. The Permissions picker in a running chat can
 turn Autopilot on or stop it. Manage grants across chats under
@@ -150,9 +156,9 @@ much technical detail you want back; each choice saves as you make it, and
 **Clear answers** removes them. A choice still being saved when you leave Settings
 is still sent, in order, so the last choice you made is the one that is kept. A choice is
 sent only to the Station and session it was made on: switching Station or signing
-out drops one still waiting rather than sending it anywhere else. Station adds the answers to every chat on its own
-engine on this Station. Unanswered questions add nothing, and external engines
-build their own context.
+out drops one still waiting rather than sending it anywhere else. Station adds
+the answers to chats on its own engine unless others can read the replies.
+Unanswered questions add nothing, and external engines build their own context.
 
 #### Settle when merged
 
@@ -208,7 +214,8 @@ search Settings for **password** and open **Accounts and sign-in**.
 4. Open **Project settings → People and access** and invite someone. They
    choose a username and password, sign in and accept the invitation. Approve
    their browser separately. A Project invitation covers that Project's
-   published work, including future publications.
+   published work, including future publications. They find it on their Home,
+   under **Shared with you**.
 
 If the deployment controls sign-in, open **Configuration** to see which settings
 the operator manages on the server.
@@ -238,7 +245,10 @@ how chats use the folder. The folder path belongs to that Station. Open
 **Chat defaults** lets you pick the starting agent, model and approval mode.
 The composer can override these. For an outside engine, the provider and
 account appear beside a link to that engine in **Customize**. The
-**Agents offered** row limits which agents appear in the composer.
+**Agents offered** row limits which agents appear in the composer. For a Project
+with a folder, **Copy chats from other tools** decides whether Station copies
+the chats you have there with Claude Code, Codex and other tools
+([details](getting-started.md#see-conversations-started-outside-station)).
 
 **Views** orders and hides tabs. Hiding a view keeps it installed.
 **Overview** and **Files** always appear. Use **Add one of your apps** to add
@@ -249,19 +259,23 @@ an app view to this Project. Removing its view leaves the app installed.
 In **General → Instructions for agents**, the Station operator can set a
 one-line **Goal** of up to 200 characters and **Instructions** of up to
 16,000 characters. Every new chat and Task in the Project receives this
-brief on its first turn, on every engine. Running chats keep their original
-brief. The **Description** is display text in Station.
+brief on its first turn, on every engine. Members with `edit` can also
+change the Goal and Instructions in a shared Project. Running chats keep their
+original brief. The **Description** is display text in Station.
 
-Station’s engine still receives legacy rules from Project knowledge until an
-operator saves a choice. **Copy them here** adds those rules to the draft.
+In the Station owner's private Project chats, Station’s engine still receives
+legacy rules from Project knowledge until the operator saves a choice.
+**Copy them here** adds those rules to the draft.
 **Dismiss** ends delivery from Knowledge and keeps the existing instructions.
 Use **Save** to apply the choice.
 Before importing a Setup Bundle, review its Project name, goal and
 instructions in the preview.
 
 The **Project memory, models and usage** preview adds a memory index to the
-first turn. New chats see note titles as background and can open notes with
-`read_project_note`. The operator can edit or delete notes under
+first turn of the Station owner's private Project chats. The agent sees note
+titles as background and can open notes with `read_project_note`. Station
+leaves memory out when someone else owns the chat or can read its answers.
+The operator can edit or delete notes under
 **Previews → Memory** and inspect token use under **Previews → Usage**.
 Saved Task model and effort defaults still apply while the preview is on.
 Use **Clear** in **Chat defaults** to remove them.
@@ -301,7 +315,8 @@ invitation shares only the message you review.
 
 With the **Coordinator in #general** preview on (`project-room-coordinator`),
 the Agent you ask in a Project Room's `#general` channel works as the
-Project's coordinator. Send work, updates and questions as they come up. Each
+Project's coordinator. Only the Station owner can ask an Agent in a Project
+channel. Send work, updates and questions as they come up. Each
 reply ends with a line saying where your message went:
 
 - **Answered here**: a quick question gets its answer in the channel and
@@ -333,9 +348,10 @@ top of `#general`, posts one line per open Task with its link, whether a
 written answer exists, and what it is waiting on. Open the Task to read its
 work under your own access. Cards show a short reason when a Task cannot
 start. Private Task output and diagnostic details stay out of the channel.
-Each request starts a fresh coordinator Session that reads the Project brief
-and memory, the channel's recent messages and a short report per Task. The
-conversation never needs compacting.
+Each request starts a fresh coordinator Session that reads the Project brief,
+the channel's recent messages and a short report per Task. In a shared
+Project, Station leaves Project memory out of these answers. The conversation
+never needs compacting.
 
 Project settings → **Coordinator** sets the limits. Station enforces them;
 they are not instructions to the model:
@@ -358,8 +374,9 @@ with Project sharing and separate deployment sign-in disabled.
 ### Pause, archive, delete
 
 **General → Archive or delete** stops or removes a Project's work.
-Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
-always offered:
+Pause is a Feature Preview (`project-pause-archive`). Archive and Delete
+need no preview. On a personal Station only the Station owner, using the
+host or one of their own devices with full access, can delete a Project.
 
 - **Pause** asks every running chat in the Project to stop. No message,
   schedule or restart starts a turn there until you **Resume**. Station
@@ -380,7 +397,7 @@ always offered:
     and the messages in the Project's channels, also those other people wrote.
     With its settings go tool choices, agent teams, S3 connections, sign-ins made
     for this Project only, its Discord access and open invitations.
-  - Stays: Tasks with their files and recordings, chats, agents, registered knowledge libraries, and the
+  - Stays: Tasks with their files, recordings and history, chats, agents, registered knowledge libraries, and the
     repository with its branches and pull requests. If the Project works in a folder without a repository, the
     folder and its files stay. They're work and settings you may still
     need. Find the Tasks with Search; they stay linked to their pull requests.
@@ -701,8 +718,9 @@ Station could not stop.
 
 ## Third-party history
 
-On a personal Station, the owner can let global **History** browse older
-conversations from other coding tools and import the ones they choose. Open
+On a personal Station, the owner can browse older conversations from other
+coding tools and import the ones they choose, with **Filter chats → Import from
+other tools…** in the Chats list. Open
 **Settings → Advanced → Host options → Third-party history**. Turn on
 **Browse other tools’ history**, then turn on each engine to read: Claude
 Code, Codex, OpenCode, Grok or Custom engines. Everything is off by default.
@@ -713,7 +731,8 @@ Browsing reads the provider’s own local store and leaves the transcript there.
 whole setting, stops browsing and imports for it at the next request,
 including an import already running. Conversations already imported stay.
 Custom engines (ACP) list sessions only when Station was started with
-`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages.
+`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages. Without it their switch
+is off and says so; the setting to copy stands under **Details**.
 
 Only the owner can see or change this setting, from this Station or one of
 their own devices; an agent cannot change it. A hosted Station does not offer
@@ -736,7 +755,7 @@ Turning it off keeps text and drafts visible and stops remote chat operations.
 Older held chats require confirmed **Reconnect chat** before continuing. See
 [starting a chat](getting-started.md#start-your-first-chat).
 
-With **Station Fleet** enabled, **Inbox → Updates** shows the outcome of
+With **Station Fleet** enabled, **Inbox** shows the outcome of
 standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
 compares work by Station, outcome or day.
 
@@ -768,7 +787,7 @@ removed, or kept for a stated reason
 | `peer-delegation-recovery` | Remote delegation recovery | Records eligible portable requests to a paired Station, shows retained attempts on the calling Task and recovers the accepted result after a restart. See [Delegation attempt claims](https://github.com/kontourai/station/blob/main/docs/guides/delegation-attempt-claims.md#recover-a-paired-delegation-after-restart). | Off by default on personal Stations. Looks up pending attempts under the original peer grant. Delivering a result can wake the calling Agent and spend model credits. Turning it off hides the Task view and stops new tracking while existing attempts can still recover. |
 | `reviewed-usage-tariffs` | Reviewed tariff sources | Lets the operator review exact Bearing source bytes and route/model tariff bindings for later usage capture. | No default price or live fetching. Retail values remain separate from billing, subscription fees and quota. Historical snapshots stay frozen. |
 | `codex-bound-browser-device-tools` | Codex browser and device tools | Offers eligible Codex Sessions the built-in browser and device tools over a bound channel. A new Codex Session whose Agent has Station Control also gets every Station Control tool on that channel instead of a header token, which adds about 110 KB of tool definitions to each thread. | Calls require current Project access and tool approval policy; browser pages and device contents can contain private data. Changing this choice retires existing bindings; start a new Session to use it again. |
-| `station-default-tools` | Station tools in chats | Off by default. Gives each new chat you start a small set of Station tools on any Agent, for Claude Code, Codex, OpenCode and other ACP engines that support HTTP MCP, Muse Code (a version that takes session MCP servers) and the GitHub Copilot SDK engine: find, read, fork and settle chats, and delegate work to another Agent. Each Agent shows the set as **Station tools** in its Tools tab, where you can remove it or choose its tools; with this off the row stays and says so. Each chat's **This chat** details show the tools it has, or why it has none; with this off they show nothing. See [Station tools in your own chats](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#station-tools-in-your-own-chats). | Each tool acts with your access, and a chat can start a delegated task, which runs an engine and can spend model credits. Adds about 11 KB of tool definitions and 1 KB of instructions to a chat's context (less where Claude loads tools on demand). New work starts only in the chat's own Project or folder, never with Station Assistant, and a task it starts never acts as you. Applies to chats started while it is on; delegated tasks, chats an agent started and hosted Stations never get the set. |
+| `station-default-tools` | Station tools in chats | Off by default. Gives each new chat you start a small set of Station tools on any Agent, for Claude Code, Codex, OpenCode and other ACP engines that support HTTP MCP, Muse Code (a version that takes session MCP servers) and the GitHub Copilot SDK engine: find, read, fork and settle chats, and delegate work to another Agent. Each Agent shows the set as **Station tools** in its Tools tab, where you can remove it or choose its tools; with this off the row stays and says so. Each chat's **Details › Setup** shows the tools it has, or why it has none; with this off it shows nothing. See [Station tools in your own chats](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#station-tools-in-your-own-chats). | Each tool acts with your access, and a chat can start a delegated task, which runs an engine and can spend model credits. Adds about 11 KB of tool definitions and 1 KB of instructions to a chat's context (less where Claude loads tools on demand). New work starts only in the chat's own Project or folder, never with Station Assistant, and a task it starts never acts as you. Applies to chats started while it is on; delegated tasks, chats an agent started and hosted Stations never get the set. |
 | `codex-tool-families` | Codex tool families | New Codex Sessions that use Station Control over its header token list a short index of tool families instead of every tool and load a family when they need it. Needs Codex 0.167.0 or later; never applies to the Codex browser and device tools channel, Claude or ACP engines. | A resumed Session starts at the index again and reloads the families it uses. Turning it on applies to new Sessions; a thread that started without families keeps every tool on resume. Turning it off also applies on resume. A running Session keeps what it started with. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Adds a GitHub Copilot engine (`copilot-sdk`) that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, steering, rewind and subagent reporting. The engine appears at the next Station start after you turn it on, when `copilot` is on PATH. Separate from the ACP `copilot` connection. | Each message spends your Copilot requests. Uses the CLI's own sign-in. Approvals you saved in the Copilot CLI itself still apply. Not offered on hosted Stations; a managed policy with an allow list refuses it. Turning it off stops new sessions and messages; stop and open approvals stay available. See [the decision](https://github.com/kontourai/station/blob/main/docs/decisions/copilot-sdk-engine.md). |
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Lessons need a personal Station on Mac or Linux; on Windows this preview isn't listed. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
@@ -776,30 +795,30 @@ removed, or kept for a stated reason
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
-| `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
+| `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Somebody else's chat with an agent that can reach your computer is not summarized. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
 | `project-supervision` | Project supervision | Retains opted-in Task supervision and reconciles missed next actions through the conversation inbox. | Needs Coordinator chat. May queue model turns; current access, Task incarnation, waits, capacity and original delivery keys still govern placement. |
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks or existing chats (`post-to-thread`) under retained budgets, and enables durable reactive PR/workflow watches (`watch_pull_request`, `watch_workflow_run`). | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. Turning it off pauses reactive watch wakes and refuses new watches without losing persisted subscriptions. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
-| `usage-views` | Usage views | Adds preset and custom views with bars and tables to Monitoring → Usage. | Saved views stay on this device. Splitting a view by provider reads one rollup per recorded provider. |
-| `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
+| `usage-views` | Usage views | Adds preset charts and tables by day, model, provider or project to Monitoring → Usage. | Splitting a view by engine reads one rollup per recorded provider. |
+| `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing in **Details → Setup**, including any engine-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. It keeps short notes about that work on Home. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Notes can contain work details; access to each source is rechecked, and finished notes expire after seven days. Turning it off keeps your choice of chat and its notes; nothing is woken and queued updates are not sent. |
 | `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `ops-cockpit` | Ops Cockpit | Reveals work lanes and a read-only Orbit strip in the installed Ops Cockpit reference layout. The strip has its own Orbit preview and access checks. | Off by default. Install the reference package separately. This controls the reference pane. Plugins can use the general read-only SDK APIs under their usual access rules. |
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
-| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
+| `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Project members see their own Appearance and Keyboard shortcuts. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Settlements and chat snoozes sync across devices. Turning it off keeps saved choices, restores turn-based grouping and uses local snoozes. No provider cost. |
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
-| `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
+| `notification-inbox` | Notification inbox | Shows a burst of in-app alerts together and adds a choice of which alerts pop up. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the original alert stack. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
-| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
+| `private-memory` | Private memory | Private memory you can check, search and delete. New chats start with what you confirmed. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `remote-task-engines` | Remote task engines | Lets you send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines, and catches up on their messages and pull requests. | Prompts and repository code leave this computer, and Station's sandbox and approval settings do not apply there. Each task spends your vendor account's credits. Every connection needs its own acknowledgement and token. A managed policy turns a vendor off unless `limits.engines.remoteTasks` names it. Once a connection is ready, a Remote task engine Agent appears; its model picker lists your ready connections, and a chat sends only what you type there (never an agent's, a schedule's or an automation's message). Station polls a task while a chat message is waiting for its reply, or while you have it open through the API, and stops when it rests. Stop in a Devin chat stops following without ending the Devin session. Turning the preview off stops sending and polling; removing a connection or its token still works. |
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
-| `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Advanced on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
+| `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Usage numbers on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
 | `fleet-consumer-probes` | Fleet consumer probes | Sends a test request to a peer-contributed model before routing work to it. | Can spend a completion on another Station. |
 | `parallel-worktree` | Parallel worktree changes | Shows overlapping files in active worktrees and adds a turn diff and Undo action to checkpoint details. With Chat workspace also enabled, turn patches support line comments saved on this Station. | Checks Git when you open a Session or turn diff. Undo changes workspace files. |
 | `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Workspace. | Off by default. Reads folder metadata in the background, up to one million entries or one minute per worktree. Sizes can be partial and are cached in memory. |
@@ -831,7 +850,7 @@ removed, or kept for a stated reason
 | `github-issue-import` | GitHub issue import | In a local Project’s Tasks, browse open GitHub issues, add one to the backlog or prepare an interview in chat. | Off by default on personal Stations. Uses the host’s GitHub CLI login. Sending a draft can spend model credits. Turning it off leaves existing Tasks and links in place. |
 | `task-tracker-follow-ups` | Task tracker follow-ups | Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message. | Uses the host's `gh` login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's `gh` uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief. |
 | `task-resume` | Resume ended Tasks | Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading its follow-ups (see [Resume an ended Task](concepts.md#resume-an-ended-task)). | Off by default, personal Stations only. Resume starts nothing; dispatch the Task to start work. Canceled Tasks stay ended. Agents, paired devices of other people, account members and GitHub comments cannot resume. Turning it off hides Resume; recorded resumes stay on the Task. |
-| `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require Pull request agent feedback. |
+| `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from **Follow-ups** on All Tasks. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require Pull request agent feedback. |
 | `pull-request-agent-feedback` | Pull request agent feedback | Sends a chat's agent one message when a pull request it owns has failing checks, unresolved review threads, a merge conflict or a merge queue removal. Also shows linked pull request status in Chats and on Tasks. Turn agent delivery on per pull request from the pull request's ⋯ in a chat's Details, or once for a Project in **Pull requests**. Tasks can also watch the pull requests they keep (Project settings → **Pull requests**, or **Watch pull requests** on a Task). | Uses the host's `gh` login to check GitHub every few minutes. Large check lists can require multiple requests. Off by default, personal Stations only. Waits while the agent works or waits on you; pauses after 3 rounds on one push. A watching Task gets a set number of fix attempts, then waits for you; its agent may not merge, arm auto-merge or force-push, and asks you before changing CI configuration. |
 | `pull-request-workspace` | Pull request workspace | Search loaded pull requests, review checks and files, and link pull requests opened from a chat. Wide panes keep the list beside the review. [Using the workspace](pull-request-guides.md). | Off by default. |
 | `pull-request-references` | Pull request references | In a chat reply, type `#` to pick a pull request from this chat's links or the repository's recent ones, search by title or type a number. The draft shows a chip; the sent message links it. Station offers to link the pull request to the chat. [Reference a pull request](getting-started.md#reference-a-pull-request). | Off by default. Opening the menu and each search read the repository through the host's `gh` or `glab` login; answers are reused for 30 seconds. |
@@ -856,10 +875,10 @@ removed, or kept for a stated reason
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
 | `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms), name a maintainer, suspend an Agent and invite a saved team. | Turning it off keeps suspended Agents suspended. You can still resume them in **Project settings → Agents**. Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `owner-task-connections` | Local task connections | Lets the desktop app or a browser opened by the local launcher request a task connection on a personal Station. | Review the destination in a separate window. With **Dynamic HTTPS routes** on, browser review needs a separate [approval origin](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). The receiver must approve, and only the operator can replace or remove saved connections. |
-| `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
-| `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
+| `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** on the Station page, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
+| `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In the Chats list, choose **Filter chats → Chats on another Station…** to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
-| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On a computer, the two buttons at the top right show and hide the bottom and right panels. The closed bottom panel keeps a bar with its tabs, unless you switch off **Settings → Chat → Show a bar for the closed bottom panel**. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks appears when the chat has linked changes, unless you’ve hidden it. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
+| `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On a computer, the two buttons at the top right show and hide the bottom and right panels. The closed bottom panel keeps its tabs unless you turn off **Settings → Chat → Show a bar for the closed bottom panel**. A button in the corner then opens it. On phones, swipe a chat row left for Snooze and Mark done. Open Details for Setup, Usage and Work. Details also opens from an answer (**About this answer**) or ⌘K's **This chat** group. The chat menu adds **Switch agent…** and **Start fresh context…**, an answer's menu adds **Restore files to here…**, and `/fresh`, `/usage` and `/tools` act on the open chat. Account limits in Setup, Usage and **Switch agent** need the Station's `access:manage` grant. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat; its **+** menu leaves **Continue with another agent…** and **Reset agent context…** to the chat menu. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width and chat list status filter are saved on this device. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. Opening Details reads the chat’s usage and work; the sections you fold are remembered on this device. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `cli-session-groups` | Session groups | Creates and supervises groups of local Tasks for explicitly bound external Engines. | Personal Stations. Running a group can spend provider credits. Turning the preview off stops new group operations. Tasks that already started keep their individual Session controls. |
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
@@ -1020,7 +1039,7 @@ brings the warnings back. To bring one back sooner, use
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
 Feature previews**, then open a Task and choose the **Review** tab.
-Choose its plan, Brief, output or answer, select text and comment. Expand a
+Choose its plan, summary, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
@@ -1147,8 +1166,7 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. **Cost** marks estimates **est.** and follows **Show
-estimated costs**. Token counts show input, output and any total the engine
+engine reported them. **Cost** marks estimates **est.** and follows **Estimated costs**. Token counts show input, output and any total the engine
 supplied. **Not reported** means the engine omitted that value. Each arm also
 shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
@@ -1272,16 +1290,14 @@ or blocked. Resuming a finished Task leaves its former lead stopped.
 Project reads that checkout's instructions, so a checkout far behind its
 upstream can give it rules the upstream has since dropped. With the preview on,
 Project settings → **Workspace** warns when the current branch is at least
-**Stale checkout after commits** (default 50) behind its upstream, has lacked
-an upstream commit for **Stale checkout after days** (default 3), or was last
-fetched at least that many days ago, and shows `git -C <directory> pull
+50 commits behind its upstream, has lacked an upstream commit for three days,
+or was last fetched at least that many days ago, and shows `git -C <directory> pull
 --ff-only` to copy. Station never runs it. The counts come from the last
 fetch, whose time the warning shows; Station does not fetch. A checkout whose
 git config sets options Station does not run git with (for example a
 credential helper) shows a line saying it was not compared, and one Station
 could not read says it could not compare it. A folder that is not a git
 checkout, a detached HEAD, or a branch without a local upstream shows nothing.
-The two thresholds are in **Settings → General → Agent runs**.
 
 **Settings → General → Agent runs → Chats without a project** chooses where a
 new chat with no project runs: **Private folder** (the default, a folder of
@@ -1359,7 +1375,7 @@ initials or emoji, and the time zone for usage refresh times. **Save profile**
 keeps those changes on this device. For fonts, colors and spacing, select
 **Appearance** under **Personal preferences**. Turn the preview off to return
 to Profile and the original menus.
-The preview loads reports on demand and stores saved layouts in this browser.
+The preview loads reports on demand.
 It grants no additional permissions.
 
 With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
@@ -1367,20 +1383,13 @@ or **Usage & insights**. Each saved Station reports its own role when available.
 Choose **Switch** to change the active Station throughout the app and reopen
 the same page there. Check the Station name before managing people, devices,
 projects or requests. Controls follow the permissions confirmed by that Station.
-If a Station needs access, reconnect from the header. Usage views are saved
-separately for each Station.
+If a Station needs access, reconnect from the header.
 
 On a phone, open **Account and settings** in the header, expand **Panels**
 and choose the panel you want to bring back.
 
 In **Usage & insights**, choose a UTC period and a daily metric above the chart.
-Open **Customize and save views**. Under **Sections**, switch on **Comparison**
-to compare the previous period, or hide a section you don't need.
-Drag a grip or tap it and choose a position. With a keyboard, focus the grip
-and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
-Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
-replaced a view you tried to delete, Station shows the current list and keeps
-your draft. Check the list before saving or deleting again.
+Open **Previous period** under the summary to compare a bounded period with the preceding one.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
@@ -1398,10 +1407,11 @@ own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
 the Station-wide Feature previews above.
 
-**Inbox row actions preview** adds desktop right-click (`ContextMenu` /
-`Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
-metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
-shelf at the top of Chats (saved per authority on this browser).
+Right-click a row or press Shift+F10 to open its actions on a computer.
+**Inbox row actions preview** adds pinning, ID copy and a Details sheet
+to this menu. On a phone it adds Pin and Unpin for a selection and ID copy
+for a single row. Pinned rows appear at the top of Chats, saved separately
+for each Station on this browser.
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
 as a state icon and its number (open, draft, merged or closed, with a dot for
@@ -1415,6 +1425,8 @@ or words from the title in any order. The matching link appears first. The
 Chats filter searches loaded rows. **Search** and **Search Project** also
 look through up to 500 recent local chats on a personal Station and return up
 to eight matching chats from that history. Select a result to open its chat.
+Those results are labelled **Linked pull request**, **Linked merge request**
+(GitLab), or **Linked pull and merge requests** when both kinds match.
 If Station has no current title, use the number or URL.
 
 **Swipe actions preview** lets you swipe a conversation left in the desktop dock’s touch inbox to reveal
@@ -1524,7 +1536,7 @@ source the first poll establishes a baseline. Check later matches with
 Task. Select a matching number in **Import issue** to review it yourself.
 Making a rule live separately can start a paid agent in a new Task.
 
-## Shared answers
+## Links to your answers
 
 This section lists the answer links you have created, with their state and
 expiry, and lets you revoke them. See [Share an answer](sharing-answers.md).
@@ -1535,11 +1547,11 @@ Configuration the Browser and Device panes keep out of their toolbars. The
 Browser's **⋯ › Browser settings…** opens it on that Browser's Project.
 
 - **Agent JavaScript** lets agents run scripts in the chosen Project's
-  pages. It is off by default, and only the operator or a Project admin can
-  change it.
-- **Shared local servers** (operator only) lists the local servers the
-  Project's admins can open in the Browser. **Find local servers** suggests
-  some, and nothing is shared until you choose it. Shared servers appear as
+  pages. It is off by default. On a personal Station, only the Station owner
+  can change it.
+- **Shared local servers** (operator only) lists local servers for this
+  Project. Sharing a server doesn't grant Browser access. **Find local
+  servers** suggests some, and nothing is shared until you choose it. Shared servers appear as
   buttons on an empty Browser.
 - **Open device setup** opens the device setup wizard: the device helper,
   sharing devices with Projects, and agent device access. It is hidden for the
@@ -1563,8 +1575,8 @@ Only the Station operator sees this section, on a personal Station. Turn on
 **Let agents ask to use a window** to let your own Agent
 sessions ask for one window at a time. It is off by default, and turning it
 off ends every approval. The section lists anything this computer still
-needs (for example Cua Driver, or an X11 session instead of Wayland) with
-**Check again**. Under **Requests**, choose **Choose window**, pick the exact
+needs (for example a missing helper program, or an X11 session instead of
+Wayland) with **Check again**; **Details** names the program, Cua Driver. Under **Requests**, choose **Choose window**, pick the exact
 window, optionally allow clicking, scrolling and typing, then **Approve** or
 **Decline**. Under **Approved windows**, **Watch** shows the window live with
 **Take control**, and **Stop and revoke** ends the approval.
@@ -1697,10 +1709,11 @@ upgrade dialog.
 
 ## About
 
-**Settings → About** shows the app version, links to **Build details** and
-**Diagnostics**, the open source packages bundled into the app with their
-licenses, and links to the privacy policy, license and support. Development
-servers have no license list.
+**Settings → About** shows the app version. **Build details** has the commit,
+with **Copy**, for a report. The page also links to **Diagnostics**, the
+privacy policy, the license and support, and lists the open source packages
+bundled into the app with their licenses. Development servers have no license
+list.
 
 ## People and setup access
 
@@ -1735,9 +1748,9 @@ privacy details.
 On a personal Station, enable **Conversation database retention** under
 **Settings → Advanced → Feature previews**. Station checks for conversations
 that have been inactive for 30 days. Their titles stay in history and remain
-searchable. Open a conversation to restore its transcript and continue with
-the usual message controls. Deleting the conversation uses the usual delete
-action.
+searchable. Each keeps its name, Project, agent and state in the
+chat list. Open a conversation to restore its transcript and continue with
+the usual message controls.
 
 The preview keeps conversations that exceed 64 MiB or 100,000 rows in the
 hot database. Windowed usage reports and message-search drilldowns read
@@ -1751,7 +1764,7 @@ archival. The two changes are compatible and can ship independently.
 Enable **Database storage report** to see the archive alongside the hot
 database. The hot file can shrink after compaction, while the archive grows as
 it takes ownership of event and content rows. Turning retention off stops
-new moves. You can still open, continue, or delete archived conversations.
+new moves. You can still open and continue archived conversations.
 The [configuration reference](https://github.com/kontourai/station/blob/main/docs/reference/config.md#conversation-database-retention)
 covers the inactivity window and disk budget.
 

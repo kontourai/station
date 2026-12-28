@@ -150,6 +150,7 @@ vi.mock('../components/chat-dock/DelegationLauncher', () => ({
 }));
 
 import { MutableSessionDetail } from '../components/session-detail/MutableSessionDetail';
+import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
 import {
   recordSequencedLiveEvent,
@@ -309,7 +310,7 @@ describe('composer', () => {
       screen
         .getByRole('textbox', { name: 'Message' })
         .getAttribute('placeholder'),
-    ).toContain('Type a message');
+    ).toContain('Write a message');
   });
 });
 
@@ -354,6 +355,28 @@ describe('header', () => {
 
   test('offers no Open in chat when the chat cannot rehydrate the session', async () => {
     await renderDetail(baseSession({ assignedAgentSlug: undefined }));
+    expect(screen.queryByRole('button', { name: 'Open in chat' })).toBeNull();
+  });
+
+  test('says which engine is missing instead of a button that leads back here', async () => {
+    const navigate = vi.spyOn(navigationStore, 'navigate');
+    const view = await renderDetail(
+      baseSession({ provider: 'claude', assignedAgentSlug: 'claude' }),
+    );
+    expect(screen.queryByRole('button', { name: 'Open in chat' })).toBeNull();
+    expect(
+      screen.getByText(/Claude Code isn't set up on this Station\./),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Set it up' }));
+    expect(navigate).toHaveBeenCalledWith('/customize/engines');
+    navigate.mockRestore();
+    view.unmount();
+
+    await renderDetail(baseSession({ assignedAgentSlug: 'removed-agent' }));
+    expect(
+      screen.getByText(/This chat's agent isn't on this Station\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set it up' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open in chat' })).toBeNull();
   });
 

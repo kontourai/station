@@ -1,10 +1,12 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
 import { type ReactNode, type RefObject, useId } from 'react';
-import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
-import { NameTaken } from '../state/NameTaken';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 
 export { EnvironmentPicker as NewProjectEnvironmentPicker } from '../EnvironmentPicker';
 
@@ -88,10 +90,8 @@ interface IdentityFieldProps {
   iconDisabled: boolean;
   name: string;
   derivedName: string;
-  /** The duplicate name a REFRESHED project list supported, and a free one. */
-  nameConflict?: ProjectNameConflict | null | undefined;
-  /** The id of what the form says about this name, at its button. */
-  nameNoticeId?: string | undefined;
+  /** Why this name can't be used, in the place of the line under it. */
+  nameNotice?: AttachedNoticeMessage | null;
   /** A Project has this name for certain: this is the field to change. */
   nameRefused?: boolean;
   showIconChoices: boolean;
@@ -111,8 +111,7 @@ export function NewProjectIdentityField({
   iconDisabled,
   name,
   derivedName,
-  nameConflict,
-  nameNoticeId,
+  nameNotice = null,
   nameRefused = false,
   showIconChoices,
   iconCandidatesFetching,
@@ -125,6 +124,7 @@ export function NewProjectIdentityField({
 }: IdentityFieldProps) {
   const iconLabelId = useId();
   const iconPreviewId = useId();
+  const nameNoticeId = useId();
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-name">
@@ -157,19 +157,14 @@ export function NewProjectIdentityField({
           value={name}
           required
           aria-invalid={nameRefused ? true : undefined}
-          aria-describedby={nameNoticeId}
+          aria-describedby={nameNotice ? nameNoticeId : undefined}
           onChange={(event) => onNameChange(event.target.value)}
         />
       </div>
-      {nameConflict && (
-        <NameTaken
-          id="new-project-name-error"
-          suggestedName={nameConflict.suggestedName}
-          onUse={onNameChange}
-        />
-      )}
-      {hint && <p className="editor-field-hint">{hint}</p>}
-      {children}
+      <AttachedNotice notice={nameNotice} id={nameNoticeId}>
+        {hint && <p className="editor-field-hint">{hint}</p>}
+        {children}
+      </AttachedNotice>
       {showIconChoices && (
         <ProjectIconPicker
           idPrefix="new-project-icon"

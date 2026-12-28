@@ -1,0 +1,11 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"README.md","note":"Read the new passage on joining and on ending sharing, and the pages that link to this guide: they repeat neither.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the new passage on joining and on ending sharing, and the pages that link to this guide: they repeat neither.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the new passage on joining and on ending sharing, and the pages that link to this guide: they repeat neither.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}

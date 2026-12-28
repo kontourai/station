@@ -1,5 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -13,6 +12,7 @@ import {
 } from '../browser-specs-by-hand.mjs';
 import BrowserSpecsReporter from '../browser-specs-reporter.mjs';
 import { isPrivateInEither, isPrivateSpec } from '../e2e-public-failures.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 const makeTempDir = trackTempDirs();
 const SCRIPT = resolve('scripts/browser-specs-by-hand.mjs');
@@ -78,6 +78,9 @@ describe('the plan', () => {
     );
     expect(stderr).toBe('');
     expect(stdout).toContain('Part 1, product: tests/schedule.spec.ts');
+    expect(stdout).toContain(
+      '::notice title=Browser specs::1 to run: schedule.spec.ts. 0 left out.',
+    );
     expect(status).toBe(0);
   });
 
@@ -163,7 +166,7 @@ describe('the result', () => {
   };
 
   it('names each file with its first failure, and what did not finish', () => {
-    const { red, text } = renderReport(
+    const { red, text, note } = renderReport(
       specResults(asked, results()),
       2,
       'a'.repeat(40),
@@ -177,6 +180,9 @@ describe('the result', () => {
       '| alpha.spec.ts | passed | 2 of 2 |  |',
     ]);
     expect(text).toContain('2 not run here');
+    expect(note).toBe(
+      '1 of 4 files failed: beta.spec.ts. 1 of 4 files did not finish: delta.spec.ts.',
+    );
   });
 
   it('is green only when every asked file has passed or was skipped', () => {
@@ -240,6 +246,82 @@ describe('the result', () => {
     );
     expect(status).toBe(1);
     expect(stdout).toContain('| alpha.spec.ts | did not finish |');
+    expect(stdout).toContain(
+      '::error title=Browser specs::1 of 1 files did not finish: alpha.spec.ts.',
+    );
+  });
+
+  it('stays red when a part ended with an error although no file failed', () => {
+    const from = makeTempDir('browser-specs-by-hand-green-');
+    writeFileSync(
+      join(from, 'results.json'),
+      JSON.stringify(specResults(['tests/alpha.spec.ts'], results())),
+    );
+    const report = (RUN: string) =>
+      spawnSync(process.execPath, [SCRIPT, 'report', `--from=${from}`], {
+        encoding: 'utf8',
+        windowsHide: true,
+        env: {
+          ...process.env,
+          GITHUB_STEP_SUMMARY: '',
+          PARTS: JSON.stringify([{ specs: 'tests/alpha.spec.ts' }]),
+          LEFT: '0',
+          SHA: 'b'.repeat(40),
+          RUN,
+        },
+      });
+    expect(report('success').status).toBe(0);
+    const ended = report('failure');
+    expect(ended.status).toBe(1);
+    expect(ended.stdout).toContain('| alpha.spec.ts | passed | 2 of 2 |');
+    expect(ended.stdout).toContain(
+      'The table shows no failed file, but a part ended with an error.',
+    );
+  });
+
+  it('names the red files of a part on the page, and nothing in a green one', () => {
+    const root = makeTempDir('browser-specs-by-hand-part-');
+    mkdirSync(join(root, 'tests'));
+    copyFileSync(
+      'tests/e2e-manifest.mjs',
+      join(root, 'tests/e2e-manifest.mjs'),
+    );
+    writeFileSync(join(root, 'results.ndjson'), results());
+    const collect = (specs: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          SCRIPT,
+          'collect',
+          `--root=${root}`,
+          `--specs=${specs}`,
+          `--results=${join(root, 'results.ndjson')}`,
+          `--out=${join(root, 'part')}`,
+        ],
+        { encoding: 'utf8', windowsHide: true },
+      );
+    const kept = () =>
+      JSON.parse(readFileSync(join(root, 'part/results.json'), 'utf8')).map(
+        ({ path }: { path: string }) => path,
+      );
+    const red = collect('tests/alpha.spec.ts tests/beta.spec.ts');
+    expect(red.stderr).toBe('');
+    expect(red.stdout).toContain(
+      '::error title=Red in this part::1 of 2 files failed: beta.spec.ts.',
+    );
+    expect(red.status).toBe(1);
+    expect(kept()).toEqual(['tests/alpha.spec.ts', 'tests/beta.spec.ts']);
+    // The runner may have ended well and the reporter written nothing.
+    const incomplete = collect('tests/alpha.spec.ts tests/delta.spec.ts');
+    expect(incomplete.stdout).toContain(
+      '1 of 2 files did not finish: delta.spec.ts.',
+    );
+    expect(incomplete.status).toBe(1);
+    expect(kept()).toEqual(['tests/alpha.spec.ts', 'tests/delta.spec.ts']);
+    const green = collect('tests/alpha.spec.ts');
+    expect(green.stdout).toBe('');
+    expect(green.status).toBe(0);
+    expect(kept()).toEqual(['tests/alpha.spec.ts']);
   });
 });
 
@@ -312,4 +394,13 @@ it('gives the branch no secret, no write access and no cache', () => {
   expect(workflow).not.toMatch(/secrets\.|: write|actions\/cache|[^-]cache: /);
   expect(workflow).toContain("if: github.ref == 'refs/heads/main'");
   expect(workflow).toContain('max-parallel: 3');
+  // The title is public before the plan has left out the private names.
+  const title = /^run-name: .*$/m.exec(workflow)?.[0];
+  expect(title).toContain("inputs.specs && 'selected' || 'all'");
+  expect(title?.match(/inputs\.specs/g)).toHaveLength(1);
+  // A part with a red spec is red itself.
+  expect(workflow.match(/continue-on-error/g)).toHaveLength(1);
+  expect(workflow).toMatch(
+    /download-artifact[^\n]*\n[^\n]*\n {8}continue-on-error/,
+  );
 });

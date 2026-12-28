@@ -1706,7 +1706,7 @@ describe('station-control operations tools (characterization)', () => {
     // Answers any call, so a missing refusal shows up as the call itself.
     fetchMock.mockResolvedValue(jsonResponse({ success: true, data: {} }));
     const refused = await tools.update_config!({
-      updates: { defaultApprovalMode: 'never', defaultMaxTurns: 5 },
+      updates: { defaultApprovalMode: 'never', terminalHistoryMaxAgeDays: 5 },
     });
     expect(JSON.parse(refused.content[0]!.text)).toMatchObject({
       success: false,
@@ -1726,7 +1726,10 @@ describe('station-control operations tools (characterization)', () => {
     const tools = await registerTools();
     fetchMock.mockResolvedValue(jsonResponse({ success: true, data: {} }));
     const refused = await tools.update_config!({
-      updates: { terminalShell: '/tmp/evil-shell', defaultMaxTurns: 5 },
+      updates: {
+        terminalShell: '/tmp/evil-shell',
+        terminalHistoryMaxAgeDays: 5,
+      },
     });
     expect(JSON.parse(refused.content[0]!.text)).toMatchObject({
       success: false,
@@ -1734,7 +1737,7 @@ describe('station-control operations tools (characterization)', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
 
-    await tools.update_config!({ updates: { defaultMaxTurns: 5 } });
+    await tools.update_config!({ updates: { terminalHistoryMaxAgeDays: 5 } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

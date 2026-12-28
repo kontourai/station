@@ -54,9 +54,11 @@ import {
   validatePersistedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
 import {
+  type ClientOriginActor,
   type ClientOriginSender,
   clientOriginSender,
   isClientOrigin,
+  storableClientOrigin,
 } from '@kontourai/station-contracts/client-origin';
 import type {
   ConnectionRecoveryIntent,
@@ -82,6 +84,7 @@ import {
 import {
   ATTACHMENT_DISK_LOW_CODE,
   ATTACHMENT_LIMIT_REACHED_CODE,
+  CLIENT_ORIGIN_STANDING_METADATA_KEY,
   type ProviderSession,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
   SESSION_AGENT_DISPLAY_NAME_METADATA_KEY,
@@ -217,6 +220,7 @@ import { ensureConversationForkContextRelationColumn } from '../../domain/migrat
 import { ensureRunnerCapacity } from '../../domain/migrations/033-runner-capacity.js';
 import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
 import { CONVERSATION_NAMES_MIGRATION } from '../../domain/migrations/034-conversation-names.js';
+import { RECORDED_CHANGES_MIGRATION } from '../../domain/migrations/035-recorded-changes.js';
 import {
   type CanonicalProposedChangeLookup,
   type RevisionAttributionAuthority,
@@ -237,6 +241,10 @@ import {
   orchestrationEventWindowElisions,
   orchestrationStoreCorruptionObserved,
 } from '../../telemetry/metrics.js';
+import {
+  emptyWriteAhead,
+  overwriteDeletedText,
+} from '../../utils/erase-rows.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import {
@@ -325,6 +333,7 @@ import {
   canonicalTerminalOutcome,
   terminalEngineFamily,
 } from './canonical-terminal-outcome.js';
+import { ChatsLeftInIndexStore } from './chats-left-in-index.js';
 import { hasRunningChildWorkFromHistory } from './child-work-history.js';
 import { createSqliteContextCompactionStore } from './context-compaction.js';
 import {
@@ -338,6 +347,10 @@ import {
   createConversationSeedWitness,
   readConversationSeedWitness,
 } from './conversation-context-seed-witness.js';
+import {
+  type ConversationDeletion,
+  ConversationDeletionStore,
+} from './conversation-deletion-store.js';
 import {
   ConversationForkContextError,
   type ConversationForkContextReference,
@@ -368,8 +381,10 @@ import {
   registerHistoryTitle,
 } from './conversation-history-query.js';
 import {
+  type ArchiveProblem,
   CONVERSATION_RETENTION_SCHEMA,
   ConversationRetention,
+  isDamagedDatabase,
 } from './conversation-retention.js';
 import {
   type ConversationSessionLineage,
@@ -388,6 +403,10 @@ import {
   type CoordinatorStore,
   createSqliteCoordinatorStore,
 } from './coordinator-session.js';
+import {
+  type CopiedChat,
+  CopiedChatsDeletionStore,
+} from './copied-chats-deletion.js';
 import {
   type CredentialApplicationHandle,
   createCredentialApplicationFactory,
@@ -458,6 +477,10 @@ import {
   createProjectTaskRoomWorkingState,
   type ProjectTaskRoomWorkingState,
 } from './project-task-room-working-state.js';
+import {
+  createSqliteRecordedChangesStore,
+  type RecordedChangesStore,
+} from './recorded-changes-store.js';
 import type {
   RecoveryLedger,
   RecoveryLedgerCoordinator,
@@ -480,6 +503,7 @@ import {
   WorkerProjectionReader,
 } from './session-listing-facts.js';
 import {
+  NARROWED_DEVICE_OWNER_ATTRIBUTION,
   SESSION_OWNER_ATTRIBUTION_METADATA_KEY,
   UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
 } from './session-owner-attribution.js';
@@ -1126,6 +1150,42 @@ type TurnDigestTerminalMethod =
   | 'turn.aborted'
   | 'runtime.error';
 
+/**
+ * A turn's successful calls the engine reported as changing a file, and every
+ * path they name: one argument, or one for each entry of Codex's `changes`.
+ */
+const TURN_FILES_SQL = `WITH changed AS (
+        SELECT done.sequence AS sequence, call.payload AS payload
+          FROM orchestration_events done
+          JOIN orchestration_events call
+            ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
+           AND call.method = 'tool.started' AND json_valid(call.payload)
+           AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
+         WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
+           AND json_valid(done.payload)
+           AND json_extract(done.payload, '$.status') = 'success'
+           AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')
+      ), named AS (
+        SELECT sequence, COALESCE(json_extract(payload, '$.arguments.path'),
+               json_extract(payload, '$.arguments.file_path'),
+               json_extract(payload, '$.arguments.filePath'),
+               json_extract(payload, '$.arguments.notebook_path')) AS path
+          FROM changed
+        UNION ALL
+        SELECT changed.sequence,
+               CASE change.type WHEN 'object' THEN json_extract(change.value, '$.path') END
+          FROM changed, json_each(changed.payload, '$.arguments.changes') AS change
+      ), files AS (SELECT sequence, path FROM named WHERE typeof(path) = 'text')`;
+const TURN_FILE_COUNT_SQL = `${TURN_FILES_SQL} SELECT COUNT(DISTINCT path) AS total FROM files`;
+/** Calls that changed something without naming a file. */
+const TURN_UNNAMED_CHANGES_SQL = `${TURN_FILES_SQL} SELECT COUNT(*) AS total FROM changed
+        WHERE sequence NOT IN (SELECT sequence FROM files)`;
+/** Whether the engine reports tool kinds for the turn at all. */
+const TURN_TOOL_KINDS_SQL = `SELECT COUNT(*) AS total FROM orchestration_events
+        WHERE thread_id = ? AND turn_id = ? AND method = 'tool.completed'
+          AND json_valid(payload)
+          AND json_extract(payload, '$.toolKind') IS NOT NULL`;
+
 /** The recorded facts of one turn; see `EventStore.readTurnDigestFacts`. */
 export interface TurnDigestFacts {
   threadId: string;
@@ -1158,6 +1218,14 @@ export interface SessionNamingParent {
   parentId: string;
   binding: 'delegation-context' | 'parent-task-id';
   stationDerived: boolean;
+}
+
+/** One thing a Session said about its Project; without a name: that it has none, or can't tell. */
+export interface SessionProjectStatement {
+  projectSlug?: string;
+  localProjectId?: string;
+  /** When it first said so. */
+  firstSaidAt: string;
 }
 
 /**
@@ -1518,6 +1586,9 @@ type EventStoreIngressLocation =
   | 'canonical-attachments'
   | 'canonical-attachment'
   | 'canonical-attachment-data-url';
+
+/** How long one part of a chat's deletion may hold everybody up. */
+const DELETE_SLICE_MS = 10;
 
 /** How many live events' pending blob refs/charges are remembered. */
 const LIVE_TOOL_IMAGE_REF_MEMORY = 256;
@@ -3112,10 +3183,15 @@ export class EventStore extends SessionListingReader {
   private taskMemory?: TaskMemoryStore;
   private taskReview?: TaskReviewStore;
   private taskWriteBack?: TaskWriteBackStore;
+  private recordedChanges?: RecordedChangesStore;
   private worktreeOutputSettlements?: WorktreeOutputSettlementStore;
   private agentSchedule?: AgentScheduleStore;
   private automationProposals?: AutomationProposalStore;
   private coordinator?: CoordinatorStore;
+  /** Notes of deleted chats, and the origins chats split from them keep. */
+  readonly conversationDeletions: ConversationDeletionStore;
+  readonly copiedChatsDeletions: CopiedChatsDeletionStore;
+  readonly chatsLeftInIndex: ChatsLeftInIndexStore;
   private resumeChoices?: UsageLimitResumeChoices;
   private mcpAppResourceResolver?: (toolRef: string) => string | undefined;
 
@@ -3373,6 +3449,23 @@ export class EventStore extends SessionListingReader {
           if (!hasChildAttachments()) throw error;
         }
       }
+      // RD-1: the standing a child's steer was sent with ('narrowed' or
+      // 'full'); none on a row from before it was recorded.
+      const hasChildStanding = () =>
+        this.db
+          .prepare(
+            "SELECT 1 FROM pragma_table_info('orchestration_child_steer_instructions') WHERE name = 'standing'",
+          )
+          .get();
+      if (!hasChildStanding()) {
+        try {
+          this.db.exec(
+            'ALTER TABLE orchestration_child_steer_instructions ADD COLUMN standing TEXT',
+          );
+        } catch (error) {
+          if (!hasChildStanding()) throw error;
+        }
+      }
       // #3160: the request keys behind `send_to_session` / `interrupt_session`.
       this.db.exec(SESSION_CONTROL_REQUEST_KEY_SCHEMA);
       // #3158: delegated-result ownership and its one consumption record,
@@ -3391,6 +3484,15 @@ export class EventStore extends SessionListingReader {
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
       ensureConversationForkContextRelationColumn(this.db);
       this.db.exec(CONVERSATION_NATIVE_FORK_EFFECT_MIGRATION);
+      this.conversationDeletions = new ConversationDeletionStore(
+        this.db,
+        (threadId, query) => this.retention.read(threadId, query),
+      );
+      this.copiedChatsDeletions = new CopiedChatsDeletionStore(this.db);
+      this.chatsLeftInIndex = new ChatsLeftInIndexStore(this.db);
+      // What is deleted from here on is overwritten, whatever deletes it. When
+      // another connection is writing now, a delete tries again first.
+      overwriteDeletedText(connection);
       this.db.exec(CONVERSATION_HANDOFF_MIGRATION);
       this.db.exec(NATIVE_SESSION_OWNERSHIP_MIGRATION);
       ensureConversationHandoffMessageDigestColumn(this.db);
@@ -3536,6 +3638,7 @@ export class EventStore extends SessionListingReader {
       // #373: lifetime usage's per-thread fold cache and its watermark.
       this.db.exec(USAGE_PROJECTION_CACHE_MIGRATION);
       this.db.exec(CONVERSATION_NAMES_MIGRATION);
+      this.db.exec(RECORDED_CHANGES_MIGRATION);
       this.db.exec(SHARED_COMPUTE_GENERATIONS_MIGRATION);
       this.db
         .prepare(
@@ -5062,8 +5165,12 @@ export class EventStore extends SessionListingReader {
    * allocate an unbounded JSON payload.
    */
   private prepareEventIngress(
-    event: CanonicalRuntimeEvent,
+    original: CanonicalRuntimeEvent,
   ): PreparedEventIngress {
+    // Stored in the origin shape every Station version reads; what the origin
+    // carried beyond it goes in the event's metadata, which older versions
+    // ignore. Going back a version must never make a stored event unreadable.
+    const event = storableEvent(original);
     // station#2210: every deterministic ingress rejection names its subject.
     // A canonical event's method and thread are the minimum a log reader
     // needs to find the producer; the reason itself stays verbatim.
@@ -6637,12 +6744,16 @@ export class EventStore extends SessionListingReader {
       WHEN json_valid(payload) != 1 THEN 'unavailable'
       WHEN json_extract(payload, '$.method') IS NOT 'conversation.forked'
         OR json_extract(payload, '$.provider') IS NOT 'station'
-        OR json_extract(payload, '$.targetConversationId') IS NOT ?
-        OR json_extract(payload, '$.contextDigest') IS NOT ? THEN 'unavailable'
+        OR json_extract(payload, '$.targetConversationId') IS NOT ?1
+        OR json_extract(payload, '$.contextDigest') IS NOT ?2 THEN 'unavailable'
       WHEN json_extract(payload, '$.continuation') = 'native' THEN 'native-intent'
       WHEN json_extract(payload, '$.continuation') = 'replay-seed' THEN 'replay'
       ELSE 'unavailable' END AS mode
-      FROM orchestration_events WHERE id = ?`)
+      FROM (SELECT payload FROM orchestration_events WHERE id = ?3
+        UNION ALL
+        -- The chat it was split from is deleted: its origin was kept.
+        SELECT payload FROM conversation_fork_origins WHERE event_id = ?3)
+      LIMIT 1`)
       .get(targetId, contextDigest, forkEventId) as
       | { mode: 'native-intent' | 'replay' | 'unavailable' }
       | undefined;
@@ -7785,13 +7896,19 @@ export class EventStore extends SessionListingReader {
     const placeholders = ids.map(() => '?').join(', ');
     const rows = this.db
       .prepare(
-        `SELECT payload FROM orchestration_events
-         WHERE method = 'conversation.forked'
-           AND (json_extract(payload, '$.sourceConversationId') IN (${placeholders})
-             OR json_extract(payload, '$.targetConversationId') IN (${placeholders}))
+        `SELECT payload FROM (
+           SELECT payload, global_sequence FROM orchestration_events
+           WHERE method = 'conversation.forked'
+             AND (json_extract(payload, '$.sourceConversationId') IN (${placeholders})
+               OR json_extract(payload, '$.targetConversationId') IN (${placeholders}))
+           UNION ALL
+           -- Only the split still exists; the chat it came from is deleted.
+           SELECT payload, 0 FROM conversation_fork_origins
+           WHERE target_conversation_id IN (${placeholders})
+         )
          ORDER BY global_sequence ASC`,
       )
-      .all(...ids, ...ids) as Array<{ payload: string }>;
+      .all(...ids, ...ids, ...ids) as Array<{ payload: string }>;
     const facts = rows.flatMap((row) => {
       try {
         const event = JSON.parse(row.payload) as Record<string, unknown>;
@@ -8767,6 +8884,28 @@ export class EventStore extends SessionListingReader {
     return events;
   }
 
+  /**
+   * The ids Station gave the messages it sent to the engine: a turn's own, and
+   * for a message added to a running turn, that of the event which says so.
+   */
+  sentMessageIds(threadId: string): string[] {
+    const rows = this.retention.read(
+      threadId,
+      (db) =>
+        db
+          .prepare(
+            `SELECT turn_id AS id FROM orchestration_events
+             WHERE thread_id = ? AND turn_id IS NOT NULL
+             UNION
+             SELECT id FROM orchestration_events
+             WHERE thread_id = ? AND method = 'turn.started'
+               AND json_extract(payload, '$.inputKind') = 'steer'`,
+          )
+          .all(threadId, threadId) as { id: string }[],
+    );
+    return rows.map(({ id }) => id);
+  }
+
   listEvents(threadId?: string): PersistedRuntimeEvent[] {
     const rows = threadId
       ? this.retention.read(threadId, (db) =>
@@ -9057,6 +9196,21 @@ export class EventStore extends SessionListingReader {
     return results.size > limit ? undefined : [...results];
   }
 
+  /** Whoever any chat here was started by, each once. For the one look at start. */
+  recordedSessionOwnerIds(): string[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT json_extract(payload, '$.metadata.userId') AS id
+           FROM orchestration_events INDEXED BY idx_events_thread_owner_recency
+          WHERE json_valid(payload)
+            AND json_extract(payload, '$.metadata.userId') IS NOT NULL
+            AND json_type(payload, '$.metadata.userId') = 'text'
+            AND method IN ('session.started', 'session.configured')`,
+      )
+      .all()
+      .map((row) => String((row as { id: unknown }).id));
+  }
+
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
   *iterateOwnedActiveWorkCandidates(
     ownerId: string,
@@ -9212,6 +9366,22 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
+   * How many distinct files one turn changed, counted as the turn digest
+   * counts them. `undefined` when the engine reported no tool kinds for the
+   * turn, or a change without its file: that is not known, which is not the
+   * same as none.
+   */
+  readTurnFilesChanged(threadId: string, turnId: string): number | undefined {
+    const total = (sql: string) =>
+      Number(
+        (this.db.prepare(sql).get(threadId, turnId) as { total: number }).total,
+      );
+    if (total(TURN_TOOL_KINDS_SQL) === 0) return undefined;
+    if (total(TURN_UNNAMED_CHANGES_SQL) > 0) return undefined;
+    return total(TURN_FILE_COUNT_SQL);
+  }
+
+  /**
    * station#3413 (`get_session_digest`): the recorded facts of a window of a
    * conversation's turns, newest first, selected and aggregated in SQLite so
    * the digest never replays a transcript or reads a tool's (unbounded)
@@ -9305,30 +9475,11 @@ export class EventStore extends SessionListingReader {
           AND json_valid(payload)
         GROUP BY tool_name ORDER BY calls DESC, tool_name ASC`,
     );
-    const kinded = this.db.prepare(
-      `SELECT COUNT(*) AS total FROM orchestration_events
-        WHERE thread_id = ? AND turn_id = ? AND method = 'tool.completed'
-          AND json_valid(payload)
-          AND json_extract(payload, '$.toolKind') IS NOT NULL`,
-    );
-    const fileRows = `FROM orchestration_events done
-         JOIN orchestration_events call
-           ON call.thread_id = done.thread_id AND call.turn_id = done.turn_id
-          AND call.method = 'tool.started' AND json_valid(call.payload)
-          AND json_extract(call.payload, '$.toolCallId') = json_extract(done.payload, '$.toolCallId')
-        WHERE done.thread_id = ? AND done.turn_id = ? AND done.method = 'tool.completed'
-          AND json_valid(done.payload)
-          AND json_extract(done.payload, '$.status') = 'success'
-          AND json_extract(done.payload, '$.toolKind') IN ('edit', 'delete', 'move')`;
-    const filePath = `COALESCE(json_extract(call.payload, '$.arguments.path'),
-          json_extract(call.payload, '$.arguments.file_path'),
-          json_extract(call.payload, '$.arguments.filePath'))`;
-    const fileCount = this.db.prepare(
-      `SELECT COUNT(DISTINCT ${filePath}) AS total ${fileRows} AND typeof(${filePath}) = 'text'`,
-    );
+    const kinded = this.db.prepare(TURN_TOOL_KINDS_SQL);
+    const fileCount = this.db.prepare(TURN_FILE_COUNT_SQL);
     const fileList = this.db.prepare(
-      `SELECT ${filePath} AS path ${fileRows} AND typeof(${filePath}) = 'text'
-        GROUP BY path ORDER BY MIN(done.sequence) ASC LIMIT ${TURN_DIGEST_FILES_READ}`,
+      `${TURN_FILES_SQL} SELECT path FROM files
+        GROUP BY path ORDER BY MIN(sequence) ASC LIMIT ${TURN_DIGEST_FILES_READ}`,
     );
     const pullRequests = this.db.prepare(
       `SELECT descriptor FROM orchestration_declared_outputs
@@ -12889,6 +13040,8 @@ export class EventStore extends SessionListingReader {
   findSessionOwnerAttribution(threadId: string): {
     ownerUserId?: string;
     unattributedAgent: boolean;
+    /** RD-1: started for its owner from a narrowed device's turn. */
+    narrowedDevice?: boolean;
   } {
     const row = this.retention.read(threadId, (db) =>
       db
@@ -12907,14 +13060,118 @@ export class EventStore extends SessionListingReader {
              WHERE thread_id = ?1
                AND json_valid(payload)
                AND json_extract(payload, '$.metadata.${SESSION_OWNER_ATTRIBUTION_METADATA_KEY}') = '${UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION}'
-               AND method IN ('session.started', 'session.configured')) AS unattributed`,
+               AND method IN ('session.started', 'session.configured')) AS unattributed,
+           EXISTS (SELECT 1
+              FROM orchestration_events
+             WHERE thread_id = ?1
+               AND json_valid(payload)
+               AND json_extract(payload, '$.metadata.${SESSION_OWNER_ATTRIBUTION_METADATA_KEY}') = '${NARROWED_DEVICE_OWNER_ATTRIBUTION}'
+               AND method IN ('session.started', 'session.configured')) AS narrowed`,
         )
         .get(threadId),
-    ) as { user_id?: unknown; unattributed?: number } | undefined;
+    ) as
+      | { user_id?: unknown; unattributed?: number; narrowed?: number }
+      | undefined;
     return {
       ...(typeof row?.user_id === 'string' ? { ownerUserId: row.user_id } : {}),
       unattributedAgent: row?.unattributed === 1,
+      ...(row?.narrowed === 1 ? { narrowedDevice: true } : {}),
     };
+  }
+
+  /**
+   * Owner decision RD-1: whether the work this session is running was sent
+   * from a paired device without owner standing, from its recorded turn
+   * starts. The latest start that decides it is the latest one stamped
+   * narrowed, or the latest a person sent as a new turn (operator or device,
+   * not a steer): a person's own turn sets the standing, a narrowed steer
+   * into it narrows it, and Station's own turns (a retry, a resumed or
+   * delegated result, a wake-up) keep the standing before them. No such
+   * start (records from before the stamp, or a session only Station drove)
+   * is not narrowed, as on main.
+   */
+  turnStandingNarrowed(threadId: string): boolean {
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT coalesce(
+                    json_extract(payload, '$.metadata.${CLIENT_ORIGIN_STANDING_METADATA_KEY}.standing'),
+                    json_extract(payload, '$.clientOrigin.actor.standing')
+                  ) AS standing, created_at
+             FROM orchestration_events
+            WHERE thread_id = ?1
+              AND method = 'turn.started'
+              AND json_valid(payload)
+              AND (
+                json_extract(payload, '$.metadata.${CLIENT_ORIGIN_STANDING_METADATA_KEY}.standing') = 'narrowed'
+                OR json_extract(payload, '$.clientOrigin.actor.standing') = 'narrowed'
+                OR (
+                  json_extract(payload, '$.clientOrigin.actor.kind') IN ('operator', 'device')
+                  AND json_extract(payload, '$.inputKind') IS NOT 'steer'
+                )
+              )
+            ORDER BY created_at DESC, sequence DESC
+            LIMIT 1`,
+        )
+        .get(threadId),
+    ) as { standing?: unknown; created_at?: unknown } | undefined;
+    if (row?.standing === 'narrowed') return true;
+    // A child's steer goes into the turn running then without a turn start
+    // of its own; one sent narrowed (or recorded before its standing was)
+    // after the start that decides narrows it too. It never widens.
+    const childSteer = this.db
+      .prepare(
+        `SELECT 1 FROM orchestration_child_steer_instructions
+          WHERE thread_id = ?1
+            AND delivery IS NOT 'refused'
+            AND (standing IS NULL OR standing = 'narrowed')
+            AND (?2 IS NULL OR created_at >= ?2)
+          LIMIT 1`,
+      )
+      .get(
+        threadId,
+        typeof row?.created_at === 'string' ? row.created_at : null,
+      );
+    return childSteer !== undefined;
+  }
+
+  /**
+   * Who sent the latest turn here that Station didn't send by itself, as its
+   * record says: the operator, a device, or a sender Station doesn't know. A
+   * turn of Station's own counts only when it ran without the chat's full
+   * access, so what follows it does too. A steer joins a turn and isn't one.
+   */
+  lastSentTurnActor(threadId: string): ClientOriginActor | undefined {
+    const row = this.retention.read(threadId, (db) =>
+      db
+        .prepare(
+          `SELECT json_extract(payload, '$.clientOrigin.actor.kind') AS kind,
+                  json_extract(payload, '$.clientOrigin.actor.deviceId') AS device_id,
+                  json_extract(payload, '$.fullAccessRefused') AS refused
+             FROM orchestration_events
+            WHERE thread_id = ?1
+              AND method = 'turn.started'
+              AND json_valid(payload)
+              AND json_extract(payload, '$.inputKind') IS NOT 'steer'
+              AND (
+                json_extract(payload, '$.clientOrigin.actor.kind') IN ('operator', 'device', 'unknown')
+                OR json_extract(payload, '$.fullAccessRefused') IS NOT NULL
+              )
+            ORDER BY created_at DESC, sequence DESC
+            LIMIT 1`,
+        )
+        .get(threadId),
+    ) as { kind?: unknown; device_id?: unknown; refused?: unknown } | undefined;
+    if (!row) return undefined;
+    // A turn recorded as the operator's that ran without full access (an
+    // entry a device edited) is not the operator's for what follows it.
+    if (row.kind === 'operator')
+      return row.refused === null || row.refused === undefined
+        ? { kind: 'operator' }
+        : { kind: 'unknown' };
+    if (row.kind === 'device' && typeof row.device_id === 'string')
+      return { kind: 'device', deviceId: row.device_id };
+    return { kind: 'unknown' };
   }
 
   sessionAgentPresentation(
@@ -14250,12 +14507,27 @@ export class EventStore extends SessionListingReader {
   /** A list never waits inside a transaction. The service repeats its live
    * selection after each worker response. Validate only that selected set,
    * keeping facts whose per-thread append cursor has not moved. */
+  /** The list facts of the archived threads among these. */
+  archivedListingProjections(
+    threadIds: readonly string[],
+  ): Map<string, { events: PersistedRuntimeEvent[]; eventCount: number }> {
+    return new Map(
+      [...this.retention.archivedListings(threadIds)].map(
+        ([id, { rows, eventCount }]) => [
+          id,
+          { events: rows.map((row) => this.mapEventRow(row)), eventCount },
+        ],
+      ),
+    );
+  }
+
   listingProjections(
     threadIds: readonly string[],
     previous?: ProjectionSnapshot,
     signal?: AbortSignal,
     cold?: readonly string[],
     activity: readonly string[] = [],
+    deadline?: number,
   ) {
     signal?.throwIfAborted();
     if (this.isClosed) throw new Error('Session inventory reader closed');
@@ -14309,6 +14581,14 @@ export class EventStore extends SessionListingReader {
         activity.some((id) => !listing.activity.has(id)) ||
         cold.some((id) => !listing.seeded.has(id)));
     if (stale.length || needsFacts) {
+      // The deadline limits starting another projection request. The service
+      // can still reread the inventory to check access after a late result.
+      if (deadline !== undefined && performance.now() >= deadline)
+        throw new Error(
+          previous
+            ? 'Session projections changed throughout the read'
+            : 'Session listing took too long',
+        );
       this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
       return {
         waitForProjection: this.sessionInventory
@@ -14389,7 +14669,7 @@ export class EventStore extends SessionListingReader {
       return consume(sessions, (id) =>
         owners.has(id)
           ? (owners.get(id) ?? undefined)
-          : this.findSessionOwnerUserId(id),
+          : this.retention.listedOwner(() => this.findSessionOwnerUserId(id)),
       );
     };
     const previous = listing && this.pendingInventories.get(listing);
@@ -14416,24 +14696,27 @@ export class EventStore extends SessionListingReader {
    */
   readUsageSessionThreadIds(input: {
     ownerUserId: string;
+    /**
+     * RD-2: every id the reader's records may be stored under (the operator
+     * and their devices); absent, only `ownerUserId`.
+     */
+    ownerUserIds?: readonly string[];
     tenantId?: string;
   }): string[] {
+    const owners = [...new Set(input.ownerUserIds ?? [input.ownerUserId])];
+    if (owners.length === 0) return [];
     const rows = this.db
       .prepare(
         `SELECT state.thread_id
          FROM provider_session_state state
          INNER JOIN orchestration_conversation_history history
            ON history.thread_id = state.thread_id
-         WHERE history.owner_user_id = ?
+         WHERE history.owner_user_id IN (${owners.map(() => '?').join(', ')})
            AND ((? IS NULL AND history.tenant_id IS NULL) OR history.tenant_id = ?)
            AND state.ephemeral = 0
          ORDER BY state.created_at ASC`,
       )
-      .all(
-        input.ownerUserId,
-        input.tenantId ?? null,
-        input.tenantId ?? null,
-      ) as Array<{
+      .all(...owners, input.tenantId ?? null, input.tenantId ?? null) as Array<{
       thread_id: string;
     }>;
     return rows.map((row) => row.thread_id);
@@ -15157,6 +15440,90 @@ export class EventStore extends SessionListingReader {
         (typeof row.project_slug === 'string' && row.project_slug.length > 0))
     )
       return { projectSlug: row.project_slug };
+  }
+
+  /**
+   * What a Session has said about its Project, in its start or in any later
+   * settings event, the newest statement last. Engines publish settings without
+   * a Project at each turn; those say nothing about it and are not in here.
+   * `readConversationProjectScope` keeps only the first name, so it can't tell
+   * whether another one followed. `undefined`: an event could not be read.
+   *
+   * A long chat has one such event per turn, so the answer is kept until the
+   * Session publishes another one.
+   */
+  readSessionProjectNames(
+    threadId: string,
+  ): readonly SessionProjectStatement[] | undefined {
+    const newest = this.cachedStatement(
+      `SELECT (SELECT id FROM orchestration_events
+                WHERE thread_id = ?1 AND method = 'session.started'
+                ORDER BY sequence DESC LIMIT 1) AS started,
+              (SELECT id FROM orchestration_events
+                WHERE thread_id = ?1 AND method = 'session.configured'
+                ORDER BY sequence DESC LIMIT 1) AS configured`,
+    ).get(threadId) as { started: string | null; configured: string | null };
+    const through = JSON.stringify([newest.started, newest.configured]);
+    const kept = this.sessionProjectNames.get(threadId);
+    if (kept?.through === through) return kept.names;
+    const names = this.selectSessionProjectNames(threadId);
+    if (!this.cachesDisabled) {
+      if (this.sessionProjectNames.size >= 2_000)
+        this.sessionProjectNames.delete(
+          this.sessionProjectNames.keys().next().value!,
+        );
+      this.sessionProjectNames.set(threadId, { through, names });
+    }
+    return names;
+  }
+
+  private readonly sessionProjectNames = new Map<
+    string,
+    {
+      through: string;
+      names: readonly SessionProjectStatement[] | undefined;
+    }
+  >();
+
+  private selectSessionProjectNames(
+    threadId: string,
+  ): readonly SessionProjectStatement[] | undefined {
+    const rows = this.cachedStatement(
+      `SELECT NULLIF(json_type(body, '$.metadata.projectSlug'), 'null') AS slug_type,
+              json_extract(body, '$.metadata.projectSlug') AS slug,
+              NULLIF(json_type(body, '$.metadata.localProjectId'), 'null') AS id_type,
+              json_extract(body, '$.metadata.localProjectId') AS id,
+              json_type(body, '$.metadata.projectAttribution') IS NOT NULL AS unproven,
+              body IS NULL AS broken,
+              MIN(created_at) AS first_said_at, MAX(sequence) AS last_said
+         FROM (SELECT created_at, sequence,
+                      CASE WHEN json_valid(payload) THEN payload END AS body
+                 FROM orchestration_events
+                WHERE thread_id = ?
+                  AND method IN ('session.started', 'session.configured'))
+        WHERE body IS NULL OR slug_type IS NOT NULL OR id_type IS NOT NULL OR unproven
+        GROUP BY slug_type, slug, id_type, id, unproven, broken
+        ORDER BY last_said`,
+    ).all(threadId) as {
+      slug_type: string | null;
+      slug: unknown;
+      id_type: string | null;
+      id: unknown;
+      broken: number;
+      first_said_at: string;
+    }[];
+    const text = (type: string | null) => type === null || type === 'text';
+    if (
+      rows.some(
+        (row) => row.broken || !text(row.slug_type) || !text(row.id_type),
+      )
+    )
+      return undefined;
+    return rows.map((row) => ({
+      ...(row.slug_type ? { projectSlug: String(row.slug) } : {}),
+      ...(row.id_type ? { localProjectId: String(row.id) } : {}),
+      firstSaidAt: row.first_said_at,
+    }));
   }
 
   /** Deliberate composition seam; callers receive conversation intent, never SQLite. */
@@ -16480,6 +16847,13 @@ export class EventStore extends SessionListingReader {
     return this.voiceTurnRuns;
   }
 
+  /** An earlier start is fenced, even after its process is gone. No claim is released here. */
+  hasUnconfirmedSessionStart(threadId: string): boolean {
+    return !!this.cachedStatement(
+      "SELECT 1 FROM orchestration_turn_boundaries WHERE thread_id = ? AND state = 'indeterminate' AND boundary_id GLOB 'session-start-boundary:*' LIMIT 1",
+    ).get(threadId);
+  }
+
   /** Private runtime composition for session turn provider boundaries. */
   sessionTurnBoundaryAuthority(): SessionTurnBoundaryAuthority {
     return this.sessionTurnBoundaries;
@@ -17642,7 +18016,9 @@ export class EventStore extends SessionListingReader {
         receipt.commandType,
         receipt.status,
         receipt.createdAt,
-        receipt.clientOrigin ? JSON.stringify(receipt.clientOrigin) : null,
+        receipt.clientOrigin
+          ? JSON.stringify(storableClientOrigin(receipt.clientOrigin).origin)
+          : null,
         receipt.status === 'rejected' ? (options.refusalPhase ?? null) : null,
       );
   }
@@ -17704,6 +18080,12 @@ export class EventStore extends SessionListingReader {
   taskMemoryStore(): TaskMemoryStore {
     this.taskMemory ??= createSqliteTaskMemoryStore(this.db);
     return this.taskMemory;
+  }
+
+  /** Who changed a Task or a Project. Nothing outside this Station reads it. */
+  recordedChangesStore(): RecordedChangesStore {
+    this.recordedChanges ??= createSqliteRecordedChangesStore(this.db);
+    return this.recordedChanges;
   }
 
   taskWriteBackStore(): TaskWriteBackStore {
@@ -17803,6 +18185,8 @@ export class EventStore extends SessionListingReader {
       createdAt: string;
       principal?: import('@kontourai/station-contracts/principal').PrincipalRef;
       clientOrigin?: import('@kontourai/station-contracts/client-origin').ClientOrigin;
+      /** RD-1: whether the steer narrows the turn it goes into. */
+      narrowed: boolean;
     },
   ): boolean {
     this.db.exec('SAVEPOINT child_steer_claim');
@@ -17822,8 +18206,8 @@ export class EventStore extends SessionListingReader {
       if (claimed)
         this.db
           .prepare(`INSERT INTO orchestration_child_steer_instructions
-        (thread_id, child_id, turn_id, client_input_id, input, created_at, principal_json, client_origin_json, attachments_json, delivery)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'indeterminate')`)
+        (thread_id, child_id, turn_id, client_input_id, input, created_at, principal_json, client_origin_json, attachments_json, standing, delivery)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'indeterminate')`)
           .run(
             input.threadId,
             input.childId,
@@ -17835,7 +18219,9 @@ export class EventStore extends SessionListingReader {
               ? JSON.stringify(attribution.principal)
               : null,
             attribution.clientOrigin
-              ? JSON.stringify(attribution.clientOrigin)
+              ? JSON.stringify(
+                  storableClientOrigin(attribution.clientOrigin).origin,
+                )
               : null,
             input.attachmentRefs?.length
               ? JSON.stringify(
@@ -17848,6 +18234,7 @@ export class EventStore extends SessionListingReader {
                   ),
                 )
               : null,
+            attribution.narrowed ? 'narrowed' : 'full',
           );
       this.db.exec('RELEASE SAVEPOINT child_steer_claim');
       return claimed;
@@ -18339,10 +18726,322 @@ export class EventStore extends SessionListingReader {
     }
   }
 
+  /** Whether a chat that shares this Session's engine history was split off. */
+  hasNativeForkFrom(sessionId: string): boolean {
+    return !!this.db
+      .prepare(
+        `SELECT 1 FROM orchestration_conversation_native_fork_effect
+         WHERE json_extract(record_json, '$.source.sourceSessionId') = ? LIMIT 1`,
+      )
+      .get(sessionId);
+  }
+
+  /**
+   * One owner's chats copied from other tools into a Project, or from folders
+   * in no Project, by the newest thing the chat itself says about that. One
+   * whose folder belongs to several Projects is `shared` in each of them.
+   */
+  copiedChats(
+    ownerUserId: string,
+    projectSlug: string | undefined,
+    threadId?: string,
+  ): CopiedChat[] {
+    const newest = (field: string) =>
+      `(SELECT json_extract(payload, '$.metadata.${field}')
+          FROM orchestration_events event
+          WHERE event.thread_id = session.thread_id
+            AND event.method = 'session.configured'
+            AND (json_extract(payload, '$.metadata.projectSlug') IS NOT NULL
+              OR json_extract(payload, '$.metadata.projectAttribution') IS NOT NULL)
+          ORDER BY event.global_sequence DESC LIMIT 1)`;
+    return this.db
+      .prepare(
+        `SELECT session.thread_id AS id,
+                EXISTS (SELECT 1 FROM provider_session_state child
+                  WHERE child.continuation_source_thread_id = session.thread_id
+                    AND child.control_mode != 'read-only-attached') AS continued,
+                ${newest('projectSlug')} IS NULL AND ?2 IS NOT NULL AS shared
+         FROM provider_session_state session
+         JOIN orchestration_conversation_history history USING (thread_id)
+         WHERE session.control_mode = 'read-only-attached'
+           AND session.tenant_execution_context IS NULL
+           AND history.owner_user_id = ?1
+           AND (?3 IS NULL OR session.thread_id = ?3)
+           AND CASE COALESCE(${newest('projectAttribution')}, '')
+             WHEN 'ambiguous' THEN EXISTS (
+               SELECT 1 FROM json_each(${newest('projectCandidates')})
+               WHERE value = ?2)
+             ELSE ${newest('projectSlug')} IS ?2 END
+         ORDER BY session.updated_at DESC, session.thread_id`,
+      )
+      .all(ownerUserId, projectSlug ?? null, threadId ?? null)
+      .map((row) => ({
+        threadId: String(row.id),
+        continued: Number(row.continued) === 1,
+        shared: Number(row.shared) === 1,
+        needed: this.hasNativeForkFrom(String(row.id)),
+      }));
+  }
+
+  /** Chats copied from outside under this engine's id for a conversation. */
+  copiesOfEngineSession(provider: string, nativeSessionId: string): string[] {
+    return (
+      this.db
+        .prepare(
+          // An engine reached over ACP is found outside under its own name.
+          `SELECT thread_id FROM provider_session_state
+           WHERE control_mode = 'read-only-attached' AND ?1 IN (provider, 'acp')
+             AND json_extract(attached_source, '$.externalSessionId') = ?2`,
+        )
+        .all(provider, nativeSessionId) as { thread_id: string }[]
+    ).map((row) => row.thread_id);
+  }
+
+  /**
+   * Removes the archived copies of a deleted chat, a few rows at a time.
+   * Throws while they can't be removed. An archive that is damaged for good
+   * holds back only chats that were in it: any other would wait for ever, and
+   * every pass of the archive drops copies that belong to no chat.
+   */
+  async clearArchivedCopies(note: ConversationDeletion): Promise<void> {
+    try {
+      for (const { sessionId } of note.sessions)
+        await this.retention.clearCopies(sessionId, DELETE_SLICE_MS);
+    } catch (error) {
+      if (note.wasArchived || !isDamagedDatabase(error)) throw error;
+      logger.warn('The archive of older chats is damaged', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /**
+   * Whose chat it is by the chat list, which never moves to the archive. Only
+   * for a chat whose archive can't be read: everything else asks its events.
+   */
+  listedOwnerOf(threadId: string): string | undefined {
+    const owner = this.db
+      .prepare(
+        'SELECT owner_user_id FROM orchestration_conversation_history WHERE thread_id = ?',
+      )
+      .get(threadId)?.owner_user_id;
+    return typeof owner === 'string' ? owner : undefined;
+  }
+
+  get archiveFileName(): string {
+    return this.retention.fileName;
+  }
+
+  /** Why the archive of older chats can't be read, when that is the cause. */
+  archiveProblem(error: unknown): ArchiveProblem | undefined {
+    return this.retention.problem(error);
+  }
+
+  /** Whether this Session's events lie in the archive now. */
+  isSessionArchived(threadId: string): boolean {
+    return this.retention.isArchived(threadId);
+  }
+
+  /** The Sessions in which somebody went on with these copied chats. */
+  continuedFrom(threadIds: readonly string[]): string[] {
+    return this.db
+      .prepare(
+        `SELECT thread_id FROM provider_session_state
+         WHERE continuation_source_thread_id IN (SELECT value FROM json_each(?))
+           AND control_mode != 'read-only-attached'
+         ORDER BY created_at, thread_id`,
+      )
+      .all(JSON.stringify(threadIds))
+      .map((row) => String(row.thread_id));
+  }
+
+  /** False while another connection keeps the write-ahead file in use. */
+  emptyWriteAhead(): boolean {
+    return emptyWriteAhead(this.db);
+  }
+
+  /**
+   * Takes the bulk of a deleted chat out in short transactions: its events and
+   * its search rows. In one piece a long chat would hold up everybody for
+   * seconds, because what goes is overwritten. `removeConversation` takes the
+   * rest. Safe to repeat, and to stop anywhere.
+   *
+   * The search rows last: while an event is there, a projection that catches
+   * up could still add some for it.
+   */
+  async removeConversationInSlices(note: ConversationDeletion): Promise<void> {
+    if (!overwriteDeletedText(this.db))
+      throw new Error('Station’s database is busy. Try again in a moment.');
+    const projected = [
+      'orchestration_message_search_projection',
+      'orchestration_message_search_projection_v3',
+    ].map((table) =>
+      this.db.prepare(`DELETE FROM ${table} WHERE event_id = ?`),
+    );
+    const event = this.db.prepare(
+      'DELETE FROM orchestration_events WHERE id = ?',
+    );
+    const content = this.db.prepare(
+      'DELETE FROM orchestration_event_content WHERE thread_id = ? AND digest = ?',
+    );
+    const archivedId = this.db.prepare(
+      'DELETE FROM orchestration_archived_ids WHERE kind = ? AND id = ?',
+    );
+    for (const { sessionId } of note.sessions) {
+      if (this.isUsedAgain(note, sessionId)) continue;
+      // An archived chat has its events elsewhere, and only their ids here.
+      for (const kind of ['event', 'declaration', 'handle'])
+        await this.inShortTransactions(
+          this.db
+            .prepare(
+              'SELECT id FROM orchestration_archived_ids WHERE thread_id = ? AND kind = ?',
+            )
+            .all(sessionId, kind),
+          (id) => {
+            if (kind === 'event')
+              for (const remove of projected) remove.run(id);
+            archivedId.run(kind, id);
+          },
+        );
+      await this.inShortTransactions(
+        this.db
+          .prepare(
+            'SELECT digest AS id FROM orchestration_event_content WHERE thread_id = ?',
+          )
+          .all(sessionId),
+        (digest) => content.run(sessionId, digest),
+      );
+      await this.inShortTransactions(
+        this.db
+          .prepare('SELECT id FROM orchestration_events WHERE thread_id = ?')
+          .all(sessionId),
+        (id) => {
+          for (const remove of projected) remove.run(id);
+          event.run(id);
+        },
+      );
+      for (const table of [
+        'orchestration_message_search',
+        'orchestration_message_search_v2',
+        'orchestration_message_search_v3',
+      ]) {
+        const remove = this.db.prepare(`DELETE FROM ${table} WHERE rowid = ?`);
+        await this.inShortTransactions(
+          this.db
+            .prepare(`SELECT rowid AS id FROM ${table} WHERE thread_id = ?`)
+            .all(sessionId),
+          (id) => remove.run(id),
+        );
+      }
+    }
+  }
+
+  /**
+   * Gives everybody else a turn after each few milliseconds of work. A search
+   * table does most of its work only with the commit, so how many rows go
+   * together follows from how long the last ones took, commit included.
+   */
+  private async inShortTransactions(
+    rows: readonly Record<string, unknown>[],
+    remove: (id: string | number) => void,
+  ): Promise<void> {
+    let next = 0;
+    let together = 8;
+    while (next < rows.length) {
+      const startedAt = performance.now();
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const { id } of rows.slice(next, next + together))
+          remove(id as string | number);
+        this.db.exec('COMMIT');
+      } catch (error) {
+        if (this.db.isTransaction) this.db.exec('ROLLBACK');
+        throw error;
+      }
+      next += together;
+      const took = performance.now() - startedAt;
+      if (took < DELETE_SLICE_MS) together *= 2;
+      else if (took > 2 * DELETE_SLICE_MS)
+        together = Math.max(1, Math.floor(together / 2));
+      await new Promise((resolve) => setTimeout(resolve, DELETE_SLICE_MS / 2));
+    }
+  }
+
+  /** The id is a newer chat's by now. */
+  private isUsedAgain(note: ConversationDeletion, sessionId: string): boolean {
+    const current = this.readSessionByThread(sessionId);
+    return (
+      current !== undefined &&
+      Date.parse(current.createdAt) > Date.parse(note.requestedAt)
+    );
+  }
+
+  /**
+   * Removes every row of a chat whose note says so (`startRemoving`), and goes
+   * on where an earlier attempt stopped: a Session already removed has nothing
+   * left to remove. A Session under a noted id that was created after the
+   * delete was asked for is another chat's; it is left alone.
+   *
+   * Throws when a Session refuses (`deleteThread`), with the note still
+   * `removing`: the next start goes on with it.
+   *
+   * `searchRowsGone`: `removeConversationInSlices` came to its end just now.
+   * Those tables have no index by chat, so looking again reads all of them.
+   */
+  removeConversation(
+    note: ConversationDeletion,
+    onRemoved: (sessionId: string) => void,
+    searchRowsGone = false,
+  ): void {
+    // A search table whose own switch is not set would keep the words.
+    if (!overwriteDeletedText(this.db))
+      throw new Error('Station’s database is busy. Try again in a moment.');
+    const removed: string[] = [];
+    for (const { sessionId } of note.sessions) {
+      if (this.isUsedAgain(note, sessionId)) {
+        logger.warn('A deleted chat’s id is in use again; it is kept', {
+          threadId: sessionId,
+        });
+        this.conversationDeletions.releaseId(note.conversationId, sessionId);
+        continue;
+      }
+      this.deleteThread(sessionId, { noted: { searchRowsGone } });
+      removed.push(sessionId);
+      onRemoved(sessionId);
+    }
+    this.deleteConversationLineageRows(removed);
+    this.conversationDeletions.finishRemoving(
+      note.conversationId,
+      new Date().toISOString(),
+    );
+  }
+
+  /**
+   * Deletes the files among these that no chat uses any more. `deleteThread`
+   * does so itself; this is for a stop right after its commit, and for a file
+   * that could not be deleted then. False: one is still there.
+   */
+  removeUnusedFilesOf(refs: readonly string[]): boolean {
+    const used = this.attachmentsInUse();
+    return refs
+      .filter((ref) => isAttachmentBlobRef(ref) && !used(ref))
+      .map((ref) => this.attachmentBlobs.removeByRefConfirmed(ref))
+      .every(Boolean);
+  }
+
+  /** The files of every message a chat's inbox holds, sent ones included. */
+  waitingFilesOf(conversationId: string): string[] {
+    return threadInboxFiles(this.threadInboxStore().list(conversationId));
+  }
+
   /** Remove a deliberately ephemeral diagnostic session and all of its receipts. */
   deleteThread(
     threadId: string,
-    options: { releaseUnknownOwnedWork?: boolean } = {},
+    options: {
+      releaseUnknownOwnedWork?: boolean;
+      /** Part of a chat's deletion, whose note clears the archive itself. */
+      noted?: { searchRowsGone: boolean };
+    } = {},
   ): void {
     const exists =
       this.readSessionByThread(threadId) !== undefined ||
@@ -18370,14 +19069,29 @@ export class EventStore extends SessionListingReader {
           .all(threadId) as Array<{ blob_ref: string }>
       ).map((row) => row.blob_ref),
       // Those of messages still waiting to be sent have no row there.
-      ...threadInboxFiles(threadInbox.list(threadId)),
+      ...this.waitingFilesOf(threadId),
     ]);
     // #3628: opened here for the same reason (its schema is created on open).
     const coordinator = this.coordinatorStore();
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      this.retention.restore(threadId);
-      this.retention.forget(threadId);
+      if (options.noted) {
+        for (const table of [
+          'orchestration_message_search_projection',
+          'orchestration_message_search_projection_v3',
+        ])
+          this.db
+            .prepare(
+              `DELETE FROM ${table} WHERE event_id IN (
+                 SELECT id FROM orchestration_archived_ids
+                 WHERE thread_id = ? AND kind = 'event')`,
+            )
+            .run(threadId);
+        this.retention.drop(threadId);
+      } else {
+        this.retention.restore(threadId);
+        this.retention.forget(threadId);
+      }
       this.createSkillExperienceSnapshots().deleteThread(threadId);
       const owned = new Set([
         threadId,
@@ -18500,6 +19214,8 @@ export class EventStore extends SessionListingReader {
         .run(threadId);
       // A deleted conversation is no one's coordinator any more.
       coordinator.forgetConversation(threadId);
+      // The Knowledge index is a file of its own: noted here, cleared after.
+      if (exists) this.chatsLeftInIndex.add([threadId]);
       this.db
         .prepare(
           'DELETE FROM orchestration_conversation_start_context WHERE session_id = ?',
@@ -18520,19 +19236,15 @@ export class EventStore extends SessionListingReader {
         .run(threadId);
       // Every retired or active search projection retains bodies independently
       // of canonical events, so none may outlive a deliberately deleted thread.
-      this.db
-        .prepare('DELETE FROM orchestration_message_search WHERE thread_id = ?')
-        .run(threadId);
-      this.db
-        .prepare(
-          'DELETE FROM orchestration_message_search_v2 WHERE thread_id = ?',
-        )
-        .run(threadId);
-      this.db
-        .prepare(
-          'DELETE FROM orchestration_message_search_v3 WHERE thread_id = ?',
-        )
-        .run(threadId);
+      if (!options.noted?.searchRowsGone)
+        for (const table of [
+          'orchestration_message_search',
+          'orchestration_message_search_v2',
+          'orchestration_message_search_v3',
+        ])
+          this.db
+            .prepare(`DELETE FROM ${table} WHERE thread_id = ?`)
+            .run(threadId);
       this.db
         .prepare(
           `DELETE FROM orchestration_message_search_projection
@@ -18675,14 +19387,15 @@ export class EventStore extends SessionListingReader {
       this.db.exec('ROLLBACK');
       throw error;
     }
-    try {
-      this.retention.pruneThread(threadId);
-    } catch (error) {
-      logger.warn('Conversation archive cleanup deferred', {
-        threadId,
-        error: errorMessage(error),
-      });
-    }
+    if (!options.noted)
+      try {
+        this.retention.pruneThread(threadId);
+      } catch (error) {
+        logger.warn('Conversation archive cleanup deferred', {
+          threadId,
+          error: errorMessage(error),
+        });
+      }
     for (const notify of committed) {
       try {
         notify();
@@ -20159,4 +20872,25 @@ function parseJsonOrUndefined(value: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The event as it is stored: its origin in the shape every Station version
+ * reads (`storableClientOrigin`), with what that took off kept in metadata
+ * under {@link CLIENT_ORIGIN_STANDING_METADATA_KEY}.
+ */
+function storableEvent(event: CanonicalRuntimeEvent): CanonicalRuntimeEvent {
+  const origin = (event as { clientOrigin?: unknown }).clientOrigin;
+  if (!isClientOrigin(origin)) return event;
+  const stored = storableClientOrigin(origin);
+  if (!stored.standing) return event;
+  const metadata = (event as { metadata?: Record<string, unknown> }).metadata;
+  return {
+    ...event,
+    clientOrigin: stored.origin,
+    metadata: {
+      ...(metadata ?? {}),
+      [CLIENT_ORIGIN_STANDING_METADATA_KEY]: stored.standing,
+    },
+  } as CanonicalRuntimeEvent;
 }

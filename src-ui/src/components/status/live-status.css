@@ -75,7 +75,7 @@
   opacity: 0.6;
 }
 
-/* `WorkingMark`: its place is the same with and without the mark. Here, with
+/* The bar keeps space for the status mark. Here, with
    the glyph, because the phone's bar keeps that place before its file loads. */
 .working-mark {
   display: inline-grid;
@@ -163,10 +163,8 @@ button.chat-status-pill {
 /* An actionable pill is a tap target: at phone width or on a touch screen it
    meets the 44px floor the rest of the chrome keeps (the app-wide approval
    trigger it stands in for was 44px). The read-only pill stays compact. */
-@media (max-width: 768px), (pointer: coarse) {
-  .chat-status-pill-host button.chat-status-pill {
-    min-height: 44px;
-  }
+.chat-status-pill-host button.chat-status-pill {
+  min-height: max(32px, var(--touch-target-min, 0px));
 }
 
 .chat-status-pill:focus-visible {
@@ -181,20 +179,11 @@ button.chat-status-pill {
   color: var(--k-active);
 }
 .chat-status-pill[data-tone="attention"] {
-  border-color: color-mix(
-    in srgb,
-    var(--warning-text) 55%,
-    var(--border-primary)
-  );
+  border-color: var(--st-warning-line);
   color: var(--text-primary);
 }
-.chat-status-pill[data-tone="attention"]
-  .live-status-glyph[data-kind="needs-you"] {
-  color: var(--accent-primary);
-}
-.chat-status-pill[data-tone="attention"]
-  .live-status-glyph:not([data-kind="needs-you"]) {
-  color: var(--warning-text);
+.chat-status-pill[data-tone="attention"] .live-status-glyph {
+  color: var(--st-warning);
 }
 .chat-status-pill[data-tone="broken"] {
   border-color: color-mix(
@@ -224,6 +213,16 @@ button.chat-status-pill {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Why, where the row has the room; the pill's name says it everywhere. */
+.chat-status-pill__reason {
+  display: none;
+}
+@container (min-width: 560px) {
+  .chat-status-pill__reason {
+    display: inline;
+  }
 }
 
 .chat-status-pill__clock {
@@ -444,6 +443,17 @@ button.chat-status-pill {
   border-radius: var(--k-radius-pill, 999px);
   pointer-events: auto;
 }
+
+/* A visible question already asks for the reader's attention. Keep the
+   shortcut for multiple requests, so the others stay reachable. */
+.chat-dock__body:has(> .chat-messages[data-question-visible])
+  > .chat-input
+  .chat-status-pill__island:has([data-chat-status-pill="answer"]):not(
+    :has(.chat-status-pill__count)
+  ) {
+  display: none;
+}
+
 .chat-status-pill__island .chat-status-pill {
   width: auto;
   padding: var(--k-space-1) var(--k-space-2);
@@ -453,7 +463,7 @@ button.chat-status-pill {
   background: transparent;
 }
 .chat-status-pill__island:has([data-tone="attention"]) {
-  border-color: var(--k-caution);
+  border-color: var(--st-warning-line);
 }
 .chat-status-pill__island .chat-input__stop-btn {
   display: grid;

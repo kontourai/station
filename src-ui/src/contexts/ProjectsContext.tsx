@@ -323,6 +323,8 @@ export interface ProjectMetadata {
   layoutCount?: number;
   hasKnowledge?: boolean;
   defaultProviderId?: string;
+  /** The saved Agent new chats here start on; see `ProjectMetadata` in the contracts. */
+  defaultAgent?: AgentId;
   /** Server-owned explicit sidebar position (archive#3315); list is pre-sorted by it. */
   position?: number;
   /** Paused or archived; absent is active (`@kontourai/station-contracts/project-lifecycle`). */
@@ -348,12 +350,13 @@ export interface ProjectConfig extends ProjectMetadata {
   taskProviderId?: string;
   taskEffort?: ProjectEffort;
   workingDirectory?: string;
+  /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
+  copyEngineChats?: boolean;
   defaultModel?: string;
   /** See `ProjectConfig` in `@kontourai/station-contracts/project`. */
   defaultModelSelection?: ProjectChatDefaultSelection;
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
-  defaultAgent?: AgentId;
   defaultEmbeddingProviderId?: string;
   defaultEmbeddingModel?: string;
   similarityThreshold?: number;

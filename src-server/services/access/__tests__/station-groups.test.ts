@@ -100,6 +100,18 @@ function pair(
 const person = (login: string) =>
   humanPrincipal('tailscale-serve', login, login).id;
 
+test('a record that can’t be read is not “nobody is in a group”', async () => {
+  const { homeDir, security } = await station();
+  expect(security.knownGroupAssignments()).toEqual([]);
+  const path = join(homeDir, 'security', STATION_GROUPS_FILE);
+  writeFileSync(path, 'not json');
+  // What anybody may do falls back to Member; who is here stays unknown.
+  expect(security.groupAssignments()).toEqual([]);
+  expect(() => security.knownGroupAssignments()).toThrow();
+  rmSync(path);
+  expect(security.knownGroupAssignments()).toEqual([]);
+});
+
 describe('Station groups cap a device tied to a person', () => {
   test('expected group is checked after a concurrent host assignment during mutation acquisition', async () => {
     const { homeDir, security } = await station();

@@ -12,6 +12,7 @@ import type { useNewProjectModalState } from '../../hooks/useNewProjectModalStat
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Button } from '../Button';
+import { CopyEngineChatsRow } from '../CopyEngineChatsRow';
 import { InfoGlyph } from '../icons/Glyph';
 import {
   ResponsiveDialogCloseButton,
@@ -19,6 +20,7 @@ import {
   ResponsiveSurfaceActions,
 } from '../ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../state';
+import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { NewProjectCloneSource } from './NewProjectCloneSource';
 import { NewProjectFolderSource } from './NewProjectFolderSource';
 import {
@@ -65,8 +67,6 @@ function NewProjectModalHeader({
   );
 }
 
-const NAME_NOTICE_ID = 'new-project-name-notice';
-
 /** A Project has this name: known beforehand, or said by the Station. */
 function nameIsTaken({ namesake, submission }: NewProjectModalState) {
   return (
@@ -84,6 +84,28 @@ function nameIsRefused(state: NewProjectModalState) {
   );
 }
 
+/** Said at the field, with a free name to take instead. */
+function nameNotice(
+  state: NewProjectModalState,
+  onUse: (name: string) => void,
+): AttachedNoticeMessage | null {
+  if (!nameIsTaken(state)) return null;
+  const { draft, freeName, namesake } = state;
+  // The name stands in its field: said again only if it's written differently.
+  const same =
+    namesake === undefined ||
+    namesake.toLowerCase() === draft.resolvedName.toLowerCase();
+  return {
+    tone: nameIsRefused(state) ? 'danger' : 'warning',
+    text: same
+      ? 'You already have a Project with this name.'
+      : `You already have a Project called ${namesake}.`,
+    ...(freeName && {
+      action: { label: `Use ${freeName}`, onClick: () => onUse(freeName) },
+    }),
+  };
+}
+
 function NewProjectIdentityInput({
   state,
   inputRef,
@@ -95,7 +117,11 @@ function NewProjectIdentityInput({
   hint: string;
   onUseFolder?: (path: string) => void;
 }) {
-  const { draft, iconCandidates, place, submission } = state;
+  const { draft, iconCandidates, place } = state;
+  const rename = (name: string) => {
+    draft.setNameTouched(true);
+    draft.setName(name);
+  };
   return (
     <NewProjectIdentityField
       inputRef={inputRef}
@@ -104,8 +130,7 @@ function NewProjectIdentityInput({
       iconDisabled={draft.iconDisabled}
       name={draft.name}
       derivedName={draft.derivedName}
-      nameConflict={submission.nameConflict}
-      nameNoticeId={nameIsTaken(state) ? NAME_NOTICE_ID : undefined}
+      nameNotice={nameNotice(state, rename)}
       nameRefused={nameIsRefused(state)}
       showIconChoices={draft.showIconChoices}
       iconCandidatesFetching={iconCandidates.isFetching}
@@ -113,10 +138,7 @@ function NewProjectIdentityInput({
         draft.setIcon(icon);
         draft.setIconDisabled(disabled === true);
       }}
-      onNameChange={(name) => {
-        draft.setNameTouched(true);
-        draft.setName(name);
-      }}
+      onNameChange={rename}
       onToggleIconChoices={() =>
         draft.setShowIconChoices(!draft.showIconChoices)
       }
@@ -314,10 +336,22 @@ function NewProjectDetails({
           state={state}
           clone={clone}
           scope={scope}
+          stationName={stationName}
           onUseFolder={folderUsable ? () => choose('folder') : undefined}
         />
       )}
       {identity}
+      {source !== 'empty' && (
+        // Alone in its box the row draws no line; More options has its own.
+        <div>
+          <CopyEngineChatsRow
+            id="new-project-copy-engine-chats"
+            creating
+            checked={draft.copyEngineChats}
+            onChange={draft.setCopyEngineChats}
+          />
+        </div>
+      )}
       <NewProjectMoreOptions
         state={state}
         clone={clone}
@@ -353,7 +387,8 @@ function NewProjectForm({
   const needsFolder =
     draft.source === 'folder' &&
     (!draft.normalizedDirectory || draft.folder.state === 'missing');
-  const needsUrl = cloning && !draft.cloneUrl.trim();
+  const needsUrl =
+    cloning && (!draft.cloneUrl.trim() || clone?.gitMissing === true);
   const confirmedFailure = clone?.failure?.nothingCreated;
   // Whatever kept the Project from being made is said at the button; only a
   // folder that was typed says it at its own field.
@@ -368,10 +403,10 @@ function NewProjectForm({
     clone?.notice ||
     (clone?.failure
       ? confirmedFailure
-        ? 'Nothing was created. Fix the address and try again.'
+        ? 'Nothing was created.'
         : "Station couldn't confirm whether the clone started. Try again to check."
       : draft.source === 'folder'
-        ? 'Station works in this folder. Nothing is moved or copied.'
+        ? 'Station works in this folder. No files are moved or copied.'
         : selectForDraft
           ? ''
           : 'Opens ready to chat, with a Tasks board');
@@ -437,26 +472,6 @@ function NewProjectForm({
             role="alert"
           >
             Station didn't answer. Try again.
-          </p>
-        ) : nameIsTaken(state) && !clone?.notice && !clone?.failure ? (
-          <p
-            className={`new-project-modal__hint new-project-modal__namesake${
-              nameIsRefused(state) ? ' new-project-modal__hint--failed' : ''
-            }`}
-            id={NAME_NOTICE_ID}
-            role="status"
-          >
-            {/* The name stands in its field: said again only if it's written differently. */}
-            {state.namesake === undefined ||
-            state.namesake.toLowerCase() ===
-              draft.resolvedName.toLowerCase() ? (
-              'You already have a Project with this name.'
-            ) : (
-              <>
-                You already have a Project called{' '}
-                <span title={state.namesake}>{state.namesake}.</span>
-              </>
-            )}
           </p>
         ) : (
           <p

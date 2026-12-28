@@ -34,7 +34,7 @@ import type {
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
@@ -51,6 +51,8 @@ import {
   type ExecutionTargetExecutionDependencies,
   executeForegroundMessage,
 } from '../../../services/execution-target/execution-target-execution.js';
+import { registerOperatorOwnerSource } from '../../../services/identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -239,6 +241,8 @@ async function createHarness(roots: string[], stationDefault?: ApprovalMode) {
       agent: { slug: 'claude' },
     }),
     resolveStationDefaultApprovalMode: async () => stationDefault,
+    // The probes name no sender: as at a Station only its owner has used.
+    unnamedFullAccessIsOwners: () => true,
     logger: { debug: vi.fn(), warn: vi.fn() },
   });
   const deps: ExecutionTargetExecutionDependencies = {
@@ -548,6 +552,16 @@ async function createHarness(roots: string[], stationDefault?: ApprovalMode) {
         ),
   };
 }
+
+// OWNER is one of the Station owner's own ids: a coding engine starts for
+// nobody else (`coding-engine-for-others.ts`).
+beforeEach(() =>
+  registerOperatorOwnerSource({
+    isOperatorOwned: (principalId) => principalId === OWNER,
+    operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, OWNER],
+  }),
+);
+afterEach(() => registerOperatorOwnerSource(undefined));
 
 describe('approval posture probe table under server order (#2436)', () => {
   const roots: string[] = [];

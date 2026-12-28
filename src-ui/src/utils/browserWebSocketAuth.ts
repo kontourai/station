@@ -18,6 +18,8 @@ export function isRemoteEndpoint(apiBase: string, pageHref: string): boolean {
 
 export function websocketCloseError(code: number): string {
   if (code === 4401) return 'Station credential required or expired';
+  // Station knows who this is and they may not: not a connection to retry.
+  if (code === 4403) return "Only this Station's owner can use voice here.";
   if (code === 4429) return 'Too many authentication attempts; try again later';
   return `Connection lost (code ${code})`;
 }

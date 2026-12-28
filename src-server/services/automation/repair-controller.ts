@@ -23,7 +23,8 @@ import {
   localProjectIdFor,
   type ProjectIdentityLookup,
 } from '../projects/project-local-id.js';
-import type { TaskGraphService } from '../projects/task-graph-service.js';
+import { automationAuthor } from '../projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import { sourceGrantsRuleAction } from './automation-config-validation.js';
 import {
   automationConfigurationFingerprint,
@@ -94,10 +95,7 @@ interface RepairControllerOptions {
     'read' | 'createSource' | 'createRule' | 'listSources' | 'setEnabled'
   >;
   ledger(): AutomationLedger;
-  tasks: Pick<
-    TaskGraphService,
-    'createTaskIdempotent' | 'readTaskView' | 'updateTaskStatus'
-  >;
+  tasks: Pick<AuthoredTaskGraph, 'by' | 'readTaskView'>;
   projectRoot(projectId: string): string | undefined;
   /**
    * The current Projects. A repair intent holds the Project's exact id; its
@@ -451,17 +449,19 @@ export class IsolatedRepairController {
       .listProjects()
       .find(({ id }) => id === intent.action.projectId);
     if (!project) throw new Error('repair-project-unavailable');
-    const task = await this.options.tasks.createTaskIdempotent(
-      {
-        projectId: project.slug,
-        agentId: intent.action.agentId,
-        title: 'Review isolated GitHub repair',
-        description: automationIntentMessage(intent),
-        createdBy: 'automation-rule',
-      },
-      'automation-rule',
-      intent.intentId,
-    );
+    const task = await this.options.tasks
+      .by(automationAuthor(intent))
+      .createTaskIdempotent(
+        {
+          projectId: project.slug,
+          agentId: intent.action.agentId,
+          title: 'Review isolated GitHub repair',
+          description: automationIntentMessage(intent),
+          createdBy: 'automation-rule',
+        },
+        'automation-rule',
+        intent.intentId,
+      );
     this.options.ledger().updateIntent(
       intent.intentId,
       {
@@ -566,7 +566,9 @@ export class IsolatedRepairController {
         });
     }, 1000);
     try {
-      await this.options.tasks.updateTaskStatus(run.taskId, 'in_progress');
+      await this.options.tasks
+        .by(automationAuthor(run.intent))
+        .updateTaskStatus(run.taskId, 'in_progress');
       await assertCurrent();
       const directory = this.temporary(run);
       await mkdir(directory, { mode: 0o700 });
@@ -696,7 +698,9 @@ export class IsolatedRepairController {
         .ledger()
         .updateIntent(run.intent.intentId, { state: 'completed' }, Date.now());
       claim.settle({ state: 'completed', now: Date.now(), taskId: run.taskId });
-      await this.options.tasks.updateTaskStatus(run.taskId, 'review');
+      await this.options.tasks
+        .by(automationAuthor(run.intent))
+        .updateTaskStatus(run.taskId, 'review');
       try {
         await this.cleanup(run);
       } catch {
@@ -825,10 +829,12 @@ export class IsolatedRepairController {
         };
       },
     );
-    await this.options.tasks.updateTaskStatus(
-      run.taskId,
-      input.verdict === 'approve' ? 'done' : 'blocked',
-    );
+    await this.options.tasks
+      .by({ kind: 'person', person: { id: operator.id } })
+      .updateTaskStatus(
+        run.taskId,
+        input.verdict === 'approve' ? 'done' : 'blocked',
+      );
     return repairProjection(next);
   }
   private publicationAuthority(run: RepairRun) {

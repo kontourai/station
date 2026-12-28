@@ -17,6 +17,7 @@ import {
   nextRunText,
   outcomesSummary,
   ownChatMessage,
+  statusClass,
   statusRank,
 } from '../views/schedule/automationRow';
 
@@ -139,7 +140,7 @@ describe('status and flag', () => {
       runId: 'r-1',
     };
     expect(automationStatus(job({ stoppedAtTool }), false, now)).toBe(
-      attentionKindLabel('automation-stopped'),
+      attentionKindLabel({ kind: 'automation-stopped' }),
     );
     expect(
       automationStatus(job({ stoppedAtTool, enabled: false }), false, now),
@@ -211,6 +212,20 @@ describe('status and flag', () => {
   });
 });
 
+test('a one-time automation whose run a restart cut off is not Done', () => {
+  const at = Date.parse('2026-12-27T18:00:00.000Z');
+  const once = (outcome: 'interrupted' | 'worked') =>
+    job({
+      schedule: { kind: 'at', timeMs: at },
+      lastRun: new Date(at + 1_000).toISOString(),
+      recentOutcomes: { outcomes: [outcome], more: false },
+    });
+  const now = at + 60_000;
+  expect(automationStatus(once('interrupted'), false, now)).toBe('Interrupted');
+  expect(automationFlag(once('interrupted'))).toBeNull();
+  expect(automationStatus(once('worked'), false, now)).toBe('Done');
+});
+
 describe('outcomesSummary', () => {
   test('counts what the strip shows and says whether older runs exist', () => {
     expect(
@@ -235,6 +250,13 @@ describe('outcomesSummary', () => {
         job({ recentOutcomes: { outcomes: ['skipped'], more: false } }),
       ),
     ).toBe('One run: 1 skipped');
+    expect(
+      outcomesSummary(
+        job({
+          recentOutcomes: { outcomes: ['interrupted', 'worked'], more: false },
+        }),
+      ),
+    ).toBe('All 2 runs: 1 worked, 1 interrupted');
   });
   test('absent outcomes are unknown and an empty list is no runs', () => {
     expect(outcomesSummary(job({}))).toBe('Recent runs unknown');
@@ -337,5 +359,48 @@ describe('automationCreatedLabel', () => {
     expect(
       automationCreatedLabel(job({ createdAt: 'not a date' }), now),
     ).toBeUndefined();
+  });
+});
+
+describe('one that won’t run', () => {
+  const now = Date.parse('2026-12-24T12:00:00.000Z');
+  const row = (overrides: Partial<SchedulerJob>) =>
+    ({
+      name: 'digest',
+      provider: 'built-in',
+      prompt: 'x',
+      enabled: true,
+      schedule: { kind: 'every', everyMs: 60_000 },
+      wontRun: 'another-person',
+      ...overrides,
+    }) as SchedulerJob;
+
+  test('says so and why, below the ones that run', () => {
+    expect(automationStatus(row({}), false, now)).toBe("Won't run");
+    expect(statusClass("Won't run")).toBe('won-t-run');
+    expect(nextRunText(row({}), now)).toBe('Somebody else set this up');
+    expect(nextRunText(row({ wontRun: 'no-creator' }), now)).toBe(
+      'Nobody is recorded for it',
+    );
+    expect(
+      nextRunText(
+        row({
+          wontRun: 'no-creator',
+          createdBy: { userId: 'human:tailscale-serve:bob@example.test' },
+        }),
+        now,
+      ),
+    ).toBe(
+      'It was made under bob@example.test. Answer whose sign-in that is on Station’s computer first.',
+    );
+    expect(statusRank(row({}), now)).toBeGreaterThan(
+      statusRank(row({ wontRun: undefined }), now),
+    );
+  });
+
+  test('one that is paused is paused first', () => {
+    expect(automationStatus(row({ enabled: false }), false, now)).toBe(
+      'Paused',
+    );
   });
 });

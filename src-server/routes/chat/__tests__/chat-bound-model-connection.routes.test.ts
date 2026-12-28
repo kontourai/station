@@ -17,7 +17,8 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { SendTurnRefusedError } from '../../../providers/adapter-shape.js';
 import { StationAgentAdapter } from '../../../providers/adapters/station-agent-adapter.js';
 import { createLLMProvider } from '../../../providers/connection-factories.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
@@ -55,7 +56,9 @@ vi.mock('../chat-primary-stream.js', () => ({
   ),
 }));
 
-const { createChatRoutes } = await import('../chat.js');
+const { agentBoundModelConnectionId, createChatRoutes } = await import(
+  '../chat.js'
+);
 
 const AGENT = 'bound-agent';
 
@@ -87,6 +90,8 @@ function relay(options: {
   /** The Project the Session belongs to; the relay forwards its slug. */
   projectSlug?: string;
   extraConnections?: ProviderConnectionConfig[];
+  /** As this Station runs it: its own engine, in its own process. */
+  ownRuntime?: boolean;
 }) {
   const storage = {
     listProviderConnections: () => [
@@ -116,7 +121,7 @@ function relay(options: {
     prompt: '',
     ...(options.execution ? { execution: options.execution } : {}),
   } as AgentSpec;
-  const app = createChatRoutes({
+  const context = {
     providerService,
     storageAdapter: storage,
     configLoader: {
@@ -134,26 +139,34 @@ function relay(options: {
     agentSpecs: new Map([[AGENT, spec]]),
     memoryAdapters: new Map(),
     logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-  } as any);
+  } as any;
+  const app = createChatRoutes(context);
 
   const eventBus = new EventBus();
-  const adapter = new StationAgentAdapter({
-    apiBase: 'http://127.0.0.1:3141',
+  const toRoute = (async (url, init) =>
+    app.request(
+      String(url).replace('http://127.0.0.1:3141/api/agents', ''),
+      init,
+    )) as typeof fetch;
+  const adapterOptions = {
     hasAgent: () => true,
     eventBus,
     approvalRegistry: new ApprovalRegistry(
       { info: vi.fn(), warn: vi.fn() },
       { eventBus },
     ),
-    fetch: (async (url, init) =>
-      app.request(
-        String(url).replace('http://127.0.0.1:3141/api/agents', ''),
-        init,
-      )) as typeof fetch,
-  });
+  };
+  if (options.ownRuntime) vi.stubGlobal('fetch', toRoute);
+  const adapter = options.ownRuntime
+    ? StationAgentAdapter.forLocalRuntime(3141, adapterOptions)
+    : new StationAgentAdapter({
+        ...adapterOptions,
+        apiBase: 'http://127.0.0.1:3141',
+        fetch: toRoute,
+      });
   void adapter.streamEvents()[Symbol.asyncIterator]();
 
-  return async (modelId: string | undefined) => {
+  const start = async () => {
     const threadId = `thread-${Math.random().toString(36).slice(2)}`;
     await adapter.startSession({
       threadId,
@@ -163,15 +176,33 @@ function relay(options: {
         ...(options.projectSlug ? { projectSlug: options.projectSlug } : {}),
       },
     });
-    return adapter.sendTurn({
-      threadId,
+    return threadId;
+  };
+  const send = async (modelId: string | undefined, chat?: string) =>
+    adapter.sendTurn({
+      threadId: chat ?? (await start()),
       input: 'hello',
       ...(modelId ? { modelId } : {}),
     });
-  };
+  return Object.assign(send, {
+    start,
+    /** The connection a waiting message asks for its model, before it goes. */
+    asksBeforeSending: async () =>
+      providerService.connectionForModelOverride({
+        projectSlug: options.projectSlug,
+        agentModelConnectionId: await agentBoundModelConnectionId(
+          context,
+          AGENT,
+          undefined,
+        ),
+      }),
+  });
 }
 
 describe('a relayed turn runs on the Agent’s bound model connection', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
   beforeEach(() => {
     handedConnections.length = 0;
     vi.mocked(createLLMProvider).mockReset();
@@ -329,6 +360,65 @@ describe('a relayed turn runs on the Agent’s bound model connection', () => {
     await expect(send('other-only-model')).rejects.toThrow(
       "Model 'other-only-model' is not available on provider connection 'Name of conn-bound'.",
     );
+    expect(handedConnections).toHaveLength(0);
+  });
+
+  test.each([
+    ['the Agent’s own', { execution: { modelConnectionId: 'conn-bound' } }],
+    ['the Station default', { appDefault: 'conn-other' }],
+    [
+      'the Project default',
+      {
+        projectSlug: 'atlas',
+        appDefault: 'conn-other',
+        projectDefault: { providerId: 'conn-bound', model: 'shared-model' },
+      },
+    ],
+  ])(
+    'a waiting message asks the connection it is then sent on: %s',
+    async (_name, options) => {
+      const send = relay({ connections: two, ...options });
+      const asked = await send.asksBeforeSending();
+      await send('shared-model');
+      expect(handedConnections.at(-1)?.providerConnection?.id).toBe(asked);
+    },
+  );
+
+  test('an Agent moved to another connection after the chat began: both follow it', async () => {
+    const execution = { modelConnectionId: 'conn-bound' };
+    const send = relay({ connections: two, execution });
+    const chat = await send.start();
+    await expect(send.asksBeforeSending()).resolves.toBe('conn-bound');
+
+    execution.modelConnectionId = 'conn-other';
+
+    await expect(send.asksBeforeSending()).resolves.toBe('conn-other');
+    await send('shared-model', chat);
+    expect(handedConnections.map((one) => one.providerConnection?.id)).toEqual([
+      'conn-other',
+    ]);
+  });
+
+  test('Station’s own engine says that a refused model means nothing was sent', async () => {
+    const send = relay({
+      connections: [connection('conn-bound', ['bound-only-model'])],
+      execution: { modelConnectionId: 'conn-bound' },
+      ownRuntime: true,
+    });
+    const refused = await send('gone-model').then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    // Only a refusal of this kind keeps Station from saying that the message
+    // may have reached the agent.
+    expect(refused).toBeInstanceOf(SendTurnRefusedError);
+    expect(refused).toMatchObject({
+      kind: 'model_unavailable',
+      code: 'provider_model_unavailable',
+      message: expect.stringContaining(
+        "Model 'gone-model' is not available on provider connection 'Name of conn-bound'.",
+      ),
+    });
     expect(handedConnections).toHaveLength(0);
   });
 

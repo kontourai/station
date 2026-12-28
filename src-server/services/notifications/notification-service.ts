@@ -47,6 +47,7 @@ import type { EventBus } from '../orchestration/event-bus.js';
 import type { ProjectMembershipService } from '../projects/project-membership-service.js';
 import { PULL_REQUEST_FEEDBACK_NOTIFICATION_SOURCE } from '../pull-requests/pull-request-feedback-attention.js';
 import { ON_ACTIVITY_CARD_METADATA_KEY } from './delivery/card-alerted-categories.js';
+import { notificationNamesAny } from './notification-session.js';
 
 const logger = createLogger({ name: 'notification-service' });
 
@@ -67,7 +68,8 @@ type StoredNotification = Notification & {
 type NotificationStore = Pick<
   JsonFileStore<StoredNotification[]>,
   'read' | 'write'
->;
+> &
+  Partial<Pick<JsonFileStore<StoredNotification[]>, 'forgetPrevious'>>;
 type NotificationStoreFactory = (storePath: string) => NotificationStore;
 const ACTION_LEASE_MS = 30_000;
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 5_000;
@@ -227,10 +229,14 @@ const REST_NOTIFICATION_DEDUPE_PREFIX = 'api:';
  */
 export const INTERNAL_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set([
   'agent',
+  // Somebody was asked to maintain an Agent.
+  'agent-stewardship',
   'approval-inbox',
   'device-pairing',
   // Project-room mentions of a person (#4799).
   'project-room',
+  // Somebody accepted an invitation to a Project.
+  'project-membership',
   'scheduler',
   'work-follow-up',
   TURN_COMPLETION_NOTIFICATION_SOURCE,
@@ -1019,9 +1025,8 @@ export class NotificationService {
             // each other, and a stale ttl. This update path never emits an
             // event (see below: `created`/`updated` branch, no
             // `NOTIFICATION_DELIVERED`), so the reachable consumers of this
-            // stale `category` are the persisted row itself, the REST list, the
-            // history facets (pages/notificationHistoryFilters.ts:69,89,92,110),
-            // and the ttl default computed below — not the push pipeline. A
+            // stale `category` are the persisted row itself, the REST list, and
+            // the ttl default computed below — not the push pipeline. A
             // caller-supplied ttl still always wins; otherwise re-derive the
             // default from the NEW category rather than freezing the ttl the
             // record was created with.
@@ -1574,6 +1579,60 @@ export class NotificationService {
       clearedCount: result.cleared.length,
       retainedCount: result.retainedCount,
     };
+  }
+
+  /**
+   * Removes every record about these deleted Sessions or chats, from the
+   * shared feed and every person's own, and the earlier version each file
+   * keeps. Throws while an answer to one is on its way: ask again. Safe to
+   * repeat, and it must be: a stop after the write leaves the earlier version.
+   */
+  async clearForSessions(sessionIds: readonly string[]): Promise<void> {
+    const ids = new Set(sessionIds);
+    const about = (notification: Notification) =>
+      notificationNamesAny(
+        notification,
+        parseNotificationEnvelope(notification.metadata?.envelope) ?? undefined,
+        ids,
+      );
+    const result = await this.mutate<NotificationClearResult>((all) =>
+      this.partitionClear(all, about, false),
+    );
+    if (result.outcome === 'action-dispatching')
+      throw new Error(
+        'An answer to a notification of this chat is being sent.',
+      );
+    if (result.cleared.length > 0) {
+      this.notifyCleared(result.cleared);
+      this.eventBus.emit(SERVER_EVENTS.NOTIFICATION_CLEARED, {
+        clearedCount: result.cleared.length,
+        retainedCount: result.retainedCount,
+      });
+    }
+    await this.underLock(`${this.storePath}.mutation`, () =>
+      this.store.forgetPrevious?.(),
+    );
+    await this.underLock(`${this.principalStorePath}.mutation`, () => {
+      const document = this.readPrincipalDocument();
+      let changed = false;
+      for (const [principalId, records] of Object.entries(document)) {
+        const kept = records.filter((record) => !about(record));
+        if (kept.length === records.length) continue;
+        document[principalId] = kept;
+        changed = true;
+      }
+      if (changed) this.principalStore.write(document);
+      this.principalStore.forgetPrevious();
+    });
+  }
+
+  private async underLock(path: string, work: () => void): Promise<void> {
+    const release = await this.acquireMutationLock(path);
+    try {
+      work();
+    } finally {
+      await release();
+    }
   }
 
   private armNotificationWakeup(
@@ -2341,7 +2400,9 @@ function isInboxCompletableUpdate(row: StoredNotification): boolean {
       row.category,
     );
   if (row.source === 'scheduler')
-    return ['job-failure', 'external-monitor'].includes(row.category);
+    return ['job-failure', 'job-interrupted', 'external-monitor'].includes(
+      row.category,
+    );
   return (
     row.source === 'api' &&
     !row.actions?.length &&
@@ -2388,7 +2449,7 @@ function automationRunOf(
 ): AutomationRunRef | undefined {
   const { jobName, runId } = row.metadata ?? {};
   return row.source === 'scheduler' &&
-    row.category === 'job-failure' &&
+    (row.category === 'job-failure' || row.category === 'job-interrupted') &&
     typeof jobName === 'string' &&
     typeof runId === 'string'
     ? { jobName, runId }
@@ -2420,6 +2481,7 @@ function toPublicNotification(
   if (
     publicNotification.source === 'scheduler' &&
     (publicNotification.category === 'job-failure' ||
+      publicNotification.category === 'job-interrupted' ||
       publicNotification.category === 'external-monitor')
   ) {
     return structuredClone({
@@ -2427,7 +2489,9 @@ function toPublicNotification(
       title:
         publicNotification.category === 'external-monitor'
           ? 'An automation monitor needs attention'
-          : 'An automation failed',
+          : publicNotification.category === 'job-interrupted'
+            ? 'An automation was interrupted'
+            : 'An automation failed',
       body: 'Open Automations to see the work you can access.',
       actions: [{ id: 'view-scheduler', label: 'View Automations' }],
       metadata: { link: '/automations' },

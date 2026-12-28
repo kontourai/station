@@ -2,6 +2,7 @@ import type { ChildProcess } from 'node:child_process';
 import { type Dir, mkdirSync } from 'node:fs';
 import {
   lstat,
+  mkdir,
   mkdtemp,
   opendir,
   realpath,
@@ -23,7 +24,9 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { z } from 'zod/v3';
 import {
   execGit,
+  GitCloneIncomplete,
   isLocalGitSource,
+  readGitPresence,
   spawnCancellableGit,
 } from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
@@ -34,6 +37,7 @@ import { readCheckoutRemotes } from './checkout-remote-reader.js';
 import { requireProjectRepository } from './git-read-repository.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
 import { ProjectPlaceError, ProjectPlaces } from './project-places.js';
+import { stationsGitHubToolFor } from './stations-github-tool.js';
 
 const logger = createLogger({ name: 'repository-acquisitions' });
 const requestIdSchema = z.string().uuid();
@@ -70,6 +74,7 @@ const recordSchema = z
       .optional(),
     canonicalRemote: z.string().min(1).optional(),
     error: z.string().max(256).optional(),
+    cause: z.enum(['git-missing', 'github-sign-in']).optional(),
     interrupted: z.literal(true).optional(),
     cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
@@ -257,6 +262,29 @@ export class RepositoryAcquisitionService {
       path === join(this.root, id, `checkout-${attempt}`) ||
       (isAbsolute(path) && basename(path) === attemptFolderName(id, attempt))
     );
+  }
+
+  /**
+   * Makes the empty folder an attempt clones to. What is made here is this
+   * attempt's, and its receipt lets it be removed again. A folder that was
+   * there before is not, so the attempt takes the next number instead.
+   */
+  private async makeAttemptFolder(parent: string, id: string, first: number) {
+    for (let attempt = first; ; attempt += 1) {
+      const checkoutPath = join(parent, attemptFolderName(id, attempt));
+      try {
+        await mkdir(checkoutPath);
+        return { attempt, checkoutPath };
+      } catch (error) {
+        if (
+          (error as NodeJS.ErrnoException).code !== 'EEXIST' ||
+          attempt - first >= 100
+        )
+          throw new RepositoryAcquisitionInputError(
+            new ProjectPlaceError('not-writable').message,
+          );
+      }
+    }
   }
 
   private store(id: string) {
@@ -836,7 +864,6 @@ export class RepositoryAcquisitionService {
         (previous.phase === 'ready' || previous.phase === 'cancelled' || !retry)
       )
         return previous;
-      const attempt = (previous?.attempt ?? 0) + 1;
       const parent = await this.places
         .prepareParent(request.parentDirectory)
         .catch((error: unknown) => {
@@ -844,9 +871,11 @@ export class RepositoryAcquisitionService {
             ? new RepositoryAcquisitionInputError(error.message)
             : error;
         });
-      const checkoutPath = join(
+      assertCurrent();
+      const { attempt, checkoutPath } = await this.makeAttemptFolder(
         parent,
-        attemptFolderName(request.requestId, attempt),
+        request.requestId,
+        (previous?.attempt ?? 0) + 1,
       );
       const canonicalRemote = normalizeGitOrigin(request.sourceUrl);
       const acquiring: RepositoryAcquisition = {
@@ -858,8 +887,19 @@ export class RepositoryAcquisitionService {
         ...(canonicalRemote ? { canonicalRemote } : {}),
         updatedAt: new Date().toISOString(),
       };
-      const admitted = await this.publish(acquiring, assertCurrent);
-      if (admitted.phase === 'cancelled') return admitted;
+      // Until the receipt names the folder, nothing else would remove it.
+      const forget = () => rmdir(checkoutPath).catch(() => {});
+      const admitted = await this.publish(acquiring, assertCurrent).catch(
+        async (error: unknown) => {
+          if (this.get(request.requestId)?.checkoutPath !== checkoutPath)
+            await forget();
+          throw error;
+        },
+      );
+      if (admitted.phase === 'cancelled') {
+        await forget();
+        return admitted;
+      }
       let ready: RepositoryAcquisition;
       let visible: string | undefined;
       // Back under the name its receipt has, which is the one that is removed.
@@ -879,6 +919,8 @@ export class RepositoryAcquisitionService {
         ];
         if (request.sourceRef) args.push('--branch', request.sourceRef);
         args.push('--', request.sourceUrl, checkoutPath);
+        const githubTool = await stationsGitHubToolFor(request.sourceUrl);
+        assertCurrent();
         const controller = new AbortController();
         const { child, completed } = spawnCancellableGit(
           args,
@@ -888,6 +930,7 @@ export class RepositoryAcquisitionService {
             timeout: 120000,
             hardening: {
               allowFileProtocol: isLocalGitSource(request.sourceUrl),
+              ...(githubTool ? { githubTool } : {}),
             },
           },
           controller.signal,
@@ -964,15 +1007,28 @@ export class RepositoryAcquisitionService {
           canonicalRemote,
           updatedAt: new Date().toISOString(),
         };
-      } catch {
+      } catch (failure) {
         await takeBack();
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
+        // The address is not at fault when there is no git to ask it with.
+        const gitMissing = (await readGitPresence()) === 'not_installed';
+        assertCurrent();
+        const cause = gitMissing
+          ? ('git-missing' as const)
+          : failure instanceof GitCloneIncomplete &&
+              failure.noSignInFor === 'github.com'
+            ? ('github-sign-in' as const)
+            : undefined;
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
-          error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+          error: gitMissing
+            ? "Git isn't installed on the Station computer. Install it, then try again."
+            : cause
+              ? 'This repository needs a GitHub sign-in on the Station computer.'
+              : "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+          ...(cause ? { cause } : {}),
           updatedAt: new Date().toISOString(),
           cleanup: 'pending',
         };

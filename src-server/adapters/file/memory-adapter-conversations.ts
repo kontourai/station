@@ -22,7 +22,12 @@ export function applyConversationQueryOptions(
 
   let filtered = conversations.slice();
 
-  if (options.userId) {
+  if (options.userIds) {
+    const userIds = new Set(options.userIds);
+    filtered = filtered.filter((conversation) =>
+      userIds.has(conversation.userId),
+    );
+  } else if (options.userId) {
     filtered = filtered.filter(
       (conversation) => conversation.userId === options.userId,
     );
@@ -272,6 +277,10 @@ export function createMemoryConversationStore(options: {
       const updated: Conversation = {
         ...current,
         ...patch,
+        // Which chat it is and whose never changes, whatever a patch says: the
+        // file is named by the one, and who may open it follows the other.
+        id: current.id,
+        userId: current.userId,
         resourceId: current.resourceId,
         createdAt: current.createdAt,
         updatedAt: new Date().toISOString(),
@@ -373,7 +382,11 @@ export function createMemoryConversationStore(options: {
     return conversations;
   }
 
-  function conversationAssetPaths(resourceId: string, conversationId: string) {
+  /** The chat's own record first. */
+  function conversationAssetPaths(
+    resourceId: string,
+    conversationId: string,
+  ): [record: string, ...rest: string[]] {
     const messages = paths.getMessagesPath(resourceId, conversationId);
     return [
       paths.getConversationPath(resourceId, conversationId),
@@ -404,9 +417,15 @@ export function createMemoryConversationStore(options: {
     resourceId: string | undefined,
     conversationId: string,
   ): Promise<void> {
+    const [record, ...rest] = resourceId
+      ? conversationAssetPaths(resourceId, conversationId)
+      : [];
+    // The chat's own record last: it is what leads here, so a stop in between
+    // leaves something that asking again still finds.
     for (const path of [
-      ...(resourceId ? conversationAssetPaths(resourceId, conversationId) : []),
+      ...rest,
       ...(await setAsideAssetPaths(conversationId)),
+      ...(record ? [record] : []),
     ]) {
       if (existsSync(path)) await unlink(path);
     }
@@ -421,8 +440,11 @@ export function createMemoryConversationStore(options: {
       const current = await loadConversationFromDisk(conversationId, true);
       if (!current) return false;
       const aside = await setAsideAssetPaths(conversationId);
-      const assets = conversationAssetPaths(current.resourceId, conversationId);
-      if (!existsSync(assets[0])) return false;
+      const [record, ...assets] = conversationAssetPaths(
+        current.resourceId,
+        conversationId,
+      );
+      if (!existsSync(record)) return false;
       const present = [...assets, ...aside].filter(existsSync);
       if (!canDelete(current)) return false;
 
@@ -434,6 +456,8 @@ export function createMemoryConversationStore(options: {
       forgetConversation(conversationId);
       const failure = results.find((result) => result.status === 'rejected');
       if (failure) throw failure.reason;
+      // Last: it is what leads here, so asking again finds what a failure left.
+      await unlink(record);
       return true;
     });
   }

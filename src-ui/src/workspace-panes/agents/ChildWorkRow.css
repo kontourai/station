@@ -108,9 +108,6 @@
 .child-work-row__status:is([data-status="failed"], [data-status="unresolved"]) {
   color: var(--k-negative, var(--error-text));
 }
-.child-work-row__status[data-status="cut-off"] {
-  color: var(--k-caution);
-}
 .child-work-row__status-label {
   display: inline-flex;
   align-items: center;
@@ -224,7 +221,8 @@
   background: var(--k-negative);
   color: var(--k-status-contrast);
 }
-.child-work-row__stop .chat-input__stop-btn:disabled {
+.child-work-row__stop
+  .chat-input__stop-btn:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.55;
   cursor: default;
 }

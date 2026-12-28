@@ -1,0 +1,29 @@
+{
+  "revision": "47f74bbc7eba923226e95d1a3387e19418fc2088",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked every citing page against 47f74bbc7e: the classic Details sheet (both previews off) now also carries the Session goal, whose preview-off home was the retired Chat settings panel. No citing page describes where the goal appears with the previews off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

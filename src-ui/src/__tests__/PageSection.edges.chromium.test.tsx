@@ -9,12 +9,14 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { cleanup, render } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
+import { Count } from '../components/Count';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { Empty, ErrorState } from '../components/state';
@@ -28,6 +30,7 @@ const css = [
   '../../../packages/sdk/src/components/ErrorState.css',
   '../views/page-layout.css',
   '../components/state/state-family.css',
+  '../components/Count.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -195,6 +198,15 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
           return {
             header: box('.page__header').height - box('.page__title').height,
             arrow: box('.page-row__chevron'),
+            glyph: box('.page-row__chevron > svg'),
+            outside: Math.max(
+              ...['.page-section', '.page-row', '.page-row__aside'].map(
+                (selector) => {
+                  const element = document.querySelector(selector)!;
+                  return element.scrollWidth - element.clientWidth;
+                },
+              ),
+            ),
             content,
             row,
             above: content.top - row.top,
@@ -205,8 +217,181 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))('the edges of a card', () => {
         expect(measured.below).toBeCloseTo(measured.above, 0);
         expect(measured.arrow.width).toBeGreaterThan(0);
         expect(measured.arrow.left).toBeGreaterThan(measured.content.right - 1);
-        // The drawing keeps 4 px inside its box, and ends where the row ends.
-        expect(measured.arrow.right - 4).toBeCloseTo(measured.row.right, 0);
+        // The drawing keeps 4 px free inside its box, and ends where the row
+        // ends. The free edge is cut off, so nothing lies outside the row.
+        expect(measured.glyph.right - 4).toBeCloseTo(measured.row.right, 0);
+        expect(measured.arrow.right).toBeCloseTo(measured.row.right, 0);
+        expect(measured.outside).toBe(0);
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  test.each([320, 390, 1440])(
+    'every card’s title stands at one height, whatever its header holds, at %ipx',
+    async (width) => {
+      const button = (label: string, small = false) => (
+        <button
+          type="button"
+          className={`button button--secondary button--${small ? 'small' : 'md'}`}
+        >
+          {label}
+        </button>
+      );
+      const text = 'Checked today';
+      // Whatever sets the height: the shared button, a link, a page's own rule.
+      const kinds: [string, ReactNode][] = [
+        ...[20, 26, 32, 38, 44].map((height): [string, ReactNode] => [
+          `${height} px`,
+          <button
+            key={height}
+            type="button"
+            style={{ boxSizing: 'border-box', height, minHeight: 0 }}
+          >
+            Go
+          </button>,
+        ]),
+        [
+          'a link',
+          <a key="link" href="#go">
+            Go
+          </a>,
+        ],
+        [
+          'a tall link',
+          <a key="tall" href="#go" style={{ lineHeight: '44px' }}>
+            Go
+          </a>,
+        ],
+        ['a count', <Count key="count" value={3} />],
+        [
+          'two of 44 px',
+          <>
+            <button type="button" style={{ height: 44 }}>
+              A
+            </button>
+            <button type="button" style={{ height: 44 }}>
+              B
+            </button>
+          </>,
+        ],
+      ];
+      const { container, unmount } = render(
+        <>
+          <PageSection title="Alone">Text</PageSection>
+          <PageSection title="Text" description={text}>
+            Text
+          </PageSection>
+          <PageSection title="Small button" actions={button('Add', true)}>
+            Text
+          </PageSection>
+          <PageSection title="Button" actions={button('Check again')}>
+            Text
+          </PageSection>
+          <PageSection
+            title="Two"
+            description={text}
+            actions={
+              <>
+                {button('Check again')}
+                {button('Fix with an agent')}
+              </>
+            }
+          >
+            Text
+          </PageSection>
+          <PageSection title={LONG} actions={button('Change')}>
+            Text
+          </PageSection>
+          {kinds.flatMap(([kind, actions]) =>
+            [undefined, text].map((description) => (
+              <PageSection
+                key={`${kind} ${description}`}
+                title="Kind"
+                description={description}
+                actions={actions}
+              >
+                {kind}
+              </PageSection>
+            )),
+          )}
+        </>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const cards = await page.$$eval('.page-section', (all) =>
+          all.map((card) => {
+            const title = card.querySelector('.page-section__title') as Element;
+            const range = document.createRange();
+            range.selectNodeContents(title);
+            const line = range.getClientRects()[0];
+            const button = card
+              .querySelector(
+                '.page-section__actions :is(button, a, .count-pill)',
+              )
+              ?.getBoundingClientRect();
+            return {
+              kind: card.textContent,
+              title: line.top - card.getBoundingClientRect().top,
+              inside:
+                !button || button.top > card.getBoundingClientRect().top + 1,
+              // A button that found no room beside the title stands under it.
+              off:
+                button && button.top < line.bottom
+                  ? Math.abs(
+                      (button.top + button.bottom) / 2 -
+                        (line.top + line.bottom) / 2,
+                    )
+                  : 0,
+            };
+          }),
+        );
+        expect(cards).toHaveLength(6 + 2 * kinds.length);
+        for (const card of cards) {
+          expect(card.title, card.kind!).toBeCloseTo(cards[0].title, 0);
+          expect(card.off, card.kind!).toBeLessThanOrEqual(1);
+          expect(card.inside, card.kind!).toBe(true);
+        }
+      } finally {
+        await page.close();
+      }
+    },
+  );
+
+  test.each([390, 1440])(
+    'a heading that is only a text stands as far from the card’s top as from its line at %ipx',
+    async (width) => {
+      const { container, unmount } = render(
+        <PageSection description="What a new chat starts with.">
+          Text
+        </PageSection>,
+      );
+      const html = container.innerHTML;
+      unmount();
+      const page = await browser.newPage({ viewport: { width, height: 400 } });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css}</style><body style="margin:0;padding:16px">${html}</body>`,
+        );
+        const { above, below } = await page.evaluate(() => {
+          const box = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          const header = box('.page-section__header');
+          const text = box('.page-section__description');
+          return {
+            above: text.top - header.top,
+            below: header.bottom - text.bottom,
+          };
+        });
+        expect(above).toBeGreaterThanOrEqual(15);
+        // The line itself is 1 px of the header.
+        expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
       } finally {
         await page.close();
       }

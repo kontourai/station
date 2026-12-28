@@ -1,13 +1,24 @@
-import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 /**
  * Keeps the phone's Chats list still while a selection starts or ends.
  *
  * A hold starts it with the finger still on the row, so a row that moves is a
  * row the person can miss. The styles keep each chat's height and the list's
- * room; this keeps the rest. A Task that asks something loses its buttons
- * while choosing, so its row keeps the height it had; and the row the person
+ * room, and what a row asks rests in its place; this keeps the rest. A row
+ * that would still get lower keeps the height it had; and the row the person
  * holds (or else the first in view) stays where it was whatever else changed.
+ *
+ * One thing may move, once nothing can be pressed by it: the selection bar can
+ * arrive over the very row that is held, down in New chat's strip. When the
+ * finger has lifted, the list scrolls just far enough to show that row. The
+ * lift itself presses nothing in the bar: `guardHold` takes its click.
  *
  * Call what it returns just before the change, with the held row's id.
  */
@@ -17,8 +28,13 @@ export function useSelectionHoldsStill(
 ) {
   const before = useRef<{
     held: string | undefined;
+    /** Only a row a person holds; not one that merely stays in place. */
+    pressed: string | undefined;
     rows: Map<string, { top: number; height: number }>;
   } | null>(null);
+  const showOnceLifted = useOnceLifted();
+  const stillSelecting = useRef(selecting);
+  stillSelecting.current = selecting;
   useLayoutEffect(() => {
     const list = listRef.current;
     const from = before.current;
@@ -35,7 +51,13 @@ export function useSelectionHoldsStill(
     const held = after.find(({ row }) => row.dataset.rowKey === from.held);
     if (held?.was)
       list.scrollTop += held.row.getBoundingClientRect().top - held.was.top;
-  }, [selecting, listRef]);
+    if (selecting && from.pressed) {
+      showOnceLifted(() => {
+        // Ended before the lift, there is no bar and nothing to show.
+        if (stillSelecting.current) showWhole(list, from.pressed);
+      });
+    }
+  }, [selecting, listRef, showOnceLifted]);
   useLayoutEffect(() => {
     if (selecting && listRef.current) keepTitleLines(listRef.current);
   });
@@ -53,10 +75,79 @@ export function useSelectionHoldsStill(
       const firstInView = [...rows].find(
         ([, { top, height }]) => top + height > listTop,
       );
-      before.current = { held: heldId ?? firstInView?.[0], rows };
+      before.current = {
+        held: heldId ?? firstInView?.[0],
+        pressed: heldId,
+        rows,
+      };
     },
     [listRef],
   );
+}
+
+/** After the lift, the click it may still make has come and gone. */
+const AFTER_LIFT_MS = 60;
+
+/**
+ * Runs what it is given once no finger or button is down, or at once when
+ * none is (a selection begun from the keyboard). A finger's pointer events end
+ * when the platform takes its press over, so a finger is followed by its
+ * touches. Those end at the element it went down on, also when that has left
+ * the page, so they are listened for there and not only at the window.
+ */
+function useOnceLifted() {
+  const down = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    const options = { capture: true, passive: true };
+    const touchEnds = ['touchend', 'touchcancel'];
+    const press = (event: Event) => {
+      if (event instanceof PointerEvent && event.pointerType === 'touch')
+        return;
+      down.current = true;
+      if (event.type === 'touchstart')
+        for (const type of touchEnds)
+          event.target?.addEventListener(type, lift, options);
+    };
+    const lift = (event: Event) => {
+      if (event instanceof PointerEvent && event.pointerType === 'touch')
+        return;
+      if (event.currentTarget !== window)
+        for (const type of touchEnds)
+          event.currentTarget?.removeEventListener(type, lift, options);
+      if ('touches' in event && (event as TouchEvent).touches.length > 0)
+        return;
+      down.current = false;
+      const run = waiting.current;
+      waiting.current = null;
+      if (run) timer.current = setTimeout(run, AFTER_LIFT_MS);
+    };
+    for (const type of ['pointerdown', 'touchstart'])
+      window.addEventListener(type, press, options);
+    const ends = ['pointerup', 'pointercancel', ...touchEnds];
+    for (const type of ends) window.addEventListener(type, lift, options);
+    return () => {
+      clearTimeout(timer.current);
+      waiting.current = null;
+      for (const type of ['pointerdown', 'touchstart'])
+        window.removeEventListener(type, press, options);
+      for (const type of ends) window.removeEventListener(type, lift, options);
+    };
+  }, []);
+  return useCallback((run: () => void) => {
+    if (down.current) waiting.current = run;
+    else run();
+  }, []);
+}
+
+/** Scrolls only by what the list's end, now above the bar, cuts off the row. */
+function showWhole(list: HTMLElement, id: string | undefined) {
+  const row = rowsOf(list).find(({ dataset }) => dataset.rowKey === id);
+  if (!row) return;
+  const covered =
+    row.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+  if (covered > 0) list.scrollTop += Math.ceil(covered);
 }
 
 const rowsOf = (list: HTMLElement) => [

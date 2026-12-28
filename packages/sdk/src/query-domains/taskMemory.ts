@@ -168,13 +168,19 @@ export function useUpdateTaskSummaryMutation(taskId: string) {
 }
 
 /**
- * A person's record write (an answer, say). The Tasks list refreshes too: an
- * answered question can take the Task out of "Needs you".
+ * A person's record write (an answer, say). The Tasks list and the bell refresh
+ * too: an answered question takes the Task out of "Needs you".
  */
 export function useWriteTaskRecordMutation(taskId: string) {
   return useApiMutation(
     (write: TaskRecordWrite) => writeTaskRecord({ taskId, ...write }),
-    { invalidateKeys: [[...taskMemoryQueryKey(taskId)], ['tasks']] },
+    {
+      invalidateKeys: [
+        [...taskMemoryQueryKey(taskId)],
+        ['tasks'],
+        ['attention'],
+      ],
+    },
   );
 }
 

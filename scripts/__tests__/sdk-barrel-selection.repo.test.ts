@@ -33,6 +33,7 @@ const AGENTS_ONLY_IMPORTER = 'src-ui/src/__tests__/agents-view-utils.test.ts';
 
 let graph: ReturnType<typeof loadSdkImportGraph>;
 beforeAll(() => {
+  // The checkout stays fixed. Only the base reads vary between refinements.
   graph = loadSdkImportGraph(ROOT);
 });
 
@@ -80,6 +81,7 @@ describe('SDK barrel selection on the real corpus', () => {
     ).trim();
     const { decisions } = refineSdkBarrelRelatedPaths(ROOT, candidates, {
       base: head,
+      loadGraph: () => graph,
     });
     // Unedited against HEAD, each is refined; an edit may legitimately not be.
     if (dirty === '')
@@ -88,6 +90,7 @@ describe('SDK barrel selection on the real corpus', () => {
       );
     const broken = refineSdkBarrelRelatedPaths(ROOT, candidates, {
       base: 'refs/heads/no-such-branch-2707',
+      loadGraph: () => graph,
     });
     expect(broken.paths).toEqual([...candidates].sort());
     for (const decision of broken.decisions)
@@ -103,6 +106,7 @@ describe('SDK barrel selection on the real corpus', () => {
       ['packages/sdk/src/core/ListenerManager.ts'],
       {
         base: 'HEAD',
+        loadGraph: () => graph,
         readBase: (_root, _base, path) =>
           readFileSync(join(ROOT, path), 'utf8'),
       },

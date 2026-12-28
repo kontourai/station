@@ -86,7 +86,7 @@ const logger = createLogger({ name: 'terminal-sessions' });
 const scopeSchema = z
   .object({ projectId: z.string().min(1), bindingKey: z.string().min(1) })
   .strict();
-type TerminalSessionScope = z.infer<typeof scopeSchema>;
+export type TerminalSessionScope = z.infer<typeof scopeSchema>;
 const recordSchema = scopeSchema
   .extend({
     terminalId: z.string().uuid(),
@@ -439,7 +439,7 @@ export class TerminalSessions<Principal> {
    * having exited does not show the tree is gone, so they stay active (and
    * hold what they write to) until a later termination settles cleanly.
    */
-  private unsettled = new Set<string>();
+  private unsettled = new Map<string, LiveSession>();
   private commands: Promise<unknown> = Promise.resolve();
   private persistence: Promise<void> = Promise.resolve();
   private readonly ready: Promise<void>;
@@ -965,6 +965,8 @@ export class TerminalSessions<Principal> {
       .filter((record) => record.projectId === projectId)
       .map((record) => ({
         ...sessionView(record, false),
+        // Its own shell. The rest may outlive it, see `active`.
+        live: this.live.has(record.terminalId),
         // The process, not the record's status: a launch marked `failed`
         // (its output could not be written) can still be alive or still be
         // ending, and what one of them writes to is not free until it is
@@ -976,6 +978,27 @@ export class TerminalSessions<Principal> {
           this.stopping.has(record.terminalId) ||
           this.unsettled.has(record.terminalId),
       }));
+  }
+
+  /**
+   * Whether nothing is left of a terminal whose ending went wrong: looked for
+   * anew. False as well where nobody can tell.
+   */
+  async isGoneInternal(
+    scope: TerminalSessionScope,
+    terminalId: string,
+  ): Promise<boolean> {
+    await this.ready;
+    this.internalRecord(scope, terminalId);
+    // Its shell is still there: it is ended once more.
+    if (this.live.has(terminalId)) {
+      await this.stop(terminalId).catch(() => undefined);
+      return !this.live.has(terminalId) && !this.unsettled.has(terminalId);
+    }
+    const session = this.unsettled.get(terminalId);
+    if (!session || !(await session.process.isGone?.())) return false;
+    this.unsettled.delete(terminalId);
+    return true;
   }
 
   /**
@@ -2087,7 +2110,7 @@ export class TerminalSessions<Principal> {
           this.unsettled.delete(id);
         },
         (error: unknown) => {
-          this.unsettled.add(id);
+          this.unsettled.set(id, session);
           throw error;
         },
       )

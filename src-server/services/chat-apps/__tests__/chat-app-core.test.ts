@@ -44,6 +44,17 @@ function policy(): DiscordGatewayConfiguration {
   };
 }
 
+/**
+ * The same link, to the Station owner by the exact id. A turn from a channel
+ * starts only for a link that names a person Station knows; a bare name reads
+ * as an older owner record and starts nothing.
+ */
+function ownerPolicy(): DiscordGatewayConfiguration {
+  const configuration = policy();
+  configuration.identities![0].stationIdentity = 'human:local:operator';
+  return configuration;
+}
+
 function fixture(configuration = policy()) {
   const homeDir = makeTempDir('station-chat-app-core-');
   const config = new DiscordGatewayConfigurationStore(homeDir);
@@ -848,7 +859,7 @@ function reviewMessage(socket: GatewaySocket, messageId: string) {
 }
 
 test('busy ingress has a durable inbound refusal', async () => {
-  const { homeDir } = fixture();
+  const { homeDir } = fixture(ownerPolicy());
   const socket = new GatewaySocket();
   let finish!: (value: { providerTurnId: string }) => void;
   const pending = new Promise<{ providerTurnId: string }>((resolve) => {
@@ -894,7 +905,7 @@ test('busy ingress has a durable inbound refusal', async () => {
 });
 
 test('a long Discord response is delivered in full as bounded chunks', async () => {
-  const { homeDir } = fixture();
+  const { homeDir } = fixture(ownerPolicy());
   const socket = new GatewaySocket();
   let emit!: (event: { event: string; data?: Record<string, unknown> }) => void;
   const delivered: string[] = [];
@@ -963,7 +974,7 @@ test('chunks preserve grapheme boundaries at the Discord limit', () => {
 test.each(['overflow', 'failure'] as const)(
   'bounded Discord relay: %s',
   async (scenario) => {
-    const { homeDir } = fixture();
+    const { homeDir } = fixture(ownerPolicy());
     const socket = new GatewaySocket();
     let emit!: (event: {
       event: string;
@@ -1031,7 +1042,7 @@ test.each(['overflow', 'failure'] as const)(
 test.each(['capability', 'kill-switch', 'policy'] as const)(
   'stops a reply when %s is revoked between chunks',
   async (scenario) => {
-    const { homeDir, config, core } = fixture();
+    const { homeDir, config, core } = fixture(ownerPolicy());
     const socket = new GatewaySocket();
     let emit!: (event: {
       event: string;

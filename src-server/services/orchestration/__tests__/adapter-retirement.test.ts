@@ -197,8 +197,8 @@ describe('AdapterRetirement (unit pins)', () => {
   });
 
   it('CHAINS the compensating re-retire behind a retirement still in flight', async () => {
-    // The catch branch has no service fixture at all, and the chaining half
-    // is the branch that matters: `retire()` early-returns for an adapter
+    // The orchestration service's failed-start retirement test reaches the
+    // plain retire through the real caller; the chaining half is pinned here: `retire()` early-returns for an adapter
     // already in the map, so a re-retire issued WHILE one is in flight is
     // swallowed unless it waits. This fixture keeps the first retirement
     // open across the cleanup call — an earlier version awaited
@@ -217,9 +217,6 @@ describe('AdapterRetirement (unit pins)', () => {
           releaseFirstStop = resolve;
         });
       }) as never,
-      stopSession: vi.fn(async () => {
-        throw new Error('stop failed');
-      }) as never,
     });
 
     retirement.retire(adapter, new Map([['thread-a', session('thread-a')]]));
@@ -228,11 +225,7 @@ describe('AdapterRetirement (unit pins)', () => {
     expect(retirement.retiringAdapters().has(adapter)).toBe(true);
     expect(stopAllCalls).toBe(1);
 
-    await retirement.cleanupObsoleteStartedSession(adapter, 'thread-a');
-    expect(deps.logger.warn).toHaveBeenCalledWith(
-      'Obsolete provider session cleanup failed',
-      expect.objectContaining({ threadId: 'thread-a' }),
-    );
+    retirement.retireAfterCleanupFailure(adapter);
     // Nothing yet — the compensating retire is waiting on the first.
     expect(stopAllCalls).toBe(1);
 

@@ -1,0 +1,61 @@
+{
+  "revision": "043b40a792fd3e90ca97010f8999ca3912bf4b0d",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Hosted readiness still runs in fast-checks-statics. The longer checkout allowance leaves plan, shard receipts and the aggregate verdict intact.","inputs":[".veritas/README.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Compared the hosted plan, statics and shard aggregation with the revised testing guide. Checkout time is budgeted separately from raw tests. The pre-push gates and verification requirements still match.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The sparse checkouts serve status publishers only. They neither inspect a delegated workspace nor change the evidence needed to verify an attempt against its checkout.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Traced the sparse publishers to trusted policy revisions and the queue base. The status permission, exact head evidence, base isolation for CodeQL and dependency review conditions remain intact.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml",".github/workflows/source-verification-policy.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"The checkout limits apply on hosted runners. Managed installation, local verification and the hosted split between plan, shards, statics and receipts remain as documented.","inputs":["docs/guides/development.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the controller's two-checkout setup and WSL instructions. Hosted Git transfer settings do not reach those installs or change the transfer gate.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The iOS classifier and artifact builder gained checkout limits. Relevance, manual dispatch with push extensions and artifact selection still use the same inputs.","inputs":["docs/guides/mobile-release.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Compared iOS checkout refs and build commands. The verification job still builds the selected source and does not alter signing, publication or release policy inputs.","inputs":["docs/guides/native-releases.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"The iOS workflow still selects the same branch and events. Nightly eligibility, exact commit evidence and the installer's separate source cache are unaffected.","inputs":["docs/guides/nightly.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked provider expressions, checkout action choices and lease placement. Git timeouts stay on checkout steps and do not reassign the fast feedback or security lanes.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the linked evidence selection guidance. The new checkout limits leave observation, fault evidence and selection of verification lanes unchanged.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The iOS verification checkout and reviewed scan pin do not change channel promotion, pointer writes or the cancellation window for release jobs.","inputs":["docs/guides/release-rings.md",".github/workflows/build-ios.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the required source and title contexts, queue publication and statics slot mapping. The sparse publishers still read trusted policy and no scheduler or release group changed.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml",".github/workflows/source-verification-policy.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The three sparse policy checkouts include existing script imports. No source tree, script ownership boundary or contributor checkout layout moved.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the iOS verification workflow against the store entry instructions. Checkout bounds do not change bundle IDs, signing environments or immutable TestFlight tags.","inputs":["docs/guides/store-entry.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The iOS verification job retains its artifact and build inputs. No app behavior, store feature promise or privacy declaration changed.","inputs":["docs/guides/store-listing.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared all 21 direct checkouts and the pinned scan with the new limits, including 30 of 75 minutes on Windows and 4 of 6 for queue publication. Confirmed the 75-minute shard job still uses a 20-minute test budget and the browser step remains 12 minutes. The source publisher test requires the trusted revision, no stored credentials and precisely the four files used by reconciliation.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/source-verification-policy.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The trusted policy scripts read completed CI evidence. Their reduced file lists and the scan checkout settings do not alter Work Board access or data exposure.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Sparse downloads are confined to CI publishers. The guide's full local history requirement and package export, restore and Git validation steps still apply.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml",".github/workflows/security-analysis.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"PR performance smoke still belongs to fast-checks-statics. The extra time covers checkout without changing fixture selection, build inputs or performance thresholds.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Compared the revised CI timing guidance with the qualification procedure. Each browser observation still requires an isolated clean build tied to the exact revision.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The PR smoke command still has twelve minutes in fast-checks-statics. The job now allows sixty minutes to include checkout and retains the same aggregate requirement.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide changes describe hosted checkout and shard limits. The linked heavy-check slots, test effectiveness route and local scheduling rules remain applicable.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The checkout limits are workflow fields. The verification lane catalog and generated schedule linked by the scripts index still own local command selection.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The iOS checkout changes do not generate desktop assets or change the requirement that committed icons suffice for a clean desktop build.","inputs":["src-desktop/icons/README.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"src-server/AGENTS.md","note":"The linked fixture and profiling guidance still requires observation at the caller. The checkout allowance has no effect on server evidence or measurement.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide still covers mounted measurements, combined previews and Gallery assertions. No journey or UI assertion changed with the checkout budgets.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the linked lane and fixture guidance. The job timeout now includes checkout while the test budget, escalation criteria and fixture audit requirements stay the same.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

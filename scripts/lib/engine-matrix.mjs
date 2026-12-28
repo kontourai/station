@@ -577,6 +577,7 @@ async function runMatrixWithLifecycle(
           'inspectSteerInput',
           'setApprovalMode',
           'discardDraft',
+          'deleteConversation',
         ].includes(body?.type)) ||
         /^\/api\/orchestration\/sessions\/[^/]+\/outputs\/[^/]+\/inspect$/.test(
           pathname,

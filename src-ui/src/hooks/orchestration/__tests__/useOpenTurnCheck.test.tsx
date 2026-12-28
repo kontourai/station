@@ -102,7 +102,7 @@ beforeEach(() => {
       success: true,
       data: [
         { threadId: 'thread-1', conversationActivity: onStation },
-      ] as Partial<OrchestrationSessionSummary>[],
+      ] satisfies Partial<OrchestrationSessionSummary>[],
     });
   });
   activeChatsStore.initChat('chat-1');

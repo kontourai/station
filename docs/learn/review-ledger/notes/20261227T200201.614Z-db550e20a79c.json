@@ -1,0 +1,7 @@
+{
+  "revision": "821df05aad310271460e750bb919fc33a608a7ed",
+
+  "notes": [
+    {"path":"packages/supervisor/README.md","note":"Read Progress of a start again; my earlier note for this change was wrong. The cited crash-restart test does more than give its load client more time: it also expects how far the start is, with its step and its counts, as this page describes for boot.progress. The page's text needs no change.","inputs":["packages/supervisor/README.md"]}
+  ]
+}

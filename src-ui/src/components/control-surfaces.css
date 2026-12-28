@@ -159,7 +159,7 @@
    not tell it from, and distinct from pressed: no background, because the
    region is not on screen, and the primary text colour instead of the
    secondary one, because it is not nothing either. The glyph carries the rest
-   (its edge is outlined rather than filled or absent), and both come from the
+   (its edge is faintly filled rather than solid or empty), and both come from the
    one fact — the toggle's `paneTitles`. There is no `aria-*` attribute for
    "hidden and holding": `aria-pressed` reports the visibility a press
    changes, and what the region holds is the tooltip's. */
@@ -1108,35 +1108,6 @@
   display: block;
 }
 
-/* Keep Discard in the existing touch row when the transcript can't fit it.
-   If the keyboard closes during confirmation, keep its return target visible
-   until focus leaves it. */
-.chat-input__queued-retry-actions {
-  display: none;
-  flex: 0 0 auto;
-  align-items: center;
-}
-
-.chat-dock__body:is([data-composer-priority], [data-composer-retry-action])
-  .chat-input__queued-retry-actions,
-.chat-input__queued-retry-actions:is(
-  :focus-within,
-  :has(> [aria-expanded="true"])
-) {
-  display: inline-flex;
-}
-
-.chat-input__queued-retry-actions > button {
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--accent-primary);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 /* With no room for the transcript there is nothing to scroll back to, so the
    transcript's Scroll to bottom control is not shown: under load the
    transcript can report a scroll while it is still collapsing. */
@@ -1265,6 +1236,20 @@
     var(--k-space-1)
   );
 }
+/* Both phone composer modes clip their contents. Let the recovery action
+   above the field take presses while it is present. */
+.chat-input:has(
+  > .chat-input__continuation-recovery .attached-notice__strip[data-tone]
+) {
+  position: relative;
+  overflow: visible;
+}
+.chat-input > .chat-input__continuation-recovery {
+  margin-block-end: var(--k-space-2);
+}
+.chat-input[data-phone-compact] > .chat-input__continuation-recovery {
+  inset-inline: var(--k-space-2);
+}
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
@@ -1305,17 +1290,6 @@
   }
 
   .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
-    display: none;
-  }
-
-  /* A Station chip that says its state needs the place of the logo and of
-     the page's name, which would be cut to a letter or two. Home stays in
-     the menu beside them. */
-  .app-toolbar:has(.app-toolbar__conn-state--said)
-    :is(
-      .app-toolbar__lockup,
-      .app-toolbar__breadcrumb.app-toolbar__breadcrumb
-    ) {
     display: none;
   }
 
@@ -1767,7 +1741,7 @@
 
   .message-row[data-message-mobile="false"]:not(:hover):not(:focus-within)
     .message-action-bar:not([data-coarse])
-    > :not(.message-action-bar__meta) {
+    > :not(.message-action-bar__meta, .message__turn-outcome-label) {
     opacity: 0;
     pointer-events: none;
   }
@@ -2131,22 +2105,34 @@
   .app-toolbar__conn .app-toolbar__conn-label {
     display: none;
   }
-  /* With no word beside it, the triangle stands on the dot's 7px and reaches
-     into the space around it, so the row keeps its width. */
-  .app-toolbar__conn-notice--alone {
+  /* The triangle stands on the dot's 7px and reaches into the space around it,
+     so the row keeps its width. */
+  .app-toolbar__conn-notice {
     flex: 0 0 7px;
     min-width: 0;
   }
-  /* index.css hides a state's word on a phone; these states are said. The row
-     keeps its height: the wordmark gives up its place, then the words shorten,
-     and no button leaves the screen. */
-  .app-toolbar__actions:has(.app-toolbar__conn-state--said) {
-    flex-shrink: 1;
-  }
+  /* index.css hides a state's word on a phone; these states are said, always
+     whole. The word takes the chevron's room and grows into the page's name
+     before it: search and the buttons after it stand still. */
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  }
+  .app-toolbar__conn-state--said ~ .choice-caret {
+    display: none;
+  }
+  /* The page's name takes the room that is left: at least about four letters
+     and the dots, or none of it. The maximum turns from "no limit" to 0 where
+     the room gets smaller. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
+    max-width: max(0px, calc((100% - 3em) * 999));
+  }
+  /* Beside Reload (its chunk did not load), what Reload leaves. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__breadcrumb-current:has(+ .app-toolbar__icon-btn) {
+    max-width: max(0px, calc((100% - 48px - 3em) * 999));
   }
 
   .composer-popover-overlay {
@@ -2420,6 +2406,7 @@
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2443,9 +2430,6 @@
   }
 }
 
-.composer-popover-panel.chat-input__queued-retry-confirm {
-  padding: var(--k-space-3);
-}
 .message-details__task-row > .task-picker > .task-picker__trigger,
 .message-details__task-row
   > :is(.message-details__task-measure, .turn-footer__unavailable-note) {
@@ -2492,6 +2476,7 @@ div.chat-input
     .chat-input__whisper-controls,
     .chat-input__autopilot-whisper,
     .agent-schedule-notes,
+    .queued-messages__hold--model,
     .chat-check-backs
   )
 ) {
@@ -2511,6 +2496,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2545,6 +2531,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   )

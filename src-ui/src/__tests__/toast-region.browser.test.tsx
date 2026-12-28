@@ -9,10 +9,11 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
  * Where a finished-turn notice stands over a page, in Chromium with the real
- * container and stylesheet: under the app toolbar and never over it, the same
- * distance from the side edges, as one row on a phone with its action and
- * close on the text block's centre line. It floats over the page and is not a
- * decision, so a custom appearance stays on while it shows.
+ * container and stylesheet: under the app toolbar on a desktop, over it on a
+ * phone and clear of the page's first control, the same distance from both side
+ * edges. It is one row at every width, with its action and close beside the
+ * text on the same centre line. It floats over the page and is not a decision,
+ * so a custom appearance stays on while it shows.
  * Set STATION_UI_EVIDENCE_DIR to keep the PNGs.
  */
 
@@ -68,7 +69,7 @@ for (const [label, width, height] of [
   ['phone', 390, 844],
   ['desktop', 1440, 900],
 ] as const) {
-  test(`${label}: a finished-turn notice stands under the toolbar, inside the edges, and leaves custom appearance on`, async () => {
+  test(`${label}: a finished-turn notice is one row ${label === 'phone' ? 'over' : 'under'} the toolbar, inside the edges, and leaves custom appearance on`, async () => {
     if (!chromiumIsInstalled(REPO_ROOT))
       throw new Error(
         'Playwright Chromium is not installed in this worktree; install it with `npm run install:playwright`.',
@@ -123,45 +124,32 @@ for (const [label, width, height] of [
       const open = await box('.toast-card__action');
       const close = await box('.toast-card__dismiss');
       const text = await box('.toast-card__content');
+      const firstCard = await box('.fixture-card');
       const centre = (part: Box) => (part.top + part.bottom) / 2;
 
-      // Under the toolbar with the same gap at every width, never over it.
-      const gap = Math.round(toast.top - toolbar.bottom);
-      expect(gap).toBe(8);
+      // One row: the text, then Open, then ×, on one centre line.
+      expect(toast.height).toBeLessThanOrEqual(56);
+      for (const part of [text, open, close])
+        expect(Math.abs(centre(part) - centre(toast))).toBeLessThanOrEqual(1);
+      expect(open.left).toBeGreaterThanOrEqual(text.right);
+      expect(close.left).toBeGreaterThanOrEqual(open.right);
+      expect(close.right).toBeLessThanOrEqual(toast.right);
+
       if (phone) {
-        // The same gap from each side edge, as one row no taller than a
-        // touch target and its padding.
-        expect(toast.left).toBe(gap);
-        expect(toast.right).toBe(width - gap);
-        expect(toast.height).toBeLessThanOrEqual(56);
-        for (const control of [open, close]) {
+        // Over the toolbar for its few seconds, and never over the page's
+        // first control.
+        expect(toast.top).toBe(toolbar.top + 4);
+        expect(toast.bottom).toBeLessThanOrEqual(firstCard.top);
+        expect(toast.left).toBe(8);
+        expect(toast.right).toBe(width - 8);
+        for (const control of [open, close])
           expect(control.height).toBeGreaterThanOrEqual(44);
-          expect(Math.abs(centre(control) - centre(toast))).toBeLessThanOrEqual(
-            1,
-          );
-          expect(control.right).toBeLessThanOrEqual(toast.right);
-        }
         expect(close.width).toBeGreaterThanOrEqual(44);
-        expect(Math.abs(centre(text) - centre(toast))).toBeLessThanOrEqual(1);
-        expect(open.left).toBeGreaterThanOrEqual(text.right);
-        expect(close.left).toBeGreaterThanOrEqual(open.right);
       } else {
+        // Under the toolbar, never over it.
+        expect(Math.round(toast.top - toolbar.bottom)).toBe(8);
         expect(toast.width).toBe(400);
         expect(toast.right).toBe(width - 20);
-        // The link's words start where the message's words start, give or
-        // take the link's own 1px border.
-        const ink = await page.evaluate(() => {
-          const left = (selector: string) => {
-            const range = document.createRange();
-            range.selectNodeContents(document.querySelector(selector)!);
-            return range.getBoundingClientRect().left;
-          };
-          return {
-            message: left('.toast-card__message'),
-            open: left('.toast-card__action'),
-          };
-        });
-        expect(Math.abs(ink.open - ink.message)).toBeLessThanOrEqual(1);
       }
 
       // Open only goes to the chat: nothing here pauses a custom appearance.

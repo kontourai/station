@@ -986,7 +986,7 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    await expect(textarea).toHaveAttribute('placeholder', 'Type a message…');
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
@@ -1088,7 +1088,7 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    await expect(textarea).toHaveAttribute('placeholder', 'Type a message…');
     const conversationId = executionRequests[0].conversationId;
     await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
       sessions: [

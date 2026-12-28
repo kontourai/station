@@ -30,7 +30,10 @@ function fixture(
     JSON.stringify({ version: STATION_HOME_SCHEMA_VERSION }),
   );
   const appPath = join(home, 'config', 'app.json');
-  writeFileSync(appPath, JSON.stringify({ defaultMaxTurns: 7 }, null, 2));
+  writeFileSync(
+    appPath,
+    JSON.stringify({ terminalHistoryMaxAgeDays: 7 }, null, 2),
+  );
   const policyPath = join(root, 'policy.json');
   writeFileSync(
     policyPath,
@@ -91,30 +94,44 @@ function catalog(root: string, name: string, pluginId: string): string {
 
 describe('offline CLI writes under a managed policy', () => {
   test('config set --offline refuses a locked setting and leaves the file as it was', () => {
-    const f = fixture({ defaultMaxTurns: { value: 40, locked: true } });
-    const refused = f.run('config', 'set', 'defaultMaxTurns', '9', '--offline');
+    const f = fixture({
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
+    });
+    const refused = f.run(
+      'config',
+      'set',
+      'terminalHistoryMaxAgeDays',
+      '9',
+      '--offline',
+    );
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toContain(DENIAL);
-    expect(f.stored().defaultMaxTurns).toBe(7);
+    expect(f.stored().terminalHistoryMaxAgeDays).toBe(7);
 
     // The locked value itself writes nothing: no policy value in user files.
-    const same = f.run('config', 'set', 'defaultMaxTurns', '40', '--offline');
+    const same = f.run(
+      'config',
+      'set',
+      'terminalHistoryMaxAgeDays',
+      '40',
+      '--offline',
+    );
     expect(same.status, same.stderr).toBe(0);
     expect(same.stdout).toContain('already that value (managed by policy)');
-    expect(f.stored().defaultMaxTurns).toBe(7);
+    expect(f.stored().terminalHistoryMaxAgeDays).toBe(7);
 
     // An unmanaged setting still saves.
     const other = f.run(
       'config',
       'set',
-      'checkoutStaleAfterDays',
+      'terminalHistoryMaxTerminalMiB',
       '4',
       '--offline',
     );
     expect(other.status, other.stderr).toBe(0);
     expect(f.stored()).toMatchObject({
-      defaultMaxTurns: 7,
-      checkoutStaleAfterDays: 4,
+      terminalHistoryMaxAgeDays: 7,
+      terminalHistoryMaxTerminalMiB: 4,
     });
   }, 180_000);
 
@@ -197,8 +214,15 @@ describe('offline CLI reads under a managed policy', () => {
   }, 120_000);
 
   test('config get --offline prints the locked value, not the stored one', () => {
-    const f = fixture({ defaultMaxTurns: { value: 40, locked: true } });
-    const read = f.run('config', 'get', 'defaultMaxTurns', '--offline');
+    const f = fixture({
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
+    });
+    const read = f.run(
+      'config',
+      'get',
+      'terminalHistoryMaxAgeDays',
+      '--offline',
+    );
     expect(read.status, read.stderr).toBe(0);
     expect(read.stdout).toContain('40');
     expect(read.stdout).not.toMatch(/\b7\b/);
@@ -206,7 +230,7 @@ describe('offline CLI reads under a managed policy', () => {
     expect(read.stderr).toContain(
       '  (managed by Acme; it cannot be changed here)',
     );
-    expect(f.stored().defaultMaxTurns).toBe(7);
+    expect(f.stored().terminalHistoryMaxAgeDays).toBe(7);
   }, 120_000);
 
   // #4517 round 2: the offline reader decides "is there a Station decision"

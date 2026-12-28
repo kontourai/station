@@ -1,7 +1,3 @@
-import {
-  attentionProjectCounts,
-  isNeedsYouAttentionItem,
-} from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -46,6 +42,10 @@ import { useOwnFailure } from '../../hooks/useOwnFailure';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import {
+  useDeviceWaitsForOwner,
+  useIsStationMember,
+} from '../../hooks/useStationPolicyReadOnly';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -59,6 +59,8 @@ import {
 } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import { needsYouOnThisDevice } from '../notifications/needs-you-here';
+import { useUnsentHere } from '../notifications/unsent-here';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -93,6 +95,8 @@ const loadQuietSidebar = () => import('./QuietSidebar');
 // The Customize items a person pinned load only once they have one.
 const loadPinnedRows = () => import('./PinnedRows');
 const loadSections = () => import('./SidebarSections');
+const loadWaitingDeviceRow = () =>
+  import('../../views/home/HomeWaitingDeviceNotice');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
@@ -231,23 +235,14 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const attentionByProject = useMemo(
-    () =>
-      attention?.needsYouCountByProject
-        ? new Map(Object.entries(attention.needsYouCountByProject))
-        : attentionProjectCounts(attention?.items ?? []),
-    [attention],
-  );
-  const chatsNeedYou = useMemo(
-    () =>
-      new Set(
-        (attention?.items ?? [])
-          .filter(isNeedsYouAttentionItem)
-          .flatMap(({ sessionId }) => sessionId ?? []),
-      ).size,
-    [attention],
+  const unsent = useUnsentHere();
+  const needs = useMemo(
+    () => needsYouOnThisDevice(attention, unsent),
+    [attention, unsent],
   );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
+  const awaitingOwner = useDeviceWaitsForOwner();
+  const member = useIsStationMember();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
     useProjectListReorder(
@@ -271,6 +266,7 @@ function ProjectSidebarImpl() {
   const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
   const emptyOrbitProjects =
+    !awaitingOwner &&
     projectsConfirmedEmpty &&
     (pathname === '/standing-agents' ||
       pathname?.startsWith('/standing-agents/'));
@@ -404,7 +400,7 @@ function ProjectSidebarImpl() {
         }}
       />
     ) : null;
-  const addProject = (
+  const addProject = member ? null : (
     <button
       type="button"
       className="sidebar__section-add"
@@ -428,7 +424,17 @@ function ProjectSidebarImpl() {
     />
   ) : null;
   const fixedPlaces = <SidebarFixedPlaces {...quietProps} />;
-  const projectRows = (
+  const projectRows = awaitingOwner ? (
+    !effectiveCollapsed && (
+      <div className="sidebar__waiting-device">
+        <LazyBoundary
+          load={loadWaitingDeviceRow}
+          pending={null}
+          componentProps={{}}
+        />
+      </div>
+    )
+  ) : (
     <>
       {offlineNothingHeld &&
       projectsRead.data === undefined &&
@@ -490,7 +496,7 @@ function ProjectSidebarImpl() {
             collapsed={effectiveCollapsed}
             onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
-            attentionCount={attentionByProject.get(project.slug) ?? 0}
+            attentionCount={needs.requestsByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
           />
         );
@@ -649,7 +655,7 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
-                chatsNeedYou={chatsNeedYou}
+                chatsNeedYou={needs.chats}
                 dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
                 onOpenDockChats={openDockChats}
               />

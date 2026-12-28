@@ -3,7 +3,6 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -20,6 +19,10 @@ import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildOrchestrationItems } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
+import {
+  nothingInMessages,
+  renderChatList as render,
+} from './helpers/chat-list-providers';
 
 // The app supplies connection authority; these isolated row tests supply the
 // project catalogue used by the scope labels without starting remote reads.
@@ -54,9 +57,9 @@ const items = [
   item('done', 'Completed', NOW - 180_000),
   // Terminal and past the shared linger window, so it genuinely belongs to
   // "Earlier". (This row was a 'Recent' chat before archive#3227 A6 unified
-  // the grouping with the desktop lanes — an idle-but-open chat is live
-  // (Idle), not history, so a non-terminal fixture can no longer stand in
-  // for the Earlier group.)
+  // the grouping with the desktop lanes — an idle-but-open chat was then
+  // live, not history. Resting chats are filed by age again, but a finished
+  // one is the plainest stand-in for the Earlier group.)
   item('earlier', 'Failed', NOW - 60 * 60_000),
 ];
 
@@ -71,7 +74,6 @@ function renderPanel(
     onOpenConversation: vi.fn(),
     onOpenSession: vi.fn(),
     onCloseChat: vi.fn(),
-    onOpenHistory: vi.fn(),
     now: NOW,
     ...overrides,
   };
@@ -90,13 +92,18 @@ describe('ChatDockInboxPanel', () => {
     // localStorage.clear alone no longer resets the section-collapse
     // toggles the way the old per-mount localStorage readers did.
     deviceSettingsStore.reloadFromStorage();
+    // The cases here unfold Earlier, as a person who folded it would.
+    deviceSettingsStore.set('inboxSections', {
+      snoozed: false,
+      earlier: false,
+    });
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('searches across projects without discarding the search text', () => {
+  it('searches across projects without discarding the search text', async () => {
     deviceSettingsStore.set(
       'inboxScope',
       'project:["station:local","workshop"]',
@@ -115,12 +122,13 @@ describe('ChatDockInboxPanel', () => {
     const search = screen.getByRole<HTMLInputElement>('searchbox', {
       name: 'Search chats',
     });
+    nothingInMessages(other.title);
     fireEvent.change(search, { target: { value: other.title } });
     expect(
-      screen.getByText(`No chats match “${other.title}” in Workshop`),
+      await screen.findByText(`No chats match “${other.title}” in Workshop`),
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Search all projects' }),
+      screen.getByRole('button', { name: 'Show 1 in other Projects' }),
     );
     expect(search.value).toBe(other.title);
     expect(
@@ -135,7 +143,7 @@ describe('ChatDockInboxPanel', () => {
     const task: HomeWorkItem = {
       ...item('question-task', 'Needs attention', NOW - 60_000),
       kind: 'task',
-      kindLabel: 'Task · Needs input',
+      kindLabel: 'Task · Question',
     };
     renderPanel({
       items: [task],
@@ -165,31 +173,32 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
 
-    // Empty live groups (Idle here) are omitted; the historic groups keep
+    // Empty live groups (Not started here) are omitted; the historic groups keep
     // their always-present headers.
     expect(labels).toEqual([
-      'Needs you',
-      'Working',
-      'Just finished',
+      'Needs you · 1',
+      'Working · 1',
+      'Just finished · 1',
       'Earlier · 1',
     ]);
-    // The Running row's chip says the lane's word, never "Active".
+    // The Running row says the lane's word, never "Active". Heading and mark
+    // show it already, so it is only read out.
     expect(
-      within(screen.getByRole('region', { name: 'Working' })).getByText(
+      within(screen.getByRole('region', { name: /^Working/ })).getByText(
         'Working',
-        { selector: '.inbox-row__word' },
+        { selector: '.inbox-row__word.sr-only' },
       ),
     ).not.toBeNull();
     expect(screen.queryByText('Active')).toBeNull();
     expect(
-      screen.getByText('Needs you', { selector: '.inbox-row__word' }),
+      screen.getByText('Needs you', { selector: '.inbox-row__word.sr-only' }),
     ).not.toBeNull();
     expect(
       screen.getByText('Idle', { selector: '.inbox-row__word' }),
     ).not.toBeNull();
   });
 
-  it('files an idle Ready session under Idle — not Running, and never an "Active now" group', () => {
+  it('files a resting Ready session by its age — not Running, and never an "Active now" group', () => {
     // The owner's report: "'Active' feels incorrect when there's no
     // activity". A Ready session has no turn in flight; it must not sit
     // under a heading that claims activity.
@@ -200,13 +209,12 @@ describe('ChatDockInboxPanel', () => {
     });
 
     const rowName = /^ready title.*ready project/;
-    const idle = screen.getByRole('region', { name: 'Idle' });
-    const row = within(idle).getByRole('button', { name: rowName });
-    expect(within(row).getAllByText('30m ago', { exact: true })).toHaveLength(
-      1,
-    );
+    fireEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
+    const earlier = screen.getByRole('region', { name: /^Earlier/ });
+    const row = within(earlier).getByRole('button', { name: rowName });
+    expect(within(row).getAllByText('30m', { exact: true })).toHaveLength(1);
     expect(within(row).queryByText(/last activity/i)).toBeNull();
-    const running = screen.getByRole('region', { name: 'Working' });
+    const running = screen.getByRole('region', { name: /^Working/ });
     expect(within(running).queryByRole('button', { name: rowName })).toBeNull();
     expect(
       within(running).getByRole('button', {
@@ -214,25 +222,41 @@ describe('ChatDockInboxPanel', () => {
       }),
     ).not.toBeNull();
     expect(
-      within(screen.getByRole('region', { name: 'Needs you' })).getByRole(
+      within(screen.getByRole('region', { name: /^Needs you/ })).getByRole(
         'button',
         { name: /^attention title.*attention project/ },
       ),
     ).not.toBeNull();
     expect(screen.queryByRole('region', { name: 'Active now' })).toBeNull();
-    // Reading order: Needs you, Running, Idle, then history.
+    // Nothing here is a draft, so no "Not started" shelf appears.
     const labels = Array.from(
       document.querySelectorAll(
         '.chat-dock-inbox__group-label, .chat-dock-inbox__section-toggle',
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs you',
-      'Working',
-      'Idle',
-      'Just finished',
-      'Earlier · 1',
+      'Needs you · 1',
+      'Working · 1',
+      'Just finished · 1',
+      'Earlier · 2',
     ]);
+  });
+
+  it('a chat without a Project says nothing about it, also beside chats that have one', () => {
+    renderPanel({
+      items: [
+        {
+          ...item('one', 'Ready', NOW - 60_000),
+          projectLabel: 'No project',
+        },
+        { ...item('two', 'Ready', NOW - 60_000), projectSlug: 'shop' },
+      ],
+      openChatSessionIds: [],
+    });
+    const [one, two] = screen.getAllByTestId('inbox-row');
+    expect(screen.queryByText('No project')).toBeNull();
+    expect(one?.hasAttribute('data-no-place')).toBe(true);
+    expect(two?.hasAttribute('data-no-place')).toBe(false);
   });
 
   it('a search opens every section, so nothing it finds stays hidden, and closes them again after', async () => {
@@ -270,7 +294,7 @@ describe('ChatDockInboxPanel', () => {
         vi.advanceTimersByTime(LIFECYCLE_HOLD_MS);
       });
 
-    it('keeps focus on a row that moves Running -> Idle (its Running lane empties)', () => {
+    it('keeps focus on a row that moves Running -> Just finished (its Running lane empties)', () => {
       const running = item('moving', 'Running', NOW - 60_000);
       const other = item('other', 'Ready', NOW - 5 * 60_000);
       const view = renderPanel({
@@ -283,8 +307,8 @@ describe('ChatDockInboxPanel', () => {
         screen.getByRole('button', { name: rowName }),
       );
 
-      // The turn ends: same row, now Idle — a different section, so the
-      // focused button is unmounted and a new one mounted under Idle.
+      // The turn ends: same row, now at rest — a different section, so the
+      // focused button is unmounted and a new one mounted under Just finished.
       view.rerender(
         <ChatDockInboxPanel
           {...view.props}
@@ -293,16 +317,16 @@ describe('ChatDockInboxPanel', () => {
       );
       // Held: still under Running and still focused, no jump yet.
       expect(
-        within(screen.getByRole('region', { name: 'Working' })).getByRole(
+        within(screen.getByRole('region', { name: /^Working/ })).getByRole(
           'button',
           { name: rowName },
         ),
       ).toBe(document.activeElement);
       settleHold();
-      expect(screen.queryByRole('region', { name: 'Working' })).toBeNull();
-      const idle = screen.getByRole('region', { name: 'Idle' });
+      expect(screen.queryByRole('region', { name: /^Working/ })).toBeNull();
+      const finished = screen.getByRole('region', { name: /^Just finished/ });
       expect(document.activeElement).toBe(
-        within(idle).getByRole('button', { name: rowName }),
+        within(finished).getByRole('button', { name: rowName }),
       );
     });
 
@@ -331,7 +355,11 @@ describe('ChatDockInboxPanel', () => {
         />,
       );
       settleHold();
-      expect(screen.getByRole('region', { name: 'Idle' })).toBeTruthy();
+      expect(
+        within(
+          screen.getByRole('region', { name: /^Just finished/ }),
+        ).getByRole('button', { name: /^moving title.*moving project/ }),
+      ).toBeTruthy();
       expect(document.activeElement).toBe(document.body);
     });
 
@@ -363,10 +391,9 @@ describe('ChatDockInboxPanel', () => {
       );
       settleHold();
       expect(document.activeElement).toBe(
-        within(screen.getByRole('region', { name: 'Idle' })).getByRole(
-          'button',
-          { name: rowName },
-        ),
+        within(
+          screen.getByRole('region', { name: /^Just finished/ }),
+        ).getByRole('button', { name: rowName }),
       );
     });
 
@@ -379,6 +406,259 @@ describe('ChatDockInboxPanel', () => {
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: /^b title.*b project/ }),
       );
+    });
+  });
+
+  describe('after a reload, until Station has answered', () => {
+    const answer = {
+      waiting: { pending: true },
+      there: {},
+      none: { failed: true },
+    };
+    const sync = (over: { pending?: boolean; failed?: boolean }) =>
+      ({
+        pending: false,
+        failed: false,
+        failedReads: [],
+        retryable: true,
+        updating: false,
+        ...over,
+      }) as unknown as React.ComponentProps<typeof ChatDockInboxPanel>['sync'];
+    // What this tab saved of the chat: it knows no session, so it reads as
+    // resting, and as touched when it was opened.
+    const saved = {
+      ...item('chat', 'Recent', NOW - 60_000),
+      conversationId: 'chat',
+    };
+    const reported = (
+      lifecycleLabel: HomeWorkItem['lifecycleLabel'],
+      updatedAt = NOW - 60_000,
+    ) => ({
+      ...saved,
+      lifecycleLabel,
+      updatedAt,
+      orchestrationThreadId: 'session-chat',
+    });
+    const draw = (
+      row: HomeWorkItem,
+      over: { pending?: boolean; failed?: boolean },
+    ) =>
+      renderPanel({
+        items: [row],
+        activeChatSessionId: null,
+        openChatSessionIds: ['chat'],
+        sync: sync(over),
+      });
+    /** Where the one row stands, and what it says there. */
+    const stands = () => {
+      const row = screen.getByTestId('inbox-row');
+      return [
+        row
+          .closest('section')
+          ?.querySelector('[data-testid="work-group-label"]')?.textContent,
+        row.querySelector('.inbox-row__word')?.textContent,
+      ];
+    };
+    beforeEach(() => sessionStorage.clear());
+
+    it.each([
+      ['Running', ['Working · 1', 'Working']],
+      ['Needs attention', ['Needs you · 1', 'Needs you']],
+      ['Failed', ['Just finished · 1', 'Failed']],
+    ] as const)(
+      'the first drawing shows a %s chat as Station last reported it',
+      (label, expected) => {
+        draw(reported(label), answer.there).unmount();
+        draw(saved, answer.waiting);
+        expect(stands()).toEqual(expected);
+      },
+    );
+
+    it('an old chat that is only open here stands under Earlier, not Just finished', () => {
+      draw(reported('Completed', NOW - 3 * 3_600_000), answer.there).unmount();
+      draw(saved, answer.waiting);
+      expect(
+        screen.queryByRole('region', { name: /^Just finished/ }),
+      ).toBeNull();
+      expect(screen.getByRole('button', { name: 'Earlier · 1' })).toBeTruthy();
+    });
+
+    it('a chat Station never reported claims no state and no group', () => {
+      draw(saved, answer.waiting);
+      const row = screen.getByRole('button', { name: /^chat title/ });
+      expect(row.textContent).not.toMatch(/Idle|Working|finished/);
+      expect(screen.queryByTestId('inbox-row-status')).toBeNull();
+      expect(
+        document.querySelector('.chat-dock-inbox__section-toggle'),
+      ).toBeNull();
+    });
+
+    it('Station’s answer replaces the memory at once', () => {
+      draw(reported('Running'), answer.there).unmount();
+      const view = draw(saved, answer.waiting);
+      expect(stands()).toEqual(['Working · 1', 'Working']);
+      view.rerender(
+        <ChatDockInboxPanel
+          {...view.props}
+          items={[reported('Completed')]}
+          sync={sync(answer.there)}
+        />,
+      );
+      expect(stands()).toEqual(['Just finished · 1', 'Idle']);
+    });
+
+    it('says that it is only the last known state when the answer fails to come', () => {
+      draw(reported('Running'), answer.there).unmount();
+      draw(saved, answer.none);
+      expect(stands()).toEqual(['Working · 1', 'Last known: Working']);
+      expect(document.querySelector('.inbox-row__elapsed')).toBeNull();
+    });
+
+    it('a message this device is sending is newer than the memory', () => {
+      draw(reported('Completed'), answer.there).unmount();
+      draw({ ...saved, lifecycleLabel: 'Running' }, answer.waiting);
+      expect(stands()).toEqual(['Working · 1', 'Working']);
+    });
+  });
+
+  describe('a state’s word is written only where no heading says it', () => {
+    const drawn = (title: string) =>
+      screen
+        .getByText(`${title} title`)
+        .closest('.inbox-row')!
+        .querySelector('.inbox-row__word:not(.sr-only)')?.textContent;
+    const said = (title: string) =>
+      screen
+        .getByText(`${title} title`)
+        .closest('.inbox-row')!
+        .querySelector('.inbox-row__word')?.textContent;
+    const work = [
+      item('ask', 'Needs attention', NOW - 60_000),
+      item('failed', 'Failed', NOW - 60_000),
+      item('draft', 'Draft', NOW - 60_000),
+    ];
+
+    it('goes under its own heading, and stays under every other', () => {
+      renderPanel({ items: work, activeChatSessionId: null });
+      expect(drawn('ask')).toBeUndefined();
+      expect(said('ask')).toBe('Needs you');
+      expect(drawn('failed')).toBe('Failed');
+      expect(drawn('draft')).toBe('Draft');
+    });
+
+    it('stays in search results', async () => {
+      renderPanel({ items: work, activeChatSessionId: null });
+      fireEvent.change(
+        screen.getByRole('searchbox', { name: 'Search chats' }),
+        {
+          target: { value: 'ask' },
+        },
+      );
+      await waitFor(() => expect(drawn('ask')).toBe('Needs you'));
+    });
+  });
+
+  describe('the open chat keeps its place', () => {
+    const MINUTE = 60_000;
+    const rowsIn = (name: RegExp) =>
+      within(screen.getByRole('region', { name }))
+        .queryAllByTestId('inbox-row')
+        .map((row) => row.textContent?.match(/\w+ title/)?.[0]);
+
+    it.each(['Completed', 'Ready'] as const)(
+      'a %s chat stays under Just finished after 15 minutes, and moves once another chat is open',
+      (lifecycle) => {
+        const open = item('open', lifecycle, NOW - 10 * MINUTE);
+        const other = item('other', 'Completed', NOW - 9 * MINUTE);
+        const later = NOW + 10 * MINUTE;
+        const view = renderPanel({
+          items: [other, open],
+          activeChatSessionId: 'open',
+        });
+        expect(rowsIn(/^Just finished/)).toEqual(['other title', 'open title']);
+
+        view.rerender(<ChatDockInboxPanel {...view.props} now={later} />);
+        expect(rowsIn(/^Just finished/)).toEqual(['open title']);
+        // Earlier is folded and holds only the other chat.
+        expect(
+          screen.getByRole('button', { name: 'Earlier · 1' }),
+        ).toBeTruthy();
+        expect(rowsIn(/^Earlier/)).toEqual([]);
+
+        view.rerender(
+          <ChatDockInboxPanel
+            {...view.props}
+            now={later}
+            activeChatSessionId="other"
+          />,
+        );
+        expect(screen.queryByRole('region', { name: /^Just/ })).toBeNull();
+        expect(rowsIn(/^Earlier/)).toEqual(['other title']);
+        fireEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
+        expect(rowsIn(/^Earlier/)).toEqual(['other title', 'open title']);
+      },
+    );
+
+    it('keeps the headings in the same order while the row is kept', () => {
+      const open = item('open', 'Completed', NOW - 10 * MINUTE);
+      const other = item('other', 'Completed', NOW - MINUTE);
+      const outside = {
+        ...item('outside', 'Completed', NOW),
+        controlMode: 'read-only-attached' as const,
+      };
+      writeSnooze('later', NOW + 600 * MINUTE, NOW);
+      const later = NOW + 10 * MINUTE;
+      const old = item('old', 'Completed', NOW - 60 * MINUTE);
+      const view = renderPanel({
+        items: [other, open, outside, old, item('later', 'Completed', NOW)],
+        activeChatSessionId: null,
+      });
+      // Open, Snoozed stands between Just finished and Earlier.
+      fireEvent.click(screen.getByRole('button', { name: /^Snoozed/ }));
+      const headings = () =>
+        screen
+          .getAllByRole('region')
+          .map((region) => region.getAttribute('aria-labelledby'));
+      const before = headings();
+      expect(before).toEqual(
+        ['settled', 'snoozed', 'external', 'earlier'].map(
+          (id) => `chat-dock-inbox-${id}`,
+        ),
+      );
+
+      view.rerender(
+        <ChatDockInboxPanel {...view.props} activeChatSessionId="open" />,
+      );
+      view.rerender(
+        <ChatDockInboxPanel
+          {...view.props}
+          now={later}
+          activeChatSessionId="open"
+        />,
+      );
+      expect(rowsIn(/^Just finished/)).toEqual(['other title', 'open title']);
+      expect(headings()).toEqual(before);
+
+      view.rerender(
+        <ChatDockInboxPanel
+          {...view.props}
+          now={later}
+          activeChatSessionId="other"
+        />,
+      );
+      expect(rowsIn(/^Just finished/)).toEqual(['other title']);
+      expect(headings()).toEqual(before);
+    });
+
+    it('an old chat opened from Earlier stays there, in view when Earlier is folded', () => {
+      const old = item('old', 'Completed', NOW - 60 * MINUTE);
+      const view = renderPanel({ items: [old], activeChatSessionId: null });
+      expect(rowsIn(/^Earlier/)).toEqual([]);
+      view.rerender(
+        <ChatDockInboxPanel {...view.props} activeChatSessionId="old" />,
+      );
+      expect(rowsIn(/^Earlier/)).toEqual(['old title']);
+      expect(screen.queryByRole('region', { name: /^Just/ })).toBeNull();
     });
   });
 
@@ -403,7 +683,7 @@ describe('ChatDockInboxPanel', () => {
         renderPanel({ items: [ready], openChatSessionIds: ['ready'] });
         if (snoozed)
           fireEvent.click(screen.getByRole('button', { name: /^Snoozed/ }));
-        else if (lifecycle === 'Completed')
+        else if (lifecycle === 'Completed' || lifecycle === 'Ready')
           fireEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
 
         const row = screen.getByRole('button', {
@@ -420,6 +700,44 @@ describe('ChatDockInboxPanel', () => {
         ).not.toBeNull();
       },
     );
+
+    it('stays in view when its group is folded, until the text is gone', () => {
+      const begun = item('ready', 'Completed', NOW - 60 * 60_000);
+      const other = item('other', 'Completed', NOW - 60 * 60_000);
+      const draft = item('never-prompted', 'Draft', NOW - 60 * 60_000);
+      chatDraftsStore.set('ready', 'half a thought');
+      chatDraftsStore.set('never-prompted', 'first words');
+      renderPanel({
+        items: [begun, other, draft],
+        activeChatSessionId: null,
+        openChatSessionIds: [],
+      });
+      // Earlier starts folded; Not started is folded by hand.
+      fireEvent.click(screen.getByRole('button', { name: /^Not started/ }));
+      const rowsIn = (name: RegExp) =>
+        within(screen.getByRole('region', { name }))
+          .queryAllByTestId('inbox-row')
+          .map((row) => row.textContent);
+      expect(rowsIn(/^Earlier/)).toEqual([
+        expect.stringContaining('ready title'),
+      ]);
+      expect(rowsIn(/^Not started/)).toEqual([]);
+
+      act(() => chatDraftsStore.clear('ready'));
+      expect(rowsIn(/^Earlier/)).toEqual([]);
+    });
+
+    it('does not bring a snoozed chat back for its unsent text', () => {
+      writeSnooze('ready', NOW + 60_000, NOW);
+      chatDraftsStore.set('ready', 'half a thought');
+      renderPanel({
+        items: [item('ready', 'Completed', NOW)],
+        activeChatSessionId: null,
+        openChatSessionIds: [],
+      });
+      expect(screen.getByRole('button', { name: /^Snoozed/ })).toBeTruthy();
+      expect(screen.queryByTestId('inbox-row')).toBeNull();
+    });
 
     it('reads the chat store key (chatSessionId), not the row id', () => {
       // Real merged rows carry a conversation id as `id` and the composer's
@@ -449,7 +767,7 @@ describe('ChatDockInboxPanel', () => {
     });
   });
 
-  it('keeps an unsent conversation in Open with its draft indicator and chat action', async () => {
+  it('keeps an unsent conversation under Not started with its draft indicator and chat action', async () => {
     const onFocusChat = vi.fn();
     const draft = item('never-prompted', 'Draft', NOW - 5 * 60_000);
     renderPanel({
@@ -465,15 +783,15 @@ describe('ChatDockInboxPanel', () => {
       ),
     ).map((node) => node.textContent?.replace(/^[+−]/, ''));
     expect(labels).toEqual([
-      'Needs you',
-      'Working',
-      'Idle',
-      'Just finished',
+      'Needs you · 1',
+      'Working · 1',
+      'Not started · 1',
+      'Just finished · 1',
       'Earlier · 1',
     ]);
 
     const rowName = /^never-prompted title.*never-prompted project/;
-    for (const live of ['Needs you', 'Working']) {
+    for (const live of [/^Needs you/, /^Working/]) {
       expect(
         within(screen.getByRole('region', { name: live })).queryByRole(
           'button',
@@ -481,7 +799,7 @@ describe('ChatDockInboxPanel', () => {
         ),
       ).toBeNull();
     }
-    const drafts = screen.getByRole('region', { name: 'Idle' });
+    const drafts = screen.getByRole('region', { name: /^Not started/ });
     expect(within(drafts).getByText('Draft')).not.toBeNull();
 
     fireEvent.click(within(drafts).getByRole('button', { name: rowName }));
@@ -966,9 +1284,9 @@ describe('ChatDockInboxPanel', () => {
     const epochItem = item('epoch', 'Recent', 0);
     renderPanel({ items: [epochItem] });
 
-    // A 0-updatedAt, non-terminal item sits in "Idle" (archive#3227 A6: the
-    // shared lane partition keeps every not-finished item live regardless
-    // of recency), which is always expanded — the row is reachable directly.
+    // Without a usable time the row counts as old, so it stands under
+    // Earlier, which is folded away until it is asked for.
+    fireEvent.click(screen.getByRole('button', { name: /^Earlier/ }));
     expect(
       screen.getByRole('button', { name: /^epoch title.*epoch project/ }),
     ).not.toBeNull();
@@ -984,7 +1302,7 @@ describe('ChatDockInboxPanel', () => {
     // No chat on screen: a collapsed shelf keeps the open chat's row, which
     // is covered by InboxRow.test.tsx's collapsed-section case.
     renderPanel({
-      items: [...items, item('ready', 'Ready', NOW)],
+      items: [...items, item('unsent', 'Draft', NOW)],
       activeChatSessionId: null,
     });
     fireEvent.click(screen.getByRole('button', { name: /^Working/ }));
@@ -1020,8 +1338,8 @@ describe('ChatDockInboxPanel', () => {
     expect(document.activeElement).toBe(up);
     fireEvent.click(up);
     const expectWorkingFirst = () => {
-      const working = screen.getByRole('region', { name: 'Working' });
-      const attention = screen.getByRole('region', { name: 'Needs you' });
+      const working = screen.getByRole('region', { name: /^Working/ });
+      const attention = screen.getByRole('region', { name: /^Needs you/ });
       expect(
         working.compareDocumentPosition(attention) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1037,13 +1355,27 @@ describe('ChatDockInboxPanel', () => {
     deviceSettingsStore.reloadFromStorage();
     renderPanel();
     expectWorkingFirst();
-    fireEvent.click(screen.getByRole('button', { name: 'Working' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Working/ }));
     const collapsed = screen.getByRole('region', { name: /^Working/ });
-    const attention = screen.getByRole('region', { name: 'Needs you' });
+    const attention = screen.getByRole('region', { name: /^Needs you/ });
     expect(
       attention.compareDocumentPosition(collapsed) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('shows Earlier until a person folds it: a list of chats at rest is never empty', () => {
+    localStorage.clear();
+    deviceSettingsStore.reloadFromStorage();
+    renderPanel({
+      items: items.filter(({ id }) => id === 'earlier'),
+      activeChatSessionId: null,
+    });
+    const heading = screen.getByRole('button', { name: /^Earlier/ });
+    expect(heading.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('earlier title')).toBeTruthy();
+    fireEvent.click(heading);
+    expect(screen.queryByText('earlier title')).toBeNull();
   });
 
   it('persists collapsible section state', () => {
@@ -1171,7 +1503,6 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
         exiting={false}
       />,
@@ -1322,6 +1653,13 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
       vi.restoreAllMocks();
     });
 
+    /** The line for an unreachable Station stands by, empty, until there is one. */
+    const said = () =>
+      screen
+        .getAllByRole('status')
+        .map(({ textContent }) => textContent)
+        .filter(Boolean);
+
     it('an empty list says it is offline, with no time for rows it never held', () => {
       goOffline();
       renderPanel({
@@ -1334,7 +1672,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           heldSince: new Date(2026, 11, 5, 16, 52).getTime(),
         },
       });
-      expect(screen.getByRole('status').textContent).toBe('Offline');
+      expect(said()).toEqual(['Offline']);
       expect(document.querySelector('.empty')).toBeNull();
     });
 
@@ -1378,7 +1716,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
           refresh: { phase: 'idle', recovering: false, run: vi.fn() },
         },
       });
-      expect(screen.getByRole('status').textContent).toBe('Offline');
+      expect(said()).toEqual(['Offline']);
       expect(screen.queryByRole('alert')).toBeNull();
       expect(document.querySelector('.empty')).toBeNull();
     });
@@ -1418,41 +1756,70 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     });
   });
 
-  describe('toolbar and footer', () => {
-    it('search, scope and New chat share one toolbar, with no Inbox ⋯ menu', () => {
+  describe('the bar and the end of the list', () => {
+    it('search, the filter inside it and New chat are one line', () => {
       renderPanel({ onNewChat: vi.fn() });
-      const toolbar = document.querySelector(
-        '.chat-dock-inbox__toolbar',
-      ) as HTMLElement;
+      const bar = document.querySelector('.chat-list-bar') as HTMLElement;
+      const field = bar.querySelector('.chat-list-bar__field') as HTMLElement;
       expect(
-        within(toolbar).getByRole('searchbox', { name: 'Search chats' }),
+        within(field).getByRole('searchbox', { name: 'Search chats' }),
       ).toBeTruthy();
       expect(
-        within(toolbar).getByRole('combobox', { name: 'Scope for Chats' }),
+        within(field).getByRole('button', { name: 'Filter chats' }),
       ).toBeTruthy();
       expect(
-        within(toolbar).getByRole('button', { name: 'New chat' }),
-      ).toBeTruthy();
-      expect(
-        screen.queryByRole('button', { name: 'Actions for Chats' }),
-      ).toBeNull();
-      // The scope's visible label gave its width to search; its name stays.
-      expect(
-        toolbar.querySelector('.chat-dock-inbox__scope label > span')
-          ?.className,
-      ).toBe('sr-only');
+        within(bar)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Filter chats', 'New chat']);
     });
 
-    it('Browse all conversations closes the list and opens history', () => {
-      const { props } = renderPanel();
-      const browse = screen.getByRole('button', {
-        name: 'Browse all conversations',
+    it('a filter is named on its chip, and one press shows every chat again', () => {
+      renderPanel({
+        items: items.map((entry) => ({
+          ...entry,
+          projectSlug: entry.projectLabel.replaceAll(' ', '-'),
+        })),
       });
-      // At the end of the list, after the last group.
-      const scroll = document.querySelector('.chat-dock-inbox__scroll')!;
-      expect(scroll.lastElementChild).toBe(browse);
-      fireEvent.click(browse);
-      expect(props.onOpenHistory).toHaveBeenCalledOnce();
+      expect(
+        screen.queryByRole('button', { name: 'Show all chats' }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Filter chats' }));
+      fireEvent.click(
+        screen.getByRole('menuitemradio', { name: 'active project' }),
+      );
+      expect(
+        screen.getByRole('button', { name: 'Filter chats: active project' })
+          .textContent,
+      ).toBe('active project');
+      expect(screen.getByText('active title')).toBeTruthy();
+      expect(screen.queryByText('attention title')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show all chats' }));
+      expect(screen.getByText('attention title')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Filter chats' })).toBeTruthy();
+    });
+
+    it('Arrow down in the search field goes to the first chat, Escape clears it', () => {
+      renderPanel();
+      const search = screen.getByRole<HTMLInputElement>('searchbox', {
+        name: 'Search chats',
+      });
+      fireEvent.change(search, { target: { value: 'title' } });
+      fireEvent.keyDown(search, { key: 'Escape' });
+      expect(search.value).toBe('');
+      fireEvent.keyDown(search, { key: 'ArrowDown' });
+      expect(document.activeElement).toBe(
+        document.querySelector('.chat-dock-inbox__item'),
+      );
+    });
+
+    it('⌘O puts the cursor in the search field once', () => {
+      const onSearchFocused = vi.fn();
+      renderPanel({ searchRequested: true, onSearchFocused });
+      expect(document.activeElement).toBe(
+        screen.getByRole('searchbox', { name: 'Search chats' }),
+      );
+      expect(onSearchFocused).toHaveBeenCalledOnce();
     });
   });
 
@@ -1460,8 +1827,9 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     renderPanel({ items: [item('idle', 'Ready', NOW - 60_000)] });
     const row = screen.getByRole('button', { name: /^idle title/ });
     expect(within(row).getByText('idle project')).toBeTruthy();
-    expect(within(row).getByText('idle agent')).toBeTruthy();
-    expect(within(row).getAllByText('1m ago')).toHaveLength(1);
+    // Without a mark for the agent, its name is still read out.
+    expect(row.textContent).toContain('idle agent');
+    expect(within(row).getAllByText('1m')).toHaveLength(1);
   });
 });
 
@@ -1494,11 +1862,14 @@ it('filters Chats by a known PR state without matching an unknown check', () => 
     ['attention', { pullRequests: [{ ...pullRequest, ref: '18' }] }],
   ]);
   renderPanel({ workFacts });
-  const filter = screen.getByRole('combobox', { name: 'Pull request status' });
-  fireEvent.change(filter, { target: { value: 'failing' } });
+  const choose = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: /^Filter chats/ }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name }));
+  };
+  choose('PR failing');
   expect(screen.getByText('active title')).toBeTruthy();
   expect(screen.queryByText('attention title')).toBeNull();
-  fireEvent.change(filter, { target: { value: 'ready' } });
+  choose('PR ready to land');
   expect(screen.queryByText('active title')).toBeNull();
   expect(screen.queryByText('attention title')).toBeNull();
 });

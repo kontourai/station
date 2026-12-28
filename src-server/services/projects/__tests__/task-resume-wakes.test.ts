@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { TaskMemoryRecord } from '@kontourai/station-contracts/task-memory';
 import { afterEach, describe, expect, test } from 'vitest';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import {
@@ -102,6 +103,7 @@ function world() {
     const outcome = await composeTaskDispatcher(graph).dispatch(taskId, {
       ownerUserId: OWNER,
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
     });
     expect(outcome.kind).toBe('dispatched');
     return graph.readTask(taskId)!;

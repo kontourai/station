@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
@@ -32,6 +33,7 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import '../InlineLink.css';
+import { StationAway, useAwayFor } from './station-away';
 import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
@@ -103,18 +105,24 @@ export function useExactRequestDecision(
       gcTime: 30_000,
     },
   );
+  const away = useAwayFor(inspection);
+  // What was read stays on screen while the Station is away.
+  const held = away && inspection.isFetchedAfterMount && !!inspection.data;
   const query = {
     ...inspection,
     data:
-      inspection.isFetchedAfterMount &&
-      inspection.status === 'success' &&
-      !inspection.isFetching
+      held ||
+      (inspection.isFetchedAfterMount &&
+        inspection.status === 'success' &&
+        !inspection.isFetching)
         ? inspection.data
         : undefined,
+    isError: inspection.isError && !held,
     isLoading:
-      !inspection.isFetchedAfterMount ||
-      inspection.isLoading ||
-      inspection.isFetching,
+      !held &&
+      (!inspection.isFetchedAfterMount ||
+        inspection.isLoading ||
+        inspection.isFetching),
   };
   const queryClient = useQueryClient();
   const inFlight = useRef(false);
@@ -143,13 +151,16 @@ export function useExactRequestDecision(
   );
   const loadedContent =
     digest &&
-    content.isSuccess &&
-    !content.isFetching &&
+    content.data &&
+    (away || (content.isSuccess && !content.isFetching)) &&
     content.data.binding.requestEventId === reference.requestEventId &&
     content.data.viewedContentDigest === digest
       ? content.data
       : undefined;
   const canApprove = digest === undefined || loadedContent !== undefined;
+  /** All of it is on its way, and may be longer than what is here now. */
+  const contentLoading =
+    !!digest && open?.canRespond === true && content.isFetching;
   const currentContentMatches = () => {
     const latest =
       queryClient.getQueryData<AttentionRequestInspection>(inspectionKey);
@@ -282,10 +293,15 @@ export function useExactRequestDecision(
         throw new Error('Check the chat for the request outcome.');
       return { ...result, publishDecision };
     },
-    onError: () => {
-      for (const mutation of queryClient
-        .getMutationCache()
-        .findAll({ mutationKey, exact: true })) {
+    onError: (error) => {
+      const cache = queryClient.getMutationCache();
+      for (const mutation of cache.findAll({ mutationKey, exact: true })) {
+        // Nothing was decided, so nothing is uncertain: Deny stays open.
+        if (somebodyElsesPart(error)) {
+          inFlight.current = false;
+          cache.remove(mutation);
+          continue;
+        }
         // Preserve only uncertain attempt identity, not this dialog's callbacks.
         mutation.setOptions({
           mutationKey,
@@ -310,6 +326,8 @@ export function useExactRequestDecision(
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });
+  /** Why nobody can approve here. Denying still works. */
+  const elses = somebodyElsesPart(response.error);
   /**
    * Send one of the choices this read published. The choice is matched again
    * against the latest inspection (id, decision and grant scope), and what is
@@ -327,6 +345,7 @@ export function useExactRequestDecision(
           )
         : undefined;
     if (
+      away ||
       inFlight.current ||
       attempted ||
       queryClient
@@ -342,7 +361,7 @@ export function useExactRequestDecision(
             mutation.state.status === 'error' ||
             mutation.state.status === 'pending',
         ).length >= 64 ||
-      response.isError ||
+      (response.isError && !elses) ||
       query.isError ||
       query.isFetching ||
       checking ||
@@ -398,10 +417,11 @@ export function useExactRequestDecision(
   };
   /** Whether `decide` would send right now; the buttons' enabled state. */
   const canDecide =
+    !away &&
     !attempted &&
     !capacityReached &&
     !response.isPending &&
-    !response.isError &&
+    (!response.isError || !!elses) &&
     !query.isError &&
     !query.isFetching &&
     !checking &&
@@ -412,14 +432,17 @@ export function useExactRequestDecision(
     !query.data.requiresAnswers;
   return {
     attempted,
+    away,
     canDecide,
-    canApprove,
+    canApprove: canApprove && !elses,
+    contentLoading,
     contentPreview,
     contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,
     checking,
     current,
     decide,
+    elses,
     query,
     receiptId,
     recheck,
@@ -536,6 +559,7 @@ export function RequestInspectionDialog({
     capacityReached,
     checking,
     current,
+    elses,
     query,
     receiptId,
     recheck,
@@ -565,6 +589,7 @@ export function RequestInspectionDialog({
       }
     >
       <div className="request-inspection-body">
+        <StationAway />
         <AutomationRequestMarker
           threadId={reference.threadId}
           authority={authority}
@@ -592,7 +617,7 @@ export function RequestInspectionDialog({
               </p>
             ) : null}
           </div>
-        ) : response.isError ? null : result?.state === 'open' ? (
+        ) : response.isError && !elses ? null : result?.state === 'open' ? (
           <>
             <h3>{result.title}</h3>
             <GuardianApprovalReason reason={result.guardianReason} />
@@ -653,12 +678,14 @@ export function RequestInspectionDialog({
         {response.isError && current ? (
           <ErrorState
             variant="compact"
-            title="Couldn't confirm the decision"
-            description={userFacingErrorMessage(response.error)}
+            title={elses ? 'Not approved' : "Couldn't confirm the decision"}
+            description={elses ?? userFacingErrorMessage(response.error)}
             action={
-              <Button disabled={checking} onClick={recheck}>
-                Check request again
-              </Button>
+              elses ? undefined : (
+                <Button disabled={checking} onClick={recheck}>
+                  Check request again
+                </Button>
+              )
             }
           />
         ) : null}

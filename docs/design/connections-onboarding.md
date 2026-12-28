@@ -61,14 +61,19 @@ disabled apps are excluded, and the catalog is refreshed before dispatch.
 Credentials, account permissions, and a necessary target remain real user
 decisions. The full picker and configuration editors are optional customization.
 
-Usage sharing is a separate decision, asked by a card under the Home composer
+Usage numbers are a separate decision, asked once by a card under the Home composer
 that never blocks starting work (`first-run-01` change 6). It does not lead
 into engine or personalization questions. There is no setup run to open afterwards: Home lists what Station
 found (section 4.1), and About you is an optional section in Settings.
 
+On a personal Station, the following setup steps are for the Station owner.
+Project members don't load the owner's engine connections or skill experiences.
+
 New chat opens the start composer (Agent & model, Project and Start) as a draft
 in the chat dock. A setup card appears when no Agent can respond (or the
-Agent picked in the menu cannot). Under each Agent's **Details** it shows the
+Agent picked in the menu cannot), once the list of Agents has loaded. When the
+engine on this Station only needs a sign-in, one line with **Sign in** stands
+under the message field instead of the card. Under each Agent's **Details** it shows the
 server's reason, server-supplied prerequisites and links
 to engine installation instructions, existing account sign-in, or **Add a
 model connection**. For Station's own agent, **Choose AI for Station** opens the
@@ -82,15 +87,18 @@ See the [ACP setup guide](../guides/acp.md#set-up-an-engine-from-chat) for
 permissions, retained attempts and evidence limits. The
 existing setup-return owner retains the draft and revalidates the same Station
 access before returning. Choosing a ready replacement in the draft still waits
-for Send; Home’s automatic goal path continues to use a runnable recommendation.
+for Send. Home’s automatic goal path starts only on an Agent that can run; when
+the saved default cannot start, it opens the draft on that default with what it
+needs and starts no other Agent.
 
 ## 1. The detection principle: observe infrastructure, never read secrets
 
 Detection exists to shorten onboarding, not to configure on the user's behalf. The line:
 
 - **Detect freely (no secret handling):** an installed CLI binary on PATH (`opencode`,
-  `kiro-cli`, `cursor-agent`), a reachable local server (Ollama), the *presence* of an AWS
-  credential chain, or the *names* of AWS profiles. These are suggestion data only; they can
+  `kiro-cli`, `cursor-agent`), a reachable local server (Ollama), a local trace of
+  AWS credentials (environment variables, a saved credentials file or a sign-in with
+  the AWS tools; Station opens none of it), or the *names* of AWS profiles. These are suggestion data only; they can
   prefill or annotate an explicit Add choice, but do not create or change a Connection.
 - **Never auto-read:** API keys from environment variables (`ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`, …) or any other secret material. We don't know whose key it is, which
@@ -103,7 +111,7 @@ Consequences:
   add** — the assist is a good prefilled form (see §3), never a pre-created connection.
 - Detected entries are *suggestions*, not state: nothing is written to configuration until the
   user explicitly adds the Connection.
-- Detected providers may appear in the overview as **Found, not connected** or **Setup required**. Detection means Station observed a provider-specific setup signal on this computer: an executable, a reachable local service, or a credential chain. It does not prove that credentials are authorized for that provider; a connection is separate Station configuration.
+- Detected providers may appear in the overview as **Found, not connected** or **Setup required**. Detection means Station observed a provider-specific setup signal on this computer: an executable, a reachable local service, or a local trace of AWS credentials. It does not prove that credentials are authorized for that provider; a connection is separate Station configuration.
   A detected row is still only a suggestion: it creates no Station connection until the
   user takes its explicit action.
 
@@ -157,6 +165,10 @@ the shipped slices.
 Current spawn code additionally layers Station's augmented process environment and
 connection environment. The ACP process also supplies an explicit augmented child
 environment; the old “no env key” row is not the current spawn contract. Since #2932
+For answers other people can read, Station asks Claude Code to leave out
+personal instructions, skills, subagents and automatic memory. It keeps
+settings and hooks in force.
+
 Station makes the Claude Code spawn call itself, through the SDK's
 `spawnClaudeCodeProcess` option (`claude-code-spawn.ts`), to read permission requests
 from the engine's stdout. The SDK still builds the command, arguments and environment

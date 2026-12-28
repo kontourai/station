@@ -36,6 +36,7 @@ import type { WorkspaceFilePreviewPaneState } from '@kontourai/station-contracts
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 const mocks = vi.hoisted(() => ({
   /** Every render of the pane stub, in order, as the range it was given. */
@@ -166,6 +167,7 @@ test('a second link to the same file re-renders the held pane with the new range
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Opener />
         </RegionModelProvider>
       </NavigationProvider>
@@ -228,6 +230,7 @@ test('a write that changes nothing the pane reads does not re-render it', async 
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Opener />
         </RegionModelProvider>
       </NavigationProvider>

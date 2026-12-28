@@ -1,5 +1,4 @@
 import type {
-  TelemetryFeedbackReason,
   TelemetryPublisherId,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
@@ -27,6 +26,7 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
+import { YouCard } from './settings/YouCard';
 import './SettingsView.css';
 import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
@@ -59,9 +59,15 @@ import {
   useState,
   useTransition,
 } from 'react';
+import {
+  AccountIdentityConflict,
+  isAccountIdentityConflict,
+} from '../components/AccountIdentityConflict';
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
+import { InlineLink } from '../components/InlineLink';
+import { ArrowLeftGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { PageCallout } from '../components/PageCallout';
@@ -70,15 +76,12 @@ import type { SectionNavItem } from '../components/SectionNav';
 import {
   ErrorState,
   FilteredEmpty,
+  LastingState,
   Skeleton,
   SkeletonBlock,
 } from '../components/state';
+import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Toggle } from '../components/Toggle';
-import {
-  telemetryDestinationHint,
-  usageSharingChoiceAuthority,
-  useUsageTelemetryDisclosureState,
-} from '../components/UsageTelemetryDisclosure';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useConfigActions, useConfigSnapshot } from '../contexts/ConfigContext';
@@ -95,6 +98,11 @@ import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import {
+  type UsageReceiver,
+  usageSharingChoiceAuthority,
+  useUsageSharing,
+} from '../hooks/useUsageSharing';
 import { useLocale } from '../i18n/LocaleContext';
 import { DeviceSettingsImportVersionError } from '../lib/device-settings-store';
 import { prefersReducedMotion } from '../lib/reduced-motion';
@@ -125,11 +133,19 @@ import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
 import { MessageContextSettings } from './settings/MessageContextSettings';
 import { ModelPickerPreferencesRow } from './settings/ModelPickerPreferencesRow';
-import { OfflineReadingSection } from './settings/OfflineReadingSection';
 import { OpenAppearanceButton } from './settings/OpenAppearanceButton';
 import { PairingSection } from './settings/PairingSection';
 import { PermissionsSettings } from './settings/PermissionsSettings';
 import { PluginVisibilitySection } from './settings/PluginVisibilitySection';
+import { OwnMonitoringSection } from './settings/privacy/OwnMonitoringSection';
+import {
+  KeptOnDeviceSection,
+  PrivacySection,
+} from './settings/privacy/PrivacySection';
+import {
+  type UsageChoiceProps,
+  UsageNumbersSection,
+} from './settings/privacy/UsageNumbersSection';
 import {
   buildProjectOverrideUpdate,
   effectiveOverrideValue,
@@ -168,11 +184,11 @@ import {
 } from './settings/settings-catalog';
 import {
   SETTINGS_PAGES,
+  settingsPageBehind,
   settingsPageForSection,
   settingsSectionsForView,
 } from './settings/settings-pages';
 import { buildStationResetPlan } from './settings/station-reset';
-import { TelemetryDelivery } from './settings/TelemetryDelivery';
 import { TerminalHistoryUsage } from './settings/TerminalHistoryUsage';
 import {
   buildSettingsExportPayload,
@@ -304,6 +320,15 @@ function AppearanceSettings({
   );
 }
 
+/**
+ * Settings that are a Project member's own and read nothing of the Station
+ * owner's. Everything else in Settings is the owner's (RD-7).
+ */
+const MEMBER_SETTINGS_SECTION_IDS: ReadonlySet<string> = new Set([
+  'appearance',
+  'keyboard-shortcuts',
+]);
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -351,7 +376,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     null,
   );
   const [overrideDraft, setOverrideDraft] = useState<ProjectOverrideDraft>({});
-  const { data: projects } = useScopedProjectsQuery();
+  const {
+    data: projects,
+    error: projectsError,
+    refetch: refetchProjects,
+  } = useScopedProjectsQuery();
   const projectList: { slug: string; name?: string }[] = Array.isArray(projects)
     ? projects
     : [];
@@ -403,15 +432,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatReturnBehavior,
     featureSettings,
     developerToolsEnabled,
-    confirmConversationDelete,
     // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    showEstimatedCosts,
     chatDockAutoHide,
     closedPanelBar,
     dockSlotPlacement,
-    diffStyle,
-    diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
   const platform = usePlatformProfile();
@@ -424,19 +449,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
   // #2144 slice 6 item D. The same query the disclosure card reads; React
   // Query dedupes on its key so there is one request, not two answers.
-  const telemetryDisclosure = useUsageTelemetryDisclosureState();
+  const telemetryDisclosure = useUsageSharing();
   const telemetryStatus = useTelemetryStatus();
   const [telemetryConsentRevision, setTelemetryConsentRevision] = useState<
     string | null
   >(null);
   const [telemetryConsentPublishers, setTelemetryConsentPublishers] = useState<
-    ('kontour' | 'operator')[]
+    UsageReceiver[]
   >([]);
   const [telemetryConsentAuthor, setTelemetryConsentAuthor] =
     useState<string>();
-  const [telemetryFeedback, setTelemetryFeedback] = useState<
-    Partial<Record<TelemetryPublisherId, TelemetryFeedbackReason>>
-  >({});
   const { locale } = useLocale();
 
   const [config, setConfig] = useState<AppConfig>(
@@ -451,6 +473,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // compared against our own writes key by key rather than wholesale.
   const savedAtRef = useRef<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
+  const [saveTries, setSaveTries] = useState(0);
   const diagnosticsBundle = useMutation({
     mutationFn: async () => {
       const response = await authenticatedFetch(
@@ -496,7 +519,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const selectProject = (slug: string | null) => {
     guard(() => {
       setConfig(savedConfig);
-      setTelemetryFeedback({});
       setTelemetryConsentRevision(null);
       setOverrideDraft({});
       setSelectedProjectSlug(slug);
@@ -548,6 +570,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // server error) the query keeps the data of the last success, so `data`
   // alone would go on showing what the server has just stopped vouching for.
   const pluginVisibilityDirectory = usePluginVisibilityQuery();
+  // The config read can lose the refusal details. The Project list and
+  // operator check also carry Station's advice for this device.
+  const accountRefusal = [
+    projectsError,
+    configError,
+    pluginVisibilityDirectory.error,
+  ].find(isAccountIdentityConflict);
   const isOperator = pluginVisibilityDirectory.isSuccess;
   // What the PAGE may select is not the same question as `isOperator`: it
   // mirrors what `PluginVisibilitySection` itself renders. The section draws
@@ -568,10 +597,14 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // A section that does not own the operator read needs that read to have
   // answered: a refusal and a failed read both leave it hidden, and the Retry
   // stays on the section that owns the failing request.
+  // RD-7: a Project member sees only the sections that are theirs alone;
+  // the Station's settings are its owner's.
   const operatorMayView = (section: string) =>
-    OPERATOR_PROOF_SECTION_IDS.has(section)
-      ? isOperator
-      : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+    stationAccess === 'Member'
+      ? MEMBER_SETTINGS_SECTION_IDS.has(section)
+      : OPERATOR_PROOF_SECTION_IDS.has(section)
+        ? isOperator
+        : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
         isOperator,
@@ -585,6 +618,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const matches =
     results?.filter((entry) => !unavailableSettingsPlatform(entry, platform)) ??
     null;
+  const findDiffControls =
+    /^(?:diff(?: view)?(?: style| line wrap)?|wrap(?:(?: long)? lines)?|line wrap|unified|split(?: view)?|side by side|changed files)$/i.test(
+      searchQuery.trim(),
+    );
   const singleResult = results?.length === 1 ? results[0] : undefined;
   const requiredPlatform =
     singleResult && unavailableSettingsPlatform(singleResult, platform);
@@ -882,7 +919,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     try {
       const { serverConfig, droppedDeviceKeys } =
         await parseImportedSettingsFile(file);
-      setTelemetryFeedback({});
       setTelemetryConsentRevision(null);
       setConfig({ ...config, ...serverConfig });
       // archive#settings-revamp: an invalid device
@@ -902,6 +938,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     }
   };
 
+  /** What the person has just read about Detailed is what Save confirms. */
+  const adoptDetailedShown = () => {
+    setTelemetryConsentRevision(
+      telemetryDisclosure.data?.inventoryRevision ?? null,
+    );
+    setTelemetryConsentAuthor(
+      telemetryDisclosure.data?.authorDisclosure?.destination,
+    );
+  };
   const saveConfig = async () => {
     if (stationReadOnly) return;
     if (!isValid || saveInFlightRef.current) return;
@@ -939,7 +984,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       }
     }
     const { logLevel, ...plainChanges } = changed;
-    const feedbackAtSave = telemetryFeedback;
     const dntAtSave = telemetryStatus.data?.publishers;
     const savedPlain: Partial<AppConfig> = {};
     const savedTiers: TelemetryTierChoices = {};
@@ -960,8 +1004,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 if (
                   !data ||
                   data.inventoryRevision !== telemetryConsentRevision
-                )
+                ) {
+                  adoptDetailedShown();
                   throw new SharingDetailsChangedError();
+                }
                 const author = data.authorDisclosure;
                 if (
                   telemetryConsentPublishers.includes('kontour') &&
@@ -972,8 +1018,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                     author.inventoryRevision !== telemetryConsentRevision ||
                     author.destination !== telemetryConsentAuthor ||
                     author.destination !== telemetryStatus.data.authorEndpoint)
-                )
+                ) {
+                  adoptDetailedShown();
                   throw new SharingDetailsChangedError();
+                }
                 for (const publisher of ['kontour', 'operator'] as const) {
                   if (
                     !telemetryConsentPublishers.includes(publisher) ||
@@ -1004,25 +1052,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   if (!response.ok) {
                     void invalidate(['usage-telemetry-disclosure']);
                     throw new Error(
-                      'Your sharing choice could not be saved. Review the current details and try again.',
+                      'Your choice could not be saved. Read what Detailed sends again, then select Save.',
                     );
                   }
                 }
               }
               for (const [id, tier] of Object.entries(telemetryTier ?? {})) {
                 const publisher = id as TelemetryPublisherId;
-                const reason =
-                  dntAtSave?.[publisher]?.reason === 'DNT'
-                    ? undefined
-                    : feedbackAtSave[publisher];
-                // A reason is explicit action metadata, never a stored setting.
-                const write = {
+                const result = await updateConfig({
                   telemetryTier: { [publisher]: tier },
-                  ...(reason && reason !== 'skip'
-                    ? { telemetryFeedbackReason: reason }
-                    : {}),
-                };
-                const result = await updateConfig(write);
+                });
                 if (
                   result?.ignoredKeys?.some(
                     (entry) => entry.key === 'telemetryTier',
@@ -1039,11 +1078,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   ...savedTelemetryChoices,
                   ...savedTiers,
                 };
-                setTelemetryFeedback((current) => {
-                  const next = { ...current };
-                  delete next[publisher];
-                  return next;
-                });
               }
               if (Object.keys(other).length) {
                 await updateConfig(other);
@@ -1058,8 +1092,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 );
               }
             } finally {
-              if (telemetryTier) {
+              // An address or a key decides who gets something as well.
+              if (
+                telemetryTier ||
+                'productTelemetryEndpoint' in other ||
+                'productTelemetryKeyRef' in other ||
+                'otelTelemetryEndpoint' in other ||
+                'otelTelemetryKeyRef' in other
+              ) {
                 void invalidate(['telemetry-status']);
+                void invalidate(['usage-telemetry-disclosure']);
+                void invalidate(['telemetry-delivery']);
                 void invalidate(['telemetry-outbox']);
               }
             }
@@ -1098,6 +1141,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
     saveInFlightRef.current = true;
     setIsSplitSaving(true);
+    setSaveTries((count) => (error ? count + 1 : 1));
     setError(null);
     let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -1179,7 +1223,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               : 'Log Level could not be saved. Your change is kept here until you retry.'
             : plainFailed
               ? plainOutcome.reason instanceof SharingDetailsChangedError
-                ? 'Sharing details changed. Choose Detailed again to review and save. Your unsaved changes are kept here.'
+                ? 'What Detailed sends has changed. Read it again, then select Save. Your changes are kept here.'
                 : plainOutcome.reason instanceof StationReadOnlyError
                   ? hasSaved
                     ? 'Some settings were saved before Station became unreachable. Unsaved changes are kept here until you retry.'
@@ -1241,26 +1285,27 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     activeSection === 'overview' &&
     !searchQuery.trim() &&
     !highlightRequest.id;
+  const renderAccountNotice = (variant?: 'compact') =>
+    accountRefusal == null ? null : (
+      <AccountIdentityConflict
+        apiBase={currentApiBase}
+        cause={accountRefusal}
+        variant={variant}
+        onRecovered={() => {
+          retryConfigRead();
+          void refetchProjects();
+          void pluginVisibilityDirectory.refetch();
+        }}
+      />
+    );
+
   // Reuse the same filter input across Overview, loading, and results.
   const renderSettingsFrame = (body: ReactNode, controls?: ReactNode) => (
     <>
-      <div className="settings">
+      <div
+        className={`settings${hasChanges || overrideDirty ? ' settings--unsaved' : ''}`}
+      >
         {highlightNotice}
-        {configData && !showOverview && error && (
-          <PageCallout
-            calloutId="settings-save-error"
-            tone="error"
-            role="alert"
-            ariaLabel="Settings save error"
-            action={
-              <Button variant="secondary" onClick={saveConfig}>
-                Retry
-              </Button>
-            }
-          >
-            {error}
-          </PageCallout>
-        )}
         <div className="section-nav-rail">
           <SettingsSectionNav
             overviewEnabled={overviewEnabled}
@@ -1283,6 +1328,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             }
             tabIndex={-1}
           >
+            {showOverview && renderAccountNotice()}
             {isDesktop &&
               !showOverview &&
               !searchQuery.trim() &&
@@ -1306,7 +1352,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
   // A failed Station settings read hides only the settings the Station
   // owns. This device's settings live here and stay usable offline.
-  const stationSettingsUnavailable = !configData && Boolean(configError);
+  const stationSettingsUnavailable =
+    accountRefusal != null || (!configData && Boolean(configError));
   if ((!configData && !stationSettingsUnavailable) || showOverview) {
     return renderSettingsFrame(
       showOverview ? (
@@ -1327,6 +1374,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     !stationSettingsUnavailable && groupVisible(group);
   const stationSectionVisible = (section: string) =>
     !stationSettingsUnavailable && sectionVisible(section);
+  // A member can land on General with every row filtered out when
+  // Overview is off. A search with no matches has its own empty state.
+  const accountHidesPage =
+    accountRefusal != null && !searchQuery.trim() && visibleSections.size === 0;
   const stationSettingsHidden =
     stationSettingsUnavailable &&
     [...visibleSections].some((section) =>
@@ -1337,40 +1388,97 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ),
     );
 
+  const usageChoice: UsageChoiceProps = {
+    status: telemetryStatus.data,
+    statusFailed: telemetryStatus.isError,
+    config,
+    savedConfig,
+    authority: usageSharingChoiceAuthority(telemetryDisclosure),
+    onAuthorityRetry: () => {
+      void invalidate(['usage-telemetry-disclosure']);
+      void invalidate(['telemetry-status']);
+    },
+    disclosure: telemetryDisclosure.data,
+    readOnly: stationReadOnly,
+    detailedReviewed:
+      telemetryConsentRevision === null ? [] : telemetryConsentPublishers,
+    onDetailedIntent: (receiver) => {
+      const revision = telemetryDisclosure.data?.inventoryRevision ?? null;
+      const author = telemetryDisclosure.data?.authorDisclosure?.destination;
+      setTelemetryConsentPublishers((current) =>
+        telemetryConsentRevision === revision &&
+        telemetryConsentAuthor === author
+          ? [...new Set([...current, receiver])]
+          : [receiver],
+      );
+      adoptDetailedShown();
+    },
+    onChange: (next) => {
+      if (
+        next.telemetryTier?.operator !== 'full' &&
+        next.telemetryTier?.kontour !== 'full'
+      )
+        setTelemetryConsentRevision(null);
+      setConfig(next);
+    },
+  };
+  const pageBehind = searchQuery.trim()
+    ? undefined
+    : settingsPageBehind(activeSection);
+
   return renderSettingsFrame(
     <>
-      {stationSettingsHidden && (
-        <StationSettingsFailure
-          title="Unable to load settings"
-          error={configError}
-          onRetry={retryConfigRead}
-        />
+      {pageBehind && (
+        <InlineLink
+          to={hrefForSection(pageBehind.id)}
+          className="settings__back"
+        >
+          <ArrowLeftGlyph /> {pageBehind.title}
+        </InlineLink>
       )}
-      {searchQuery.trim() && visibleSections.size === 0 && (
-        <div role="status">
-          <FilteredEmpty
-            query={searchQuery}
-            title={
-              singleResult?.title ??
-              `No settings match “${searchQuery.trim()}”.`
-            }
-            description={
-              singleResult && requiredPlatform
-                ? settingsPlatformMessage(
-                    singleResult.id,
-                    requiredPlatform,
-                    locale,
-                  )
-                : undefined
-            }
-            clearLabel="Clear search"
-            onClear={() => {
-              setSearchQuery('');
-              searchRef.current?.focus();
-            }}
+      {(stationSettingsHidden || accountHidesPage) &&
+        (renderAccountNotice() ?? (
+          <StationSettingsFailure
+            title="Unable to load settings"
+            error={configError}
+            onRetry={retryConfigRead}
           />
-        </div>
+        ))}
+      {findDiffControls && (
+        <LastingState>
+          <p role="status" className="settings__section-note">
+            Open a diff and choose Split view or Wrap lines in its toolbar or
+            menu.
+          </p>
+        </LastingState>
       )}
+      {!findDiffControls &&
+        searchQuery.trim() &&
+        visibleSections.size === 0 && (
+          <div role="status">
+            <FilteredEmpty
+              query={searchQuery}
+              title={
+                singleResult?.title ??
+                `No settings match “${searchQuery.trim()}”.`
+              }
+              description={
+                singleResult && requiredPlatform
+                  ? settingsPlatformMessage(
+                      singleResult.id,
+                      requiredPlatform,
+                      locale,
+                    )
+                  : undefined
+              }
+              clearLabel="Clear search"
+              onClear={() => {
+                setSearchQuery('');
+                searchRef.current?.focus();
+              }}
+            />
+          </div>
+        )}
       {stationReadOnly &&
         (stationGroupVisible('this-station') ||
           stationGroupVisible('control') ||
@@ -1383,6 +1491,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               ? 'Members can view Station settings. Owners can change them.'
               : 'Station settings are read-only while access is unverified.'}
           </PageCallout>
+        )}
+      {sectionVisible('account-preferences') &&
+        (!matches || matches.some((row) => row.id === 'your-profile')) && (
+          <YouCard />
         )}
       {/* #2144 slice 3: which document the page is showing values for.
       Outside every scope group because it re-attributes rows in more
@@ -1444,19 +1556,21 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 provenance={stationProvenance}
               />
               {isOperator && (
-                <PageRow
-                  label="Safe mode"
-                  description="Restart this window with plugin browser code paused."
-                  control={
-                    <Button
-                      onClick={() =>
-                        guard(() => window.location.assign(SAFE_MODE_PATH))
-                      }
-                    >
-                      Enter Safe mode
-                    </Button>
-                  }
-                />
+                <PageSection className="settings__section">
+                  <PageRow
+                    label="Safe mode"
+                    description="Restart this window without the code of installed apps."
+                    control={
+                      <Button
+                        onClick={() =>
+                          guard(() => window.location.assign(SAFE_MODE_PATH))
+                        }
+                      >
+                        Enter Safe mode
+                      </Button>
+                    }
+                  />
+                </PageSection>
               )}
               <div
                 id={accountsRow.id}
@@ -1484,6 +1598,26 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         /api/feature-previews/:id), so the section lives in this scope. */}
           {sectionVisible('feature-previews') && <FeaturePreviewsSection />}
 
+          {sectionVisible('telemetry') && (
+            <PrivacySection
+              status={telemetryStatus.data}
+              statusFailed={telemetryStatus.isError}
+              config={config}
+              savedConfig={savedConfig}
+              authority={usageSharingChoiceAuthority(telemetryDisclosure)}
+              ownReceiverHost={telemetryDisclosure.data?.additionalHost}
+              readOnly={stationReadOnly}
+              hrefForSection={hrefForSection}
+              onChange={setConfig}
+            />
+          )}
+          {sectionVisible('usage-numbers') && (
+            <UsageNumbersSection {...usageChoice} />
+          )}
+          {sectionVisible('own-monitoring') && (
+            <OwnMonitoringSection {...usageChoice} provenance={provenance} />
+          )}
+
           {/* archive#1423: answer permalinks the operator has minted. Station
         scope because the shares live on this Station and every client
         of it sees the same list. */}
@@ -1496,7 +1630,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           {/* #2067: per-principal plugin visibility. Station scope — the
         grants live on this Station — and the section renders nothing
         for a caller the route refuses as a non-operator. */}
-          {sectionVisible('plugin-visibility') && <PluginVisibilitySection />}
+          {sectionVisible('plugin-visibility') && (
+            <PluginVisibilitySection
+              hideWhenEmpty={activeSection === 'privacy'}
+            />
+          )}
           {sectionVisible('browser-devices') && <BrowserDevicesSection />}
           {/* Operator-only; renders nothing for a caller the routes refuse. */}
           {sectionVisible('computer-access') && <ComputerAccessSection />}
@@ -1558,94 +1696,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         and a section arriving with its own pictogram would grow it for
         decoration. ⚙ is the dissolved card's own glyph, kept for
         Sources; ◉ and ◆ were already carried. */}
-          {sectionVisible('telemetry') && (
-            <Section icon="◉" title="Privacy & sharing" id="section-telemetry">
-              <OfflineReadingSection />
-              <StationConfigSection
-                section="telemetry"
-                telemetryPublishers={telemetryStatus.data?.publishers}
-                telemetryDisclosure={telemetryDisclosure.data}
-                telemetryChoiceAuthority={usageSharingChoiceAuthority(
-                  telemetryDisclosure,
-                )}
-                onTelemetryChoiceRetry={() =>
-                  void invalidate(['usage-telemetry-disclosure'])
-                }
-                telemetryCounts={telemetryStatus.data?.liteInventory}
-                onTelemetryDetailedIntent={(publisher) => {
-                  setTelemetryConsentPublishers((current) =>
-                    publisher
-                      ? [
-                          ...new Set([
-                            ...(telemetryConsentRevision ===
-                              telemetryDisclosure.data?.inventoryRevision &&
-                            telemetryConsentAuthor ===
-                              telemetryDisclosure.data?.authorDisclosure
-                                ?.destination
-                              ? current
-                              : []),
-                            publisher,
-                          ]),
-                        ]
-                      : ['kontour', 'operator'],
-                  );
-                  setTelemetryConsentRevision(
-                    telemetryDisclosure.data?.inventoryRevision ?? null,
-                  );
-                  setTelemetryConsentAuthor(
-                    telemetryDisclosure.data?.authorDisclosure?.destination,
-                  );
-                }}
-                savedTelemetryChoices={savedConfig.telemetryTier}
-                telemetryStatusError={
-                  telemetryStatus.isError
-                    ? {
-                        retry: () =>
-                          void telemetryStatus.refetch({
-                            cancelRefetch: false,
-                          }),
-                        retrying: telemetryStatus.isFetching,
-                      }
-                    : undefined
-                }
-                telemetryAdvanced={
-                  <>
-                    <PageRow
-                      {...settingsRow('telemetry-destination')}
-                      description="Sharing uses configured destinations only."
-                      control={
-                        <span className="settings__field-hint">
-                          {telemetryDestinationHint(telemetryDisclosure)}
-                        </span>
-                      }
-                    />
-                    <TelemetryDelivery />
-                  </>
-                }
-                showTelemetryOutbox
-                onTelemetryFeedback={(publisher, reason) =>
-                  setTelemetryFeedback((current) => ({
-                    ...current,
-                    [publisher]: reason,
-                  }))
-                }
-                embedded
-                config={config}
-                provenance={provenance}
-                onChange={(next) => {
-                  if (
-                    next.telemetryTier?.operator !== 'full' &&
-                    next.telemetryTier?.kontour !== 'full'
-                  )
-                    setTelemetryConsentRevision(null);
-                  setConfig(next);
-                }}
-                containerScope="station"
-                projectOverride={projectOverride}
-              />
-            </Section>
-          )}
-
           {sectionVisible('diagnostics') && (
             <Section icon="◫" title="Diagnostics" id="section-diagnostics">
               {isOperator && <StorageReportPanel apiBase={currentApiBase} />}
@@ -1712,6 +1762,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
         </StationFields>
       )}
+
+      {/* This device's own, so it stays usable for a member and offline. */}
+      {sectionVisible('telemetry') && <KeptOnDeviceSection />}
 
       {/* ── Defaults scope ── */}
       {stationGroupVisible('control') && (
@@ -1856,14 +1909,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // model) live on the Station: say they could not load, here,
                 // rather than dropping their rows without a word, unless the
                 // page already says so above.
-                stationSettingsHidden ? null : (
+                !stationSettingsHidden &&
+                (renderAccountNotice('compact') ?? (
                   <StationSettingsFailure
                     variant="compact"
                     title="Couldn't load Station chat settings"
                     error={configError}
                     onRetry={retryConfigRead}
                   />
-                )
+                ))
               ) : (
                 <StationConfigSection
                   section="chat"
@@ -1876,50 +1930,53 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   projectOverride={projectOverride}
                 />
               )}
-              {chatWorkspace && (
-                <PageRow
-                  {...settingsRow('chat-return-behavior')}
-                  description={CHAT_RETURN_HINT}
-                  control={
-                    <Select
-                      aria-label={settingsRow('chat-return-behavior').title}
-                      value={chatReturnBehavior}
-                      onChange={(event) => {
-                        const choice = CHAT_RETURN_OPTIONS.find(
-                          ({ value }) => value === event.target.value,
-                        );
-                        if (choice)
-                          setDeviceSetting('chatReturnBehavior', choice.value);
-                      }}
-                    >
-                      {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </Select>
-                  }
-                />
-              )}
-              {chatWorkspace && (
-                <PageRow
-                  {...settingsRow('reply-signature')}
-                  description="Choose which fields appear below replies."
-                  control={
-                    <Button
-                      size="sm"
-                      onClick={() => setCustomizeReplySignature(true)}
-                    >
-                      Customize
-                    </Button>
-                  }
-                />
-              )}
-              {chatWorkspace && customizeReplySignature && (
+              {/* The composer reads this in every layout, so its row is never
+                  gated on a preview: Settings is its only home. */}
+              <PageRow
+                {...settingsRow('chat-return-behavior')}
+                description={CHAT_RETURN_HINT}
+                control={
+                  <Select
+                    aria-label={settingsRow('chat-return-behavior').title}
+                    value={chatReturnBehavior}
+                    onChange={(event) => {
+                      const choice = CHAT_RETURN_OPTIONS.find(
+                        ({ value }) => value === event.target.value,
+                      );
+                      if (choice)
+                        setDeviceSetting('chatReturnBehavior', choice.value);
+                    }}
+                  >
+                    {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                }
+              />
+              <PageRow
+                {...settingsRow('under-each-answer')}
+                description={
+                  chatWorkspace
+                    ? 'Model, time, tokens and costs.'
+                    : 'Estimated costs.'
+                }
+                control={
+                  <Button
+                    size="sm"
+                    onClick={() => setCustomizeReplySignature(true)}
+                  >
+                    Customize
+                  </Button>
+                }
+              />
+              {customizeReplySignature && (
                 <LazyBoundary
                   load={loadReplySignatureCustomization}
                   pending={null}
                   componentProps={{
+                    estimatesOnly: !chatWorkspace,
                     onClose: () => setCustomizeReplySignature(false),
                   }}
                 />
@@ -1955,19 +2012,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 }
               />
               <PageRow
-                {...settingsRow('show-estimated-costs')}
-                description="Show costs marked est. on this device."
-                control={
-                  <Toggle
-                    checked={showEstimatedCosts}
-                    onChange={(checked) =>
-                      setDeviceSetting('showEstimatedCosts', checked)
-                    }
-                    label={settingsRow('show-estimated-costs').title}
-                  />
-                }
-              />
-              <PageRow
                 {...settingsRow('chat-dock-position')}
                 description="The side of the window where chats open. The tabs beside the chat move with it."
                 control={
@@ -1992,7 +2036,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               {chatWorkspace && !isMobile && (
                 <PageRow
                   {...settingsRow('closed-panel-bar')}
-                  description="Its tabs stay in reach at the bottom of the window. Without the bar, the button at the top right opens the panel."
+                  description="Its tabs stay in reach at the bottom of the window. Turn this off to use a button in the bottom corner instead."
                   control={
                     <Toggle
                       checked={closedPanelBar}
@@ -2033,56 +2077,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       })
                     }
                     label={settingsRow('chat-auto-float-browser').title}
-                  />
-                }
-              />
-              {/* The diff rows belong to chat because the changed files a
-            reader opens arrive there. `DiffPanel` writes the same two
-            keys from its own controls. */}
-              <PageRow
-                {...settingsRow('diff-style')}
-                description="Show changes in one column or side by side."
-                control={
-                  <Select
-                    aria-label={settingsRow('diff-style').title}
-                    value={diffStyle}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (value !== 'unified' && value !== 'split') return;
-                      setDeviceSetting('diffStyle', value);
-                    }}
-                  >
-                    <option value="unified">Unified</option>
-                    <option value="split">Side by side</option>
-                  </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('diff-wrap')}
-                description="Wrap long lines in file changes."
-                control={
-                  <Toggle
-                    checked={diffWrap}
-                    onChange={(checked) =>
-                      setDeviceSetting('diffWrap', checked)
-                    }
-                    label={settingsRow('diff-wrap').title}
-                  />
-                }
-              />
-              {!matches && (
-                <h3 className="settings__group-title">Confirmations</h3>
-              )}
-              <PageRow
-                {...settingsRow('confirm-conversation-delete')}
-                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
-                control={
-                  <Toggle
-                    checked={confirmConversationDelete}
-                    onChange={(checked) =>
-                      setDeviceSetting('confirmConversationDelete', checked)
-                    }
-                    label={settingsRow('confirm-conversation-delete').title}
                   />
                 }
               />
@@ -2177,36 +2171,61 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
     </>,
     <>
-      {(hasChanges || overrideDirty) && (
-        <div className="settings__save-pill" role="status" aria-live="polite">
-          <span className="settings__save-pill-text">Unsaved changes</span>
-          <button
-            type="button"
-            className="settings__save-pill-discard"
-            disabled={isSplitSaving}
-            onClick={() => {
-              setConfig(savedConfig);
-              setTelemetryFeedback({});
-              setTelemetryConsentRevision(null);
-              setOverrideDraft({});
-            }}
-          >
-            Discard
-          </button>
-          <button
-            type="button"
-            className="settings__save-pill-btn"
-            onClick={saveConfig}
-            disabled={stationReadOnly || isSaving || isSplitSaving || !isValid}
-          >
-            {isSaving || isSplitSaving
-              ? 'Saving…'
-              : !isValid
-                ? 'Fix errors'
-                : 'Save'}
-          </button>
-        </div>
-      )}
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a frame. */}
+      <div
+        role="group"
+        className="settings__save-bar"
+        aria-label="Save settings"
+      >
+        <AttachedNotice
+          place="over"
+          side="top"
+          notice={
+            configData && !showOverview && error
+              ? {
+                  tone: 'warning',
+                  text: error,
+                  // The next step is Save, right below.
+                  attempt: hasChanges || overrideDirty ? saveTries : undefined,
+                  onDismiss: () => setError(null),
+                }
+              : null
+          }
+        />
+        {(hasChanges || overrideDirty) && (
+          <div className="settings__save-pill">
+            <span className="settings__save-pill-text" role="status">
+              Unsaved changes
+            </span>
+            <button
+              type="button"
+              className="settings__save-pill-discard"
+              disabled={isSplitSaving}
+              onClick={() => {
+                setConfig(savedConfig);
+                setTelemetryConsentRevision(null);
+                setOverrideDraft({});
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="settings__save-pill-btn"
+              onClick={saveConfig}
+              disabled={
+                stationReadOnly || isSaving || isSplitSaving || !isValid
+              }
+            >
+              {isSaving || isSplitSaving
+                ? 'Saving…'
+                : !isValid
+                  ? 'Fix errors'
+                  : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
 
       <ConfirmModal
         isOpen={showResetModal}

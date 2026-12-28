@@ -27,6 +27,7 @@ import type {
   ToolServerEventStreamFrame,
   ToolServerEventStreamInput,
 } from '@kontourai/station-contracts/tool';
+import { TOOL_SERVER_CHANGED_MESSAGE } from '@kontourai/station-contracts/tool';
 import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   buildEventArgumentHeaders,
@@ -275,7 +276,7 @@ export class ToolServerChangedError extends Error {
   readonly name = 'ToolServerChangedError';
 
   constructor() {
-    super('This tool server was changed elsewhere. Nothing was saved.');
+    super(TOOL_SERVER_CHANGED_MESSAGE);
   }
 }
 

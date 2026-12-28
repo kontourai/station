@@ -34,14 +34,17 @@ import {
 } from 'react';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { RoomAvatar } from '../../components/room/RoomAvatar';
 import { SearchableChoice } from '../../components/SearchableChoice';
-import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import type { AgentSummary } from '../../types';
+import { parseEpochMs } from '../../utils/parseEpochMs';
+import { relativeTime } from '../../utils/relativeTime';
+import { chatOutcome, runAgentName } from '../project-page/task-run-session';
 import { sessionWorkStatus } from '../sessions/sessions-lane-model';
 import {
   chatIntent,
@@ -110,9 +113,15 @@ export function TaskRelationships({
   existingOnly = false,
   sessions,
   agents,
+  askedChats,
 }: {
   kind: 'children' | 'work-chats';
   existingOnly?: boolean;
+  /**
+   * The chats in which agents worked for the Task. The server names only those
+   * this reader may see, so nothing here tells of another.
+   */
+  askedChats?: readonly string[];
   sessions?: ReadonlyMap<string, OrchestrationSessionSummary>;
   agents?: AgentSummary[];
 }) {
@@ -125,7 +134,12 @@ export function TaskRelationships({
       existingOnly={existingOnly}
     />
   ) : (
-    <WorkChats {...context} sessions={sessions} agents={agents} />
+    <WorkChats
+      {...context}
+      sessions={sessions}
+      agents={agents}
+      askedChats={askedChats}
+    />
   );
 }
 
@@ -258,8 +272,10 @@ function Subtasks({
   if (
     existingOnly &&
     !draft?.dirty &&
-    children.isSuccess &&
-    children.data.children.length === 0
+    // Also while they load: most Tasks have none, and a box that goes away
+    // again pulls up what stands below it.
+    (children.isLoading ||
+      (children.isSuccess && children.data.children.length === 0))
   )
     return null;
   return (
@@ -296,15 +312,61 @@ function Subtasks({
   );
 }
 
+/** Who worked in the chat, what it is about, and how it stands. */
+function TaskChatLine({
+  session,
+  agents,
+  title,
+}: {
+  session?: OrchestrationSessionSummary;
+  agents: AgentSummary[];
+  title?: string;
+}) {
+  const name = session && runAgentName(session, agents);
+  const outcome = session && chatOutcome(session);
+  const at = session && parseEpochMs(session.lifecycleChangedAt);
+  return (
+    <>
+      <RoomAvatar name={name ?? 'Chat'} agent />
+      <span className="task-chat-row__text">
+        <span className="task-chat-row__title">
+          {title || session?.displayTitle || 'Open chat'}
+        </span>
+        {session && (
+          <span className="task-chat-row__detail">
+            {[
+              name,
+              outcome
+                ? OUTCOME_WORDS[outcome]
+                : sessionWorkStatus(session, agents, Date.now()).word,
+              outcome && at !== undefined && relativeTime(at, Date.now()),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        )}
+      </span>
+    </>
+  );
+}
+
+const OUTCOME_WORDS = {
+  finished: 'Finished',
+  stopped: 'Stopped',
+  failed: 'Failed',
+} as const;
+
 function WorkChats({
   task,
   scope,
   scopeKey,
   sessions,
   agents = [],
+  askedChats = [],
 }: RelationshipScope & {
   sessions?: ReadonlyMap<string, OrchestrationSessionSummary>;
   agents?: AgentSummary[];
+  askedChats?: readonly string[];
 }) {
   const client = useQueryClient();
   const chatId = useId();
@@ -328,6 +390,7 @@ function WorkChats({
   });
   const [notice, setNotice] = useState('');
   const [preparing, setPreparing] = useState(false);
+  const [linking, setLinking] = useState(false);
   const inventoryKey = [
     'task-work-chat-candidates',
     scope.apiBase,
@@ -353,6 +416,7 @@ function WorkChats({
   const candidates = readsReady
     ? inventory.data.items.filter(
         (item) =>
+          !askedChats.includes(item.id) &&
           !chats.data.chats.some((chat) => chat.conversationId === item.id),
       )
     : [];
@@ -436,8 +500,35 @@ function WorkChats({
       )
       .map((session) => [session.conversationId ?? session.threadId, session]),
   );
+  // A chat somebody linked by hand can be unlinked; one in which an agent
+  // worked for the Task belongs to it.
+  const linked = chatsReadable ? chats.data.chats : [];
+  const rows = [
+    ...linked,
+    ...askedChats
+      .filter((id) => !linked.some((chat) => chat.conversationId === id))
+      .map((conversationId) => ({ conversationId, revision: undefined })),
+  ].sort((a, b) =>
+    (currentSessions.get(b.conversationId)?.updatedAt ?? '').localeCompare(
+      currentSessions.get(a.conversationId)?.updatedAt ?? '',
+    ),
+  );
+  const linkButton = !linking && !request && (
+    <Button variant="ghost" tone="link" onClick={() => setLinking(true)}>
+      Link a chat
+    </Button>
+  );
+  // Also while they load: a box that turns into a link would jump.
+  if (
+    (chatsReadable || chats.isLoading) &&
+    !rows.length &&
+    linkButton &&
+    !notice &&
+    !retained.notice
+  )
+    return <div className="task-relationships">{linkButton}</div>;
   return (
-    <PageSection className="task-relationships" title="Linked chats" region>
+    <PageSection className="task-relationships" title="Chats" region>
       {chats.isLoading && <SkeletonList count={2} label="Loading work chats" />}
       {chats.error && (
         <p role="alert">
@@ -446,75 +537,84 @@ function WorkChats({
         </p>
       )}
       <ul>
-        {chatsReadable &&
-          chats.data.chats.map((chat) => {
-            const session = currentSessions.get(chat.conversationId);
-            const status =
-              session && sessionWorkStatus(session, agents, Date.now());
-            return (
-              <li key={chat.conversationId}>
-                <Button onClick={() => void open(chat.conversationId)}>
-                  {(inventoryReadable &&
-                    inventory.data.items.find(
-                      (item) => item.id === chat.conversationId,
-                    )?.title) ||
-                    'Open chat'}
-                </Button>
-                {status && <StatusChip>{status.word}</StatusChip>}
+        {rows.map((chat) => {
+          const session = currentSessions.get(chat.conversationId);
+          const { revision } = chat;
+          return (
+            <li key={chat.conversationId} className="task-chat-row">
+              <button
+                type="button"
+                className="task-chat-row__open"
+                onClick={() => void open(chat.conversationId)}
+              >
+                <TaskChatLine
+                  session={session}
+                  agents={agents}
+                  title={
+                    inventoryReadable
+                      ? inventory.data.items.find(
+                          (item) => item.id === chat.conversationId,
+                        )?.title
+                      : undefined
+                  }
+                />
+              </button>
+              {revision !== undefined && (
                 <Button
+                  variant="ghost"
                   disabled={!readsReady || !!request || preparing}
                   onClick={() =>
                     send({
                       operationId: randomCorrelationId(),
                       task: identity(task),
                       conversationId: chat.conversationId,
-                      expectedRevision: chat.revision,
+                      expectedRevision: revision,
                       linked: false,
                     })
                   }
                 >
                   Unlink
                 </Button>
-              </li>
-            );
-          })}
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {chatsReadable && chats.data.chats.length === 0 && (
-        <Empty label="No chats yet." />
-      )}
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void link();
-        }}
-      >
-        <Field htmlFor={chatId} label="Link a chat">
-          <SearchableChoice
-            id={chatId}
-            label="Link a chat"
-            noun="chats"
-            value={selected}
-            placeholder={
-              readsReady && !candidates.length
-                ? 'No other recent chats'
-                : 'Choose a chat'
-            }
-            disabled={!candidates.length || !!request || preparing}
-            options={candidates.map((item) => ({
-              id: item.id,
-              label: item.title || 'Untitled chat',
-            }))}
-            onChange={setSelected}
-          />
-        </Field>
-        <Button
-          disabled={!canLink}
-          variant={canLink ? 'primary' : 'secondary'}
-          type="submit"
+      {linkButton || (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void link();
+          }}
         >
-          Link chat
-        </Button>
-      </form>
+          <Field htmlFor={chatId} label="Link a chat">
+            <SearchableChoice
+              id={chatId}
+              label="Link a chat"
+              noun="chats"
+              value={selected}
+              placeholder={
+                readsReady && !candidates.length
+                  ? 'No other recent chats'
+                  : 'Choose a chat'
+              }
+              disabled={!candidates.length || !!request || preparing}
+              options={candidates.map((item) => ({
+                id: item.id,
+                label: item.title || 'Untitled chat',
+              }))}
+              onChange={setSelected}
+            />
+          </Field>
+          <Button
+            disabled={!canLink}
+            variant={canLink ? 'primary' : 'secondary'}
+            type="submit"
+          >
+            Link chat
+          </Button>
+        </form>
+      )}
       {inventory.error && (
         <p role="alert">
           Chat selection unavailable.{' '}

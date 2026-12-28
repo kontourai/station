@@ -289,7 +289,7 @@ async function openComposer(
     },
   ]);
   await page.goto(`/?dock=open&chat=${encodeURIComponent(sessionId)}`);
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await expect(textarea).toBeVisible({ timeout: 15_000 });
   if (agentSlug === 'claude') {
     const composer = page.locator('.chat-input').filter({ has: textarea });
@@ -389,7 +389,7 @@ for (const [slug, name] of [
     ).toBeVisible();
     // Choosing the Agent did not start anything.
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toHaveCount(0);
     expect(dispatched).toHaveLength(0);
     await closeRunSetup(page);
@@ -670,7 +670,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
     .poll(() => page.evaluate(() => window.getSelection()?.toString()))
     .toBe(quote.excerpt);
   await page.getByRole('button', { name: 'Cite', exact: true }).click();
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   const activeDraftId = await page
     .getByRole('log', { name: 'Conversation transcript' })
     .getAttribute('data-chat-session-id');
@@ -762,7 +762,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
       .getAttribute('data-chat-session-id'),
   ).toBe(activeDraftId);
   const restoredComposer = page.locator(
-    'textarea[placeholder*="Type a message"]',
+    'textarea[placeholder*="Write a message"]',
   );
   await expect(restoredComposer).toHaveValue(
     '“1 Review @alpha.ts ↗Earlier work ',
@@ -1009,7 +1009,7 @@ test('virtualizes a long real transcript while preserving reader controls on mob
     );
   await expect.poll(() => messageRows.count()).toBeGreaterThan(1);
   await expect.poll(countHintedMessageRows).toBe(0);
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await closeRunSetup(page);
   await composer.fill('Live question');
   await closeRunSetup(page);
@@ -2833,7 +2833,7 @@ test('switches between mobile tasks and restores the exact active chat context',
   expect(menuBox?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((menuBox?.x ?? 0) + (menuBox?.width ?? 0)).toBeLessThanOrEqual(390);
 
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await profileJourney(
     page,
     testInfo,
@@ -3571,7 +3571,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
         const isInbox = this.matches('section[aria-label="Chats"]');
         const content = isInbox
           ? this
-          : this.querySelector('textarea[placeholder*="Type a message"]');
+          : this.querySelector('textarea[placeholder*="Write a message"]');
         if (content) {
           const view = isInbox ? 'inbox' : 'reader';
           const initialLeft = content.getBoundingClientRect().left;
@@ -3593,7 +3593,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     });
     await seedMobileTaskSwitcher(page);
     await page.goto('/?dock=open&maximize=true&chat=conv-running');
-    const composer = page.locator('textarea[placeholder*="Type a message"]');
+    const composer = page.locator('textarea[placeholder*="Write a message"]');
     await expect(composer).toBeVisible();
     await page.reload();
     await expect(composer).toBeVisible();
@@ -4008,7 +4008,7 @@ test('the 320px header reserves title space and exposes secondary actions in its
   ).toBeVisible();
 });
 
-test('desktop chat settings opens the collapsed conversation dock', async ({
+test('desktop Details opens the collapsed conversation dock', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -4017,20 +4017,20 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   const dock = page.locator('#chat-dock');
   await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await dock.getByRole('button', { name: /^More dock actions/ }).press('Enter');
+  // Closed, the dock is one button with nothing beside it.
+  await page.locator('.closed-dock').press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
+  await dock.getByRole('button', { name: /^More dock actions/ }).press('Enter');
   await expect(
     page.getByRole('menu', { name: 'More dock actions' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
-  await expect(dock).toHaveClass(/is-collapsed/);
+  // The retired Chat settings button's place is the Details gear.
   await dock
-    .getByRole('button', { name: 'Chat settings', exact: true })
+    .getByRole('button', { name: 'Open chat details', exact: true })
     .click();
-  await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
-    page.getByRole('dialog', { name: /chat settings/i }),
+    page.getByRole('dialog', { name: 'Details', exact: true }),
   ).toBeVisible();
 });
 
@@ -4063,8 +4063,10 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
   await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
   await expect(
     page
-      .getByRole('dialog', { name: 'This chat', exact: true })
-      .getByRole('button', { name: 'More in Settings' }),
+      .getByRole('dialog', { name: 'Details', exact: true })
+      .getByRole('link', {
+        name: 'More chat options in Settings › Chat',
+      }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -4124,12 +4126,12 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
     dock.getByText('The stored answer is back on screen.'),
   ).toBeVisible();
   await expect(
-    dock.locator('textarea[placeholder*="Type a message"]'),
+    dock.locator('textarea[placeholder*="Write a message"]'),
   ).toBeFocused();
 });
 
 for (const preview of [false, true]) {
-  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'session picker'}`, async ({
+  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'chat list’s search field'}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -4150,18 +4152,19 @@ for (const preview of [false, true]) {
     if (preview) await enableChatWorkspacePreview(page);
     await openComposer(page, true);
     const dock = page.locator('#chat-dock');
-    const composer = dock.locator('textarea[placeholder*="Type a message"]');
+    const composer = dock.locator('textarea[placeholder*="Write a message"]');
     await (preview
       ? composer
-      : dock.getByRole('button', { name: 'Chat settings', exact: true })
+      : dock.getByRole('button', { name: 'Open chat details', exact: true })
     ).focus();
     await page.keyboard.press('ControlOrMeta+o');
     const popup = page.getByRole('dialog', { name: 'Open chat' });
     if (!preview) {
-      await expect(popup.getByPlaceholder('Search chats…')).toBeFocused();
+      const list = page.getByRole('complementary', { name: 'Chats' });
       await expect(
-        popup.getByRole('button', { name: /Stored pricing review/ }),
-      ).toBeVisible();
+        list.getByRole('searchbox', { name: 'Search chats' }),
+      ).toBeFocused();
+      await expect(popup).toHaveCount(0);
       return;
     }
     const search = popup.getByRole('combobox', { name: 'Search chats' });
@@ -4226,7 +4229,7 @@ test('Chat workspace phone More opens Details from its sheet', async ({
   await expect(details).toHaveText('Details');
   await details.click();
   await expect(
-    page.getByRole('dialog', { name: 'This chat', exact: true }),
+    page.getByRole('dialog', { name: 'Details', exact: true }),
   ).toBeVisible();
 });
 
@@ -4801,7 +4804,7 @@ for (const viewport of [
     await moreActions.click();
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['Chats', 'Chat settings']) {
+    for (const name of ['Chats', /^Details(?: — |$)/]) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -4820,15 +4823,15 @@ for (const viewport of [
       dockClassBeforeEscape ?? '',
     );
     await moreActions.click();
+    // The retired Chat settings row is the Details row now.
     await mobileActions
-      .getByRole('menuitem', { name: 'Chat settings', exact: true })
+      .getByRole('menuitem', { name: /^Details(?: — |$)/ })
       .click();
-    const settings = page.getByRole('dialog', {
-      name: 'Chat settings',
-      exact: true,
-    });
+    const settings = page.getByRole('dialog', { name: 'Details', exact: true });
     await expect(settings).toBeVisible();
-    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await settings
+      .getByRole('button', { name: 'Close details', exact: true })
+      .click();
     await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
@@ -5104,7 +5107,7 @@ for (const viewport of [
       const readyHint = readyEmptyState.locator('.empty__description');
       await expect(readyHint).toBeVisible();
       await expect(
-        readyHint.getByText('Type a message below to chat with Claude', {
+        readyHint.getByText('Write a message below to chat with Claude', {
           exact: true,
         }),
       ).toBeVisible();
@@ -5653,8 +5656,7 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
-  // #2266: the filters (now the Agent rail) never overlap the models they
-  // filter, even in a short phone sheet.
+  // #2266: the named agent stays above its models even in a short sheet.
   const picker = modelPicker(page);
   const agentRail = picker.getByRole('navigation', { name: 'Agents' });
   const models = picker.getByRole('region', { name: 'Models', exact: true });
@@ -5664,12 +5666,14 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   });
   await expect(agentRail).toBeVisible();
   await expect(sonnet).toBeVisible();
+  await settleModelPicker(picker);
   const railBox = (await agentRail.boundingBox())!;
   const modelsBox = (await models.boundingBox())!;
-  expect(railBox.x + railBox.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+  await expect(agentRail.getByText('Station', { exact: true })).toBeVisible();
+  expect(railBox.y + railBox.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   for (const button of await agentRail.getByRole('button').all()) {
     const box = (await button.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+    expect(box.y + box.height).toBeLessThanOrEqual(modelsBox.y + 0.5);
   }
   const remembered = page.waitForResponse(
     (response) =>
@@ -6271,6 +6275,14 @@ test('mobile chat link Back restores the source message and draft', async ({
       return entry instanceof PerformanceMark ? entry.detail : null;
     });
   await seedMobileTaskSwitcher(page);
+  // Nothing waits here: a Session that needs the person opens on that instead.
+  await page.route('**/api/attention*', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(
+          json({ success: true, data: { items: [], pendingCount: 0 } }),
+        )
+      : rejectUnexpectedFixtureRequest(route),
+  );
   await installMockOrchestrationSse(page, { generalEvents: true });
   for (const id of ['conv-running', 'conv-review']) {
     const turns = buildLongSessionTurns({
@@ -6333,7 +6345,7 @@ test('mobile chat link Back restores the source message and draft', async ({
   }
 
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await composer.fill('Draft in the originating chat');
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   const link = transcript.getByRole('link', { name: 'Open review chat' });
@@ -7182,7 +7194,7 @@ test('profiles switching between authoritative conversations', async ({
   await page.goto('/?dock=open&chat=conv-running');
   const switcher = page.getByRole('button', { name: 'Chats', exact: true });
   const menu = page.getByRole('region', { name: 'Chats', exact: true });
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   await expect(switcher).toBeVisible();
   await expect
     .poll(() =>
@@ -7638,16 +7650,15 @@ test('the mobile Inbox lists chats beyond the first rows', async ({ page }) => {
     .click();
   await expect(sheet).not.toBeVisible();
 
+  // One list of chats, and no second window of them behind the menu.
   await chatActions.click();
-  await menu
-    .getByRole('menuitem', { name: 'Browse all conversations' })
-    .click();
-  const closeHistory = page
-    .locator('.conversation-history')
-    .getByRole('button', { name: 'Close history' });
-  await expect(closeHistory).toBeVisible();
-  await closeHistory.click();
-  await expect(closeHistory).toBeHidden();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Chats', exact: true }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole('menuitem', { name: /^Browse .*conversations/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 for (const width of [320, 431]) {
@@ -8141,15 +8152,16 @@ test.describe('on a touch tablet wider than the phone breakpoint', () => {
 
 async function openPendingQueue(page: Page, name: string | RegExp) {
   await page.getByRole('button', { name, exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Queue', exact: true });
+  const dialog = page.getByRole('dialog', {
+    name: 'Waiting messages',
+    exact: true,
+  });
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
 // A send whose delivery is not confirmed is queued and retried by itself: that
-// is not a failure, so the composer does not repeat it as one. Its notice and
-// its one action, Discard, sit in the transcript, which a short dock shrinks
-// to nothing. The composer therefore carries the notice and Discard itself.
+// is not a failure, so the message's own note says it, and nothing else does.
 async function queueSendForRetry(
   page: Page,
   viewport: { width: number; height: number },
@@ -8158,7 +8170,7 @@ async function queueSendForRetry(
   await page.setViewportSize(viewport);
   await installMockOrchestrationSse(page);
   await mockChatShell(page);
-  const textarea = page.locator('textarea[placeholder*="Type a message"]');
+  const textarea = page.locator('textarea[placeholder*="Write a message"]');
   if (options.withHistory) {
     const threadId = retryHistoryId;
     const turns = buildLongSessionTurns({ threadId, turnCount: 8 });
@@ -8204,286 +8216,59 @@ async function queueSendForRetry(
   await closeRunSetup(page);
   await textarea.fill('Message that has to be retried');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  // The transcript keeps the notice whether or not a short dock shows it.
-  await expect(
-    page
-      .locator('.chat-messages')
-      .getByText("Send wasn't confirmed — queued to retry automatically"),
-  ).toHaveCount(1);
+  await expect(page.locator('.chat-messages .ephemeral-message')).toHaveCount(
+    0,
+  );
   // Measure the settled state: the queue has listed the message (a send with
   // no answer waits for Station to confirm it never arrived before it is
   // sent again, #3652) and the send's "Working" pill has left.
-  const pending = await openPendingQueue(page, 'Queue · 1 pending');
+  const pending = await openPendingQueue(page, 'Waiting · 1');
   await expect(
     pending.locator('.message-delivery__label').filter({
       hasText: /^No answer yet\. Resends only if it never arrived\.$/,
     }),
   ).toBeVisible();
-  await pending.getByRole('button', { name: 'Close queue' }).click();
+  await pending.getByRole('button', { name: 'Close waiting messages' }).click();
   await expect(pending).toBeHidden();
   await expect(page.locator('.chat-status-pill')).toHaveCount(0);
   return { textarea };
 }
 
 /**
- * Every Discard button the page has, with where it sits. The transcript's copy
- * stays in the DOM when a short dock shrinks the transcript to nothing, so a
- * button merely existing says nothing; one counts when it is wholly on screen,
- * at least 44px each way and the topmost element at its own centre.
+ * A message with no answer says so once, on itself, and offers nothing to press
+ * while Station looks by itself. Withdrawing it stays possible at every size,
+ * from the list the box's button opens.
  */
-/** The queued notice's Discard…, in the transcript notice and the composer. */
-function noticeDiscards(page: Page) {
-  return page
-    .locator('.chat-input, .ephemeral-message')
-    .getByRole('button', { name: 'Discard…', exact: true });
-}
-
-async function discardButtonReport(page: Page) {
-  return noticeDiscards(page).evaluateAll((buttons) =>
-    buttons.map((button, index) => {
-      const rect = button.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        rect.x + rect.width / 2,
-        rect.y + rect.height / 2,
-      );
-      const corners = [rect.left + 4, rect.right - 4].flatMap((x) =>
-        [rect.top + 4, rect.bottom - 4].map((y) =>
-          document.elementFromPoint(x, y),
-        ),
-      );
-      const unobstructed = corners.every(
-        (corner) => corner !== null && button.contains(corner),
-      );
-      const cornerCover = corners.find(
-        (corner) => corner === null || !button.contains(corner),
-      );
-      const visualTop = visualViewport?.offsetTop ?? 0;
-      const visualBottom = visualTop + (visualViewport?.height ?? innerHeight);
-      const onScreen =
-        rect.width > 0 &&
-        rect.height > 0 &&
-        rect.left >= 0 &&
-        rect.top >= visualTop &&
-        rect.right <= innerWidth &&
-        rect.bottom <= visualBottom;
-      return {
-        index,
-        inComposer: button.closest('.chat-input') !== null,
-        box: [rect.left, rect.top, rect.width, rect.height].map(Math.round),
-        viewport: [innerWidth, visualTop, visualBottom],
-        onScreen,
-        touchTarget: rect.width >= 43.99 && rect.height >= 43.99,
-        topmost: Boolean(hit && button.contains(hit) && unobstructed),
-        coveredBy:
-          hit && !button.contains(hit)
-            ? `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`
-            : null,
-        cornerCoveredBy: cornerCover
-          ? `${cornerCover.tagName.toLowerCase()}.${String(cornerCover.className).slice(0, 60)}`
-          : cornerCover === null && !unobstructed
-            ? 'nothing'
-            : null,
-      };
-    }),
-  );
-}
-
-/**
- * What a tall keyboard leaves visible of a 375x667 half dock. The dock holds
- * its minimum height and runs past the top of the screen, where the
- * transcript's own Discard is hidden, so the composer must carry it. (The
- * one-row phone bar leaves the transcript room for Discard at any taller
- * height.)
- */
-const HALF_DOCK_KEYBOARD_VIEWPORT = 130;
-
-for (const [name, viewport, maximize] of [
-  ['a 375x667 half dock', { width: 375, height: 667 }, false],
-  ['a maximized 375x667 dock', { width: 375, height: 667 }, true],
-  ['a maximized 390x844 dock', { width: 390, height: 844 }, true],
+for (const [name, viewport, options] of [
+  ['a 375x667 half dock', { width: 375, height: 667 }, {}],
+  ['a maximized 375x667 dock', { width: 375, height: 667 }, { maximize: true }],
+  ['a maximized 390x844 dock', { width: 390, height: 844 }, { maximize: true }],
 ] as const) {
-  test(`a message queued for retry keeps a 44px Discard on screen and uncovered in ${name}`, async ({
+  test(`a message with no answer can be withdrawn from its list in ${name}`, async ({
     page,
   }, testInfo) => {
     test.setTimeout(60_000);
-    const { textarea } = await queueSendForRetry(page, viewport, {
-      maximize,
-      withHistory: !maximize,
-    });
-    // Short enough that the transcript cannot show its own Discard, so the
-    // composer carries it. The Station button alone says that Station is away,
-    // so no notice covers the top of the transcript.
-    if (!maximize) {
-      await expect(page.getByTestId('toast-card')).toHaveCount(0);
-      await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
-    }
-    await expect
-      .poll(async () => {
-        const reports = await discardButtonReport(page);
-        return reports.some(
-          (report) =>
-            (maximize || report.inComposer) &&
-            report.onScreen &&
-            report.touchTarget &&
-            report.topmost,
-        )
-          ? 'reachable'
-          : JSON.stringify({
-              reports,
-              layout: await page.evaluate(() => {
-                const r = (sel: string) => {
-                  const e = document.querySelector(sel);
-                  if (!e) return null;
-                  const b = e.getBoundingClientRect();
-                  return [Math.round(b.top), Math.round(b.bottom)];
-                };
-                return {
-                  vv: visualViewport?.height,
-                  dock: r('.chat-dock'),
-                  body: r('.chat-dock__body'),
-                  messages: r('.chat-messages'),
-                  input: r('.chat-input'),
-                  bar: r('.chat-input__capsule'),
-                  attrs: [
-                    ...(document.querySelector('.chat-dock__body')
-                      ?.attributes ?? []),
-                  ]
-                    .map((a) => a.name)
-                    .filter((n) => n.startsWith('data-')),
-                };
-              }),
-            });
-      })
-      .toBe('reachable');
+    await queueSendForRetry(page, viewport, options);
+    const pending = await openPendingQueue(page, 'Waiting · 1');
+    await expect(pending.getByRole('button', { name: /^Check/ })).toHaveCount(
+      0,
+    );
+    const more = pending.getByRole('button', { name: 'More delivery actions' });
+    const box = await more.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(43.5);
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Discard…' }).click();
+    await expect(page.getByRole('button', { name: 'Keep it' })).toBeFocused();
     await page.screenshot({
-      path: testInfo.outputPath('queued-retry.png'),
+      path: testInfo.outputPath('withdraw.png'),
       animations: 'disabled',
     });
-    const priority =
-      (await page.locator('.chat-dock__body[data-composer-priority]').count()) >
-      0;
-    if (!maximize) {
-      expect(
-        priority,
-        'a transcript too short for Discard can still keep its own layout',
-      ).toBe(false);
-      const transcript = page.getByRole('log', {
-        name: 'Conversation transcript',
-      });
-      const scrollPosition = () =>
-        transcript.evaluate((element) => element.scrollTop);
-      await expect.poll(scrollPosition).toBeGreaterThan(120);
-      await transcript.hover();
-      const bottom = await scrollPosition();
-      await page.mouse.wheel(0, -120);
-      await expect
-        .poll(scrollPosition, {
-          message:
-            'the reader can still scroll back while compact Discard is present',
-        })
-        .toBeLessThan(bottom - 60);
-    }
-    const hasComposerDiscard = !maximize || priority;
-    if (hasComposerDiscard) {
-      // The composer carries Discard. It takes no room of its own: it sits in
-      // the controls row, which stays one touch row, so the composer needs no
-      // more height than before and the draft's reservation is unchanged.
-      const controlsRow = await page
-        .locator('.chat-controls-row')
-        .boundingBox();
-      expect(controlsRow!.height).toBeLessThanOrEqual(44.5);
-      // Send is concealed from the accessibility tree while the draft is
-      // empty, so it is found by its group rather than by role. An empty
-      // draft collapses it entirely, leaving nothing for Discard to cover.
-      const send = await page
-        .locator('.chat-input__submit-controls')
-        .boundingBox();
-      const carried = (await discardButtonReport(page)).find(
-        (report) => report.inComposer,
-      );
-      expect(carried, 'the composer carries a Discard').toBeDefined();
-      if (send)
-        expect(
-          carried!.box[0] + carried!.box[2],
-          'Discard stays clear of Send',
-        ).toBeLessThanOrEqual(send.x + 0.5);
-    } else {
-      // Not short enough to engage the composer's priority: the transcript's
-      // own Discard serves (the composer does not repeat it), and the draft
-      // keeps its full two-line floor.
-      const repeated = (await discardButtonReport(page)).filter(
-        (report) => report.inComposer && report.box[2] > 0,
-      );
-      expect(
-        repeated,
-        'the composer repeats Discard only in a short dock',
-      ).toEqual([]);
-      // An empty phone draft rests at one line; the floor is room for two
-      // once there are two.
-      await textarea.fill('first line\nsecond line');
-      const geometry = await textarea.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        const line =
-          Number.parseFloat(style.lineHeight) ||
-          Number.parseFloat(style.fontSize) * 1.2;
-        const chrome =
-          Number.parseFloat(style.paddingTop) +
-          Number.parseFloat(style.paddingBottom);
-        return {
-          visibleContent: box.height - chrome,
-          twoLines: 2 * line,
-          inViewport: box.top >= 0 && box.bottom <= innerHeight,
-        };
-      });
-      expect(geometry.inViewport, JSON.stringify(geometry)).toBe(true);
-      expect(
-        geometry.visibleContent,
-        JSON.stringify(geometry),
-      ).toBeGreaterThanOrEqual(geometry.twoLines - 1);
-    }
-    const reachable = (await discardButtonReport(page)).find(
-      (report) =>
-        report.inComposer === hasComposerDiscard &&
-        report.onScreen &&
-        report.touchTarget &&
-        report.topmost,
-    );
-    const discard = noticeDiscards(page).nth(reachable!.index);
-    const notice = page
-      .locator('.chat-messages')
-      .getByText("Send wasn't confirmed — queued to retry automatically");
-    if (maximize) {
-      await discard.focus();
-      await expect(discard).toBeFocused();
-      await page.keyboard.press('Enter');
-    } else {
-      await discard.click();
-      await expect(notice).toHaveCount(1);
-      await setVisualViewport(page, viewport.height);
-      await expect(
-        page.locator('.chat-dock__body[data-composer-retry-action]'),
-      ).toHaveCount(0);
-      const composerDiscard = page
-        .locator('.chat-input')
-        .getByRole('button', { name: 'Discard…', exact: true });
-      const keep = page.getByRole('button', { name: 'Keep it' });
-      await expect(keep).toBeFocused();
-      await keep.click();
-      await expect(composerDiscard).toBeFocused();
-      await expect(notice).toHaveCount(1);
-      await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
-      await composerDiscard.click();
-    }
-    const confirm = page.getByRole('button', { name: 'I checked, discard it' });
-    if (maximize) {
-      await confirm.focus();
-      await page.keyboard.press('Enter');
-    } else {
-      await confirm.click();
-    }
-    await expect(noticeDiscards(page)).toHaveCount(0);
-    await expect(notice).toHaveCount(0);
+    await page.getByRole('button', { name: 'I checked, discard it' }).click();
+    await expect(
+      page.locator('.message-delivery__label').filter({
+        hasText: /^No answer yet\. Resends only if it never arrived\.$/,
+      }),
+    ).toHaveCount(0);
   });
 }
 
@@ -8601,10 +8386,7 @@ for (const viewport of [
     if (!phone) await chooseChatRegionRow(page, 'Maximize');
     const longText = `A long follow-up kept on this device ${'that keeps on going '.repeat(30)}until the end`;
     await seedOutboxRows(page, longText);
-    const pendingMessages = await openPendingQueue(
-      page,
-      /^Queue · \d+ pending$/,
-    );
+    const pendingMessages = await openPendingQueue(page, /^Waiting · \d+$/);
     const list = pendingMessages.locator('.queued-messages--outbox');
     const row = (text: string) =>
       list.locator('.queued-message', { hasText: text });
@@ -8617,23 +8399,22 @@ for (const viewport of [
     await expect(sending).toHaveAccessibleName(
       'Sending. Kept on this device if the app closes.',
     );
-    await expect(running.getByRole('button', { name: 'Check' })).toHaveCount(0);
-    // A closed window's claim reads as its bubble does, with Check.
+    await expect(running.getByRole('button')).toHaveCount(0);
+    // A closed window's claim reads as its bubble does; Station looks by itself.
     const closed = row('Sent from a window that has closed');
     await expect(
       closed.locator('.message-delivery__label').filter({
         hasText: /^No answer yet\. Resends only if it never arrived\.$/,
       }),
     ).toBeVisible();
-    await expect(closed.getByRole('button', { name: 'Check' })).toBeVisible();
+    await expect(closed.getByRole('button', { name: /^Check/ })).toHaveCount(0);
     // Its window is gone, so it can be withdrawn like an unanswered send;
     // the open window's send cannot.
+    await closed.getByRole('button', { name: 'More delivery actions' }).click();
     await expect(
-      closed.getByRole('button', { name: 'Discard…' }),
+      page.getByRole('menuitem', { name: 'Discard…' }),
     ).toBeVisible();
-    await expect(running.getByRole('button', { name: 'Discard…' })).toHaveCount(
-      0,
-    );
+    await page.keyboard.press('Escape');
     await expect(list.locator('[data-delivery-state="sending"]')).toHaveCount(
       1,
     );
@@ -8694,29 +8475,3 @@ for (const viewport of [
     await expect(sending).toHaveCount(0);
   });
 }
-
-// The queue panel's Discard… (confirmed with "I checked, discard it") discards
-// the same turn as the notice's Discard. It must leave the same state: no stale
-// "queued to retry" notice, and no Discard for a turn that is gone.
-test('deleting the queued message from the queue panel clears its queued-retry notice', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await queueSendForRetry(page, { width: 375, height: 667 });
-  const notice = page
-    .locator('.chat-messages')
-    .getByText("Send wasn't confirmed — queued to retry automatically");
-  await expect(notice).toHaveCount(1);
-  // The message may already have reached Station (no answer came back), so
-  // the panel withdraws it only through the explicit, risk-stated discard.
-  const pending = await openPendingQueue(page, 'Queue · 1 pending');
-  await pending.getByRole('button', { name: 'Discard…' }).click();
-  await page.getByRole('button', { name: 'I checked, discard it' }).click();
-  await expect(
-    pending.locator('.message-delivery__label').filter({
-      hasText: /^No answer yet\. Resends only if it never arrived\.$/,
-    }),
-  ).toHaveCount(0);
-  await expect(notice).toHaveCount(0);
-  await expect(noticeDiscards(page)).toHaveCount(0);
-});

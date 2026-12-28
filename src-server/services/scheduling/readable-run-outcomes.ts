@@ -15,6 +15,7 @@ function occurrenceOf(run: RunSummary): string {
 
 function outcomeOf(run: RunSummary): SchedulerRunOutcome {
   if (run.metadata?.skipped) return 'skipped';
+  if (run.metadata?.interrupted) return 'interrupted';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   return run.status === 'completed' ? 'worked' : 'failed';
 }

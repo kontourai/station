@@ -185,6 +185,7 @@ export function TaskShapingController({
             "Couldn't start shaping this Task.",
             describeStationFailure(error),
           ),
+          { tone: 'error' },
         );
     } finally {
       unsubscribeAdoption?.();

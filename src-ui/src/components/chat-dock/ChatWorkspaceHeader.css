@@ -1,5 +1,6 @@
 .chat-workspace-header {
   --chat-header-hit: 28px;
+  --chat-list-heading-inset: calc(var(--k-space-2) + var(--k-space-1));
   container-type: inline-size;
   display: flex;
   align-items: center;
@@ -77,6 +78,11 @@
   color: inherit;
 }
 
+.chat-workspace-header .chat-list-heading {
+  justify-content: flex-start;
+  padding-inline: var(--k-space-1);
+}
+
 .chat-workspace-header button:hover {
   background: var(--k-panel-raised);
 }
@@ -105,6 +111,16 @@
   flex: 1 1 auto;
   min-inline-size: 0;
   gap: var(--k-space-1);
+}
+
+/* The list's name and the chat's are two things. */
+.chat-workspace-header__title-zone[data-beside-list]::before {
+  flex: none;
+  inline-size: var(--k-border-thin);
+  block-size: var(--k-space-4);
+  margin-inline: var(--k-space-1);
+  background: var(--k-line-strong);
+  content: "";
 }
 
 .chat-workspace-header__title-zone .chat-workspace-header__title {

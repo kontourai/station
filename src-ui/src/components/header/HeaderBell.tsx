@@ -1,11 +1,18 @@
-import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode, type RefObject, useId } from 'react';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
-import { needsYouAttentionTotal } from '../../utils/attention';
-import { Count } from '../Count';
+import { hasFailedAttention } from '../../utils/attention';
+import { BarCount } from '../BarCount';
 import { BellGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
+import { needsYouHere, useUnsentHere } from '../notifications/unsent-here';
+import { useBellNews } from './useBellNews';
+
+/** Beside the first paint: what others sent can wait a moment. */
+const loadForYouDot = () =>
+  import('./ForYouDot').then(({ ForYouDot }) => ({ default: ForYouDot }));
 
 /** A fault while the bell draws takes away the bell, not the page around it. */
 class BellBoundary extends Component<
@@ -35,6 +42,8 @@ class BellBoundary extends Component<
 }
 
 type HeaderBellProps = {
+  /** The bell itself, which the notification tray anchors to (#6215). */
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   showNotifications: boolean;
   onOpenNotifications: () => void;
   onCloseNotifications: () => void;
@@ -49,6 +58,7 @@ export function HeaderBell(props: HeaderBellProps) {
 }
 
 function Bell({
+  buttonRef,
   showNotifications,
   onOpenNotifications,
   onCloseNotifications,
@@ -60,16 +70,24 @@ function Bell({
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
+  const unsent = useUnsentHere();
+  const forYou = useId();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention),
+    attentionCount: needsYouHere(attention, unsent),
   });
+  const failed = hasFailedAttention(attention);
+  const news = useBellNews(
+    authority && `${authority.apiBase} ${authority.authorityKey}`,
+    attention?.items,
+    notificationBadge?.count ?? 0,
+  );
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
-   * popover: the press that reaches it is a `mousedown` outside the panel, and
-   * the panel's own `useClickOutside` shuts it on exactly that, so the toggle
-   * ran against an already-false state and re-opened what the user pressed to
-   * dismiss.
+   * popover: the press that reaches it left the panel, and the panel shut on
+   * exactly that, so the toggle ran against an already-false state and
+   * re-opened what the user pressed to dismiss. The panel now names the bell
+   * as its anchor, so a press on it is the trigger's alone.
    *
    * The trigger takes an OPEN and a CLOSE rather than the toggle this prop
    * used to be: the hook calls one or the other from the press-time state, and
@@ -100,13 +118,15 @@ function Bell({
   return (
     <div style={{ position: 'relative' }}>
       <button
+        ref={buttonRef}
         type="button"
         className="app-toolbar__icon-btn"
         {...notificationTrigger}
         title={notificationLabel}
+        aria-describedby={forYou}
         // A comma, not parentheses: the visible count must be a word of
         // the name for label-in-name (WCAG 2.5.3), and "(3" is not "3".
-        aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}`}
+        aria-label={`${notificationLabel}${notificationBadge ? `, ${notificationBadge.label}` : ''}${failed ? ', including a failure' : ''}`}
       >
         {/* #1552 D1: the shared `Glyph` family, not a hand-rolled `strokeWidth:
               2` SVG. This row's three glyphs were drawn at three weights (2 here
@@ -114,16 +134,27 @@ function Bell({
               `Glyph`); routing them through the one factory is what makes the
               weight a single decision rather than three. */}
         <BellGlyph />
-        {notificationBadge && (
-          // The two-character cap bounds the toolbar width (#1132).
-          // The enclosing button names the exact count.
-          <Count
-            tone="danger"
-            aria-hidden
-            value={notificationBadge.count > 9 ? '9+' : notificationBadge.count}
+        {notificationBadge ? (
+          <BarCount
+            count={notificationBadge.count}
+            failed={failed}
+            beat={news.beat}
           />
+        ) : (
+          authority && (
+            <LazyBoundary
+              load={loadForYouDot}
+              componentProps={{ id: forYou }}
+              pending={null}
+              // The bell works without it, and has no room to say more.
+              unavailable={() => null}
+            />
+          )
         )}
       </button>
+      <span className="sr-only" role="status">
+        {news.said}
+      </span>
     </div>
   );
 }

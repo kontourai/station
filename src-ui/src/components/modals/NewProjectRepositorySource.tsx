@@ -1,13 +1,23 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
 import { isLocalCloneSource } from '@kontourai/station-contracts/project-identity';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { useGitMissing } from '../../hooks/useGitMissing';
 import { useRepositoryAcquisition } from '../../hooks/useRepositoryAcquisition';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
+import { GitMissingNotice } from './GitMissingNotice';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
 
 /** The address without its scheme and user, as Station compares it. */
@@ -79,6 +89,7 @@ function RepositorySourceControls({
     begin: beginAcquisition,
     cancel,
     clear,
+    failedRecord,
     operation,
     record: currentRecord,
     requestId,
@@ -91,6 +102,8 @@ function RepositorySourceControls({
     storageError,
   } = useRepositoryAcquisition({ scope, onRestoreSource: restoreSource });
   const record: RepositoryAcquisition | undefined = currentRecord;
+  const needsGitHubSignIn =
+    Boolean(sourceFailure) && failedRecord?.cause === 'github-sign-in';
   const search = new URLSearchParams({ sourceUrl: sourceUrl.trim() });
   if (sourceRef.trim()) search.set('sourceRef', sourceRef.trim());
   if (subdirectory.trim()) search.set('subdirectory', subdirectory.trim());
@@ -122,7 +135,19 @@ function RepositorySourceControls({
     }
     beginAcquisition({ sourceUrl, sourceRef, subdirectory });
   }
-  const controls = (
+  const gitMissing = useGitMissing(scope.apiBase, true);
+  const inFrame = (content: ReactNode) =>
+    expanded ? (
+      <div className="project-sources__form">{content}</div>
+    ) : (
+      <details className="new-project-modal__options">
+        <summary>Start from a Git repository</summary>
+        {content}
+      </details>
+    );
+  if (gitMissing && !requestId)
+    return inFrame(<GitMissingNotice stationName={stationName} />);
+  return inFrame(
     <>
       <p className="editor-hint">
         Station copies the repository to {stationName} and signs in with the Git
@@ -151,13 +176,26 @@ function RepositorySourceControls({
               }}
               placeholder="https://github.com/owner/repository.git"
               autoComplete="off"
-              aria-invalid={sourceFailure ? true : undefined}
+              aria-invalid={
+                sourceFailure && !needsGitHubSignIn ? true : undefined
+              }
               aria-describedby={sourceFailure ? sourceFailureId : undefined}
             />
-            {sourceFailure && (
+            {sourceFailure && !needsGitHubSignIn && (
               <p className="editor-error" id={sourceFailureId} role="alert">
                 {sourceFailure}
               </p>
+            )}
+            {needsGitHubSignIn && (
+              <div id={sourceFailureId}>
+                <GitHubSignInCard
+                  authority={scope}
+                  stationName={stationName}
+                  title="This repository needs a GitHub sign-in"
+                  forRefusedCopy
+                  onSignedIn={begin}
+                />
+              </div>
             )}
           </div>
           <div className="editor-field">
@@ -367,14 +405,6 @@ function RepositorySourceControls({
             {userFacingErrorMessage(acquire.error ?? operation.error)}
           </p>
         )}
-    </>
-  );
-  return expanded ? (
-    <div className="project-sources__form">{controls}</div>
-  ) : (
-    <details className="new-project-modal__options">
-      <summary>Start from a Git repository</summary>
-      {controls}
-    </details>
+    </>,
   );
 }

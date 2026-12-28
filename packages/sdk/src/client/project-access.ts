@@ -159,6 +159,8 @@ export type ProjectAccessCommand =
       revision: number;
       role: Exclude<ProjectMemberRole, 'owner'>;
       status: 'active' | 'revoked';
+      /** With `revoked`: also cancel open links that name nobody, and invitations this person sent. */
+      cancelInvitations?: boolean;
     } & ProjectAccessMutationIntent)
   | ({
       kind: 'transfer';

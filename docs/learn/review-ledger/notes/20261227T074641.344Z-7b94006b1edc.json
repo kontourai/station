@@ -1,0 +1,17 @@
+{
+  "revision": "98a678314e11a7826edde0e5a7e69c9f2c13d510",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the plugin guide links for setup and recovery. The additional check runs inside an opened pane after installation.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the SDK, approval and desktop preview rows. The iOS page check passes a load number with no SDK operation or permission.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"PluginFrameHost still supplies the documented frame adapter to bundles. The iOS companion has no adapter or SDK operations. Verified that non-iOS targets retain the bundle renderer.","inputs":["docs/design/pane-host-contract.md","src-ui/src/components/plugins/PluginFrameHost.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the plugin and personal account links. The iOS page acknowledgement does not grant a service connection.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the iOS target check in PluginFrameHost and exercised repeated loads, stale acknowledgements, wrong origins and the 15 second timeout in the mounted registry tests.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that pairing over Tailscale still precedes the optional iOS companion consent. The page check leaves first-run and desktop pairing unchanged.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

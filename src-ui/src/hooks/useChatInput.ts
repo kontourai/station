@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
+import { modelLabelParts } from '@kontourai/station-shared/model-label';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -106,6 +107,7 @@ type ComposerChatSlice = Pick<
   | 'providerId'
   | 'defaultProviderId'
   | 'orchestrationProvider'
+  | 'commandNotice'
 > & { turnInFlight: boolean };
 
 function selectComposerSlice(
@@ -131,6 +133,7 @@ function selectComposerSlice(
     providerId: state.providerId,
     defaultProviderId: state.defaultProviderId,
     orchestrationProvider: state.orchestrationProvider,
+    commandNotice: state.commandNotice,
   };
 }
 
@@ -173,6 +176,11 @@ interface UseChatInputOptions {
   onSessionMigrate?: (newSessionId: string) => void;
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
+  chatDetailsCommands?: {
+    canStartFresh: boolean;
+    /** `refused` keeps the typed command; the caller said why. */
+    run: (command: string) => 'handled' | 'refused' | false;
+  };
   /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
@@ -221,7 +229,9 @@ function droppedModelNotice(
   const after = current
     ? modelIdentityLabel(current, models)
     : 'the default model';
-  if (current && before === after) {
+  // A short and full spelling of the same model (Opus 5, Claude Opus 5)
+  // is not a switch. Keep the full names when the providers differ.
+  if (current && modelLabelParts(before).rest === modelLabelParts(after).rest) {
     // Several connections can offer the same id. Don't guess which one ran.
     const provider = (id: string) => {
       const matches = models.filter((model) => model.id === id);
@@ -256,6 +266,7 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
+  chatDetailsCommands,
   isChatVisible = true,
   showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
@@ -332,11 +343,24 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
+    chatDetailsCommands,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
+      const local = chatDetailsCommands?.run(command.trim().toLowerCase());
+      if (local === 'refused') {
+        closeAll();
+        return true;
+      }
+      if (local === 'handled') {
+        updateChat(sid, { input: '' });
+        closeAll();
+        dropSavedDraftText(sid);
+        return true;
+      }
       if (
         connection &&
         connection.routeKind !== 'host' &&
@@ -367,6 +391,8 @@ export function useChatInput({
     },
     [
       handleSlashCommand,
+      chatDetailsCommands,
+      updateChat,
       dropSavedDraftText,
       connection,
       openModel,
@@ -413,7 +439,7 @@ export function useChatInput({
             'Message not sent.',
             describeStationFailure(error),
           ),
-          'error',
+          { tone: 'error' },
         );
       }
     },
@@ -422,6 +448,11 @@ export function useChatInput({
 
   // Input value
   const input = activeChatState?.input || '';
+  /** Only while the box still holds the line it answers. */
+  const commandNotice =
+    activeChatState?.commandNotice?.line === input.trim()
+      ? activeChatState.commandNotice
+      : undefined;
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -548,9 +579,13 @@ export function useChatInput({
     ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
-      : availableModels.length === 0
-        ? 'This engine reported no selectable models.'
-        : undefined;
+      : // Chat workspace's reason (its Setup links to Providers); without the
+        // preview the picker keeps main's words.
+        chatDetailsCommands && stationModels && !hasSelectableStationModel
+        ? 'No ready provider offers a model for this chat.'
+        : availableModels.length === 0
+          ? 'This engine reported no selectable models.'
+          : undefined;
   const requiresObservedModelCatalog =
     engineModelSelection.state === 'session' &&
     engineModelSelection.channel === 'wire';
@@ -864,7 +899,7 @@ export function useChatInput({
                 }
               : {}),
           });
-        else showToast(prepared.refused, 'error');
+        else showToast(prepared.refused, { tone: 'error' });
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
@@ -922,7 +957,7 @@ export function useChatInput({
           else if (overrideText)
             showToast(
               'An attachment did not upload. Your draft was kept with the attachment; retry it in the composer, then send.',
-              'error',
+              { tone: 'error' },
             );
           return;
         }
@@ -1188,28 +1223,26 @@ export function useChatInput({
       !currentChat.currentSessionId &&
       !readPendingEngineStart(apiBase, currentChat.conversationId)
     ) {
-      showToast(
-        'Restoring this conversation before Stop is available.',
-        'info',
-      );
+      showToast('Restoring this conversation before Stop is available.', {
+        tone: 'info',
+      });
       return;
     }
-    // the notice used to be written BEFORE anything was known —
-    // "User canceled the ongoing request" was posted whether the interrupt
-    // succeeded, was refused, or never answered, and it described the user's
-    // intent rather than the engine's outcome. Now it renders the outcome the
-    // server derived (cooperative / forced / already-finished) or an honest
-    // indeterminate/failed state, and nothing at all when there was no turn.
     // Pass the tab's store key: useCancelMessage keys its activeChatsStore
     // snapshot by this id and resolves the receipted child session itself.
     // Passing currentSessionId here made that lookup miss whenever the child
     // id drifted from the tab id, so Stop silently answered not-running.
     const outcome = await cancelMessage(sessionId);
     if (outcome.kind === 'not-running') return;
+    const content = describeStopTurnOutcome(
+      outcome,
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId,
+    );
+    if (!content) return;
     addEphemeralMessage(sessionId, {
       role: 'system',
       endsWhen: 'next-send',
-      content: describeStopTurnOutcome(outcome),
+      content,
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
@@ -1488,7 +1521,7 @@ export function useChatInput({
     if (!canModelSelect) {
       showToast(
         modelSelectionReason ?? 'You can’t change the model for this chat.',
-        'warning',
+        { tone: 'warning' },
       );
       return;
     }
@@ -1790,6 +1823,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,
@@ -1852,6 +1886,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,

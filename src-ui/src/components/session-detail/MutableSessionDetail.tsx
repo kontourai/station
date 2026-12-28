@@ -1,4 +1,5 @@
 import { flowRunDisplayIdentity } from '@kontourai/station-contracts';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   type OrchestrationSessionSummary,
   useAgentsQuery,
@@ -17,6 +18,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { navigationStore } from '../../contexts/navigation-store';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import {
   getStreamConnectionState,
@@ -186,18 +188,18 @@ export function MutableSessionDetail({
       transcriptScrollRef.current.scrollTop = 0;
     }
   }, [importantNotice]);
-  const agents =
-    useAgentsQuery(
-      connection.requestScope
-        ? {
-            readTarget: {
-              targetApiBase: connection.apiBase,
-              requestScope: connection.requestScope,
-              runtimeKey: connection.station?.runtimeKey,
-            },
-          }
-        : undefined,
-    ).data ?? [];
+  const agentCatalog = useAgentsQuery(
+    connection.requestScope
+      ? {
+          readTarget: {
+            targetApiBase: connection.apiBase,
+            requestScope: connection.requestScope,
+            runtimeKey: connection.station?.runtimeKey,
+          },
+        }
+      : undefined,
+  ).data;
+  const agents = agentCatalog ?? [];
   const agentLabel = sessionAgentLabel(session, agents);
   // Open in chat goes through the shared open-chat focus (archive#1297), the
   // seam Home and the project page use: the chat dock rehydrates the real
@@ -235,7 +237,16 @@ export function MutableSessionDetail({
       (conversationWritable === false
         ? 'This conversation is read only for this connection.'
         : undefined));
-  const chatOpenTarget = isPeerRecord ? null : sessionChatOpenTarget(session);
+  const chatTarget = isPeerRecord ? null : sessionChatOpenTarget(session);
+  // Without its agent the chat only leads back to this page.
+  const agentMissing =
+    chatTarget !== null &&
+    agentCatalog !== undefined &&
+    !agentCatalog.some((agent) => agent.slug === session.assignedAgentSlug);
+  const missingEngine = agentMissing
+    ? engineDisplayLabel(session.assignedAgentSlug ?? '')
+    : undefined;
+  const chatOpenTarget = agentMissing ? null : chatTarget;
   const openInChat = chatOpenTarget
     ? (onOpenConversation ?? (() => openChatsStore.focus(chatOpenTarget)))
     : undefined;
@@ -592,6 +603,18 @@ export function MutableSessionDetail({
       taskSummary={inTaskSheet}
       canReply={canReply}
       onOpenInChat={openInChat}
+      chatBlocked={
+        agentMissing
+          ? {
+              reason: missingEngine
+                ? `${missingEngine} isn't set up on this Station.`
+                : "This chat's agent isn't on this Station.",
+              onSetUp: missingEngine
+                ? () => navigationStore.navigate('/customize/engines')
+                : undefined,
+            }
+          : undefined
+      }
       menuActions={menuActions}
     />
   );

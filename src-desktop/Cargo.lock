@@ -4374,6 +4374,7 @@ dependencies = [
  "tauri-utils",
  "tempfile",
  "tungstenite",
+ "unicode-segmentation",
  "ureq",
  "url",
  "uuid",

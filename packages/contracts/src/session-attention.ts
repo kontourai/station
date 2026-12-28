@@ -28,14 +28,16 @@ import type { SessionLifecycleState } from './session-lifecycle.js';
  *    `lifecycleState` (event-fold outcome) are independent, so a runtime that
  *    crashes and then has its connection torn down (`status: 'closed'`) must
  *    read Failed, never Completed (station#1296 review).
- * 2. A recorded loss of this turn's outcome survives a closed connection.
+ * 2. A queue held for a model with no turn running awaits the person.
+ * 3. A recorded loss of this turn's outcome, and a turn recovery recorded as
+ *    cut off (`isRecordedInterruption`), survive a closed connection.
  *    Otherwise a finished or closed session outranks stale sticky flags.
- * 3. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
+ * 4. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
  *    `blocked` lifecycleState: the session is waiting on the user. `via`
  *    names which door it came through, in the server's established
  *    precedence: a `needs_input` state is the most specific ask, then a
  *    pending review (flag or state), then a bare `blocked` state.
- * 4. active — everything else; whether that renders Running or Ready is the
+ * 5. active — everything else; whether that renders Running or Ready is the
  *    client's `hasActiveTurn` refinement (#1069), deliberately not decided
  *    here.
  *
@@ -62,6 +64,13 @@ export interface SessionAttentionSubject {
   lifecycleState?: SessionLifecycleState;
   status?: ProviderSession['status'];
   pendingReview?: boolean;
+  transitionReason?: OrchestrationSessionSummary['transitionReason'];
+  transitionSource?: OrchestrationSessionSummary['transitionSource'];
+  threadId?: string;
+  currentSessionId?: string;
+  /** The queue waits for a person to pick a model; read once no turn runs. */
+  heldQueue?: OrchestrationSessionSummary['heldQueue'];
+  hasActiveTurn?: boolean;
   /** Only `kind` is read — see {@link isFirstSendFailure}. */
   terminalAttribution?: { kind: string };
 }
@@ -82,6 +91,52 @@ export function isFirstSendFailure(
   return kind === 'send_refused' || kind === 'send_failed';
 }
 
+/**
+ * Interrupted-turn recovery recorded this session's latest turn as cut off.
+ * Only recovery writes this triple: a turn that finished rests at `idle`, and
+ * a stop folds to `canceled` with source `runtime`. An orderly Station stop
+ * also closes the connection, so `status` says nothing about it.
+ */
+export function isRecordedInterruption(
+  subject: Pick<
+    SessionAttentionSubject,
+    'lifecycleState' | 'transitionReason' | 'transitionSource'
+  >,
+): boolean {
+  return (
+    subject.lifecycleState === 'needs_input' &&
+    subject.transitionReason === 'runtime_exit' &&
+    subject.transitionSource === 'system_recovery'
+  );
+}
+
+/**
+ * What a person reads about work a Station restart cut off: `waiting` had
+ * asked something and nobody had answered yet, `working` was under way.
+ */
+export const RESTART_INTERRUPTION_SENTENCES = {
+  waiting: 'Station restarted before you answered.',
+  working: 'Station restarted while this was running.',
+} as const;
+
+/**
+ * The same for all cut-off work: an agent can also stop under a Station that
+ * keeps running. The one place for these words; the Inbox, the phone's alert,
+ * Home, the list of chats and the chat itself read them from here.
+ */
+export const INTERRUPTION_SENTENCES = {
+  ...RESTART_INTERRUPTION_SENTENCES,
+  agentStoppedWaiting: 'The agent stopped before you answered.',
+  agentStopped: 'The agent stopped while this was running.',
+} as const;
+
+/** What cut work off, and what it was doing then. */
+export type InterruptedWork = keyof typeof INTERRUPTION_SENTENCES;
+
+/** The same words where a line stands by itself: a pill, a row, a second line. */
+export const interruptionLine = (work: InterruptedWork): string =>
+  INTERRUPTION_SENTENCES[work].slice(0, -1);
+
 /** Which door an `awaiting` session came through — and, server-side, which attention kind it projects. */
 export type SessionAwaitingVia = 'needs_input' | 'review_pending' | 'blocked';
 
@@ -97,8 +152,20 @@ export function sessionAttentionDisposition(
   if (subject.lifecycleState === 'failed' || isFirstSendFailure(subject)) {
     return { state: 'failed' };
   }
+  // Nothing in a held queue goes until a person answers, so the session is not
+  // finished. A turn still running comes first; the queue waits for it anyway.
+  if (subject.heldQueue && !subject.hasActiveTurn) {
+    return { state: 'awaiting', via: 'needs_input' };
+  }
   if (subject.lifecycleState === 'blocked' && subject.turnObservationLost)
     return { state: 'awaiting', via: 'blocked' };
+  // Continuing a cut-off chat can open a newer session; the older one keeps
+  // its stamp, but the interruption is dealt with.
+  if (isRecordedInterruption(subject))
+    return subject.currentSessionId !== undefined &&
+      subject.currentSessionId !== subject.threadId
+      ? { state: 'finished' }
+      : { state: 'awaiting', via: 'needs_input' };
   // #2540: `idle` is a finished turn on a live, reusable session — the same
   // "done" to anyone reading attention as the terminal `completed` it
   // replaced for ordinary turns.
@@ -155,6 +222,7 @@ export type SessionStateLabel =
  * | `status: 'closed'`, `running` | Running | **Completed** (archive#1296) |
  * | `needs_input`, `answerable: false` | Waiting on you | **Unanswerable** (archive#1783) |
  * | `queued`/`running`, `hasActiveTurn: false`, `draft: true` | Queued/Running | **Draft** (#2310) |
+ * | `heldQueue`, no turn running | any but Failed | **Needs attention** |
  * | live owned children or pending cleanup, including a closed parent | own turn ended | **Running** aggregate; custody words remain distinct |
  *
  * `answerability` is consulted only inside the awaiting arm (a detached
@@ -251,7 +319,11 @@ export function sessionAttentionKind(
     Partial<
       Pick<
         OrchestrationSessionSummary,
-        'blockingOpenRequestIds' | 'openRequestKinds'
+        | 'blockingOpenRequestIds'
+        | 'openRequestKinds'
+        | 'transitionSource'
+        | 'threadId'
+        | 'currentSessionId'
       >
     >,
   answeredRequestIds: readonly string[] = [],
@@ -285,7 +357,7 @@ export function sessionAttentionKind(
  */
 export const SESSION_STATUS_WORDS = {
   approval: 'Needs approval',
-  answer: 'Needs input',
+  answer: 'Question',
   waiting: 'Waiting on you',
   queued: 'Queued to send',
   blocked: 'Blocked',
@@ -379,4 +451,17 @@ export function sessionLadderWord(
     case 'Ready':
       return SESSION_STATUS_WORDS.idle;
   }
+}
+
+/** How a failure that the engine reported begins, before the engine's words. */
+export const ENGINE_ERROR_LEAD = 'The engine reported an error: ';
+
+/**
+ * A failure in the one line a list has for it: the cause itself. The whole
+ * sentence stands in the chat and in its Details.
+ */
+export function failureCause(detail: string): string {
+  if (!detail.startsWith(ENGINE_ERROR_LEAD)) return detail;
+  const cause = detail.slice(ENGINE_ERROR_LEAD.length);
+  return `${cause.charAt(0).toUpperCase()}${cause.slice(1)}` || detail;
 }

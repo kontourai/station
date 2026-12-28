@@ -259,6 +259,14 @@
   padding: 8px 2px;
 }
 
+/* Reserve the compact glyph row's padding and three lines at narrow widths,
+   so nothing below moves when its words arrive; larger text grows the row. */
+.sidebar__waiting-device {
+  font-size: var(--st-body);
+  line-height: var(--st-leading-tight);
+  min-block-size: calc(3lh + 2 * var(--st-space-label));
+}
+
 /* Project row */
 .sidebar__project-row {
   position: relative;
@@ -614,6 +622,7 @@
   border-left: 1px solid var(--k-line);
 }
 
+/* An icon a little wider than this keeps its middle, so the names stay. */
 .sidebar__layout-icon {
   display: inline-flex;
   align-items: center;
@@ -748,7 +757,8 @@
    One rule for every row from New chat to Updates, in the wide panel and the
    narrow one, so that no icon is sized by itself: one box, one line width and
    one ink. `narrow-panel.geometry.test.tsx` measures both. */
-.sidebar {
+.sidebar,
+.sidebar__popover {
   --panel-icon: 18px;
   --panel-mark: var(--panel-icon);
 }
@@ -757,10 +767,12 @@
   --panel-icon: var(--st-icon-lg);
 }
 
-.sidebar
+:is(.sidebar, .sidebar__popover)
   :is(
     .sidebar__nav-icon,
     .sidebar__nav-btn,
+    .sidebar__layout-icon,
+    .conversation-list__add,
     .sidebar__board-glyph,
     .sidebar__section-add,
     .updates-control__icon
@@ -951,6 +963,18 @@
 
 .sidebar__project-actions:hover {
   background: var(--st-hover);
+}
+
+/* Focus leaves the row for the menu or phone sheet. Keep its owner distinct
+   from the current Project, even after the pointer leaves the sidebar. */
+.sidebar
+  .sidebar__project-row-main:has(
+    > .sidebar__project-actions[aria-expanded="true"]
+  ) {
+  background: var(--st-selected);
+  border-radius: var(--st-radius-control);
+  outline: 1px solid var(--k-action);
+  outline-offset: -1px;
 }
 
 .sidebar__project-actions--touch {

@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { loadBuiltinChat } from '../app-shell/builtinViewLoaders';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
+import './ClosedDockButton.css';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
@@ -42,6 +44,10 @@ export interface RegionChromeTab {
 
 // Loaded with the first panel that draws it: a phone and a window without Chat
 // workspace never do.
+/** Through the chat, whose code it counts with. */
+const loadCoveredChatWork = () =>
+  loadBuiltinChat().then((module) => module.loadCoveredChatWork());
+
 const loadPanelHeader = () =>
   import('./PanelHeader').then((module) => ({ default: module.PanelHeader }));
 
@@ -572,6 +578,49 @@ export function RegionChromeBar({
   ]);
 
   if (mobileChat) return null;
+
+  // Closed, a computer's bottom dock is one button in the corner, the same on
+  // every page. It keeps this element, so a drag that starts on it carries on
+  // while the bar takes its place.
+  if (chrome.isClosedWithoutBar)
+    return (
+      <div
+        ref={barRef}
+        className="region-chrome region-chrome--closed"
+        onPointerDown={chrome.onHeaderDragPointerDown}
+        onClickCapture={chrome.onHeaderDragClickCapture}
+        data-dock-drag-surface=""
+      >
+        {panel &&
+          selectedSurfaceId !== 'chat' &&
+          tabs.some((tab) => tab.surfaceId === 'chat') && (
+            <LazyBoundary
+              load={loadCoveredChatWork}
+              componentProps={{ region: 'bottom' }}
+              pending={null}
+              unavailable={() => null}
+            />
+          )}
+        <button
+          type="button"
+          className="closed-dock"
+          onClick={() => chrome.setRegionOpen(true)}
+          title={withShortcutHint(
+            visibilityLabel,
+            chrome.surfaceShortcutId,
+            () => toggleShortcut,
+          )}
+        >
+          <span className="sr-only">Show</span>{' '}
+          {selectedSurfaceId === 'chat' ? (
+            // Chat fills this in once its code is here.
+            <span className="closed-dock__chats" ref={leadingSlotRef} />
+          ) : (
+            (selectedTab?.title ?? chrome.surfaceTitle)
+          )}
+        </button>
+      </div>
+    );
 
   // While a pane is open over Chat (the phone layer), "‹ Chat" is the way
   // back to Chat; a Chat tab beside it would be a second control for the same

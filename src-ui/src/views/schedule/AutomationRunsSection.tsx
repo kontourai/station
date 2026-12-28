@@ -1,7 +1,11 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  WarningGlyph,
+} from '../../components/icons/Glyph';
 import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { jobLabel } from '../../components/scheduler/jobName';
@@ -32,7 +36,7 @@ import {
   skippedReason,
   WAITING_FOR_YOU,
 } from './automationRuns';
-import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
+import { OutcomeCells, OutcomeLegend } from './OutcomeStrip';
 import type { useRunDestinations } from './useAutomationActions';
 
 /** Runs the log shows before "Show more". */
@@ -44,6 +48,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  interrupted: WORK_STATUS_WORDS.interrupted,
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
 };
@@ -123,7 +128,9 @@ function RunRow({
     <li
       ref={focused ? focusRef : undefined}
       tabIndex={focused ? -1 : undefined}
-      className={`automation-page__run automation-page__run--${row.outcome}`}
+      // A run with somewhere to go is a link row: on a phone the whole row
+      // is its link, with a trailing chevron (page-layout.css).
+      className={`automation-page__run automation-page__run--${row.outcome}${destination ? ' page-link-row' : ''}`}
       data-run-id={row.id}
     >
       <span className="automation-page__run-glyph">
@@ -162,6 +169,7 @@ function RunRow({
           <Button
             variant="ghost"
             tone="link"
+            className="page-link-row__target"
             aria-label={`${when}, ${outcome.toLowerCase()}, ${step?.toLowerCase()}`}
             onClick={() =>
               destination.kind === 'chat'
@@ -171,7 +179,10 @@ function RunRow({
                   : void destinations.openTask(row)
             }
           >
-            {step}
+            <span className="page-link-row__label">{step}</span>
+            <span className="page-link-row__chevron" aria-hidden="true">
+              <ArrowRightGlyph />
+            </span>
           </Button>
         ) : null}
       </span>
@@ -189,6 +200,7 @@ export function AutomationRunsSection({
   runTarget,
   linkArrival,
   destinations,
+  history,
   waitingChats = NO_CHATS,
 }: {
   job: SchedulerJob;
@@ -198,6 +210,8 @@ export function AutomationRunsSection({
   /** The page's `useLinkArrival` for `runTarget`. */
   linkArrival: number;
   destinations: ReturnType<typeof useRunDestinations>;
+  /** What else happened to it, below its runs. */
+  history?: React.ReactNode;
   /** Chats that ask this person something. */
   waitingChats?: ReadonlySet<string>;
 }) {
@@ -335,6 +349,7 @@ export function AutomationRunsSection({
         />
       )}
       {body}
+      {history}
       <RunOutputDialog output={output} subtitle={jobLabel(job)} />
     </PageSection>
   );
