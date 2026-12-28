@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
@@ -17,6 +16,7 @@ import {
   recordPush,
   SSH_IDLE_WARNING_SECONDS,
 } from '../lib/prepush-pass-record.mjs';
+import { spawnSync } from './helpers/test-process.js';
 
 /**
  * #6676. The real pre-push hook, run by a real `git push` over an SSH remote

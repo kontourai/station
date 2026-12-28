@@ -1,13 +1,10 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  execFileSyncBounded,
-  spawnSyncBounded,
-} from '../../lib/bounded-capture.mjs';
+import { execFileSync, spawnSync } from '../helpers/test-process.js';
 
 function workflowShell(): string {
   if (process.platform !== 'win32') return 'bash';
-  const gitExecPath = execFileSyncBounded('git', ['--exec-path'], {
+  const gitExecPath = execFileSync('git', ['--exec-path'], {
     encoding: 'utf8',
     maxBuffer: 1024 * 1024,
     windowsHide: true,
@@ -46,7 +43,7 @@ export function runWorkflowShell(
         ? workflowPath(value)
         : value;
   }
-  return spawnSyncBounded(
+  return spawnSync(
     workflowShell(),
     ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', script],
     {

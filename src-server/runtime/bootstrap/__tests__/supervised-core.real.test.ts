@@ -13,13 +13,7 @@
  *   untouched, and keeps its socket, token, and lock through a home schema
  *   migration, since its run directory is beside the home.
  */
-import {
-  type ChildProcess,
-  execFile,
-  fork,
-  spawn,
-  spawnSync,
-} from 'node:child_process';
+import { type ChildProcess, execFile, fork, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -52,6 +46,7 @@ import {
 } from '@kontourai/station-supervisor/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { spawnSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
 import {
   type ControlConnection,
@@ -177,6 +172,7 @@ beforeAll(async () => {
     cwd: repoRoot,
     env: { ...process.env, STATION_BUILD_SERVER_DIR: buildDir },
     timeout: BUILD_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
   });
   expect(existsSync(SUPERVISOR)).toBe(true);
   expect(existsSync(CORE)).toBe(true);
