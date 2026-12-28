@@ -2,6 +2,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -75,7 +76,7 @@ function serve(
         body: typeof init?.body === 'string' ? init.body : undefined,
       };
       calls.push(call);
-      const custom = respond(call, view) as
+      const custom = (await respond(call, view)) as
         | { view?: Record<string, unknown>; attempt?: unknown; data?: unknown }
         | undefined;
       if (custom?.view) view = custom.view;
@@ -206,6 +207,122 @@ test('sign-out requires confirmation and the result remains visible when Google 
   );
 });
 
+test.each([
+  ['Kiro CLI', 'sign-out'],
+  ['Kiro CLI', 'sign-in'],
+  ['Grok Build', 'sign-out'],
+  ['Grok Build', 'sign-in'],
+])(
+  '%s shows one state during %s and a slow follow-up check',
+  async (engineName, operation) => {
+    const out = operation === 'sign-out';
+    const connectionId = engineName === 'Kiro CLI' ? 'kiro' : 'grok';
+    const status = (signedIn: boolean) => ({
+      state: signedIn ? 'authenticated' : 'unauthenticated',
+      source: 'status-command',
+      checkable: true,
+    });
+    const engine = {
+      ...baseView,
+      connectionId,
+      engineName,
+      status: status(out),
+      methods: [
+        { id: 'login', name: 'Sign in here', kind: 'terminal' },
+        {
+          id: 'logout',
+          name: 'Sign out',
+          kind: 'terminal',
+          operation: 'sign-out',
+          accountName: engineName,
+        },
+      ],
+    };
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    let started = false;
+    const calls = serve(engine, async (call) => {
+      if (call.path.endsWith('/sign-in/check')) {
+        await slow;
+        return { view: { ...engine, status: status(!out) } };
+      }
+      if (call.path.endsWith('/sign-in/start')) started = true;
+      if (started)
+        return {
+          attempt: {
+            id: 'switch',
+            methodId: out ? 'logout' : 'login',
+            kind: 'terminal',
+            ...(out ? { operation: 'sign-out' } : {}),
+            state: call.method === 'POST' ? 'running' : 'succeeded',
+            startedAt: '2026-10-21T10:00:01.000Z',
+          },
+        };
+    });
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <EngineSignInPanel
+          connectionId={connectionId}
+          variant={out ? 'section' : 'card'}
+        />
+      </QueryClientProvider>,
+    );
+    const action = out ? 'Sign out' : 'Sign in';
+    const expectConfirmed = () => {
+      expect(
+        screen.getByText(
+          out
+            ? `Signed out of ${engineName}.`
+            : `${engineName} finished signing in.`,
+        ),
+      ).toBeTruthy();
+      expect(screen.getByText(out ? 'Signed out' : 'Signed in')).toBeTruthy();
+      expect(screen.queryByText(out ? 'Signed in' : 'Signed out')).toBeNull();
+      expect(screen.queryByRole('button', { name: action })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: out ? 'Sign in' : 'Sign out' }),
+      ).toBeTruthy();
+    };
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: action }));
+      if (out) {
+        const dialog = await screen.findByRole('dialog');
+        fireEvent.click(within(dialog).getByRole('button', { name: action }));
+      }
+      await screen.findByRole('button', { name: `Cancel ${operation}` });
+      expect(screen.getByText('Checking…')).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: /^Sign (in|out)$/ }),
+      ).toBeNull();
+      await act(async () =>
+        client.refetchQueries({
+          queryKey: [
+            'engine-sign-in',
+            initialScope.apiBase,
+            initialScope.authorityKey,
+            connectionId,
+            'attempt',
+          ],
+        }),
+      );
+      await waitFor(() =>
+        expect(calls.some((call) => call.path.endsWith('/sign-in/check'))).toBe(
+          true,
+        ),
+      );
+      expectConfirmed();
+      finish();
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      expectConfirmed();
+    } finally {
+      finish();
+    }
+  },
+);
+
 test('a paired device explains the shared terminal once above the sign-in choices', async () => {
   presentation = { deviceClass: 'paired', hostName: 'Studio Mac' };
   serve({
@@ -321,9 +438,9 @@ test('an engine sign-in shows the link the engine printed, opened only on reques
         : undefined,
   );
   renderPanel();
-  expect(await screen.findByText('Not signed in')).toBeTruthy();
-  expect(screen.getByText(/Droid refused a chat/)).toBeTruthy();
   await screen.findByText('https://app.factory.ai/device?code=ABCD');
+  expect(screen.getByText('Checking…')).toBeTruthy();
+  expect(screen.queryByText(/Droid refused a chat/)).toBeNull();
   expect(openLink).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Open link' }));
   expect(openLink).toHaveBeenCalledWith(

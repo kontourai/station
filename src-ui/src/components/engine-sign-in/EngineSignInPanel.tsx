@@ -178,7 +178,11 @@ function AttemptView({
           </div>
         </>
       ) : (
-        <span>Waiting for {engineName} to finish signing in.</span>
+        <span>
+          {signOut
+            ? `Signing out of ${engineName}…`
+            : `Waiting for ${engineName} to finish signing in.`}
+        </span>
       )}
       {(attempt.links ?? []).map((link) => (
         <span key={link} className="engine-sign-in__link">
@@ -436,11 +440,21 @@ function ScopedEngineSignInPanel({
   const signOut = data.methods?.find(
     (method) => method.operation === 'sign-out',
   );
-  const mustSignOut = signOut && data.status.state === 'authenticated';
-  const statusLabel =
-    signOut && data.status.state === 'unauthenticated'
+  const checking = engineOn && (running || signIn.isPending);
+  const state = checking ? 'unknown' : data.status.state;
+  const showMethods = !checking && state !== 'authenticated';
+  const statusLabel = checking
+    ? 'Checking…'
+    : signOut && state === 'unauthenticated'
       ? 'Signed out'
-      : STATE_LABEL[data.status.state];
+      : STATE_LABEL[state];
+  // A later check can supersede the last completed attempt.
+  const superseded =
+    current?.state === 'succeeded' &&
+    (current.operation === 'sign-out'
+      ? state === 'authenticated'
+      : state === 'unauthenticated');
+  const showAttempt = running || (!signIn.isPending && !superseded);
   const maySignOut =
     canStart && data.allowed.terminal && !running && !signIn.isPending;
   const methods = (data.methods ?? []).filter(
@@ -456,16 +470,19 @@ function ScopedEngineSignInPanel({
 
   // Match the account card when the panel manages a shared CLI login.
   const checkLabel = signOut ? 'Refresh' : 'Check again';
-  const checkAgain = repairedByPage ? null : (
-    <Button size="sm" pending={check.isPending} onClick={() => check.mutate()}>
-      {checkLabel}
-    </Button>
-  );
+  const checkAgain =
+    repairedByPage || checking ? null : (
+      <Button
+        size="sm"
+        pending={check.isPending}
+        onClick={() => check.mutate()}
+      >
+        {checkLabel}
+      </Button>
+    );
   const sectionActions = (
     <>
-      <StatusChip tone={STATE_TONE[data.status.state]}>
-        {statusLabel}
-      </StatusChip>
+      <StatusChip tone={STATE_TONE[state]}>{statusLabel}</StatusChip>
       {checkAgain}
     </>
   );
@@ -475,12 +492,12 @@ function ScopedEngineSignInPanel({
       {variant === 'card' && (
         <div className="engine-sign-in__status">
           <h3>Sign-in</h3>
-          <strong data-state={data.status.state}>{statusLabel}</strong>
+          <strong data-state={state}>{statusLabel}</strong>
           {checkAgain}
         </div>
       )}
-      <small>{statusDetail(data, !engineOn)}</small>
-      {mustSignOut && signOut.accountName && (
+      {!checking && <small>{statusDetail(data, !engineOn)}</small>}
+      {state === 'authenticated' && signOut?.accountName && (
         <>
           <Button
             size="sm"
@@ -555,7 +572,7 @@ function ScopedEngineSignInPanel({
         />
       )}
 
-      {current && (
+      {current && showAttempt && (
         <AttemptView
           attempt={current}
           engineName={data.engineName}
@@ -564,10 +581,10 @@ function ScopedEngineSignInPanel({
         />
       )}
 
-      {!mustSignOut && shareTerminalHint && terminalHint && (
+      {showMethods && shareTerminalHint && terminalHint && (
         <small>{terminalHint}</small>
       )}
-      {!mustSignOut && methods.length > 0 && (
+      {showMethods && methods.length > 0 && (
         <ul className="engine-sign-in__methods">
           {methods.map((method) => {
             const terminalBlocked =
@@ -600,11 +617,6 @@ function ScopedEngineSignInPanel({
                   size="sm"
                   variant="primary"
                   disabled={!canStart || terminalBlocked || running}
-                  pending={
-                    signIn.isPending &&
-                    signIn.variables?.kind === 'start' &&
-                    signIn.variables.methodId === method.id
-                  }
                   onClick={() =>
                     signIn.mutate({ kind: 'start', methodId: method.id })
                   }
@@ -622,7 +634,7 @@ function ScopedEngineSignInPanel({
           {repairedByPage ? 'Retry check' : checkLabel} to ask once more.
         </small>
       )}
-      {!mustSignOut && methods.length === 0 && data.signInHint && (
+      {showMethods && methods.length === 0 && data.signInHint && (
         <small>{data.signInHint}</small>
       )}
 
