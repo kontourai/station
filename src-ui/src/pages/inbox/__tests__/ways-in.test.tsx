@@ -168,6 +168,25 @@ const ATTENTION: Record<AttentionItem['kind'], Listed> = {
       source: { jobName: 'morning' },
     },
   },
+  'automations-held': {
+    press: /^Open automations/,
+    to: '/automations',
+    data: { openHref: '/automations', source: { jobIds: ['a', 'b'] } },
+  },
+  'access-tokens-waiting': {
+    press: /^Open People/,
+    to: '/station/people',
+    data: { openHref: '/station/people', source: { tokenIds: ['old'] } },
+  },
+  'login-owner': {
+    // It is answered here; the link leads to where it can be changed.
+    press: /^Manage Station/,
+    to: '/station/devices?section=tailscale-sign-ins',
+    data: {
+      openHref: '/station/people',
+      source: { login: 'ada@example.test' },
+    },
+  },
   'device-pairing': {
     press: /^Review/,
     to: 'a window',
@@ -426,7 +445,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
     const { pathname } = new URL(String(input), authority.apiBase);
     const [, data] = ANSWERS.find(([path]) => path.test(pathname)) ?? [];
-    return Response.json({ success: true, data: data ?? [] });
+    return Response.json({ success: true, data: data ?? [], people: [] });
   });
 });
 afterEach(() => {

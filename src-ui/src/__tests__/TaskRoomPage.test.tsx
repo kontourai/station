@@ -531,9 +531,11 @@ test('results name a kept GitLab merge request !n', async () => {
         ),
       ),
   );
-  mount(<TaskRoomResults task={task} />);
+  mount(<Results />);
   const list = await screen.findByRole('list', { name: 'Kept results' });
-  expect(await within(list).findByText('team/app !41')).toBeTruthy();
+  expect((await within(list).findByRole('button', { name: '!41' })).title).toBe(
+    'team/app',
+  );
   expect(within(list).getByText('Merge request')).toBeTruthy();
   expect(list.textContent).not.toMatch(/Pull request|#41/);
 });

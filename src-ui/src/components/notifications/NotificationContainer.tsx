@@ -503,11 +503,8 @@ function ToastCard({
       </div>
 
       {items.length > 0 && (
-        // Allow and Deny are pressed on the card, never from a menu.
-        <div
-          className="toast-card__actions"
-          data-row-buttons={isApproval ? undefined : ''}
-        >
+        // Also in the card's right-click menu. A request is never a card here.
+        <div className="toast-card__actions" data-row-buttons="">
           {firstVisible >= 0 && (
             <Button
               variant="ghost"

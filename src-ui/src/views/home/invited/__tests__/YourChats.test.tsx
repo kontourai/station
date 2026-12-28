@@ -98,7 +98,7 @@ test('without a chat of their own there is nothing, not even a heading', () => {
 });
 
 test('the newest three stand there with where they are and how they stand, and lead on', () => {
-  const asks = chat('Pick a colour', 2, { lifecycleLabel: 'Needs input' });
+  const asks = chat('Pick a colour', 2, { lifecycleLabel: 'Needs attention' });
   seam.lanes = {
     needsYou: [asks],
     running: [chat('Tidy the footer', 1, { lifecycleLabel: 'Running' })],

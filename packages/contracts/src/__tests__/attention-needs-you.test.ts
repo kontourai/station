@@ -176,8 +176,10 @@ test('a Task waits when blocked or ready for review, unless it asks or its agent
 
 /** Whether each kind counts, and whether it asks for an answer. */
 const rules = {
+  'access-tokens-waiting': { counts: true, asks: true },
   approval: { counts: true, asks: true },
   'automation-stopped': { counts: true, asks: true },
+  'automations-held': { counts: true, asks: true },
   'device-pairing': { counts: true, asks: true },
   // Counts until it is done or moved; opening it is not enough.
   'follow-up-due': { counts: true, asks: false },
@@ -186,6 +188,7 @@ const rules = {
   'task-question': { counts: true, asks: true },
   'gate-review': { counts: true, asks: true },
   'gate-route-back': { counts: true, asks: false },
+  'login-owner': { counts: true, asks: true },
   needs_input: { counts: true, asks: true },
   notice: { counts: true, asks: false },
   'plugin-lifecycle-proposal': { counts: true, asks: true },

@@ -458,7 +458,7 @@ export function useNewChatSelectionModel({
   const setupErrorOf =
     setupError === undefined || setupError === null
       ? undefined
-      : setupError === (runtimeError ?? modelsError ?? acpError)
+      : setupError === (catalogError ?? (member ? null : acp.error))
         ? ('engines' as const)
         : setupError === agentCatalog.error
           ? ('agents' as const)

@@ -300,7 +300,11 @@ function mount(initiallyOpen = true, member = false) {
             ...(member
               ? {
                   principal: { kind: 'human', id: 'human:tailscale-serve:ada' },
-                  grant: { kind: 'device', deviceId: 'phone' },
+                  grant: {
+                    kind: 'device',
+                    deviceId: 'phone',
+                    grantedScopes: [],
+                  },
                 }
               : {
                   principal: { kind: 'human', id: 'operator' },

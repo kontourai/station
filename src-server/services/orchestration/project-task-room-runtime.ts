@@ -3559,6 +3559,7 @@ export class ProjectTaskRoomRuntime {
                       capabilities: new Set(['read']),
                     },
                     Date.now(),
+                    principal,
                     true,
                   ),
                 });

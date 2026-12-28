@@ -6,10 +6,9 @@ import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
 export function useTaskPullRequestOpen(projectId?: string) {
   const openInRegion = useOpenPullRequestInRegion();
   return (
-    pullRequest: Pick<
-      TaskPullRequestFact,
-      'provider' | 'host' | 'repository' | 'ref'
-    >,
+    // A Task's history doesn't keep the provider.
+    pullRequest: Pick<TaskPullRequestFact, 'host' | 'repository' | 'ref'> &
+      Partial<Pick<TaskPullRequestFact, 'provider'>>,
     url?: string,
   ) => {
     const opened = openInRegion?.(
@@ -27,7 +26,7 @@ export function useTaskPullRequestOpen(projectId?: string) {
     // A GitLab merge request is named as one (#4834).
     else
       toastStore.show(
-        `This ${pullRequestWording(pullRequest).noun} can’t be opened here.`,
+        `This ${pullRequestWording({ provider: '', ...pullRequest }).noun} can’t be opened here.`,
         { tone: 'warning' },
       );
   };
