@@ -216,7 +216,7 @@ function ExactRequestDecisionRow({
   const height = useRef<number>(undefined);
   const shown = result?.state === 'open' && !waits;
   useLayoutEffect(() => {
-    if (shown) height.current = rowRef.current?.offsetHeight;
+    if (shown) height.current = rowRef.current?.getBoundingClientRect().height;
   });
   let state: ReactNode;
   if (decision.elses) {

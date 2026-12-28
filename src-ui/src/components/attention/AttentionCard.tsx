@@ -218,7 +218,8 @@ export function AttentionCard({
   const footer = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<number>();
   if (confirmedDecision && room === undefined && footer.current)
-    setRoom(footer.current.offsetHeight);
+    // Not `offsetHeight`: rounded, it moves what stands below by half a pixel.
+    setRoom(footer.current.getBoundingClientRect().height);
   const cardRef = useRef<HTMLElement>(null);
   const signInNeeded =
     item.kind === 'session-failed' && item.signInNeeded ? item : undefined;

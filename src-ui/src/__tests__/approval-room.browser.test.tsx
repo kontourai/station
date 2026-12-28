@@ -236,9 +236,7 @@ const mount = (page: Page, kind: string) =>
     kind,
   );
 const nextEntry = (page: Page) =>
-  page
-    .getByTestId('next')
-    .evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  page.getByTestId('next').evaluate((node) => node.getBoundingClientRect().top);
 const picture = (page: Page, name: string) =>
   page.screenshot({
     path: `test-results/approval-room/${name}.png`,
@@ -311,12 +309,15 @@ for (const [label, width] of [...WIDTHS, ['tablet', 834]] as const) {
           // what stands below once, by three lines and the one that says why it
           // can't be allowed yet; then it stays.
           const more = size === 'forty lines' ? 4 * LINE_PX : 0;
-          expect(seen).toEqual({
-            first: seen.first,
-            code: seen.first,
-            answer: seen.first + more,
-            receipt: seen.first + more,
-          });
+          const moved = {
+            code: seen.code! - seen.first!,
+            answer: seen.answer! - seen.first! - more,
+            receipt: seen.receipt! - seen.first! - more,
+          };
+          for (const by of Object.values(moved))
+            expect(Math.abs(by), JSON.stringify({ seen, moved })).toBeLessThan(
+              0.4,
+            );
           expect(errors).toEqual([]);
         } finally {
           await browser.close();
