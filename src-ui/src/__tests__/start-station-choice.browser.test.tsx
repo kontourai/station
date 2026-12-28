@@ -167,6 +167,28 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
     await check(trigger).toHaveAccessibleName(/Scout · Choose a model/);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      const model = trigger.locator('.composer-run-control__model');
+      await check(model).toHaveText('Choose a model');
+      expect(
+        await model.evaluate((node) => {
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          const bounds = text.getBoundingClientRect();
+          for (let el: Element | null = node; el; el = el.parentElement) {
+            if (getComputedStyle(el).overflow === 'visible') continue;
+            const box = el.getBoundingClientRect();
+            if (
+              bounds.left < box.left - 1 ||
+              bounds.right > box.right + 1 ||
+              bounds.top < box.top - 1 ||
+              bounds.bottom > box.bottom + 1
+            )
+              return false;
+          }
+          return bounds.width > 0 && bounds.height > 0;
+        }),
+        `The complete model prompt fits at ${width}px`,
+      ).toBe(true);
       await field.click();
       await field.press('Control+Enter');
       await check(field).toHaveValue(draft);

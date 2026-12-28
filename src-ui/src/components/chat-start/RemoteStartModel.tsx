@@ -3,6 +3,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import type { SelectableModel } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
+import { ErrorState } from '../state';
 
 /** A Station change clears the previous engine. Only a verified row can replace it. */
 export default function RemoteStartModel({
@@ -33,21 +34,24 @@ export default function RemoteStartModel({
   if (needsChoice || only) return null;
   if (catalog.error && !catalog.loading)
     return (
-      <div className="start-composer__alert" role="alert">
-        Couldn’t load models from {stationName}.
-        <Button
-          type="button"
-          variant="ghost"
-          tone="link"
-          onClick={() => void catalog.retry()}
-        >
-          Try again
-        </Button>
-      </div>
+      <ErrorState
+        variant="compact"
+        title={`Couldn't load models from ${stationName}.`}
+        action={
+          <Button
+            type="button"
+            variant="ghost"
+            tone="link"
+            onClick={() => void catalog.retry()}
+          >
+            Try again
+          </Button>
+        }
+      />
     );
   let reason = `Checking models on ${stationName}…`;
   if (catalog.unmatched)
-    reason = `This Agent isn’t available on ${stationName}.`;
+    reason = `${agent.name} isn’t available on ${stationName}.`;
   else if (catalog.profileExecutionAgentId) {
     const engine = catalog.engineName ?? agent.engineDisplayName ?? agent.name;
     reason = models.length

@@ -904,7 +904,9 @@ test.each(['home', 'dock'] as const)(
       );
       fireEvent.change(field, { target: { value: 'Keep this draft' } });
       fireEvent.click(agentChip(root));
-      fireEvent.click(await screen.findByRole('button', { name: /Claude/ }));
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^Claude(?:\s|$)/ }),
+      );
       const close = screen.queryByRole('button', { name: 'Close settings' });
       if (close) fireEvent.click(close);
       const setup = await within(root).findByRole(

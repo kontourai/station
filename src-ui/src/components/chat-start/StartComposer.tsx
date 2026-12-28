@@ -921,6 +921,7 @@ export function StartComposer({
               {!startBlockedReason && (
                 <fieldset
                   className="composer-choices start-composer__chips"
+                  data-needs-model={(remote && choiceNeeded) || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}

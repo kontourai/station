@@ -746,6 +746,14 @@
   --composer-label-collapse: var(--composer-run-label-min);
   --composer-run-collapsed-pull: var(--k-space-3);
 }
+/* Keep the invitation to choose a model whole inside the 44px target. */
+.start-composer__chips[data-needs-model] .composer-run-control__label {
+  max-height: 2lh;
+}
+.start-composer__chips[data-needs-model] .composer-run-control__model {
+  white-space: normal;
+  text-wrap: balance;
+}
 /* A 320px phone: the row's gaps tighten so two marks still share it. The
    gap steps from the wide value to the tight one where the composer's own
    width passes 300px (a step written as a clamp on its container width, so
