@@ -33,7 +33,7 @@
   box-shadow: var(--st-elev-2);
   color: var(--k-text);
   /* The page's, not the buttons': the same entries stand in both. */
-  font-family: var(--font-sans);
+  font-family: inherit;
 }
 
 .notification-history-overlay {

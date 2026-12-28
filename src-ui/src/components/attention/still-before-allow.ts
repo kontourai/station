@@ -21,6 +21,9 @@ function placeOf(button: HTMLElement): number | undefined {
  * has just moved or appeared therefore takes no press for a moment. It looks
  * as always; only assistive technology is told. Everything else, such as
  * Deny, stays open.
+ *
+ * For lists that come to rest. Around a running answer, which grows all the
+ * time, an allow below it would stay shut.
  */
 export function useStillBeforeAllow(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
