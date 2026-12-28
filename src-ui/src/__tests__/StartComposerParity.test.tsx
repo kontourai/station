@@ -11,6 +11,7 @@
  * - the project chip rebinds the dock, so both surfaces open on it.
  */
 
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -61,7 +62,7 @@ import {
   onBackgroundStart,
 } from '../lib/background-start';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import { closeWindowForTests } from '../lib/kept-start-text';
+import { closeWindowForTests } from '../lib/kept-text';
 import type { NewChatIntent } from '../lib/newChatIntent';
 import { resetWaitingStartsForTests } from '../lib/waiting-start';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
@@ -496,7 +497,11 @@ function rememberProject(slug: string) {
 function renderHomeUnder(namespace: string) {
   return render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace, observation: null }}
+      value={{
+        status: 'verified',
+        namespace,
+        observation: observed(namespace),
+      }}
     >
       <div data-testid="home">
         <HomeStartComposer />
@@ -504,6 +509,14 @@ function renderHomeUnder(namespace: string) {
     </AuthorityPersistenceContext.Provider>,
   );
 }
+
+/** One person for each namespace, on one Station. */
+const observed = (person: string): AuthorityObservation => ({
+  schemaVersion: 'station.authority-observation/v1',
+  environmentId: 'home',
+  principal: { kind: 'human', id: person },
+  grant: { kind: 'operator' },
+});
 
 /** Picks `slug` (a context value) in `root`'s project chip. */
 async function pickProject(root: HTMLElement, slug: string) {
@@ -536,7 +549,11 @@ function renderBoth(
   window.addEventListener('station:open-new-chat', listener);
   const tree = () => (
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       {options.only !== 'dock' && (
         <div data-testid="home">
@@ -775,7 +792,11 @@ test('visiting Fleet keeps a hidden Home draft without replacing an active chat'
   state.activeChat = 'chat-1';
   const home = render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       <HomeWithDockToggle />
     </AuthorityPersistenceContext.Provider>,
@@ -2939,7 +2960,11 @@ describe('Home and the dock start the same way', () => {
     window.addEventListener('station:open-new-chat', started);
     const home = () => (
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
       </AuthorityPersistenceContext.Provider>
@@ -2989,7 +3014,11 @@ describe('Home and the dock start the same way', () => {
     window.addEventListener('station:open-new-chat', listener);
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
       </AuthorityPersistenceContext.Provider>,
@@ -3171,7 +3200,11 @@ describe('Home and the dock start the same way', () => {
     });
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <HomeStartComposer />
       </AuthorityPersistenceContext.Provider>,
@@ -3311,7 +3344,11 @@ describe('Home and the dock start the same way', () => {
       const before = stored();
       render(
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <NewChatModal
             startSurface
@@ -3598,17 +3635,22 @@ describe('Home and the dock start the same way', () => {
             ).toBeTruthy(),
           );
           if (timing === 'late') {
-            expect(field().value).toBe('');
+            // What was typed before Home was left is there again (its writer's).
+            expect(field().value).toBe(sameAuthority ? 'A_NEW_UNSENT' : '');
             act(() => returnA('dismissed', 'A_DOCK_EDITED'));
           }
           console.info(
             `[Home authority reproduction] ${target}/${timing}: accepted A handoff; ${timing === 'before' ? 'A held before remount' : 'A callback delivered after target mount'}; target form and Agent ready`,
           );
-          if (sameAuthority) {
-            expect(field().value).toBe('A_DOCK_EDITED');
+          // Neither text of A is lost: the later one is in the box.
+          const bothOfA = () => {
+            expect(field().value).toBe('A_NEW_UNSENT');
             expect(
-              screen.queryByRole('group', { name: 'Earlier draft' }),
-            ).toBeNull();
+              screen.getByRole('group', { name: 'Earlier draft' }).textContent,
+            ).toContain('A_DOCK_EDITED');
+          };
+          if (sameAuthority) {
+            bothOfA();
             console.info(
               `[Home authority reproduction] same-authority/${timing}: preserved A_DOCK_EDITED`,
             );
@@ -3619,7 +3661,7 @@ describe('Home and the dock start the same way', () => {
             screen.queryByRole('group', { name: 'Earlier draft' }),
           ).toBeNull();
           expect(
-            screen.queryByText(/A_PRIVATE_ORIGINAL|A_DOCK_EDITED/),
+            screen.queryByText(/A_PRIVATE_ORIGINAL|A_DOCK_EDITED|A_NEW_UNSENT/),
           ).toBeNull();
           expect(taken).toHaveLength(1);
           fireEvent.change(field(), { target: { value: 'B_ONLY_NEW' } });
@@ -3631,7 +3673,7 @@ describe('Home and the dock start the same way', () => {
           mounted = undefined;
           activate('authority-A');
           mounted = renderHome('authority-A');
-          expect(field().value).toBe('A_DOCK_EDITED');
+          bothOfA();
         } finally {
           mounted?.unmount();
           window.removeEventListener('station:open-new-chat', accept);
@@ -4170,7 +4212,11 @@ test("the dock's draft reports its text as it changes, so a dismissal can return
   const onDraftChange = vi.fn();
   render(
     <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+      value={{
+        status: 'verified',
+        namespace: 'ns-1',
+        observation: observed('ns-1'),
+      }}
     >
       <NewChatModal
         projectIconBySlug={new Map()}
@@ -4240,7 +4286,11 @@ test('the phone project sheet traps Tab and Escape returns to the project button
   try {
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <NewChatModal
           projectIconBySlug={new Map()}
@@ -4328,7 +4378,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       const [open, setOpen] = useState(false);
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <button type="button" onClick={() => setOpen(true)}>
             Open draft
@@ -4389,7 +4443,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       setInView = setHistoryActive;
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <NewChatModal
             projectIconBySlug={new Map()}
@@ -4429,7 +4487,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
       const [open, setOpen] = useState(false);
       return (
         <AuthorityPersistenceContext.Provider
-          value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+          value={{
+            status: 'verified',
+            namespace: 'ns-1',
+            observation: observed('ns-1'),
+          }}
         >
           <button type="button" onClick={() => setOpen(true)}>
             Open draft
@@ -4496,7 +4558,11 @@ describe("the dock's New chat is a draft, not a dialog", () => {
   test('a refused drop says why, and the next drag clears it', async () => {
     render(
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace: 'ns-1', observation: null }}
+        value={{
+          status: 'verified',
+          namespace: 'ns-1',
+          observation: observed('ns-1'),
+        }}
       >
         <NewChatModal
           projectIconBySlug={new Map()}
@@ -4918,7 +4984,11 @@ describe('a Start pressed before Station is ready goes on without its page', () 
   function App({ home, namespace = 'ns-1' }: Shown) {
     return (
       <AuthorityPersistenceContext.Provider
-        value={{ status: 'verified', namespace, observation: null }}
+        value={{
+          status: 'verified',
+          namespace,
+          observation: observed(namespace),
+        }}
       >
         {home ? <HomeStartComposer /> : <h1>Tasks</h1>}
         <WaitingStarts />
@@ -5126,8 +5196,7 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     resetStartChoicesForTests();
     act(() => publishStationReachability(true));
     for (const key of Object.keys(localStorage))
-      if (!key.startsWith('station-waiting-start:'))
-        localStorage.removeItem(key);
+      if (!key.startsWith('station-start-text:')) localStorage.removeItem(key);
     const taken: NewChatIntent[] = [];
     const listener = (event: Event) => {
       event.preventDefault();
@@ -5219,11 +5288,11 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     cleanup();
     resetWaitingStartsForTests();
     const key = Object.keys(localStorage).find((name) =>
-      name.startsWith('station-waiting-start:'),
+      name.startsWith('station-start-text:v1:'),
     );
     if (!key) throw new Error('The first window kept nothing.');
     closeWindowForTests();
-    const other = new BroadcastChannel('station-waiting-start');
+    const other = new BroadcastChannel('station-start-text');
     onTestFinished(() => other.close());
     const asked = vi.fn();
     other.onmessage = ({ data }) => {
@@ -5269,5 +5338,456 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     expect(app.taken[0].initialPrompt).toBe('List every berth');
     await settle();
     expect(app.taken).toHaveLength(1);
+  });
+});
+
+describe('what is typed to start a chat survives a reload', () => {
+  const field = (root: HTMLElement = document.body) =>
+    within(root).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'What would you like done?',
+    });
+  const write = (value: string, root?: HTMLElement) =>
+    fireEvent.change(field(root), { target: { value } });
+  /** Longer than the pause after which it is written down. */
+  const pause = () => act(() => new Promise((done) => setTimeout(done, 450)));
+  /** The window is loaded again: only its storage is left. */
+  const reload = async () => {
+    await pause();
+    cleanup();
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    resetStartChoicesForTests();
+  };
+  const kept = () =>
+    Object.keys(localStorage).filter((key) =>
+      key.startsWith('station-start-text:v1:'),
+    );
+  const under = (namespace: string | null, box: React.ReactNode) => (
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: namespace ? 'verified' : 'unavailable',
+        namespace,
+        observation: namespace ? observed(namespace) : null,
+      }}
+    >
+      {box}
+    </AuthorityPersistenceContext.Provider>
+  );
+  const newChat = (onSelect = vi.fn()) => (
+    <NewChatModal
+      startSurface
+      agents={state.agents as AgentData[]}
+      projects={state.projects as ProjectMetadata[]}
+      projectBindable
+      projectIconBySlug={new Map()}
+      onSelect={onSelect}
+      onClose={vi.fn()}
+    />
+  );
+  const boxes = [
+    ['Home', () => <HomeStartComposer />],
+    ['New chat', () => newChat()],
+  ] as const;
+  // Loaded after the first view, for the first time here.
+  const slow = { timeout: 10_000 };
+
+  test.each(boxes)(
+    '%s: the text is there again, without a word',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('List the free berths');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      write('List the free berths for Saturday');
+      await reload();
+      render(under('ns-1', box()));
+      await waitFor(
+        () => expect(field().value).toBe('List the free berths for Saturday'),
+        slow,
+      );
+      await pause();
+      expect(screen.queryByText(/Not started|no longer/)).toBeNull();
+      expect(kept()).toHaveLength(1);
+      // Deleted by hand: nothing comes back.
+      write('');
+      await reload();
+      expect(kept()).toHaveLength(0);
+    },
+  );
+
+  test.each(boxes)(
+    '%s: somebody else finds an empty box, the writer finds the text',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('Only for me');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      render(under('ns-2', box()));
+      await pause();
+      expect(field().value).toBe('');
+      await reload();
+      render(under('ns-1', box()));
+      await waitFor(() => expect(field().value).toBe('Only for me'), slow);
+    },
+  );
+
+  test.each([
+    ['at once', async () => {}],
+    ['after a while', pause],
+  ])(
+    'signing in as somebody else without a reload empties the box, too (%s)',
+    async (_, meanwhile) => {
+      const view = render(under('ns-1', <HomeStartComposer />));
+      write('Only for me');
+      fireEvent.paste(field(), {
+        clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+      });
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      const show = (namespace: string | null) =>
+        view.rerender(
+          <QueryClientProvider client={new QueryClient()}>
+            {under(namespace, <HomeStartComposer />)}
+          </QueryClientProvider>,
+        );
+      show(null);
+      await meanwhile();
+      show('ns-2');
+      await waitFor(() => expect(field().value).toBe(''));
+      await pause();
+      expect(field().value).toBe('');
+      expect(screen.queryByText('plan.md')).toBeNull();
+      // Nothing of it was written down for the next person.
+      expect(kept()).toHaveLength(1);
+      show('ns-1');
+      await waitFor(() => expect(field().value).toBe('Only for me'), slow);
+      expect(screen.getByText('plan.md')).toBeTruthy();
+    },
+  );
+
+  test('once its chat has started, a reload brings nothing back', async () => {
+    const ui = renderBoth(undefined, { only: 'home' });
+    write('Start this');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => ui.starts.at(-1)!.detail.onClosed('started'));
+    await reload();
+    expect(kept()).toHaveLength(0);
+    ui.cleanupListener();
+  });
+
+  test('a file that is gone is named, and only that', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Check the plan');
+    fireEvent.paste(field(), {
+      clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+    });
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    render(under('ns-1', <HomeStartComposer />));
+    expect(
+      await screen.findByText(
+        '“plan.md” is no longer attached.',
+        undefined,
+        slow,
+      ),
+    ).toBeTruthy();
+    expect(field().value).toBe('Check the plan');
+  });
+
+  test('another window gets the last text only, and no older one after it', async () => {
+    // Three windows, closed one after the other.
+    for (const text of ['Monday', 'Tuesday', 'Wednesday']) {
+      sessionStorage.clear();
+      render(under('ns-1', <HomeStartComposer />));
+      await pause();
+      write(text);
+      await pause();
+      cleanup();
+      resetWaitingStartsForTests();
+      closeWindowForTests();
+    }
+    expect(kept().length).toBeGreaterThan(0);
+    sessionStorage.clear();
+    const ui = renderBoth(undefined, { only: 'home' });
+    await waitFor(() => expect(field().value).toBe('Wednesday'), slow);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    act(() => ui.starts.at(-1)!.detail.onClosed('started'));
+    ui.cleanupListener();
+    // Home again in this window, and in a new one.
+    cleanup();
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+    await reload();
+    sessionStorage.clear();
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+  });
+
+  test.each([
+    ['a day', 25, 'another window', '', 1],
+    ['a day', 25, 'the same tab', 'Written long ago', 1],
+    ['a week', 24 * 8, 'another window', '', 0],
+  ])(
+    'older than %s (%i hours), in %s',
+    async (_age, hours, window_, shown, left) => {
+      render(under('ns-1', <HomeStartComposer />));
+      write('Written long ago');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      const [key] = kept();
+      const old = JSON.parse(localStorage.getItem(key!)!);
+      localStorage.setItem(
+        key!,
+        JSON.stringify({ ...old, at: Date.now() - hours * 3_600_000 }),
+      );
+      if (window_ === 'another window') sessionStorage.clear();
+      render(under('ns-1', <HomeStartComposer />));
+      await pause();
+      expect(field().value).toBe(shown);
+      expect(kept()).toHaveLength(left);
+    },
+  );
+
+  test('a window that dies while it takes a text over leaves it there', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Still there');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    // At every moment of taking it over, the text is in the storage.
+    render(under('ns-1', <HomeStartComposer />));
+    for (let look = 0; look < 25 && field().value === ''; look += 1) {
+      expect(
+        kept().map((key) => JSON.parse(localStorage.getItem(key)!).text),
+      ).toEqual(['Still there']);
+      await act(() => new Promise((done) => setTimeout(done, 20)));
+    }
+    expect(field().value).toBe('Still there');
+  });
+
+  test('two windows that take the same text at once: one of them gets it', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Only once');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    sessionStorage.clear();
+    const [key] = kept();
+    const before = JSON.parse(localStorage.getItem(key!)!).by;
+    render(under('ns-1', <HomeStartComposer />));
+    // The other one writes its name right after ours.
+    await waitFor(
+      () => {
+        const now = JSON.parse(localStorage.getItem(key!)!);
+        expect(now.by).not.toBe(before);
+        localStorage.setItem(
+          key!,
+          JSON.stringify({ ...now, by: 'the other window' }),
+        );
+      },
+      { interval: 5, timeout: 2_000 },
+    );
+    await pause();
+    expect(field().value).toBe('');
+    expect(JSON.parse(localStorage.getItem(key!)!).by).toBe('the other window');
+  });
+
+  test.each(boxes)(
+    '%s: a text the device has no room for says so until it fits',
+    async (_name, box) => {
+      const setItem = Storage.prototype.setItem;
+      const full = vi
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (value.length > 50_000)
+            throw new DOMException('no room', 'QuotaExceededError');
+          setItem.call(this, key, value);
+        });
+      try {
+        render(under('ns-1', box()));
+        write('a line of the log '.repeat(4_000));
+        await screen.findByText(/A reload would lose this text/, {}, slow);
+        expect(kept()).toHaveLength(0);
+        write('Only the last line');
+        await waitFor(() => expect(kept()).toHaveLength(1), slow);
+        await waitFor(() =>
+          expect(screen.queryByText(/A reload would lose/)).toBeNull(),
+        );
+      } finally {
+        full.mockRestore();
+      }
+    },
+  );
+
+  test.each(boxes)(
+    '%s: a box that is built twice while the page loads has the text',
+    async (_name, box) => {
+      render(under('ns-1', box()));
+      write('List the free berths');
+      await waitFor(() => expect(kept()).toHaveLength(1), slow);
+      await reload();
+      // The first one goes at different moments: with and without the text.
+      for (const shown of [false, true, true]) {
+        const { unmount } = render(under('ns-1', box()));
+        if (shown)
+          await waitFor(
+            () => expect(field().value).toBe('List the free berths'),
+            slow,
+          );
+        unmount();
+      }
+      render(under('ns-1', box()));
+      await waitFor(
+        () => expect(field().value).toBe('List the free berths'),
+        slow,
+      );
+      await pause();
+      expect(kept()).toHaveLength(1);
+    },
+  );
+
+  test('two boxes at once: the second one has the text when the first one goes', async () => {
+    render(under('ns-1', newChat()));
+    write('List the free berths');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    const first = render(under('ns-1', newChat()));
+    await waitFor(
+      () => expect(field(first.container).value).toBe('List the free berths'),
+      slow,
+    );
+    const second = render(under('ns-1', newChat()));
+    await pause();
+    expect(field(second.container).value).toBe('');
+    first.unmount();
+    await waitFor(
+      () => expect(field(second.container).value).toBe('List the free berths'),
+      slow,
+    );
+    expect(kept()).toHaveLength(1);
+  });
+
+  test('a text written for no Project is found on a Project’s page, not the other way round', async () => {
+    const dock = (slug?: string) => (
+      <NewChatModal
+        startSurface
+        activeProjectSlug={slug}
+        agents={state.agents as AgentData[]}
+        projects={state.projects as ProjectMetadata[]}
+        projectBindable
+        projectIconBySlug={new Map()}
+        onSelect={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    const project = (state.projects as ProjectMetadata[])[0].slug;
+    render(under('ns-1', dock()));
+    write('Written for no Project');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    await reload();
+    render(under('ns-1', dock(project)));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    await pause();
+    expect(kept()).toHaveLength(1);
+    expect(screen.getByText('No project')).toBeTruthy();
+    // It was only shown there: back outside the Project it is where it was.
+    await reload();
+    render(under('ns-1', dock()));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    expect(kept()).toHaveLength(1);
+    // Deleted on the Project's page, it is gone in both.
+    await reload();
+    render(under('ns-1', dock(project)));
+    await waitFor(
+      () => expect(field().value).toBe('Written for no Project'),
+      slow,
+    );
+    write('');
+    await pause();
+    expect(kept()).toHaveLength(0);
+  });
+
+  test('a window that said it goes away has its text back without asking around', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('Typed right before the reload');
+    window.dispatchEvent(new Event('pagehide'));
+    const [key] = kept();
+    const left = localStorage.getItem(key)!;
+    cleanup();
+    // A real page is gone by now: it writes nothing more.
+    localStorage.setItem(key, left);
+    resetWaitingStartsForTests();
+    closeWindowForTests();
+    const asked = vi.fn();
+    const other = new BroadcastChannel('station-start-text');
+    other.onmessage = asked;
+    render(under('ns-1', <HomeStartComposer />));
+    await waitFor(
+      () => expect(field().value).toBe('Typed right before the reload'),
+      slow,
+    );
+    await pause();
+    other.close();
+    expect(asked).not.toHaveBeenCalled();
+    // It has the text again: another window that asks gets an answer.
+    expect(JSON.parse(localStorage.getItem(kept()[0])!).left).toBeUndefined();
+  });
+
+  test('tabs that are loaded again together get their own text back', async () => {
+    render(under('ns-1', <HomeStartComposer />));
+    write('First tab');
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    const first = { ...sessionStorage };
+    await reload();
+    sessionStorage.clear();
+    // The second tab: the first one is still there and answers.
+    const [key] = kept();
+    const other = new BroadcastChannel('station-start-text');
+    other.onmessage = ({ data }) => {
+      if (!data.here && data.key === key)
+        other.postMessage({ key, here: true });
+    };
+    render(under('ns-1', <HomeStartComposer />));
+    await pause();
+    expect(field().value).toBe('');
+    write('Second tab');
+    await waitFor(() => expect(kept()).toHaveLength(2), slow);
+    await reload();
+    // Both are loaded again, and nobody answers for either.
+    other.close();
+    sessionStorage.clear();
+    for (const [name, value] of Object.entries(first))
+      sessionStorage.setItem(name, String(value));
+    render(under('ns-1', <HomeStartComposer />));
+    await waitFor(() => expect(field().value).toBe('First tab'), slow);
+    expect(kept()).toHaveLength(2);
+  });
+
+  test('going to another page and back keeps text and files', async () => {
+    const page = (home: boolean) =>
+      under('ns-1', home ? <HomeStartComposer /> : <h1>Tasks</h1>);
+    const client = new QueryClient();
+    const view = renderView(
+      <QueryClientProvider client={client}>{page(true)}</QueryClientProvider>,
+    );
+    write('Check the plan');
+    fireEvent.paste(field(), {
+      clipboardData: { files: [new File(['a'], 'plan.md')], items: [] },
+    });
+    await waitFor(() => expect(kept()).toHaveLength(1), slow);
+    const show = (home: boolean) =>
+      view.rerender(
+        <QueryClientProvider client={client}>{page(home)}</QueryClientProvider>,
+      );
+    show(false);
+    show(true);
+    await waitFor(() => expect(field().value).toBe('Check the plan'), slow);
+    expect(screen.getByText('plan.md')).toBeTruthy();
+    expect(screen.queryByText(/no longer attached/)).toBeNull();
   });
 });

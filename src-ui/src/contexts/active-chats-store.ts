@@ -36,7 +36,6 @@ import {
   mergeChatUpdates,
   navigateHistoryDownState,
   navigateHistoryUpState,
-  QUEUED_MESSAGES_MAX_COUNT,
   removeQueuedMessageState,
   reorderQueuedMessageState,
   serializeActiveChats,
@@ -759,11 +758,11 @@ export class ActiveChatsStore {
     if (droppedQueuedMessages.length > 0) {
       this.appendSystemNotice(
         sessionId,
-        `This chat can hold ${QUEUED_MESSAGES_MAX_COUNT} queued follow-ups; the oldest ${
+        `There is no room for more waiting messages in this chat. The oldest ${
           droppedQueuedMessages.length === 1
             ? 'one was'
             : `${droppedQueuedMessages.length} were`
-        } removed to make room.\nRemoved: ${droppedQueuedMessages.join('\nRemoved: ')}`,
+        } removed.\nRemoved: ${droppedQueuedMessages.join('\nRemoved: ')}`,
       );
     }
     this.notify(shouldPersist);

@@ -382,6 +382,30 @@ and carried out once, as soon as it can be:
   Home meanwhile. Back on the page before that, the box still waits, with
   Cancel. If it could not start, a notice leads back to the message.
 
+What is typed on Home, on a Project's page or in New chat survives a reload, a
+crash and an update of Station
+([useKeptText](../../src-ui/src/hooks/useKeptText.ts)). It is simply there again,
+with its Project, Agent, model and permission, for the same person on the same
+Station only ([textOwner](../../src-ui/src/lib/text-owner.ts)). Each Project's page and each tab has its own text. New
+chat finds one written for no Project on a Project's page, too, and starts it
+without a Project. A tab that is
+loaded again gets its own back. Any other window gets only the last text written
+in that place, within a day and only once no open window has it; older ones never
+follow it. The text goes when the chat has started or it is deleted, and in any
+case after a week. Files do not outlive the page: the
+box names the ones that are gone, and does not start without them unasked. A
+permission that is not allowed any more falls back to the usual approvals, and
+the box says so. Without a confirmed sign-in nothing is written down.
+
+No saved text is shortened: not here, not in a chat's own message box, not in
+**Saved drafts**. If the device's storage has no room for one, the box says that a
+reload would lose it, and every other saved text stays as it was. It leads to
+**Saved drafts**, where each one can be deleted; then the text is stored by itself.
+
+Unsent texts in chats and saved drafts belong to the person who wrote them, too.
+An unsent text goes with its chat when that is deleted on this device. A chat that
+is merely not listed or not found keeps it: it may only be out of reach.
+
 What is typed between Start and the new chat's message box goes into that box
 ([typing-ahead](../../src-ui/src/lib/typing-ahead.ts)): an unseen field holds the
 focus meanwhile, so a phone's keyboard stays open. If the chat does not start,

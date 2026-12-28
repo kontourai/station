@@ -1,6 +1,7 @@
 import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
+import { textIsKept } from '../../lib/text-is-kept';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
 import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
@@ -30,6 +31,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -138,7 +140,11 @@ import {
   startEffort,
 } from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
-import { CHOOSE_WHO, mayOpenByItself } from '../chat-start/useKeptStart';
+import {
+  CHOOSE_WHO,
+  type KeptStart,
+  mayOpenByItself,
+} from '../chat-start/useKeptStart';
 import {
   appendDictation,
   useStartDictation,
@@ -149,7 +155,7 @@ import {
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, noCard } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
@@ -225,6 +231,8 @@ function StartAnotherShortcut({ onSend }: { onSend: () => boolean }) {
   );
   return null;
 }
+
+const loadNewChatKeptText = () => import('./NewChatKeptText');
 
 function startTailFor(
   choice: NewChatModelChoice | undefined,
@@ -446,6 +454,17 @@ export function NewChatModal({
   // In the automatic start, "Chat options" (or a start that cannot use
   // Home's choice) drops back to the composer, prompt and all.
   const [showChatOptions, setShowChatOptions] = useState(false);
+  const [keptStart, setKeptStart] = useState<KeptStart>();
+  const [textHasRoom, setTextHasRoom] = useState(true);
+  // A draft of the person's own, not one handed over with choices or files.
+  const keepsText =
+    startSurface &&
+    !startWithDefault &&
+    !taskShaping &&
+    !startSelection &&
+    !handoff &&
+    !draftContext &&
+    !initialFiles;
   const [approvalPick, setApprovalPick] = useState<ApprovalMode | undefined>(
     startSelection?.approvalMode,
   );
@@ -2790,8 +2809,44 @@ export function NewChatModal({
               </React.Suspense>
             ) : null}
           </div>
+          {keepsText && (
+            <AfterFirstView now={textIsKept}>
+              <LazyBoundary
+                load={loadNewChatKeptText}
+                unavailable={noCard}
+                pending={null}
+                componentProps={{
+                  openedFor: activeProjectSlug ?? '',
+                  address: taskScope?.apiBase ?? '',
+                  text: prompt,
+                  files: startFiles,
+                  context: selectedContext,
+                  loading:
+                    runtimeLoading ||
+                    modelsLoading ||
+                    contextPending ||
+                    !selectedContextResolved,
+                  approvalPick,
+                  agents: flatList,
+                  start,
+                  started: startedRef,
+                  setText: setPrompt,
+                  setContext: (context) => {
+                    contextSelectionTouchedRef.current = true;
+                    setContextChosen(true);
+                    setSelectedContext(context);
+                  },
+                  setApprovalPick,
+                  room: setTextHasRoom,
+                  say: setKeptStart,
+                }}
+              />
+            </AfterFirstView>
+          )}
           <StartComposer
             layout="draft"
+            kept={keptStart}
+            textHasRoom={textHasRoom}
             workspace={
               !targetStart.active &&
               !shaping &&

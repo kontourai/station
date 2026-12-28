@@ -32,8 +32,7 @@ composer keeps its saved draft), and the composer's saved draft is let go only
 once that row is written, so closing the app mid-send loses nothing and leaves
 no second copy to send under a new key. A saved draft is put back only into an
 empty composer (on opening a chat or switching to it): text the composer already
-holds is newer, and can be longer than the saved copy, which is capped at
-20,000 characters. Station's own answer settles the row:
+holds is newer. Station's own answer settles the row:
 a refusal removes it and hands the text back to the composer, before anything
 typed since; Station's
 "may have started" answer keeps it as unconfirmed (never resent, and it no

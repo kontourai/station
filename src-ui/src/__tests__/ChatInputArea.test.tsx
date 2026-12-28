@@ -2847,6 +2847,15 @@ describe('ChatInputArea', () => {
       expect(onSend).toHaveBeenCalledTimes(1);
     });
 
+    test('says it on the box when the device has no room for the text', () => {
+      const { rerender } = render(
+        <ChatInputArea {...renderProps({ input: 'x', textHasNoRoom: true })} />,
+      );
+      expect(screen.getByText(/A reload would lose this text/)).toBeTruthy();
+      rerender(<ChatInputArea {...renderProps({ input: 'x' })} />);
+      expect(screen.queryByText(/A reload would lose/)).toBeNull();
+    });
+
     test('send re-enables once the draft is trimmed back under the limit', () => {
       const { rerender } = render(
         <ChatInputArea

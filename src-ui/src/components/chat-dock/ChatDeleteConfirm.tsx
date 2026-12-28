@@ -5,6 +5,7 @@ import {
   useDeleteConversationMutation,
 } from '@kontourai/station-sdk';
 import { type ComponentType, useId, useState } from 'react';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
@@ -178,9 +179,14 @@ export function ChatDeleteConfirm({
     const wanted = new Set(going.map(({ rowId }) => rowId));
     for (const chat of chats) {
       try {
-        if (chat.kind === 'file') await removeFile.mutateAsync(chat);
-        else if (chat.kind === 'kept' && wanted.has(chat.rowId))
-          notGone ??= (await removeKept.mutateAsync(chat.threadId))?.left;
+        if (chat.kind === 'file') {
+          await removeFile.mutateAsync(chat);
+          chatDraftsStore.clearChat(chat.conversationId);
+        } else if (chat.kind === 'kept' && wanted.has(chat.rowId)) {
+          const done = await removeKept.mutateAsync(chat.threadId);
+          chatDraftsStore.clearChat(chat.threadId);
+          notGone ??= done?.left;
+        }
       } catch (failure) {
         failed.add(chat.rowId);
         reason = failure;

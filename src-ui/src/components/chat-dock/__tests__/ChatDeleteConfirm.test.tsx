@@ -2,6 +2,7 @@
 import type { ConversationDeletionPreview } from '@kontourai/station-contracts/orchestration';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { chatDraftsStore } from '../../../contexts/chat-drafts-store';
 import { ChatDeleteConfirm } from '../ChatDeleteConfirm';
 import { describeChatDeletion } from '../chat-deletion-lines';
 
@@ -13,7 +14,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useDeleteConversationMutation: () => ({ mutateAsync: vi.fn() }),
   useDeleteChatMutation: () => ({ mutateAsync: remove }),
-  useConversationDeletionPreviews: () => [answer.now],
+  useConversationDeletionPreviews: (ids: string[]) => ids.map(() => answer.now),
 }));
 
 const ORDINARY: ConversationDeletionPreview = {
@@ -231,6 +232,38 @@ describe('the question', () => {
     fireEvent.click(button('Close'));
     expect(onDeleted).toHaveBeenCalledWith(new Set());
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes the others too when something of the first is left', async () => {
+    remove.mockResolvedValue({ outcome: 'finishing', left: 'A file is left.' });
+    render(
+      <ChatDeleteConfirm
+        chats={['claude:1', 'claude:2'].map((threadId) => ({
+          kind: 'kept',
+          rowId: threadId,
+          threadId,
+          title: threadId,
+        }))}
+        onClose={onClose}
+        onDeleted={onDeleted}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
+    await screen.findByText('A file is left.');
+    expect(remove.mock.calls).toEqual([['claude:1'], ['claude:2']]);
+  });
+
+  it('takes the unsent text with it, and keeps it when nothing was deleted', async () => {
+    chatDraftsStore.set('claude:1', 'Half a thought');
+    remove.mockRejectedValueOnce(new Error('This chat is working.'));
+    remove.mockResolvedValue({ outcome: 'finishing' });
+    render(ask());
+    fireEvent.click(button('Delete chat'));
+    await screen.findByRole('alert');
+    expect(chatDraftsStore.get('claude:1')).toBe('Half a thought');
+    fireEvent.click(button('Delete chat'));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(chatDraftsStore.get('claude:1')).toBe('');
   });
 
   it('stays open with the reason when it fails', async () => {

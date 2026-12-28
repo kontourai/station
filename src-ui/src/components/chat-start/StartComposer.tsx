@@ -25,6 +25,8 @@ import {
   composerReturnSends,
   isComposerSubmitKey,
 } from '../../lib/composerReturnKey';
+import { answerForReload, type LostByReload } from '../../lib/reload-loses';
+import { textIsKept } from '../../lib/text-is-kept';
 import { holdTyping, takeTypingBack } from '../../lib/typing-ahead';
 import type { ApprovalMode } from '../../utils/approvalMode';
 import { filesFromDataTransfer } from '../../utils/attachment-file-transfer';
@@ -401,6 +403,7 @@ export function StartComposer({
   kept,
   cannotBecause,
   signingIn,
+  textHasRoom,
   onKept,
   onKeptEnd,
   pending: starting,
@@ -492,6 +495,8 @@ export function StartComposer({
   cannotBecause?: string;
   /** The person signs in for it: its clock stands still, and nothing is said. */
   signingIn?: boolean;
+  /** `false`: the text could not be stored; a reload would lose it. */
+  textHasRoom?: boolean;
   /** Such a press begins, ends (`since` is gone) or could not be carried out. */
   onKept?: (now: KeptStart) => void;
   /** How it ended, told once for each. */
@@ -635,6 +640,12 @@ export function StartComposer({
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: reported whenever either changes.
   useEffect(() => reportKept(), [keptStart.since, keptStart.ended]);
+  const lostByReload = useEffectEvent((): LostByReload[] => [
+    ...(prompt.trim() && !textIsKept(prompt) ? (['text'] as const) : []),
+    ...(files?.list.length ? (['files'] as const) : []),
+    ...(keptStart.since !== undefined ? (['start'] as const) : []),
+  ]);
+  useEffect(() => answerForReload(() => lostByReload()), []);
   const addFiles = (added: File[]) => {
     setFileError(null);
     keptStart.end('changed');
@@ -1333,6 +1344,7 @@ export function StartComposer({
             checking: checking || Boolean(remote && !choiceNeeded),
             reasonShown: Boolean(startUnavailableReason || startBlockedReason),
             cannotBecause: choiceNeeded ? 'Choose a model.' : cannotBecause,
+            textHasRoom,
             approvalPick: readyAgent?.approvalPick,
             complete,
             startNow: () => rootRef.current?.requestSubmit(),

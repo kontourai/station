@@ -52,6 +52,7 @@ import {
   startBindingRefusal,
   stationIdentityKey,
 } from '../../lib/newChatIntent';
+import { textIsKept } from '../../lib/text-is-kept';
 import type { WaitingStart } from '../../lib/waiting-start';
 import { chatRegion } from '../../regions/region-model';
 import type { ApprovalMode } from '../../utils/approvalMode';
@@ -508,6 +509,7 @@ export function HomeStartComposer({
   const [keptStart, setKeptStart] = useState<KeptStart>();
   const [keptNow, setKeptNow] = useState<KeptStart>({});
   const [cannotBecause, setCannotBecause] = useState<string>();
+  const [textHasRoom, setTextHasRoom] = useState(true);
   const decideKept = useRef<KeptStartHandler>(null);
   // A draft that comes back goes into the field only while the field is
   // empty; otherwise it waits behind "Restore your earlier draft", so the
@@ -1354,6 +1356,7 @@ export function HomeStartComposer({
                 ? undefined
                 : cannotBecause
         }
+        textHasRoom={textHasRoom}
         onKept={setKeptNow}
         pending={starting}
         files={{
@@ -1493,7 +1496,7 @@ export function HomeStartComposer({
           />
         )}
       </HomePromptComposer>
-      <AfterFirstView>
+      <AfterFirstView now={textIsKept}>
         <LazyBoundary
           load={loadHomeKeptStart}
           unavailable={noCard}
@@ -1506,7 +1509,8 @@ export function HomeStartComposer({
               projectSlug,
               station: { address: requestScope?.apiBase ?? '', namespace },
               now: keptNow,
-              readText: readDraft,
+              draft: promptStore,
+              handedOver: pending,
               files: startFiles,
               picks: { approvalPick, autopilot, workspaceMode },
               agent,
@@ -1530,6 +1534,7 @@ export function HomeStartComposer({
               },
               give: setKeptStart,
               sayWhy: setCannotBecause,
+              room: setTextHasRoom,
               busy: (busy) => {
                 inFlight.current = busy;
                 setPending(busy);

@@ -166,6 +166,8 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
+    textFromBefore: false,
+    textHasNoRoom: false,
     attachUnavailableReason: undefined,
     removalUnblocksSend: false,
     modelSelectionReason: undefined,

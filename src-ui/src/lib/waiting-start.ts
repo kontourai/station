@@ -38,8 +38,6 @@ export interface WaitingStart {
   selection?: NewChatStartSelection;
   /** The Agent the box named when Start was pressed, if it knew one. */
   agent?: PressedAgent;
-  /** Where its text is kept for a closed window. */
-  textKey?: string;
   /** When Start was pressed; absent once it ended. */
   since?: number;
   ended?: WaitEnd;

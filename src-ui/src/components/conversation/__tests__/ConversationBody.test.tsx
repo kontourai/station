@@ -319,6 +319,8 @@ function Harness({
     attachmentStages: [],
     sendBlockedReason: undefined,
     attachmentNotice: undefined,
+    textFromBefore: false,
+    textHasNoRoom: false,
     attachUnavailableReason: undefined,
     removalUnblocksSend: false,
     currentModel: undefined,

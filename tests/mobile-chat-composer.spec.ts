@@ -54,7 +54,10 @@ import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { STATION_CHIP_NAME } from './helpers/station-chrome';
-import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  SHELL_FIXTURE_TEXT_OWNER,
+} from './helpers/station-shell-fixtures';
 import { storeConversation } from './helpers/stored-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import {
@@ -719,7 +722,8 @@ test('ChatDock sends scoped file and conversation references while preserving a 
         const stored = JSON.parse(
           localStorage.getItem('station:chat-drafts:v1') ?? '{}',
         );
-        const draft = stored.sessions?.[draftId];
+        const [own] = Object.values<Record<string, any>>(stored.people ?? {});
+        const draft = own?.sessions?.[draftId];
         return {
           hasFileReference:
             typeof draft?.text === 'string' && draft.text.includes('@[m:'),
@@ -2702,9 +2706,10 @@ test('switching chats before autosave keeps both messages after reload', async (
 
   const storedDrafts = () =>
     page.evaluate(
-      () =>
+      (owner) =>
         JSON.parse(localStorage.getItem('station:chat-drafts:v1') ?? '{}')
-          .sessions,
+          .people[owner].sessions,
+      SHELL_FIXTURE_TEXT_OWNER,
     );
   expect((await storedDrafts())['chat-review'].text).toBe(
     'Second draft after switching',
@@ -7269,7 +7274,8 @@ for (const savedFirst of [true, false]) {
           const drafts = JSON.parse(
             localStorage.getItem('station:chat-drafts:v1') ?? '{}',
           );
-          return drafts.sessions?.[id]?.text;
+          const [own] = Object.values<Record<string, any>>(drafts.people ?? {});
+          return own?.sessions?.[id]?.text;
         }, `${agent}:1760000000000`);
       // Finish the first tab's automatic write before testing either order.
       await first.fill('Review the design');
@@ -7983,20 +7989,28 @@ async function openReloadedRefusedFirstSend(
       attachmentStages: [stage('shot-one.png'), stage('shot-two.png')],
     },
   ]);
-  await page.addInitScript((sessionId) => {
-    localStorage.setItem(
-      'station:chat-drafts:v1',
-      JSON.stringify({
-        sessions: {
-          [sessionId]: {
-            text: 'Terrible styling also after I accepted one the approval was still showing up.\nSecond line of the draft here.\nThird line should stay visible.',
-            updatedAt: Date.now(),
+  await page.addInitScript(
+    ([sessionId, owner]) => {
+      localStorage.setItem(
+        'station:chat-drafts:v1',
+        JSON.stringify({
+          sessions: {},
+          people: {
+            [owner]: {
+              sessions: {
+                [sessionId]: {
+                  text: 'Terrible styling also after I accepted one the approval was still showing up.\nSecond line of the draft here.\nThird line should stay visible.',
+                  updatedAt: Date.now(),
+                },
+              },
+              portable: [],
+            },
           },
-        },
-        portable: [],
-      }),
-    );
-  }, id);
+        }),
+      );
+    },
+    [id, SHELL_FIXTURE_TEXT_OWNER] as const,
+  );
 
   await page.goto(`/?dock=open&chat=${id}`);
   const textarea = page.locator('.chat-input textarea').last();

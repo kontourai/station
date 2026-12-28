@@ -43,7 +43,7 @@ import {
   type BackgroundStart,
   onBackgroundStart,
 } from '../lib/background-start';
-import { closeWindowForTests } from '../lib/kept-start-text';
+import { closeWindowForTests } from '../lib/kept-text';
 import type { NewChatIntent } from '../lib/newChatIntent';
 import { resetWaitingStartsForTests } from '../lib/waiting-start';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';

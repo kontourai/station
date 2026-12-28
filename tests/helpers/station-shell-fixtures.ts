@@ -178,6 +178,9 @@ export function shellAuthorityObservation(
   };
 }
 
+/** Under whose name that browser stores its unsent texts. */
+export const SHELL_FIXTURE_TEXT_OWNER = `env=${SHELL_FIXTURE_ENVIRONMENT_ID}|person=human:local:operator`;
+
 /**
  * `GET /api/conversation-pull-requests/:conversationId` — the "Linked pull
  * requests" section every open session detail renders

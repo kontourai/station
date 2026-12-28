@@ -828,7 +828,9 @@ and choose **Start**. You needn't wait for the page: pressed early, **Start**
 runs as soon as Station is ready, also after it was away for some minutes. The
 box says **Starts when Station is ready** and offers **Cancel**; you can go to
 another page meanwhile. After ten minutes or a reload, choose **Start now**.
-What you type while the chat opens goes into its message box. You do not need to choose anything first; the controls
+What you type while the chat opens goes into its message box.
+What you have typed but not started is still there after a reload, for up to a
+week; attached files are not, and the box names them. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
@@ -2037,10 +2039,13 @@ including attachments and quoted context, then choose it from any chat on this
 device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
-devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
-the message and attachments stay in the composer and your saved prompts stay
-unchanged. Check storage on this device and choose **Save current prompt** again
+devices, and belong to the person who wrote them. Older ones are marked **From
+before the update**. Each keeps up to five images and lists any dropped or unreadable ones.
+Delete one with the bin beside it; **Undo** puts it back.
+
+If you see **Draft not saved** or **Storage on this device is full**, delete saved
+drafts you no longer need. The message and attachments stay in the composer and
+your other saved prompts stay unchanged. Then choose **Save current prompt** again
 before closing the chat. The trash icon clears the current message. Hold or
 focus either icon to read its label.
 

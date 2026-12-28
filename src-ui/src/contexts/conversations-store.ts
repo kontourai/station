@@ -20,6 +20,7 @@ import {
   fetchConversationMessages,
 } from '@kontourai/station-sdk';
 import { log } from '@/utils/logger';
+import { chatDraftsStore } from './chat-drafts-store';
 import type {
   ConversationData,
   ConversationStatus,
@@ -282,6 +283,7 @@ class ConversationsStore {
   ) {
     try {
       await deleteConversationRequest(agentSlug, conversationId);
+      chatDraftsStore.clearChat(conversationId);
       this.conversations[agentSlug] = (
         this.conversations[agentSlug] || []
       ).filter((conversation) => conversation.id !== conversationId);

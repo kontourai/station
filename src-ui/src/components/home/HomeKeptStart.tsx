@@ -5,28 +5,26 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
+import { useKeptText } from '../../hooks/useKeptText';
 import type { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { recheckStation, useStationReachable } from '../../hooks/useOwnFailure';
 import type { useStartSelection } from '../../hooks/useStartSelection';
-import {
-  dropStartText,
-  keepStartText,
-  startTextTaken,
-  takeStartText,
-} from '../../lib/kept-start-text';
+import { dropText, textTaken } from '../../lib/kept-text';
 import type { NewChatStartSelection } from '../../lib/newChatIntent';
+import { textOwner } from '../../lib/text-owner';
 import {
   claimWaitingStart,
   endWaitingStart,
   leaveWaitingStart,
   type PressedAgent,
   removeWaitingStart,
-  sameStation,
   takeWaitingStart,
   useLeftWaitingStarts,
   type WaitingStart,
@@ -51,7 +49,11 @@ export interface KeptStartBox {
   station: WaitingStart['station'];
   /** How the press stands now. */
   now: KeptStart;
-  readText: () => string;
+  /** The field's text, for whoever has to follow each edit. */
+  draft: {
+    read: () => string;
+    subscribe: (listener: () => void) => () => void;
+  };
   files: File[];
   picks: Pick<WaitingStart, 'approvalPick' | 'autopilot' | 'workspaceMode'>;
   /** The Agent the box names, once it knows. */
@@ -63,6 +65,8 @@ export interface KeptStartBox {
   loading: boolean;
   /** The chat or draft the dock shows over the box, or ''. */
   dockShows: string;
+  /** Start was carried out: the dock is opening the chat. */
+  handedOver: boolean;
   selection: ReturnType<typeof useNewChatSelectionModel>;
   startSelection: (target?: AgentData) => NewChatStartSelection;
   /** The person's own Project pick, known before the Projects are read. */
@@ -76,6 +80,7 @@ export interface KeptStartBox {
   fill: (from: WaitingStart) => void;
   give: (next: KeptStart) => void;
   sayWhy: (reason: string | undefined) => void;
+  room: (hasRoom: boolean) => void;
   busy: (busy: boolean) => void;
   /** Its chat exists: the message leaves the box. */
   sent: (text: string) => void;
@@ -95,21 +100,98 @@ export default function HomeKeptStart({
 }) {
   const { waiting, projectSlug, station, now, agent, loading, dockShows } = box;
   const { address, namespace } = station;
+  const person = textOwner(useAuthorityPersistence().observation) ?? null;
   const { navigate } = useNavigation();
   const reachable = useStationReachable();
   const [pressedAgent, setPressedAgent] = useState<PressedAgent>();
-  const pressedOn = useRef(station);
   const dockShowed = useRef(dockShows);
-  const textKey = useRef<string>(undefined);
   const lostFiles = useRef<readonly string[]>([]);
   const takenUp = useRef(false);
   const managed = useManagedApprovalCeiling();
   const mounted = useRef(true);
 
+  const { since, ended } = now;
+  // The Agent and Model it was for, once this window knows them.
+  const [choose, setChoose] = useState<NewChatStartSelection>();
+  const chosen = (): NewChatStartSelection | undefined => {
+    if (choose) return choose;
+    // Autopilot is a permission for now, not for after a reload.
+    const { autopilot: _autopilot, ...rest } = box.startSelection(agent);
+    if (!loading) return rest;
+    // Nothing is read yet: only what the person picked is certain.
+    const { approvalMode, workspaceMode } = rest;
+    return box.pickedContext
+      ? { context: box.pickedContext, approvalMode, workspaceMode }
+      : undefined;
+  };
+  const place = projectSlug ? (`project:${projectSlug}` as const) : 'home';
+  const keptText = useKeptText({
+    place,
+    person,
+    station,
+    text: useSyncExternalStore(box.draft.subscribe, box.draft.read),
+    now: JSON.stringify([
+      since !== undefined || Boolean(ended),
+      loading,
+      box.files.length,
+      loading ? null : chosen(),
+    ]),
+    record: () => ({
+      text: box.draft.read(),
+      pressed: since !== undefined || Boolean(ended),
+      files: [...box.files.map(({ name }) => name), ...lostFiles.current],
+      selection: chosen(),
+    }),
+    isEmpty: () => !box.draft.read().trim(),
+    before: () => {
+      const kept = takeWaitingStart(station, projectSlug);
+      if (kept) takeUp(kept);
+      return Boolean(kept);
+    },
+    onFound: ({ text, pressed, files, selection }) => {
+      if (selection && !projectSlug) box.choose(selection.context);
+      setChoose(selection);
+      const asked = selection?.approvalMode;
+      const allowed = !asked || managed.clamp(asked) === asked;
+      const taken: WaitingStart = {
+        text,
+        files: [],
+        lostFiles: files,
+        approvalPick: allowed ? asked : undefined,
+        workspaceMode: selection?.workspaceMode,
+        station,
+        projectSlug,
+        ended: pressed ? 'closed' : undefined,
+      };
+      takeUp(taken, allowed ? undefined : asked);
+    },
+    onRoom: box.room,
+    onOtherPerson: (before) => {
+      const names = lostFiles.current;
+      lostFiles.current = [];
+      if (waiting) endWaitingStart(waiting, 'closed');
+      else {
+        // It waits for whoever wrote it, files and all.
+        if (box.draft.read().trim())
+          leaveWaitingStart({
+            ...box.picks,
+            station: before,
+            projectSlug,
+            text: box.draft.read(),
+            files: box.files,
+            lostFiles: [...names],
+            agent: pressedAgent,
+            ended: since !== undefined ? 'closed' : ended,
+          });
+        box.give({});
+        box.fill({ station, text: '', files: [] });
+      }
+    },
+  });
   const takeUp = (from: WaitingStart, loweredFrom?: ApprovalMode) => {
     takenUp.current = from.since !== undefined;
-    pressedOn.current = from.station;
-    textKey.current = from.textKey;
+    // Taken up while nobody is confirmed, it is still its writer's.
+    keptText.owner.current = from.station;
     lostFiles.current = from.lostFiles ?? [];
     setPressedAgent(from.agent);
     box.fill(from);
@@ -125,56 +207,23 @@ export default function HomeKeptStart({
   });
   useEffect(() => goOn(), []);
   const left = useLeftWaitingStarts();
-  const comeBack = useEffectEvent(() => {
-    if (waiting || box.readText().trim()) return;
-    const kept = takeWaitingStart(station, projectSlug);
-    if (kept) {
-      takeUp(kept);
-      return;
-    }
-    let here = true;
-    // Taken by the window that is reloaded, or by the next one.
-    void takeStartText(
-      namespace,
-      projectSlug,
-      () => here && !box.readText().trim(),
-    ).then((kept) => {
-      if (!kept) return;
-      const { selection } = kept;
-      if (selection && !projectSlug) box.choose(selection.context);
-      setChoose(selection);
-      const asked = selection?.approvalMode;
-      const allowed = !asked || managed.clamp(asked) === asked;
-      const taken: WaitingStart = {
-        ...kept,
-        approvalPick: allowed ? asked : undefined,
-        workspaceMode: selection?.workspaceMode,
-        station,
-        projectSlug,
-        files: [],
-        ended: 'closed',
-      };
-      takeUp(taken, allowed ? undefined : asked);
-    });
-    return () => {
-      here = false;
-    };
-  });
+  const comeBack = useEffectEvent(() =>
+    waiting ? undefined : keptText.find(),
+  );
   // biome-ignore lint/correctness/useExhaustiveDependencies: looked for again once the Station says who it is, or one ends.
   useEffect(() => comeBack(), [left, address, namespace, projectSlug]);
 
-  // The Agent and Model it was for, once this window knows them.
-  const [choose, setChoose] = useState<NewChatStartSelection>();
   const context = box.startSelection().context;
   const chooseAgain = useEffectEvent(() => {
     if (!choose) return;
     setChoose(undefined);
+    if (!choose.agentSlug) return;
+    // Also when it is gone: the message goes to no other by itself.
+    box.start.chooseAgent(choose.agentSlug);
     const target = box.selection.viewModel.flatList.find(
       ({ slug }) => slug === choose.agentSlug,
     );
-    if (!target) return;
-    box.start.chooseAgent(target.slug);
-    if (choose.model) box.start.seedModelChoice(target, choose.model);
+    if (target && choose.model) box.start.seedModelChoice(target, choose.model);
   });
   const canChoose = !loading && choose?.context === context;
   useEffect(() => {
@@ -188,7 +237,6 @@ export default function HomeKeptStart({
       takenUp.current = false;
       return;
     }
-    pressedOn.current = station;
     setPressedAgent(
       box.settled ??
         (loading || !agent
@@ -196,21 +244,9 @@ export default function HomeKeptStart({
           : { slug: agent.slug, name: agent.name }),
     );
   });
-  const watchStation = useEffectEvent(() => {
-    // Another Station is not the one Start was pressed for.
-    if (sameStation(pressedOn.current, station)) pressedOn.current = station;
-    else if (waiting) endWaitingStart(waiting, 'closed');
-    else box.give({});
-  });
-  const { since, ended } = now;
   useEffect(() => {
     if (since !== undefined) pressed();
   }, [since]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: compared whenever the Station's address or authority changes.
-  useEffect(() => {
-    if (since !== undefined) watchStation();
-  }, [since, address, namespace]);
-
   const elsewhere = () => dockShows !== '' && dockShows !== dockShowed.current;
   const sayItEnded = useEffectEvent(() => {
     if (!ended || ended === 'closed') return;
@@ -239,23 +275,31 @@ export default function HomeKeptStart({
   // biome-ignore lint/correctness/useExhaustiveDependencies: said once each time it ends.
   useEffect(() => sayItEnded(), [ended]);
 
-  const leaving = useRef(false);
   const leave = useEffectEvent(() => {
-    if (waiting || since === undefined) return;
-    leaving.current = true;
+    if (waiting || !box.draft.read().trim()) return;
+    if (box.handedOver) {
+      // The dock has it now, and gives it back if no chat comes of it.
+      dropText(person, place);
+      return;
+    }
+    // Without a sign-in nobody can say whose text it is on the next page.
+    if (since === undefined && !namespace) return;
+    keptText.write();
     leaveWaitingStart({
       ...box.picks,
-      station: pressedOn.current,
+      station: keptText.owner.current,
       projectSlug,
-      text: box.readText(),
+      text: box.draft.read(),
       files: box.files,
+      lostFiles: [...lostFiles.current],
       agent: pressedAgent,
-      textKey: textKey.current,
       // What it was bound to may be another's by the time it could start.
-      ...(now.bound ? { ended: 'closed' } : { since }),
+      since: now.bound ? undefined : since,
+      ended: now.bound ? 'closed' : ended,
     });
   });
-  // The page goes away while its Start waits: `WaitingStarts` goes on.
+  // The page goes away: its text is there again with it, files and all. A
+  // Start that waits goes on meanwhile (`WaitingStarts`).
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -263,40 +307,6 @@ export default function HomeKeptStart({
       leave();
     };
   }, []);
-  // A window that closes ends the wait, not the message, and neither does a
-  // second reload. Text and files are the ones Start was pressed with.
-  const holding = since !== undefined || Boolean(ended);
-  const chosen = (): NewChatStartSelection | undefined => {
-    if (choose) return choose;
-    // Autopilot is a permission for now, not for after a reload.
-    const { autopilot: _autopilot, ...rest } = box.startSelection(agent);
-    if (!loading) return rest;
-    // Nothing is read yet: only what the person picked is certain.
-    const { approvalMode, workspaceMode } = rest;
-    return box.pickedContext
-      ? { context: box.pickedContext, approvalMode, workspaceMode }
-      : undefined;
-  };
-  const keepText = useEffectEvent(() => {
-    if (!sameStation(pressedOn.current, station)) return;
-    textKey.current ??= keepStartText(namespace, projectSlug, {
-      text: box.readText(),
-      files: [...box.files.map(({ name }) => name), ...lostFiles.current],
-      selection: chosen(),
-    });
-  });
-  const dropText = useEffectEvent(() => {
-    if (waiting || leaving.current) return;
-    dropStartText(textKey.current);
-    textKey.current = undefined;
-  });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: kept again under another authority, and once the choices are known.
-  useEffect(() => {
-    if (!holding) return;
-    keepText();
-    return () => dropText();
-  }, [holding, loading, address, namespace, projectSlug]);
-
   // Start was pressed for the Agent the box named then, for no other.
   const another =
     (box.settled ?? agent)?.slug !== pressedAgent?.slug ||
@@ -314,18 +324,18 @@ export default function HomeKeptStart({
 
   useImperativeHandle(handler, () => (target) => {
     // Another window took this one, asleep, for closed: it has the message.
-    if (startTextTaken(textKey.current)) {
+    if (textTaken(person, place)) {
       box.give({ ended: 'closed' });
       return 'cannot';
     }
     if (inTheWay) return 'cannot';
     if (!waiting && !elsewhere()) return undefined;
     if (waiting) claimWaitingStart(waiting);
-    const text = box.readText();
+    const text = box.draft.read();
     const { sent, busy, give } = box;
     const asPressed: WaitingStart = {
       ...box.picks,
-      station: pressedOn.current,
+      station: keptText.owner.current,
       projectSlug,
       text,
       files: box.files,
@@ -344,7 +354,7 @@ export default function HomeKeptStart({
       busy(false);
       if (!started) give({ ended: 'cannot' });
       else if (waiting) {
-        dropStartText(textKey.current);
+        dropText(person, place);
         removeWaitingStart(waiting);
       } else sent(text);
     };

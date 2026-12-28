@@ -1711,10 +1711,10 @@ export function serializeActiveChats(
  * user believes their text is safe. Bounded oldest-first, with the drop
  * reported (see `boundQueuedMessages`); a ceiling that discards without
  * saying so would be exactly the kind of silent loss this lane exists to
- * remove.
+ * remove. Five messages of the greatest length fit.
  */
 export const QUEUED_MESSAGES_MAX_COUNT = 50;
-export const QUEUED_MESSAGES_MAX_BYTES = 64 * 1024;
+export const QUEUED_MESSAGES_MAX_BYTES = 2_000_000;
 
 /**
  * Applies those ceilings, dropping from the FRONT (the oldest, next-to-drain

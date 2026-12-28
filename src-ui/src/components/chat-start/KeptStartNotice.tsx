@@ -10,6 +10,7 @@ import { useOnline } from '../../hooks/useOnline';
 import { missingFrom } from '../../lib/missing-files';
 import { LONGEST_WAIT_MS } from '../../lib/queryDefaults';
 import { type ApprovalMode, approvalModeLabel } from '../../utils/approvalMode';
+import { TEXT_HAS_NO_ROOM } from '../../utils/storage-is-full';
 import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import {
   type KeptStart,
@@ -36,6 +37,7 @@ export default function KeptStartNotice({
   checking,
   reasonShown,
   cannotBecause,
+  textHasRoom = true,
   approvalPick,
   complete,
   startNow,
@@ -52,6 +54,7 @@ export default function KeptStartNotice({
   reasonShown: boolean;
   /** Why what Start was pressed for cannot start, if that is known. */
   cannotBecause?: string;
+  textHasRoom?: boolean;
   /** The person's own permission for this start; the box hides it in a menu. */
   approvalPick?: ApprovalMode;
   complete: RefObject<CompleteCheck | null>;
@@ -101,8 +104,10 @@ export default function KeptStartNotice({
 
   const one = missing.length === 1;
   // What Start now would do must be seen before it is pressed.
-  const permission = given?.loweredFrom
-    ? `${approvalModeLabel(given.loweredFrom)} isn’t allowed here any more. The usual approvals apply.`
+  const lowered = given?.loweredFrom;
+  const [loweredSeen, setLoweredSeen] = useState(false);
+  const permission = lowered
+    ? `${approvalModeLabel(lowered)} isn’t allowed here any more. The usual approvals apply.`
     : approvalPick && `Permissions: ${approvalModeLabel(approvalPick)}`;
   const kind = missing.length
     ? 'files'
@@ -110,15 +115,22 @@ export default function KeptStartNotice({
       ? 'waits'
       : ended === 'cannot' && !cannotBecause && (canStart || reasonShown)
         ? undefined
-        : ended;
+        : (ended ??
+          (lowered && !approvalPick && !loweredSeen
+            ? 'lowered'
+            : textHasRoom
+              ? undefined
+              : 'no room'));
+  // Of a text that was only typed, nothing was to start yet.
+  const before = ended || refusals ? 'Not started. ' : '';
   const notice = (): AttachedNoticeMessage | null => {
     switch (kind) {
       case 'files':
         return {
           tone: 'warning',
           text: one
-            ? `Not started. “${missing[0]}” is no longer attached.`
-            : `Not started. ${missing.length} files are no longer attached.`,
+            ? `${before}“${missing[0]}” is no longer attached.`
+            : `${before}${missing.length} files are no longer attached.`,
           detail:
             [one ? '' : missing.join(', '), permission]
               .filter(Boolean)
@@ -153,6 +165,12 @@ export default function KeptStartNotice({
           text: `${cannotBecause ?? 'This can’t start with the current choices.'} Your message is kept.`,
           onDismiss: () => kept.end(),
         };
+      case 'lowered':
+        return {
+          tone: 'warning',
+          text: permission ?? '',
+          onDismiss: () => setLoweredSeen(true),
+        };
       case 'late':
       case 'closed':
         return {
@@ -161,6 +179,8 @@ export default function KeptStartNotice({
           detail: permission,
           action: { label: 'Start now', onClick: startNow },
         };
+      case 'no room':
+        return TEXT_HAS_NO_ROOM;
       default:
         return null;
     }
