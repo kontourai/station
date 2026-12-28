@@ -23,7 +23,7 @@ export function mayCommandChat(
     mayPostCommands: boolean;
     userId: string;
     tenant: TenantExecutionContext | undefined;
-    /** A device whose person nobody has answered for yet: it changes nothing. */
+    /** The owner through a device paired for less: it changes nothing. */
     narrowed: boolean;
   },
   threadId: string,

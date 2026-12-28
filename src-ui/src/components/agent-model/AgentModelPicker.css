@@ -110,7 +110,7 @@
 }
 
 .agent-model-picker__picture > .brand-icon:not(.brand-icon--identicon),
-.agent-model-picker__models .brand-icon {
+.agent-model-picker__models .brand-icon:not(.brand-icon--identicon) {
   border: 0;
   background: transparent;
 }

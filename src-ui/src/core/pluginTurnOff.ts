@@ -67,8 +67,10 @@ export const RECONCILE_RETRY_DELAYS_MS = [2_000, 8_000, 30_000];
 
 /**
  * What decides whether each listed plugin's bundle may run here, and what it
- * may do: whether it is turned off, ready and carries a bundle, and its
- * granted permissions, some of which only this window enforces.
+ * may do: whether it is turned off, ready and carries a bundle, the version and
+ * build it runs, and its granted permissions, some of which only this window
+ * enforces. A hidden tab closes its stream on purpose (ADR 0018), so it misses
+ * updates and permission changes too, not only a turn-off.
  */
 function admissions(plugins: readonly any[]): Map<string, string> {
   return new Map(
@@ -78,7 +80,9 @@ function admissions(plugins: readonly any[]): Map<string, string> {
         plugin?.browserDisabled === true,
         plugin?.installationReadiness?.state,
         plugin?.hasBundle === true,
-        plugin?.permissions?.granted,
+        plugin?.version,
+        plugin?.installationGeneration,
+        [...(plugin?.permissions?.granted ?? [])].sort(),
       ]),
     ]),
   );
