@@ -306,9 +306,7 @@ it('names the relay maintaining access and stops renewal after removal', async (
     vi.fn().mockRejectedValue(new Error('unexpected HTTP')),
   );
   openPage();
-  fireEvent.click(
-    await screen.findByText('Access', {}, { timeout: 10000 }),
-  );
+  fireEvent.click(await screen.findByText('Access', {}, { timeout: 10000 }));
   await waitFor(() =>
     expect(commands('station_native_relay_grant_renew')).toHaveLength(1),
   );
