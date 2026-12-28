@@ -197,10 +197,9 @@ function renderRow(
   );
 }
 
-function hoverRow() {
-  fireEvent.pointerEnter(screen.getByTestId('inbox-row'), {
-    pointerType: 'mouse',
-  });
+function hoverRow(pointerType = 'mouse') {
+  fireEvent.pointerEnter(screen.getByTestId('inbox-row'), { pointerType });
+  fireEvent.pointerMove(screen.getByTestId('inbox-row'), { pointerType });
 }
 
 async function openCard(
@@ -304,11 +303,23 @@ describe('inbox hover card opening (through the real row)', () => {
 
   it('a touch pointer never opens the card', async () => {
     renderRow(workItem());
+    hoverRow('touch');
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
+  });
+
+  // `inbox-swipe.browser.test.tsx` has the browser's own events.
+  it('a row that came under a resting pointer opens it with the first move', async () => {
+    renderRow(workItem());
     fireEvent.pointerEnter(screen.getByTestId('inbox-row'), {
-      pointerType: 'touch',
+      pointerType: 'mouse',
     });
     await new Promise((resolve) => setTimeout(resolve, 450));
     expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
+    fireEvent.pointerMove(screen.getByTestId('inbox-row'), {
+      pointerType: 'mouse',
+    });
+    await screen.findByTestId('inbox-row-hover-card');
   });
 
   it('leaving the row closes the card', async () => {
