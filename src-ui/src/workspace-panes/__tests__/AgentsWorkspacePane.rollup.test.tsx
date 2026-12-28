@@ -307,8 +307,11 @@ const summary = (container: HTMLElement) =>
   [...container.querySelectorAll('.agents-pane__summary > span')].map(
     (node) => node.textContent,
   );
-const row = (title: string) =>
-  screen.getByText(title).closest('li') as HTMLElement;
+function row(title: string) {
+  const item = screen.getByText(title).closest('li');
+  if (!item) throw new Error(`Missing agent row for ${title}`);
+  return item;
+}
 
 test('the rollup counts children by state and puts the one waiting on the reader first', () => {
   delegate('del-run', 'Port the parser');

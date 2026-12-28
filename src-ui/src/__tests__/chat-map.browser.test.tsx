@@ -128,6 +128,8 @@ test.each([320, 390, 1440])(
       expect(widthAvailable).toBeLessThanOrEqual(width);
       const elapsed = await choice.evaluate(async (el) => {
         const start = performance.now();
+        if (!(el instanceof HTMLInputElement))
+          throw new Error('Expected the Map radio input');
         el.click();
         while (
           !document.querySelector('.chat-map__agent') &&

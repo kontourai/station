@@ -150,6 +150,7 @@ const appearanceHook = (id: string) =>
 
 function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
   return {
+    askParent: async () => ({ kind: 'queued' }),
     canSendLiveImages: false,
     quotes: [],
     quotedDraftText: '',
