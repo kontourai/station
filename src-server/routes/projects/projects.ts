@@ -1937,6 +1937,7 @@ export function createProjectRoutes(
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     let release: (() => void) | undefined;
+    let releaseHold: (() => Promise<void>) | undefined;
     try {
       const slug = param(c, 'slug');
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
@@ -1976,6 +1977,8 @@ export function createProjectRoutes(
       const held = deps.projectLifecycle
         ? await deps.projectLifecycle.hold(slug, 'paused')
         : undefined;
+      if (held)
+        releaseHold = () => deps.projectLifecycle!.releaseHold(project, held);
       const revision = storageAdapter.projectRevision(slug);
       if (held && !isDeepStrictEqual(revision.value, held))
         throw new FileStorageConflictError('Project changed while pausing');
@@ -2033,6 +2036,7 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
+      releaseHold = undefined;
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       // Its schedules go here too. Until then they hold: their Project is missing.
@@ -2047,6 +2051,12 @@ export function createProjectRoutes(
         );
       return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
+      // A Delete that failed leaves the Project as usable as it was.
+      await releaseHold?.().catch((failure: unknown) =>
+        logger.error('A Project stays on hold after a failed deletion', {
+          error: errorMessage(failure),
+        }),
+      );
       return c.json(
         { success: false, error: projectMutationMessage(error) },
         projectMutationStatus(error),
