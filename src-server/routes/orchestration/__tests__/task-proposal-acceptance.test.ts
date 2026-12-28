@@ -374,7 +374,8 @@ test('two Projects accepting one proposal create only one Task and disclose no d
   ).toEqual({
     success: false,
     code: 'task_proposal_other_project',
-    error: 'This proposal was already accepted in another Project',
+    error:
+      'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
   });
   expect(service.listTasks()).toHaveLength(1);
 });

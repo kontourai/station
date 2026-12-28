@@ -1,7 +1,14 @@
+.task-proposal,
+.task-proposal__link-notice {
+  max-inline-size: 40rem;
+}
+/* The compact card already reserves the same space as its loading state. */
+.task-proposal__link-notice.attached-notice--line {
+  min-block-size: 0;
+}
 .task-proposal {
   display: grid;
   gap: var(--k-space-3);
-  max-inline-size: 40rem;
   padding: var(--k-space-3) var(--k-space-4);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-md);

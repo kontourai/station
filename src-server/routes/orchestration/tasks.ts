@@ -1356,7 +1356,8 @@ export function createTaskRoutes(
           {
             success: false,
             code: 'task_proposal_other_project',
-            error: error.message,
+            error:
+              'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
           },
           400,
         );

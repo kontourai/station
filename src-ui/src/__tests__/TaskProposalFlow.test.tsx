@@ -12,6 +12,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { TaskProposalCard } from '../components/chat/TaskProposalCard';
@@ -128,7 +129,8 @@ test('a proposal stays provisional until Create Task, then submits its brief and
   expect(host.create).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
   const open = await screen.findByRole('button', { name: 'Open Task' });
-  expect(screen.getByRole('status').textContent).toBe(
+  const answer = screen.getByRole('region', { name: 'Task proposal' });
+  expect(within(answer).getByRole('status').textContent).toBe(
     'Task created: Show installer progress',
   );
   expect(document.activeElement).toBe(open);
@@ -389,7 +391,7 @@ test.each([true, false])(
       expect(host.navigate).toHaveBeenCalledWith('/tasks/other-task');
     } else {
       expect(view.container.textContent).toBe(
-        'This proposal was already used for a Task in another Project.',
+        'This proposal was accepted in another Project. Ask for a new proposal to create a separate Task.',
       );
       expect(screen.queryByRole('button')).toBeNull();
     }
@@ -474,21 +476,31 @@ test('a Create click survives the retry finding the same Task', async () => {
 test('a remembered answer stays compact on failure and retries without creating again', () => {
   host.links = [savedLink()];
   render(offer()).unmount();
-  host.error = new Error('Disconnected');
+  host.loading = true;
   vi.useFakeTimers();
   try {
-    render(offer());
-    expect(button('Open Task').disabled).toBe(true);
+    const view = render(offer());
+    const open = button('Open Task');
+    expect(open.disabled).toBe(true);
+    host.loading = false;
+    host.error = new Error('Disconnected');
+    view.rerender(offer());
     expect(screen.queryByText('Create Task')).toBeNull();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Couldn’t check the Task link',
-    );
+    const notice = screen.getByText('Couldn’t check the Task link');
+    expect(notice.closest('[role="status"]')).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(host.refetch).toHaveBeenCalledOnce();
     fireEvent.click(button('Retry'));
     expect(host.refetch).toHaveBeenCalledTimes(2);
+    host.error = null;
+    view.rerender(offer());
+    expect(button('Open Task')).toBe(open);
+    expect(open.disabled).toBe(false);
+    expect(screen.queryByText('Retry')).toBeNull();
+    expect(host.create).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();
   }

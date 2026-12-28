@@ -29,7 +29,7 @@ import {
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
-import { ErrorState } from '../state';
+import { AttachedNotice, ErrorState } from '../state';
 import {
   CreatedTaskProposal,
   TaskProposalDetails,
@@ -252,33 +252,44 @@ export function TaskProposalCard({
   if (otherProject && !taskId)
     return (
       <p className="task-proposal" role="status">
-        This proposal was already used for a Task in another Project.
+        This proposal was accepted in another Project. Ask for a new proposal to
+        create a separate Task.
       </p>
     );
-  const linkFailure = relations.error && (
-    <ErrorState
-      variant="compact"
-      title="Couldn’t check the Task link"
-      onRetry={() => void relations.refetch()}
-      retrying={relations.isFetching}
-    />
-  );
-  if (taskId || remembered)
+  if (taskId || remembered) {
+    const failed = !taskId && !!relations.error;
     return (
-      <CreatedTaskProposal
-        title={proposal.title}
-        buttonRef={next}
-        failed={!!relations.error && !taskId}
-        onOpen={
-          taskId
-            ? () => navigate(`/tasks/${encodeURIComponent(taskId)}`)
-            : undefined
+      <AttachedNotice
+        className="task-proposal__link-notice"
+        notice={
+          failed
+            ? {
+                tone: 'warning',
+                text: 'Couldn’t check the Task link',
+                action: {
+                  label: 'Retry',
+                  onClick: () => void relations.refetch(),
+                  pending: relations.isFetching,
+                },
+              }
+            : null
         }
       >
-        {!taskId && linkFailure}
-        {failure && <ErrorState variant="compact" title={failure} />}
-      </CreatedTaskProposal>
+        <CreatedTaskProposal
+          title={proposal.title}
+          buttonRef={next}
+          failed={failed}
+          onOpen={
+            taskId
+              ? () => navigate(`/tasks/${encodeURIComponent(taskId)}`)
+              : undefined
+          }
+        >
+          {failure && <ErrorState variant="compact" title={failure} />}
+        </CreatedTaskProposal>
+      </AttachedNotice>
     );
+  }
   if (declined)
     return (
       <section
