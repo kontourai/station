@@ -298,6 +298,8 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     });
     const results = new Map<string, ScreenResult<unknown>>();
     const logs: string[] = [];
+    /** One entry for each request that really was aborted. */
+    const aborted: string[] = [];
     const chunk = '**/assets/Lazy-abcdefgh.js';
     try {
       await captureScreens(page, screens, {
@@ -306,15 +308,18 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
           return {
             capture: async (photo) => {
               if (screen.failChunk?.includes(attempt))
-                await page.route(chunk, async (route: Route) => {
-                  await new Promise((resolve) =>
-                    setTimeout(resolve, screen.abortAfterMs ?? 0),
-                  );
-                  // Before the abort: the page asks again at once.
-                  if (screen.mode === 'cancelled-once')
-                    await page.unroute(chunk);
-                  await route.abort('aborted');
-                });
+                await page.route(
+                  chunk,
+                  async (route: Route) => {
+                    await new Promise((resolve) =>
+                      setTimeout(resolve, screen.abortAfterMs ?? 0),
+                    );
+                    await route.abort('aborted');
+                    aborted.push(screen.name);
+                  },
+                  // The page asks again at once, and that request gets the file.
+                  screen.mode === 'cancelled-once' ? { times: 1 } : {},
+                );
               await page.goto(
                 `${origin}/screen/${screen.name}?mode=${screen.mode}&delay=${screen.navigationDelayMs ?? 0}`,
               );
@@ -368,7 +373,7 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       stopObserving();
       await context.close();
     }
-    return { results, logs };
+    return { results, logs, aborted };
   }
 
   it('captures a lost chunk download again and passes it as a transient', async () => {
@@ -388,7 +393,7 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
   });
 
   it("reports one of Station's own files that is lost although the screen comes up", async () => {
-    const { results, logs } = await capture(
+    const { results, logs, aborted } = await capture(
       [
         { name: 'lost-once', mode: 'quiet', failChunk: [1] },
         { name: 'lost-twice', mode: 'quiet', failChunk: [1, 2] },
@@ -418,6 +423,12 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     ]);
     expect(outcome('cancelled')).toEqual([1, undefined, []]);
     expect(outcome('whole')).toEqual([1, undefined, []]);
+    expect(aborted).toEqual([
+      'lost-once',
+      'lost-twice',
+      'lost-twice',
+      'cancelled',
+    ]);
     expect(logs).toHaveLength(2);
     expect(logs[0]).toContain('lost-once came up without Lazy-<hash>.js');
   });
