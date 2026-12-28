@@ -168,13 +168,21 @@ export function customAppearanceVisualCss(
       // text. A browser without anchors keeps the column above alone.
       ':where(.main-content .route-transition > *) { anchor-name: --station-route; }',
       ':where(.main-content .page-frame) { anchor-name: --station-frame; }',
-      '@supports (bottom: anchor(--a bottom)) { .main-content::before {',
-      "content: ''; position: absolute; z-index: -1; pointer-events: none;",
-      '--page-fade: clamp(24px, 15vw - 130px, 160px);',
-      'inset: 0 0 calc(min(anchor(--station-route bottom, 100%),',
-      'anchor(--station-frame bottom, 100%)) - var(--page-fade));',
-      'background: var(--station-page-ground, linear-gradient(to bottom, var(--k-bg)',
-      'calc(100% - var(--page-fade)), transparent)); } }',
+      // Two layers, the colour and its soft end, and neither may reach below
+      // the page area: a layer there lets the area itself scroll when a field
+      // takes the focus, and nobody can scroll its top back into view.
+      '@supports (bottom: anchor(--a bottom)) {',
+      '.main-content::before, .main-content::after {',
+      "content: var(--station-page-layer, ''); position: absolute; inset: 0;",
+      'z-index: -1; pointer-events: none; }',
+      '.main-content::before { background: var(--k-bg);',
+      'bottom: max(0px, min(anchor(--station-route bottom, 100%),',
+      'anchor(--station-frame bottom, 100%))); }',
+      '.main-content::after { --page-fade: clamp(24px, 15vw - 130px, 160px);',
+      'top: min(100%, max(anchor(--station-route bottom, 0%),',
+      'anchor(--station-frame bottom, 0%)) - 1px);',
+      'background: linear-gradient(to bottom, var(--k-bg), transparent)',
+      '0 0 / 100% var(--page-fade) no-repeat; } }',
     );
   }
   if (background) {
