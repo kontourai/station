@@ -687,7 +687,7 @@ describe('a session without the default set is told what the base commit told it
         toolSearch: true,
         controlTools: new Set(CATALOG),
       },
-      'e8a9875e6a8d17f3:5240',
+      'be59fa23789c0ecf:5245',
     ],
   };
 
