@@ -2107,7 +2107,7 @@ describe('device pairing panels', () => {
     ],
     [
       'approval_requires_operator',
-      "Only this Station's operator can grant Skip approval prompts. Untick it under Change, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept. It asks for the number the device shows.",
+      "Only this Station's operator can grant Skip approval prompts. Untick it under Change, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept --scope=orchestration:read,orchestration:operate,terminal:operate,approval:full-access. It asks for the number the device shows.",
     ],
   ])(
     'shows the remedy for %s even with an elevated grant',
@@ -2317,7 +2317,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --bind-person. It asks for the number the device shows.',
+        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --scope=orchestration:read,orchestration:operate,terminal:operate --bind-person. It asks for the number the device shows.',
       ),
     ).toBeTruthy();
   });
