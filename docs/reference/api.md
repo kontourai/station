@@ -8254,8 +8254,10 @@ successful proxy response previously shown here.
 projections, quiesces server modules/subscriptions, prepares and publishes the
 provider generation, and reconciles Agent state. A pending projection or runtime
 activation returns 202 with `success: false`. Completed responses include
-`loaded`; a failed quiescence/reload returns 500. It is not a raw unconditional
-"clear and reload everything" action.
+`loaded`; a failed quiescence/reload returns 500. Each app loads for itself: one
+whose code fails, or has not finished loading after 15 seconds, is named in
+`notLoaded` and keeps what it had, and the others load. It is not a raw
+unconditional "clear and reload everything" action.
 
 ### Get Plugin Providers
 

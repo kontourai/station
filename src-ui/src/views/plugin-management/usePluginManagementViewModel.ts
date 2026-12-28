@@ -351,7 +351,7 @@ export function usePluginManagementViewModel() {
       // Use the direct request rather than the generic mutation hook here.
       // That hook invalidates the collection as soon as the server answers,
       // which can refetch before the browser registry has finished reloading.
-      await reloadPlugins();
+      const { notLoaded = [] } = await reloadPlugins();
       // Recovery is one ordered operation. A stale client registry means the
       // repaired package is not ready even if the server reload succeeded.
       const registryState = await pluginRegistry.reload();
@@ -399,8 +399,14 @@ export function usePluginManagementViewModel() {
             type: 'error',
             text: `${stillRejected.displayName} is still rejected. ${stillRejected.rejection.reason}`,
           });
-        } else if (repaired) selectPlugin(repaired.name);
-        else deselectPlugin();
+        } else if (repaired) {
+          selectPlugin(repaired.name);
+          if (notLoaded.includes(repaired.name))
+            setMessage({
+              type: 'error',
+              text: `Part of ${isRejectedPlugin(repaired) ? repaired.name : repaired.displayName || repaired.name} could not start. Station's log says why.`,
+            });
+        } else deselectPlugin();
       }
     } catch (error) {
       setMessage({

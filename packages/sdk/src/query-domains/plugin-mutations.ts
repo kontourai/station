@@ -41,6 +41,8 @@ function invalidatePluginGraphQueries(
 export async function reloadPlugins(): Promise<{
   success: boolean;
   loaded?: number;
+  /** Apps whose providers did not load; what they had before stays. */
+  notLoaded?: string[];
 }> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(`${apiBase}/api/plugins/reload`, {
@@ -49,6 +51,7 @@ export async function reloadPlugins(): Promise<{
   const result = (await response.json()) as {
     success: boolean;
     loaded?: number;
+    notLoaded?: string[];
     error?: string;
   };
   if (!result.success) {

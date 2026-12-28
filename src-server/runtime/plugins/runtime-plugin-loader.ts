@@ -81,7 +81,7 @@ export async function loadRuntimePluginProviders(
     preparePluginProviderGeneration,
     publishPluginProviderGeneration,
   } = await import('../../providers/plugin-provider-loader.js');
-  let prepared: Awaited<ReturnType<typeof preparePluginProviderGeneration>>;
+  let prepared: Awaited<ReturnType<typeof publishPluginProviderGeneration>>;
   try {
     const overrides = await context.loadPluginOverrides();
     const artifacts = new Map<string, PluginRuntimeArtifact>();
@@ -140,7 +140,7 @@ export async function loadRuntimePluginProviders(
         },
       );
     }
-    prepared = await preparePluginProviderGeneration(
+    const staged = await preparePluginProviderGeneration(
       pluginsDir,
       resolved.map((entry) => ({
         pluginName: entry.pluginName,
@@ -194,20 +194,14 @@ export async function loadRuntimePluginProviders(
     );
     prepared = await publishPluginProviderGeneration(
       basis,
-      prepared,
+      staged.prepared,
       artifacts,
+      staged.failed,
     );
   } catch (error) {
-    const failure = error as {
-      pluginName?: unknown;
-      providerType?: unknown;
-    };
     context.logger.error(
       error instanceof Error ? error.message : 'Plugin provider staging failed',
-      typeof failure.pluginName === 'string' &&
-        typeof failure.providerType === 'string'
-        ? { plugin: failure.pluginName, type: failure.providerType }
-        : {},
+      {},
     );
     return;
   }
