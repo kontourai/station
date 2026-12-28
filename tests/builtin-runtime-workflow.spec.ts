@@ -1036,6 +1036,12 @@ test.describe('Built-in runtime chat workflows', () => {
         sessionId: threadId,
       },
       {
+        eventId: 'phone-turn',
+        method: 'turn.started',
+        turnId: 'turn-1',
+        prompt: 'delete a file',
+      },
+      {
         eventId: 'phone-tool',
         method: 'tool.started',
         turnId: 'turn-1',
@@ -1062,6 +1068,10 @@ test.describe('Built-in runtime chat workflows', () => {
           ...event,
         },
       });
+
+    // The stream says that it is up to date, or the pill goes on saying that
+    // it catches up.
+    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
 
     // In the chat, the composer pill presents the approval, and nothing floats
     // a second copy over the page.
@@ -1117,6 +1127,17 @@ test.describe('Built-in runtime chat workflows', () => {
         sessionId: threadId,
       },
     });
+    await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      event: {
+        provider: 'claude',
+        threadId,
+        createdAt: '2026-04-12T00:00:00.500Z',
+        eventId: 'approval-turn',
+        method: 'turn.started',
+        turnId: 'turn-1',
+        prompt: 'delete a file',
+      },
+    });
     // A tool starts running...
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
@@ -1145,7 +1166,7 @@ test.describe('Built-in runtime chat workflows', () => {
         method: 'request.opened',
         turnId: 'turn-1',
         requestId: 'req-1',
-        requestType: 'tool-approval',
+        requestType: 'approval',
         title: 'Approve tool use',
         payload: { toolName: 'delete_file', toolCallId: 'call-1' },
         // Station stamps the published choices on every approval it
@@ -1153,6 +1174,8 @@ test.describe('Built-in runtime chat workflows', () => {
         allowedDecisions: approvalDecisions(),
       },
     });
+
+    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
 
     // The status pill leads to the request's card, whose approve/deny actions
     // must render. The running tool names its target; its verb is not asserted
