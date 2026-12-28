@@ -194,7 +194,9 @@ test('the weekly job runs it on all three systems without any secret', () => {
     'utf8',
   );
   expect(source).not.toContain('secrets.');
-  const { jobs } = load(source) as {
+  const workflow = load(source) as {
+    'cache-mode'?: string;
+    permissions: Record<string, string>;
     jobs: {
       installs: {
         if?: unknown;
@@ -203,6 +205,13 @@ test('the weekly job runs it on all three systems without any secret', () => {
       };
     };
   };
+  const { jobs } = workflow;
+  expect(workflow['cache-mode']).toBe('none');
+  expect(workflow.permissions).toEqual({ contents: 'read' });
+  for (const job of Object.values(jobs)) {
+    expect(job).not.toHaveProperty('cache-mode');
+    expect(job).not.toHaveProperty('permissions');
+  }
   expect(jobs.installs.if).toBeUndefined();
   expect(jobs.installs.strategy).toEqual({
     'fail-fast': false,

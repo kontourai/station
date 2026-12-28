@@ -520,9 +520,13 @@ The same jobs fetch GitHub's own tool the way Station does and start it
 ([`github-tool-check.ts`](../../scripts/github-tool-check.ts)). Red there means a
 new pin in `github-tool.ts`.
 
-It starts no sign-in and has no secret, and neither an installer nor an engine
-sees the runner's own settings. **Never run it on a computer somebody uses:** it
-runs vendors' installers, and refuses to start outside a GitHub-hosted runner.
+The jobs start no sign-in and receive no repository secrets. GitHub enforces
+[`cache-mode: none`](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#cache-mode)
+for every job, so a manual or scheduled run can neither restore nor save
+Actions caches. The scripts also remove runner settings from the environment
+they pass to installers and engines. **Never run this check on a computer
+somebody uses.** It runs vendors' installers and requires a disposable
+GitHub-hosted runner.
 
 ### Idle weight and request overhead
 
