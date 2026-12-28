@@ -29,6 +29,48 @@ export async function executeRuntimeGenerationToolWithinLease<R>(
   return tool.execute(input, options) as R | Promise<R>;
 }
 
+// The configuration queue can release a long read before the tool finishes.
+// Once dispatched, only the executor knows the outcome. A lease conflict on
+// the way out must never tell the caller to repeat a possible side effect.
+export async function runToolWithConfigurationLease<T>(
+  withLease: (run: () => Promise<T>) => Promise<T>,
+  execute: () => Promise<T>,
+): Promise<T> {
+  let started: Promise<T> | undefined;
+  try {
+    return await withLease(() => {
+      started = execute();
+      return started;
+    });
+  } catch (error) {
+    if (!started || !(error instanceof RuntimeConfigurationConflictError))
+      throw error;
+    return started;
+  }
+}
+
+async function waitForTool<T>(
+  execute: () => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (!signal) return execute();
+  const stopped = () =>
+    new DOMException('Stream aborted by client', 'AbortError');
+  if (signal.aborted) throw stopped();
+  let onStop!: () => void;
+  const cancellation = new Promise<never>((_, reject) => {
+    onStop = () => reject(stopped());
+  });
+  signal.addEventListener('abort', onStop, { once: true });
+  try {
+    // A non-cooperative executor may still finish. Observe its settlement
+    // without sending a late answer to a stopped turn.
+    return await Promise.race([cancellation, execute()]);
+  } finally {
+    signal.removeEventListener('abort', onStop);
+  }
+}
+
 export function guardRuntimeGenerationTools<T extends ITool>(
   tools: T[],
   isCurrent: () => boolean,
@@ -58,8 +100,24 @@ export function guardRuntimeGenerationTools<T extends ITool>(
         }
         return async (input: unknown, options?: unknown) => {
           if (!isCurrent()) throw new RuntimeConfigurationConflictError();
-          const operation = () => execute(input, options);
-          return runWhenCurrent ? runWhenCurrent(operation) : operation();
+          const context = options as
+            | {
+                abortController?: AbortController;
+                abortSignal?: AbortSignal;
+                toolContext?: { abortSignal?: AbortSignal };
+              }
+            | undefined;
+          const signal =
+            context?.abortController?.signal ??
+            context?.abortSignal ??
+            context?.toolContext?.abortSignal;
+          const operation = () =>
+            waitForTool(() => execute(input, options), signal);
+          if (!runWhenCurrent) return operation();
+          return runToolWithConfigurationLease(runWhenCurrent, () => {
+            if (!isCurrent()) throw new RuntimeConfigurationConflictError();
+            return operation();
+          });
         };
       },
     });

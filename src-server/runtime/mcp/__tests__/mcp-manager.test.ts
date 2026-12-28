@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const connectMCP = vi.fn();
@@ -800,6 +801,16 @@ describe('Station-owned MCP manager', () => {
     await expect(tools[0]?.execute?.({})).rejects.toThrow(
       'MCP tool call failed',
     );
+    for (const code of [
+      SdkErrorCode.ConnectionClosed,
+      SdkErrorCode.RequestTimeout,
+    ]) {
+      callTool.mockRejectedValueOnce(new SdkError(code, remoteText));
+      await expect(tools[0]?.execute?.({})).rejects.toThrow(
+        "Station can't tell whether this ran. Check before you try again.",
+      );
+    }
+    expect(callTool).toHaveBeenCalledTimes(3);
     expect(
       JSON.stringify(
         Object.values(logger).map((loggerMethod) => loggerMethod.mock.calls),
