@@ -27,7 +27,10 @@ import {
   reserveNewChatDefault,
   resetRecordNewChatDefaultForTests,
 } from '../hooks/useRecordNewChatDefault';
-import { useStartSelection } from '../hooks/useStartSelection';
+import {
+  resetStartChoicesForTests,
+  useStartSelection,
+} from '../hooks/useStartSelection';
 
 const state = vi.hoisted(() => ({
   config: undefined as Record<string, unknown> | undefined,
@@ -511,6 +514,37 @@ describe('the default for new chats', () => {
         problem: "Muse Code isn't available any more.",
         starts: undefined,
       });
+    });
+
+    test('on another Station it is not this one that says what is available', () => {
+      state.connections = [connection('claude', 'Claude Code')];
+      const list = [claude, muse];
+      const view = renderHook(
+        () =>
+          useStartSelection(
+            useNewChatSelectionModel({
+              agents: list,
+              projects: [],
+              selectedContext: GLOBAL_CONTEXT,
+            }),
+            GLOBAL_CONTEXT,
+          ),
+        {
+          wrapper: ({ children }) => (
+            <AuthorityPersistenceContext.Provider value={PERSISTENCE}>
+              {children}
+            </AuthorityPersistenceContext.Provider>
+          ),
+        },
+      );
+      const now = () => view.result.current;
+      expect(now().problem).toBe("Muse Code isn't available right now.");
+      act(() => now().setExecutionEnvironment(muse, 'studio-mac'));
+      expect(now().problem).toBeUndefined();
+      expect(now().agent?.slug).toBe('muse');
+      act(() => now().setExecutionEnvironment(muse, 'current'));
+      expect(now().problem).toBe("Muse Code isn't available right now.");
+      act(() => resetStartChoicesForTests());
     });
 
     test('until the engines are read, nobody is unavailable', () => {

@@ -26,6 +26,7 @@ import {
   clearLastChosenModel,
   trackLastChosenModel,
 } from './lastChosenModel';
+import { effectiveExecutionStationId } from './useExecutionStationCatalog';
 import type { useNewChatSelectionModel } from './useNewChatSelectionModel';
 import { trackContextAgent, useContextAgent } from './useRecentAgents';
 
@@ -204,12 +205,22 @@ export function useStartSelection(
     : agent && agent.slug === remembered && canStart(agent)
       ? 'remembered'
       : 'default';
+  // Another Station runs its own engines, so this one can't say it is missing.
+  const runsElsewhere =
+    settledHere !== undefined &&
+    effectiveExecutionStationId(
+      modelChoiceFor(settledHere)?.environmentId,
+      viewModel.selectedProject?.defaultEnvironment,
+    ) !== 'current';
   /**
    * The box's line when the Agent it names can't start. A start then opens the
    * list and sends nothing. Absent while that isn't known yet.
    */
   const problem =
-    settled && !waiting && !(settledHere && canStart(settledHere))
+    settled &&
+    !waiting &&
+    !runsElsewhere &&
+    !(settledHere && canStart(settledHere))
       ? startAgentProblem(settled, !selection.onStation(settled.slug))
       : undefined;
 
