@@ -1015,9 +1015,9 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
       screen.getByRole('region', { name: 'Engines that can use it' }),
     ).toBeTruthy();
     expect(row('Station').textContent).toContain('Needs OpenAI format');
-    expect(within(row('Station')).getByText('Answers')).toBeTruthy();
+    expect(within(row('Station')).getByText('Format supported')).toBeTruthy();
     const claudeRow = row('Claude Code');
-    expect(within(claudeRow).getByText('Answers')).toBeTruthy();
+    expect(within(claudeRow).getByText('Format supported')).toBeTruthy();
     expect(claudeRow.textContent).toMatch(/Needs Anthropic format · checked/);
     const codexRow = row('Codex');
     expect(within(codexRow).getByText("Doesn't answer")).toBeTruthy();
@@ -1027,7 +1027,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
   });
 
   test.each([
-    ['answers', 'Answers'],
+    ['answers', 'Format supported'],
     ['does-not-answer', "Doesn't answer"],
     ['unknown', "Couldn't confirm"],
   ])('D2: an answer of %s is the pill %s', (answer, pill) => {
@@ -1093,7 +1093,12 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     state.engines = [claude()];
     state.operator = false;
     renderPage(proxy(formats({})));
-    expect(within(row('Claude Code')).getByText('Answers')).toBeTruthy();
+    expect(
+      within(row('Claude Code')).getByText('Format supported'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
     expect(checkFormats).not.toHaveBeenCalled();
   });
 

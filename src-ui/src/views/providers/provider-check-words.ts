@@ -20,7 +20,7 @@ const NOTHING_SAVED = 'Nothing was saved.';
  * shared scrubber has taken out credential shapes, addresses and file paths: a
  * refusal's text can be somebody else's text.
  */
-function shortReason(
+export function shortReason(
   reason: string | undefined,
   limit = 120,
 ): string | undefined {

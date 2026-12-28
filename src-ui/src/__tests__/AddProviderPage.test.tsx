@@ -5,6 +5,7 @@
  * Nothing is saved until the check passes.
  */
 
+import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   fireEvent,
   render,
@@ -120,12 +121,13 @@ function renderPage(
   saved: Array<{
     id: string;
     type: string;
+    name?: string;
     config: Record<string, unknown>;
   }> = [],
 ) {
   return render(
     <AddProviderPage
-      saved={saved as never}
+      saved={saved.map((item) => savedRecord(item))}
       detected={{ ollama: false, bedrock: false }}
     />,
   );
@@ -136,7 +138,9 @@ function choose(name: string) {
 }
 
 /** What the save returns: the record the Station holds, which carries no key. */
-function savedRecord(overrides: Record<string, unknown> = {}) {
+function savedRecord(
+  overrides: Record<string, unknown> = {},
+): ModelConnectionConfig {
   return {
     id: 'saved-id',
     kind: 'model',
@@ -159,6 +163,7 @@ beforeEach(() => {
   navigateMock.mockReset();
   checkAsync.mockReset();
   saveAsync.mockReset();
+  routeMutate.mockReset();
   testAsync.mockReset();
   state.signedIn = [];
   state.engines = [];
@@ -300,7 +305,7 @@ describe('Add provider: pick a service', () => {
     ]);
     expect(screen.getByLabelText('Address')).toBeTruthy();
     expect(
-      screen.getByText(/The computer Station runs on opens this address/),
+      screen.getByText(/Station connects from its own computer/),
     ).toBeTruthy();
   });
 
@@ -1024,7 +1029,7 @@ describe('Add provider: a save that did not answer', () => {
       openProxy();
 
       await screen.findByText(
-        /Station couldn't confirm whether Proxy was added\./,
+        /Station couldn't confirm whether Hub was added\./,
         undefined,
         { timeout: 6000 },
       );
@@ -1034,7 +1039,7 @@ describe('Add provider: a save that did not answer', () => {
         data: [
           savedRecord({
             id: sentId(),
-            name: 'Proxy',
+            name: 'Hub',
             config: {
               baseUrl: ADDRESS,
               isProxy: true,
@@ -1046,7 +1051,7 @@ describe('Add provider: a save that did not answer', () => {
       }));
       fillProxy('second-placeholder-key');
 
-      await screen.findByText(/Proxy is in your providers now/, undefined, {
+      await screen.findByText(/Hub is in your providers now/, undefined, {
         timeout: 6000,
       });
       expect(saveAsync).toHaveBeenCalledTimes(2);
@@ -1348,8 +1353,7 @@ describe('Add provider: custom endpoint (customize-10)', () => {
   const open = (way = 'Hub or proxy') => {
     renderPage();
     // The custom endpoint is its own exit, below the catalogue.
-    if (way) choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
-    atAddress?.();
+    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
   };
   const press = () =>
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
@@ -1509,7 +1513,7 @@ describe('Add provider: custom endpoint (customize-10)', () => {
     renderPage([
       { id: 'a', type: 'openai-compat', name: 'hub', config: {} },
       { id: 'b', type: 'openai-compat', name: 'Hub 2', config: {} },
-    ] as never);
+    ]);
     choose('Hub or proxy');
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://localhost:4000' },
@@ -1571,24 +1575,26 @@ describe('Add provider: what the format check found, once saved', () => {
       testMessage: 'not-sent',
       ...(formats ? { formats } : {}),
     });
-    saveAsync.mockResolvedValue(
-      savedRecord({
-        name: 'CLIProxy',
-        config: {
-          baseUrl: 'http://localhost:8317',
-          apiKeyConfigured: true,
-          ...saved,
-        },
-        ...given.record,
-      }),
-    );
-    renderPage();
-    choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    const record = savedRecord({
+      name: 'CLIProxy',
+      config: {
+        baseUrl: 'http://localhost:8317',
+        apiKeyConfigured: true,
+        ...saved,
+      },
+      ...given.record,
+    });
+    saveAsync.mockResolvedValue(record);
+    const view = renderPage();
+    if (way) choose(way === 'Custom endpoint' ? 'Add a custom endpoint' : way);
+    atAddress?.();
     fireEvent.change(screen.getByLabelText('Address'), {
       target: { value: 'http://localhost:8317' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check and add' }));
     await screen.findByRole('heading', { name: /Connected\.|is saved, but/ });
+    view.rerender(<AddProviderPage saved={[record]} detected={{}} />);
+    return view;
   }
   const rowOf = (name: string) =>
     screen.getByText(name).closest('.page-row') as HTMLElement;
@@ -1606,7 +1612,7 @@ describe('Add provider: what the format check found, once saved', () => {
       { apiFormat: 'detect' },
     );
     const row = rowOf('Claude Code');
-    expect(within(row).getByText('Answers')).toBeTruthy();
+    expect(within(row).getByText('Format supported')).toBeTruthy();
     expect(within(row).queryByText('Not offered')).toBeNull();
     expect(
       within(row).getByRole('button', { name: 'Route Claude Code here' }),
@@ -1624,7 +1630,7 @@ describe('Add provider: what the format check found, once saved', () => {
       { apiFormat: 'detect' },
     );
     const codex = rowOf('Codex');
-    expect(within(codex).getByText('Answers')).toBeTruthy();
+    expect(within(codex).getByText('Format supported')).toBeTruthy();
     expect(codex.textContent).toContain('Needs OpenAI Responses format');
     expect(
       within(codex).getByRole('button', { name: 'Route Codex here' }),
@@ -1671,7 +1677,7 @@ describe('Add provider: what the format check found, once saved', () => {
     );
     const row = rowOf('Claude Code');
     expect(within(row).queryByRole('button')).toBeNull();
-    expect(within(row).queryByText('Answers')).toBeNull();
+    expect(within(row).queryByText('Format supported')).toBeNull();
     expect(within(row).getByText('Needs a key')).toBeTruthy();
     expect(
       within(row).getByRole('link', { name: 'Add a key' }).getAttribute('href'),
@@ -1679,12 +1685,36 @@ describe('Add provider: what the format check found, once saved', () => {
   });
 
   test.each([
-    {
-      when: 'the check after saving fails',
-      arrange: () => testAsync.mockResolvedValue({ healthy: false }),
-      chip: 'Not confirmed',
-      words: "CLIProxy didn't pass its last check.",
+    ['failed', 'The hub timed out.'],
+    ['unknown', 'Station received no result for the check after saving.'],
+  ])(
+    'a %s recheck gives one recovery action and no routes',
+    async (state, reason) => {
+      if (state === 'failed')
+        testAsync.mockResolvedValue({
+          healthy: false,
+          reason: 'The hub timed out.',
+        });
+      else testAsync.mockRejectedValue(new Error('Disconnected'));
+      await addAddress(
+        'Hub or proxy',
+        { ...all, 'anthropic-messages': 'answers' },
+        { isProxy: true },
+      );
+      expect(screen.getByRole('alert').textContent).toContain(reason);
+      expect(
+        screen.queryByRole('region', { name: 'What can use it' }),
+      ).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Open provider' }));
+      expect(navigateMock).toHaveBeenCalledWith(
+        '/customize/providers/saved-id',
+      );
+      expect(routeMutate).not.toHaveBeenCalled();
     },
+  );
+
+  test.each([
     {
       when: 'the saved address is turned off',
       saved: { enabled: false },
@@ -1705,8 +1735,7 @@ describe('Add provider: what the format check found, once saved', () => {
     },
   ])(
     'an address that answers is not offered to Claude Code when $when',
-    async ({ arrange, saved, engines, chip, words }) => {
-      arrange?.();
+    async ({ saved, engines, chip, words }) => {
       await addAddress(
         'Hub or proxy',
         { ...all, 'anthropic-messages': 'answers' },
@@ -1719,13 +1748,29 @@ describe('Add provider: what the format check found, once saved', () => {
       const row = rowOf('Claude Code');
       expect(within(row).getByText(chip)).toBeTruthy();
       expect(row.textContent).toContain(words);
-      expect(within(row).queryByText('Answers')).toBeNull();
+      expect(within(row).queryByText('Format supported')).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Route Claude Code here' }),
       ).toBeNull();
       expect(routeMutate).not.toHaveBeenCalled();
     },
   );
+
+  test('removing the saved hub closes its route confirmation', async () => {
+    const view = await addAddress(
+      'Hub or proxy',
+      { ...all, 'anthropic-messages': 'answers' },
+      { isProxy: true },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    view.rerender(<AddProviderPage saved={[]} detected={{}} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+    expect(routeMutate).not.toHaveBeenCalled();
+  });
 
   test('a route names what it clears, saves nothing when cancelled, and says so when it is done', async () => {
     const custom = {
@@ -1786,6 +1831,12 @@ describe('Add provider: what the format check found, once saved', () => {
       .getAllByRole('button', { name: /^Route .* here$/ })
       .map((button) => button.textContent);
     expect(routes).toEqual(['Route Codex here', 'Route Claude Code here']);
+    const first = screen.getByRole('button', { name: 'Route Codex here' });
+    expect(first.classList.contains('button--primary')).toBe(true);
+    expect(
+      first.compareDocumentPosition(rowOf("Station's own engine")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     // Nothing is attached by having come from there.
     expect(routeMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Codex' }));

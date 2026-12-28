@@ -919,7 +919,10 @@ function EngineConnectionPage({
               <PublicRegistryUpdateNotice entry={registryEntry} />
               {(form.type === 'claude' || form.type === 'codex') && (
                 <EngineRunsThrough
-                  managedLocked={managedEnvironmentLocked(selectedManagedState)}
+                  managedLocked={
+                    selectedManagedState?.disallowed ||
+                    managedEnvironmentLocked(selectedManagedState)
+                  }
                   connection={form}
                   engineName={form.name}
                   engine={form.type}

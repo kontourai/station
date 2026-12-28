@@ -200,6 +200,7 @@ describe('a hub, from the engine', () => {
     state.operator = false;
     const { unmount } = renderPicker();
     expect(link()).toBeNull();
+    expect(screen.getByLabelText('Provider')).toHaveProperty('disabled', true);
     unmount();
     state.operator = true;
     renderPicker('claude', vi.fn(), undefined, { managedLocked: true });
@@ -287,12 +288,30 @@ describe('a hub, from the engine', () => {
         authorityKey = 'other';
       },
     },
+    {
+      what: 'operator access',
+      change: () => {
+        state.operator = false;
+      },
+    },
     { what: 'the engine', engine: 'codex' },
     {
       what: 'the hub',
       change: () => {
         state.providers = [
           provider('hub', 'Team hub', { enabled: false }, ANTHROPIC),
+        ];
+      },
+    },
+    {
+      what: 'the hub address',
+      change: () => {
+        const hub = provider('hub', 'Team hub', {}, ANTHROPIC);
+        state.providers = [
+          {
+            ...hub,
+            config: { ...hub.config, baseUrl: 'https://changed.test' },
+          },
         ];
       },
     },
@@ -311,6 +330,11 @@ describe('a hub, from the engine', () => {
       expect(screen.getByRole('dialog')).toBeTruthy();
       change?.();
       rerender(picker(engine, onChange, undefined, given));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      authorityKey = 'test';
+      state.operator = true;
+      state.providers = [provider('hub', 'Team hub', {}, both)];
+      rerender(picker('claude', onChange));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(onChange).not.toHaveBeenCalled();
     },
@@ -370,7 +394,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     renderPicker('claude');
 
     expect(options('Through a proxy')).toEqual([
-      { text: 'CLIProxy · Answers in Anthropic format', disabled: false },
+      { text: 'CLIProxy · Anthropic format supported', disabled: false },
     ]);
     expect(options("Can't be used by Claude Code")).toEqual([
       {
@@ -393,7 +417,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     renderPicker('codex');
 
     expect(options('Through a proxy')).toEqual([
-      { text: 'Gateway · Answers in OpenAI Responses format', disabled: false },
+      { text: 'Gateway · OpenAI Responses format supported', disabled: false },
     ]);
     expect(options("Can't be used by Codex")).toEqual([
       {
@@ -533,7 +557,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
 
     expect(check()).toBeNull();
     expect(options('Through a proxy')).toEqual([
-      { text: 'Known · Answers in Anthropic format', disabled: false },
+      { text: 'Known · Anthropic format supported', disabled: false },
     ]);
     expect(options("Can't be used by Claude Code")).toEqual([
       { text: 'New proxy · Not checked yet', disabled: true },
@@ -598,7 +622,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     expect(
       options('Through a proxy').filter((option) => /Known/.test(option.text)),
     ).toEqual([
-      { text: 'Known · Answers in Anthropic format', disabled: false },
+      { text: 'Known · Anthropic format supported', disabled: false },
     ]);
   });
 

@@ -58,6 +58,7 @@ import {
   addFoundWords,
   addUnconfirmedWords,
   checkRefusalWords,
+  shortReason,
 } from './provider-check-words';
 import { type Recheck, useProviderCheck } from './useProviderCheck';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
@@ -588,7 +589,7 @@ function KeyStep({
           error={refusalNote('address', addressErrorId)}
           hint={
             endpoint
-              ? `The computer Station runs on opens this address, so localhost means that computer, not the device in front of you.${way.id === 'proxy' ? ' CLIProxyAPI usually answers at http://localhost:8317, LiteLLM at http://localhost:4000.' : ''}`
+              ? `Station connects from its own computer. That’s where localhost points.${way.id === 'proxy' ? ' Try http://localhost:8317 for CLIProxyAPI or http://localhost:4000 for LiteLLM.' : ''}`
               : undefined
           }
         >
@@ -869,6 +870,7 @@ function modelNames(
 
 function VerifiedStep({
   way,
+  current,
   saved,
   check,
   recheck,
@@ -876,6 +878,7 @@ function VerifiedStep({
   intended,
 }: {
   way: CatalogueWay;
+  current: ProviderConnection | undefined;
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
   recheck: Recheck;
@@ -885,13 +888,29 @@ function VerifiedStep({
   intended?: AgentConnectionView;
 }) {
   const { navigate } = useNavigation();
-  const confirmed = recheck.state === 'passed';
+  // A save receipt describes the original address. A later list may no longer
+  // contain it, or the operator may have changed its address or key.
+  const listsFormats = byAddress(way);
+  const matches =
+    !!current &&
+    current.config.baseUrl === saved.config.baseUrl &&
+    current.config.apiKeyConfigured === saved.config.apiKeyConfigured &&
+    current.config.apiFormat === saved.config.apiFormat;
+  const confirmed = recheck.state === 'passed' && (!listsFormats || matches);
+  const routed =
+    intended?.enabled && intended.config.proxyConnectionId === saved.id;
   const listed = check.modelCount ?? check.models.length;
   const names = modelNames(check.models);
-  // An address the person added is listed by format, with what its own check
-  // just found: Claude Code, Codex and OpenCode, as on its page. A service
-  // preset keeps its two plain rows.
-  const listsFormats = byAddress(way);
+  const stationRow = (
+    <PageRow
+      title="Station's own engine"
+      description={
+        names
+          ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
+          : 'Its models appear in the model picker for Station chats.'
+      }
+    />
+  );
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -912,7 +931,7 @@ function VerifiedStep({
           ariaLabel="Provider checked"
         >
           {[
-            names
+            names && !intended
               ? `${names}${listed > check.models.length ? ' and more' : ''}.`
               : undefined,
             check.testMessage === 'sent'
@@ -933,54 +952,47 @@ function VerifiedStep({
           title={`${saved.name} is saved, but Station could not confirm it afterwards.`}
           ariaLabel="Provider saved, not confirmed"
         >
-          The check before saving passed. Open the provider page and choose
-          Retry check to see where it stands.
+          {recheck.state === 'failed'
+            ? (shortReason(recheck.reason) ??
+              'The connection check failed after saving.')
+            : recheck.state === 'unknown'
+              ? 'Station received no result for the check after saving.'
+              : 'The saved address is unavailable or its settings changed.'}{' '}
+          Open the provider and choose Retry check.
         </PageCallout>
       )}
-      <PageGroup label="What can use it">
-        <PageGroupList>
-          <PageRow
-            title="Station's own engine"
-            status={
-              confirmed ? undefined : (
-                <StatusChip tone="caution">Not confirmed</StatusChip>
-              )
-            }
-            description={
-              !confirmed
-                ? `Its models can be used once a check of ${saved.name} passes.`
-                : names
-                  ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
-                  : 'Its models appear in the model picker for Station chats.'
-            }
-          />
-          {listsFormats ? (
-            <ProxyEngineRows
-              provider={saved}
-              engines={engines}
-              unconfirmed={!confirmed}
-              intended={intended?.id}
-              {...(check.formats ? { formats: check.formats } : {})}
-            />
-          ) : (
-            <>
-              <PageRow
-                title="Claude Code"
-                status={<StatusChip tone="neutral">Not offered</StatusChip>}
-                description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+      {confirmed && (
+        <PageGroup label="What can use it">
+          <PageGroupList>
+            {!intended && stationRow}
+            {listsFormats ? (
+              <ProxyEngineRows
+                provider={current ?? saved}
+                engines={engines}
+                intended={intended?.id}
+                formats={check.formats}
               />
-              <PageRow
-                title="OpenCode"
-                status={<StatusChip tone="neutral">Not offered</StatusChip>}
-                description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
-              />
-            </>
-          )}
-        </PageGroupList>
-      </PageGroup>
+            ) : (
+              <>
+                <PageRow
+                  title="Claude Code"
+                  status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                  description="Claude Code needs a provider that answers in Anthropic's format, through a proxy."
+                />
+                <PageRow
+                  title="OpenCode"
+                  status={<StatusChip tone="neutral">Not offered</StatusChip>}
+                  description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
+                />
+              </>
+            )}
+            {intended && stationRow}
+          </PageGroupList>
+        </PageGroup>
+      )}
       <div className="add-provider__actions">
         <Button
-          variant="primary"
+          variant={confirmed && (!intended || routed) ? 'primary' : 'secondary'}
           onClick={() =>
             navigate(
               intended
@@ -991,8 +1003,11 @@ function VerifiedStep({
         >
           {intended ? `Back to ${intended.name}` : 'Done'}
         </Button>
-        <Button onClick={() => navigate(`/customize/providers/${saved.id}`)}>
-          Open provider page
+        <Button
+          variant={confirmed ? 'secondary' : 'primary'}
+          onClick={() => navigate(`/customize/providers/${saved.id}`)}
+        >
+          {confirmed ? 'Open provider page' : 'Open provider'}
         </Button>
       </div>
     </div>
@@ -1026,7 +1041,11 @@ export function AddProviderPage({
       ? null
       : new URLSearchParams(window.location.search).get('engine'),
   );
-  const intended = engines.data?.find((entry) => entry.id === intendedId);
+  const intended = engines.data?.find(
+    (entry) =>
+      entry.id === intendedId &&
+      (entry.type === 'claude' || entry.type === 'codex'),
+  );
   // A service found on this computer opens straight at its check.
   const [step, setStep] = useState<Step>(() => {
     const service =
@@ -1094,6 +1113,7 @@ export function AddProviderPage({
             <VerifiedStep
               way={step.way}
               saved={step.saved}
+              current={saved.find((provider) => provider.id === step.saved.id)}
               check={step.check}
               recheck={step.recheck}
               engines={engines.data}

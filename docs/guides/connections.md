@@ -1775,28 +1775,30 @@ tested against local stand-ins for AWS sign-in and Kiro's portal and service.
 
 ## Route an engine through a model proxy
 
-A hub (also called a proxy or gateway, such as CLIProxyAPI or LiteLLM) answers for
-many models at one address. To run Claude Code or Codex through one:
+A hub or proxy such as CLIProxyAPI or LiteLLM can serve several models at one
+address. You can save more than one hub.
 
-1. Open **Engines → Claude Code** or **Engines → Codex** and choose **Add a hub or
-   proxy** under **Runs through**, or choose **Hub or proxy** in **Providers → Add
-   provider**. The engine's link is there for the Station operator, and not while your
-   organization's policy holds the route.
-2. Give it a name, its address and its key, then **Check and add**. The computer
-   Station runs on opens the address: `localhost` is that computer. Station finds out
-   by itself which formats the hub answers.
-3. Under **What can use it**, choose **Route Claude Code here** or **Route Codex
-   here** and confirm. The question names what changes: every chat on that engine,
-   including ones already open, and the environment variables, config folder setting and
-   default model saved for the engine, which are cleared. **Cancel** changes nothing.
-   The row then says **In use**, and **Back to Claude Code** (or Codex) returns to the
-   engine you came from, whose row comes first. The hub is named there with its address,
-   and in **Providers** each hub shows its name, address and port, so two are told apart.
+1. In **Engines**, open Claude Code or Codex. Under **Runs through**, choose
+   **Add a hub or proxy**. This link is available to the Station operator when
+   the engine is on and its route is unmanaged. You can also open **Providers →
+   Add provider → Hub or proxy**.
+2. Give the hub a name, address and key. Station opens the address, so
+   `localhost` means Station’s computer. Choose **Check and add**. Station
+   detects the supported formats unless you specify one under **Advanced**.
+3. Under **What can use it**, the engine you started from comes first.
+   **Format supported** means the address answered that engine's format check.
+   Choose **Route Claude Code here** or **Route Codex here**. Review the
+   effect on every chat for that engine, including open chats. Confirming
+   clears the engine's saved environment variables, config folder setting
+   and default model. **Cancel** keeps the current route and settings.
+4. Look for **In use**. Choose **Back to Claude Code** or **Back to Codex**
+   to see the hub's name and address. **Providers** also shows each hub's
+   address and port.
 
-An engine that can't be attached has no route button. Its row says what is missing: the
-check after saving didn't pass, the hub or the engine is turned off, the hub has no key,
-the engine isn't on this Station, the address doesn't answer the engine's format, or your
-organization manages the engine. A link leads to where you put it right.
+If Station saves the hub but cannot confirm the connection, choose **Open
+provider** and **Retry check**. Routing stays unavailable until the check
+passes. An engine also needs a saved key, a supported format and permission
+to change its route. Check that both the engine and the hub are turned on.
 
 A saved hub is also in the **Provider** list under **Runs through** on the engine's page.
 Choosing it there, or going back to the engine's own sign-in, asks the same question

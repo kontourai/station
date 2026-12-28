@@ -85,6 +85,33 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
     const { pathname } = new URL(request.url());
     const method = request.method();
     const id = pathname.replace(/^\/api\/connections\//, '');
+    if (method === 'GET' && pathname === '/api/analytics/usage-rollup') {
+      const window = { from: '2026-11-25', to: '2026-12-01' };
+      return ok(route, {
+        window,
+        rows: [],
+        coverage: [{ stationId: 'local', state: 'complete', window }],
+        receipts: [],
+      });
+    }
+    if (method === 'GET' && pathname === '/api/connections/agents/catalog')
+      return ok(route, []);
+    if (
+      method === 'GET' &&
+      pathname === '/api/connections/agent/claude/accounts'
+    )
+      return ok(route, { accounts: [], activeProfileRef: null });
+    if (
+      method === 'GET' &&
+      pathname === '/api/connections/agent/claude/credential-recovery'
+    )
+      return route.fulfill({
+        status: 404,
+        json: {
+          success: false,
+          error: 'Credential recovery is not available for this connection.',
+        },
+      });
     if (pathname === '/api/plugins/visibility')
       return ok(route, { revision: 1, plugins: [], people: [] });
     if (method === 'GET' && pathname === '/api/connections/models')
@@ -129,7 +156,7 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
   };
 }
 
-async function addHub(page: Page) {
+async function addHub(page: Page, confirmed = true) {
   await page.getByLabel('Name', { exact: true }).fill('CLIProxy');
   await page
     .getByLabel('Address', { exact: true })
@@ -139,7 +166,9 @@ async function addHub(page: Page) {
     .fill('placeholder-key-not-real');
   await page.getByRole('button', { name: 'Check and add' }).click();
   await expect(
-    page.getByRole('region', { name: 'What can use it' }),
+    confirmed
+      ? page.getByRole('region', { name: 'What can use it' })
+      : page.getByRole('alert', { name: 'Provider saved, not confirmed' }),
   ).toBeVisible();
 }
 
@@ -174,7 +203,8 @@ const SCENES: ReadonlyArray<{
     title: 'its address and key',
     path: HUB_SETUP,
     answers: {},
-    act: (page) => expect(page.getByLabel('Address')).toBeVisible(),
+    act: (page) =>
+      expect(page.getByLabel('Address', { exact: true })).toBeVisible(),
   },
   {
     name: 'attach',
@@ -217,8 +247,13 @@ const SCENES: ReadonlyArray<{
     path: HUB_SETUP,
     answers: { confirms: false },
     act: async (page) => {
-      await addHub(page);
-      await expect(routeClaude(page)).toHaveCount(0);
+      await addHub(page, false);
+      await expect(
+        page.getByRole('button', { name: 'Open provider', exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Route / })).toHaveCount(
+        0,
+      );
     },
   },
   {
@@ -226,16 +261,35 @@ const SCENES: ReadonlyArray<{
     title: 'the way there from an engine',
     path: '/customize/engines/claude',
     answers: {
-      saved: [hub('home', 'Home hub'), hub('team', 'Team hub')],
+      saved: [
+        hub('home', 'Home hub'),
+        hub('team', 'Team hub', {
+          config: {
+            baseUrl: 'http://localhost:4000',
+            apiKeyConfigured: true,
+            isProxy: true,
+          },
+        }),
+      ],
     },
-    act: (page) =>
-      page
+    act: async (page) => {
+      const picker = page.getByRole('combobox', {
+        name: 'Provider',
+        exact: true,
+      });
+      await expect(picker).toBeEnabled();
+      await expect(
+        picker.getByRole('option', { name: /Team hub/ }),
+      ).toBeEnabled();
+      await page
         .getByRole('link', { name: 'Add a hub or proxy' })
-        .scrollIntoViewIfNeeded(),
+        .scrollIntoViewIfNeeded();
+    },
   },
 ];
 
-const ROUTES = /\/api\/(?:connections(?:\/|$|\?)|plugins\/visibility(?:$|\?))/;
+const ROUTES =
+  /\/api\/(?:connections(?:\/|$|\?)|(?:plugins\/visibility|analytics\/usage-rollup)(?:$|\?))/;
 
 /** Every scene on a computer in light and on a phone in dark. */
 export function hubSetupScreens() {

@@ -169,21 +169,35 @@ export function EngineRunsThrough({
     owner: string;
     from: string;
     to: string;
+    address: unknown;
   } | null>(null);
   const picked =
     question?.owner === owner &&
     question.from === current &&
     !managedLocked &&
-    (question.to === '' || usable.some(({ item }) => item.id === question.to))
+    mayCheck &&
+    !saving &&
+    connection.enabled &&
+    (question.to === '' ||
+      usable.some(
+        ({ item }) =>
+          item.id === question.to && item.config.baseUrl === question.address,
+      ))
       ? question.to
       : null;
+  if (question && picked === null) setQuestion(null);
   const pickedName =
     picked === ''
       ? own
       : (candidates.find((item) => item.id === picked)?.name ?? 'this proxy');
   function chooseProvider(value: string) {
     if (value === 'custom' || value === current) return;
-    setQuestion({ owner, from: current, to: value });
+    setQuestion({
+      owner,
+      from: current,
+      to: value,
+      address: candidates.find((item) => item.id === value)?.config.baseUrl,
+    });
   }
 
   return (
@@ -201,7 +215,13 @@ export function EngineRunsThrough({
           <Select
             id={`${id}-provider`}
             value={picked ?? current}
-            disabled={managedLocked || saving || apply.isPending}
+            disabled={
+              !mayCheck ||
+              !connection.enabled ||
+              managedLocked ||
+              saving ||
+              apply.isPending
+            }
             onChange={(event) => chooseProvider(event.target.value)}
           >
             <option value="">{own}</option>
@@ -338,7 +358,7 @@ export function EngineRunsThrough({
       <div className="engine-runs-through__links">
         {/* Only the operator can have a provider checked and saved, and a route
             the policy holds is not changed from here. */}
-        {needsFormat && mayCheck && !managedLocked && (
+        {needsFormat && mayCheck && connection.enabled && !managedLocked && (
           <InlineLink
             to={`/customize/providers/new?service=proxy&engine=${encodeURIComponent(connection.id)}`}
             className="engine-runs-through__link"

@@ -127,7 +127,7 @@ export function proxyRouteFor(
   if (answer === 'answers') {
     return {
       state: 'usable',
-      note: `Answers in ${FORMAT_WORDS[needs].name}`,
+      note: `${FORMAT_WORDS[needs].name} supported`,
     };
   }
   if (answer === 'does-not-answer') {
