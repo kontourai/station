@@ -52,7 +52,7 @@ export function previewNotificationSound(sound: NotificationSound): void {
   });
 }
 
-export function isNeedsYouNotification(category: string): boolean {
+function isNeedsYouNotification(category: string): boolean {
   const outcome = classifyNotificationCategory(category);
   return outcome === 'needs-input' || outcome === 'failed';
 }
