@@ -2307,7 +2307,6 @@ fn is_identity_file(name: &str) -> bool {
 /// in the background while a first start is under way, and a process that ended
 /// may have left one. It never says that a list was there. The same rule as
 /// `isListLock` in the CLI's profile-store.ts.
-#[cfg(not(mobile))]
 fn is_list_lock(path: &std::path::Path) -> bool {
     let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
         return false;
