@@ -2892,6 +2892,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeSession?.replay || importedSessionId
       ? undefined
       : (sessionContextConversationId ?? undefined),
+    // What became of its copy is known a moment after its Session ended.
+    activeOrchestrationSession?.status === 'closed'
+      ? {
+          endedAt:
+            activeOrchestrationSession.lifecycleChangedAt ??
+            activeOrchestrationSession.lastEventAt ??
+            activeOrchestrationSession.updatedAt,
+        }
+      : undefined,
   ).data;
   const copyActions = useDockCopyActions({
     conversationId: activeSession?.conversationId,

@@ -31,6 +31,7 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
@@ -730,7 +731,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       details: { worktreeParentPath: parent, worktreePath: metadata.path },
     });
     expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
-      metadata.path,
+      gitPath(metadata.path),
     );
     expect(claude.startSession).not.toHaveBeenCalled();
   });

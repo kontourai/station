@@ -1248,6 +1248,13 @@ window's live registry completed by each session's reported
 its subagents started lists them. The scope is the shared `<Tabs fill>`
 strip, and under This chat the chat's title says which chat it means.
 
+**An ended delegate's copy (2026-12-27).** Under This chat, a delegate that
+ended says what became of its own worktree: why Station kept the folder, as text
+in its row, or that its commits are on branches. The branch line stands under
+the row, not in it, because it has a control of its own, **Show changes**, and
+the row is one button. The line counts commits and names no branch. The names
+are in the view that Show changes opens.
+
 **Open-on-tap amendment (2026-11-29).** Every Agents row whose work has a
 chat opens it on a tap: an engine subagent with a transcript, and a Station
 delegate whether running or settled, as a `ChildWorkRow` or as This chat's
