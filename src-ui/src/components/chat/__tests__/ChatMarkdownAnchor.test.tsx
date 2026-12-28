@@ -24,7 +24,7 @@ const openPullRequestInRegion = vi.fn(() => ({ ok: true }) as never);
 const openFilePreviewInRegion = vi.fn(() => ({ ok: true }) as never);
 const openNativeExternalLink = vi.fn(async (_url: string) => true);
 let tauri = false;
-let model: object | null = { regions: {}, openSurfaceInRegion: vi.fn() };
+let model: object | null = null;
 
 vi.mock('../../../contexts/useOpenInRegion', () => ({
   openPullRequestInRegion: (...args: unknown[]) =>
@@ -66,6 +66,7 @@ import type { RelatedOpenOutcome } from '../../../contexts/openRelatedFilePrevie
 import { PaneRelationsProvider } from '../../../contexts/PaneRelationsContext';
 import { toastStore } from '../../../contexts/ToastContext';
 import { UnsavedGuardOwnerContext } from '../../../contexts/UnsavedGuardOwnerContext';
+import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../../../regions/region-model';
 import { ChatMarkdownAnchor } from '../ChatMarkdownAnchor';
 import {
   MarkdownLinkContext,
@@ -109,7 +110,10 @@ function click(anchor: HTMLAnchorElement, init: MouseEventInit = {}): boolean {
 beforeEach(() => {
   repositoryContext = undefined;
   tauri = false;
-  model = { regions: {}, openSurfaceInRegion: vi.fn() };
+  model = {
+    regions: DEFAULT_DEVICE_REGION_ARRANGEMENT,
+    openSurfaceInRegion: vi.fn(),
+  };
 });
 
 afterEach(() => {
