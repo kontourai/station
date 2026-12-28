@@ -1,4 +1,5 @@
 import { AUTOMATION_RULE_MODES } from '@kontourai/station-contracts/automation';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
@@ -86,7 +87,7 @@ export function createIsolatedRepairRoutes(options: {
           error instanceof z.ZodError
             ? 'Invalid isolated repair request'
             : error instanceof RepairsUnavailableHereError
-              ? error.message
+              ? DOCKER_REPAIRS_ON_WINDOWS
               : 'Isolated repair operation refused or unavailable',
       },
       error instanceof z.ZodError ? 400 : 409,

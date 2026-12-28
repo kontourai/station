@@ -1006,9 +1006,8 @@ export function configureRuntimeSupportServices(
         label: 'Isolated GitHub repairs',
         description:
           'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
-        ...(process.platform === 'win32'
-          ? { unavailable: DOCKER_REPAIRS_ON_WINDOWS }
-          : {}),
+        unavailable:
+          process.platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
       });
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined
