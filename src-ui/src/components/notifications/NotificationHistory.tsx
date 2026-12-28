@@ -49,7 +49,12 @@ import {
 import { chatOf } from './chat-of';
 import { ForYouRow } from './ForYouRow';
 import { useForYouSeen } from './for-you-seen';
-import { overNotice, useHeldRows, useOnList } from './held-rows';
+import {
+  leavesWithNumber,
+  overNotice,
+  useHeldRows,
+  useOnList,
+} from './held-rows';
 import {
   groupByChat,
   inboxLists,
@@ -176,6 +181,8 @@ function NotificationHistoryPanel({
     lists.needsYou,
     inbox.attentionComplete && !jobs.isPending,
     inPanel,
+    undefined,
+    leavesWithNumber,
   );
   const sent = useHeldRows(
     forYou.mentions.map((item) => ({ key: item.id, item })),

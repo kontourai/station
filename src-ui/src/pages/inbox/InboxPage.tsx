@@ -36,6 +36,7 @@ import { UnsentRow } from '../../components/needs/UnsentRow';
 import { useOpenNeed } from '../../components/needs/useOpenNeed';
 import { chatOf } from '../../components/notifications/chat-of';
 import {
+  leavesWithNumber,
   overNotice,
   useHeldRows,
   useOnList,
@@ -227,6 +228,7 @@ function Inbox({
     // An empty column of its own has nothing below it that could move.
     () => !(columns > 1 && nothingShown.current) && (onNeeds() || onMiddle()),
     linked,
+    leavesWithNumber,
   );
   useEffect(() => {
     nothingShown.current = needs.rows.length === 0;

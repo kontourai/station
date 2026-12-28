@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { KeyedRow } from './inbox-lists';
+import type { InboxLists, KeyedRow } from './inbox-lists';
 
 export interface HeldRow<T> extends KeyedRow<T> {
   /** The source no longer lists it; the row keeps its place until released. */
@@ -17,11 +17,12 @@ export interface HeldRow<T> extends KeyedRow<T> {
  * The rows to show, given those already on screen. A row on screen keeps its
  * place, with fresh content, even after its source drops it. A row that is new
  * is only counted: adding it would move the buttons below it while somebody is
- * reading or about to press one.
+ * reading or about to press one. `leavesAtOnce` names what is not kept.
  */
 export function holdRows<T>(
   shown: readonly HeldRow<T>[],
   incoming: readonly KeyedRow<T>[],
+  leavesAtOnce: (item: T) => boolean = () => false,
 ): { rows: HeldRow<T>[]; waiting: number } {
   const next = new Map(incoming.map((row) => [row.key, row]));
   const rows = shown.map((row) => {
@@ -29,7 +30,10 @@ export function holdRows<T>(
     next.delete(row.key);
     return fresh ? { ...fresh, gone: false } : { ...row, gone: true };
   });
-  return { rows, waiting: next.size };
+  return {
+    rows: rows.filter(({ gone, item }) => !(gone && leavesAtOnce(item))),
+    waiting: next.size,
+  };
 }
 
 const pageHidden = () => document.visibilityState === 'hidden';
@@ -87,6 +91,7 @@ export function useHeldRows<T>(
   settled: boolean,
   onList: () => boolean,
   linked?: string,
+  leavesAtOnce?: (item: T) => boolean,
 ) {
   const shown = useRef<{ rows: HeldRow<T>[]; release: number } | null>(null);
   const [release, setRelease] = useState(0);
@@ -99,7 +104,7 @@ export function useHeldRows<T>(
   };
   const kept =
     shown.current?.release === release && !pageHidden()
-      ? holdRows(shown.current.rows, incoming)
+      ? holdRows(shown.current.rows, incoming, leavesAtOnce)
       : all;
   const stale = kept.waiting > 0 || kept.rows.some(({ gone }) => gone);
   const has = (rows: readonly { key: string }[]) =>
@@ -130,6 +135,15 @@ export function useHeldRows<T>(
 
   return { ...held, showNew };
 }
+
+/**
+ * What needs the person leaves the page and the bell in the same step as their
+ * number. Only a request stays under the person's hand, because its card then
+ * says itself what became of it.
+ */
+export const leavesWithNumber = (
+  entry: InboxLists['needsYou'][number]['item'],
+): boolean => entry.kind !== 'request';
 
 /**
  * What a held card says once nothing waits any more, instead of buttons that
