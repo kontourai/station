@@ -377,8 +377,9 @@ between. An attached session with a pending episode reads Running
 The release names the episode's last terminal event, the same key the card
 derives from the event log, and the card dates that Done from the release on
 every rebuild. A finish held past the two-minute alert window therefore still
-alerts once, even when the send waits out the per-phone floor. The Station
-notification is left to the card, so this is the phone's only alert. A
+alerts once, even when the send waits out the per-phone floor. That alert is
+the card's only on a phone that gets no pushes of its own; elsewhere the
+Station notification rings and the card shows the finish in silence. A
 change to the episodes flushes the card, so a hold that releases with no bus
 event updates it by the next recheck. A Done alerts only under its released
 key: a successful `session.exited` after the turn keeps the released entry
@@ -812,16 +813,12 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   two the queue leaves the next slot free for the card, so a burst cannot
   starve it, and the count is cleared when the card sends or has nothing
   left to send.
-  It does not retry a failed send (like Web Push); a 410 clears the
-  registration. It does not carry what the card already announces: the
-  same `isCardAlerted` rule as the iOS alert channel (see "What is carried"
-  under "iOS: notification alerts"), which requires the `onActivityCard`
-  mark the approval-inbox and turn-completion writers set only when the card
-  carries the event. So an orchestration approval or a Done or Failed turn
-  in a listed session, and the registry twin of a Station-agent approval,
-  are left to the card; an approval in an ephemeral session, a stopped
-  turn, and every other registry approval are carried. The known edges
-  listed there apply on Android too. On the
+  An attention or failed alert the gateway could not take is tried again up
+  to five times over some minutes, unless its retract or a newer version
+  comes first; each try carries the first one's `created_at`, so the phone
+  drops a repeat. Anything else is not tried again (like Web Push); a 410
+  clears the registration. This push is what rings, also for what the card
+  shows (see "What rings" under "iOS: notification alerts"). On the
   phone (`StationNotifications.kt`) each urgency has its own notification
   channel; one Android notification per id per registration; a history of
   the newest `created_at` seen per id (64 ids) drops a duplicate or older
@@ -1145,57 +1142,19 @@ the route answers 503. The gateway is deployed by hand
   stamped `sk` against the pinned Station key, plus Apple's notification
   filtering entitlement (`com.apple.developer.usernotifications.filtering`),
   without which an extension cannot suppress a push, only rewrite it.
-- **What is carried.** What the Live Activity card already announces is not
-  sent as an alert, so one event is not announced twice:
-  `isCardAlerted(notification)` in `delivery/card-alerted-categories.ts`
-  (shared with Android's alert channel, #2588). It is true only for an
-  `approval-request`, `turn-completed`, `turn-stopped` or `turn-failed`
-  record that its writer marked `onActivityCard: true` and whose metadata
-  says it is about an orchestration session (`sessionKind: 'runtime'` with
-  a `sessionId`, and `requestKind`, when present, `'orchestration'`),
-  because the card is built from the orchestration session read model. The
-  writers (approval-inbox.ts, turn-completion-notifications.ts) mark a
-  record only when the card carries its event: the session is not
-  ephemeral (inbound webhooks start ephemeral sessions, which
-  `listSessionReadModel` leaves out), and a turn terminal leaves the session
-  Done or Failed on the card (an aborted or cancelled turn folds to
-  `canceled`, which the card leaves off, so a stopped turn still alerts). No
-  other source may set the mark: `schedule()` refuses it from REST
-  `POST /notifications`, providers and every other producer.
-  One registry approval is on the card too: a Station-agent
-  session relays each turn through `/chat`, so a tool approval there is both
-  a registry approval and, republished by the adapter, the thread's
-  orchestration `request.opened`. The relay names its thread in the
-  internal `x-station-orchestration-thread` header (accepted only from a
-  direct internal caller, and only for the request's own conversation), and
-  that approval's registry notification carries
-  `metadata.orchestrationThreadId` equal to its `sessionId`, marked
-  `onActivityCard` under the same session rule; that twin does not alert
-  either. Every other registry approval (a managed chat outside
-  orchestration, an MCP UI call, an ACP bridge request, a Kit action:
-  `sessionKind: 'managed'`, `requestKind: 'registry'`, no
-  `orchestrationThreadId`) never writes the orchestration `request.opened`
-  that puts a session on the card as waiting for approval, so it still
-  alerts, as does any record that is unmarked or fails one of these checks
-  (including one written before the mark existed). One known edge: the
-  twin is marked when the approval registers, but the card's entry needs
-  the adapter to receive the injected approval chunk; a relay stream that
-  aborts in between leaves that approval with no phone alert (the inbox
-  still has it). A second known edge is timing: the mark says the card
-  carries the event, not that the card alerted. This channel decides once,
-  when the record is created, but the card alerts only on the state it
-  reads after its ~1 s coalescing and the 3 s per-phone floor, so a Done or
-  Failed superseded before the card sends (a queued follow-up or Flow step
-  starting the next turn at once, or `runtime.error` followed by
-  `turn.aborted`) is marked yet alerts nowhere. A finish also alerts only
-  within two minutes of happening (`FINISH_ALERT_WINDOW_MS`), while a
-  failed card send backs off for up to five minutes, so a finish whose card
-  lands late raises no alert either. The inbox keeps both. Only the two
-  phone alert channels (this one and Android's) read the stamp: the two
-  records of a Station-agent approval are still two notifications
-  everywhere else. The exclusion does not look at the phone: with Live
-  Activities (or the Android card) turned off, the card-announced
-  notifications raise no alert at all (the inbox keeps them).
+- **What rings.** The push rings, the card shows. Requests, questions and
+  finished or failed turns always go out as a notification, and the card of
+  such a phone is sent without an alert (`getsNotificationPushes` in
+  `native-push-registration-store.ts`): one event rings once. Station cannot
+  know whether a card can be seen: Live Activities can be off, the system can
+  refuse one, and on Android its channel can be blocked, and the phone reports
+  none of it. The card used to ring for these events, and where it was off
+  nobody heard them. The notification also follows the person's delivery
+  settings, which a card's alert never did. An iPhone that sent no
+  `alertToken` gets no notification pushes, so there the card still alerts.
+  `metadata.onActivityCard`, set only by approval-inbox.ts and
+  turn-completion-notifications.ts, says that the card shows an event; nothing
+  decides by it whether a phone rings.
   Info-level notifications are not carried either (fixed text for them would
   say nothing).
 - **Channel.** `ApnsAlertChannel` (`delivery/apns-alert-channel.ts`) is the

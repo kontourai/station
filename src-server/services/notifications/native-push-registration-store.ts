@@ -191,6 +191,19 @@ export type NativePushRegistration =
   | NativePushAndroidRegistration
   | NativePushIosRegistration;
 
+/**
+ * Whether this phone gets notifications as pushes of their own, beside the
+ * activity card. Those ring, and the card then only shows. An iPhone whose app
+ * sent no alert token has only the card, so there the card rings.
+ */
+export function getsNotificationPushes(
+  registration: NativePushRegistration,
+): boolean {
+  return (
+    registration.platform === 'android' || registration.alertToken !== undefined
+  );
+}
+
 /** The registration store is present but unreadable; nothing is guessed. */
 export class NativePushRegistrationStoreError extends Error {
   constructor(label = ANDROID_LABEL) {
