@@ -4359,8 +4359,11 @@ Sessions.
 `tests/home-placeholder.spec.ts` owns what the start of Home holds in place: the
 start box at 1440, 390 and 320 pixels, the sidebar rows, the search pill and a
 sidebar that snaps. It also holds back a first file and expects one sentence and
-an opening without a press. It takes under a minute, and a pull request runs it
-when one of its `whenChanged` inputs changes.
+an opening without a press. The Search cases keep a draft in the box while
+files are unavailable. They check that a different Station entry offers
+**Reload Station**, that Cancel preserves the draft and that Search opens
+after a confirmed reload. A pull request runs the spec when one of its
+`whenChanged` inputs changes.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in

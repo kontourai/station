@@ -47,7 +47,8 @@ nothing installed to the first answer.
 `home-placeholder` is listed the same way, for the files that draw Home's start
 and those that load Station's own code. It holds the placeholder to the place of
 what replaces it, and keeps a start file back to see that the start waits for it
-and then opens. It uses page fixtures only and takes about 40 seconds.
+and then opens. Its Search cases also use page fixtures to distinguish a
+Station update from an unrelated page returned for a missing script.
 
 A spec that needs a signed-in account (`requiresAccount`) cannot be in either
 list. The manifest check refuses it, so a changed file never starts real turns.
