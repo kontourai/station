@@ -150,7 +150,7 @@ describe('EngineDetails', () => {
       return (result as { connections: AgentConnectionView[] }).connections[0];
     }
 
-    test('a successful handshake reads Passed, never Not checked', async () => {
+    test('a successful handshake reads Connected, not Passed: nobody checked it', async () => {
       const connection = await projected({
         status: 'available',
         handshakeObservedAt: new Date(Date.now() - 120_000).toISOString(),
@@ -161,8 +161,8 @@ describe('EngineDetails', () => {
       render(
         <EngineDetails connection={connection} engineOn signInOwner="x" />,
       );
-      expect(screen.getByText(/^Passed /)).toBeTruthy();
-      expect(screen.queryByText('Not checked')).toBeNull();
+      expect(screen.getByText(/^Connected /)).toBeTruthy();
+      expect(screen.queryByText(/^Passed /)).toBeNull();
     });
 
     test('a handshake that left the engine unready reads Failed', async () => {
