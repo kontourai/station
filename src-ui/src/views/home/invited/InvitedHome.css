@@ -94,7 +94,7 @@
   color: var(--k-active);
 }
 .invited-home__card .finished-row__mark[data-tone="broken"] {
-  color: var(--status-error);
+  color: var(--k-negative);
 }
 .invited-home__link {
   display: inline-flex;

@@ -252,8 +252,26 @@ test('a missing or refused request read cannot report an empty Needs you list', 
   data.attention = { items: [] };
   data.attentionError = new StationHttpError(403, 'Access denied');
   rerender(<AllWorkPage />);
-  expect(screen.getByText("Couldn't refresh requests")).toBeTruthy();
+  expect(screen.getByText("Couldn't load requests")).toBeTruthy();
   expect(screen.queryByText('Nothing matches these filters')).toBeNull();
+});
+
+test('a refresh that fails keeps the list and says so once, under it', () => {
+  data.tasks = [task('Review costs', 'review')];
+  data.error = new Error('offline');
+  data.attention = { items: [] };
+  data.attentionError = new Error('offline');
+  data.refetch.mockClear();
+  render(<AllWorkPage />);
+  const row = screen.getByRole('link');
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  expect(screen.getAllByText("Couldn't refresh")).toHaveLength(1);
+  expect(
+    row.compareDocumentPosition(refresh) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(refresh);
+  // Tasks and requests; nothing else had failed.
+  expect(data.refetch).toHaveBeenCalledTimes(2);
 });
 
 test('300 Tasks are searched before paging, including older finished Tasks', () => {

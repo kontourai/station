@@ -51,7 +51,7 @@ function describeCondition(when: ShortcutWhen): string {
 
 /** Where a command answers to its key. */
 function describeUse({ id, when }: KeyboardShortcut): string {
-  if (isChatsPageShortcut(id)) return 'On the Chats page';
+  if (isChatsPageShortcut(id)) return 'Chats page';
   return when ? describeCondition(when) : 'No extra condition';
 }
 
@@ -249,8 +249,7 @@ export function KeyboardShortcutsSection() {
         <div className="shortcut-editor__intro">
           <p>
             Search a command, then select its shortcut and press the keys you
-            want. The list shows commands registered in this view, and those of
-            the Chats page.
+            want.
           </p>
           {isMobile && (
             <p className="shortcut-editor__notice" role="note">

@@ -29,6 +29,7 @@ import {
   Empty,
   ErrorState,
   FilteredEmpty,
+  HeldReadNote,
   SkeletonList,
 } from '../components/state';
 import { useAgents } from '../contexts/AgentsContext';
@@ -165,6 +166,14 @@ export default function AllWorkPage() {
     (!needs.known ||
       !sessions.data ||
       isStationReadAccessRefusal(sessions.error));
+  // Without it the filter has no answer, so it stands where the list would.
+  const awaited = needs.known ? sessions : requests;
+  const missing = unknown && awaited.error ? awaited : undefined;
+  // Everything else that couldn't be read again: the list stays, and one line
+  // under it says how old it is.
+  const held = [tasks, projects, sessions, requests].filter(
+    (read) => read.error && read !== missing,
+  );
   const count =
     tasks.data?.length && !tasks.error && !unknown ? visible.length : undefined;
   const title = useMemo(
@@ -217,35 +226,6 @@ export default function AllWorkPage() {
           {count} {count === 1 ? 'Task' : 'Tasks'}
         </span>
       )}
-      {tasks.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn't refresh Tasks"
-          onRetry={() => void tasks.refetch()}
-        />
-      )}
-      {projects.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn't refresh Project names"
-          onRetry={() => void projects.refetch()}
-        />
-      )}
-      {sessions.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn't refresh agent activity"
-          onRetry={() => void sessions.refetch()}
-        />
-      )}
-      {requests.error && (
-        <ErrorState
-          variant="compact"
-          title="Couldn't refresh requests"
-          onRetry={() => void requests.refetch()}
-        />
-      )}
-
       {rows.length > 0 && (
         <div className="content-stack all-work__filters">
           <div className="all-work__search">
@@ -317,7 +297,17 @@ export default function AllWorkPage() {
           }
         />
       ) : unknown ? (
-        requests.error || sessions.error ? null : (
+        missing ? (
+          <ErrorState
+            variant="compact"
+            title={
+              missing === requests
+                ? "Couldn't load requests"
+                : "Couldn't load agent activity"
+            }
+            onRetry={() => void missing.refetch()}
+          />
+        ) : (
           <SkeletonList label="Checking Task activity" count={4} />
         )
       ) : !visible.length ? (
@@ -385,6 +375,16 @@ export default function AllWorkPage() {
             Show more
           </Button>
         </div>
+      )}
+      {held.length > 0 && (
+        <HeldReadNote
+          since={Math.min(...held.map((read) => read.dataUpdatedAt))}
+          failed
+          retrying={held.some((read) => read.isFetching)}
+          onRefresh={() => {
+            for (const read of held) void read.refetch();
+          }}
+        />
       )}
       {flags.has('work-follow-up') && (!project || names.has(project)) && (
         <LazyWorkMap

@@ -21,6 +21,7 @@ import {
   TimeGlyph,
 } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { LastingState } from '../state/LastingState';
 import {
   type ChatDeletionIcon,
   type ChatDeletionLine,
@@ -93,7 +94,9 @@ function Lines({
               </span>
               <span>
                 {label}
-                {note && <span className="chat-deletion__note">{note}</span>}
+                <LastingState>
+                  {note && <span className="chat-deletion__note">{note}</span>}
+                </LastingState>
               </span>
             </li>
           );
@@ -226,15 +229,14 @@ export function ChatDeleteConfirm({
           : `${known ? names : ''}This can’t be undone.`
       }
       details={
-        <>
-          {!known && (
-            <p className="chat-deletion__status" role="status">
-              {previews.some(({ isError }) => isError)
-                ? 'Station couldn’t check what goes with it. It’s trying again.'
-                : 'Checking what goes with it…'}
-            </p>
-          )}
-          {known && !(nothingGoes && only) && (
+        !known ? (
+          <p className="chat-deletion__status" role="status">
+            {previews.some(({ isError }) => isError)
+              ? 'Station couldn’t check what goes with it. It’s trying again.'
+              : 'Checking what goes with it…'}
+          </p>
+        ) : (
+          !(nothingGoes && only) && (
             <div
               className={
                 wide ? 'chat-deletion chat-deletion--wide' : 'chat-deletion'
@@ -258,8 +260,8 @@ export function ChatDeleteConfirm({
                 {facts && <Lines title="Stays" lines={facts.stays} />}
               </div>
             </div>
-          )}
-        </>
+          )
+        )
       }
       confirmLabel={total > 1 ? 'Delete chats' : 'Delete chat'}
       confirmDisabled={!known}

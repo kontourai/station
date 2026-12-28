@@ -352,7 +352,6 @@ function NotificationHistoryPanel({
                 />
               </div>
             )}
-            <UnavailableAttentionSources sources={inbox.unavailableSources} />
             <AwayContext.Provider value={away}>
               <RequestsTogether>
                 {chatCards.map(({ key: chat, rows }) => {
@@ -465,6 +464,13 @@ function NotificationHistoryPanel({
                 ))}
               </ul>
             )}
+            {/* After the requests that did come, so it moves none of them. */}
+            <div className="notification-history__unavailable">
+              <UnavailableAttentionSources
+                sources={inbox.unavailableSources}
+                onRetry={() => void inbox.retry()}
+              />
+            </div>
             {listed > shown && (
               <p className="notification-history__more">
                 Showing {shown} of {listed} · {openLink}

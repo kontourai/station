@@ -1,6 +1,7 @@
 import type { AttentionSourceUnavailable } from '@kontourai/station-sdk';
+import { ErrorState } from '../state';
 
-export function unavailableSourcesNotice(
+function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
 ): string {
   const detail = sources
@@ -13,14 +14,21 @@ export function unavailableSourcesNotice(
   return `Some work needing you could not be read, so this list may be incomplete: ${detail}.`;
 }
 
+/** Requests that could not be read, so the list beside it may miss some. */
 export function UnavailableAttentionSources({
   sources,
+  onRetry,
 }: {
   sources: readonly AttentionSourceUnavailable[];
+  onRetry: () => void;
 }) {
-  return sources.length ? (
-    <p className="inbox-source-notice" role="alert">
-      {unavailableSourcesNotice(sources)}
-    </p>
-  ) : null;
+  if (!sources.length) return null;
+  return (
+    <ErrorState
+      variant="compact"
+      title="Some requests are unavailable"
+      description={unavailableSourcesNotice(sources)}
+      onRetry={onRetry}
+    />
+  );
 }

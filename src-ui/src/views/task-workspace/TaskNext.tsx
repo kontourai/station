@@ -16,7 +16,7 @@ import { ConversationStopControl } from '../../components/conversation/Conversat
 import { createRecordConversationTransport } from '../../components/conversation/conversation-transport';
 import { roomShortTime } from '../../components/room/groupRows';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { AttachedNotice, SkeletonBlock } from '../../components/state';
 import {
   TaskPlanProgressLine,
   useTaskPlanProgress,
@@ -285,10 +285,19 @@ function AgentRun({
             Stop
           </ConversationStopControl>
         )}
+        <AttachedNotice
+          place="over"
+          notice={
+            closed
+              ? {
+                  tone: 'warning',
+                  text: 'The chat could not be opened.',
+                  onDismiss: () => setClosed(false),
+                }
+              : null
+          }
+        />
       </div>
-      {closed && (
-        <ErrorState variant="compact" title="The chat could not be opened." />
-      )}
     </>
   );
 }

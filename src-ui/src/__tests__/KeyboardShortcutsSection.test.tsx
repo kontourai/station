@@ -236,7 +236,7 @@ describe('KeyboardShortcutsSection', () => {
     ])
       expect(
         within(screen.getByText(name).closest('article')!).getByText(
-          'On the Chats page',
+          'Chats page',
         ),
       ).toBeTruthy();
     const next = screen.getByRole('button', {
@@ -252,7 +252,7 @@ describe('KeyboardShortcutsSection', () => {
     fireEvent.change(screen.getByLabelText('Search keyboard shortcuts'), {
       target: { value: 'on the chats page' },
     });
-    expect(screen.getAllByText('On the Chats page')).toHaveLength(4);
+    expect(screen.getAllByText('Chats page')).toHaveLength(4);
     expect(screen.queryByText('Open Alpha')).toBeNull();
   });
 

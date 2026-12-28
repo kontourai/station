@@ -7,7 +7,10 @@ import type {
   useInboxUpdateCompletion,
 } from '../notifications/inbox-updates';
 import type { InboxContextPart } from '../notifications/inboxContext';
-import { useNotificationMuteActions } from '../notifications/NotificationEnvelopeControls';
+import {
+  MuteOutcome,
+  useNotificationMuteActions,
+} from '../notifications/NotificationEnvelopeControls';
 import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
 import { FinishedRow } from './FinishedRow';
 import { UndoneRow } from './UndoneRow';
@@ -88,7 +91,7 @@ export function FinishedEntry({
       ]}
     >
       <InboxDeliveryFlag notification={notification} authority={authority} />
-      {mute.status && <span role="status">{mute.status}</span>}
+      <MuteOutcome outcome={mute.outcome} />
     </FinishedRow>
   );
 }

@@ -23,7 +23,10 @@ import { DecisionError } from './DecisionError';
 import { InboxContextLine, type InboxContextPart } from './inboxContext';
 import { notificationMark } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';
-import { useNotificationMuteActions } from './NotificationEnvelopeControls';
+import {
+  MuteOutcome,
+  useNotificationMuteActions,
+} from './NotificationEnvelopeControls';
 import { NotificationHistoryRow } from './NotificationHistoryRow';
 import { useNotificationOpen } from './useNotificationOpen';
 
@@ -160,7 +163,7 @@ export function NotificationHistoryItem({
         )}
       <InboxContextLine parts={context} compact />
       {deliveryFlag}
-      {mute.status && <span role="status">{mute.status}</span>}
+      <MuteOutcome outcome={mute.outcome} />
       {error ? <DecisionError error={error} /> : null}
     </NotificationHistoryRow>
   );

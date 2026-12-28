@@ -10,7 +10,7 @@ import {
   useAwayFor,
 } from '../../components/attention/station-away';
 import { useStillBeforeAllow } from '../../components/attention/still-before-allow';
-import { unavailableSourcesNotice } from '../../components/attention/UnavailableAttentionSources';
+import { UnavailableAttentionSources } from '../../components/attention/UnavailableAttentionSources';
 import {
   AttentionDraftContext,
   type AttentionEditState,
@@ -70,6 +70,7 @@ import {
   Empty,
   ErrorState,
   FilteredEmpty,
+  LastingState,
   readFailureRetryable,
   SkeletonList,
 } from '../../components/state';
@@ -552,11 +553,14 @@ function Inbox({
       {(cards.length === 0 || !inbox.error || ownFailure) && (
         <ReadProblem inbox={inbox} />
       )}
-      {link.missing && (
-        <p className="inbox-page__missing" role="status">
-          {link.missing}
-        </p>
-      )}
+      {/* A link that is over stays over while this page is open. */}
+      <LastingState>
+        {link.missing && (
+          <p className="inbox-page__missing" role="status">
+            {link.missing}
+          </p>
+        )}
+      </LastingState>
       {lists.standing.length > 0 && (
         <div className="inbox-page__card inbox-page__standing">
           <InboxUpdateRows
@@ -753,7 +757,8 @@ function Section({
       <div className="inbox-page__heading">
         <h2 id={id}>
           {title} {count !== undefined && <span>{count}</span>}
-          {note && <span>{note}</span>}
+          {/* In the heading's own line, like the count. */}
+          <LastingState>{note && <span>{note}</span>}</LastingState>
         </h2>
         {/* In the heading's own line, so its arrival moves no row. */}
         <span className="inbox-page__waiting" role="status">
@@ -825,14 +830,10 @@ function ReadProblem({ inbox }: { inbox: AttentionInboxController }) {
         }
       />
     );
-  if (unavailableSources.length > 0)
-    return (
-      <ErrorState
-        variant="compact"
-        title="Some requests are unavailable"
-        description={unavailableSourcesNotice(unavailableSources)}
-        onRetry={() => void inbox.retry()}
-      />
-    );
-  return null;
+  return (
+    <UnavailableAttentionSources
+      sources={unavailableSources}
+      onRetry={() => void inbox.retry()}
+    />
+  );
 }

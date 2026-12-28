@@ -178,19 +178,19 @@ export function ChatListSearchMore({
           ))}
         </section>
       )}
-      {searching && (
-        <p className="chat-list-note" role="status">
-          Searching inside messages…
-        </p>
-      )}
-      {failed && !searching && (
-        <p className="chat-list-note" role="status">
-          Couldn't search inside messages.
-          <Button variant="ghost" size="sm" onClick={retry}>
-            Retry
-          </Button>
-        </p>
-      )}
+      {/* Always there, so that what it comes to say is read out. */}
+      <p className="chat-list-note" role="status">
+        {searching ? (
+          'Searching inside messages…'
+        ) : failed ? (
+          <>
+            Couldn't search inside messages.
+            <Button variant="ghost" size="sm" onClick={retry}>
+              Retry
+            </Button>
+          </>
+        ) : null}
+      </p>
       {namesOnly && !searching && <p className="chat-list-note">{namesOnly}</p>}
       {outside > 0 && (
         <p className="chat-list-note">

@@ -79,7 +79,7 @@ test('says it is still searching until the server has answered', () => {
   );
   search.mockReturnValue({ data: { matches: [] }, isFetching: false });
   typed();
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('');
 });
 
 test('lists a chat found only by its words, once, and opens it at the message', () => {

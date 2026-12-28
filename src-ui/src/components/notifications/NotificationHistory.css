@@ -343,9 +343,8 @@
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 
-.notification-history .inbox-source-notice {
+.notification-history__unavailable {
   margin-inline: var(--k-space-4);
-  font-size: var(--k-text-sm);
 }
 
 /**

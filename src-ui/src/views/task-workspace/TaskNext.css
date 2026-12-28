@@ -117,6 +117,7 @@
   font-size: var(--st-meta);
 }
 .task-next__actions {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);

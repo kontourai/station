@@ -12,7 +12,7 @@ plain-language names.
 - Each row explains the registered condition. **Advanced** shows its exact
   rule and explains how modal and input ownership can take priority. Commands
   are listed when registered in the current view. The four commands of the Chats
-  page are always listed, marked **On the Chats page**. A listed command with a
+  page are always listed, marked **Chats page**. A listed command with a
   cleared binding shows **Not set**.
 - Some known browser-reserved combinations carry a warning. They may work more reliably
   in the desktop app because a browser can intercept them first.

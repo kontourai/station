@@ -24,7 +24,7 @@ import { StationMarkGlyph } from '../../components/icons/StationMarkGlyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { roomDayLabel, roomShortTime } from '../../components/room/groupRows';
 import { RoomAvatar } from '../../components/room/RoomAvatar';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { ErrorState, LastingState, SkeletonList } from '../../components/state';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
@@ -346,7 +346,9 @@ function Line({
             />
           )}
         </div>
-        {line.note && <p className="task-history__note">{line.note}</p>}
+        <LastingState>
+          {line.note && <p className="task-history__note">{line.note}</p>}
+        </LastingState>
         {line.texts.map((text) =>
           text.removed ? null : (
             <TextChange

@@ -340,3 +340,6 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
+.chat-list-note:empty {
+  padding: 0;
+}

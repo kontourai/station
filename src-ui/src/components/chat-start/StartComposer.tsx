@@ -986,13 +986,12 @@ export function StartComposer({
             </span>
             {line && projectControl}
             <StartRunGroup stacked={firstRun}>
-              {agent.status === 'failed' && !startBlockedReason && (
+              {startBlockedReason ? null : agent.status === 'failed' ? (
                 <p role="status" className="start-composer__trying">
                   <WarningGlyph />
                   <span>{agent.words} · Trying again</span>
                 </p>
-              )}
-              {agent.status !== 'failed' && !startBlockedReason && (
+              ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"
                   data-needs-model={(remote && choiceNeeded) || undefined}
