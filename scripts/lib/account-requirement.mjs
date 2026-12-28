@@ -74,6 +74,27 @@ export function partitionAccountDependentSpecs(
   return { runnable, disabled };
 }
 
+// Core-loop boots one Station for every selected journey. Only one named
+// engine journey can have that Station to itself.
+export const CORE_LOOP_ACCOUNT_JOURNEYS = Object.freeze([
+  '1-multi-turn-continuity',
+  '3-project-deep-link-reload',
+]);
+
+export function coreLoopAccountAccess(selected, env = process.env) {
+  const account = selected.find((id) =>
+    CORE_LOOP_ACCOUNT_JOURNEYS.includes(id),
+  );
+  if (!account) return false;
+  if (selected.length !== 1 || env.STATION_E2E_HOST_SPEC !== account)
+    throw new Error(
+      `Run this journey alone with STATION_E2E_HOST_SPEC=${account} to allow host sign-in.`,
+    );
+  if (env.STATION_CI_ACCOUNTS !== 'present')
+    throw new Error('A real engine turn requires STATION_CI_ACCOUNTS=present.');
+  return true;
+}
+
 /** Markdown section naming every disabled check; empty when none were. */
 export function renderAccountDisabledMarkdown(
   entries,

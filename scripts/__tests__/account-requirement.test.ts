@@ -23,6 +23,8 @@ import {
   ACCOUNT_DISABLED_HEADING,
   ACCOUNT_DISABLED_REASON,
   accountsAbsent,
+  CORE_LOOP_ACCOUNT_JOURNEYS,
+  coreLoopAccountAccess,
   parseE2EDisabledLines,
   partitionAccountDependentSpecs,
   REAL_TURNS_NOT_ASKED_REASON,
@@ -626,6 +628,76 @@ describe('usability feedback', () => {
   });
 });
 
+function stationChild(root: string) {
+  const temp = join(root, 'tmp');
+  mkdirSync(temp);
+  const engine = `
+    const env = process.env;
+    console.log(JSON.stringify({
+      home: env.HOME !== process.cwd() && Boolean(env.HOME),
+      user: env.USER, login: env.LOGNAME,
+      inherited: Object.keys(env).filter(k => env[k] === 'fake-sign-in'),
+      lookup: env.STATION_DISABLE_LOGIN_PATH_RESOLVE,
+    }));
+  `;
+  if (process.platform === 'win32') {
+    const cli = join(root, 'node_modules/tsx/dist');
+    mkdirSync(cli, { recursive: true });
+    writeFileSync(join(cli, 'cli.mjs'), engine);
+  } else {
+    writeFileSync(join(root, 'station'), '#!/usr/bin/env node\n' + engine, {
+      mode: 0o755,
+    });
+  }
+  const result = spawnSyncBounded(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '-e',
+      `import {runStation} from './tests/live/helpers/station-instance.mjs';
+    const result=await runStation(process.argv[1], ['start'], {timeoutMs: 10000});
+    if (result.code !== 0) throw Error(result.output);
+    console.log(result.output);`,
+      root,
+    ],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 20000,
+      env: {
+        PATH: dirname(process.execPath),
+        SystemRoot: process.env.SystemRoot,
+        TEMP: temp,
+        TMP: temp,
+        TMPDIR: temp,
+        HOME: realpathSync(root),
+        USER: 'fake-sign-in',
+        LOGNAME: 'fake-sign-in',
+        OPENAI_API_KEY: 'fake-sign-in',
+        CLAUDE_CONFIG_DIR: 'fake-sign-in',
+        CODEX_HOME: 'fake-sign-in',
+        STATION_E2E_HOST_SPEC: 'fake-sign-in',
+      },
+    },
+  );
+  if (result.status !== 0) throw result.error ?? new Error(result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+describe('live Station launcher', () => {
+  test('starts a stand-in without host engine logins or config', () => {
+    expect(stationChild(scratch())).toEqual({
+      home: true,
+      user: 'station-e2e',
+      login: 'station-e2e',
+      inherited: [],
+      lookup: '1',
+    });
+  });
+});
+
 describe('core-loop journey declarations', () => {
   test('exactly the engine journeys declare the account requirement', () => {
     // Structural: the journey runner boots a real Station, so this pins the
@@ -642,14 +714,30 @@ describe('core-loop journey declarations', () => {
       '3-project-deep-link-reload',
       '4-pairing-delegation-loop',
     ]);
-    const declared = [
-      ...source.matchAll(
-        /await runJourney\(\s*'([^']+)'[^;]*?\{ requiresAccount: ENGINE_ACCOUNT \},\s*\);/gs,
-      ),
-    ].map((match) => match[1]);
-    expect(declared).toEqual([
+    expect(CORE_LOOP_ACCOUNT_JOURNEYS).toEqual([
       '1-multi-turn-continuity',
       '3-project-deep-link-reload',
     ]);
+  });
+
+  test('only the authorized journey can start with a sign-in', () => {
+    const [first, other] = CORE_LOOP_ACCOUNT_JOURNEYS;
+    const pairing = '4-pairing-delegation-loop';
+    const env = { ...PRESENT, STATION_E2E_HOST_SPEC: first };
+    expect(coreLoopAccountAccess([], env)).toBe(false);
+    expect(
+      coreLoopAccountAccess([pairing], {
+        ...env,
+        STATION_E2E_HOST_SPEC: pairing,
+      }),
+    ).toBe(false);
+    expect(coreLoopAccountAccess([first], env)).toBe(true);
+    expect(() => coreLoopAccountAccess([other], env)).toThrow(
+      /STATION_E2E_HOST_SPEC/,
+    );
+    expect(() => coreLoopAccountAccess([first, pairing], env)).toThrow(/alone/);
+    expect(() => coreLoopAccountAccess([first], { ...env, ...ABSENT })).toThrow(
+      /STATION_CI_ACCOUNTS/,
+    );
   });
 });

@@ -2074,8 +2074,8 @@ requirement where its own metadata lives:
 
 - an E2E spec: `requiresAccount: '<the account>'` on its `tests/e2e-manifest.mjs`
   entry;
-- a core-loop journey: the `requiresAccount` option of `runJourney` in
-  `tests/live/core-loop-journeys.mjs`;
+- a core-loop journey in `CORE_LOOP_ACCOUNT_JOURNEYS` in
+  `scripts/lib/account-requirement.mjs`;
 - the semantic image review in `scripts/usability-feedback.mjs`.
 
 Accounts are absent when `STATION_CI_ACCOUNTS=absent`, or when it is unset and
@@ -2097,6 +2097,15 @@ A spec marked `sendsRealTurns: true` also requires `STATION_CI_ACCOUNTS=present`
 A missing permission or a mixed selection stops the runner with exit 1 before
 Station starts. Keep new stand-in specs in a suite such as `product`. Declare
 an account requirement only if the check needs the login.
+
+The CLI agent, Tauri shell, live walkthrough, terminal and journey runners
+also start children in a private environment. The Tauri build can find the
+installed Rust toolchain. Browser reporters receive their output paths.
+A full core-loop run exercises pairing and lists the engine journeys as disabled.
+For a real turn, name one account journey in `CORE_LOOP_JOURNEYS` and grant that
+same ID through `STATION_E2E_HOST_SPEC` for this invocation. It requires
+`STATION_CI_ACCOUNTS=present` as well. The engine requirement flags alone
+cannot authorize a sign-in.
 
 For a local review using the installed Muse CLI and its configured provider,
 set `UI_REVIEW_BACKEND=muse`. This does not require the CI review API key.
