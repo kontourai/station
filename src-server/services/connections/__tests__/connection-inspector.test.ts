@@ -120,6 +120,30 @@ describe('ConnectionInspector Interface', () => {
     }
   });
 
+  test('an engine whose program said nothing in its time is not verified, not broken', async () => {
+    const program = (reason?: 'timed_out') => ({
+      id: 'codex-cli',
+      name: 'Codex CLI',
+      description: '',
+      status: 'error' as const,
+      category: 'required' as const,
+      ...(reason ? { reason } : {}),
+    });
+    const read = async (row: ReturnType<typeof program>) =>
+      (
+        await inspector(
+          adapter('codex', { getPrerequisites: async () => [row] }),
+        ).inspect({ kind: 'runtime-capability-inventory' })
+      ).connections[0];
+    expect(await read(program('timed_out'))).toMatchObject({
+      status: 'degraded',
+      config: { inspectionPartial: true },
+    });
+    expect(await read(program())).toMatchObject({
+      config: { inspectionPartial: false },
+    });
+  });
+
   test('asked for one connection, it asks no other engine', async () => {
     const asked: string[] = [];
     const engine = (provider: string) =>
