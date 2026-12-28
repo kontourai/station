@@ -8,6 +8,8 @@ import {
   scrollBrowserFixture,
 } from './scroll-browser-fixture';
 
+const remoteTitle =
+  'Lab calibration for the high-resolution spectrometer with reference sample SPECTRUM_2026_12_28_NORTH_OBSERVATORY_CONTROL';
 const fixture = `
 import React, {useState,createRef} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -52,7 +54,7 @@ const sessions = rows.map(({id},i)=>({
 }));
 const lab = {environmentId:'lab',environmentName:'Lab Mac'};
 const remote = {id:'remote:lab:chat-1',environmentId:'lab',environmentLabel:'Lab Mac',
-  kind:'remote-session',kindLabel:'Remote session',title:'Lab calibration',projectSlug:'lab',projectLabel:'Optics',
+  kind:'remote-session',kindLabel:'Remote session',title:${JSON.stringify(remoteTitle)},projectSlug:'lab',projectLabel:'Optics',
   agentLabel:'Claude Code',modelLabel:'Sonnet',updatedAt:now,lifecycleLabel:'Running'};
 const hidden = {threadId:'not-in-list',childWork:{children:{observability:'reported',
   running:[{producer:'engine-subagent',reporterThreadId:'not-in-list',childId:'other',title:'Not shared',status:'running'}]}}};
@@ -226,31 +228,53 @@ test.each([320, 390, 1440])(
       await approval.waitFor({ state: 'detached', timeout: 3000 });
       expect(await positions()).toEqual(before);
       expect(await page.getByText('Not shared').count()).toBe(0);
-      if (!phone) {
-        const peer = (state: string) =>
-          page.evaluate(
-            (value) => Reflect.get(window, 'setPeer')(value),
-            state,
+      const peer = (state: string) =>
+        page.evaluate((value) => Reflect.get(window, 'setPeer')(value), state);
+      await peer('live');
+      const project = page.getByRole('button', { name: /Optics/ });
+      await project.waitFor({ timeout: 3000 });
+      if ((await project.getAttribute('aria-expanded')) === 'false')
+        await project.click();
+      const live = page
+        .getByRole('button', { name: /Lab calibration/ })
+        .first();
+      await live.waitFor({ timeout: 3000 });
+      expect(await child.count()).toBe(1);
+      await peer('offline');
+      const stale = page.locator('.chat-map__offline');
+      const title = stale.getByText(remoteTitle, { exact: true });
+      await title.waitFor({ timeout: 3000 });
+      expect(await stale.textContent()).toContain('Offline · last seen');
+      expect(await stale.getByRole('button').count()).toBe(0);
+      await stale.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        const out = process.env.STATION_AGENTS_PICTURES;
+        if (out)
+          await captureSettledScreenshot(
+            page,
+            resolve(out, `offline-${width}-${theme}.png`),
           );
-        await peer('live');
-        const project = page.getByRole('button', { name: /Optics/ });
-        await project.waitFor({ timeout: 3000 });
-        if ((await project.getAttribute('aria-expanded')) === 'false')
-          await project.click();
-        const live = page
-          .getByRole('button', { name: /Lab calibration/ })
-          .first();
-        await live.waitFor({ timeout: 3000 });
-        expect(await child.count()).toBe(1);
-        await peer('offline');
-        const stale = page.locator('.chat-map__offline');
-        await stale.getByText('Lab calibration').waitFor({ timeout: 3000 });
-        expect(await stale.textContent()).toContain('Offline · last seen');
-        expect(await stale.getByRole('button').count()).toBe(0);
-        await peer('failed');
-        await stale.waitFor({ state: 'detached', timeout: 3000 });
-        expect(await page.getByText('Lab calibration').count()).toBe(0);
+        // Leave room for the outside marker even when a long title wraps.
+        expect
+          .soft(
+            await title.evaluate((el) => {
+              const inset =
+                el.getBoundingClientRect().left -
+                el.closest('ul')!.getBoundingClientRect().left;
+              return inset >= Number.parseFloat(getComputedStyle(el).fontSize);
+            }),
+          )
+          .toBe(true);
+        expect(
+          await stale.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
       }
+      await peer('failed');
+      await stale.waitFor({ state: 'detached', timeout: 3000 });
+      expect(await page.getByText(remoteTitle).count()).toBe(0);
       if (phone) await child.tap();
       else {
         await child.press('Enter');
