@@ -161,10 +161,9 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates four workflow-level queues (delivery validation, full regression,
-Main Guardian and browser specs by hand) and the two PR source-job
-queues, then removes that field
-from private lint copies. All other actionlint checks and the original-document
+checks queue settings for delivery validation, full regression, Main Guardian,
+the two manual tools and the PR source jobs. Browser specs and Focused tests
+share one queue. The gate removes the field only from private lint copies. All other actionlint checks and the original-document
 security checks still run; unknown queue shapes fail rather than being ignored.
 
 ### Delivery validation after core checks
