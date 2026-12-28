@@ -41,6 +41,8 @@ export interface SafeModelCatalog {
   reason?: string;
   /** See `LLMModelCatalog.reasonKind`. */
   reasonKind?: 'refused' | 'no-catalog' | 'unreachable';
+  /** The provider said nothing before Station stopped waiting. */
+  gaveUp?: true;
 }
 
 export const MODEL_CATALOG_MAX_ENTRIES = DEFAULT_MODEL_CATALOG_MAX_ENTRIES;
@@ -73,12 +75,14 @@ function boundedModels(models: LLMModel[]): {
 type CatalogFailure = {
   reason?: string;
   reasonKind?: SafeModelCatalog['reasonKind'];
+  gaveUp?: true;
 };
 
 function failureFields(failure: CatalogFailure): CatalogFailure {
   return {
     ...(failure.reason ? { reason: failure.reason } : {}),
     ...(failure.reasonKind ? { reasonKind: failure.reasonKind } : {}),
+    ...(failure.gaveUp ? { gaveUp: true as const } : {}),
   };
 }
 
@@ -205,6 +209,7 @@ export async function safeListModelCatalog(
       return fallbackCatalog(provider, configuredModels, {
         ...(catalog?.reason ? { reason: catalog.reason } : {}),
         ...(catalog?.reasonKind ? { reasonKind: catalog.reasonKind } : {}),
+        ...(catalog ? {} : { gaveUp: true as const }),
       });
     }
     const bounded = boundedModels(catalog.models);

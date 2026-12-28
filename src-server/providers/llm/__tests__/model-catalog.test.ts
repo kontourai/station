@@ -92,7 +92,7 @@ describe('safeListModelCatalog — failure classification', () => {
         undefined,
         controller.signal,
       ),
-    ).resolves.toEqual({ source: 'unavailable', models: [] });
+    ).resolves.toEqual({ source: 'unavailable', models: [], gaveUp: true });
   });
 });
 

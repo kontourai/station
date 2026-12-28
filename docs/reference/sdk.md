@@ -2086,7 +2086,12 @@ Returns engine connection rows from `GET /api/connections/agents`, under
 `['connections', 'engines']`. The previously documented `useRuntimeConnectionsQuery` name is
 not a current export.
 
-Rows can expose model-catalog metadata on `runtimeCatalog`, including:
+A row has `readiness` (`checking` or `no-answer`) until its engine has answered.
+Its `status` says nothing before that. The rows of `useModelConnectionsQuery()`
+have it too.
+
+Rows can expose model-catalog metadata on `runtimeCatalog`. It is absent while
+Station is still asking the engine for its models. It includes:
 
 - `source` — `live`, `cached`, `built-in`, or `none`
 - `models` — live or cached catalog entries

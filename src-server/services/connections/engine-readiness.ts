@@ -15,14 +15,11 @@ const NO_ANSWER_AFTER_MS = 12_000;
 const ATTEMPT_MS = 60_000;
 const FRESH_MS = 30_000;
 const RETRY_DELAYS_MS = [15_000, 60_000, 300_000];
+/** Its models and its commands, each with `ENGINE_DISCOVERY_LIMIT_MS`. */
+const OFFER_MS = 45_000;
 const ACP_LOOK_MS = 250;
 /** Station's own engine needs any one provider, so it waits for no slow one. */
 const OWN_ENGINE_CHECK_MS = 5_000;
-
-export type EngineReadinessRow = AgentConnectionView & {
-  /** Absent once the engine has answered; see `EnrichedAgent.readiness`. */
-  readiness?: UnconfirmedReadiness;
-};
 
 /**
  * How every engine connection stands, without waiting for any.
@@ -32,6 +29,8 @@ export type EngineReadinessRow = AgentConnectionView & {
  */
 export class EngineReadiness {
   private readonly answers: LastKnownAnswers<AgentConnectionView>;
+  /** Models and commands, apart: they take longer than whether it is ready. */
+  private readonly offers: LastKnownAnswers<AgentConnectionView>;
   private readonly stopListening: ReadonlyArray<() => void>;
   private accounts: ReadonlyMap<string, string | undefined> = new Map();
 
@@ -43,36 +42,84 @@ export class EngineReadiness {
     changed: () => void,
     onProvidersChanged: (changed: () => void) => () => void,
   ) {
-    this.answers = new LastKnownAnswers({
+    const rows = {
       saved: () => this.saved(),
-      version: (row) => savedFacts(row, this.accounts.get(row.id)),
-      check: (row, signal) => this.check(row, signal),
+      version: (row: AgentConnectionView) =>
+        savedFacts(row, this.accounts.get(row.id)),
+      stand: (row: AgentConnectionView) =>
+        row.readinessEvidence?.smoke?.testedAt ?? '',
       changed,
-      limitMs: NO_ANSWER_AFTER_MS,
-      attemptMs: ATTEMPT_MS,
       freshMs: FRESH_MS,
       retryDelaysMs: RETRY_DELAYS_MS,
+    };
+    this.answers = new LastKnownAnswers({
+      ...rows,
+      check: (row, signal) => this.check(row, signal),
+      limitMs: NO_ANSWER_AFTER_MS,
+      attemptMs: ATTEMPT_MS,
+    });
+    this.offers = new LastKnownAnswers({
+      ...rows,
+      check: async (row, signal) =>
+        listsModels(row) ? this.ask(row, signal, true) : row,
+      limitMs: OFFER_MS,
+      attemptMs: ATTEMPT_MS,
     });
     // Nobody may see "Ready" for what was just changed, signed out or removed.
     this.stopListening = [
-      onCliProbesForgotten(() => this.answers.forget()),
-      onEngineAccountChanged((id) =>
-        this.answers.forget((row) => row.id === id),
-      ),
-      onProvidersChanged(() => this.answers.forget(isOwnEngine)),
+      onCliProbesForgotten(() => this.forget(() => true)),
+      onEngineAccountChanged((id) => this.forget((row) => row.id === id)),
+      onProvidersChanged(() => this.forget(usesProviders)),
     ];
   }
 
-  async read(): Promise<EngineReadinessRow[]> {
+  /** Whether each engine can be used. */
+  async read(): Promise<AgentConnectionView[]> {
     const known = await this.answers.read();
     return known.map(({ row, readiness }) =>
       readiness && needsAnswer(row) ? { ...row, readiness } : row,
     );
   }
 
+  /** The same with all that an engine can tell, its models and commands too. */
+  async list(): Promise<AgentConnectionView[]> {
+    const saved = this.saved();
+    const [known, offered] = await Promise.all([
+      this.answers.read(saved),
+      this.offers.read(saved),
+    ]);
+    const offers = new Map(offered.map((offer) => [offer.row.id, offer]));
+    return known.map(({ row, readiness }) => {
+      if (readiness)
+        return row.config.signInRefused === true
+          ? row
+          : unanswered(row, needsAnswer(row) ? readiness : undefined);
+      const offer = offers.get(row.id);
+      if (!offer || !listsModels(row) || offer.readiness === 'no-answer')
+        return row;
+      if (!offer.readiness && offer.row.status === row.status) return offer.row;
+      const { runtimeCatalog: _none, ...ready } = row;
+      return offer.row.runtimeCatalog && !offer.readiness
+        ? { ...ready, runtimeCatalog: offer.row.runtimeCatalog }
+        : ready;
+    });
+  }
+
+  /** A person asks about this one again. */
+  async askAgain(id: string): Promise<void> {
+    this.offers.forget((row) => row.id === id);
+    await this.answers.askAgain(id);
+  }
+
   dispose(): void {
     for (const stop of this.stopListening) stop();
     this.answers.dispose();
+    this.offers.dispose();
+  }
+
+  private forget(about: (row: AgentConnectionView) => boolean): void {
+    this.answers.forget(about);
+    this.offers.forget(about);
   }
 
   /** What the settings and Station's own records say, asking no engine. */
@@ -89,17 +136,32 @@ export class EngineReadiness {
     row: AgentConnectionView,
     signal: AbortSignal,
   ): Promise<AgentConnectionView> {
-    if (!needsAnswer(row)) return row;
-    if (row.type === 'acp') await this.handshake(row.id, signal);
+    if (row.type === 'acp' && needsAnswer(row))
+      await this.handshake(row.id, signal);
+    const answered = await this.ask(row, signal, false);
+    if (answered.config.inspectionPartial === true)
+      throw new Error(`Engine connection '${row.id}' gave no answer.`);
+    return answered;
+  }
+
+  /** One that is off is only looked for on this computer, and never started. */
+  private async ask(
+    row: AgentConnectionView,
+    signal: AbortSignal,
+    withOffer: boolean,
+  ): Promise<AgentConnectionView> {
+    const own = isOwnEngine(row);
     const [answered] = await this.connections.listRuntimeConnections({
       only: row.id,
-      includeModelCatalog: false,
-      includeCommands: false,
-      checkTimeoutMs: isOwnEngine(row) ? OWN_ENGINE_CHECK_MS : ATTEMPT_MS,
+      // One that is off tells why it lists no models.
+      includeModelCatalog: withOffer || !row.enabled,
+      includeCommands: withOffer,
+      // No other engine depends on what a provider says.
+      includeModelConnections: own,
+      checkTimeoutMs: own ? OWN_ENGINE_CHECK_MS : ATTEMPT_MS,
       signal,
     });
-    if (!answered || answered.config.inspectionPartial === true)
-      throw new Error(`Engine connection '${row.id}' gave no answer.`);
+    if (!answered) throw new Error(`Engine connection '${row.id}' is gone.`);
     return answered;
   }
 
@@ -127,6 +189,44 @@ function isOwnEngine(row: AgentConnectionView): boolean {
   return row.config.provider === 'station-agent';
 }
 
+/** Its own, or the ones an engine is routed through. */
+function usesProviders(row: AgentConnectionView): boolean {
+  return isOwnEngine(row) || row.config.proxyConnectionId !== undefined;
+}
+
+/** A connected command tells its models in the handshake already. */
+function listsModels(row: AgentConnectionView): boolean {
+  return row.enabled && row.type !== 'acp';
+}
+
+/** What is saved, without what reads as an answer only because nobody asked. */
+function unanswered(
+  row: AgentConnectionView,
+  readiness: UnconfirmedReadiness | undefined,
+): AgentConnectionView {
+  const {
+    runtimeCatalog: _models,
+    readinessEvidence: _evidence,
+    ...saved
+  } = row;
+  const {
+    readinessReason: _reason,
+    readinessState: _state,
+    ...config
+  } = saved.config;
+  return {
+    ...saved,
+    config,
+    prerequisites: [],
+    setup: {
+      state: row.setup.configured ? 'configured' : 'available',
+      detected: false,
+      configured: row.setup.configured,
+    },
+    ...(readiness ? { status: 'degraded', readiness } : {}),
+  };
+}
+
 function handshakeEnded(status: unknown): boolean {
   return status === ACPStatus.AVAILABLE || status === ACPStatus.UNAVAILABLE;
 }
@@ -152,6 +252,5 @@ function savedFacts(
     handshakeEnded(acpProbeStatus) ? acpProbeStatus : 'open',
     signInRefused,
     signInWorkingSince,
-    row.readinessEvidence?.smoke?.testedAt,
   ]);
 }

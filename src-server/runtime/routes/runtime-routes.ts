@@ -934,8 +934,8 @@ import {
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
+import { ConnectionLists } from '../../services/connections/connection-lists.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
-import { EngineReadiness } from '../../services/connections/engine-readiness.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
@@ -10927,13 +10927,13 @@ export function configureRuntimeRoutes(
 
   const runtimeContext = context.buildRuntimeContext();
 
-  // Opening Station reads the Agent list, so the list waits for no engine.
-  const engineReadiness = new EngineReadiness(
+  // Opening Station reads these lists, so none waits for an engine or provider.
+  const connectionLists = new ConnectionLists(
     context.connectionService,
     () => context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED),
     (changed) => context.providerService.onLaunchabilityChange(changed),
   );
-  context.connectionService.endWith(() => engineReadiness.dispose());
+  context.connectionService.endWith(() => connectionLists.dispose());
 
   const enrichedAgentRoutes = createEnrichedAgentRoutes({
     agentMetadataMap: context.agentMetadataMap,
@@ -10986,7 +10986,7 @@ export function configureRuntimeRoutes(
       autoApprove: context.defaultAutoApprovedTools,
     },
     getRuntimeConnections: async () =>
-      (await engineReadiness.read()).map((connection) =>
+      (await connectionLists.engines.read()).map((connection) =>
         runtimeConnectionSummary({ ...connection, parseEngineId }),
       ),
     getEngineConnectionIdentities: () =>
@@ -14224,6 +14224,7 @@ export function configureRuntimeRoutes(
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
       engineLaunchPreview: engineLaunchSettingsPreview,
+      lists: connectionLists,
     }),
   );
   context.app.route(

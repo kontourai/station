@@ -741,6 +741,11 @@ export interface DelegationTargetOption {
   engineConnectionId?: string;
   engineId?: EngineId;
   engineName?: string;
+  /**
+   * Its engine has not answered yet, so `ready: false` is no refusal: it may
+   * be chosen, and handing work over asks the engine first.
+   */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   defaultModel?: string;
   models: ModelOption[];
@@ -813,6 +818,7 @@ interface DelegationAgentView {
   executionDefault?: boolean;
   engineDefault?: boolean;
   enable?: { engineConnectionId: string };
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
 }
 
@@ -3703,6 +3709,9 @@ export async function discoverDelegationOptions(
           connection.capabilities.includes('agent-runtime')
         : true;
       const ready = agent.available !== false && connectionReady;
+      const readiness = ready
+        ? undefined
+        : (agent.readiness ?? connection?.readiness);
       const resolvedEngineId =
         parseEngineId(agent.engineId) ??
         (!connectionId
@@ -3717,11 +3726,12 @@ export async function discoverDelegationOptions(
           : connectionReady
             ? safeDescription(connection?.name)
             : undefined);
-      const unavailableReason =
-        safeDescription(agent.unavailableReason) ||
-        (connection && !connectionReady
-          ? connectionUnavailableReason(connection)
-          : undefined);
+      const unavailableReason = readiness
+        ? undefined
+        : safeDescription(agent.unavailableReason) ||
+          (connection && !connectionReady
+            ? connectionUnavailableReason(connection)
+            : undefined);
       return [
         {
           id,
@@ -3751,6 +3761,7 @@ export async function discoverDelegationOptions(
           ...(connectionId ? { engineConnectionId: connectionId } : {}),
           ...(resolvedEngineId ? { engineId: resolvedEngineId } : {}),
           ...(engineName ? { engineName } : {}),
+          ...(readiness ? { readiness } : {}),
           ...(!ready && unavailableReason ? { unavailableReason } : {}),
           ...(defaultModel ? { defaultModel } : {}),
           models,

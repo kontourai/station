@@ -3,7 +3,7 @@ import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/conne
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
+import { clearCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import { maySignInEngines } from '../../security/engine-login-authority.js';
@@ -14,6 +14,7 @@ import {
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { browserCodeLoginManager } from '../../services/connections/browser-code-login.js';
 import { loginTargetSettings } from '../../services/connections/connection-env.js';
+import { ConnectionLists } from '../../services/connections/connection-lists.js';
 import { withConnectionNamespaceLock } from '../../services/connections/connection-namespace-lock.js';
 import {
   ConnectionAlreadyExistsError,
@@ -125,9 +126,12 @@ export function createConnectionRoutes(
     engineLaunchPreview?: FeaturePreviewSelector;
     /** Whether another Station is asking. It is shown less. */
     isStation?: (c: Context) => boolean;
+    /** What is known of each engine and provider; shared with other readers. */
+    lists?: ConnectionLists;
   } = {},
 ) {
   const app = new Hono();
+  const lists = options.lists ?? new ConnectionLists(connectionService);
   const validateWrite = validate(connectionSchema, {
     refusal: connectionAddressRefusal,
     writeRefusal: true,
@@ -273,14 +277,12 @@ export function createConnectionRoutes(
    * between "you have no model connections" and "Station could not read
    * them". A row that throws costs itself and names itself; the rest of the
    * inventory still reaches the picker, the Create gate and status.
+   *
+   * It waits for no provider: one that has not answered says so on its row.
    */
   app.get('/models', async (c) => {
     try {
-      const { connections, failures } =
-        await connectionService.listModelConnectionInventory(
-          undefined,
-          AbortSignal.timeout(CONNECTION_INVENTORY_CHECK_TIMEOUT_MS),
-        );
+      const { connections, failures } = await lists.providers.list();
       return c.json({
         success: true,
         data: connections.map((connection) =>
@@ -295,15 +297,12 @@ export function createConnectionRoutes(
     }
   });
 
+  /** The same for the engines, their models and commands included. */
   app.get('/agents', (c) =>
-    readEngineInventory(c, async (signal) => {
-      const { connections, failures } =
-        await connectionService.listRuntimeConnectionInventory({
-          signal,
-          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
-        });
-      return { data: connections.map(redactConnectionSecrets), failures };
-    }),
+    readEngineInventory(c, async () => ({
+      data: (await lists.engines.list()).map(redactConnectionSecrets),
+      failures: [],
+    })),
   );
 
   app.get('/agents/catalog', (c) =>
@@ -668,8 +667,11 @@ export function createConnectionRoutes(
   app.post('/:id/test', async (c) => {
     try {
       // A person asks to look again: no answer from before.
-      forgetCliProbes();
-      const data = await connectionService.testConnection(param(c, 'id'));
+      clearCliProbes();
+      const id = param(c, 'id');
+      const data = await lists.whileTesting(id, () =>
+        connectionService.testConnection(id),
+      );
       return c.json({ success: true, data });
     } catch (error: unknown) {
       const message = errorMessage(error);

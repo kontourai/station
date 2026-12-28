@@ -77,7 +77,7 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
-import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
+import { clearCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
@@ -321,6 +321,23 @@ function connectionCheckSignal(
   return AbortSignal.timeout(
     options.checkTimeoutMs ?? CONNECTION_CHECK_TIMEOUT_MS,
   );
+}
+
+/** For a provider asked beside everything else, so that nothing waits. */
+const PROVIDER_LIST_LIMIT_MS = 30_000;
+const KNOWN_WITHOUT_LIST_MS = 5_000;
+
+function passedItsTest(check: ConnectionCheckEvidence | null | undefined) {
+  return check?.status === 'passed' && check.source === 'explicit-test';
+}
+
+/** What a provider said when it was last asked. */
+export interface ModelProviderAnswer {
+  prerequisites?: Prerequisite[];
+  modelOptions?: unknown;
+  check?: ConnectionCheckEvidence;
+  /** Station cannot read what is saved about it. */
+  failure?: ConnectionInventoryFailure;
 }
 
 interface ModelCatalogCacheEntry {
@@ -1430,7 +1447,7 @@ export class ConnectionService {
 
   private invalidateUnobservedMutation(): void {
     // Its program, address or sign-in may be another one now.
-    forgetCliProbes();
+    clearCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }
@@ -1540,6 +1557,81 @@ export class ConnectionService {
     };
   }
 
+  /** The providers that can serve an LLM, as saved; this asks none of them. */
+  savedModelProviders(): Array<{ id: string; settings: string }> {
+    return this.providerService.listProviderConnections().flatMap((record) => {
+      try {
+        return isLlmModelConnection(toModelConnection(record, []))
+          ? [{ id: record.id, settings: connectionFingerprint(record) }]
+          : [];
+      } catch {
+        // It says so itself, by name, once it is described.
+        return [{ id: record.id, settings: 'unreadable' }];
+      }
+    });
+  }
+
+  /** Asks one provider. It rejects when no answer came before `signal` ended. */
+  async askModelProvider(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<ModelProviderAnswer> {
+    for (;;) {
+      signal.throwIfAborted();
+      const record = this.savedProvider(id);
+      if (!record) throw new Error(`Connection '${id}' not found`);
+      const epoch = this.modelInventoryEpoch;
+      try {
+        const { sources, failures } = await this.discoverModelConnections({
+          connections: [record],
+          signal,
+          checkSignal: signal,
+          // One that passed its test without a list is not waited for long.
+          catalogTimeoutMs: passedItsTest(this.getModelConnectionCheck(id))
+            ? KNOWN_WITHOUT_LIST_MS
+            : PROVIDER_LIST_LIMIT_MS,
+        });
+        if (failures[0]) return { failure: failures[0] };
+        const [source] = sources;
+        if (!source?.answered)
+          throw new Error(`Provider '${id}' gave no answer.`);
+        const { prerequisites, config, readinessEvidence } = source.connection;
+        return {
+          prerequisites,
+          modelOptions: config.modelOptions,
+          check: readinessEvidence?.check,
+        };
+      } catch (error) {
+        // Settings that changed meanwhile say nothing about this provider.
+        if (epoch === this.modelInventoryEpoch) throw error;
+      }
+    }
+  }
+
+  /**
+   * A provider as it is saved now, with what it last answered. Without an
+   * answer, everything only it can tell is left out.
+   */
+  describeModelProvider(
+    id: string,
+    answer?: ModelProviderAnswer,
+  ): ConnectionConfig | undefined {
+    const record = this.savedProvider(id);
+    if (!record) return undefined;
+    const saved = toModelConnection(record, answer?.prerequisites ?? []);
+    const { modelOptions: _saved, ...config } = saved.config;
+    if (!answer) return { ...saved, config };
+    return this.withReadinessEvidence(
+      {
+        ...saved,
+        config: answer.modelOptions
+          ? { ...config, modelOptions: answer.modelOptions }
+          : saved.config,
+      },
+      connectionFingerprint(record),
+    );
+  }
+
   async listModelConnections(
     signal?: AbortSignal,
     checkSignal?: AbortSignal,
@@ -1572,6 +1664,7 @@ export class ConnectionService {
       epoch?: number;
       concurrency?: number;
       includePrerequisites?: boolean;
+      catalogTimeoutMs?: number;
       abortOnFailure?: (error: unknown) => void;
     } = {},
   ): Promise<{
@@ -1617,7 +1710,7 @@ export class ConnectionService {
             ? await safeListModelCatalog(
                 provider,
                 configuredModelsFor(connection),
-                undefined,
+                options.catalogTimeoutMs,
                 options.signal,
               )
             : { source: 'unavailable', models: [] },
@@ -1672,8 +1765,14 @@ export class ConnectionService {
         },
         connectionFingerprint(connection),
       );
+      const answered =
+        prerequisites !== null &&
+        // Some servers chat and never list models: a test that passed counts.
+        (!discovered.gaveUp ||
+          passedItsTest(projected.readinessEvidence?.check));
       return {
         connection: projected as ConnectionConfig & { kind: 'model' },
+        ...(answered ? { answered } : {}),
         execution: provider?.execution ?? null,
         catalog: {
           source: catalog.source,

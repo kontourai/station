@@ -33,13 +33,18 @@ interface Probe {
 
 const probes = new Map<string, Probe>();
 
-/**
- * Forget every answer: what they describe has just been changed (an engine was
- * saved or removed) or a person asked to look again.
- */
-export function forgetCliProbes(): void {
+/** One engine was saved or removed, or a person asked about it again. */
+export function clearCliProbes(): void {
   probes.clear();
   keychainReads.clear();
+}
+
+/**
+ * A sign-in changed, on whichever engine: no answer from before holds, also
+ * where it is kept for longer than here.
+ */
+export function forgetCliProbes(): void {
+  clearCliProbes();
   for (const forgotten of forgottenListeners) forgotten();
 }
 

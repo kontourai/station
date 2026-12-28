@@ -396,6 +396,7 @@ export function useModelPickerCatalogQuery(
           (capability) => typeof capability === 'string',
         ),
         status: connection.status,
+        ...(connection.readiness ? { readiness: connection.readiness } : {}),
         prerequisites: [],
         config: safeConfig(connection),
       });
