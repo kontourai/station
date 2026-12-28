@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { isolatedRunnerEnv } from '../../scripts/lib/e2e-host-engines.mjs';
 import {
   apiOk,
   pairBrowser,
@@ -47,8 +48,7 @@ mkdirSync(out, { recursive: true });
 
 // The platform's own default shell, not the developer's: Git Bash and MSYS
 // export a SHELL path no Windows process can start.
-const env = { ...process.env };
-delete env.SHELL;
+const env = isolatedRunnerEnv();
 // Markers the shell prints but its typed echo does not contain.
 const print = (left, right) =>
   windows ? `echo ${left}^${right}` : `printf '%s%s\\n' '${left}' '${right}'`;
@@ -81,7 +81,7 @@ step('isolated Station started', {
   serverPort: SERVER_PORT,
   uiPort: UI_PORT,
 });
-const browser = await chromium.launch();
+const browser = await chromium.launch({ env });
 results.environment.chromium = browser.version();
 try {
   const context = await browser.newContext({
