@@ -35,15 +35,18 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
-import { useAwayFor } from './station-away';
+import { useAwayFor, useReadOnceGone } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 export function NeedsInputReply({
+  gone = false,
   item,
   scope,
   onAnswered,
 }: {
+  /** Its list says that it no longer waits. */
+  gone?: boolean;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
   scope: Scope;
   onAnswered?: () => void;
@@ -86,6 +89,7 @@ export function NeedsInputReply({
     staleTime: 0,
   });
   const away = useAwayFor(query);
+  useReadOnceGone(gone, query.refetch);
   /** What can be written for; sending also needs a fresh answer. */
   const context =
     scope.isCurrent() &&

@@ -1157,8 +1157,8 @@ test('the bell and sidebar clear the previous viewer at the same Station URL bef
         {
           id: 'operator-update',
           title: 'First viewer’s update',
-          source: 'scheduler',
-          category: 'scheduler-unhealthy',
+          source: 'turn-completion',
+          category: 'turn-completed',
           status: 'delivered',
           priority: 'normal',
           createdAt: stamp,

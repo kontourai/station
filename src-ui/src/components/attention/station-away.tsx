@@ -31,12 +31,24 @@ export function useAwayFor({
   refetch,
 }: Read): boolean {
   const { offline, endedAt } = useStationOutage();
-  const old = dataUpdatedAt < endedAt;
+  // What was never read is loading, or failed; it isn't old.
+  const old = dataUpdatedAt > 0 && dataUpdatedAt < endedAt;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each time the Station comes back.
   useEffect(() => {
-    if (endedAt > 0 && old) void refetch();
+    if (endedAt > 0 && (old || isError)) void refetch();
   }, [endedAt]);
   return offline || (old && (isFetching || !isError));
+}
+
+/**
+ * An entry that no longer waits, kept in its place while somebody is on the
+ * list, asks once what became of it. Its buttons go when it was settled.
+ */
+export function useReadOnceGone(gone: boolean, refetch: () => unknown) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it stops waiting.
+  useEffect(() => {
+    if (gone) void refetch();
+  }, [gone]);
 }
 
 /** A list's own answer, for the cards that have no read of their own. */

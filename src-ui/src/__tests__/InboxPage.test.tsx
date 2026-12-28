@@ -81,6 +81,8 @@ const denyPairing = vi.fn();
 const genericAction = vi.fn();
 const wake = vi.fn();
 let matrixTransport = false;
+/** Whether the request was settled, as the Station says when it is asked. */
+let requestOver = false;
 const sendFeedback = vi.fn();
 
 vi.mock('../lib/startup-presentation', async (importOriginal) => ({
@@ -340,6 +342,7 @@ async function settleUndo() {
 }
 
 beforeEach(() => {
+  requestOver = false;
   window.history.replaceState({}, '', '/inbox');
   principal = 'operator';
   attention = { items: [], pendingCount: 0 };
@@ -1038,13 +1041,16 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
   };
   attention.items = [];
   notifications = [legacy];
+  requestOver = true;
   view.refresh();
-  // Nothing to press while it is over.
+  // The bell's row keeps its place. It asks what became of its request, and
+  // has nothing to press once it is over.
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull(),
   );
 
   const opening = { ...lifecycleReference, requestEventId: 'reopened-event' };
+  requestOver = false;
   matrixServer(undefined, opening);
   attention.items = [
     {
@@ -1355,24 +1361,36 @@ function matrixServer(
           path.startsWith('/api/orchestration/sessions/') &&
           path.includes('/requests/')
         )
-          return reply({
-            state: 'open',
-            reference: {
-              ...requestReference,
-              requestId: path.split('/requests/')[1]?.split('/')[0],
-              requestEventId:
-                new URL(input).searchParams.get('eventId') ??
-                requestReference.requestEventId,
-            },
-            requestType: 'approval',
-            allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
-            provider: 'codex',
-            title: 'Inspect report',
-            decisionBody: 'cat reports/weekly.txt',
-            openedAt: time,
-            canRespond: true,
-            answerability: { answerable: true },
-          });
+          return reply(
+            requestOver
+              ? {
+                  state: 'resolved',
+                  reference: requestReference,
+                  message: 'This request was already answered.',
+                }
+              : {
+                  state: 'open',
+                  reference: {
+                    ...requestReference,
+                    requestId: path.split('/requests/')[1]?.split('/')[0],
+                    requestEventId:
+                      new URL(input).searchParams.get('eventId') ??
+                      requestReference.requestEventId,
+                  },
+                  requestType: 'approval',
+                  allowedDecisions: approvalDecisions({
+                    onceLabel: 'Approve once',
+                  }),
+                  provider: 'codex',
+                  title: 'Inspect report',
+                  decisionBody: 'cat reports/weekly.txt',
+                  openedAt: time,
+                  canRespond: true,
+                  answerability: { answerable: true },
+                },
+          );
+        if (path.endsWith('/tool-library/catalog'))
+          return reply({ sources: [], warnings: [] });
         if (path.endsWith('/tool-library/access'))
           return reply({
             principalId: 'operator',
@@ -1482,11 +1500,8 @@ test.each(invariantCases)(
       view.refresh();
       fireEvent.click(page.getByRole('button', { name: '1 snoozed' }));
       expect(page.getByRole('button', { name: 'Wake now' })).toBeTruthy();
-      // The bell is open and in use: its row stays in place, with nothing to press.
-      expect(bell().getByText('This no longer waits for you.')).toBeTruthy();
-      expect(
-        bell().queryByRole('button', { name: decision?.button ?? /^Allow/ }),
-      ).toBeNull();
+      // The bell is open and in use: its row stays in place.
+      expect(bell().getAllByTestId('attention-item')).toHaveLength(1);
       snapshot();
       attention = { items: [live], pendingCount: 1, needsYouCount: 1 };
       view.refresh();
@@ -2616,6 +2631,8 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
   expect(
     await screen.findByRole('menuitem', { name: 'Mark done' }),
   ).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   // A real request still offers no way out but its answer.
   const request = screen
     .getByText('Build approval one')

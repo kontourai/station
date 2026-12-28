@@ -242,6 +242,11 @@ function NotificationHistoryPanel({
   });
   // Grouped only now, so a request answered here keeps its place in its card.
   const receipts = new Map(requestRows.map((row) => [row.key, row.receipt]));
+  const goneKeys = new Set(
+    selected
+      .filter(({ gone }) => gone)
+      .map(({ item }) => requestInstanceKey(item)),
+  );
   const chatCards = groupByChat([
     ...requestRows.map(({ key, item }) => ({
       key,
@@ -373,6 +378,7 @@ function NotificationHistoryPanel({
                             item={item}
                             within={name}
                             chatLinked={Boolean(name && href)}
+                            gone={goneKeys.has(key)}
                             pendingPairingCount={pendingPairingCount}
                             proposalActions={PluginProposalAttentionActions}
                             context={contextFor.forAttention(item)}

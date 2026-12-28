@@ -1948,7 +1948,7 @@ describe('Home and the dock start the same way', () => {
   }, 30_000);
 
   describe('the list of Agents changes while somebody is typing', () => {
-    const NEW = { ...CODEX, slug: 'muse', name: 'Muse' };
+    const NEW = { ...CODEX, slug: 'muse', name: 'Muse' } as AgentData;
     /** Home, a message half written, and what Start hands over. */
     const typing = async () => {
       const client = new QueryClient();

@@ -1634,7 +1634,8 @@ describe('ChatInputArea', () => {
     const stop = screen.getByRole('button', {
       name: 'Stop requested — waiting for the engine',
     }) as HTMLButtonElement;
-    expect(stop.disabled).toBe(true);
+    // It keeps the keyboard, so it is told to be off and takes no press.
+    expect(stop.getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(stop);
     expect(props.onCancel).not.toHaveBeenCalled();

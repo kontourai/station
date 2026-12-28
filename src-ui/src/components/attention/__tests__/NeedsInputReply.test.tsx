@@ -164,6 +164,19 @@ test('an answer can go on being written while the Station is away, and is sent o
   }
 });
 
+test('a question opened after an outage loads as always, and is answered at once', async () => {
+  act(() => publishStationReachability(false, undefined, true));
+  act(() => publishStationReachability(true));
+  mount();
+  expect(screen.queryByText('Answer when Station is back')).toBeNull();
+  const draft = screen.getByRole('textbox');
+  await waitFor(() => expect(draft.hasAttribute('disabled')).toBe(false));
+  fireEvent.change(draft, { target: { value: 'Use staging' } });
+  api.send.mockResolvedValueOnce({});
+  fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  await waitFor(() => expect(api.send).toHaveBeenCalledOnce());
+});
+
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {
   let rejectSend!: (error: Error) => void;
   const first = new Promise<void>((_, reject) => {

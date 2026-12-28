@@ -35,7 +35,7 @@ import {
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useWaitsForOthers } from './requests-together';
-import { WhileAway } from './station-away';
+import { useReadOnceGone, WhileAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 
@@ -86,6 +86,7 @@ export function ExactRequestInline({
   reference,
   openHref,
   chatLinked = false,
+  gone = false,
   onOpen,
   onConfirmed,
   instanceKey,
@@ -95,6 +96,8 @@ export function ExactRequestInline({
   openHref?: string;
   /** The chat's name above it leads there already. */
   chatLinked?: boolean;
+  /** Its list says that it no longer waits. */
+  gone?: boolean;
   onOpen?: () => void;
   onConfirmed?: (decision: ExactRequestDecision) => void;
   instanceKey?: string;
@@ -124,6 +127,7 @@ export function ExactRequestInline({
         reference={reference}
         openHref={openHref}
         chatLinked={chatLinked}
+        gone={gone}
         onOpen={onOpen}
         onConfirmed={onConfirmed}
         instanceKey={instanceKey}
@@ -138,12 +142,14 @@ function ExactRequestDecisionRow({
   reference,
   openHref,
   chatLinked,
+  gone,
   onOpen,
   onConfirmed,
   instanceKey,
 }: {
   conversationRow: boolean;
   chatLinked: boolean;
+  gone: boolean;
   authority: CapturedAuthority;
   reference: AttentionRequestReference;
   openHref?: string;
@@ -166,6 +172,7 @@ function ExactRequestDecisionRow({
     instanceKey,
   );
   const { query, response, result } = decision;
+  useReadOnceGone(gone, query.refetch);
   useAttentionDraft(false, response.isPending);
   const reconcile = useBackgroundStatusReconciliation({
     active: response.isError && decision.current,

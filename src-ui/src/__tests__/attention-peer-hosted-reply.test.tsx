@@ -216,9 +216,7 @@ describe('Inbox: a paired-Station item offers no local reply', () => {
     renderPage();
     const local = row('attention-item', 'Local task needs input');
     expect(
-      within(local)
-        .getByRole('link', { name: 'Open chat' })
-        .getAttribute('href'),
+      within(local).getByRole('link', { name: 'Answer' }).getAttribute('href'),
     ).toBe(localItem().openHref);
     expect(within(local).queryByRole('textbox')).toBeNull();
     expect(sendTurn).not.toHaveBeenCalled();

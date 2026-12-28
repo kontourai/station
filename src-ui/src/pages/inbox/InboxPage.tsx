@@ -380,6 +380,7 @@ function Inbox({
               context={contextFor.forAttention(item)}
               within={name}
               chatLinked={Boolean(name && href)}
+              gone={gone}
               pendingPairingCount={pendingPairingCount}
               proposalActions={PluginProposalAttentionActions}
               focused={key === linked}

@@ -152,6 +152,7 @@ export function AttentionCard({
   markDoneAvailable = true,
   within,
   chatLinked = false,
+  gone = false,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -176,6 +177,8 @@ export function AttentionCard({
   within?: string;
   /** That name leads to the chat, so the card needs no link of its own. */
   chatLinked?: boolean;
+  /** It no longer waits, and only keeps its place. */
+  gone?: boolean;
   /** The bell's narrow panel: only the facts that tell work apart. */
   compactContext?: boolean | 'with-station';
   /**
@@ -320,6 +323,7 @@ export function AttentionCard({
           dismissInMenu={menuMode}
           onOpen={onOpen}
           chatLinked={chatLinked}
+          gone={gone}
           confirmedDecision={confirmedDecision}
           proposalActions={proposalActions}
           onDecisionConfirmed={
@@ -429,12 +433,14 @@ function AttentionAction({
   proposalActions: ProposalActionsNow,
   onOpen,
   chatLinked,
+  gone,
   dismissInMenu,
   confirmedDecision,
   onDecisionConfirmed,
   pendingPairingCount,
 }: {
   chatLinked: boolean;
+  gone: boolean;
   item: AttentionItem;
   proposalActions?: ProposalActions;
   onOpen?: () => void;
@@ -494,6 +500,7 @@ function AttentionAction({
         <InboxApprovalDecision
           item={item}
           chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -510,6 +517,7 @@ function AttentionAction({
         <NeedsInputAction
           item={item}
           chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onAnswered={
             onDecisionConfirmed && (() => onDecisionConfirmed('answered'))
@@ -521,6 +529,7 @@ function AttentionAction({
         <InboxApprovalDecision
           item={item}
           chatLinked={chatLinked}
+          gone={gone}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -1183,11 +1192,13 @@ function PeerInputAnswer({
 function NeedsInputAction({
   item,
   chatLinked,
+  gone,
   onOpen,
   onAnswered,
 }: {
   item: NeedsInputAttentionItem;
   chatLinked: boolean;
+  gone: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
 }) {
@@ -1195,6 +1206,7 @@ function NeedsInputAction({
     <ScopedInputReply
       item={{ ...item, inputReference: item.inputReference }}
       chatLinked={chatLinked}
+      gone={gone}
       onOpen={onOpen}
       onAnswered={onAnswered}
     />
@@ -1205,10 +1217,12 @@ function NeedsInputAction({
 function ScopedInputReply({
   item,
   chatLinked,
+  gone,
   onOpen,
   onAnswered,
 }: {
   chatLinked: boolean;
+  gone: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
@@ -1221,7 +1235,7 @@ function ScopedInputReply({
         <LazyBoundary
           key={`${scope.apiBase}:${scope.authorityKey}:${item.source.threadId}`}
           load={loadNeedsInputReply}
-          componentProps={{ item, scope, onAnswered }}
+          componentProps={{ item, scope, onAnswered, gone }}
           pending={
             <div
               className="attention-answer attention-answer--room"
