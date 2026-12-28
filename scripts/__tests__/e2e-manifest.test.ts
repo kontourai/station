@@ -298,6 +298,7 @@ describe('e2e manifest', () => {
       'tests/notifications-attention.spec.ts',
       'tests/personal-board-authoring.spec.ts',
       'tests/board-visibility.spec.ts',
+      'tests/undo-finishes.spec.ts',
       // Creates and revision-checks a real personal Board through the shared
       // instance API, so it cannot run beside another stateful product spec.
       'tests/work-board.spec.ts',

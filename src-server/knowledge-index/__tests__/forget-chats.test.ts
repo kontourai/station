@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   CONVERSATION_ROOT_ID,
@@ -15,6 +15,11 @@ import { SqliteVecIndexProvider } from '../sqlite-vec-index-provider.js';
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 const makeTempDir = trackTempDirs();
+// Windows keeps a folder with an open file in it.
+const opened: SqliteVecIndexProvider[] = [];
+afterEach(() => {
+  for (const index of opened.splice(0)) index.close();
+});
 const WORD = 'quokkalighthouse';
 const TITLE = 'numbatferry';
 const query = [0.1, 0.2, 0.3, 0.4];
@@ -80,6 +85,7 @@ async function setup() {
     knowledgeStoresEnabled: true,
   });
   const index = new SqliteVecIndexProvider({ dbPath });
+  opened.push(index);
   const rebuild = (whileEmbedding = async () => {}) =>
     index.rebuildRoot(CONVERSATION_ROOT_ID, {
       store,

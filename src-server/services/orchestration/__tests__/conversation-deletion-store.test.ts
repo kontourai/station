@@ -961,6 +961,7 @@ const SAYS_NOTHING_OF_A_CHAT: Readonly<Record<string, string>> = {
     'usage_limit_resume_choices',
   ]),
   ...because('a cursor over all chats', [
+    'orchestration_conversation_project_progress',
     'orchestration_thread_content_migration',
   ]),
   ...because('a split nobody can make', [
@@ -1012,6 +1013,10 @@ const SAYS_NOTHING_OF_A_CHAT: Readonly<Record<string, string>> = {
     'project_task_room_working_batches',
     'project_task_room_working_revisions',
     'project_task_room_working_states',
+    'recorded_change_names',
+    'recorded_histories_going',
+    'recorded_people',
+    'recorded_plans_given',
     'revision_evidence_receipts',
     'task_brief_answers',
     'task_learning_dismissals',

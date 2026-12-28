@@ -180,6 +180,9 @@ export const KEPT_AFTER_DELETION: Readonly<Record<string, string>> = {
   task_review_shared_acceptances: 'the Task’s review',
   project_task_room_execution_bindings: 'the Task’s record, ids only',
   project_task_room_shared_turns: 'the Task’s record, ids only',
+  recorded_changes: 'the Task’s history; of a chat it has the id only',
+  recorded_change_texts:
+    'the Task’s own fields, old and new; of a linked chat the id only',
   worktree_output_settlements: 'what became of a worktree’s files',
   worktree_cleanup_preservations: 'why a worktree’s files were kept',
   orchestration_native_session_owners:

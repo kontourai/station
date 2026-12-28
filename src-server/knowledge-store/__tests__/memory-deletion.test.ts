@@ -18,7 +18,12 @@ const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
 const current = () => {};
 const WORD = 'quokkalighthouse';
 
-afterEach(() => vi.unstubAllEnvs());
+// Windows keeps a folder with an open file in it.
+const opened: SqliteVecIndexProvider[] = [];
+afterEach(() => {
+  for (const index of opened.splice(0)) index.close();
+  vi.unstubAllEnvs();
+});
 
 /** Every file of the home that holds `word`, in it or in its name. */
 const holding = (home: string, word: string) =>
@@ -45,6 +50,7 @@ async function setup() {
     const index = new SqliteVecIndexProvider({
       dbPath: join(home, 'knowledge-index', 'index.db'),
     });
+    opened.push(index);
     const report = vi.fn();
     const cleanup = new MemoryDeletionCleanup({
       manager,
