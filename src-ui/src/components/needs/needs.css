@@ -48,9 +48,11 @@
   gap: calc(var(--k-space-1) / 2);
 }
 /* The size of the other rows' buttons, not the kit's smaller one. */
+.need-row .need-row__do {
+  font-size: var(--st-body);
+}
 .need-row > .need-row__do {
   flex: none;
-  font-size: var(--st-body);
   min-inline-size: 5rem;
   justify-content: center;
 }
@@ -94,47 +96,6 @@
 .need-row__since {
   display: none;
 }
-/* A narrow list: two lines of title, and only what fits after the place. */
-@container (inline-size < 30rem) {
-  .need-row {
-    min-block-size: 5.5rem;
-  }
-  .need-row__by,
-  .need-row > .need-row__time {
-    display: none;
-  }
-  .need-row__since {
-    display: inline;
-  }
-  .need-row .need-row__title {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-  }
-  .need-row > .need-row__text .need-row__detail {
-    /* No word alone on the second line. */
-    text-wrap: balance;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-  }
-  /* The place and the time of cut-off work are in the entry: here the sentence
-     stands alone, what happened above what it was doing. On the narrowest
-     phones only what happened has room; it is a line of its own, so nothing
-     is cut in the middle. */
-  .need-row__detail[data-sentence] > :not(.need-row__what) {
-    display: none;
-  }
-  .need-row__then {
-    display: block;
-  }
-  .need-row > .need-row__text .need-row__detail[data-sentence] {
-    max-block-size: clamp(1lh, (100cqi - 20rem) * 999, 2lh);
-  }
-}
-
 .need-row[data-selected] {
   position: relative;
   background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
@@ -188,11 +149,50 @@
   align-items: center;
   gap: var(--k-space-1);
 }
-.need-row__answers > .button {
+/* As wide as their words: three of them share the narrowest phone's line. */
+.need-row > .need-row__answers > .need-row__do {
+  min-inline-size: 0;
   min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
-  font-size: var(--st-body);
 }
+/* A narrow list: two lines of title, and only what fits after the place. */
 @container (inline-size < 30rem) {
+  .need-row {
+    min-block-size: 5.5rem;
+  }
+  .need-row__by,
+  .need-row > .need-row__time {
+    display: none;
+  }
+  .need-row__since {
+    display: inline;
+  }
+  .need-row .need-row__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .need-row > .need-row__text .need-row__detail {
+    /* No word alone on the second line. */
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  /* The place and the time of cut-off work are in the entry: here the sentence
+     stands alone, what happened above what it was doing. On the narrowest
+     phones only what happened has room; it is a line of its own, so nothing
+     is cut in the middle. */
+  .need-row__detail[data-sentence] > :not(.need-row__what) {
+    display: none;
+  }
+  .need-row__then {
+    display: block;
+  }
+  .need-row > .need-row__text .need-row__detail[data-sentence] {
+    max-block-size: clamp(1lh, (100cqi - 20rem) * 999, 2lh);
+  }
   .need-row--unsent {
     flex-wrap: wrap;
     align-content: center;

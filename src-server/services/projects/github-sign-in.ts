@@ -41,7 +41,7 @@ export const GITHUB_SIGN_IN_TIMEOUT_MS = 15 * 60_000;
 /** How long the tool may take to print a code: it asks GitHub for one first. */
 export const GITHUB_SIGN_IN_CODE_TIMEOUT_MS = 60_000;
 /** How often the right to sign in is asked again while the code waits. */
-export const GITHUB_SIGN_IN_ACCESS_CHECK_MS = 5_000;
+const GITHUB_SIGN_IN_ACCESS_CHECK_MS = 5_000;
 const GIT_SETUP_TIMEOUT_MS = 10_000;
 /** The tool also withdraws the sign-in at GitHub, over the network. */
 const SIGN_OUT_TIMEOUT_MS = 30_000;

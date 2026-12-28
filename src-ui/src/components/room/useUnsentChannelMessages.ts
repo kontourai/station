@@ -38,7 +38,7 @@ import {
  * Whose unsent messages these are, by the lasting name that drafts have. The
  * one place that decides it for channels.
  */
-export const useUnsentOwner = (partition: string | undefined) =>
+const useUnsentOwner = (partition: string | undefined) =>
   usePersonalDraftKey(partition);
 
 /**
@@ -361,5 +361,3 @@ export function useUnsentChannelMessages({
     drop: dropKept,
   };
 }
-
-export type UnsentChannelMessages = ReturnType<typeof useUnsentChannelMessages>;

@@ -72,6 +72,7 @@ export function UnsentRow({
   const open = (
     <Button
       size="sm"
+      className="need-row__do"
       variant={first ? 'secondary' : 'ghost'}
       aria-label={`Open chat: ${message.text}`}
       onClick={openChat}
@@ -98,6 +99,7 @@ export function UnsentRow({
         {station && send && (
           <Button
             size="sm"
+            className="need-row__do"
             pending={busy === 'send'}
             disabled={busy !== undefined}
             aria-label={`Send now: ${message.text}`}
@@ -109,6 +111,7 @@ export function UnsentRow({
         {station && (
           <Button
             size="sm"
+            className="need-row__do"
             variant="ghost"
             pending={busy === 'discard'}
             disabled={busy !== undefined}
