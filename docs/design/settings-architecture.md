@@ -126,8 +126,7 @@ theme, accent, named color theme (family, dark flavor and accent; see
 [user color themes](../decisions/user-color-themes.md)), chat font size,
 answer delivery and width, the fields under each
 answer (including the estimate choice shared with Usage), diff
-style/wrapping, auto-hide, model-picker preferences, the conversation-delete
-confirmation and Developer navigation. The account preference contract is
+style/wrapping, auto-hide, model-picker preferences and Developer navigation. The account preference contract is
 [`account-preferences.ts`](../../packages/contracts/src/account-preferences.ts).
 The device registry remains the defaults and legacy-storage owner for those
 keys; an active account overlays it without copying account values into the

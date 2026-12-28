@@ -3361,6 +3361,18 @@ whose `title` is the one now shown: an empty name clears the name a person gave
 a chat an engine runs, and the answer carries its automatic title. Offer it only
 where the item's [`canRename`](contracts.md#conversation-titles) is true.
 
+### `useConversationDeletionPreviews(ids)` and `useDeleteChatMutation()`
+
+The preview hook reads the consequences of deleting each chat. Each result
+reports its own error and whether the chat is gone (404 or 410). Other
+errors trigger another read while the preview stays open. The preview
+does not delete anything.
+
+Pass the thread ID to the mutation to send `deleteConversation`. On success
+it refreshes conversation lists and inventory. Check the
+[deletion outcome](session-api.md) before reporting completion. A
+`finishing` result means cleanup is still running.
+
 ### `useDeleteConversationMutation()`
 
 Deletes a conversation, invalidates that agent's conversation list, and removes its cached message query on success.

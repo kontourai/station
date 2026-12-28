@@ -901,13 +901,11 @@ inputs: nothing names a Project, an owner, or a host.
   per conversation. A row has `sessionId`, `title`, `engine` and `agent`,
   `status`, `turnRunning`, `lastActivityAt`, and `worktree` (`path` and
   `branch`) when the Session's start recorded one, `workingDirectory`, and
-  `self` for the caller's own Session. `status` is the status ladder's word, the
-  one the Station UI shows for the row. The fold that picks the state and the
-  word table are shared with the UI (both live in the contracts package), and
-  the two `switch`es that map a state to a word, `sessionLadderWord` here and
-  the UI's `rungFor`, are kept equal by a parity test. The list is the Session's summary alone, so the ladder's Running rung
-  does not carry the sub-agent count or the no-progress marker, which need UI
-  facts. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
+  `self` for the caller's own Session. `status` is the server's word for the
+  Session summary (`sessionLadderWord`). Home can display **Working** for
+  **Running** or **Needs you** for **Waiting on you**. It can also use
+  pending requests, unsent messages and recent activity to show a more
+  specific state, a sub-agent count or **Quiet**. A page is at most 50 rows (`limit` above 50 is refused, never cut); pass
   `nextCursor` back as `cursor`. A branch Station did not record is absent: it is
   not read from the folder. The call narrows to the caller's Project BEFORE it
   folds anything (candidates come from the Sessions' recorded start Project), so

@@ -3221,7 +3221,7 @@ trial. The backup holds Station's own state: every entry but the service
 manifests (including native-engine effect custody under `service/engine-effects/`),
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
-versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
+downloads in `media-tools/`, `engines/` and `tools/`,
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N` with their
@@ -4536,8 +4536,8 @@ service state, temporary files, live instance records, provider-owned
 `engine-profiles/`, and the top-level quarantine directory are excluded.
 Native-engine effect custody in
 `service/engine-effects/` stays with the current home across update rollback and is also
-excluded from backups. Re-acquirable `media-tools/` downloads and
-pinned `engines/` installs are also excluded; a restored home requires host
+excluded from backups. Station also excludes downloads in `media-tools/`,
+`engines/` and `tools/`. A restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
 Files of Projects whose folder lies outside the home are not in the backup, as in

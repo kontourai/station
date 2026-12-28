@@ -3227,8 +3227,9 @@ components with sample API responses and end before a remote sign-in or tool cal
 Each relationship has one clear home:
 
 - **Engines** lists, below the engines, **Tools on** the computer Station runs
-  on: Git, and GitHub with the account that is signed in. Each has its state and
-  one button: **Install Git**, **Set up GitHub**, **Sign in** or **Sign out**.
+  on. Git and GitHub show their status, including the signed-in GitHub account.
+  Each offers an action when needed, such as **Install Git**, **Set up GitHub**,
+  **Sign in** or **Sign out**. During a download you may see **Stop**.
   Only the Station operator sees it. A Project's repositories and the list of
   your GitHub repositories name the account and link here, because the sign-in
   belongs to the computer. Signing out needs the internet, since GitHub withdraws

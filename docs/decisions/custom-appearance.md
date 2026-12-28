@@ -153,7 +153,9 @@ landscape whenever an approval was anywhere on screen made the scene vanish
 for most of a working session, since "Needs you" almost always holds one.
 Instead, while the landscape is drawn, every decision surface sits on the
 theme's opaque panel colour, so its text keeps the contrast the theme is rated
-for. On a phone in dark that is the raised panel, the colour of the row's card. The rule names the decision surfaces that render over the scene (the
+for. The default is `--k-panel`. Notification history uses `--st-overlay`,
+which is raised in dark mode. Grouped Chat requests use `--k-panel`.
+The rule names the decision surfaces that render over the scene (the
 approval card, approval rows, the exact-request and input request cards,
 needs-input replies, check-back and proposal cards, the share-answer pairing
 prompt and the approval toast) and any element marked `data-decision-surface`.
