@@ -13,8 +13,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openExternalLink } from '../../platform/openExternalLink';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { describeEngineSignInFailure } from './engineSignInFailure';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -102,7 +102,7 @@ function InstallBlock({
       </div>
       {mutation.error && (
         <small role="alert">
-          {describeStationFailure(mutation.error).body}
+          {describeEngineSignInFailure(mutation.error)}
         </small>
       )}
     </div>
@@ -399,7 +399,7 @@ export function EngineHostAuthSection({
         </>
       )}
       {error && (
-        <small role="alert">{describeStationFailure(error).body}</small>
+        <small role="alert">{describeEngineSignInFailure(error)}</small>
       )}
     </div>
   );

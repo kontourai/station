@@ -389,6 +389,7 @@ describe.runIf(process.platform !== 'win32')(
         },
       );
       expect(noConsent.status).toBe(400);
+      expect(noConsent.body.code).toBe('engine-sign-in-refused');
       expect(f.fetches).toEqual([]);
       const started = await f.call(
         f.operator.credential,
