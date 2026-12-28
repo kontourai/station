@@ -4607,8 +4607,16 @@ the verdict. The existing twenty-minute budget still applies to the shard.
 
 A run can execute up to ten shards concurrently (`max-parallel: 10`).
 With enough runners, ten legs fit in one wave and sixteen in two. The
-[shared slots](releasing.md) can delay PRs. Admit only one full-width train
-at a time. Each shard still has a 75-minute job limit and a twenty-minute
+[shared slots](releasing.md) can delay PRs. Coordinate manual starts with
+the CI owner. Run one full-width train at a time and queue nothing behind
+it. When a merge queue run is imminent or active, defer pushes and PR arming
+that would start another full PR run. While the train is in the merge queue,
+use idle slots only for jobs that usually finish within about ten minutes,
+need no Mac and do not run at full width. Keep at least five of the 20
+GitHub runner slots free for the queue. If this extra work makes the queue
+wait for a runner, stop filling slots and notify the coordinator.
+
+Each shard still has a 75-minute job limit and a twenty-minute
 test budget. Checkout, setup, waiting for runners and downstream aggregation
 also count toward the merge queue's 120-minute response window. The matrix creates
 only planned legs; omitted legs need no receipt and cannot keep the aggregate
