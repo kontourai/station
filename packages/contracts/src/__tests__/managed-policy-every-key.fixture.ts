@@ -48,8 +48,8 @@ export const EVERY_KEY_LIMITS = {
 
 /** #4517: one lock and one default. */
 export const EVERY_KEY_SETTINGS = {
-  defaultMaxTurns: { value: 40, locked: true },
-  checkoutStaleAfterDays: { value: 9, locked: false },
+  terminalHistoryMaxAgeDays: { value: 40, locked: true },
+  terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
 } as const;
 
 export const EVERY_KEY_POLICY = {

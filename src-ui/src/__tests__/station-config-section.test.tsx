@@ -37,8 +37,6 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'productTelemetryKeyRef',
   'otelTelemetryEndpoint',
   'otelTelemetryKeyRef',
-  'defaultMaxTurns',
-  'defaultMaxOutputTokens',
   'defaultChatFontSize',
   'terminalShell',
   'mcpUiHost',
@@ -73,18 +71,11 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'reviewGuidesEnabled',
   'reviewGuideModel',
   'reviewGuideInstructions',
-  // When the stale checkout warning reads a Project's checkout as stale.
-  'checkoutStaleAfterCommits',
-  'checkoutStaleAfterDays',
   // #4266: the model that names a chat after its first reply.
   'titleModel',
   'promptSuggestions',
   // #3994: terminal history retention, beside the terminal shell.
   'terminalHistoryEnabled',
-  'terminalHistoryDirectory',
-  'terminalHistoryMaxAgeDays',
-  'terminalHistoryMaxTerminalMiB',
-  'terminalHistoryMaxTotalMiB',
   // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
   'knowledgeStores',
@@ -126,6 +117,39 @@ test('#2182: a key renders under the section its deep link names', () => {
   expect(disagreements).toEqual([]);
 });
 
+test('Keep terminal history is the only retention control even with saved limits', () => {
+  const onChange = vi.fn();
+  const config = {
+    terminalHistoryEnabled: true,
+    terminalHistoryDirectory: '/journals',
+    terminalHistoryMaxAgeDays: 7,
+    terminalHistoryMaxTerminalMiB: 8,
+    terminalHistoryMaxTotalMiB: 128,
+  };
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="host-runtime"
+      config={config}
+      onChange={onChange}
+    />,
+  );
+  expect(
+    SETTINGS_CATALOG.filter((row) => row.id.startsWith('terminal-history')).map(
+      (row) => row.id,
+    ),
+  ).toEqual(['terminal-history']);
+  expect(screen.queryByDisplayValue('/journals')).toBeNull();
+  expect(screen.queryByRole('spinbutton', { name: /history/i })).toBeNull();
+  fireEvent.click(
+    screen.getByRole('switch', { name: 'Keep terminal history' }),
+  );
+  expect(onChange).toHaveBeenCalledWith({
+    ...config,
+    terminalHistoryEnabled: false,
+  });
+});
+
 test('Chat offers next prompts as an off-by-default Station setting', () => {
   const onChange = vi.fn();
   render(
@@ -142,47 +166,26 @@ test('Chat offers next prompts as an off-by-default Station setting', () => {
   expect(onChange).toHaveBeenCalledWith({ promptSuggestions: true });
 });
 
-test('the configured runtime explains an inactive step limit without dropping its saved value', () => {
-  const props = {
-    containerScope: 'station' as const,
-    section: 'agent-runs' as const,
-    onChange: vi.fn(),
-  };
-  const view = render(
-    <StationConfigSection
-      {...props}
-      config={{ runtime: 'strands', defaultMaxTurns: 17 }}
-    />,
-  );
-  expect(
-    screen
-      .getByText(
-        'The saved step limit is inactive with this Station configuration.',
-      )
-      .closest('details:not([open]), [hidden]'),
-  ).toBeNull();
-  expect(
-    (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-  ).toBe('17');
-
-  view.rerender(
-    <StationConfigSection
-      {...props}
-      config={{ runtime: 'voltagent', defaultMaxTurns: 17 }}
-    />,
-  );
-  expect(
-    screen
-      .getByText(
-        'Fallback step limit for supported runs on Station’s own engine.',
-      )
-      .closest('details:not([open]), [hidden]'),
-  ).toBeNull();
-  expect(screen.queryByText(/step limit is inactive/)).toBeNull();
-  expect(
-    (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-  ).toBe('17');
-});
+test.each(['strands', 'voltagent'] as const)(
+  'no Station-wide step or output limits for %s',
+  (runtime) => {
+    render(
+      <StationConfigSection
+        config={{ runtime }}
+        containerScope="station"
+        section="agent-runs"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Workspace checkpoints' }),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Stale checkout after commits')).toBeNull();
+    expect(screen.queryByLabelText('Stale checkout after days')).toBeNull();
+    expect(screen.queryByLabelText('Default max turns')).toBeNull();
+    expect(screen.queryByLabelText('Default max output tokens')).toBeNull();
+  },
+);
 
 test('the keep-awake switch says what it does now, in place of where it comes from', () => {
   render(

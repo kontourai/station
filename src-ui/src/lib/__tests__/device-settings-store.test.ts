@@ -330,7 +330,7 @@ describe('device-settings-store', () => {
       const { deviceSettingsStore } = await freshStore();
 
       const envelope = deviceSettingsStore.getEnvelope();
-      expect(envelope.version).toBe(3);
+      expect(envelope.version).toBe(5);
       expect(deviceSettingsStore.get('shortcutOverrides')).toEqual({
         'app.settings': { key: 's', modifiers: ['cmd'] },
       });
@@ -346,7 +346,7 @@ describe('device-settings-store', () => {
       const persisted = JSON.parse(
         localStorage.getItem(ENVELOPE_KEY) as string,
       );
-      expect(persisted.version).toBe(3);
+      expect(persisted.version).toBe(5);
       expect(persisted.values.shortcutOverrides).toEqual({
         'app.settings': { key: 's', modifiers: ['cmd'] },
       });
@@ -360,7 +360,7 @@ describe('device-settings-store', () => {
 
       const { deviceSettingsStore } = await freshStore();
 
-      expect(deviceSettingsStore.getEnvelope().version).toBe(3);
+      expect(deviceSettingsStore.getEnvelope().version).toBe(5);
       expect(deviceSettingsStore.get('theme')).toBe('light');
       expect(deviceSettingsStore.get('shortcutOverrides')).toEqual({});
       expect(deviceSettingsStore.get('modelPickerPreferences')).toEqual({
@@ -434,6 +434,31 @@ describe('device-settings-store', () => {
     ).toEqual(['featureSettings']);
   });
 
+  test('upgrades muted requests on startup even if completed turns used to chime', async () => {
+    localStorage.setItem(
+      ENVELOPE_KEY,
+      JSON.stringify({
+        version: 3,
+        values: {
+          featureSettings: {
+            notificationSounds: {
+              'approval-request': 'none',
+              'turn-completed': 'chime',
+            },
+          },
+        },
+      }),
+    );
+    const { deviceSettingsStore } = await freshStore();
+    expect(
+      deviceSettingsStore.get('featureSettings').notificationSounds.enabled,
+    ).toBe(false);
+    expect(
+      JSON.parse(localStorage.getItem(ENVELOPE_KEY)!).values.featureSettings
+        .notificationSounds,
+    ).toEqual({ enabled: false, tone: 'bell' });
+  });
+
   test('drops an imported featureSettings value with an invalid notification sound', async () => {
     const { deviceSettingsStore } = await freshStore();
 
@@ -452,23 +477,37 @@ describe('device-settings-store', () => {
     ).toEqual(DEFAULT_NOTIFICATION_SOUND_PREFERENCES);
   });
 
-  test('persists a category sound within the existing featureSettings envelope', async () => {
-    const { deviceSettingsStore } = await freshStore();
-    const featureSettings = deviceSettingsStore.get('featureSettings');
-
-    deviceSettingsStore.set('featureSettings', {
-      ...featureSettings,
-      notificationSounds: {
-        ...featureSettings.notificationSounds,
-        'turn-completed': 'none',
-      },
-    });
-
-    expect(
-      JSON.parse(localStorage.getItem(ENVELOPE_KEY) ?? '{}').values
-        .featureSettings.notificationSounds['turn-completed'],
-    ).toBe('none');
-  });
+  test.each([
+    [
+      { 'approval-request': 'none', 'turn-failed': 'pulse' },
+      { enabled: true, tone: 'pulse' },
+    ],
+    [
+      { 'approval-request': 'none', 'turn-completed': 'chime' },
+      { enabled: false, tone: 'bell' },
+    ],
+    [
+      { enabled: false, tone: 'pulse' },
+      { enabled: false, tone: 'pulse' },
+    ],
+  ])(
+    'consolidates saved sounds %o without unmuting requests',
+    async (notificationSounds, expected) => {
+      const { deviceSettingsStore } = await freshStore();
+      const result = deviceSettingsStore.importEnvelope({
+        version: 2,
+        values: { featureSettings: { notificationSounds } },
+      });
+      expect(result.droppedKeys).toEqual([]);
+      expect(
+        deviceSettingsStore.get('featureSettings').notificationSounds,
+      ).toEqual(expected);
+      expect(
+        JSON.parse(localStorage.getItem(ENVELOPE_KEY) ?? '{}').values
+          .featureSettings.notificationSounds,
+      ).toEqual(expected);
+    },
+  );
 
   test('a missing prior key resolves to its default with no forced write into the envelope', async () => {
     const { deviceSettingsStore } = await freshStore();
@@ -493,18 +532,14 @@ describe('device-settings-store', () => {
   });
 
   test('envelope version ladder scaffold: an already-current envelope passes through unchanged', async () => {
-    // CURRENT_ENVELOPE_VERSION is 2 (archive#settings-revamp
-    //) — seed a v2 envelope directly to test the "already current,
-    // no ladder step runs" case; v1-envelope upgrade behavior is covered by
-    // the dedicated "v1 -> v2 backfill migration" describe block above.
     localStorage.setItem(
       ENVELOPE_KEY,
-      JSON.stringify({ version: 3, values: { theme: 'light' } }),
+      JSON.stringify({ version: 5, values: { theme: 'light' } }),
     );
     const { deviceSettingsStore } = await freshStore();
 
     expect(deviceSettingsStore.getEnvelope()).toEqual({
-      version: 3,
+      version: 5,
       values: { theme: 'light' },
     });
     expect(deviceSettingsStore.get('theme')).toBe('light');
@@ -515,7 +550,7 @@ describe('device-settings-store', () => {
     const { deviceSettingsStore } = await freshStore();
 
     expect(deviceSettingsStore.getEnvelope()).toEqual({
-      version: 3,
+      version: 5,
       values: {},
     });
   });
@@ -633,15 +668,15 @@ describe('device-settings-store', () => {
       expect(resolveBootTheme(null, null)).toBe('dark');
       expect(resolveBootTheme(null, null, null, true)).toBe('light');
       expect(resolveBootTheme(null, null, null, false)).toBe('dark');
-      const noTheme = JSON.stringify({ version: 3, values: {} });
+      const noTheme = JSON.stringify({ version: 5, values: {} });
       expect(resolveBootTheme(noTheme, null, null, true)).toBe('light');
     });
 
     test('a saved light or dark choice is kept whatever the device asks (#4407)', async () => {
       const { resolveBootTheme } = await freshStore();
-      const dark = JSON.stringify({ version: 3, values: { theme: 'dark' } });
+      const dark = JSON.stringify({ version: 5, values: { theme: 'dark' } });
       expect(resolveBootTheme(dark, null, null, true)).toBe('dark');
-      const light = JSON.stringify({ version: 3, values: { theme: 'light' } });
+      const light = JSON.stringify({ version: 5, values: { theme: 'light' } });
       expect(resolveBootTheme(light, null, null, false)).toBe('light');
       expect(resolveBootTheme(null, 'dark', null, true)).toBe('dark');
     });
@@ -729,10 +764,9 @@ describe('device-settings-store', () => {
       const { deviceSettingsStore, DeviceSettingsImportVersionError } =
         await freshStore();
 
-      // Version 4 is newer than the generic panel-state envelope.
       expect(() =>
         deviceSettingsStore.importEnvelope({
-          version: 4,
+          version: 6,
           values: { theme: 'light' },
         }),
       ).toThrow(DeviceSettingsImportVersionError);
@@ -924,7 +958,7 @@ describe('device-settings-store', () => {
         'codingPanels',
       );
       expect(JSON.parse(localStorage.getItem(ENVELOPE_KEY)!)).toEqual({
-        version: 3,
+        version: 5,
         values: { theme: 'light' },
       });
     });
@@ -932,7 +966,7 @@ describe('device-settings-store', () => {
     test('generic panel imports validate session entries and retain Layout identity', async () => {
       const { deviceSettingsStore } = await freshStore();
       const dropped = deviceSettingsStore.importEnvelope({
-        version: 3,
+        version: 5,
         values: { layoutPanels: { version: 7, layouts: {} } },
       });
       expect(dropped.droppedKeys).toEqual(['layoutPanels']);
@@ -940,7 +974,7 @@ describe('device-settings-store', () => {
         DEFAULT_LAYOUT_PANELS_RECORD,
       );
       const imported = deviceSettingsStore.importEnvelope({
-        version: 3,
+        version: 5,
         values: {
           layoutPanels: {
             version: 1,

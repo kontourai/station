@@ -498,8 +498,8 @@ describe('managed policy at real server startup', () => {
         organization: 'Acme',
         supportUrl: 'https://help.example/station',
         settings: {
-          defaultMaxTurns: { value: 40, locked: true },
-          checkoutStaleAfterDays: { value: 9, locked: false },
+          terminalHistoryMaxAgeDays: { value: 40, locked: true },
+          terminalHistoryMaxTerminalMiB: { value: 9, locked: false },
         },
       }),
     );
@@ -555,16 +555,18 @@ describe('managed policy at real server startup', () => {
       data: Record<string, unknown>;
       provenance: Record<string, unknown>;
     };
-    expect(body.data.defaultMaxTurns).toBe(40);
-    expect(body.data.checkoutStaleAfterDays).toBe(9);
+    expect(body.data.terminalHistoryMaxAgeDays).toBe(40);
+    expect(body.data.terminalHistoryMaxTerminalMiB).toBe(9);
     const managed = (locked: boolean) => ({
       source: 'managed',
       locked,
       organization: 'Acme',
       supportUrl: 'https://help.example/station',
     });
-    expect(body.provenance.defaultMaxTurns).toEqual(managed(true));
-    expect(body.provenance.checkoutStaleAfterDays).toEqual(managed(false));
+    expect(body.provenance.terminalHistoryMaxAgeDays).toEqual(managed(true));
+    expect(body.provenance.terminalHistoryMaxTerminalMiB).toEqual(
+      managed(false),
+    );
 
     const status = await fetch(`${apiBase}/api/settings/managed-policy`, {
       headers: auth,
@@ -574,14 +576,14 @@ describe('managed policy at real server startup', () => {
     ).toEqual({
       organization: 'Acme',
       supportUrl: 'https://help.example/station',
-      lockedSettings: ['defaultMaxTurns'],
+      lockedSettings: ['terminalHistoryMaxAgeDays'],
       limits: {},
     });
 
     const write = await fetch(`${apiBase}/config/app`, {
       method: 'PUT',
       headers: { ...auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ defaultMaxTurns: 9 }),
+      body: JSON.stringify({ terminalHistoryMaxAgeDays: 9 }),
     });
     expect(write.status).toBe(403);
     expect(((await write.json()) as { error: string }).error).toBe(
@@ -591,8 +593,8 @@ describe('managed policy at real server startup', () => {
     const stored = JSON.parse(
       readFileSync(join(env.STATION_HOME, 'config', 'app.json'), 'utf8'),
     );
-    expect(stored).not.toHaveProperty('defaultMaxTurns');
-    expect(stored).not.toHaveProperty('checkoutStaleAfterDays');
+    expect(stored).not.toHaveProperty('terminalHistoryMaxAgeDays');
+    expect(stored).not.toHaveProperty('terminalHistoryMaxTerminalMiB');
   }, 300_000);
 });
 
@@ -670,7 +672,7 @@ describe('every enforced key at a real server (#4515)', () => {
     expect(JSON.parse(summaryText).data.summary).toEqual({
       organization: 'Acme',
       supportUrl: 'https://help.example/station',
-      lockedSettings: ['defaultMaxTurns'],
+      lockedSettings: ['terminalHistoryMaxAgeDays'],
       limits: EVERY_KEY_SUMMARY_LIMITS,
       engines: EVERY_KEY_ENGINE_SUMMARY,
     });
@@ -700,7 +702,7 @@ describe('every enforced key at a real server (#4515)', () => {
     const write = await fetch(`${apiBase}/config/app`, {
       method: 'PUT',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ defaultMaxTurns: 41 }),
+      body: JSON.stringify({ terminalHistoryMaxAgeDays: 41 }),
     });
     const writeText = await write.text();
     expect(write.status, writeText).toBe(403);

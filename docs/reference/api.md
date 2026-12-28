@@ -801,15 +801,13 @@ through a link anywhere below the git directory is ignored, and one whose path
 or file identity changes while it is read is discarded. A swap made and
 undone between those checks is not detected.
 
-`staleBecause` lists `commits` when `behind` reaches `checkoutStaleAfterCommits`
-(default 50), `age` when `behindSince` is at least `checkoutStaleAfterDays`
-(default 3) old, and `fetch-age` when `upstreamFetchedAt` is that old, even with
-nothing behind, because the local refs cannot show what a fetch would
-([config](config.md)). The whole read, file system included, is bounded at 15
-seconds; past that it answers `unreadable`. Facts are remembered per
-directory for ten seconds and concurrent reads join one read; a read that could not complete is not
-remembered, and thresholds apply on every request. The
-station-control `get_project` tool adds this answer as `checkoutFreshness`
+`staleBecause` lists `commits` when `behind` reaches 50, `age` when
+`behindSince` is at least three days old, and `fetch-age` when
+`upstreamFetchedAt` is that old, even with nothing behind. Local refs cannot
+show what a fetch would reveal. The whole read, including file access, has a
+15-second limit. After that it answers `unreadable`. Station remembers
+successful reads per directory for ten seconds. Concurrent requests share
+the same read. The station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
@@ -5019,7 +5017,7 @@ PUT /config/app
 ```
 
 ```json
-{ "defaultMaxOutputTokens": 8192 }
+{ "defaultChatFontSize": 18 }
 ```
 
 The [route](../../src-server/routes/system/config.ts) applies the settings

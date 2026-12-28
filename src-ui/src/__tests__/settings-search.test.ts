@@ -137,7 +137,6 @@ describe('settings catalog search', () => {
       'surface-trust',
       'station-routes',
       'chat-return-behavior',
-      'reply-signature',
       // Rendered only while the Project sharing setting preview is on.
       'project-sharing',
       // Hidden for the first release: shown only with Developer tools on.
@@ -163,10 +162,10 @@ describe('settings catalog search', () => {
       }).map(({ id }) => id),
     ).toEqual(['chat-return-behavior']);
     expect(
-      matchingSettingsRows('Reply signature', {
+      matchingSettingsRows('Under each answer', {
         chatWorkspaceEnabled: true,
       }).map(({ id }) => id),
-    ).toEqual(['reply-signature']);
+    ).toEqual(['under-each-answer']);
     expect(
       matchingSettingsRows('Project sharing with local accounts', {
         projectSharingSettingEnabled: true,

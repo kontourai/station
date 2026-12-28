@@ -22,6 +22,9 @@ Keyboard shortcuts and Developer tools keep working. Where a page holds
 settings saved on the Station, it says they couldn't load, says why when the
 Station can't be reached, and offers **Retry**.
 
+In **General → You**, choose **Change…** to set a display name and picture
+on this device. Without a picture, Station uses your initials or saved avatar.
+
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
@@ -45,21 +48,18 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **Everything a report can hold**, **Skill shortcuts**, or **Model picker preferences**.
 That row lists everything a daily report can hold.
 
-Use **Settings → Chat → Show estimated costs** to control estimated amounts
-on this device. The **Estimated costs** link under **This device** on the
-Settings overview opens the same switch. Monitoring → Usage, engine account
-activity, Profile insights, and Project Usage share that setting. Estimated
-amounts are marked **est.** Reported amounts keep their original currency or unit.
-**Restore device defaults** turns estimated costs back on if you switched them off.
+In **Settings → Chat → Under each answer**, choose **Customize** to show the
+model, cost, duration, tokens or time when available. **Estimated costs** also
+applies to Usage. Estimates are marked **est.** Reported amounts keep their
+original currency or unit. The first device with a saved choice supplies it
+to your account. When account preferences are unavailable on a device without
+a personal account, changes stay on that device.
 
 With the Chat workspace preview on, choose **Row details** to customize
 the four-corner chat rows. You can respond to eligible approvals in the
 Inbox with the preview on or off.
 
-Settled replies show the model, cost and duration when the engine supplies them.
-With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat → Reply signature**.
-Turn model, cost, duration, tokens and settle time on or off for this device.
+With Chat workspace enabled, **Customize** in **More answer actions** opens the same choices.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
 that makes a skill available to edit its binding. Bindings for unavailable
@@ -1147,8 +1147,7 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. **Cost** marks estimates **est.** and follows **Show
-estimated costs**. Token counts show input, output and any total the engine
+engine reported them. **Cost** marks estimates **est.** and follows **Estimated costs**. Token counts show input, output and any total the engine
 supplied. **Not reported** means the engine omitted that value. Each arm also
 shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
@@ -1272,16 +1271,14 @@ or blocked. Resuming a finished Task leaves its former lead stopped.
 Project reads that checkout's instructions, so a checkout far behind its
 upstream can give it rules the upstream has since dropped. With the preview on,
 Project settings → **Workspace** warns when the current branch is at least
-**Stale checkout after commits** (default 50) behind its upstream, has lacked
-an upstream commit for **Stale checkout after days** (default 3), or was last
-fetched at least that many days ago, and shows `git -C <directory> pull
+50 commits behind its upstream, has lacked an upstream commit for three days,
+or was last fetched at least that many days ago, and shows `git -C <directory> pull
 --ff-only` to copy. Station never runs it. The counts come from the last
 fetch, whose time the warning shows; Station does not fetch. A checkout whose
 git config sets options Station does not run git with (for example a
 credential helper) shows a line saying it was not compared, and one Station
 could not read says it could not compare it. A folder that is not a git
 checkout, a detached HEAD, or a branch without a local upstream shows nothing.
-The two thresholds are in **Settings → General → Agent runs**.
 
 **Settings → General → Agent runs → Chats without a project** chooses where a
 new chat with no project runs: **Private folder** (the default, a folder of
@@ -1359,7 +1356,7 @@ initials or emoji, and the time zone for usage refresh times. **Save profile**
 keeps those changes on this device. For fonts, colors and spacing, select
 **Appearance** under **Personal preferences**. Turn the preview off to return
 to Profile and the original menus.
-The preview loads reports on demand and stores saved layouts in this browser.
+The preview loads reports on demand.
 It grants no additional permissions.
 
 With more than one saved Station, expand **Switch between Stations** in **Access & permissions**
@@ -1367,20 +1364,13 @@ or **Usage & insights**. Each saved Station reports its own role when available.
 Choose **Switch** to change the active Station throughout the app and reopen
 the same page there. Check the Station name before managing people, devices,
 projects or requests. Controls follow the permissions confirmed by that Station.
-If a Station needs access, reconnect from the header. Usage views are saved
-separately for each Station.
+If a Station needs access, reconnect from the header.
 
 On a phone, open **Account and settings** in the header, expand **Panels**
 and choose the panel you want to bring back.
 
 In **Usage & insights**, choose a UTC period and a daily metric above the chart.
-Open **Customize and save views**. Under **Sections**, switch on **Comparison**
-to compare the previous period, or hide a section you don't need.
-Drag a grip or tap it and choose a position. With a keyboard, focus the grip
-and use the arrow keys. The previews reflect **Compact rows** and **Show bars**.
-Under **Saved views**, enter a unique name and choose **Save view**. If another tab has saved that name or
-replaced a view you tried to delete, Station shows the current list and keeps
-your draft. Check the list before saving or deleting again.
+Open **Previous period** under the summary to compare a bounded period with the preceding one.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.

@@ -1624,7 +1624,7 @@ In the summary, a failure is counted as **retried** rather than
 identical, recorded arguments and succeeded. A steer inside a turn does not
 start a new exchange. With the Chat workspace preview enabled, a settled
 reply shows model, cost and duration by default beside Copy and More. The
-device's reply signature settings can show or hide fields, including tokens
+person’s **Under each answer** choices can show or hide fields, including tokens
 and settle time. Cost comes from the engine report, including the turn's share
 of a cumulative report, or from the recorded price snapshot, marked **est.**.
 The cost tooltip explains that API estimates and flat-rate subscription bills

@@ -32,7 +32,6 @@ import {
   useToolLibraryClient,
 } from '../views/agent-editor/ToolLibraryContext';
 import { stationSectionPath } from '../views/station/station-sections';
-import { PersonalPreferences } from './PersonalPreferences';
 import { StationPicker } from './StationPicker';
 import { UsageExplorer } from './UsageExplorer';
 import './AccountWorkspace.css';
@@ -64,7 +63,7 @@ export function AccountWorkspace() {
 }
 
 function Identity() {
-  const { user, name, avatar, key } = useAccountIdentity();
+  const { user, name, avatar } = useAccountIdentity();
   const { navigate } = useNavigationActions();
   const [lookup, setLookup] = useState(false);
   return (
@@ -86,7 +85,6 @@ function Identity() {
           </div>
         </div>
         <AuthStatusBadge expanded />
-        {user?.alias && <PersonalPreferences key={key} />}
       </section>
       <section className="profile-card account-links">
         <h2>Personal preferences</h2>

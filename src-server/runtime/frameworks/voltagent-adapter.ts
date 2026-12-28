@@ -1482,17 +1482,9 @@ export class VoltAgentFramework implements IAgentFramework {
         hooks,
         ...(spec.guardrails && {
           temperature: spec.guardrails.temperature,
-          maxOutputTokens:
-            spec.guardrails.maxTokens ??
-            config.appConfig.defaultMaxOutputTokens,
+          maxOutputTokens: spec.guardrails.maxTokens,
         }),
-        maxSteps: resolveMaxSteps({
-          specMaxSteps: spec.maxSteps,
-          defaultMaxTurns: config.appConfig.defaultMaxTurns,
-        }),
-        ...(!spec.guardrails && config.appConfig.defaultMaxOutputTokens
-          ? { maxOutputTokens: config.appConfig.defaultMaxOutputTokens }
-          : {}),
+        maxSteps: resolveMaxSteps({ specMaxSteps: spec.maxSteps }),
       });
       bindDurableAgent(agent, {
         home: config.projectHomeDir,

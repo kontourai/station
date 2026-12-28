@@ -77,6 +77,7 @@ export function AccountPreferencesProvider({
     [queryKey],
   );
   const nextWrite = useRef(0);
+  const importedAnswers = useRef<typeof queryKey | null>(null);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
     0,
@@ -258,6 +259,28 @@ export function AccountPreferencesProvider({
       mutate,
     ],
   );
+  useEffect(() => {
+    if (
+      !available ||
+      !scope?.isCurrent() ||
+      importedAnswers.current === queryKey
+    )
+      return;
+    const local = deviceSettingsStore.getEnvelope().values.replySignature;
+    if (!local) return;
+    importedAnswers.current = queryKey;
+    if (query.data?.values.replySignature) {
+      deviceSettingsStore.finishAnswerImport(local);
+      return;
+    }
+    // onlyMissing is checked under the server's file lock, including when two
+    // devices make their first connection at the same time.
+    save({ replySignature: local }, true, (saved) => {
+      if (saved && scope.isCurrent())
+        deviceSettingsStore.finishAnswerImport(local);
+    });
+  }, [available, query.data, queryKey, save, scope]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: pendingVersion invalidates this projection after in-place queue mutations.
   const projected = useMemo(() => {
     if (!query.data) return undefined;

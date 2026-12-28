@@ -109,9 +109,7 @@ describe('ChatSettingsPanel accessibility', () => {
     expect(panelProps.onClose).toHaveBeenCalled();
     // The exact deep link, not merely "navigate was called": a link to the
     // section this panel is the shortcut FOR is the whole contract.
-    expect(navigate).toHaveBeenCalledWith(
-      '/settings?view=chat&highlight=diff-style',
-    );
+    expect(navigate).toHaveBeenCalledWith('/settings?view=chat');
     rendered.unmount();
   });
 

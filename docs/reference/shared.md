@@ -1043,8 +1043,6 @@ interface AppConfig {
   invokeModel: string;
   structureModel: string;
   runtime?: 'voltagent' | 'strands';
-  defaultMaxTurns?: number;
-  defaultMaxOutputTokens?: number;
   systemPrompt?: string;
   templateVariables?: TemplateVariable[];
   defaultChatFontSize?: number;
