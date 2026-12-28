@@ -44,9 +44,7 @@
   visibility: hidden;
 }
 
-@media (pointer: coarse) {
-  .unsent-channel-notes__buttons > button {
-    min-width: 44px;
-    min-height: 44px;
-  }
+.unsent-channel-notes__buttons > button {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, 0px);
 }
