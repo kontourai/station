@@ -1,4 +1,5 @@
 import type { HomeLaneItem } from '../home-lane-model';
+import type { HomeWorkItem } from '../home-view-model';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
 import type { ProjectTaskRow } from './home-dashboard-model';
 
@@ -9,7 +10,10 @@ export interface HomeProject {
   tasks?: ProjectTaskRow;
   /** Its newest work that can be gone on with, wherever else it is listed. */
   last?: HomeLaneItem;
-  /** When anything in it last changed; absent when nothing is in it. */
+  /**
+   * When anything in it last changed, also a chat asked in its channel, which
+   * no list has; absent when nothing is in it.
+   */
   at?: number;
 }
 
@@ -29,7 +33,13 @@ export function homeProjects({
   known: boolean;
   lanes: Pick<
     HomeWorkLanes,
-    'needsYou' | 'running' | 'idle' | 'recentlyFinished' | 'settled' | 'done'
+    | 'needsYou'
+    | 'running'
+    | 'idle'
+    | 'recentlyFinished'
+    | 'settled'
+    | 'done'
+    | 'askedElsewhere'
   >;
   tasks: readonly ProjectTaskRow[];
   canContinue: (item: HomeLaneItem) => boolean;
@@ -43,18 +53,21 @@ export function homeProjects({
     ...(lanes.done ?? []),
   ];
   const slugs = new Set(projects.map(({ slug }) => slug));
-  const placeOf = ({ projectSlug }: HomeLaneItem) =>
+  const placeOf = ({ projectSlug }: HomeWorkItem) =>
     projectSlug && (!known || slugs.has(projectSlug)) ? projectSlug : undefined;
   const describe = (slug: string | undefined, name: string): HomeProject => {
-    const all = work
-      .filter((item) => !item.environmentId && placeOf(item) === slug)
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const isHere = (item: HomeWorkItem) =>
+      !item.environmentId && placeOf(item) === slug;
+    const all = work.filter(isHere).sort((a, b) => b.updatedAt - a.updatedAt);
+    // Chats without a Project have a row only for what it can list.
+    const unlisted = slug ? (lanes.askedElsewhere ?? []).filter(isHere) : [];
+    const changed = [...all, ...unlisted].map(({ updatedAt }) => updatedAt);
     return {
       slug,
       name,
       tasks: slug ? tasks.find((row) => row.slug === slug) : undefined,
       last: all.find(canContinue),
-      at: all[0]?.updatedAt,
+      at: changed.length ? Math.max(...changed) : undefined,
     };
   };
   const rows = projects

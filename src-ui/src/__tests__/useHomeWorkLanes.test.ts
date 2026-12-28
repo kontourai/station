@@ -123,11 +123,13 @@ describe('useHomeWorkLanes', () => {
       { initialProps: { items: [own, asked] } },
     );
     expect(liveOf(result.current).map(({ id }) => id)).toEqual(['own']);
+    expect(result.current.askedElsewhere).toEqual([asked]);
 
     rerender({
       items: [own, { ...asked, lifecycleLabel: 'Needs attention' }],
     });
     expect(result.current.needsYou.map(({ id }) => id)).toEqual(['asked']);
+    expect(result.current.askedElsewhere).toBeUndefined();
 
     act(() => result.current.snooze('asked', NOW + 60 * 60_000));
     rerender({ items: [own, asked] });

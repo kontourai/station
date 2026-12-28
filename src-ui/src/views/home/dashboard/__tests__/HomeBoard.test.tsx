@@ -476,7 +476,9 @@ describe('Working now', () => {
 
   test('says when nothing runs', () => {
     mount();
-    expect(part('Working now').getByText('Nothing is running')).toBeTruthy();
+    expect(
+      part('Working now').getByText('None of your chats is running'),
+    ).toBeTruthy();
   });
 });
 
@@ -1008,7 +1010,7 @@ describe('the page keeps its shape', () => {
       await part('Working now').findByText('Chats not loaded'),
     ).toBeTruthy();
     expect(part('Needs you').getByText('Nothing needs you')).toBeTruthy();
-    expect(screen.queryByText('Nothing is running')).toBeNull();
+    expect(screen.queryByText('None of your chats is running')).toBeNull();
   });
 
   test('what this person may not read holds nothing up', async () => {

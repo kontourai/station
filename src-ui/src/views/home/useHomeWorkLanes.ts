@@ -40,6 +40,11 @@ export interface HomeWorkLanes {
    * Present only when non-empty, like `drafts`.
    */
   done?: HomeLaneItem[];
+  /**
+   * Chats asked in a channel or a Task, which are in no lane
+   * (`useListedChats`). Present only when non-empty.
+   */
+  askedElsewhere?: HomeWorkItem[];
   snoozedUntil: ReadonlyMap<string, number>;
   now: number;
   isWoken: (id: string) => boolean;
@@ -77,6 +82,10 @@ export function useHomeWorkLanes(
   const now = useCoarseNow();
   const snoozeMap = useWorkSnoozes(items, now, workFacts);
   const listed = useListedChats(items, now, workFacts);
+  const askedElsewhere = useMemo(() => {
+    const inList = new Set(listed);
+    return items.filter((item) => !inList.has(item));
+  }, [items, listed]);
   const isDone = useWorkDone(workFacts);
   const changeSnooze = useChangeWorkSnooze();
   const update = (id: string, until: number | null) => {
@@ -179,6 +188,7 @@ export function useHomeWorkLanes(
     snoozed,
     settled,
     ...(done.length ? { done: sortSettledTail(done) } : {}),
+    ...(askedElsewhere.length ? { askedElsewhere } : {}),
     snoozedUntil,
     now,
     isWoken: (id: string) => wokeAtRef.current.has(id),

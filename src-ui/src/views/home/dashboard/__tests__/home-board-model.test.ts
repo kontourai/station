@@ -83,6 +83,33 @@ describe('the Projects', () => {
     expect(web?.at).toBe(minutes(1));
   });
 
+  test('a chat asked in the channel of a Project moves it up, and is not what to pick up', () => {
+    const rows = homeProjects({
+      projects: [
+        { slug: 'quiet', name: 'Quiet' },
+        { slug: 'app', name: 'App' },
+        { slug: 'web', name: 'Web' },
+      ],
+      known: true,
+      lanes: {
+        ...all,
+        askedElsewhere: [
+          work('in quiet', { projectSlug: 'quiet', updatedAt: NOW }),
+          work('in app', { projectSlug: 'app', updatedAt: minutes(90) }),
+          work('in a gone one', { projectSlug: 'gone', updatedAt: NOW }),
+        ],
+      },
+      tasks: [],
+      canContinue: () => true,
+    });
+    expect(rows.map(({ name, at, last }) => [name, at, last?.id])).toEqual([
+      ['Quiet', NOW, undefined],
+      ['Web', minutes(1), 'asks'],
+      ['App', minutes(2), 'runs'],
+      ['No project', minutes(5), 'loose'],
+    ]);
+  });
+
   test('chats of a Project that is gone keep a row, once the Projects are known', () => {
     const names = (known: boolean) =>
       homeProjects({

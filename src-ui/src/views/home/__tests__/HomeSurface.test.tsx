@@ -271,7 +271,7 @@ describe('HomeSurface composition', () => {
       screen.getByRole('heading', { level: 1, name: OVERVIEW_PRODUCT_NAME }),
     ).toBeTruthy();
     expect(screen.getByText('Nothing needs you')).toBeTruthy();
-    expect(screen.getByText('Nothing is running')).toBeTruthy();
+    expect(screen.getByText('None of your chats is running')).toBeTruthy();
   });
 
   test('the message box, what needs you, what runs, what finished, the Projects, then the last days', async () => {

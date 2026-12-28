@@ -71,7 +71,7 @@ export function HomeWorking({
             <SkeletonBlock count={1} label="Checking what is running" />
           ) : (
             <p className="home-board__calm">
-              {failed ? 'Chats not loaded' : 'Nothing is running'}
+              {failed ? 'Chats not loaded' : 'None of your chats is running'}
             </p>
           )}
         </div>
