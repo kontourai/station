@@ -89,11 +89,6 @@ export interface HomeRemoteReadState {
   succeeded: boolean;
 }
 
-export type HomeViewNavigation = Extract<
-  NavigationView,
-  { type: 'layout' } | { type: 'project' }
->;
-
 interface HomeWorkData {
   projects: NonNullable<ReturnType<typeof useScopedProjectsQuery>['data']>;
   /**

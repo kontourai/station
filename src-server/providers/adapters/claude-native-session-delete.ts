@@ -20,7 +20,7 @@ export interface ClaudeSessionFiles {
 }
 
 /** The folder the SDK works in: this process's, whatever a session ran with. */
-export function claudeSdkConfigHome(
+function claudeSdkConfigHome(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
   const configured = env.CLAUDE_CONFIG_DIR?.trim();

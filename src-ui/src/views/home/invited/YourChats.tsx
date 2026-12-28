@@ -19,7 +19,7 @@ import '../../../components/needs/FinishedLine.css';
 const SHOWN = 3;
 
 /** Their chats as their list has them, newest first; no Tasks or automations. */
-export const newestChats = (
+const newestChats = (
   lanes: Pick<
     HomeWorkLanes,
     'needsYou' | 'running' | 'idle' | 'recentlyFinished' | 'settled'

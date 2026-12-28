@@ -8,12 +8,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { isOnline } from '../../hooks/useOnline';
 import { triggerHaptic } from '../../platform/native/haptics';
-import { ActionOverflowMenu } from '../ActionOverflowMenu';
-import { RefreshGlyph } from '../icons/Glyph';
 import {
   LiveStatusGlyph,
   type LiveStatusGlyphKind,
@@ -191,50 +188,6 @@ export function ListRefreshStatus({
           <LiveStatusGlyph kind={glyphs[state]} />
           <span className={glyphOnly ? 'sr-only' : undefined}>{label}</span>
         </div>
-      )}
-    </div>
-  );
-}
-
-export function ListRefreshActions({
-  label,
-  refreshLabel,
-  direct = false,
-  refresh,
-}: {
-  label: string;
-  refreshLabel: string;
-  direct?: boolean;
-  refresh: ListRefresh;
-}) {
-  const coarsePointer = useCoarsePointer();
-  return (
-    <div
-      className="list-refresh__actions"
-      data-coarse-pointer={coarsePointer || undefined}
-    >
-      {direct ? (
-        <button
-          type="button"
-          className="app-toolbar__icon-btn"
-          aria-label={refreshLabel}
-          title={refreshLabel}
-          onClick={() => void refresh.run()}
-        >
-          <RefreshGlyph />
-        </button>
-      ) : (
-        <ActionOverflowMenu
-          label={label}
-          actions={[
-            {
-              key: 'refresh',
-              label: refreshLabel,
-              glyph: <RefreshGlyph />,
-              onSelect: () => refresh.run(),
-            },
-          ]}
-        />
       )}
     </div>
   );

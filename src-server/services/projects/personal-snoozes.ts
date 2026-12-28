@@ -30,7 +30,7 @@ export const entrySnoozeKey = (entryId: string) =>
   `${INBOX_ENTRY_SNOOZE_PREFIX}${entryId}`;
 
 /** Whether a snooze still holds for something that has waited since `since`. */
-export function isSnoozed(
+function isSnoozed(
   snooze: WorkSnooze | undefined,
   since: string,
   now: number,

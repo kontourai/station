@@ -1,7 +1,7 @@
 import type { ProjectSharedTaskSummary } from '@kontourai/station-contracts/project-shared-task';
 
 /** Tasks a Project shows on Home before the way to all of them. */
-export const SHARED_TASK_ROWS = 3;
+const SHARED_TASK_ROWS = 3;
 
 const isOpen = ({ task }: ProjectSharedTaskSummary) =>
   task.status !== 'done' && task.status !== 'canceled';

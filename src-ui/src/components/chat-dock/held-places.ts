@@ -71,7 +71,7 @@ export function useListInUse(
  * finds a row that belongs in no section any more once it is answered. `last`
  * is what the list showed before, and is brought up to date here.
  */
-export function holdPlaces(
+function holdPlaces(
   groups: MobileActivityGroup[],
   last: { current: MobileActivityGroup[] },
   inUse: boolean,

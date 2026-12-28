@@ -199,7 +199,7 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
 };
 
 /** The request to sign an engine in again; it stands for every chat it stopped. */
-export const isSignInNeeded = (
+const isSignInNeeded = (
   item: AttentionItem,
 ): item is SessionFailedAttentionItem & { engine: string } =>
   item.kind === 'session-failed' &&
