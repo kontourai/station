@@ -251,7 +251,8 @@ function station(overrides: object = {}, beforeAnswer = () => {}) {
     expect(status, JSON.stringify(body)).toBe(200);
     return {
       row: body.plugins.find((plugin: any) => plugin.name === NAME),
-      facts: body.decisionFacts[NAME],
+      // Absent once no app is left that has any.
+      facts: body.decisionFacts?.[NAME],
     };
   };
   const remove = async (revision?: string) =>

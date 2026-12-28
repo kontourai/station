@@ -42,6 +42,9 @@ vi.mock('../views/plugin-management/WorkspaceHomeRoleSection', () => ({
   WorkspaceHomeRoleSection: () => null,
 }));
 
+vi.mock('../hooks/useDevicePresentation', () => ({
+  useDevicePresentation: () => undefined,
+}));
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => false,
