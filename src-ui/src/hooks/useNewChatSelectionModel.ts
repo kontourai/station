@@ -493,13 +493,17 @@ export function useNewChatSelectionModel({
   const setModelPickerAgent = useCallback((agent: AgentData | null) => {
     setModelPickerAgentSlug(agent?.slug ?? null);
   }, []);
-  const { modelConnectionForAgent, modelsForAgent, executionModelsForAgent } =
-    useAgentModelCatalog({
-      agents: modalAgents,
-      agentConnections,
-      modelConnections,
-      acpConnections,
-    });
+  const {
+    modelConnectionForAgent,
+    modelsForAgent,
+    executionModelsForAgent,
+    stillAnsweringFor,
+  } = useAgentModelCatalog({
+    agents: modalAgents,
+    agentConnections,
+    modelConnections,
+    acpConnections,
+  });
 
   const modelChoiceKey = (agent: AgentData) =>
     buildNewChatModelOverrideKey(agent, selectedContext);
@@ -674,6 +678,7 @@ export function useNewChatSelectionModel({
     setModelPickerAgent,
     modelsForAgent,
     executionModelsForAgent,
+    stillAnsweringFor,
     modelChoiceKey,
     defaultEffectiveModelForAgent,
   };

@@ -3412,6 +3412,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               )
               .map((candidate) => ({
                 ...candidate,
+                stillAnswering: executionSelection.stillAnsweringFor(candidate),
                 models: executionSelection
                   .executionModelsForAgent(candidate)
                   .map((model) =>

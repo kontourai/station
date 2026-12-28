@@ -32,3 +32,45 @@ export function mayTakeWork(target: {
 }): boolean {
   return target.ready || target.readiness !== undefined;
 }
+
+/** A provider or engine whose models Station does not have yet. */
+export interface StillAnswering {
+  id: string;
+  name: string;
+  /** Station waited for it and goes on asking. */
+  noAnswer: boolean;
+}
+
+/**
+ * Whose models may still come. Until they have, a model that is not in a list
+ * is not missing. An engine can be ready first and tell its models later: its
+ * catalog is then absent, which is not an empty one.
+ */
+export function stillAnswering(
+  connections: readonly {
+    id: string;
+    name: string;
+    kind: string;
+    type: string;
+    enabled: boolean;
+    status: string;
+    readiness?: 'checking' | 'no-answer';
+    runtimeCatalog?: unknown;
+  }[],
+): StillAnswering[] {
+  return connections
+    .filter(
+      (connection) =>
+        connection.enabled &&
+        (connection.readiness !== undefined ||
+          (connection.kind === 'agent' &&
+            connection.type !== 'acp' &&
+            connection.status === 'ready' &&
+            connection.runtimeCatalog === undefined)),
+    )
+    .map(({ id, name, readiness }) => ({
+      id,
+      name,
+      noAnswer: readiness === 'no-answer',
+    }));
+}

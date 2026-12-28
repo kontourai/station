@@ -1217,6 +1217,8 @@ export function NewChatModal({
     const selected = validated.models;
     if (
       choice?.modelId &&
+      // Not listed yet is not gone; the server has the last word at the start.
+      selectionModel.stillAnsweringFor(agent).length === 0 &&
       (returnedFromSetup || options.choice !== undefined
         ? !startModels.some(
             (model) => isChosen(model) && model.available !== false,
