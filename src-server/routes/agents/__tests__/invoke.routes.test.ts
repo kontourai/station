@@ -600,6 +600,36 @@ describe('Invoke Routes', () => {
     expect(typeof body.steps).toBe('number');
   });
 
+  test.each([
+    [undefined, 'You are Station, a helpful AI assistant.'],
+    ['Answer in a list.', 'Answer in a list.'],
+  ])(
+    'POST /invoke adds shared instructions before the invocation prompt (%s)',
+    async (system, own) => {
+      const ctx = createMockCtx();
+      const app = createInvokeRoutes({
+        ...ctx,
+        appConfig: {
+          ...ctx.appConfig,
+          systemPrompt: 'Use metric units.',
+          templateVariables: [],
+        },
+      } as any);
+      const response = await app.request('/invoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'How far?', system }),
+      });
+      expect(response.status).toBe(200);
+      const instructions =
+        ctx.framework.createTempAgent.mock.calls[0][0].instructions;
+      expect(instructions.split('\n\n').slice(0, 2)).toEqual([
+        'Use metric units.',
+        own,
+      ]);
+    },
+  );
+
   test('records each global structured provider effect without changing the response payload', async () => {
     const ctx = createMockCtx();
     const app = createInvokeRoutes(ctx as any);

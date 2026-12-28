@@ -29,7 +29,6 @@ import {
   SharedChatUsage,
 } from '../conversation-stats/ContextPercentage';
 import { UsageViews } from './UsageViews';
-import { defaultUsageView } from './usage-view-model';
 
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
@@ -358,42 +357,6 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
   ).toBeTruthy();
 });
 
-test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
-  defaultStorage.set(
-    'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice|grant=device:old:scopes=old',
-    JSON.stringify([
-      { id: 'saved-legacy', name: 'Old view', ...defaultUsageView },
-    ]),
-  );
-  const first = renderViews();
-  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'My view' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  first.unmount();
-  const owner = fixture.observation!;
-  fixture.observation = {
-    ...owner,
-    grant: { kind: 'device', deviceId: 'new', grantedScopes: ['read'] },
-  };
-  const paired = renderViews();
-  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'My view' })).toBeTruthy();
-  paired.unmount();
-  fixture.observation = {
-    ...owner,
-    principal: { kind: 'human', id: 'human:account:bob' },
-  };
-  const otherPerson = renderViews();
-  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
-  otherPerson.unmount();
-  fixture.observation = { ...owner, environmentId: 'different-station' };
-  renderViews();
-  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
-});
-
 test('each preset loads its grouping and displays its recorded identity', () => {
   renderViews();
   for (const [name, groupBy, label] of [
@@ -485,69 +448,24 @@ test('an edited Agent tab falls back to By day when its preview turns off while 
   expect(screen.getByRole('button', { name: 'Over, Model' })).toBeTruthy();
 });
 
-test('a saved Agent tab stays stored while its preview is off and returns when it is on', () => {
-  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
-  fixture.agentEnabled = false;
-  const view = renderViews();
+test('only presets are offered and old saved views are left untouched', () => {
+  const saved = JSON.stringify([savedAgentView]);
+  defaultStorage.set(savedViewsKey, saved);
+  renderViews();
+  expect(screen.getByRole('tab', { name: 'By day' })).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'Agent spend' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  change('Over', 'Model');
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'Models' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  expect(
-    screen.getByRole('tab', { name: 'Models', selected: true }),
-  ).toBeTruthy();
-  expect(JSON.parse(defaultStorage.get(savedViewsKey) ?? '[]')).toEqual([
-    savedAgentView,
-    expect.objectContaining({ name: 'Models', groupBy: 'model' }),
-  ]);
-  expect(fixture.queries.some((query) => query.groupBy === 'agent')).toBe(
-    false,
-  );
-  fixture.agentEnabled = true;
-  view.rerender(<UsageViews />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
-  expect(fixture.queries).toContainEqual(
-    expect.objectContaining({ days: 7, groupBy: 'agent', localOnly: true }),
-  );
+  expect(screen.queryByRole('button', { name: 'New view' })).toBeNull();
+  expect(defaultStorage.get(savedViewsKey)).toBe(saved);
 });
 
-test('an edited saved Agent tab falls back to By day when its preview turns off while open', () => {
-  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
-  const view = renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
-  change('Over', 'Model');
-  fixture.agentEnabled = false;
-  view.rerender(<UsageViews />);
-  expect(screen.getByRole('tab', { selected: true }).textContent).toBe(
-    'By day',
-  );
-  expect(
-    screen.queryByRole('button', { name: 'Save changes to view' }),
-  ).toBeNull();
-});
-
-test('saves a configured view and reopens it as a tab after remount', async () => {
-  const first = renderViews();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
+test('a filtered model table splits output tokens by engine for the selected period', async () => {
+  renderViews();
   fireEvent.click(screen.getByRole('radio', { name: '30 days' }));
   change('Show', 'Output tokens');
   change('Over', 'Model');
   change('Split by', 'Engine');
   change('Filter', 'Station');
   change('Chart', 'Table');
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'Station output' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  expect(
-    screen.getByRole('tab', { name: 'Station output', selected: true }),
-  ).toBeTruthy();
-  first.unmount();
-  renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'Station output' }));
   const table = await screen.findByRole('table', {
     name: 'Output tokens by model',
   });

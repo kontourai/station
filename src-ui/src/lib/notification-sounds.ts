@@ -3,24 +3,14 @@ import type {
   NotificationSoundPreferences,
 } from '@kontourai/station-contracts/device-settings';
 
-const SOUND_FREQUENCIES: Record<
-  Exclude<NotificationSound, 'none'>,
-  readonly [number, number]
-> = {
-  chime: [880, 1_176],
-  bell: [660, 880],
-  pulse: [392, 523.25],
-};
+import { classifyNotificationCategory } from '@kontourai/station-shared/notification-priority';
 
-export const NOTIFICATION_SOUND_OPTIONS: ReadonlyArray<{
-  value: NotificationSound;
-  label: string;
-}> = [
-  { value: 'chime', label: 'Chime' },
-  { value: 'bell', label: 'Bell' },
-  { value: 'pulse', label: 'Pulse' },
-  { value: 'none', label: 'None' },
-];
+const SOUND_FREQUENCIES: Record<NotificationSound, readonly [number, number]> =
+  {
+    chime: [880, 1_176],
+    bell: [660, 880],
+    pulse: [392, 523.25],
+  };
 
 function createAudioContext(): AudioContext | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -40,7 +30,6 @@ function createAudioContext(): AudioContext | undefined {
  * preview cannot create or deliver a notification.
  */
 export function previewNotificationSound(sound: NotificationSound): void {
-  if (sound === 'none') return;
   const context = createAudioContext();
   if (!context) return;
 
@@ -63,18 +52,15 @@ export function previewNotificationSound(sound: NotificationSound): void {
   });
 }
 
-/** Resolves a stored category preference, preserving a safe audible fallback for new categories. */
-export function notificationSoundForCategory(
-  category: string,
-  preferences: NotificationSoundPreferences,
-): NotificationSound {
-  return preferences[category as keyof NotificationSoundPreferences] ?? 'chime';
+export function isNeedsYouNotification(category: string): boolean {
+  const outcome = classifyNotificationCategory(category);
+  return outcome === 'needs-input' || outcome === 'failed';
 }
 
-/** The foreground notification seam calls this after a real delivery arrives. */
 export function playDeliveredNotificationSound(
   category: string,
   preferences: NotificationSoundPreferences,
 ): void {
-  previewNotificationSound(notificationSoundForCategory(category, preferences));
+  if (preferences.enabled && isNeedsYouNotification(category))
+    previewNotificationSound(preferences.tone);
 }

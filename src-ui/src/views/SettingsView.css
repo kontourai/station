@@ -360,6 +360,24 @@
   padding: 0 0 var(--k-space-2);
   border-bottom: 0;
 }
+.settings__profile-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-bottom: var(--k-space-4);
+}
+.settings__portrait {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--st-surface);
+  box-shadow: inset 0 0 0 1px var(--k-line);
+  font-weight: 600;
+}
 .settings__section-note {
   margin: 0;
   padding: var(--k-space-3) 0;
@@ -884,19 +902,13 @@
   gap: var(--k-space-3);
   margin-bottom: var(--k-space-4);
 }
-.settings__notification-field,
-.settings__notification-sound {
+.settings__notification-field {
   display: grid;
   gap: var(--k-space-2);
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--st-body);
 }
-.settings__notification-sound {
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 45%);
-  align-items: center;
-}
-
 /* ── Form help block ── */
 .settings__form-help-block {
   margin-top: 0.5rem;

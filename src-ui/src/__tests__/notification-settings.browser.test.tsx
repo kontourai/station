@@ -50,7 +50,7 @@ async function checkSettingsFields(page: Page, width: number) {
       }),
     );
   expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
-  expect(fields.filter((field) => !field.checkbox)).toHaveLength(16);
+  expect(fields.filter((field) => !field.checkbox)).toHaveLength(8);
   if (width >= 600) return;
   for (const field of fields) {
     expect
@@ -119,10 +119,7 @@ test('notification choices fit and Settings editors stay readable with full phon
         ),
       ).toBeGreaterThan(0);
     }
-    await page
-      .locator('summary')
-      .filter({ hasText: 'Notification sounds' })
-      .click();
+    const sound = page.getByRole('switch', { name: 'Needs you sound' });
     const agent = page.getByRole('combobox', { name: 'Agent notifications' });
     await agent.selectOption('attention-only');
     await agent.focus();
@@ -164,6 +161,9 @@ test('notification choices fit and Settings editors stay readable with full phon
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);
         if (width < 600) {
+          expect((await sound.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
           expect((await devices.boundingBox())?.height).toBeGreaterThanOrEqual(
             44,
           );

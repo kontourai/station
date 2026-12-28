@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'vitest';
-import { DEFAULT_MAX_STEPS, resolveMaxSteps } from '../constants.js';
+import {
+  DEFAULT_MAX_STEPS,
+  resolveMaxSteps,
+  resolveStationRunMaxSteps,
+} from '../constants.js';
 
 describe('resolveMaxSteps', () => {
   test('uses the finite VoltAgent fallback when no cap is configured', () => {
@@ -7,15 +11,15 @@ describe('resolveMaxSteps', () => {
     expect(DEFAULT_MAX_STEPS).toBe(200);
   });
 
-  test('an authored cap takes precedence over the Station fallback', () => {
-    expect(resolveMaxSteps({ specMaxSteps: 5, defaultMaxTurns: 7 })).toBe(5);
-    expect(resolveMaxSteps({ defaultMaxTurns: 7 })).toBe(7);
-  });
-
-  test('null and historical zero values fall through', () => {
-    expect(resolveMaxSteps({ specMaxSteps: null, defaultMaxTurns: 9 })).toBe(9);
-    expect(resolveMaxSteps({ specMaxSteps: 0, defaultMaxTurns: 0 })).toBe(
-      DEFAULT_MAX_STEPS,
-    );
+  test('uses an agent’s own cap and ignores retired Station limits', () => {
+    const previous = { runtime: 'voltagent', defaultMaxTurns: 7 } as const;
+    expect(resolveStationRunMaxSteps(previous, { specMaxSteps: 5 })).toBe(5);
+    expect(resolveStationRunMaxSteps(previous)).toBe(DEFAULT_MAX_STEPS);
+    expect(
+      resolveStationRunMaxSteps(previous, { builtin: true }),
+    ).toBeUndefined();
+    expect(resolveStationRunMaxSteps({ runtime: 'strands' })).toBeUndefined();
+    expect(resolveMaxSteps({ specMaxSteps: null })).toBe(DEFAULT_MAX_STEPS);
+    expect(resolveMaxSteps({ specMaxSteps: 0 })).toBe(DEFAULT_MAX_STEPS);
   });
 });

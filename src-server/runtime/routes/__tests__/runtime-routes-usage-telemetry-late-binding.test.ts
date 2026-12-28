@@ -1134,7 +1134,7 @@ describe('product telemetry constructed after a persisted startup edit', () => {
       ).mockImplementation(async () => {
         const snapshot = await capture();
         await loader.updateAppConfig({
-          defaultMaxTurns: ++supersededSnapshots,
+          terminalHistoryMaxAgeDays: ++supersededSnapshots,
         });
         return snapshot;
       });

@@ -127,12 +127,14 @@ function Probe() {
         control={null}
       />
       <SettingsPageRow
-        {...settingsRow('diff-wrap')}
+        {...settingsRow('chat-dock-auto-hide')}
         control={
           <Toggle
-            label="Diff line wrap"
-            checked={settings.diffWrap}
-            onChange={(enabled) => setDeviceSetting('diffWrap', enabled)}
+            label="Auto-hide chat dock"
+            checked={settings.chatDockAutoHide}
+            onChange={(enabled) =>
+              setDeviceSetting('chatDockAutoHide', enabled)
+            }
           />
         }
       />
@@ -179,6 +181,32 @@ function client() {
   clients.push(result);
   return result;
 }
+
+test('the first saved answer choice moves to the person once, including a previous estimates opt-out', async () => {
+  deviceSettingsStore.importEnvelope({
+    version: 3,
+    values: {
+      replySignature: { model: false, time: true },
+      showEstimatedCosts: false,
+    },
+  });
+  const replySignature = { model: false, time: true, estimates: false };
+  fixture.patch.mockResolvedValueOnce({
+    schemaVersion: 1,
+    values: { replySignature },
+  });
+  const view = render(tree(client()));
+  await waitFor(() => expect(fixture.patch).toHaveBeenCalledTimes(1));
+  expect(fixture.patch.mock.calls[0]?.[1]).toEqual({ replySignature });
+  expect(fixture.patch.mock.calls[0]?.[3]).toBe(true);
+  await waitFor(() =>
+    expect(
+      deviceSettingsStore.getEnvelope().values.replySignature,
+    ).toBeUndefined(),
+  );
+  expect(deviceSettingsStore.get('replySignature')).toEqual(replySignature);
+  view.unmount();
+});
 
 test('a real preference control saves account scope and preserves device storage; failure keeps the saved value', async () => {
   fixture.get.mockResolvedValueOnce({
@@ -699,16 +727,26 @@ test('value controls can reset while boolean preferences use their toggle withou
       theme: 'light',
       smoothReveal: true,
       bufferedDelivery: true,
-      diffWrap: true,
+      chatDockAutoHide: true,
     },
   });
   fixture.patch
     .mockResolvedValueOnce({
       schemaVersion: 1,
-      values: { smoothReveal: true, bufferedDelivery: true, diffWrap: true },
+      values: {
+        smoothReveal: true,
+        bufferedDelivery: true,
+        chatDockAutoHide: true,
+      },
     })
-    .mockResolvedValueOnce({ schemaVersion: 1, values: { diffWrap: true } })
-    .mockResolvedValueOnce({ schemaVersion: 1, values: { diffWrap: false } });
+    .mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { chatDockAutoHide: true },
+    })
+    .mockResolvedValueOnce({
+      schemaVersion: 1,
+      values: { chatDockAutoHide: false },
+    });
   const view = render(tree(client()));
   fireEvent.click(
     await screen.findByRole('button', { name: 'Reset Theme to default' }),
@@ -718,7 +756,9 @@ test('value controls can reset while boolean preferences use their toggle withou
     expect(screen.getByLabelText('Current theme').textContent).toBe('system'),
   );
   expect(
-    screen.queryByRole('button', { name: 'Reset Diff line wrap to default' }),
+    screen.queryByRole('button', {
+      name: 'Reset Auto-hide chat dock to default',
+    }),
   ).toBeNull();
   expect(fixture.patch.mock.calls[0]?.[1]).toEqual({ theme: null });
   fireEvent.click(
@@ -736,15 +776,15 @@ test('value controls can reset while boolean preferences use their toggle withou
       }),
     ).toBeNull(),
   );
-  fireEvent.click(screen.getByRole('switch', { name: 'Diff line wrap' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Auto-hide chat dock' }));
   await waitFor(() =>
     expect(
       screen
-        .getByRole('switch', { name: 'Diff line wrap' })
+        .getByRole('switch', { name: 'Auto-hide chat dock' })
         .getAttribute('aria-checked'),
     ).toBe('false'),
   );
-  expect(fixture.patch.mock.calls[2]?.[1]).toEqual({ diffWrap: false });
+  expect(fixture.patch.mock.calls[2]?.[1]).toEqual({ chatDockAutoHide: false });
   view.unmount();
   // The device record is untouched. (The resolved theme right after the
   // boundary unmounts is the account's, held until a definite no-person

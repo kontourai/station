@@ -664,7 +664,9 @@ test.describe('Settings', () => {
         name: 'Reset Station settings',
       });
       await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('Default agent instructions');
+      await expect(dialog).toContainText(
+        "Instructions for Station's own agents",
+      );
       await expect(
         dialog.getByRole('button', { name: 'Reset', exact: true }),
       ).toBeEnabled();
@@ -827,14 +829,13 @@ test.describe('Settings', () => {
     );
     await picker.selectOption({ label: 'Notifications' });
     await expect(page).toHaveURL(/view=alerts/);
-    await page
-      .locator('summary')
-      .filter({ hasText: /^Notification sounds$/ })
-      .click();
-    for (const name of ['Agent notifications', 'Approval requests sound']) {
-      expect(
-        (await page.getByRole('combobox', { name }).boundingBox())!.height,
-      ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    for (const control of [
+      page.getByRole('combobox', { name: 'Agent notifications' }),
+      page.getByRole('switch', { name: 'Needs you sound' }),
+    ]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
     }
     await picker.selectOption({ label: 'Keyboard shortcuts' });
     await expect(page).toHaveURL(/view=keyboard-shortcuts/);
@@ -1528,7 +1529,7 @@ test.describe('Desktop Settings shortcuts', () => {
     expect(ring.inset).toBeGreaterThan(0);
     expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
     await expect(
-      page.getByRole('switch', { name: 'Show estimated costs' }),
+      page.getByText('Under each answer', { exact: true }),
     ).toBeInViewport();
     await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
       0,

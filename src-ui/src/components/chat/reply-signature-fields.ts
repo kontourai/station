@@ -4,6 +4,7 @@ import { deviceSettingsStore } from '../../lib/device-settings-store';
 export const DEFAULT_REPLY_SIGNATURE = {
   model: true,
   cost: true,
+  estimates: true,
   duration: true,
   tokens: false,
   time: false,
