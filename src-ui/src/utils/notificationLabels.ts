@@ -60,9 +60,13 @@ export function notificationCategoryLabel(category: string): string {
 /** The part of an item its label and mark read. */
 export type AttentionKindFacts = Pick<AttentionItem, 'kind'> & {
   interrupted?: unknown;
+  asksQuestion?: boolean;
 };
 
 export function attentionKindLabel(item: AttentionKindFacts): string {
   if (item.interrupted) return SESSION_STATUS_WORDS.interrupted;
-  return notificationCategoryLabel(item.kind);
+  // However it arrived: a question isn't something to approve.
+  return notificationCategoryLabel(
+    item.asksQuestion ? 'needs_input' : item.kind,
+  );
 }

@@ -119,7 +119,9 @@ counts requests and also chats that failed or were cut off. A chat counts once,
 however many things are open in it, and stands in the lists as one card that
 names each of them. `needsYouKey` says what an entry counts as, for the number
 and the lists alike. The chat's name stands on top and opens it. Each request in
-a card keeps its own text and buttons. What the requests of a list ask appears at
+a card keeps its own text and buttons. An agent's question is a **Question** with
+its own words, however the engine sent it (`asksQuestion`); one that comes with a
+form is answered in the chat, where the form is. What the requests of a list ask appears at
 once, and a button that allows something takes no press for half a second after it
 moved or appeared (`useStillBeforeAllow`), so a press meant for one card can't
 reach another. The chat dock's list does the same. Refusing stays open.

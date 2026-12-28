@@ -115,6 +115,7 @@ import {
   displayRequestText,
   MAX_DESCRIPTION_LENGTH,
   presentOpenRequest,
+  presentQuestion,
   truncateRequestText as truncate,
 } from '../orchestration/request-presentation.js';
 import {
@@ -910,7 +911,13 @@ export class AttentionProjectionService {
           : acknowledgements?.get(item.id);
       const snoozedUntil = snoozes?.get(item.id);
       const conversationId = this.otherConversationId(item, sessionsById);
+      const ownSession = item.sessionId && sessionsById.get(item.sessionId);
+      const engineName =
+        ownSession && ownSession.provider === 'acp'
+          ? this.sources.connectedEngine?.(ownSession.threadId)?.name
+          : undefined;
       return {
+        ...(engineName ? { engineName } : {}),
         ...item,
         ...(conversationId ? { conversationId } : {}),
         ...(failuresSince &&
@@ -1393,8 +1400,9 @@ export class AttentionProjectionService {
     // same `presentOpenRequest` wording a local request gets.
     const peerOpenRequest = peerOpenRequestForPresentation(session);
     const peerBody = session.delegation?.peerPendingRequest?.body;
+    const question = openRequest && presentQuestion(openRequest);
     const presentation = openRequest
-      ? presentOpenRequest(openRequest)
+      ? (question ?? presentOpenRequest(openRequest))
       : peerOpenRequest
         ? {
             ...presentOpenRequest(peerOpenRequest),
@@ -1478,6 +1486,7 @@ export class AttentionProjectionService {
           ? truncate(session.displayTitle.trim(), MAX_SESSION_TITLE_LENGTH)
           : presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
+      ...(question ? { asksQuestion: true as const } : {}),
       ...(openRequest ? { requestType: openRequest.requestType } : {}),
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
@@ -1563,8 +1572,9 @@ export class AttentionProjectionService {
       notification,
       authority,
     );
+    const question = openRequest && presentQuestion(openRequest);
     const presentation = openRequest
-      ? presentOpenRequest(openRequest)
+      ? (question ?? presentOpenRequest(openRequest))
       : storedApprovalPresentation(notification);
 
     const guardianReason =
@@ -1601,6 +1611,7 @@ export class AttentionProjectionService {
       ...(guardianReason ? { guardianReason } : {}),
       title: presentation.title,
       ...(presentation.body ? { body: presentation.body } : {}),
+      ...(question ? { asksQuestion: true as const } : {}),
       createdAt: notification.createdAt,
       updatedAt: notification.updatedAt,
       ...(sessionId ? { sessionId } : {}),

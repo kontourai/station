@@ -1763,6 +1763,78 @@ describe('AttentionProjectionService', () => {
       });
     });
 
+    test('a question that arrives as an approval is listed as a question, with the name of its engine', async () => {
+      const threadId = 'briefing';
+      const where = 'Which meeting point should I include?';
+      const { items } = await makeService({
+        connectedEngine: () => ({
+          id: 'opencode',
+          name: 'OpenCode',
+          signInRefused: false,
+        }),
+        notifications: [
+          registryApproval({
+            metadata: {
+              requestKind: 'orchestration',
+              threadId,
+              sessionId: threadId,
+              requestId: 'req-1',
+              requestEventId: 'asked',
+            },
+          }),
+        ],
+        sessions: [
+          baseSession({
+            threadId,
+            provider: 'acp' as never,
+            lifecycleState: 'review_pending',
+          }),
+        ],
+        sessionEvents: {
+          [threadId]: [
+            requestOpened({
+              threadId,
+              eventId: 'asked',
+              title: where,
+              payload: {
+                toolName: 'question',
+                inputRequest: {
+                  schema: 'station.input-request/v1',
+                  source: 'harness:opencode',
+                  requester: 'OpenCode',
+                  message: 'The agent has questions for you',
+                  body: {
+                    kind: 'form',
+                    fields: [
+                      {
+                        name: 'q',
+                        header: 'Meeting point',
+                        title: where,
+                        kind: 'choice',
+                        required: true,
+                        options: [
+                          { value: 'a', label: 'North gate' },
+                          { value: 'b', label: 'South gate' },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            }),
+          ],
+        },
+      }).list();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        kind: 'approval',
+        asksQuestion: true,
+        title: where,
+        engineName: 'OpenCode',
+      });
+      expect(items[0]).not.toHaveProperty('body');
+    });
+
     test('a live orchestration-kind approval notification converges onto the same evidenced presentation as the lifecycle path', async () => {
       // Mirrors exactly what wireApprovalInboxNotifications
       // (approval-inbox.ts) schedules for a live `request.opened`: the

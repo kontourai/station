@@ -27,6 +27,39 @@ export type PresentableOpenRequest = Pick<
   'requestType' | 'title' | 'description' | 'payload'
 >;
 
+/**
+ * An engine's question as an entry of its own shows it: the question, and how
+ * many more came with it. Undefined for anything that is allowed or denied,
+ * also a plan to review.
+ */
+export function presentQuestion(
+  request: PresentableOpenRequest,
+): { title: string; body?: string; asksQuestion: true } | undefined {
+  const form = inputRequestFromRequestEvent(request);
+  if (
+    !form ||
+    toolRequestIsPlanReview(toolRequestFromPayload(request.payload).toolName)
+  )
+    return undefined;
+  if (!form.source.startsWith('harness:'))
+    return { ...presentOpenRequest(request), asksQuestion: true };
+  const { fields } = form.body;
+  const more = fields.length - 1;
+  return {
+    asksQuestion: true,
+    title: displayRequestText(
+      request.title?.trim() || fields[0]?.title || form.message,
+      MAX_RAW_TITLE_LENGTH,
+    ),
+    ...(more > 0
+      ? {
+          body:
+            more === 1 ? 'And one more question' : `And ${more} more questions`,
+        }
+      : {}),
+  };
+}
+
 export function presentOpenRequest(request: PresentableOpenRequest): {
   title: string;
   body?: string;

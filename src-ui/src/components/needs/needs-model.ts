@@ -229,7 +229,11 @@ function attentionNeed(
     };
   }
   const cutOff = item.kind === 'needs_input' && item.interrupted;
-  const kind = cutOff ? 'failed' : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
+  const kind = cutOff
+    ? 'failed'
+    : item.asksQuestion
+      ? 'answer'
+      : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
   const place = item.projectSlug && projectNames.get(item.projectSlug);
   const what = cutOff
     ? 'Interrupted when Station restarted'
@@ -242,7 +246,8 @@ function attentionNeed(
         ].join(' · ')
       : item.kind === 'notice' && item.body
         ? item.body
-        : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
+        : (ATTENTION_WORDS[item.asksQuestion ? 'needs_input' : item.kind] ??
+          'Waiting for you');
   return {
     key: `attention:${item.id}`,
     kind,

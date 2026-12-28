@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { presentOpenRequest } from '../request-presentation.js';
+import {
+  presentOpenRequest,
+  presentQuestion,
+} from '../request-presentation.js';
 
 const form = (requester: string, message: string) => ({
   schema: 'station.input-request/v1',
@@ -50,6 +53,78 @@ describe('presentOpenRequest for an engine form', () => {
         },
       }).title,
     ).toBe('The agent asked questions: Need input');
+  });
+});
+
+describe('presentQuestion', () => {
+  const question = (prompt: string, header: string) => ({
+    name: header,
+    header,
+    title: prompt,
+    kind: 'choice',
+    required: true,
+    options: [
+      { value: 'a', label: 'North gate' },
+      { value: 'b', label: 'South gate' },
+    ],
+  });
+  const asked = (fields: unknown[], title?: string) => ({
+    requestType: 'approval' as const,
+    ...(title ? { title } : {}),
+    payload: {
+      toolName: 'question',
+      inputRequest: {
+        schema: 'station.input-request/v1',
+        source: 'harness:opencode',
+        requester: 'OpenCode',
+        message: 'The agent has questions for you',
+        body: { kind: 'form', fields },
+      },
+    },
+  });
+  const where = 'Which meeting point should I include?';
+
+  test('an entry is titled with the question, and says nothing twice', () => {
+    expect(
+      presentQuestion(asked([question(where, 'Meeting point')], where)),
+    ).toEqual({ asksQuestion: true, title: where });
+    // Without a title of its own the request is named by its first question.
+    expect(presentQuestion(asked([question(where, 'Meeting point')]))).toEqual({
+      asksQuestion: true,
+      title: where,
+    });
+  });
+
+  test('more questions are counted', () => {
+    const more = question('Which day?', 'Day');
+    const first = question(where, 'Meeting point');
+    expect(presentQuestion(asked([first, more], where))?.body).toBe(
+      'And one more question',
+    );
+    expect(
+      presentQuestion(asked([first, more, question('Who?', 'Guide')], where))
+        ?.body,
+    ).toBe('And 2 more questions');
+  });
+
+  test('neither a plan to review nor a tool call is a question', () => {
+    expect(
+      presentQuestion({
+        requestType: 'approval',
+        title: 'Lab Engine wants you to review a plan: Storage on SQLite',
+        payload: {
+          toolName: 'cursor/create_plan',
+          inputRequest: form('Lab Engine', 'Storage on SQLite'),
+        },
+      }),
+    ).toBeUndefined();
+    expect(
+      presentQuestion({
+        requestType: 'approval',
+        title: 'Allow shell',
+        payload: { toolName: 'shell', command: 'ls' },
+      }),
+    ).toBeUndefined();
   });
 });
 

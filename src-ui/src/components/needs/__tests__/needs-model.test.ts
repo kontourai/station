@@ -74,6 +74,21 @@ const asks = (thread: string, extra: Partial<AttentionItem> = {}) =>
   } as Partial<AttentionItem>);
 
 describe('what needs the person', () => {
+  test('a question that arrived as an approval is answered, not reviewed', () => {
+    const [need] = collectNeeds({
+      lanes: lanes([]),
+      attention: [
+        attention({ asksQuestion: true, title: 'Which meeting point?' }),
+      ],
+      projectNames: names,
+    });
+    expect(need).toMatchObject({
+      kind: 'answer',
+      title: 'Which meeting point?',
+      action: 'Answer',
+    });
+  });
+
   test("is the bell's number, whatever else waits on the page", () => {
     const items = [
       attention({}),

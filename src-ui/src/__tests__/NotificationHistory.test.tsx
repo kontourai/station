@@ -747,7 +747,7 @@ test.each([
   [
     'form',
     { ...inspected, requiresAnswers: true },
-    'Respond to this request in the chat.',
+    'The form for your answer is in the chat.',
   ],
   [
     'stale',
@@ -756,8 +756,10 @@ test.each([
   ],
 ] as const)(
   'withholds Allow once for a %s request and offers Open chat',
-  async (_status, data, evidence) => {
-    attention.items = [approval()];
+  async (status, data, evidence) => {
+    attention.items = [
+      { ...approval(), ...(status === 'form' ? { asksQuestion: true } : {}) },
+    ];
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Response.json({ success: true, data })),
@@ -769,7 +771,17 @@ test.each([
     expect(
       screen.queryByRole('button', { name: 'Allow for this session' }),
     ).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', {
+        name: status === 'form' ? 'Answer in chat' : 'Open chat',
+      }),
+    ).toBeTruthy();
+    // A question isn't something to approve, however it arrived.
+    if (status === 'form') {
+      expect(screen.getByText('Question')).toBeTruthy();
+      expect(screen.queryByText('Needs approval')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    }
     expect(genericAction).not.toHaveBeenCalled();
   },
 );

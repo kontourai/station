@@ -148,6 +148,16 @@ export interface AttentionItemBase {
    */
   snoozedUntil?: string;
   /**
+   * The agent asks a question that is answered with a form, however the
+   * request arrived. `title` is then the question itself.
+   */
+  asksQuestion?: true;
+  /**
+   * The name of the engine the person connected, where the chat's provider
+   * alone says nothing (`acp`).
+   */
+  engineName?: string;
+  /**
    * It failed before this Station counted failures under "Needs you". It
    * stays listed, apart, and is in no count.
    */

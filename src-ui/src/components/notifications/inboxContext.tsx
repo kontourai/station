@@ -87,6 +87,8 @@ interface ContextFacts {
   /** A paired or SSH Station that runs the work, as the item names it. */
   environmentName?: string;
   engine?: string;
+  /** The engine the person connected, where `engine` only says that it is one. */
+  engineName?: string;
   agent?: string;
   agentIdentity?: ComponentProps<typeof AgentIcon>['agent'];
   projectIdentity?: { name: string; slug: string; icon?: string };
@@ -157,8 +159,18 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
     if (part?.kind === 'agent')
       part.agent = facts.agentIdentity ?? { name: agent, slug: agent };
   }
-  if (engine) {
-    const label = engineDisplayLabel(engine) ?? engine;
+  // An engine the person connected goes by its own name or none, and never
+  // twice: its agent often has the same.
+  const connected = engine === 'acp';
+  const agentName = parts.find(({ kind }) => kind === 'agent')?.value;
+  const said =
+    connected &&
+    (facts.engineName
+      ? facts.engineName.toLowerCase() === agentName?.toLowerCase()
+      : agentName !== undefined);
+  if (engine && !said) {
+    const label =
+      (connected && facts.engineName) || (engineDisplayLabel(engine) ?? engine);
     push(
       'engine',
       session?.model
@@ -291,6 +303,7 @@ export function useInboxContext() {
           ? pairedStationName(item.environmentName)
           : undefined,
         engine: 'engine' in item ? item.engine : undefined,
+        engineName: item.engineName,
         agent,
         localStationName,
       });

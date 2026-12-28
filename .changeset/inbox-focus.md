@@ -10,6 +10,9 @@ before the update do not count. Tasks that are blocked or up for review do not
 count: Home and the Project show them. A follow-up that is due appears there while the
 Work map preview is on.
 
+An agent's question with choices is shown as a question, not as an approval, and a
+connected engine goes by its own name.
+
 The floating "Needs approval" button is gone: it lay on top of the page, and the
 bell already says the same number. That number now pulses once when something new
 needs you. It is red only when something that failed is among it.

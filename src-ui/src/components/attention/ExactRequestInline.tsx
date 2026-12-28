@@ -186,7 +186,14 @@ function ExactRequestDecisionRow({
     initialDelayMs: 1_500,
     intervalsMs: [2_500, 5_000],
   });
-  const chatLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
+  const answersInChat = result?.state === 'open' && !!result.requiresAnswers;
+  const chatLink = (
+    <InboxOpenChat
+      href={openHref}
+      onOpen={onOpen}
+      label={answersInChat ? 'Answer in chat' : undefined}
+    />
+  );
   const waits = useWaitsForOthers(
     !conversationRow && (query.isLoading || decision.contentLoading),
   );
@@ -239,7 +246,7 @@ function ExactRequestDecisionRow({
     if (result.requiresAnswers) {
       state = (
         <p className="exact-request__note">
-          Respond to this request in the chat.
+          The form for your answer is in the chat.
         </p>
       );
     } else if (!result.canRespond || !answer.answerAllowed) {
@@ -490,7 +497,7 @@ function ExactDecisionControls({
             {command}
           </pre>
         </div>
-      ) : detail.body ? (
+      ) : detail.body && !detail.requiresAnswers ? (
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
       {state}
@@ -498,7 +505,10 @@ function ExactDecisionControls({
       {details && (
         <div className="exact-request__details" id={detailsId}>
           <p className="exact-request__meta">
-            Asked by {engineDisplayLabel(detail.provider) ?? detail.provider} ·{' '}
+            {/* An engine the person connected is named above, by its own name. */}
+            {detail.provider === 'acp'
+              ? 'Asked'
+              : `Asked by ${engineDisplayLabel(detail.provider) ?? detail.provider} ·`}{' '}
             {new Date(detail.openedAt).toLocaleString([], {
               dateStyle: 'medium',
               timeStyle: 'short',
@@ -509,15 +519,18 @@ function ExactDecisionControls({
       <div className="exact-request__bar">
         <div className="exact-request__links">
           {openLink}
-          <button
-            className="exact-request__toggle"
-            type="button"
-            aria-expanded={details}
-            aria-controls={detailsId}
-            onClick={() => setDetails(!details)}
-          >
-            {details ? 'Hide details' : 'Details'}
-          </button>
+          {/* The question stands above; its form says the rest. */}
+          {!detail.requiresAnswers && (
+            <button
+              className="exact-request__toggle"
+              type="button"
+              aria-expanded={details}
+              aria-controls={detailsId}
+              onClick={() => setDetails(!details)}
+            >
+              {details ? 'Hide details' : 'Details'}
+            </button>
+          )}
           {(clamped || expanded) && (
             <button
               className="exact-request__toggle"
