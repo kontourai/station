@@ -537,10 +537,7 @@ export function useAgentsViewModel({
         : 'absent';
     },
     refusal: (error) =>
-      (error instanceof StationHttpError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.persisted === false) ||
+      (error instanceof StationHttpError && error.persisted === false) ||
       (error &&
         typeof error === 'object' &&
         'code' in error &&

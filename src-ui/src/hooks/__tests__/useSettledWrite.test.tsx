@@ -256,6 +256,20 @@ describe('useSettledWrite', () => {
     expect(onSaved).toHaveBeenCalledWith('first one', 'Daily');
   });
 
+  it('a refusal the Station marked is believed whatever its status', async () => {
+    const write = vi.fn().mockRejectedValue(
+      new StationHttpError(503, 'Installing is not set up here', {
+        persisted: false,
+      }),
+    );
+    render(<Harness write={write} />);
+    await press('Save');
+    expect(
+      await screen.findByText('Not saved: Installing is not set up here.'),
+    ).toBeTruthy();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('a write that only takes long is still saving, and nobody is asked', async () => {
     let answer = (_result: unknown) => {};
     render(
@@ -523,7 +537,7 @@ describe('useSettledWrite', () => {
 
       const write = vi.fn(async () => 'again');
       render(<Form write={write} readBack={readBack} />);
-      await screen.findByText(/^S(?:till s)?aving…$/);
+      await screen.findByText(/^(Saving…|No answer yet)/);
       expect(field()).toBe('Daily');
       readBack.mockResolvedValue('applied');
       expect(await screen.findByText('Saved')).toBeTruthy();

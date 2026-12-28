@@ -26,6 +26,10 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
+vi.mock('../../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../../contexts/NavigationContext')>()),
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../../contexts/ProjectsContext', () => ({
   useScopedProjectQuery: () => ({
     data: { slug: 'trail', views: { hidden: ['notes', 'board'] } },

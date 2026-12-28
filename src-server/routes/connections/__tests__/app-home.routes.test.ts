@@ -878,22 +878,23 @@ describe('App home profile routes (#896)', () => {
   });
 
   test.each([
-    ['an account that is gone', 'codex', 'profile-gone', 404],
-    ['an engine that is gone', 'no-such-engine', 'profile-a', 404],
+    ['an account that is gone', 'profile-gone', true],
+    ['an engine that is gone', 'profile-a', false],
   ])(
     'a switch refused for %s says that nothing was changed',
-    async (_why, id, ref, status) => {
+    async (_why, ref, known) => {
       const { service } = credentialRecoveryFixture();
+      if (!known) service.getConnection.mockResolvedValue(undefined as never);
       const app = createAppHomeRoutes({ connectionService: service as any });
       const res = await app.request(
-        `/agent/${id}/credential-recovery/profiles/${ref}/apply`,
+        `/agent/codex/credential-recovery/profiles/${ref}/apply`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed: true }),
         },
       );
-      expect(res.status).toBe(status);
+      expect(res.status).toBe(404);
       expect(await readJson<unknown>(res)).toMatchObject({
         success: false,
         persisted: false,

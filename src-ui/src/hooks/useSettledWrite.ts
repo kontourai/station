@@ -9,7 +9,7 @@
  *
  * - Proof it landed: the write answered, or a read named this write's own
  *   effect (`readBack` answers `applied`).
- * - Proof it was refused: a 4xx carrying the refusal marker (`persisted:
+ * - Proof it was refused: an answer carrying the refusal marker (`persisted:
  *   false`), or a structured refusal the caller names in `refusal`. A status
  *   alone is never proof: the same 4xx can follow a write that landed, and a
  *   proxy answers 404 for a route that exists.
@@ -175,12 +175,7 @@ const NOT_DONE: WriteState = {
  * before storing anything. The SDK keeps the marker on the error it throws.
  */
 function refusedBeforeWriting(error: unknown): error is StationHttpError {
-  return (
-    error instanceof StationHttpError &&
-    error.status >= 400 &&
-    error.status < 500 &&
-    error.persisted === false
-  );
+  return error instanceof StationHttpError && error.persisted === false;
 }
 
 const returnTo = (path: string) => () => navigationStore.navigate(path);

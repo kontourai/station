@@ -887,7 +887,7 @@ describe('RegistryView', () => {
     ).toBe(true);
   });
 
-  test('a built-in-only layout preview does not ask for app-wide extension access', () => {
+  test('a built-in-only layout preview does not ask for app-wide extension access', async () => {
     platformProfile.isTauri = true;
     pluginRegistryStatus = {
       state: 'degraded',
@@ -905,10 +905,10 @@ describe('RegistryView', () => {
       within(preview).queryByRole('button', { name: 'Review and enable' }),
     ).toBeNull();
     fireEvent.click(within(preview).getByRole('button', { name: 'Install' }));
-    expect(mutationCalls).toHaveLength(1);
+    await waitFor(() => expect(mutationCalls).toHaveLength(1));
   });
 
-  test('reviews extension access inside install preview without installing or leaving the preview', () => {
+  test('reviews extension access inside install preview without installing or leaving the preview', async () => {
     pluginRegistryStatus = {
       state: 'degraded',
       failedPluginNames: [],
@@ -945,7 +945,7 @@ describe('RegistryView', () => {
       screen.getByRole('dialog', { name: 'Install preview' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(mutationCalls).toHaveLength(1);
+    await waitFor(() => expect(mutationCalls).toHaveLength(1));
   });
 
   // The optimistic state is the catalogue page's own, the same for every
@@ -1160,6 +1160,7 @@ describe('RegistryView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
 
+    await waitFor(() => expect(mutationCalls).toHaveLength(1));
     expect(mutationCalls).toEqual([
       {
         id: 'demo-layout',
