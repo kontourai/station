@@ -180,7 +180,7 @@ const draftFixture = `
   function Draft() {
     const [note, setNote] = useState();
     window.setNote = setNote;
-    return <div className="new-chat-modal" style={{height: '100vh'}}>
+    return <div className="chat-dock__workspace"><div className="workspace-landscape" /><div className="new-chat-modal" style={{height: '100vh'}}>
       <StartComposer
         layout="draft"
         prompt="Tell me about this project"
@@ -194,7 +194,7 @@ const draftFixture = `
         onStart={noop}
         note={note && <>{note} <button type="button" className="button button--ghost">Sign in</button></>}
       />
-    </div>;
+    </div></div>;
   }
   createRoot(document.getElementById('root')).render(<Draft />);
 `;
@@ -234,6 +234,13 @@ test('a line under the new-chat box comes and goes without moving the box', asyn
       expect(line.y, at).toBeGreaterThanOrEqual(after.y + after.height);
       if (!moves) expect(line.y + line.height, at).toBeLessThanOrEqual(height);
       await button.click({ trial: true });
+      // Its words are read on the box's own ground, not on the landscape.
+      const ground = await page.evaluate(() => {
+        const of = (selector: string) =>
+          getComputedStyle(document.querySelector(selector)!).backgroundColor;
+        return [of('.start-composer__note > span'), of('.start-composer__box')];
+      });
+      expect(ground[0], at).toBe(ground[1]);
     }
     expect(errors).toEqual([]);
   } finally {

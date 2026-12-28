@@ -1105,7 +1105,11 @@ export function StartComposer({
           )}
         </AttachedNotice>
       </div>
-      {note && <p className="start-composer__note">{note}</p>}
+      {note && (
+        <p className="start-composer__note">
+          <span>{note}</span>
+        </p>
+      )}
       {children}
     </form>
   );

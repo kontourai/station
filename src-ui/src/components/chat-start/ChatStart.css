@@ -225,3 +225,22 @@
     margin-block-end: calc(-1 * var(--k-space-3));
   }
 }
+/* The dock's landscape is too strong for small words: the line stands on the
+   box's own ground there, with its words still on the box's text edge. */
+.chat-dock__workspace:has(> .workspace-landscape)
+  .new-chat-modal
+  .start-composer__note
+  > span {
+  display: block;
+  inline-size: fit-content;
+  margin-inline: calc(-1 * var(--k-space-2));
+  padding-inline: var(--k-space-2);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.chat-dock__workspace:has(> .workspace-landscape)
+  .new-chat-modal
+  .start-composer__note
+  > span:not(:has(button)) {
+  padding-block: var(--k-space-1);
+}
