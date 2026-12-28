@@ -35,7 +35,10 @@ const subscribe = (listener: () => void) => {
 };
 
 const newest = (items: readonly Notification[]) =>
-  items.reduce((at, { updatedAt }) => (updatedAt > at ? updatedAt : at), '');
+  items
+    .map(({ updatedAt }) => updatedAt)
+    .sort()
+    .at(-1) ?? '';
 
 function remember(key: string, upTo: string) {
   if (upTo <= read(key)) return;

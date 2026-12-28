@@ -498,7 +498,9 @@ function AttentionAction({
       }
       // No chat shows it whole, and nothing is allowed unseen.
       if (!item.requestReference && !item.openHref)
-        return <ApprovalActions item={item} dismissInMenu denyOnly />;
+        return (
+          <ApprovalActions item={item} dismissInMenu={dismissInMenu} denyOnly />
+        );
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}

@@ -243,13 +243,22 @@ describe('AttentionCard — approval kind', () => {
     expect(link.getAttribute('href')).toBe('/projects/demo?chat=thread-1');
   });
 
-  test('renders no "Open chat" action when metadata does not resolve a session (synthetic notification)', () => {
-    renderCard(baseApproval());
+  // No chat shows the whole of it, so nobody may allow it unseen.
+  test('an approval that belongs to no chat can only be denied, and says why', () => {
+    renderCard(
+      baseApproval({
+        actions: [
+          { id: 'accept', label: 'Allow once' },
+          { id: 'decline', label: 'Deny' },
+        ],
+      }),
+    );
 
     expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
-    // Title/body/actions still render normally.
     expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(screen.getByText(/it can only be denied here/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
   });
 });
 

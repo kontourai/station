@@ -142,6 +142,8 @@ function Bell({
               load={loadForYouDot}
               componentProps={{ id: forYou }}
               pending={null}
+              // The bell works without it, and has no room to say more.
+              unavailable={() => null}
             />
           )
         )}

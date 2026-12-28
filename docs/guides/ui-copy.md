@@ -94,7 +94,10 @@ note's Refresh are 44px targets.
 Use the shared work words and marks on chats, runs and Task status displays.
 Working uses an orbit, Needs you uses an exclamation mark, Idle uses a muted
 dot, Archived uses an archive box, Canceled uses a square, Failed uses a cross,
-and Cut off uses a warning triangle. Keep approval and question details in the
+and Cut off uses an information mark. The warning triangle asks a person to act:
+work a restart interrupted has it. Amber (`--st-warning`) means that something
+needs the person, in every colour theme. A quiet run and a cut-off reply are
+neutral, because nobody has to act. Keep approval and question details in the
 existing actions and details views. Use the resting mark for dense rows and
 chips. Automation schedules, Task lane headings and engine health use their
 own labels. [Shared glyphs](../../src-ui/src/components/status/LiveStatusGlyph.tsx)
