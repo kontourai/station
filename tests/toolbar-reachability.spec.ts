@@ -24,7 +24,7 @@
  * The fixture uses a long Station name and 101 pending approvals. The phone
  * chip announces the full name while the bell renders its widest badge (9+)
  * and announces the real count. A Station that cannot be reached is said in
- * words, and on a narrow phone the logo gives the words its place.
+ * words: the page's name gives way to them, and the logo stays.
  * Each case confirms the connection state and the complete control inventory
  * before hit-testing every center and the toolbar's right gutter.
  *
@@ -36,6 +36,7 @@
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
 import { PUBLIC_STATION_HANDSHAKE_PATH } from '@kontourai/station-contracts/environment-security';
 import { devices, expect, type Page, test } from '@playwright/test';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 
 /** Pixel 7's own viewport height, held constant so only width varies. */
 const VIEWPORT_HEIGHT = 839;
@@ -212,9 +213,6 @@ async function applyProductName(page: Page, name: string): Promise<void> {
 }
 
 const CHIP_MIN_WIDTH = 44;
-
-/** Up to here a said state takes the logo's place (control-surfaces.css). */
-const SAID_STATE_TAKES_LOGO_WIDTH = 480;
 
 /** Each drive exercises the health coordinator and asserts its exact state. */
 const NEWS_STATES: ReadonlyArray<{
@@ -644,16 +642,7 @@ function assertToolbarPreconditions(
   //     is the "S…" defect, and the name must be whole wherever it can fit.
   const brand = measurement.brand;
   expect(brand, `no app-name lockup rendered\n${context}`).not.toBeNull();
-  if (
-    brand &&
-    said !== null &&
-    measurement.viewportWidth <= SAID_STATE_TAKES_LOGO_WIDTH
-  ) {
-    expect(
-      brand.lockupRect.width,
-      `the logo keeps its place beside a said state\n${context}`,
-    ).toBe(0);
-  } else if (brand) {
+  if (brand) {
     expect(
       brand.textOverflow,
       `the app name must not truncate with an ellipsis\n${context}`,
@@ -670,13 +659,13 @@ function assertToolbarPreconditions(
       insideLockup || clippedAway,
       `the app name is partly clipped instead of whole or hidden\n${context}`,
     ).toBe(true);
-    // The palette now sits between the lockup and the Station control.
-    const palette = measurement.controls.find(
-      (control) => control.key === 'Search or run a command',
+    // On a phone the Station control comes right after the lockup.
+    const next = measurement.controls.find(
+      (control) => control.key === 'app-toolbar-connection',
     );
-    if (palette) {
+    if (next) {
       const rowGap = measurement.viewportWidth <= 360 ? 2 : 8;
-      const slot = palette.rect.x - rowGap - brand.lockupRect.x;
+      const slot = next.rect.x - rowGap - brand.lockupRect.x;
       const needed = 22 + 10 + brand.rect.width;
       if (slot >= needed) {
         expect(
@@ -865,3 +854,97 @@ for (const width of TOOLBAR_WIDTHS) {
       }
   });
 }
+
+// The widest state a phone's toolbar has: a Project whose name does not fit,
+// a Station that cannot be reached, and the widest Inbox badge.
+test.describe('A long Project name beside "Offline" on a phone', () => {
+  const project = {
+    slug: 'toolbar-long-name',
+    name: 'Billing platform migration to the new ledger',
+  };
+  const offline = NEWS_STATES.find((state) => state.said === 'Offline')!;
+
+  test.use({ ...PHONE });
+  test.beforeAll(async ({ request }) => {
+    const created = await createAuthenticatedE2ERequest(request).post(
+      '/api/projects',
+      { data: project },
+    );
+    expect(created.status(), await created.text()).toBe(201);
+  });
+  test.afterAll(async ({ request }) => {
+    const removed = await createAuthenticatedE2ERequest(request).delete(
+      `/api/projects/${project.slug}`,
+    );
+    expect(removed.ok(), await removed.text()).toBe(true);
+  });
+
+  for (const width of [390, 360, 320])
+    test(`the name gives way first and every control keeps its place at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await driveWideToolbar(page);
+      await page.goto(`/projects/${project.slug}`);
+      const name = page.locator('.app-toolbar__breadcrumb-link');
+      await expect(name).toHaveText(project.name, { timeout: 15_000 });
+      await expect(
+        page.getByRole('dialog', { name: 'Starting Station', exact: true }),
+      ).toBeHidden();
+      const inbox = page
+        .locator('.app-toolbar')
+        .getByRole('button', { name: INBOX_LABEL, exact: true });
+      await expect(inbox.getByText('9+', { exact: true })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const nameWidth = () =>
+        name.evaluate((element) => element.getBoundingClientRect().width);
+      const calm = await measureToolbarControls(page);
+      const calmName = await nameWidth();
+
+      await offline.drive(page);
+      await page.reload();
+      await expect(
+        page.locator('[data-testid="app-toolbar-connection"]'),
+      ).toHaveClass(new RegExp(`(^|\\s)${offline.modifier}(\\s|$)`), {
+        timeout: 30_000,
+      });
+      await expect(name).toHaveText(project.name);
+      await expect(inbox.getByText('9+', { exact: true })).toBeVisible();
+      const measurement = await measureToolbarControls(page);
+      const context = renderInventory(measurement);
+      expect(measurement.connectionStateText, context).toBe('Offline');
+      assertReachability(measurement);
+
+      const saidName = await nameWidth();
+      expect(saidName, context).toBeLessThanOrEqual(calmName);
+      // Four letters and the dots at least, or no name.
+      expect(saidName === 0 || saidName >= 34, `${saidName}\n${context}`).toBe(
+        true,
+      );
+      for (const key of REQUIRED_CONTROL_KEYS) {
+        const find = (from: ToolbarMeasurement) =>
+          from.controls.find((control) => control.key === key);
+        const control = find(measurement);
+        expect(control, `${key} is missing\n${context}`).toBeDefined();
+        expect(control!.rect.width, context).toBeGreaterThanOrEqual(44);
+        expect(control!.rect.height, context).toBeGreaterThanOrEqual(44);
+        // "Offline" grows to the left, into the name; its right edge stays.
+        const right = (from: ToolbarMeasurement) => {
+          const { x, width: size } = find(from)!.rect;
+          return x + size;
+        };
+        expect(right(measurement), `${key}\n${context}`).toBeCloseTo(
+          right(calm),
+          0,
+        );
+      }
+      const boxes = measurement.controls
+        .map(({ key, rect }) => ({ key, ...rect }))
+        .sort((a, b) => a.x - b.x);
+      for (const [index, box] of boxes.slice(1).entries())
+        expect(
+          box.x,
+          `${box.key} lies over ${boxes[index].key}\n${context}`,
+        ).toBeGreaterThanOrEqual(boxes[index].x + boxes[index].width - 0.5);
+    });
+});
