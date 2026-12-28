@@ -40,15 +40,15 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 vi.mock('../platform/useBundledServerStatus', () => ({
   useBundledServerStatus: () => null,
 }));
-vi.mock('../utils/attention', async (original) => {
-  const real = await original<typeof import('../utils/attention')>();
+// The bell's own number: the Station's and this device's together.
+vi.mock('../components/notifications/unsent-here', async (original) => {
+  const real =
+    await original<typeof import('../components/notifications/unsent-here')>();
   return {
     ...real,
-    needsYouAttentionTotal: (
-      ...args: Parameters<typeof real.needsYouAttentionTotal>
-    ) => {
+    needsYouHere: (...args: Parameters<typeof real.needsYouHere>) => {
       if (countFails) throw new Error('The count failed');
-      return real.needsYouAttentionTotal(...args);
+      return real.needsYouHere(...args);
     },
   };
 });
