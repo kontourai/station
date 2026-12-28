@@ -560,7 +560,12 @@ export function useTaskRoomResults(
           const said = fact && describeTaskPullRequest(fact);
           return (
             <li
-              key={`${pr.host}:${pr.repository.owner}/${pr.repository.name}#${pr.ref}`}
+              key={JSON.stringify([
+                pr.host,
+                pr.repository.owner,
+                pr.repository.name,
+                pr.ref,
+              ])}
             >
               <span className="task-room-result-kind">
                 {pullRequestWording(pr).headingNoun}
