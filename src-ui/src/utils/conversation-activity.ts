@@ -1,5 +1,4 @@
 import type { ConversationTurnActivity } from '@kontourai/station-contracts/orchestration';
-import type { ChatMessage, ChatSession } from '../types';
 
 /**
  * #2309: the client's reading of the server's `ConversationTurnActivity`.
@@ -70,17 +69,18 @@ export function serverTurnLive(
 /** A receipt can precede the final transcript row. Keep a partial answer
  * looking live until its own end arrives, including after a chat switch. */
 export function stoppingReply(
-  session: Pick<
-    ChatSession,
-    | 'stoppingTurnId'
-    | 'conversationActivity'
-    | 'openTurnId'
-    | 'orchestrationTurnOpen'
-  >,
-  messages: readonly Pick<
-    ChatMessage,
-    'role' | 'turnId' | 'turnEnded' | 'answerEligible'
-  >[],
+  session: {
+    stoppingTurnId?: string;
+    conversationActivity?: ConversationTurnActivity;
+    openTurnId?: string;
+    orchestrationTurnOpen?: boolean;
+  },
+  messages: readonly {
+    role: 'user' | 'assistant' | 'system';
+    turnId?: string;
+    turnEnded?: 'completed' | 'aborted';
+    answerEligible?: boolean;
+  }[],
 ): string | undefined {
   const id = session.stoppingTurnId;
   if (!id) return;
