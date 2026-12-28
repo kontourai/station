@@ -229,6 +229,8 @@ const readBar = (page: import('@playwright/test').Page) =>
       model: {
         text: model.textContent,
         width: rect(model).width,
+        scrollWidth: model.scrollWidth,
+        clientWidth: model.clientWidth,
         cut: model.scrollWidth > model.clientWidth,
         least,
       },
@@ -253,9 +255,35 @@ const readBar = (page: import('@playwright/test').Page) =>
   });
 
 test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
-  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  // The fixture aborts font requests. Both the model and the Start button
+  // beside it are wider in the Linux fallback than in Station.
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    {},
+    async (page) => {
+      for (const path of [
+        'src-ui/public/fonts/dm-sans-latin.woff2',
+        'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+      ]) {
+        await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+          route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
+        );
+      }
+    },
+  );
   try {
     await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    for (const font of ['400 13px "DM Sans"', '500 13px "Hanken Grotesk"']) {
+      const loaded = await page.evaluate(async (font) => {
+        const faces = await document.fonts.load(font);
+        return faces.some((face) => face.status === 'loaded');
+      }, font);
+      expect(loaded, `Could not load ${font} for the start bar`).toBe(true);
+    }
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     for (const width of [390, 360, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       let caret: number | undefined;
@@ -274,25 +302,26 @@ test('the Claude mark leaves room for the model version when the full name does 
         expect(bar.name).toBe(`Claude Code · ${model}`);
         expect(bar.title).toBe(bar.name);
         expect(bar.overlap).toBe(false);
+        const at = `${name}, ${width}px: ${JSON.stringify(bar.model)}`;
         caret ??= bar.caret.left;
-        expect(bar.caret.left).toBeCloseTo(caret, 0);
+        expect(bar.caret.left, at).toBeCloseTo(caret, 0);
         if (width === 360) {
-          expect(bar.model.width).toBe(0);
+          expect(bar.model.width, at).toBe(0);
           continue;
         }
         const label = page.locator('.composer-run-control__model');
-        expect(await label.allInnerTexts()).toEqual([
+        expect(await label.allInnerTexts(), at).toEqual([
           width === 1440 ? model : name,
         ]);
         const cut = width === 390 && name === 'Sonnet 5.6 Extended';
-        expect(bar.model.cut).toBe(cut);
+        expect(bar.model.cut, at).toBe(cut);
         if (!cut) {
           const ink = await label.evaluate((label) => {
             const words = document.createRange();
             words.selectNodeContents(label);
             return words.getBoundingClientRect().width;
           });
-          expect(bar.model.width).toBeCloseTo(ink, 0);
+          expect(bar.model.width, at).toBeCloseTo(ink, 0);
         }
       }
     }
