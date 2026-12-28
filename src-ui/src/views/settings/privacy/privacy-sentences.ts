@@ -105,7 +105,7 @@ function host(address: string | undefined): string | undefined {
 }
 
 /** When what was sent there stopped being taken, if it did. */
-export function failingSince(
+function failingSince(
   ...sent: ({ failingSince?: string | null } | undefined)[]
 ): number | undefined {
   const times = sent.flatMap((part) =>
