@@ -3093,6 +3093,13 @@ incoming pushes; none of those three is a credential. The response also includes
 Do not log or expose the full registration response. Android package and iOS
 bundle allowlists are separate constants.
 
+`NativePushIosRegistrationRequest` requires at least one of `token`
+(the Live Activity push-to-start token) and `alertToken` (the APNs device
+token for ordinary alerts). Both must belong to the same app and APNs
+environment. Each registration replaces the previous token set, so send
+both to keep both features. Hosts that require the Live Activity token
+return 400 for an alerts-only request.
+
 The [registration route](../../src-server/routes/operations/native-push-routes.ts)
 requires the caller's paired-device identity and agent-activity eligibility;
 an operator bearer alone is insufficient. Hosted mode disables these routes.
