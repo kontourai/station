@@ -67,6 +67,7 @@ import {
   StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
+import { settledAgentName } from '../chat-start/start-agent-problem';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
@@ -337,7 +338,22 @@ export function HomeStartComposer({
     agentConnections,
     selectedContextResolved,
   } = selection;
-  const baseStart = useStartSelection(selection, context);
+  const [prompt, setPromptState] = useState('');
+  // The field's current text, readable synchronously by a draft that comes
+  // back while a dispatch is still running.
+  const promptRef = useRef('');
+  const setPrompt = (next: string) => {
+    promptRef.current = next;
+    setPromptState(next);
+  };
+  // Files go to the dock with the prompt and leave this field only once a
+  // chat started with them; a dismissed start keeps them here.
+  const [startFiles, setStartFiles] = useState<File[]>([]);
+  const baseStart = useStartSelection(
+    selection,
+    context,
+    Boolean(prompt.trim()) || startFiles.length > 0,
+  );
   const workspaceEnabled = previews.has('start-workspace-choice');
   const workspace = useStartWorkspaceChoice(
     JSON.stringify([currentStationKey, context]),
@@ -369,17 +385,6 @@ export function HomeStartComposer({
       };
     },
   };
-  const [prompt, setPromptState] = useState('');
-  // The field's current text, readable synchronously by a draft that comes
-  // back while a dispatch is still running.
-  const promptRef = useRef('');
-  const setPrompt = (next: string) => {
-    promptRef.current = next;
-    setPromptState(next);
-  };
-  // Files go to the dock with the prompt and leave this field only once a
-  // chat started with them; a dismissed start keeps them here.
-  const [startFiles, setStartFiles] = useState<File[]>([]);
   // Both dock paths capture the sending render. Keep any newer choices.
   const clearSentOptions = () => {
     setStartFiles((current) =>
@@ -467,7 +472,8 @@ export function HomeStartComposer({
   // The list is not whole yet: what nobody picked, the Agent and the engine to
   // sign in to alike, is settled once every Agent is back.
   const agentsUpdating =
-    selection.agentsUpdating === true && start.agentSource !== 'picked';
+    start.waiting ||
+    (selection.agentsUpdating === true && start.agentSource !== 'picked');
   // Asking for an engine comes first: there is no engine here to sign in to.
   const chosenAgentNeedsSetup =
     start.agent && !agentRunnability(start.agent).runnable;
@@ -483,13 +489,17 @@ export function HomeStartComposer({
           agents: viewModel.flatList,
         })
       : undefined;
+  // Whom the person counts on is never exchanged for another to sign in to.
   const signInTarget =
-    signInCandidate && stationFor(signInCandidate.agent) === 'current'
+    signInCandidate &&
+    (!start.settled || start.settled.slug === signInCandidate.agent.slug) &&
+    stationFor(signInCandidate.agent) === 'current'
       ? signInCandidate
       : undefined;
   const agent = signInTarget?.agent ?? start.agent;
   // Several engines are ready and nobody chose one: Start asks.
-  const needsChoice = !agent && defaultSelection?.needsChoice === true;
+  const needsChoice =
+    !agent && !start.settled && defaultSelection?.needsChoice === true;
   const promptLinkActions = usePromptLinkActions({ prompt, context });
   const enabler = useAgentEnable({
     scopedAgents: viewModel.scopedAgents ?? [],
@@ -606,6 +616,7 @@ export function HomeStartComposer({
       : {
           status: 'ready',
           agent,
+          agentName: start.settled && settledAgentName(start.settled),
           modelLabel,
           offeredModels: effectiveChoice?.offered,
           effortLabel: effectiveChoice?.effortLabel,
@@ -690,8 +701,7 @@ export function HomeStartComposer({
                 .join(' · ')
             : undefined,
       };
-  const canHandOffSetup =
-    allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
+  const canHandOffSetup = allowSetupHandoff && !start.settled;
   // Setup shows only for an Agent that was picked or saved as the default and
   // cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
@@ -699,7 +709,10 @@ export function HomeStartComposer({
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
   const cannotStart =
-    agent && !signInTarget && !agentRunnability(agent).runnable
+    agent &&
+    !signInTarget &&
+    !start.waiting &&
+    !agentRunnability(agent).runnable
       ? agent
       : undefined;
   // Its engine is signed in, so its Agent can start in a moment: that is a
@@ -719,6 +732,7 @@ export function HomeStartComposer({
     !agent &&
     !needsChoice &&
     !choosingAgent &&
+    !start.problem &&
     firstRun?.found.rows.some(({ step }) => step === 'add') === true;
   // A dock over the whole page (a phone's, or full screen) hides the cards.
   const engineAsk =
@@ -795,6 +809,7 @@ export function HomeStartComposer({
   // Still being found out.
   const checking =
     choosingAgent ||
+    start.waiting ||
     loading ||
     setupFetching ||
     runtimeFetching ||
@@ -812,6 +827,7 @@ export function HomeStartComposer({
     !checking &&
     (Boolean(signInTarget) ||
       needsChoice ||
+      Boolean(start.problem) ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
   const stationChoice = useStartStationChoice({
@@ -853,7 +869,11 @@ export function HomeStartComposer({
       // No Agent to offer: the dock prepares one (first run).
       selection: target
         ? start.startSelection(target)
-        : { context: start.startSelection().context },
+        : {
+            context: start.startSelection().context,
+            // Named, but not read yet: the dock starts it or nobody.
+            ...(start.settled && { agentSlug: start.settled.slug }),
+          },
       ...(bound
         ? {
             binding: bound,
@@ -922,10 +942,13 @@ export function HomeStartComposer({
   };
 
   const startButton = useRef<HTMLButtonElement | null>(null);
-  /** Start: with several engines ready and none chosen, ask first. */
+  /**
+   * Start: ask first when several engines are ready and none was chosen, or
+   * when the Agent the box names can't start. The message stays.
+   */
   const begin = () => {
     // A Station that is away answers first; it cannot show the list either.
-    if (needsChoice && !kept.away) {
+    if ((needsChoice || (start.problem && !signInTarget)) && !kept.away) {
       setAgentSearch('');
       setMenu({ kind: 'agents', trigger: startButton.current, asking: true });
       return;
@@ -1153,7 +1176,7 @@ export function HomeStartComposer({
         ]}
         canStart={onShapeTask ? Boolean(prompt.trim()) : canStart}
         checking={mayStart && checking}
-        checkingLabel={checkingAgentLabel(config)}
+        checkingLabel={checkingAgentLabel(config, start.settled)}
         pending={starting}
         files={{
           list: startFiles,
@@ -1202,18 +1225,19 @@ export function HomeStartComposer({
             : notice && { ...notice, onDismiss: () => setNotice(null) })
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
-        note={signInNote ?? signInLine}
+        note={
+          signInNote ??
+          signInLine ??
+          // Nothing is unavailable while Station is still looking, or away.
+          (onShapeTask || checking || preparing || setupError || kept.away
+            ? undefined
+            : start.problem)
+        }
       >
         {fixedProjectMissing && (
           <p role="alert">
             This Project is unavailable. Your message is kept; reconnect or
             reopen the Project before starting.
-          </p>
-        )}
-        {defaultSelection?.missingPreferredAgentSlug && !agent && (
-          <p role="alert">
-            Your previous Agent is no longer available in this workspace. Choose
-            an Agent to continue.
           </p>
         )}
         <p className="sr-only" aria-live="polite">

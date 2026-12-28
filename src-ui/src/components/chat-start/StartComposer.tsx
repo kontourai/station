@@ -196,6 +196,8 @@ export type StartAgentChip =
       status: 'ready';
       /** Absent when this context has no Agent to offer. */
       agent?: AgentData;
+      /** The Agent the person counts on, while the list doesn't have it. */
+      agentName?: string;
       /**
        * The resolver's Model label. The resolver's "no model" literal is a
        * gap, not a Model: the chip then names the Agent alone.
@@ -564,7 +566,7 @@ export function StartComposer({
     };
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
-  const agentName = readyAgent?.agent?.name;
+  const agentName = readyAgent?.agent?.name ?? readyAgent?.agentName;
   const agentModel =
     readyAgent?.modelLabel === MODEL_NOT_REPORTED
       ? undefined

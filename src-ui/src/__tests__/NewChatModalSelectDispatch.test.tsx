@@ -323,6 +323,10 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     agentConnections: selectionModelState.agentConnections,
     modelConnections: [],
     defaultSelection: { agent: selectionModelState.recommendedAgent },
+    agentsRead: true,
+    selectedContextResolved: true,
+    onStation: (slug: string) =>
+      selectionModelState.agents.some((agent) => agent.slug === slug),
     runtimeLoading: selectionModelState.loading,
     modelsLoading: selectionModelState.loading,
     refreshSetup: selectionModelState.refreshSetup,
@@ -1891,7 +1895,7 @@ describe('the start composer in the dock', () => {
           message().value,
       ).toBe('From Home');
       expect(
-        screen.getByText(/The Agent you chose is not ready here/),
+        await screen.findByText("Downed isn't available right now."),
       ).toBeTruthy();
       expect(onSelect).not.toHaveBeenCalled();
     });

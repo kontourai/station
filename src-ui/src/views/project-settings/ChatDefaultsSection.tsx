@@ -4,6 +4,10 @@ import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
+import {
+  settledAgentName,
+  startAgentProblem,
+} from '../../components/chat-start/start-agent-problem';
 import { Dialog } from '../../components/Dialog';
 import { InlineLink } from '../../components/InlineLink';
 import { ModelSelector } from '../../components/ModelSelector';
@@ -146,7 +150,16 @@ export default function ChatDefaultsSection({
   const stationAgentId = config?.newChatDefault?.agent;
   const stationAgent =
     agents.find((agent) => agent.slug === stationAgentId)?.name ??
-    stationAgentId;
+    (stationAgentId &&
+      (settledAgentName({ slug: stationAgentId, by: 'default' }) ??
+        stationAgentId));
+  // The Station's default is what counts here, and this Station has it no more.
+  const { settledAgent, defaultSelection } = selection;
+  const defaultGone =
+    !form.defaultAgent &&
+    settledAgent !== undefined &&
+    settledAgent.slug === stationAgentId &&
+    defaultSelection.settledGone;
   const providers = modelConnections.filter(
     (connection) =>
       connection.kind === 'model' &&
@@ -184,7 +197,11 @@ export default function ChatDefaultsSection({
     >
       <PageRow
         label={<label htmlFor={agentInput}>Agent</label>}
-        description={defaults.engineLabel && `Runs on ${defaults.engineLabel}.`}
+        description={
+          defaultGone
+            ? `${startAgentProblem(settledAgent, true)} Choose one here.`
+            : defaults.engineLabel && `Runs on ${defaults.engineLabel}.`
+        }
       >
         <Select
           id={agentInput}

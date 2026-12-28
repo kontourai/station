@@ -57,7 +57,11 @@ vi.mock('../contexts/AgentsContext', () => ({
 vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
   useResolvedProjectChatDefault: () => ({
     externalEngine: false,
-    selection: { modelConnections: [], agentConnections: [] },
+    selection: {
+      modelConnections: [],
+      agentConnections: [],
+      defaultSelection: {},
+    },
   }),
 }));
 

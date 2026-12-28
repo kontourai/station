@@ -125,6 +125,7 @@ const state = vi.hoisted(() => {
     peers: [] as unknown[],
     /** `GET /api/projects/:slug/chat-defaults`, by slug. */
     chatDefaults: {} as Record<string, unknown>,
+    catalogState: undefined as 'reconciling' | undefined,
     liveChatDefaults: false,
     /** What the device reports about this Station (its host name). */
     device: undefined as { hostName?: string } | undefined,
@@ -147,6 +148,7 @@ const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useQueryClient: () => sdk.useQueryClient(),
   // #5401: no host records a default here by itself.
   useNewChatDefaultCapability: () => ({ data: false }),
   useRecordNewChatDefaultMutation: () => ({ mutate: state.recordDefault }),
@@ -166,6 +168,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: state.agents,
     isFetching: false,
     error: null,
+    catalogState: state.catalogState,
     dataUpdatedAt: 0,
     refetch: async () => ({}),
   }),
@@ -350,6 +353,16 @@ vi.mock('../contexts/NavigationContext', () => ({
     selectedProjectLayout: null,
     setDockState: vi.fn(),
   }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+// Whether this person may sign the engine in: no answer, which is not a no.
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEngineAccountsQuery: () => ({
+    data: undefined,
+    error: null,
+    refetch: async () => ({}),
+  }),
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
   activeChatsStore: { getSnapshot: () => ({}) },
@@ -425,6 +438,7 @@ beforeEach(() => {
   state.runLocations = undefined;
   state.peers = [];
   state.chatDefaults = {};
+  state.catalogState = undefined;
   state.liveChatDefaults = false;
   state.device = undefined;
   state.environments = [];
@@ -876,21 +890,19 @@ describe('an Agent that is not set up is never selected for you', () => {
       localStorage.getItem('station.newChat.lastAgentByContext') ?? '{}',
     )[JSON.stringify(['ns-1', '__global__'])];
 
-  test('a remembered Agent that cannot start yields to one that can, with no setup panel', async () => {
+  test('the Agent used last stays while it cannot start, with what it needs, also beside one that can', async () => {
     state.agents = [MUSE, CLAUDE];
     remember('muse');
-    const { dock, home } = renderBoth();
-    expect(agentChip(dock()).textContent).toContain('Claude');
-    expect(agentChip(screen.getByTestId('home')).textContent).toContain(
-      'Claude',
-    );
-    expect(
-      within(dock()).queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-    expect(
-      home().queryByRole('region', { name: 'Set up an engine' }),
-    ).toBeNull();
-  });
+    const { dock } = renderBoth();
+    for (const box of [screen.getByTestId('home'), dock()]) {
+      expect(agentChip(box).textContent).toContain('Muse Code');
+      await within(box).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15_000 },
+      );
+    }
+  }, 30_000);
 
   test('picking an Agent that cannot start shows it in this tab but does not remember it', async () => {
     state.agents = [CLAUDE, MUSE];
@@ -987,6 +999,261 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(asked.at(-1)).toBeUndefined();
   });
 
+  const MUSE_AWAY = "Muse Code isn't available right now.";
+  const typeIn = (box: HTMLElement, value: string) => {
+    const field = within(formOf(box)).getByRole<HTMLTextAreaElement>(
+      'textbox',
+      { name: 'What would you like done?' },
+    );
+    fireEvent.change(field, { target: { value } });
+    return field;
+  };
+  const startOf = (box: HTMLElement) =>
+    within(formOf(box)).getByRole<HTMLButtonElement>('button', {
+      name: 'Start',
+    });
+  /** Muse Code is ready, and this is how the person came to count on it. */
+  const settle = {
+    picked: async (box: HTMLElement) => {
+      fireEvent.click(agentChip(box));
+      const menu = await screen.findByRole(
+        'dialog',
+        { name: 'Choose agent' },
+        { timeout: 15_000 },
+      );
+      fireEvent.click(
+        menu.querySelector<HTMLButtonElement>('[data-agent-slug="muse"]')!,
+      );
+      await flushHistory();
+    },
+    'used last': async () => {},
+    'the saved default': async () => {},
+  };
+
+  describe.each(['home', 'dock'] as const)(
+    'in the %s box, a message goes to no other Agent than the one it names',
+    (surface) => {
+      test.each(
+        (['picked', 'used last', 'the saved default'] as const).flatMap((by) =>
+          (['cannot start', 'is not in the list'] as const).map(
+            (fault) => [by, fault] as const,
+          ),
+        ),
+      )(
+        'the one %s %s: it stays named, Start asks, and nothing is sent',
+        async (by, fault) => {
+          state.agents = [CODEX, CLAUDE, { ...MUSE, available: true }];
+          state.config =
+            by === 'the saved default'
+              ? { newChatDefault: { agent: 'muse', reason: 'chosen' } }
+              : {};
+          if (by === 'used last') remember('muse');
+          const ui = renderBoth(undefined, { only: surface });
+          const box = () =>
+            surface === 'home' ? screen.getByTestId('home') : ui.dock();
+          const sent = () => ui.starts.length + ui.dockSelect.mock.calls.length;
+          try {
+            await settle[by](box());
+            expect(agentChip(box()).textContent).toContain('Muse Code');
+            expect(box().textContent).not.toContain(MUSE_AWAY);
+
+            state.agents = fault === 'cannot start' ? [CLAUDE, MUSE] : [CLAUDE];
+            ui.rerender();
+            expect(
+              within(box()).getByText(
+                by === 'the saved default' && fault === 'is not in the list'
+                  ? "Muse Code isn't available any more."
+                  : MUSE_AWAY,
+              ),
+            ).toBeTruthy();
+            expect(agentChip(box()).textContent).toContain('Muse Code');
+
+            const field = typeIn(box(), 'Tidy the notes');
+            expect(startOf(box()).disabled).toBe(false);
+            fireEvent.click(startOf(box()));
+            const menu = await screen.findByRole(
+              'dialog',
+              { name: 'Choose agent' },
+              { timeout: 15_000 },
+            );
+            expect(within(menu).getByText('Who should do this?')).toBeTruthy();
+            expect(
+              within(menu).getByText('Your message is kept.'),
+            ).toBeTruthy();
+            expect(sent()).toBe(0);
+            expect(field.value).toBe('Tidy the notes');
+
+            // The only one that can do it stands first: two presses in all.
+            const [first] =
+              menu.querySelectorAll<HTMLButtonElement>('[data-agent-slug]');
+            expect(first.dataset.agentSlug).toBe('claude');
+            fireEvent.click(first);
+            await flushHistory();
+            expect(agentChip(box()).textContent).toContain('Claude');
+            expect(box().textContent).not.toContain("isn't available");
+            expect(sent()).toBe(0);
+            fireEvent.click(startOf(box()));
+            await waitFor(() => expect(sent()).toBe(1));
+            if (surface === 'home')
+              expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
+            else expect(ui.dockSelect.mock.calls[0][0].slug).toBe('claude');
+          } finally {
+            ui.cleanupListener();
+          }
+        },
+        30_000,
+      );
+
+      test('the line goes by itself once the Agent is back', () => {
+        state.config = {};
+        remember('muse');
+        state.agents = [CLAUDE];
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        expect(within(box()).getByText(MUSE_AWAY)).toBeTruthy();
+        state.agents = [CLAUDE, { ...MUSE, available: true }];
+        ui.rerender();
+        expect(box().textContent).not.toContain(MUSE_AWAY);
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        ui.cleanupListener();
+      });
+
+      test('while Station updates its Agents nobody is unavailable: the name stays and Start waits', () => {
+        state.config = {};
+        remember('muse');
+        state.agents = [CLAUDE];
+        state.catalogState = 'reconciling';
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        const field = typeIn(box(), 'Tidy the notes');
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        expect(box().textContent).not.toContain('available right now');
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(ui.starts.length + ui.dockSelect.mock.calls.length).toBe(0);
+        expect(
+          screen.queryByRole('dialog', { name: 'Choose agent' }),
+        ).toBeNull();
+        ui.cleanupListener();
+      });
+
+      test('a message keeps the Agent it was begun for; an empty box takes the saved default', () => {
+        state.config = {
+          newChatDefault: { agent: 'claude', reason: 'chosen' },
+        };
+        remember('muse');
+        state.agents = [CLAUDE, { ...MUSE, available: true }];
+        const ui = renderBoth(undefined, { only: surface });
+        const box = () =>
+          surface === 'home' ? screen.getByTestId('home') : ui.dock();
+        typeIn(box(), 'Tidy the notes');
+        state.agents = [CLAUDE];
+        ui.rerender();
+        expect(agentChip(box()).textContent).toContain('Muse Code');
+        expect(within(box()).getByText(MUSE_AWAY)).toBeTruthy();
+
+        typeIn(box(), '');
+        expect(agentChip(box()).textContent).toContain('Claude');
+        expect(box().textContent).not.toContain('available right now');
+        ui.cleanupListener();
+      });
+    },
+  );
+
+  test('in a Project, the Agent used last there counts the same', () => {
+    rememberProject('station');
+    state.config = {};
+    state.chatDefaults = {
+      station: { lastAgent: 'muse', approvalMode: {}, model: { lastUsed: [] } },
+    };
+    state.agents = [CLAUDE, MUSE];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      expect(agentChip(box).textContent).toContain('Muse Code');
+      expect(within(box).getByText(MUSE_AWAY)).toBeTruthy();
+    }
+    ui.cleanupListener();
+  });
+
+  test('in a Project, one picked in this tab stays when the list loses it', async () => {
+    // Nothing else remembers a pick made in a Project.
+    rememberProject('station');
+    state.config = {};
+    state.agents = [CLAUDE, { ...MUSE, available: true }];
+    const ui = renderBoth(undefined, { only: 'dock' });
+    await settle.picked(ui.dock());
+    state.agents = [CLAUDE];
+    ui.rerender();
+    expect(agentChip(ui.dock()).textContent).toContain('Muse Code');
+    expect(within(ui.dock()).getByText(MUSE_AWAY)).toBeTruthy();
+    typeIn(ui.dock(), 'Tidy the notes');
+    fireEvent.click(startOf(ui.dock()));
+    await screen.findByRole('dialog', { name: 'Choose agent' });
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+    ui.cleanupListener();
+  }, 30_000);
+
+  test('a start without a box sends nothing when the Agent used last is not there', async () => {
+    state.config = {};
+    remember('muse');
+    state.agents = [CLAUDE];
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const field = await within(ui.dock()).findByRole<HTMLTextAreaElement>(
+      'textbox',
+      { name: 'What would you like done?' },
+    );
+    expect(field.value).toBe('Keep this message');
+    expect(within(ui.dock()).getByText(MUSE_AWAY)).toBeTruthy();
+    expect(ui.dockSelect).not.toHaveBeenCalled();
+    ui.cleanupListener();
+  });
+
+  test('when only the sign-in is missing, the box says that and nothing else', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agentConnections = [
+      {
+        id: 'claude',
+        kind: 'agent',
+        type: 'claude',
+        name: 'Claude Code',
+        enabled: true,
+        config: { signInNeeded: true },
+        status: 'missing_prerequisites',
+        prerequisites: [],
+        capabilities: ['agent-runtime'],
+      },
+    ];
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        unavailableReason: 'Claude Code is not signed in.',
+        execution: { agentConnectionId: 'claude' },
+      },
+      CODEX,
+    ];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      await within(box).findByText(
+        'Claude Code needs you to sign in.',
+        undefined,
+        { timeout: 15_000 },
+      );
+      expect(
+        within(box).getByRole('button', { name: 'Sign in to Claude Code' }),
+      ).toBeTruthy();
+      expect(box.textContent).not.toContain('available right now');
+      expect(
+        within(box).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      expect(
+        within(box).queryByRole('status', { name: 'Loading setup options' }),
+      ).toBeNull();
+    }
+    ui.cleanupListener();
+  }, 30_000);
+
   test('a saved default that cannot start stays in both boxes with what it needs, and nothing goes to the Agent that can', async () => {
     state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
     state.agents = [CLAUDE, MUSE];
@@ -1005,10 +1272,6 @@ describe('an Agent that is not set up is never selected for you', () => {
         name: 'What would you like done?',
       });
       fireEvent.change(field, { target: { value: 'Tidy the notes' } });
-      expect(
-        within(form).getByRole<HTMLButtonElement>('button', { name: 'Start' })
-          .disabled,
-      ).toBe(true);
       fireEvent.keyDown(field, { key: 'Enter' });
       expect(starts).toHaveLength(0);
       expect(dockSelect).not.toHaveBeenCalled();
@@ -1074,7 +1337,7 @@ describe('an Agent that is not set up is never selected for you', () => {
     const ui = renderBoth();
     for (const box of [screen.getByTestId('home'), ui.dock()]) {
       expect(looking(box)).toBeNull();
-      expect(agentChip(box).textContent).toContain('Choose agent');
+      expect(agentChip(box).textContent).toContain('Claude');
       expect(box.textContent).not.toContain('Codex');
     }
 
@@ -1117,12 +1380,12 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(ui.dockSelect).not.toHaveBeenCalled();
   });
 
-  test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
-    // #5401: the Station default names an Agent this Station no longer has,
-    // and nothing can start. It must read as "nothing chosen", as with no
-    // record at all, not as a missing Agent that blocks Start.
+  test('a stale default that Station recorded by itself is passed over: nothing is missing, and Start still prepares one', async () => {
+    // #5401: it names an Agent this Station no longer has, and nothing can
+    // start. It must read as "nothing chosen", as with no record at all, not
+    // as a missing Agent that blocks Start.
     state.config = {
-      newChatDefault: { agent: 'deleted-agent', reason: 'chosen' },
+      newChatDefault: { agent: 'deleted-agent', reason: 'first-signed-in' },
     };
     state.agents = [MUSE];
     const { home, starts, cleanupListener } = renderBoth();
@@ -1134,9 +1397,7 @@ describe('an Agent that is not set up is never selected for you', () => {
         }),
         { target: { value: 'Tidy the notes' } },
       );
-      expect(
-        home().queryByText(/Your previous Agent is no longer available/),
-      ).toBeNull();
+      expect(home().queryByText(/isn't available right now/)).toBeNull();
       const start = within(form).getByRole('button', { name: 'Start' });
       await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
       fireEvent.click(start);
