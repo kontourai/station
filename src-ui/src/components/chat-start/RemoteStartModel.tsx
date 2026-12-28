@@ -11,11 +11,13 @@ export default function RemoteStartModel({
   environmentId,
   onChoose,
   onChoiceNeeded,
+  onOpenAgents,
 }: {
   agent: AgentData;
   environmentId: string;
   onChoose: (agent: AgentData, model: SelectableModel) => void;
   onChoiceNeeded: (needed: boolean) => void;
+  onOpenAgents: (trigger: HTMLElement) => void;
 }) {
   const catalog = useStationModelCatalog(agent, environmentId, false, true);
   const { models, stationName } = catalog;
@@ -49,18 +51,31 @@ export default function RemoteStartModel({
         }
       />
     );
-  let reason = `Checking models on ${stationName}…`;
-  if (catalog.unmatched)
-    reason = `${agent.name} isn’t available on ${stationName}.`;
-  else if (catalog.profileExecutionAgentId) {
-    const engine = catalog.engineName ?? agent.engineDisplayName ?? agent.name;
-    reason = models.length
+  if (!catalog.unmatched && !catalog.profileExecutionAgentId)
+    return (
+      <span role="status" className="start-composer__start-reason">
+        Checking models on {stationName}…
+      </span>
+    );
+
+  const engine = catalog.engineName ?? agent.engineDisplayName ?? agent.name;
+  const reason = catalog.unmatched
+    ? `${agent.name} isn’t available on ${stationName}.`
+    : models.length
       ? `No models are ready on ${stationName}.`
-      : `${engine} on ${stationName} lists no models, so you can't start it from here yet.`;
-  }
+      : `${engine} on ${stationName} has no models. Set one up there.`;
   return (
-    <span role="status" className="start-composer__start-reason">
+    <p role="status" className="start-composer__alert">
       {reason}
-    </span>
+      <Button
+        type="button"
+        variant="ghost"
+        tone="link"
+        aria-haspopup="dialog"
+        onClick={(event) => onOpenAgents(event.currentTarget)}
+      >
+        Choose another agent
+      </Button>
+    </p>
   );
 }

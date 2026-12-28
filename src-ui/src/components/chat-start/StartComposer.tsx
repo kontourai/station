@@ -570,6 +570,7 @@ export function StartComposer({
           environmentId: readyAgent.environmentId,
           onChoose: readyAgent.onChooseModel,
           onChoiceNeeded: setChoiceNeeded,
+          onOpenAgents,
         }
       : undefined;
   const canStart = startAllowed && !remote;

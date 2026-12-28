@@ -56,8 +56,10 @@ const fixture = `
   const client = new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
   const noop = () => {};
   const agent = {slug:'scout', name:'Scout', engineId:'opencode',definitionFingerprint:'scout-v1'};
+  const agents = [agent, {slug:'writer',name:'Writer',engineId:'claude'}];
   const selection = {
-    viewModel:{scopedAgents:[agent]}, executionModelsForAgent:()=>[],
+    viewModel:{scopedAgents:agents,flatList:agents,groups:[{label:'Agents',agents}]},
+    modelsForAgent:()=>[{id:'local'}], executionModelsForAgent:()=>[],
     defaultEffectiveModelForAgent:()=>({id:'local',label:'Local',source:'agent'}),
     acpConnections:[], modelConnections:[],
   };
@@ -66,7 +68,7 @@ const fixture = `
     const [prompt,setPrompt] = useState('');
     const [choice,setChoice] = useState({});
     const start = {
-      agent, modelChoiceFor:()=>choice,
+      agent, modelChoiceFor:()=>choice, modelFor:()=>({label:'Local'}),
       setExecutionEnvironment:(_,environmentId)=>setChoice({environmentId}),
       chooseModel:(_,model)=>setChoice({...model,modelId:model.id}),
     };
@@ -76,7 +78,7 @@ const fixture = `
         agent={{status:'ready',agent,needsSetup:false,modelLabel:choice.name??'Local',
           environmentId:choice.environmentId,executionAgentId:choice.executionAgentId,onChooseModel:start.chooseModel}}
         project={{status:'ready',label:'No project',isGlobal:true}}
-        onOpenAgents={noop} onOpenModel={open('model')} onOpenProject={()=>document.body.dataset.project='opened'}
+        onOpenAgents={open('agents')} onOpenModel={open('model')} onOpenProject={()=>document.body.dataset.project='opened'}
         onClearProject={noop} canStart={Boolean(prompt)} pending={false} onStart={()=>document.body.dataset.started='yes'}
         files={{list:[],onAdd:noop,onRemove:noop}}
         voice={{state:'idle',supported:true,onStart:noop,onStop:noop}}
@@ -207,11 +209,19 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
     await choose('Studio');
     names = [];
     await choose('Workshop');
+    const changeAgent = page.getByRole('button', {
+      name: 'Choose another agent',
+    });
+    await check(changeAgent).toBeVisible();
     await check(
-      page.getByText(
-        "OpenCode on Workshop lists no models, so you can't start it from here yet.",
-      ),
+      page.getByText('OpenCode on Workshop has no models.', { exact: false }),
     ).toBeVisible();
+    await check(start).toBeDisabled();
+    await changeAgent.click();
+    const agents = page.getByRole('dialog', { name: 'Choose agent' });
+    await check(agents.getByRole('button', { name: /^Writer/ })).toBeEnabled();
+    await agents.getByRole('button', { name: 'Close agent list' }).click();
+    await check(agents).toBeHidden();
     await check(start).toBeDisabled();
     await check(field).toHaveValue(draft);
     await choose('Studio');
