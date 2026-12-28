@@ -36,7 +36,6 @@ import {
   FilteredEmpty,
   SkeletonList,
 } from '../../components/state';
-import { INSTALL_WORDS, WriteOutcome } from '../../components/WriteOutcome';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import {
@@ -177,7 +176,9 @@ export function DiscoverView() {
     previewMutation,
     pluginMutation,
     modal,
-    installOutcome,
+    outcomeFor,
+    pendingItem,
+    remove,
     pluginsQuery,
   } = usePluginCatalogInstall({
     actionCallbacks,
@@ -200,7 +201,8 @@ export function DiscoverView() {
     () => new Map((pluginsQuery.data ?? []).map((row) => [row.name, row])),
     [pluginsQuery.data],
   );
-  const inventoryFailed = installedQuery.isError || pluginsQuery.isError;
+  const inventoryFailed =
+    installedQuery.isError || (pluginsQuery.isError && !pendingItem);
   const inventoryStatus = inventoryFailed
     ? 'failed'
     : installedQuery.isLoading || pluginsQuery.isLoading
@@ -439,21 +441,11 @@ export function DiscoverView() {
                     }
                     inventoryStatus={inventoryStatus}
                     pending={
+                      pendingItem !== undefined ||
                       pendingId === id ||
                       (pendingId !== undefined && pendingId === plugin)
                     }
-                    outcome={
-                      installOutcome.itemId === id &&
-                      installOutcome.state.kind !== 'idle' ? (
-                        <WriteOutcome
-                          lead
-                          state={installOutcome.state}
-                          words={INSTALL_WORDS}
-                          onCheck={installOutcome.check}
-                          onRetry={installOutcome.retry}
-                        />
-                      ) : undefined
-                    }
+                    outcome={outcomeFor(id)}
                     onReview={() => {
                       setMessage(null);
                       startInstall('plugins', item, id);
@@ -521,26 +513,16 @@ export function DiscoverView() {
                     )
                 : undefined,
             );
-            pluginMutation.mutate(
-              { id: plugin, action: 'uninstall' },
-              {
-                ...callbacks,
-                onSuccess: () => {
-                  setRefocusId(id);
-                  callbacks.onSuccess();
-                  if (appSlugs.length > 0)
-                    removeApps.mutate(
-                      { plugin, slugs: appSlugs },
-                      {
-                        onError: () =>
-                          setMessage(
-                            appsKeptMessage(item.displayName || plugin),
-                          ),
-                      },
-                    );
-                },
-              },
-            );
+            remove(id, plugin, (result) => {
+              setRefocusId(id);
+              callbacks.onSuccess();
+              if (appSlugs.length === 0) return;
+              const kept = () =>
+                setMessage(appsKeptMessage(item.displayName || plugin));
+              // A later read proves absence, not which copies were removed.
+              if (!result) return kept();
+              removeApps.mutate({ plugin, slugs: appSlugs }, { onError: kept });
+            });
           }}
         />
       )}
@@ -755,7 +737,7 @@ function DiscoverCard({
                 aria-label={`Remove ${name}`}
                 onClick={onRemove}
               >
-                {pending ? 'Working…' : 'Remove'}
+                Remove
               </Button>
               <Button
                 variant="secondary"
@@ -779,9 +761,7 @@ function DiscoverCard({
                 ? 'Unavailable'
                 : inventoryStatus === 'loading'
                   ? 'Checking…'
-                  : pending
-                    ? 'Working…'
-                    : 'Review'}
+                  : 'Review'}
             </Button>
           )}
         </div>

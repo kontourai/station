@@ -6,15 +6,21 @@ import {
   usePluginsQuery,
   useReloadPluginsMutation,
 } from '@kontourai/station-sdk';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import type { RegistryItem } from '../../components/registry/RegistryCatalog';
+import {
+  INSTALL_WORDS,
+  SettledOutcome,
+  writeWords,
+} from '../../components/SettledOutcome';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useToast } from '../../contexts/ToastContext';
 import { usePermissions } from '../../core/PermissionManager';
 import { pluginRegistry } from '../../core/PluginRegistry';
-import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import { useSettledWrite } from '../../hooks/useSettledWrite';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
 import { InstallPreviewExtensionAccess } from './InstallPreviewExtensionAccess';
@@ -25,6 +31,8 @@ import {
   unappliedMessage,
   unappliedTone,
 } from './view-utils';
+
+const REMOVE_WORDS = writeWords('Removed', 'Removing', 'Remove');
 
 /** The catalog whose entries install as plugins, through the preview. */
 export type PluginCatalogTab = Extract<RegistryCatalogTab, 'plugins'>;
@@ -62,6 +70,7 @@ export function usePluginCatalogInstall({
   onReviewRemoval?: (item: RegistryItem, plugin: string) => void;
 }) {
   const { navigate } = useNavigation();
+  const scope = useHostRequestAuthorityScope();
   const { showToast } = useToast();
   const [pluginInstallPreview, setPluginInstallPreview] = useState<{
     tab: RegistryCatalogTab;
@@ -77,49 +86,75 @@ export function usePluginCatalogInstall({
   const { requestConsent, requestInstallConsent } = usePermissions();
   const pluginMutation = usePluginRegistryInstallMutation();
   const placeInstalledApp = usePlaceInstalledApp();
-  // The app the last install was for, so its chip sits on its own card.
-  const [installingId, setInstallingId] = useState<string | null>(null);
+  const [operation, setOperation] = useState<{
+    id: string;
+    removing: boolean;
+  }>();
   const pluginsQuery = usePluginsQuery();
   const { data: installedPluginRows } = pluginsQuery;
-  // An install whose answer never came is checked against the installed list
-  // before it can be called failed: the install may have landed, and the
-  // Library must then show the app, not wait for a reload.
-  const finishInstall = useRef<{
-    onSuccess: (result: unknown) => unknown;
-    onError: (error: Error) => void;
-    restart: () => void;
-  } | null>(null);
-  const install = useConfirmedWrite<
+  // A catalog id need not be the installed name. Only a change from a
+  // known starting state can settle this operation, never presence alone.
+  const install = useSettledWrite<
     {
       variables: Parameters<typeof pluginMutation.mutate>[0];
       name?: string;
-      /** It was installed before this press: its presence proves nothing. */
-      alreadyInstalled: boolean;
+      present?: boolean;
+      onSuccess: (result: unknown) => unknown;
     },
     unknown
   >({
-    write: ({ variables }) =>
-      new Promise<unknown>((resolve, reject) =>
-        pluginMutation.mutate(variables, {
-          onSuccess: resolve,
-          onError: reject,
-        }),
-      ),
-    readBack: async ({ name, alreadyInstalled }) => {
-      if (!name || alreadyInstalled) return 'unknown';
+    write: ({ variables }) => pluginMutation.mutateAsync(variables),
+    isCurrent: scope?.isCurrent,
+    readBack: async ({ name, present, variables }) => {
+      const wanted = variables.action === 'install';
+      if (!name || present === undefined || present === wanted)
+        return 'untellable';
       const answer = await pluginsQuery.refetch();
       if (answer.isError || !answer.data) return 'unknown';
-      return answer.data.some(
-        (row) =>
-          row.name === name && !('status' in row && row.status === 'rejected'),
-      )
-        ? 'applied'
-        : 'absent';
+      const row = answer.data.find((row) => row.name === name);
+      if (row && 'status' in row && row.status === 'rejected')
+        return 'untellable';
+      return Boolean(row) === wanted ? 'applied' : 'absent';
     },
-    onSaved: (result) => {
-      void finishInstall.current?.onSuccess(result);
+    what: ({ name }) => name ?? 'The app',
+    verb: 'changed',
+    onSaved: (result, input) => {
+      if (scope?.isCurrent()) void input.onSuccess(result);
     },
   });
+  function present(name?: string) {
+    if (!name || !installedPluginRows || pluginsQuery.isError) return undefined;
+    return installedPluginRows.some((row) => row.name === name);
+  }
+  function remove(
+    itemId: string,
+    name: string,
+    onSuccess: (result: unknown) => void,
+  ) {
+    setOperation({ id: itemId, removing: true });
+    void install.run({
+      variables: { id: name, action: 'uninstall' },
+      name,
+      present: present(name),
+      onSuccess,
+    });
+  }
+  function outcomeFor(itemId?: string | null) {
+    if (
+      !operation ||
+      operation.id !== itemId ||
+      install.state.kind === 'idle' ||
+      install.state.kind === 'saved'
+    )
+      return null;
+    return (
+      <SettledOutcome
+        lead
+        state={install.state}
+        words={operation.removing ? REMOVE_WORDS : INSTALL_WORDS}
+      />
+    );
+  }
 
   /**
    * Starts an install at the preview: the decision the server needs is about
@@ -265,85 +300,82 @@ export function usePluginCatalogInstall({
         'success',
       );
     });
-    const callbacks = {
-      onError: baseCallbacks.onError,
-      onSuccess: async (result: unknown) => {
-        const unapplied = pluginLifecycleUnapplied(result);
-        if (unapplied) {
-          // Saved, not applied: the same outcome Library reports.
-          // No dependency host review now; it refuses a plugin that is not
-          // active, and the plugin's own row finishes the activation.
-          actionCallbacks(tab, item, itemId, false, () => {
-            setMessage(null);
-            showToast(
-              unappliedMessage('installed', displayName, unapplied),
-              undefined,
-              undefined,
-              installedPluginName
-                ? [
-                    {
-                      label: 'Open plugin',
-                      variant: 'primary' as const,
-                      onClick: () =>
-                        navigate(
-                          `/apps/library/${encodeURIComponent(installedPluginName)}`,
-                        ),
-                    },
-                  ]
-                : undefined,
-              unappliedTone(unapplied),
-            );
-          }).onSuccess();
-          if (unapplied.kind === 'projection')
-            await reloadPluginsMutation.mutateAsync().catch(() => {});
-          return;
-        }
-        baseCallbacks.onSuccess();
-        void pluginRegistry.reload();
-        const dependencyStatus = installedDependencyPermissions(result);
-        if (
-          dependencyStatus === undefined &&
-          (data.dependencies?.length ?? 0) > 0
-        ) {
+    const onSuccess = async (result: unknown) => {
+      const unapplied = pluginLifecycleUnapplied(result);
+      if (unapplied) {
+        // Saved, not applied: the same outcome Library reports.
+        // No dependency host review now; it refuses a plugin that is not
+        // active, and the plugin's own row finishes the activation.
+        actionCallbacks(tab, item, itemId, false, () => {
+          setMessage(null);
+          showToast(
+            unappliedMessage('installed', displayName, unapplied),
+            undefined,
+            undefined,
+            installedPluginName
+              ? [
+                  {
+                    label: 'Open plugin',
+                    variant: 'primary' as const,
+                    onClick: () =>
+                      navigate(
+                        `/apps/library/${encodeURIComponent(installedPluginName)}`,
+                      ),
+                  },
+                ]
+              : undefined,
+            unappliedTone(unapplied),
+          );
+        }).onSuccess();
+        if (unapplied.kind === 'projection')
+          await reloadPluginsMutation.mutateAsync().catch(() => {});
+        return;
+      }
+      baseCallbacks.onSuccess();
+      void pluginRegistry.reload();
+      const dependencyStatus = installedDependencyPermissions(result);
+      if (
+        dependencyStatus === undefined &&
+        (data.dependencies?.length ?? 0) > 0
+      ) {
+        setMessage(
+          `${displayName} is installed, but Station did not report current dependency approval status. Check the app in Library on the Station host.`,
+        );
+      }
+      for (const dependency of dependencyStatus ?? []) {
+        const dependencyPending = dependency.pendingConsent;
+        if (dependencyPending.length === 0) continue;
+        const approved = await requestConsent(
+          dependency.id,
+          dependency.id,
+          dependencyPending,
+        );
+        if (!approved) {
           setMessage(
-            `${displayName} is installed, but Station did not report current dependency approval status. Check the app in Library on the Station host.`,
+            `${displayName} is installed, but dependency ${dependency.id} still requires host approval.`,
           );
+          break;
         }
-        for (const dependency of dependencyStatus ?? []) {
-          const dependencyPending = dependency.pendingConsent;
-          if (dependencyPending.length === 0) continue;
-          const approved = await requestConsent(
-            dependency.id,
-            dependency.id,
-            dependencyPending,
-          );
-          if (!approved) {
-            setMessage(
-              `${displayName} is installed, but dependency ${dependency.id} still requires host approval.`,
-            );
-            break;
-          }
-        }
-        await reloadPluginsMutation.mutateAsync().catch((error) => {
-          setMessage(
-            `Installed ${displayName}, but plugin activation could not be refreshed: ${describeStationFailure(error).body}`,
-          );
-        });
-        // The server announces the install over SSE too; reloading here makes
-        // the new layout components register without depending on that
-        // connection being up.
-        await pluginRegistry.reload();
-        // #5462: where the review said to put it.
-        if (placement && installedPluginName) {
-          const failures = await placeInstalledApp(
-            installedPluginName,
-            displayName,
-            placement,
-          );
-          if (failures.length > 0) setMessage(failures.join(' '));
-        }
-        onInstalled?.();
-      },
+      }
+      await reloadPluginsMutation.mutateAsync().catch((error) => {
+        setMessage(
+          `Installed ${displayName}, but plugin activation could not be refreshed: ${describeStationFailure(error).body}`,
+        );
+      });
+      // The server announces the install over SSE too; reloading here makes
+      // the new layout components register without depending on that
+      // connection being up.
+      await pluginRegistry.reload();
+      // #5462: where the review said to put it.
+      if (placement && installedPluginName) {
+        const failures = await placeInstalledApp(
+          installedPluginName,
+          displayName,
+          placement,
+        );
+        if (failures.length > 0) setMessage(failures.join(' '));
+      }
+      onInstalled?.();
     };
     const variables = {
       id: itemId,
@@ -387,18 +419,12 @@ export function usePluginCatalogInstall({
       // #6085: the engine picked for each contributed Agent in the preview.
       ...(agentEngines ? { agentEngines } : {}),
     };
-    finishInstall.current = {
-      ...callbacks,
-      restart: () => startInstall('plugins', item, itemId),
-    };
-    install.reset();
-    setInstallingId(itemId);
+    setOperation({ id: itemId, removing: false });
     void install.run({
       variables,
       name: installedPluginName,
-      alreadyInstalled: (installedPluginRows ?? []).some(
-        (row) => row.name === installedPluginName,
-      ),
+      present: present(installedPluginName),
+      onSuccess,
     });
   };
 
@@ -495,18 +521,8 @@ export function usePluginCatalogInstall({
     previewMutation,
     pluginMutation,
     modal,
-    /**
-     * How the last install ended, for the chip beside the app. A finished
-     * install is said by its own toast, so it is not said twice.
-     */
-    installOutcome: {
-      itemId: installingId,
-      state:
-        install.state.kind === 'saved'
-          ? ({ kind: 'idle' } as const)
-          : install.state,
-      check: () => void install.check(),
-      retry: () => finishInstall.current?.restart(),
-    },
+    outcomeFor,
+    pendingItem: install.pending ? operation?.id : undefined,
+    remove,
   };
 }

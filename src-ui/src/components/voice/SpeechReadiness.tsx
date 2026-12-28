@@ -7,7 +7,7 @@ import { PageGroupList } from '../PageGroup';
 import { PageRow } from '../PageRow';
 import { writeWords } from '../SettledOutcome';
 import { ErrorState, Skeleton } from '../state';
-import { writeNotice } from '../writeNotice';
+import { useWriteNotice } from '../writeNotice';
 import {
   SPEECH_COMPONENTS,
   type SpeechTool,
@@ -51,6 +51,7 @@ function StationSpeech({ scope, station, detailed = false }: Props) {
   const tools = useSpeechTools(scope);
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const notice = useWriteNotice(tools.outcome, START_WORDS);
   const { readiness } = tools;
   const again = (
     <Button disabled={tools.checking} onClick={tools.check}>
@@ -136,11 +137,7 @@ function StationSpeech({ scope, station, detailed = false }: Props) {
       <PageRow
         label={summary.label}
         description={summary.description}
-        notice={
-          'missing' in readiness
-            ? writeNotice(tools.outcome, START_WORDS)
-            : null
-        }
+        notice={'missing' in readiness ? notice : null}
         status={
           readiness.status === 'installing' ? (
             <span role="status">

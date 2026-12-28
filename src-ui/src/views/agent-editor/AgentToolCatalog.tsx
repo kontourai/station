@@ -1,4 +1,5 @@
 import type { RegistryCatalogTab } from '@kontourai/station-sdk';
+import type { ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { IntegrationGlyph } from '../../components/icons/IntegrationGlyph';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
@@ -24,6 +25,7 @@ export function AgentToolCatalog({
   pendingId,
   pending,
   onInstall,
+  outcomeFor,
 }: {
   tab: RegistryCatalogTab;
   onTab: (tab: RegistryCatalogTab) => void;
@@ -38,6 +40,7 @@ export function AgentToolCatalog({
   installed: (item: RegistryItem, id: string) => boolean;
   pendingId?: string;
   pending: boolean;
+  outcomeFor?: (id: string) => ReactNode;
   onInstall: (item: RegistryItem, id: string, installed: boolean) => void;
 }) {
   const available = items.filter(
@@ -106,9 +109,10 @@ export function AgentToolCatalog({
                   size={20}
                 />
                 <strong>{item.displayName || id}</strong>
+                {outcomeFor?.(id)}
                 <Button
                   variant="secondary"
-                  pending={pending && pendingId === id}
+                  pending={!outcomeFor && pending && pendingId === id}
                   pendingLabel="Installing…"
                   disabled={pending}
                   onClick={() => onInstall(item, id, false)}

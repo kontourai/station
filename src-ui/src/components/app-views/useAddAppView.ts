@@ -1,17 +1,30 @@
+import type { LayoutMetadataReadView } from '@kontourai/station-contracts/layout';
 import { useUpdateProjectMutation } from '@kontourai/station-sdk';
-import { applyProjectLayout, getProject } from '@kontourai/station-sdk/client';
+import {
+  applyProjectLayout,
+  getProject,
+  listProjectLayouts,
+} from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import { useSettledWrite } from '../../hooks/useSettledWrite';
+import { ADD_WORDS, writeWords } from '../SettledOutcome';
+import { useWriteNotice } from '../writeNotice';
 import type { AppViewOffer } from './app-view-model';
 
-type ViewAction = { kind: 'add'; id: string } | { kind: 'show'; slug: string };
+const SHOW_WORDS = writeWords('Shown', 'Showing', 'Show');
+
+type ViewAction =
+  | { kind: 'add'; id: string; app: string; found?: string }
+  | { kind: 'show'; slug: string };
 
 export function useAddAppView(projectSlug: string) {
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
   const update = useUpdateProjectMutation();
-  const write = useConfirmedWrite<ViewAction, string>({
+  const [target, setTarget] = useState<ViewAction>();
+  const write = useSettledWrite<ViewAction, string>({
     write: async (action) => {
       if (!scope?.isCurrent()) throw new Error('Station connection changed.');
       if (action.kind === 'add') {
@@ -21,9 +34,6 @@ export function useAddAppView(projectSlug: string) {
           action.id,
           { requestScope: scope },
         );
-        await client.invalidateQueries({
-          queryKey: ['projects', projectSlug, 'layouts'],
-        });
         return view.slug;
       }
       const project = await getProject(scope.apiBase, projectSlug, {
@@ -42,7 +52,19 @@ export function useAddAppView(projectSlug: string) {
       return action.slug;
     },
     readBack: async (action) => {
-      if (!scope?.isCurrent() || action.kind !== 'show') return 'unknown';
+      if (!scope?.isCurrent()) return 'unknown';
+      if (action.kind === 'add') {
+        const layouts: LayoutMetadataReadView[] = await listProjectLayouts(
+          scope.apiBase,
+          projectSlug,
+          { requestScope: scope },
+        );
+        if (!Array.isArray(layouts)) return 'unknown';
+        const view = layouts.find((row) => row.plugin === action.app);
+        if (!view?.slug) return 'absent';
+        action.found = view.slug;
+        return 'applied';
+      }
       const project = await getProject(scope.apiBase, projectSlug, {
         requestScope: scope,
       });
@@ -50,14 +72,40 @@ export function useAddAppView(projectSlug: string) {
         ? 'absent'
         : 'applied';
     },
-    replayable: (action) => action.kind === 'add',
+    // Adding it again could recreate a view the person has since removed.
+    isCurrent: scope?.isCurrent,
+    what: ({ kind }) =>
+      kind === 'add' ? 'The new project view' : 'The change to the hidden view',
+    onSaved: (_, action) => {
+      void client.invalidateQueries({
+        queryKey:
+          action.kind === 'add'
+            ? ['projects', projectSlug, 'layouts']
+            : ['projects', projectSlug],
+      });
+    },
   });
+  const words = target?.kind === 'show' ? SHOW_WORDS : ADD_WORDS;
+  const notice = useWriteNotice(write.state, words);
+  async function run(action: ViewAction) {
+    setTarget({ ...action });
+    const result = await write.run(action);
+    if (!result.ok || !scope?.isCurrent()) return;
+    return (
+      result.result ?? (action.kind === 'add' ? action.found : action.slug)
+    );
+  }
   return {
-    ...write,
+    pending: write.pending,
+    target,
+    notice:
+      write.state.kind === 'saved'
+        ? { tone: 'success' as const, text: words.done }
+        : notice,
     add: (offer: AppViewOffer) =>
       offer.catalogItemId
-        ? write.run({ kind: 'add', id: offer.catalogItemId })
+        ? run({ kind: 'add', id: offer.catalogItemId, app: offer.appId })
         : undefined,
-    show: (slug: string) => write.run({ kind: 'show', slug }),
+    show: (slug: string) => run({ kind: 'show', slug }),
   };
 }

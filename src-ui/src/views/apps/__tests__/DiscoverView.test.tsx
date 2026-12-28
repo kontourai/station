@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   act,
   fireEvent,
@@ -33,21 +34,6 @@ const catalogRows = (): RegistryItem[] =>
     catalogSourceName: 'Bundled examples',
     catalogFreshness: 'live' as const,
   }));
-
-const StationHttpError = vi.hoisted(
-  () =>
-    class StationHttpError extends Error {
-      constructor(
-        readonly status: number,
-        message?: string,
-        readonly options: { persisted?: false } = {},
-      ) {
-        super(message ?? `HTTP ${status}`);
-        if (options.persisted === false) this.persisted = false;
-      }
-      persisted?: false;
-    },
-);
 
 const state = vi.hoisted(() => ({
   rows: [] as unknown[],
@@ -105,8 +91,12 @@ const state = vi.hoisted(() => ({
   removeAppsFails: false,
 }));
 
-vi.mock('@kontourai/station-sdk', () => ({
-  StationHttpError,
+vi.mock('@kontourai/station-sdk', async () => ({
+  StationHttpError: (
+    await vi.importActual<typeof import('@kontourai/station-sdk/client')>(
+      '@kontourai/station-sdk/client',
+    )
+  ).StationHttpError,
   // #5462: placing a just-installed app; the Plugin apps preview is off here.
   useAddPluginLayoutAppMutation: () => ({ mutateAsync: vi.fn() }),
   useAddPluginPaneAppMutation: () => ({ mutateAsync: vi.fn() }),
@@ -159,19 +149,22 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginRegistryInstallMutation: () => ({
     isPending: false,
     variables: undefined,
-    mutate: (
+    mutate(
       variables: Record<string, unknown>,
       callbacks: {
         onSuccess: (result: unknown) => void;
         onError: (error: Error) => void;
       },
-    ) => {
+    ) {
+      void this.mutateAsync(variables).then(
+        callbacks.onSuccess,
+        callbacks.onError,
+      );
+    },
+    mutateAsync: async (variables: Record<string, unknown>) => {
       state.pluginCalls.push(variables);
       state.calls.push(`plugin:${String(variables.action)}`);
-      if (state.installError) {
-        callbacks.onError(state.installError);
-        return;
-      }
+      if (state.installError) throw state.installError;
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
         state.library = state.library.filter(
@@ -186,7 +179,7 @@ vi.mock('@kontourai/station-sdk', () => ({
             : row,
         );
       }
-      callbacks.onSuccess({ success: true });
+      return { success: true };
     },
   }),
   useFeaturePreviewsQuery: () => ({ data: state.previews, isLoading: false }),
@@ -283,10 +276,13 @@ vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
   useApiBase: () => ({ apiBase: 'http://127.0.0.1:3141' }),
 }));
 vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: state.showToast }),
+  // For a change that ends after its page was left.
+  toastStore: { show: vi.fn() },
 }));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isTauri: false }),
@@ -711,13 +707,28 @@ describe('Apps › Discover', () => {
       });
     });
 
-    test('a failed removal keeps the existing copy manageable and never starts a replacement', () => {
-      state.installError = new Error('Removal refused');
+    test('a lost removal reply checks the installed app without repeating the removal', async () => {
+      state.installError = new StationHttpError(504, 'Lost reply');
+      state.pluginRows = [];
       render(<DiscoverView />);
       fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
       fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-      expect(screen.getByText('Removal refused')).toBeTruthy();
+      await screen.findByText(/Review Drops again/);
+      expect(state.pluginCalls).toEqual([{ id: 'drops', action: 'uninstall' }]);
+      expect(state.removeAppsCalls).toEqual([]);
+    });
+
+    test('a failed removal keeps the existing copy manageable and never starts a replacement', async () => {
+      state.installError = new StationHttpError(409, 'Removal refused', {
+        persisted: false,
+      });
+      render(<DiscoverView />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(await screen.findByText('Not removed')).toBeTruthy();
+      expect(screen.getByTitle('It said: Removal refused')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Manage drops' })).toBeTruthy();
       expect(state.pluginCalls).toEqual([{ id: 'drops', action: 'uninstall' }]);
     });
@@ -1038,34 +1049,33 @@ describe('Apps › Discover', () => {
       expect(screen.queryByText(/failed/i)).toBeNull();
     });
 
-    test('that cannot be read says Couldn’t confirm · Check and offers no second install', async () => {
+    test('that cannot be read goes on by itself, offers no second install, and ends once the list answers', async () => {
       state.pluginsReadable = false;
       install();
       expect(
-        await screen.findByText("Couldn't confirm", undefined, {
-          timeout: 4000,
+        await screen.findByText('Still installing…', undefined, {
+          timeout: 6000,
         }),
       ).toBeTruthy();
-      expect(
-        screen.getByTitle("Station couldn't confirm whether it was installed."),
-      ).toBeTruthy();
       expect(screen.queryByText('Not installed')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
       expect(state.pluginCalls).toHaveLength(1);
 
       state.pluginsReadable = true;
       state.pluginRows = [{ name: 'knowledge-docs-starter' }];
-      fireEvent.click(screen.getByRole('button', { name: 'Check' }));
-      await waitFor(() =>
-        expect(state.showToast).toHaveBeenCalledWith(
-          'Installed Knowledge Docs',
-          undefined,
-          undefined,
-          expect.anything(),
-          'success',
-        ),
+      await waitFor(
+        () =>
+          expect(state.showToast).toHaveBeenCalledWith(
+            'Installed Knowledge Docs',
+            undefined,
+            undefined,
+            expect.anything(),
+            'success',
+          ),
+        { timeout: 6000 },
       );
       expect(state.pluginCalls).toHaveLength(1);
-    });
+    }, 15000);
   });
 
   describe('the install chip sits on its own card', () => {
@@ -1082,12 +1092,12 @@ describe('Apps › Discover', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Install' }));
     };
 
-    test('a timed-out install shows Couldn’t confirm inside that app’s card and nowhere else', async () => {
+    test('a timed-out install says so inside that app’s card and nowhere else', async () => {
       state.installError = new StationHttpError(504, 'Gateway Timeout');
       state.pluginsReadable = false;
       review();
-      const chip = await screen.findByText("Couldn't confirm", undefined, {
-        timeout: 4000,
+      const chip = await screen.findByText('Still installing…', undefined, {
+        timeout: 6000,
       });
       const card = chip.closest('li.discover__card')!;
       expect(card.querySelector('h3')?.textContent).toBe(
@@ -1096,9 +1106,14 @@ describe('Apps › Discover', () => {
       expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
         true,
       );
-      expect(screen.getAllByText("Couldn't confirm")).toHaveLength(1);
+      expect(screen.getAllByText('Still installing…')).toHaveLength(1);
       expect(document.querySelector('.discover__notice')).toBeNull();
-    });
+      state.pluginsReadable = true;
+      state.pluginRows = [{ name: 'knowledge-docs-starter' }];
+      await waitFor(() => expect(state.showToast).toHaveBeenCalled(), {
+        timeout: 6000,
+      });
+    }, 15000);
 
     test('a refusal Station marked reads Not installed once, with what it said in its hover and no second copy', async () => {
       state.installError = new StationHttpError(409, 'Blocked by policy', {

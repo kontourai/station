@@ -120,6 +120,15 @@ export function SettledOutcome({
   return chip;
 }
 
+export const INSTALL_WORDS: WriteWords = {
+  done: 'Installed',
+  pending: 'Installing…',
+  still: 'Still installing…',
+  notDone: 'Not installed',
+  again: 'Install again',
+  maybe: 'It may have been installed.',
+};
+
 /** The chips of any other action: `writeWords('Linked', 'Linking', 'Link')`. */
 export function writeWords(done: string, doing: string, verb: string) {
   const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1);
@@ -132,3 +141,5 @@ export function writeWords(done: string, doing: string, verb: string) {
     maybe: `It may have been ${lower(done)}.`,
   } satisfies WriteWords;
 }
+
+export const ADD_WORDS = writeWords('Added', 'Adding', 'Add');

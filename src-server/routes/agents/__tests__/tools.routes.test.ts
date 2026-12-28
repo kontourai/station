@@ -796,6 +796,7 @@ describe('Tool Routes', () => {
       const body = await json(response);
 
       expect(response.status).toBe(400);
+      expect(body.persisted).toBe(false);
       expect(body.error).toContain('Change was not applied');
       expect(stored.enabled).toBe(!enabled);
       expect(reinitialize).toHaveBeenCalledTimes(2);
@@ -828,6 +829,7 @@ describe('Tool Routes', () => {
     const body = await json(response);
 
     expect(response.status).toBe(400);
+    expect(body.persisted).toBe(false);
     expect(body.error).toContain('Change was not applied');
     expect(stored.disabledTools).toEqual(['before']);
   });

@@ -15,7 +15,6 @@ import {
   useRegistryItemsQuery,
   useReviewedRegistryToolServerQuery,
   useSaveToolServerEnvironmentMutation,
-  useSetIntegrationEnabledMutation,
 } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useId, useRef, useState } from 'react';
@@ -30,9 +29,12 @@ import {
   McpQualificationBadge,
   RegistryMcpServerFacts,
 } from '../../components/registry/RegistryMcpServerFacts';
+import { writeWords } from '../../components/SettledOutcome';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
+import { useWriteNotice } from '../../components/writeNotice';
 import { ArgumentsField } from './ArgumentsField';
 import { GiveToAgentsPicker } from './GiveToAgentsPicker';
 import { IntegrationEnvironment } from './IntegrationEnvironment';
@@ -45,8 +47,10 @@ import {
 } from './pastedSecrets';
 import { toolServerStatus } from './toolServerStatus';
 import { localToolServerNotice } from './useToolServerActions';
+import { useToolServerWrite } from './useToolServerWrite';
 import '../../components/Segmented.css';
 
+const TURN_ON = writeWords('Turned on', 'Turning on', 'Turn on');
 const tabs = [
   { key: 'list', label: 'From the list' },
   { key: 'own', label: 'Your own' },
@@ -99,7 +103,18 @@ export function AddToolServerDialog({
   const install = useAddReviewedRegistryToolServerMutation();
   const environment = useSaveToolServerEnvironmentMutation();
   const check = useReconnectIntegrationMutation();
-  const enable = useSetIntegrationEnabledMutation();
+  const enable = useToolServerWrite(added?.id, (result) => {
+    setAdded(
+      (server) =>
+        server && {
+          ...server,
+          ...result,
+          enabled: result.restartRequired ? false : result.enabled !== false,
+        },
+    );
+    if (result.restartRequired) setError('Restart Station to apply');
+  });
+  const notice = useWriteNotice(enable.state, TURN_ON);
   const secureValues = Object.fromEntries(
     Object.entries(manual.secretEnv ?? {}).filter(([, value]) => value !== ''),
   );
@@ -122,7 +137,7 @@ export function AddToolServerDialog({
           candidates.every(({ draft }) => draft.transport === 'stdio')))
     : review.data?.execution.transport === 'stdio';
   const [working, setWorking] = useState(false);
-  const pending = working || enable.isPending;
+  const pending = working || enable.pending;
   const ready = own
     ? Boolean(
         manual.id &&
@@ -300,25 +315,6 @@ export function AddToolServerDialog({
     }
   }
 
-  async function turnOn(server: IntegrationViewModel) {
-    setError(undefined);
-    try {
-      const result = await enable.mutateAsync({
-        id: server.id,
-        enabled: true,
-        executionReview: server.executionReview,
-      });
-      setAdded({
-        ...server,
-        ...result,
-        enabled: result.restartRequired ? false : result.enabled !== false,
-      });
-      if (result.restartRequired) setError('Restart Station to apply');
-    } catch {
-      setError('Could not confirm that the tool server turned on.');
-    }
-  }
-
   const configureClient =
     entry?.mcpServer &&
     ['pre-registered-required', 'token'].includes(entry.mcpServer.authMode);
@@ -352,7 +348,7 @@ export function AddToolServerDialog({
       title="Add tool server"
       closeLabel="Close add tool server"
       onClose={onClose}
-      dismissible={!pending}
+      dismissible={!working}
       size="lg"
       panelClassName="tool-server-add"
       footer={
@@ -378,7 +374,7 @@ export function AddToolServerDialog({
                   },
                 ]}
                 secondary={
-                  <Button variant="ghost" disabled={pending} onClick={onClose}>
+                  <Button variant="ghost" disabled={working} onClick={onClose}>
                     Not now
                   </Button>
                 }
@@ -386,16 +382,17 @@ export function AddToolServerDialog({
                   added.enabled === false ? (
                     <Button
                       variant="primary"
-                      pending={pending}
+                      aria-busy={pending}
                       disabled={
-                        working || installed.isFetching || !currentReview
+                        pending || installed.isFetching || !currentReview
                       }
-                      onClick={() =>
-                        void turnOn({
-                          ...added,
-                          executionReview: currentReview,
-                        })
-                      }
+                      onClick={() => {
+                        setError(undefined);
+                        void enable.run({
+                          action: 'enable',
+                          server: { ...added, executionReview: currentReview },
+                        });
+                      }}
                     >
                       Turn on
                     </Button>
@@ -454,13 +451,15 @@ export function AddToolServerDialog({
             </div>
           )}
           {added.enabled === false && (
-            <p className="page__subtitle">
-              {needsAccount
-                ? nextAction === 'Sign in'
-                  ? 'Turn it on, then sign in before adding it to agents.'
-                  : 'Turn it on, then finish setup before adding it to agents.'
-                : 'Turn it on before giving it to agents.'}
-            </p>
+            <AttachedNotice notice={notice}>
+              <p className="page__subtitle">
+                {needsAccount
+                  ? nextAction === 'Sign in'
+                    ? 'Turn it on, then sign in before adding it to agents.'
+                    : 'Turn it on, then finish setup before adding it to agents.'
+                  : 'Turn it on before giving it to agents.'}
+              </p>
+            </AttachedNotice>
           )}
           {local && added.enabled === false && (
             <PageCallout

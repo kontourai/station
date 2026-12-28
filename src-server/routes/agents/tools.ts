@@ -1589,7 +1589,10 @@ export function createToolRoutes(
         ),
       );
       if (!result.applied) {
-        return c.json({ success: false, error: result.error }, result.status);
+        return c.json(
+          { success: false, error: result.error, persisted: false },
+          result.status,
+        );
       }
       if ('status' in result && result.status === 202) {
         return c.json({ success: true, data: result.data }, 202);
@@ -1743,7 +1746,10 @@ export function createToolRoutes(
           mcpService.applyDisabledTools(id, body.disabledTools as string[]),
         );
         if (!result.applied) {
-          return c.json({ success: false, error: result.error }, result.status);
+          return c.json(
+            { success: false, error: result.error, persisted: false },
+            result.status,
+          );
         }
         if ('status' in result && result.status === 202) {
           return c.json({ success: true, data: result.data }, 202);

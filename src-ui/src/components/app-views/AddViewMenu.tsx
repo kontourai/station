@@ -11,7 +11,6 @@ import { Button } from '../Button';
 import { PageRow } from '../PageRow';
 import { PageSection } from '../PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
 import { AppViewRow } from './AppViewRow';
 import {
   type AppViewOffer,
@@ -55,15 +54,15 @@ export default function AddViewMenu({
   async function add(offer: AppViewOffer) {
     if (beforeWrite && !(await beforeWrite())) return;
     const result = await write.add(offer);
-    if (result?.ok && result.result && onOpenView) {
+    if (result && onOpenView) {
       onClose();
-      onOpenView(result.result);
+      onOpenView(result);
     }
   }
   async function show(slug: string) {
     if (beforeWrite && !(await beforeWrite())) return;
     const result = await write.show(slug);
-    if (result.ok) {
+    if (result) {
       onClose();
       onOpenView?.(slug);
     }
@@ -95,6 +94,12 @@ export default function AddViewMenu({
               <AppViewRow
                 key={row.slug}
                 name={row.label}
+                notice={
+                  write.target?.kind === 'show' &&
+                  write.target.slug === row.slug
+                    ? write.notice
+                    : null
+                }
                 state={row.hidden ? 'Show' : 'Shown'}
                 onClick={row.hidden ? () => void show(row.slug) : undefined}
                 disabled={write.pending || !canUpdateViews}
@@ -126,6 +131,11 @@ export default function AddViewMenu({
             <AppViewRow
               key={offer.appId}
               name={offer.name}
+              notice={
+                write.target?.kind === 'add' && write.target.app === offer.appId
+                  ? write.notice
+                  : null
+              }
               icon={offer.icon}
               state={offer.state === 'add' ? 'Add' : 'Not for projects'}
               onClick={
@@ -143,12 +153,7 @@ export default function AddViewMenu({
         {!canUpdateViews && (
           <p className="editor-hint">Update Station to manage project views.</p>
         )}
-        <WriteOutcome
-          state={write.state}
-          words={ADD_VIEW_WORDS}
-          onCheck={() => void write.check()}
-          onRetry={() => void write.retry()}
-        />
+
         <PageRow
           to="/apps/discover?opens=project-view"
           title="Find apps with a project view"

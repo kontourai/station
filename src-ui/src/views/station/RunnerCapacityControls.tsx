@@ -16,7 +16,7 @@ import { SAVE_WORDS } from '../../components/SettledOutcome';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { Toggle } from '../../components/Toggle';
-import { writeNotice } from '../../components/writeNotice';
+import { useWriteNotice } from '../../components/writeNotice';
 import { useSettledWrite } from '../../hooks/useSettledWrite';
 
 function edit(snapshot: RunnerCapacitySnapshot) {
@@ -66,6 +66,7 @@ export function RunnerCapacityControls({
     onSaved: (_result, change) =>
       setDraft((current) => (current === change ? undefined : current)),
   });
+  const notice = useWriteNotice(write.state, SAVE_WORDS);
   const snapshot = query.data;
   if (query.isError) {
     if (
@@ -190,7 +191,7 @@ export function RunnerCapacityControls({
                       },
                     },
                   }
-                : writeNotice(write.state, SAVE_WORDS)
+                : notice
             }
           >
             <p id={`${id}-hint`}>

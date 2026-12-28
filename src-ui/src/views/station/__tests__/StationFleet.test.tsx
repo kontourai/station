@@ -582,6 +582,46 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
   });
 });
 
+test('a quick capacity save keeps the hint visible without flashing Saving', async () => {
+  activateHostDevice();
+  state.enabled = true;
+  let finish = () => {};
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  state.capacity.mockImplementation(async (init: RequestInit) => {
+    if (init.method === 'PUT') await pending;
+    return Response.json({
+      success: true,
+      data:
+        init.method === 'PUT'
+          ? { ...capacity(), revision: 5, maxConcurrent: 8, available: 7 }
+          : capacity(),
+    });
+  });
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  fireEvent.change(screen.getByLabelText('Simultaneous tasks'), {
+    target: { value: '8' },
+  });
+  fireEvent.click(screen.getByText('Save capacity'));
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(savedCapacity().expectedRevision).toBe(4);
+    expect(screen.queryByText('Saving…')).toBeNull();
+    expect(
+      screen.getByText(/Leave blank for no task limit/).closest('[inert]'),
+    ).toBeNull();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save capacity' })
+        .disabled,
+    ).toBe(true);
+  } finally {
+    finish();
+  }
+  await screen.findByText('Capacity saved.');
+});
+
 test.each([true, false])(
   'a lost capacity answer across restart changes the limit once (saved before restart: %s)',
   async (landed) => {
@@ -635,6 +675,57 @@ test.each([true, false])(
     if (!landed) expect(readBootId).toHaveBeenCalled();
   },
 );
+
+test('a stale read after restart resends the original revision and changes capacity only once', async () => {
+  activateHostDevice();
+  state.enabled = true;
+  const { apiBase } = state.scope;
+  setStreamConnectionState(apiBase, 'caught-up');
+  const readBootId = vi.fn(async () => 'after');
+  setEvidenceSource({
+    apiBase,
+    lastBoot: () => ({ id: 'before', at: Date.now() }),
+    readBootId,
+  });
+  const old = capacity();
+  let current = old;
+  let effects = 0;
+  const requests: unknown[] = [];
+  state.capacity.mockImplementation(async (init: RequestInit) => {
+    if (init.method === 'PUT') {
+      const edit = JSON.parse(String(init.body));
+      requests.push(edit);
+      if (edit.expectedRevision !== current.revision)
+        return Response.json({ success: false }, { status: 409 });
+      effects++;
+      current = {
+        ...current,
+        revision: current.revision + 1,
+        maxConcurrent: edit.maxConcurrent,
+        available: edit.maxConcurrent - current.active,
+      };
+      throw new TypeError('Lost reply');
+    }
+    // The first reads after restart lag the durable revision.
+    return Response.json({
+      success: true,
+      data: requests.length < 2 ? old : current,
+    });
+  });
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  fireEvent.change(screen.getByLabelText('Simultaneous tasks'), {
+    target: { value: '8' },
+  });
+  fireEvent.click(screen.getByText('Save capacity'));
+  await screen.findByText('Capacity saved.');
+  await screen.findByText('1 of 8 active');
+  const edit = { maxConcurrent: 8, draining: false, expectedRevision: 4 };
+  expect(readBootId).toHaveBeenCalled();
+  expect(requests).toEqual([edit, edit]);
+  expect(effects).toBe(1);
+  expect(current.revision).toBe(5);
+});
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
   activateHostDevice();

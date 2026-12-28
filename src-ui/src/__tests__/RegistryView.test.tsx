@@ -175,6 +175,7 @@ function makeMutation(
         skip?: string[];
       },
       callbacks?: {
+        onError?: (error: Error) => void;
         onSuccess?: (result: {
           success: boolean;
           permissions?: typeof installedPermissions;
@@ -189,6 +190,10 @@ function makeMutation(
         } else {
           installedByTab[tab].delete(variables.id);
         }
+      }
+      if (tab === 'plugins' && pluginInstallResult instanceof Error) {
+        callbacks?.onError?.(pluginInstallResult);
+        return;
       }
       callbacks?.onSuccess?.(
         tab === 'plugins' && pluginInstallResult
@@ -215,6 +220,7 @@ const reloadPlugins = vi.fn(async () => undefined);
 let pluginInstallResult: unknown;
 /** What `GET /api/plugins` lists (readiness included). */
 let installedPluginRows: unknown[] = [];
+const readPlugins = vi.fn();
 const pluginRegistryListeners = new Set<() => void>();
 let pluginRegistryStatus: {
   state: 'ready' | 'degraded';
@@ -251,8 +257,17 @@ vi.mock('@kontourai/station-sdk', () => ({
   useRegistryAgentActionMutation: () => makeMutation('agents'),
   useRegistryIntegrationActionMutation: () => makeMutation('integrations'),
   useRegistryLayoutActionMutation: () => makeMutation('layouts'),
-  usePluginRegistryInstallMutation: () => makeMutation('plugins'),
-  usePluginsQuery: () => ({ data: installedPluginRows }),
+  usePluginRegistryInstallMutation: () => {
+    const mutation = makeMutation('plugins');
+    return {
+      ...mutation,
+      mutateAsync: (input: Parameters<typeof mutation.mutate>[0]) =>
+        new Promise((resolve, reject) =>
+          mutation.mutate(input, { onSuccess: resolve, onError: reject }),
+        ),
+    };
+  },
+  usePluginsQuery: () => ({ data: installedPluginRows, refetch: readPlugins }),
   // #5462: the install path places an installed app through these. Placement
   // has its own tests (`plugin-management-view-model.test.tsx`); here the host
   // offers neither app kind, so nothing is placed.
@@ -336,6 +351,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({ isCurrent: () => true }),
   useApiBase: () => ({ apiBase: 'http://127.0.0.1:3141' }),
 }));
 
@@ -398,6 +414,7 @@ afterEach(() => {
   installedPermissions = undefined;
   pluginInstallResult = undefined;
   installedPluginRows = [];
+  readPlugins.mockReset();
   reloadPlugins.mockClear();
   requestConsent.mockClear();
   previewMutationCalls.length = 0;
@@ -1095,6 +1112,27 @@ describe('RegistryView', () => {
     ];
     expect(text).toBe('Installed Demo Layout');
     expect(actions).toBeUndefined();
+  });
+
+  test('a lost registry install reply waits for the manifest name and reports success once', async () => {
+    previewResults.set('demo-layout', validDemoPreview());
+    pluginInstallResult = new TypeError('Lost reply');
+    readPlugins
+      .mockResolvedValueOnce({ data: [] })
+      .mockResolvedValue({ data: [{ name: 'demo-layout' }] });
+    renderPluginInstall();
+    reviewPluginInstall();
+    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+    expect(screen.getByText('Installing…')).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Review Demo Layout permissions',
+      }).disabled,
+    ).toBe(true);
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledTimes(1));
+    expectInstalledToast('Installed Demo Layout', 'demo-layout');
+    expect(readPlugins).toHaveBeenCalledTimes(2);
+    expect(mutationCalls).toHaveLength(1);
   });
 
   /**
