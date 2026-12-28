@@ -366,12 +366,20 @@ export function useAgentTemplatesQuery(config?: QueryConfig<AgentTemplate[]>) {
   return useWorkspaceTemplatesQuery<AgentTemplate>('agent', config);
 }
 
+/**
+ * How often an open page asks again while Bedrock's models are unknown. A
+ * sign-in with the AWS tools happens outside Station, and nothing reports it.
+ */
+const UNKNOWN_MODELS_RECHECK_MS = 5 * 60 * 1000;
+
 export function useModelsQuery(config?: QueryConfig<any>) {
   const readTarget = captureConnectionReadTarget(config?.readTarget);
+  // Dedicated safe catalog key: the broader `models` prefix also owns AWS
+  // profile and pricing queries and therefore must not be persisted wholesale.
+  const queryKey = connectionQueryKey('model-catalog', readTarget);
+  const known = useQueryClient().getQueryData<unknown[]>(queryKey);
   return useApiQuery(
-    // Dedicated safe catalog key: the broader `models` prefix also owns AWS
-    // profile and pricing queries and therefore must not be persisted wholesale.
-    connectionQueryKey('model-catalog', readTarget),
+    queryKey,
     async () => {
       const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
@@ -384,7 +392,14 @@ export function useModelsQuery(config?: QueryConfig<any>) {
       }
       return result.data;
     },
-    config,
+    {
+      // The list is kept between two openings, so an old one is read again.
+      refetchOnMount: true,
+      ...(known?.length === 0
+        ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+        : {}),
+      ...config,
+    },
   );
 }
 
@@ -534,11 +549,15 @@ async function fetchModelCapabilitiesEnvelope(): Promise<ModelCapabilitiesEnvelo
 }
 
 export function useModelCapabilitiesEnvelopeQuery(config?: QueryConfig<any>) {
-  return useApiQuery(
-    ['modelCapabilities'],
-    fetchModelCapabilitiesEnvelope,
-    config,
-  );
+  const known = useQueryClient().getQueryData<ModelCapabilitiesEnvelope>([
+    'modelCapabilities',
+  ]);
+  return useApiQuery(['modelCapabilities'], fetchModelCapabilitiesEnvelope, {
+    ...(known?.complete === false
+      ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+      : {}),
+    ...config,
+  });
 }
 
 /**
