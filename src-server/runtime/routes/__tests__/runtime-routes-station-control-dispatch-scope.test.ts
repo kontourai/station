@@ -434,6 +434,8 @@ describe('configureRuntimeRoutes: station-control dispatch stays in scope (slice
       }),
       // One account member: `contributor` (execute) in project-acct only.
       projectMembership: deepStub({
+        // The shutdown calls what this returns.
+        subscribeJoined: () => () => undefined,
         admissionsForResolvedPrincipal: (principalId: string) =>
           principalId === ACCOUNT
             ? [

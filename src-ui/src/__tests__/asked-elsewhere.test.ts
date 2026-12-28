@@ -1,9 +1,9 @@
-import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { expect, test } from 'vitest';
 import { withoutChatsAskedElsewhere } from '../views/home/asked-elsewhere';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
 import { buildWorkFacts } from '../views/home/work-facts';
+import { sessionSummary } from './helpers/session-summary';
 
 const askedIn = {
   kind: 'channel',
@@ -41,9 +41,9 @@ test('the field comes from the chat’s own Session, so a chat of the person’s
   const facts = buildWorkFacts({
     items,
     sessions: [
-      { threadId: 'own' },
-      { threadId: 'asked', askedIn },
-    ] as OrchestrationSessionSummary[],
+      sessionSummary({ threadId: 'own' }),
+      sessionSummary({ threadId: 'asked', askedIn }),
+    ],
   });
   expect(withoutChatsAskedElsewhere(items, facts)).toEqual([items[0]]);
 });
