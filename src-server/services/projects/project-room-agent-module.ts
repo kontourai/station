@@ -149,6 +149,10 @@ export const REQUEST_TABLES: readonly string[] = [
   'project_room_agent_failures',
 ];
 
+/** A capture's session, or nothing for a row that isn't valid JSON. */
+const CAPTURE_SESSION =
+  "CASE WHEN json_valid(record) THEN json_extract(record,'$.sessionId') END";
+
 export class ProjectRoomAgentModule {
   constructor(
     private readonly db: DatabaseSync,
@@ -167,9 +171,23 @@ export class ProjectRoomAgentModule {
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_captures (request_id TEXT PRIMARY KEY, record TEXT NOT NULL) STRICT',
     );
+    // A damaged row must not stop the start: only valid JSON is read, in the
+    // index and in the lookup alike, with the same expression.
+    db.exec(
+      `CREATE INDEX IF NOT EXISTS project_room_agent_captures_session ON project_room_agent_captures(${CAPTURE_SESSION})`,
+    );
     db.exec(
       'CREATE TABLE IF NOT EXISTS project_room_agent_failures (request_id TEXT PRIMARY KEY, code TEXT NOT NULL) STRICT',
     );
+  }
+  /** The Project in whose channel this session was asked, if it was. */
+  projectOfRun(sessionId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        `SELECT json_extract(record,'$.scope.localProjectSlug') AS slug FROM project_room_agent_captures WHERE ${CAPTURE_SESSION}=?`,
+      )
+      .get(sessionId);
+    return row ? String(row.slug) : undefined;
   }
   /** Forgets what these requests sent to an Agent: it holds the discussion. */
   forget(requestIds: readonly string[]): boolean {

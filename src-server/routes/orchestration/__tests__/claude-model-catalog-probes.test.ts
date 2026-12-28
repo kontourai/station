@@ -13,10 +13,14 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
 import { CLAUDE_DEFAULT_MODEL } from '../../../providers/adapters/claude-models.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
+
+/** The Station's owner, starting their own chats. */
+const OWNER_CONTEXT = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
 
 /**
  * #2482, through the real `OrchestrationService`, the real picker route and
@@ -94,10 +98,13 @@ function serviceFor(adapter: ProviderAdapterShape) {
 test('a Claude start with its default model spawns no catalog probe', async () => {
   const service = serviceFor(new ClaudeAdapter());
 
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: 'claude-default-start', provider: 'claude' },
-  });
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: 'claude-default-start', provider: 'claude' },
+    },
+    OWNER_CONTEXT,
+  );
 
   expect(catalogProbes).toHaveLength(0);
   // The one `query()` is the session itself, launched with the default.
@@ -109,14 +116,19 @@ test('a Claude start with its default model spawns no catalog probe', async () =
 test('a Claude start and turn naming a model spawn no catalog probe', async () => {
   const service = serviceFor(new ClaudeAdapter());
 
-  await service.dispatch({
-    type: 'startSession',
-    input: {
-      threadId: 'claude-named-start',
-      provider: 'claude',
-      modelId: 'opus',
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: {
+        threadId: 'claude-named-start',
+        provider: 'claude',
+        modelId: 'opus',
+        // The `/chat` start records whose chat it is.
+        metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      },
     },
-  });
+    OWNER_CONTEXT,
+  );
   expect(catalogProbes).toHaveLength(0);
   expect(mockQuery.mock.calls.at(-1)![0].options.model).toBe('opus');
   await service.dispatch({
@@ -193,10 +205,13 @@ test('an adapter whose catalog rewrites aliases still validates and rewrites', a
   const adapter = new RewritingCatalogAdapter();
   const service = serviceFor(adapter);
 
-  await service.dispatch({
-    type: 'startSession',
-    input: { threadId: 'rewriting-start', provider: 'claude' },
-  });
+  await service.dispatch(
+    {
+      type: 'startSession',
+      input: { threadId: 'rewriting-start', provider: 'claude' },
+    },
+    OWNER_CONTEXT,
+  );
 
   expect(adapter.listModels).toHaveBeenCalledTimes(1);
   expect(adapter.started[0]?.modelId).toBe('claude-sonnet-4-6-20260701');

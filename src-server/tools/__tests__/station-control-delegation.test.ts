@@ -31,6 +31,7 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -283,6 +284,7 @@ function localService() {
     currentConversationSessionId: vi.fn(
       (conversationId: string) => conversationId,
     ),
+    ownerWritesInSomebodyElses: vi.fn(() => false),
     // Every conversation a test names already has a Session, unless a test
     // says it is new.
     conversationSessionIds: vi.fn((conversationId: string) => [conversationId]),
@@ -519,6 +521,7 @@ function localDelegatedTaskService(
       canRead(authority) ? detail : null,
     ),
     currentConversationSessionId: vi.fn(() => 'task-alpha'),
+    ownerWritesInSomebodyElses: vi.fn(() => false),
     reservedConversationHandoff: vi.fn(() => undefined),
     resolveConversationContinuation: vi.fn(async () => ({
       sessionId:
@@ -732,6 +735,8 @@ function requestDelegatedWorktree(app: Pick<Hono, 'request'>) {
 }
 
 describe('Station Control canonical Environment + Agent execution', () => {
+  // The worktree fixture's user stands for the Station's owner.
+  testUsesOwnerIds('worktree-owner');
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
@@ -1144,9 +1149,11 @@ describe('Station Control canonical Environment + Agent execution', () => {
         expect(directory).toBe(repo);
         return repo;
       });
+      // The route passes the caller's id, here the Station's owner.
       const handle = await delegateTask(
         {
           prompt: 'Run in an isolated checkout',
+          userId: 'worktree-owner',
           dispatchCwdAdmission: { recheck },
           ...delegatedWorktreeTarget,
         },
@@ -1357,6 +1364,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
           {
             ...delegatedWorktreeTarget,
             prompt: 'Run in an isolated checkout',
+            userId: 'worktree-owner',
           },
           service,
         ),
@@ -3851,8 +3859,9 @@ describe('Station Control canonical Environment + Agent execution', () => {
         eventStore,
         logger: { debug: vi.fn(), warn: vi.fn() },
       });
+      // The Station's owner continues their own Task.
       const authority = sessionReadAuthorityFromRequest(
-        'shared-user',
+        'worktree-owner',
         undefined,
         undefined,
       );
@@ -3864,7 +3873,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
         environmentName: 'Current environment',
         targetKind: 'agent',
         targetId: 'reviewer',
-        userId: 'shared-user',
+        userId: 'worktree-owner',
       };
       const started = await service.sessionCommands.execute(
         {
@@ -3872,10 +3881,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
           input: {
             threadId: conversationId,
             provider: 'claude',
-            metadata: { userId: 'shared-user' },
+            metadata: { userId: 'worktree-owner' },
           },
         },
-        { userId: 'shared-user' },
+        { userId: 'worktree-owner' },
       );
       if (started.status !== 'accepted') throw new Error(started.message);
       eventStore.appendEvent({

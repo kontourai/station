@@ -135,7 +135,31 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
     __resetStationServerSelfAttestationForTests();
     const app = new Hono();
     const context = deepStub({
-      projectMembership: undefined,
+      // RD-7: every person is held to Project roles. This suite's other
+      // person stands where main put a person who is not an account: a
+      // member of every Project, with every action but approve.
+      projectMembership: deepStub({
+        admissionsForResolvedPrincipal: (principalId: string) =>
+          principalId === 'human:local:someone-else'
+            ? ['project-a', 'project-b'].map((localProjectId) => ({
+                scope: { localProjectId, localProjectSlug: localProjectId },
+                member: {
+                  status: 'active',
+                  actions: [
+                    'view',
+                    'discuss',
+                    'edit',
+                    'execute',
+                    'manage-members',
+                    'manage-extensions',
+                    'manage-layouts',
+                    'manage-compute',
+                  ],
+                },
+              }))
+            : [],
+        activeMemberPrincipalIds: () => ['human:local:someone-else'],
+      }),
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
       localAccounts: undefined,
@@ -199,7 +223,12 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
         currentConversationSessionId: (conversationId: string) =>
           conversationId,
         canUserReadSession: () => true,
+        ownerWritesInSomebodyElses: () => false,
+        canUserEndSession: () => true,
         canUserMutateSession: () => true,
+        // The route asks before it stores an adoption. A Session Station runs
+        // follows the change rule (`canUserAdoptSession`), as above.
+        canUserAdoptSession: () => true,
         // The real `/commands` route's hand-off: "reached the service".
         dispatchWithReceipt: async (
           command: {

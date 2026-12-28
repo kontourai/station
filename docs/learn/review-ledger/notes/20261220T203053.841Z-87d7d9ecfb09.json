@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Added the authority model v2 section (principal kinds, resolution, device binding, narrowing by scope, WhoIs as proof, Project roles for every person, remote Stations, personal conversations, single-user mode, migration of unbound devices) and aligned the linked-history, personal-conversation and attribution paragraphs. Checked against orchestration-request-principal.ts, principal-kinds.ts, device-binding-principal.ts, account-member-caller.ts, project-principal-permission.ts, device-pairing-service.ts and the route suite runtime-routes-principal-authority.test.ts.","inputs":["docs/design/principals.md"]}
+  ]
+}

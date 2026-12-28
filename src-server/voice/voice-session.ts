@@ -38,6 +38,7 @@ import type {
   S2SToolDefinition,
 } from './s2s-types.js';
 import { supportsS2SCorrelatedTurnsV1 } from './s2s-types.js';
+import { VoiceTickets } from './voice-tickets.js';
 
 type S2SProviderFactory = (config?: any) => IS2SProvider;
 
@@ -761,6 +762,8 @@ class VoiceSession {
 }
 
 export class VoiceSessionService {
+  /** Handed out by the session request, presented by the connection. */
+  readonly tickets = new VoiceTickets();
   private sessions = new Map<string, VoiceSession>();
   private slug: string;
   private bootstrapped = false;
@@ -779,10 +782,17 @@ export class VoiceSessionService {
        * the session's Station tools. Absent: credential-free, no Station tools.
        */
       principalId?: string;
+      /** RD-1: the socket's credential is a device without owner standing. */
+      narrowed?: boolean;
     },
   ): string {
     const id = randomUUID();
-    const { agentSlug: requestedSlug, principalId, ...config } = options ?? {};
+    const {
+      agentSlug: requestedSlug,
+      principalId,
+      narrowed,
+      ...config
+    } = options ?? {};
     const agentSlug = requestedSlug ?? this.slug;
 
     const startSession = () => {
@@ -828,7 +838,7 @@ export class VoiceSessionService {
         (principalId ? '' : VOICE_NO_STATION_TOOLS_NOTE) +
         (spec?.systemPrompt ?? '');
       const stationControl = principalId
-        ? openNativeStationControlRequestRun({ principalId })
+        ? openNativeStationControlRequestRun({ principalId, narrowed })
         : undefined;
       const fullConfig: S2SSessionConfig = {
         systemPrompt,

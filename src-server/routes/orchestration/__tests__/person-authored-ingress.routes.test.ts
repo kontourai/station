@@ -55,6 +55,8 @@ function harness(principal: Principal, kind?: 'device' | 'delegation') {
     dispatchWithReceipt,
     hasReadableSession: async () => true,
     canUserReadSession: () => true,
+    ownerWritesInSomebodyElses: () => false,
+    canUserEndSession: () => true,
     canUserMutateSession: () => true,
   };
   const app = new Hono();

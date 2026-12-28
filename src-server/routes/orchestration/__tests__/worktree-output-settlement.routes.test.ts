@@ -65,7 +65,7 @@ function fixture(
   const routes = createWorktreeOutputSettlementRoutes({
     orchestration: {
       canUserReadSession: (id) => owner && !foreign.has(id),
-      canUserMutateSession: (id) => owner && mayMutate && !foreign.has(id),
+      canUserEndSession: (id) => owner && mayMutate && !foreign.has(id),
       // `later` is a later Session of the conversation `exact`.
       successorConversationId: (id) => (id === 'later' ? 'exact' : undefined),
       readSession: async () =>

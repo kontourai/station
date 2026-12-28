@@ -2317,7 +2317,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       json: { code: 'feature_preview_disabled' },
     });
     await previews.setEnabled('parallel-worktree', true);
-    const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
+    const mutation = vi.spyOn(orchestration, 'canUserEndSession');
     mutation.mockReturnValueOnce(false);
     expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
       status: 200,

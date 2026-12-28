@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Rewrote the current-seams paragraph for v2 resolution, added who is held to Project roles and the Project brief/rename/delete rules, aligned the pairing-service and initial-implementation paragraphs with the approval binding rule. Checked against account-member-caller.ts, runtime-routes.ts (projectReadGuard, memberMayWriteProjectSettings, pairing confirm), projects.ts delete and the route tests.","inputs":["docs/design/project-membership.md"]}
+  ]
+}

@@ -16,6 +16,8 @@ interface BoardRouteAuthorizationDeps {
   };
   /** Per-request authority derivation — the SAME closure `runtime-routes.ts` builds once and reuses for every session-scoped route (`createAttachmentRoutes`'s `canReadSession`, `createConversationRoutes`'s `authorityFor`, etc.), never a second derivation. */
   readAuthorityForRequest: (request: Request) => SessionReadAuthority;
+  /** The change rule (`canUserMutateSession`) for this request. */
+  canChangeSession: BoardRouteAuthorization['canChangeSession'];
   /** #2377 slice B: see {@link BoardRouteAuthorization.mayUseTaskBoard}. */
   mayUseTaskBoard?: BoardRouteAuthorization['mayUseTaskBoard'];
 }
@@ -55,6 +57,7 @@ export function createOrchestrationBoardAuthorization(
         sessionId,
         deps.readAuthorityForRequest(request),
       ),
+    canChangeSession: deps.canChangeSession,
     taskExists: (projectId, taskId) => {
       const task = deps.taskGraphService.readTask(taskId);
       return task !== null && task.projectId === projectId;

@@ -723,6 +723,26 @@ describe('JobFormModal schedule compatibility', () => {
     expect(field.getAttribute('aria-invalid')).toBeNull();
   });
 
+  test("an automation for a chat with a part of somebody else's says why it was not made, and asks for no check", async () => {
+    const words =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    addMutate.mockImplementation((_: unknown, options: any) =>
+      options.onError(
+        new StationHttpError(403, words, { code: 'chat-part-somebody-elses' }),
+      ),
+    );
+    render(
+      <JobFormModal
+        prefill={{ name: 'Daily report', prompt: 'Duplicate' }}
+        onClose={vi.fn()}
+      />,
+    );
+    submitNew();
+    expect((await screen.findByRole('alert')).textContent).toContain(words);
+    expect(screen.queryByRole('button', { name: /Retry|Check/ })).toBeNull();
+    expect(screen.queryByText(/try again/i)).toBeNull();
+  });
+
   test('focus stays in the dialog while Create is pending, and a taken name moves it to the Name field', async () => {
     let refuse: (() => void) | undefined;
     addMutate.mockImplementation((_: unknown, options: any) => {

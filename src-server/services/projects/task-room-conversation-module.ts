@@ -35,8 +35,13 @@ interface Dependencies {
   ): Promise<TaskRoomWorkScope | undefined>;
   sessions: Pick<
     OrchestrationService,
-    'readSession' | 'sessionQueries' | 'currentConversationSessionId'
+    | 'readSession'
+    | 'sessionQueries'
+    | 'currentConversationSessionId'
+    | 'readByOthers'
   >;
+  /** Whether anybody besides the Station's owner may read this Task now. */
+  readByOthers?(taskId: string): boolean;
   readBinding(
     sessionId: string,
   ): { taskId: string; projectId: string } | undefined | null;
@@ -250,6 +255,12 @@ export class TaskRoomConversationModule {
     );
     if (!admitted || admitted.taskCreatedAt !== input.taskCreatedAt)
       return undefined;
+    // It began while only its owner could read, so it still holds what is
+    // private to them. Now others read here: a new question starts afresh.
+    const heldForOwnerAlone = () =>
+      this.deps.readByOthers?.(input.taskId) === true &&
+      !this.deps.sessions.readByOthers(input.sessionId);
+    if (heldForOwnerAlone()) return undefined;
     const recheck = async () => {
       const current = await this.deps.authorize(
         input.taskId,
@@ -274,6 +285,7 @@ export class TaskRoomConversationModule {
       const binding = this.deps.readBinding(input.sessionId);
       if (
         !current ||
+        heldForOwnerAlone() ||
         current.taskCreatedAt !== admitted.taskCreatedAt ||
         current.projectId !== admitted.projectId ||
         current.roomProjectId !== admitted.roomProjectId ||

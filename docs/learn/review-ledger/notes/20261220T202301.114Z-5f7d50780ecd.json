@@ -1,0 +1,9 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked against the test change: the operator's own phone now owns the Project it shares as the operator (RD-2); this page's claims about the step-up review are unaffected.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Rechecked against the test change: the operator's own phone now owns the Project it shares as the operator (RD-2); this page's claims about the step-up review are unaffected.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-sharing-step-up.test.ts"]}
+  ]
+}

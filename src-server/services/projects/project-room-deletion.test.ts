@@ -199,13 +199,17 @@ describe('deleting a Project deletes its channels', () => {
     const db = new DatabaseSync(
       join(home, 'security', 'project-room-agent.sqlite'),
     );
+    // The module only ever writes a capture as JSON.
     db.prepare('INSERT INTO project_room_agent_captures VALUES (?,?)').run(
       mine.requestId,
-      SECRET,
+      JSON.stringify({ sessionId: 'run-of-the-deleted-project', text: SECRET }),
     );
     db.prepare('INSERT INTO project_room_agent_captures VALUES (?,?)').run(
       other.requestId,
-      'wombat-harbour',
+      JSON.stringify({
+        sessionId: 'run-of-the-other-project',
+        text: 'wombat-harbour',
+      }),
     );
     db.close();
     open();

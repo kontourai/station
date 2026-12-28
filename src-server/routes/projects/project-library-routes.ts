@@ -20,7 +20,7 @@ import type { TaskOutputRecord } from '@kontourai/station-contracts/task-graph';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
+import { heldToProjectRoles } from '../../services/identity/principal-kinds.js';
 import type { ProjectLibraryUnavailableReason } from '../../services/projects/project-library-directory.js';
 import {
   ProjectLibraryFullError,
@@ -322,6 +322,18 @@ export function createProjectLibraryRoutes(
     }
   });
 
+  const uploadRefused = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        persisted: false,
+        code: 'library-access-changed',
+        error: 'You no longer have access to this Library.',
+      },
+      403,
+      NO_STORE,
+    );
+
   app.put('/:slug/library/uploads', async (c) => {
     const admission = await admit(c);
     if (!admission) return notFound(c);
@@ -358,14 +370,14 @@ export function createProjectLibraryRoutes(
         NO_STORE,
       );
     try {
-      if (!(await admission.isCurrent())) return notFound(c);
+      if (!(await admission.isCurrent())) return uploadRefused(c);
       const upload = await deps.uploads.write(
         admission.project.id,
         pathParam(c),
         bytes,
         admission.isCurrent,
       );
-      if (!upload) return notFound(c);
+      if (!upload) return uploadRefused(c);
       return c.json({ success: true, data: upload }, 201, NO_STORE);
     } catch (error) {
       return respondError(c, error);
@@ -422,6 +434,12 @@ export function createSessionProjectLibraryRoutes(
     isInternalRequest(request: Request): boolean;
     /** The Project with this id now, if it still exists. */
     projectById(projectId: string): ProjectLibraryProject | undefined;
+    /**
+     * v2: whether a session owner is the operator's (the operator, or the
+     * retired device principal of a device bound to the operator). Every
+     * other owner is held to Project roles, so its agent has no Library here.
+     */
+    isOperatorOwnerId?: (principalId: string) => boolean;
   },
 ) {
   const app = new Hono();
@@ -445,7 +463,7 @@ export function createSessionProjectLibraryRoutes(
       };
     if (
       authority.caller.principal &&
-      isDeploymentAccountPrincipalId(authority.caller.principal.id)
+      heldToProjectRoles(authority.caller.principal.id, deps.isOperatorOwnerId)
     )
       return {
         refusal: c.json({ error: { code: 'not_found' } }, 404, NO_STORE),

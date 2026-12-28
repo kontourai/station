@@ -588,12 +588,59 @@ describe('Insights slicing and export (#3075, #3076)', () => {
     }
     await emitter.flush();
 
-    const app = createInsightsRoutes(dir);
+    // The operator in person may name whose rows count.
+    const app = createInsightsRoutes(dir, { mayNameRowOwner: () => true });
     const scoped = await json(await app.request('/?days=1&userId=user-1'));
     expect(scoped.data.totalToolCalls).toBe(1);
 
     const other = await json(await app.request('/?days=1&userId=user-2'));
     expect(other.data.totalToolCalls).toBe(1);
+
+    // Anybody else naming another owner reads their own rows instead (the
+    // mocked alias resolves the caller to user-1), by query or by header.
+    // user-2 gets one more call so the two answers can be told apart.
+    emitter.emitToolCall({
+      slug: 'default',
+      conversationId: 'conversation-user-2',
+      userId: 'user-2',
+      traceId: 'trace-user-2-b',
+      toolName: 'read_file',
+      toolCallId: 'tool-user-2-b',
+      input: {},
+    });
+    emitter.emitToolResult({
+      slug: 'default',
+      conversationId: 'conversation-user-2',
+      userId: 'user-2',
+      traceId: 'trace-user-2-b',
+      toolName: 'read_file',
+      toolCallId: 'tool-user-2-b',
+      result: { ok: true },
+    });
+    await emitter.flush();
+    expect(
+      (await json(await app.request('/?days=1&userId=user-2'))).data
+        .totalToolCalls,
+    ).toBe(2);
+    const anyone = createInsightsRoutes(dir);
+    for (const init of [
+      ['/?days=1&userId=user-2', {}],
+      ['/?days=1', { headers: { 'x-user-id': 'user-2' } }],
+    ] as const)
+      expect(
+        (await json(await anyone.request(init[0], init[1]))).data
+          .totalToolCalls,
+        init[0],
+      ).toBe(1);
+    // An agent is pinned to its Session's owner; naming another is refused.
+    const agent = createInsightsRoutes(dir, {
+      mayNameRowOwner: () => true,
+      eventOwnerForRequest: () => 'user-1',
+    });
+    expect((await agent.request('/?days=1&userId=user-2')).status).toBe(403);
+    expect(
+      (await json(await agent.request('/?days=1'))).data.totalToolCalls,
+    ).toBe(1);
   });
 
   test('an unattributed row is not admitted to a scoped read (station#3130)', async () => {

@@ -66,6 +66,21 @@ export function ruleInAnotherZone(
   return inAnotherZone(scheduleForJob(job), readerZone);
 }
 
+// An unanswered Tailscale creator shares the hold with jobs that have no
+// creator at all. Once answered, the hold changes or clears.
+export function unansweredJobLogin(job: SchedulerJob) {
+  const prefix = 'human:tailscale-serve:';
+  const id = job.createdBy?.userId;
+  if (job.wontRun !== 'no-creator' || !id?.startsWith(prefix)) return;
+  const login = id.slice(prefix.length).toLowerCase();
+  if (login)
+    return {
+      login,
+      message: `It was made under ${login}. Answer whose sign-in that is on Station’s computer first.`,
+      linkedMessage: `It was made under ${login}. Answer whose sign-in that is first.`,
+    };
+}
+
 /**
  * What the row says about the next run, on the reader's clock. Beside a rule
  * written in another zone it says so: "Next: Fri 1:00 AM your time".
@@ -82,6 +97,13 @@ export function nextRunText(
     if (!job.recentOutcomes) return 'No more runs';
     return `Ran ${shortDate(Date.parse(job.lastRun ?? ''))}`;
   }
+  if (job.wontRun && job.enabled)
+    return (
+      unansweredJobLogin(job)?.message ??
+      (job.wontRun === 'no-creator'
+        ? 'Nobody is recorded for it'
+        : 'Somebody else set this up')
+    );
   if (job.projectHold) return projectHoldText[job.projectHold];
   if (!job.enabled) return "Won't run while paused";
   const next = Date.parse(job.nextRun ?? '');
@@ -100,6 +122,7 @@ export const NEEDS_A_DECISION = 'Needs a decision';
 export type AutomationStatus =
   | 'Active'
   | 'Held'
+  | "Won't run"
   | typeof NEEDS_A_DECISION
   | 'Paused'
   | 'Running'
@@ -113,6 +136,7 @@ export function automationStatus(
 ): AutomationStatus {
   if (running) return 'Running';
   if (hasFinished(job, now)) return wasMissed(job) ? 'Missed' : 'Done';
+  if (job.enabled && job.wontRun) return "Won't run";
   if (job.enabled && job.projectHold) return 'Held';
   if (job.enabled && job.stoppedAtTool) return NEEDS_A_DECISION;
   return job.enabled ? 'Active' : 'Paused';
@@ -135,7 +159,7 @@ export function statusRank(
   if (waiting) return -1;
   if (hasFinished(job, now)) return 2;
   if (automationStatus(job, false, now) === NEEDS_A_DECISION) return -1;
-  return job.enabled && !job.projectHold ? 0 : 1;
+  return job.enabled && !job.projectHold && !job.wontRun ? 0 : 1;
 }
 
 /**

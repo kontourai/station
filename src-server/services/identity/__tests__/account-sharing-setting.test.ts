@@ -337,6 +337,20 @@ describe('offered sign-in origins (#4305)', () => {
 });
 
 test.skipIf(process.platform === 'win32')(
+  'nothing was chosen: that is off and known, also in a folder others may read',
+  () => {
+    const path = home();
+    mkdirSync(join(path, 'config'), { mode: 0o755 });
+    chmodSync(join(path, 'config'), 0o755);
+    expect(readAccountSharingRecord(path).kind).toBe('absent');
+    expect(resolveAccountSharingAtBoot(path)).toMatchObject({
+      choice: { enabled: false },
+      unreadable: false,
+    });
+  },
+);
+
+test.skipIf(process.platform === 'win32')(
   'does not adopt a choice through a linked config directory',
   () => {
     const path = home();

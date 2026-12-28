@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the threat model edits (operator-only offers, conversation ownership, scope narrowing, 403 answers, older peers, existing devices migration); this page's references remain accurate.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

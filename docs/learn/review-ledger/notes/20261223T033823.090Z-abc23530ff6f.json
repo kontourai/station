@@ -1,0 +1,7 @@
+{
+  "revision": "1bf8a027a5e332d66e552fc9b950699234feac08",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked the API reference: the attention-read agreement table gains a host-shell request row, matching the documented rule that an access:approve-only device is refused a host shell.","inputs":["src-server/runtime/__tests__/operator-credential-host-locality.test.ts"]}
+  ]
+}

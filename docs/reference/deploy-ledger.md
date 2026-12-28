@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-28T13:42:05Z | nightly-desktop | 0.2.0-nightly.20261228.1 | `3e8867a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52295135320) |
+| 2026-12-28T13:42:05Z | nightly-android | 0.2.0-nightly.20261228.1 | `3e8867a` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52295135320) |
+| 2026-12-28T12:44:21Z | nightly-npm | 0.13.0-nightly.20261228.52295135320 | `3e8867a` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52295135320) |
 | 2026-12-28T03:33:07Z | nightly-npm | 0.13.0-nightly.20261228.52216000907 | `d99907f` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52216000907) |
 | 2026-12-27T20:22:21Z | nightly-desktop | 0.2.0-nightly.20261227.3 | `0d9cd00` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52157518571) |
 | 2026-12-27T20:22:21Z | nightly-android | 0.2.0-nightly.20261227.3 | `0d9cd00` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52157518571) |
@@ -731,6 +734,74 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-28T13:42:05Z · nightly-desktop · 0.2.0-nightly.20261228.1
+
+- Ship SHA: `3e8867ad387ac8e6e4887a1540d21ef52998d200`
+- Artifact built at: `2026-12-28T12:43:36.339Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52295135320)
+
+### Changelog
+
+Commits since `0d9cd00` ([full sha](https://github.com/kontourai/station/commit/0d9cd00210ec0e9544bea8c8506fa8acaaeff882)):
+
+**Features**
+
+- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
+- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
+- [#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates
+
+**Fixes**
+
+- [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
+- [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
+
+**CI / workflow**
+
+- [#7110](https://github.com/kontourai/station/pull/7110) ci: retry missing iOS runners without restarting the merge queue
+
+## 2026-12-28T13:42:05Z · nightly-android · 0.2.0-nightly.20261228.1
+
+- Ship SHA: `3e8867ad387ac8e6e4887a1540d21ef52998d200`
+- Artifact built at: `2026-12-28T12:36:42.604Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52295135320)
+
+### Changelog
+
+Commits since `0d9cd00` ([full sha](https://github.com/kontourai/station/commit/0d9cd00210ec0e9544bea8c8506fa8acaaeff882)):
+
+**Features**
+
+- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
+- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
+- [#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates
+
+**Fixes**
+
+- [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
+- [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
+
+**CI / workflow**
+
+- [#7110](https://github.com/kontourai/station/pull/7110) ci: retry missing iOS runners without restarting the merge queue
+
+## 2026-12-28T12:44:21Z · nightly-npm · 0.13.0-nightly.20261228.52295135320
+
+- Ship SHA: `3e8867ad387ac8e6e4887a1540d21ef52998d200`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261228.52295135320 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `d99907f` ([full sha](https://github.com/kontourai/station/commit/d99907f20e96a8240b461c6abb88de11595eec9f)):
+
+**Features**
+
+- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
+- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
 
 ## 2026-12-28T03:33:07Z · nightly-npm · 0.13.0-nightly.20261228.52216000907
 

@@ -38,6 +38,7 @@ import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-
 import { afterAll, afterEach, describe, expect, test, vi } from 'vitest';
 import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import {
   installSessionTmpDirPolicy,
   sessionTmpDirPath,
@@ -2710,17 +2711,23 @@ describe('#1952 Muse Code 1.4.18: steering a running serve turn', () => {
       });
       service.initialize();
       await service.whenSessionRecoveryCompleted();
+      // The Station's owner's session and steer: a coding engine works only
+      // for them, so only the session's own capability can refuse it here.
       service.seedSessionRecord({
         threadId: THREAD,
         provider: 'muse',
         status: 'running',
+        ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
       });
       await expect(
-        service.dispatch({
-          type: 'steerTurn',
-          threadId: THREAD,
-          input: STEER_TEXT,
-        }),
+        service.dispatch(
+          {
+            type: 'steerTurn',
+            threadId: THREAD,
+            input: STEER_TEXT,
+          },
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+        ),
       ).resolves.toMatchObject({
         outcome: 'unsupported-engine',
         threadId: THREAD,

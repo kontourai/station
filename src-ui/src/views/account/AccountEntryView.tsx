@@ -444,7 +444,12 @@ export function AccountEntryView({
       setInvitation(undefined);
       clearAccountEntryContinuation(invitation);
     } catch (cause) {
-      setError(userFacingErrorMessage(cause));
+      setError(
+        cause instanceof StationHttpError &&
+          cause.code === 'project_access_invitation_invalid'
+          ? 'This invitation no longer works. Ask for a new one.'
+          : userFacingErrorMessage(cause),
+      );
     } finally {
       mutation.reset();
     }

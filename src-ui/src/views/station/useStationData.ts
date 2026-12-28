@@ -47,7 +47,9 @@ export function useStationPeers(watchMs?: number) {
 }
 
 /** Devices that still have access, newest use first; revoked records are not access. */
-function devicesWithAccess(devices: readonly PairedDevice[]): PairedDevice[] {
+export function devicesWithAccess(
+  devices: readonly PairedDevice[],
+): PairedDevice[] {
   return devices
     .filter((device) => device.revokedAt === null)
     .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));

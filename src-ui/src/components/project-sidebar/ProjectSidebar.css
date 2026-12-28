@@ -259,6 +259,14 @@
   padding: 8px 2px;
 }
 
+/* Reserve the compact glyph row's padding and three lines at narrow widths,
+   so nothing below moves when its words arrive; larger text grows the row. */
+.sidebar__waiting-device {
+  font-size: var(--st-body);
+  line-height: var(--st-leading-tight);
+  min-block-size: calc(3lh + 2 * var(--st-space-label));
+}
+
 /* Project row */
 .sidebar__project-row {
   position: relative;

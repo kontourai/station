@@ -12,11 +12,15 @@ import { describe, expect, test, vi } from 'vitest';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../../services/orchestration/somebody-elses-part.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 type Authority = 'agent' | 'bound-operator' | 'none';
 
-function harness() {
+function harness({ somebodyElses = false } = {}) {
   const handedOff: unknown[] = [];
   const app = new Hono();
   app.use('*', async (c, next) => {
@@ -39,7 +43,8 @@ function harness() {
   app.route(
     '/api/orchestration',
     createOrchestrationRoutes(
-      {} as never,
+      // The rule for a chat with somebody else's part is asked first.
+      { ownerWritesInSomebodyElses: () => somebodyElses } as never,
       {
         eventBus: new EventBus(),
         logger: {
@@ -90,7 +95,7 @@ function harness() {
       ? 'reached'
       : `not reached (${response.status})`;
   };
-  return { outcome };
+  return { app, handedOff, outcome };
 }
 
 const POSTURE = 'station_control_posture_not_allowed';
@@ -136,5 +141,29 @@ describe('POST /conversations/:conversationId/handoff: no approval posture from 
         target: { agent: 'writer', model: { options: { effort: 'high' } } },
       }),
     ).toBe('reached');
+  });
+
+  test('a chat with somebody else’s part is handed off by nobody, with the reason', async () => {
+    const { app, handedOff, outcome } = harness({ somebodyElses: true });
+    expect(await outcome('bound-operator', {})).toBe(SOMEBODY_ELSES_PART_CODE);
+    expect(await outcome('none', {})).toBe(SOMEBODY_ELSES_PART_CODE);
+    const response = await app.request(
+      '/api/orchestration/conversations/conv-1/handoff',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          message: 'go',
+          idempotencyKey: 'k',
+          target: { agent: 'writer' },
+        }),
+      },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: SOMEBODY_ELSES_PART_CODE,
+      error: SOMEBODY_ELSES_PART_COPY,
+    });
+    expect(handedOff).toEqual([]);
   });
 });

@@ -107,6 +107,10 @@ export const REVIEWED_DIRECT_ROUTE_MESSAGE_EGRESS = new Set([
   'src-server/routes/plugins/plugin-lifecycle-routes.ts :: route POST /:name/update :: error.message :: 1',
   'src-server/routes/plugins/plugin-lifecycle-routes.ts :: route DELETE /:name :: error.message :: 1',
   'src-server/routes/projects/projects.ts :: route PUT /:slug/layouts/:layoutSlug :: validLayout.error.issues[0]?.message :: 1',
+  // `answers.message` is the Project answer function, not an error's text:
+  // it returns the layout refusal as written for the owner and without any
+  // folder for everybody else (`project-answers.ts`).
+  'src-server/routes/projects/projects.ts :: route GET /:slug/layouts/:layoutSlug :: answers.message :: 1',
   'src-server/routes/share/answer-share-routes.ts :: route POST / :: error.message :: 1',
   // Per-principal plugin visibility (#2062/#2065/#2067). Three refusals whose
   // messages are authored HERE, not caught from an engine or a CLI:

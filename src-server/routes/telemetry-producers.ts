@@ -79,6 +79,10 @@ export function createTelemetryProducerRoutes(options: {
   isOperator: (c: Context) => boolean;
   /** The caller's principal id, recorded as the new producer's owner. */
   resolvePrincipalId: (c: Context) => string | undefined;
+  /** The paired device making the token, when one is: it ends with it. */
+  madeByDevice?: (
+    c: Context,
+  ) => { deviceId: string; owner: string } | undefined;
 }): Hono {
   const { store } = options;
   const app = new Hono();
@@ -148,7 +152,9 @@ export function createTelemetryProducerRoutes(options: {
           403,
         );
       try {
+        const madeByDevice = options.madeByDevice?.(c);
         const created = await store.create({
+          ...(madeByDevice ? { madeByDevice } : {}),
           ownerPrincipalId,
           name: input.name,
           allowRemote: input.allowRemote === true,

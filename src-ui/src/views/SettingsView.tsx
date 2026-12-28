@@ -59,6 +59,10 @@ import {
   useState,
   useTransition,
 } from 'react';
+import {
+  AccountIdentityConflict,
+  isAccountIdentityConflict,
+} from '../components/AccountIdentityConflict';
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
@@ -316,6 +320,15 @@ function AppearanceSettings({
   );
 }
 
+/**
+ * Settings that are a Project member's own and read nothing of the Station
+ * owner's. Everything else in Settings is the owner's (RD-7).
+ */
+const MEMBER_SETTINGS_SECTION_IDS: ReadonlySet<string> = new Set([
+  'appearance',
+  'keyboard-shortcuts',
+]);
+
 export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
@@ -363,7 +376,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     null,
   );
   const [overrideDraft, setOverrideDraft] = useState<ProjectOverrideDraft>({});
-  const { data: projects } = useScopedProjectsQuery();
+  const {
+    data: projects,
+    error: projectsError,
+    refetch: refetchProjects,
+  } = useScopedProjectsQuery();
   const projectList: { slug: string; name?: string }[] = Array.isArray(projects)
     ? projects
     : [];
@@ -553,6 +570,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // server error) the query keeps the data of the last success, so `data`
   // alone would go on showing what the server has just stopped vouching for.
   const pluginVisibilityDirectory = usePluginVisibilityQuery();
+  // The config read can lose the refusal details. The Project list and
+  // operator check also carry Station's advice for this device.
+  const accountRefusal = [
+    projectsError,
+    configError,
+    pluginVisibilityDirectory.error,
+  ].find(isAccountIdentityConflict);
   const isOperator = pluginVisibilityDirectory.isSuccess;
   // What the PAGE may select is not the same question as `isOperator`: it
   // mirrors what `PluginVisibilitySection` itself renders. The section draws
@@ -573,10 +597,14 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // A section that does not own the operator read needs that read to have
   // answered: a refusal and a failed read both leave it hidden, and the Retry
   // stays on the section that owns the failing request.
+  // RD-7: a Project member sees only the sections that are theirs alone;
+  // the Station's settings are its owner's.
   const operatorMayView = (section: string) =>
-    OPERATOR_PROOF_SECTION_IDS.has(section)
-      ? isOperator
-      : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
+    stationAccess === 'Member'
+      ? MEMBER_SETTINGS_SECTION_IDS.has(section)
+      : OPERATOR_PROOF_SECTION_IDS.has(section)
+        ? isOperator
+        : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
   const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
         isOperator,
@@ -1248,6 +1276,20 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     activeSection === 'overview' &&
     !searchQuery.trim() &&
     !highlightRequest.id;
+  const renderAccountNotice = (variant?: 'compact') =>
+    accountRefusal == null ? null : (
+      <AccountIdentityConflict
+        apiBase={currentApiBase}
+        cause={accountRefusal}
+        variant={variant}
+        onRecovered={() => {
+          retryConfigRead();
+          void refetchProjects();
+          void pluginVisibilityDirectory.refetch();
+        }}
+      />
+    );
+
   // Reuse the same filter input across Overview, loading, and results.
   const renderSettingsFrame = (body: ReactNode, controls?: ReactNode) => (
     <>
@@ -1277,6 +1319,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             }
             tabIndex={-1}
           >
+            {showOverview && renderAccountNotice()}
             {isDesktop &&
               !showOverview &&
               !searchQuery.trim() &&
@@ -1300,7 +1343,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
   // A failed Station settings read hides only the settings the Station
   // owns. This device's settings live here and stay usable offline.
-  const stationSettingsUnavailable = !configData && Boolean(configError);
+  const stationSettingsUnavailable =
+    accountRefusal != null || (!configData && Boolean(configError));
   if ((!configData && !stationSettingsUnavailable) || showOverview) {
     return renderSettingsFrame(
       showOverview ? (
@@ -1321,6 +1365,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     !stationSettingsUnavailable && groupVisible(group);
   const stationSectionVisible = (section: string) =>
     !stationSettingsUnavailable && sectionVisible(section);
+  // A member can land on General with every row filtered out when
+  // Overview is off. A search with no matches has its own empty state.
+  const accountHidesPage =
+    accountRefusal != null && !searchQuery.trim() && visibleSections.size === 0;
   const stationSettingsHidden =
     stationSettingsUnavailable &&
     [...visibleSections].some((section) =>
@@ -1379,13 +1427,14 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           <ArrowLeftGlyph /> {pageBehind.title}
         </InlineLink>
       )}
-      {stationSettingsHidden && (
-        <StationSettingsFailure
-          title="Unable to load settings"
-          error={configError}
-          onRetry={retryConfigRead}
-        />
-      )}
+      {(stationSettingsHidden || accountHidesPage) &&
+        (renderAccountNotice() ?? (
+          <StationSettingsFailure
+            title="Unable to load settings"
+            error={configError}
+            onRetry={retryConfigRead}
+          />
+        ))}
       {findDiffControls && (
         <LastingState>
           <p role="status" className="settings__section-note">
@@ -1848,14 +1897,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // model) live on the Station: say they could not load, here,
                 // rather than dropping their rows without a word, unless the
                 // page already says so above.
-                stationSettingsHidden ? null : (
+                !stationSettingsHidden &&
+                (renderAccountNotice('compact') ?? (
                   <StationSettingsFailure
                     variant="compact"
                     title="Couldn't load Station chat settings"
                     error={configError}
                     onRetry={retryConfigRead}
                   />
-                )
+                ))
               ) : (
                 <StationConfigSection
                   section="chat"

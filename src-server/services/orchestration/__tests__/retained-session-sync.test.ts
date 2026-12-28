@@ -5,19 +5,24 @@ import type {
   ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
 import { raceWithSignal } from '../../../utils/bounded-async.js';
+import { registerOperatorOwnerSource } from '../../identity/operator-owner.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import { sessionToolRestriction } from '../session-tool-restriction.js';
 
+// The fixture's default user stands for the Station's owner.
+testUsesOwnerIds('owner');
 const temporary = trackTempDirs();
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -133,7 +138,11 @@ class SyncAdapter extends GateTestAdapter {
   }
 }
 
-async function fixture(persistSession = true, adapterStopTimeoutMs?: number) {
+async function fixture(
+  persistSession = true,
+  adapterStopTimeoutMs?: number,
+  owner = 'owner',
+) {
   const root = temporary('station-retained-sync-');
   const adapter = new SyncAdapter();
   const store = new EventStore(join(root, 'events.sqlite'));
@@ -160,16 +169,16 @@ async function fixture(persistSession = true, adapterStopTimeoutMs?: number) {
         provider: 'claude',
         persistSession,
         cwd: root,
-        metadata: { userId: 'owner' },
+        metadata: { userId: owner },
       },
     },
-    { userId: 'owner' },
+    { userId: owner },
   );
   await vi.waitFor(
     () =>
-      expect(service.canUserMutateSession('retained', 'owner', undefined)).toBe(
-        true,
-      ),
+      expect(
+        service.canUserMutateSession('retained', owner, undefined, false),
+      ).toBe(true),
     { timeout: 10_000 },
   );
   await service.dispatchWithReceipt(
@@ -177,7 +186,7 @@ async function fixture(persistSession = true, adapterStopTimeoutMs?: number) {
       type: 'sendTurn',
       input: { threadId: 'retained', input: 'original work' },
     },
-    { userId: 'owner' },
+    { userId: owner },
   );
   await vi.waitFor(
     async () =>
@@ -193,7 +202,7 @@ async function fixture(persistSession = true, adapterStopTimeoutMs?: number) {
     clientTurnId: 'reserved-sync',
     signal: new AbortController().signal,
     assertCurrent() {},
-    context: { userId: 'owner' },
+    context: { userId: owner },
   };
   return { adapter, service, input, registry };
 }
@@ -595,4 +604,52 @@ test('a nonpersistent native Session refuses sync before restart or another turn
   );
   expect(f.adapter.starts).toHaveLength(1);
   expect(f.adapter.sends).toHaveLength(1);
+});
+
+describe('a retained Session the owner started from an old device of theirs', () => {
+  const OLD_PHONE = 'human:device:old-phone';
+  const PERSON = 'human:account:alice';
+  const ownersIds = new Set<string>();
+  beforeEach(() => {
+    ownersIds.clear();
+    ownersIds.add(OLD_PHONE);
+    registerOperatorOwnerSource({
+      isOperatorOwned: (id) => ownersIds.has(id),
+      operatorOwnedIds: () => [LOCAL_OPERATOR_PRINCIPAL_ID, ...ownersIds],
+    });
+  });
+  afterEach(() => registerOperatorOwnerSource(undefined));
+
+  test.each([
+    ['the owner may sync it', LOCAL_OPERATOR_PRINCIPAL_ID, true],
+    ['another person may not sync it', PERSON, false],
+  ] as const)('%s', async (_label, userId, allowed) => {
+    const f = await fixture(true, undefined, OLD_PHONE);
+    const outcome = f.service.assertRetainedSessionSyncAvailable('retained', {
+      userId,
+    });
+    if (allowed) await expect(outcome).resolves.toBeUndefined();
+    else await expect(outcome).rejects.toThrow('group_sync_unavailable');
+  });
+
+  test('another person’s Session, and one that does not exist, stay refused to the owner', async () => {
+    // An engine starts for the owner alone, so the Session is recorded while
+    // the person's id is let in, and the id is the person's own again after.
+    ownersIds.add(PERSON);
+    const f = await fixture(true, undefined, PERSON);
+    ownersIds.delete(PERSON);
+    for (const threadId of ['retained', 'missing']) {
+      await expect(
+        f.service.assertRetainedSessionSyncAvailable(threadId, {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        }),
+      ).rejects.toThrow('group_sync_unavailable');
+    }
+    // The Session's own recorded owner may sync it.
+    await expect(
+      f.service.assertRetainedSessionSyncAvailable('retained', {
+        userId: PERSON,
+      }),
+    ).resolves.toBeUndefined();
+  });
 });

@@ -60,6 +60,7 @@ vi.mock('../hooks/useAgentSchedule', () => ({
   }),
 }));
 vi.mock('../hooks/useScheduler', () => ({
+  useSchedulerStatus: () => ({ data: undefined }),
   useSchedulerJobs: () => ({
     data: [
       {

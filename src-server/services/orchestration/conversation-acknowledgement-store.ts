@@ -5,6 +5,7 @@ import {
   type SessionReadAuthority,
 } from '@kontourai/station-contracts/tenancy';
 import { DEVICE_IDENTITY_PROVIDER } from '../identity/identity-source.js';
+import { isRemoteStationPrincipal } from '../identity/principal-kinds.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../identity/principal-resolver.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { isPersonalFamilyDevice } from '../notifications/delivery/audience-resolver.js';
@@ -56,7 +57,11 @@ function personalAcknowledgementKey(
   principalId: string,
   isOwnerDevice: IsOwnerDevice | undefined,
 ): string | undefined {
-  if (NON_PERSON_KEY_PREFIXES.some((prefix) => principalId.startsWith(prefix)))
+  if (
+    NON_PERSON_KEY_PREFIXES.some((prefix) => principalId.startsWith(prefix)) ||
+    // RD-10: a remote Station is never a person.
+    isRemoteStationPrincipal(principalId)
+  )
     return undefined;
   if (
     principalId === LOCAL_OPERATOR_PRINCIPAL_ID ||

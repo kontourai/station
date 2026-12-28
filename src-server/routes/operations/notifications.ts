@@ -21,8 +21,10 @@ import {
   REST_NOTIFICATION_SOURCE,
 } from '../../services/notifications/notification-service.js';
 import { notificationMetadataSessionId } from '../../services/notifications/notification-session.js';
+import { SOMEBODY_ELSES_PART_CODE } from '../../services/orchestration/somebody-elses-part.js';
 import { CLIENT_SESSION_ID_PATTERN } from '../../services/ssh/client-connection-presence.js';
 import { notificationOps } from '../../telemetry/metrics.js';
+import { errorMessage } from '../../utils/error-message.js';
 import {
   getBody,
   notificationCreateSchema,
@@ -279,11 +281,26 @@ export function createNotificationRoutes(
     }
     const guard = await options.approvalAnswerGuard?.(c);
     if (guard?.withholds(notification)) return guard.refusal();
-    const result = await notificationService.action(
-      param(c, 'id'),
-      param(c, 'actionId'),
-      resolveClientOriginForRequest(c.req.raw),
-    );
+    let result: Awaited<ReturnType<NotificationService['action']>>;
+    try {
+      result = await notificationService.action(
+        param(c, 'id'),
+        param(c, 'actionId'),
+        resolveClientOriginForRequest(c.req.raw),
+      );
+    } catch (error) {
+      if ((error as { code?: unknown })?.code !== SOMEBODY_ELSES_PART_CODE)
+        throw error;
+      // The card stays, and can still be declined.
+      return c.json(
+        {
+          success: false,
+          code: SOMEBODY_ELSES_PART_CODE,
+          error: errorMessage(error),
+        },
+        403,
+      );
+    }
     if (result === 'not-found') {
       return c.json({ success: false, error: 'Notification not found' }, 404);
     }

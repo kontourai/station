@@ -56,6 +56,7 @@ async function station() {
       authority: () => authority,
       current: () => true,
       allows: () => true,
+      runsAgents: () => true,
     }),
   );
   close.push(() => service.close());

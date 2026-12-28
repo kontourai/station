@@ -18,6 +18,7 @@
  * and the service's Agent resolution (after it prepared the start, the last
  * await before the engine start).
  */
+
 import { randomUUID } from 'node:crypto';
 import {
   mkdirSync,
@@ -34,10 +35,15 @@ import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contract
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import {
   DELEGATION_PROVENANCE_METADATA_KEY,
+  READ_BY_OTHERS_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
   STATION_TOOLS_START_PARAMETER_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  type TenantExecutionContext,
+  tenantExecutionContextFromSession,
+} from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -94,6 +100,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
   INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { isHostedTenantExecutionRequired } from '../../bootstrap/hosted-tenant-mode.js';
 import { builtinStationControlServerPath } from '../../bootstrap/station-control-runtime-env.js';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
@@ -104,12 +111,16 @@ import {
   mintStationControlMcpHeaderAuth,
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
+import { composeProjectCoordinationRuntime } from '../../project-coordination-runtime.js';
 import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const CURRENT_API = 'http://station-dispatch-spawn.test';
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-dispatch-spawn';
+/** The owner's tablet, paired to read and operate only: without the owner's standing. */
+const TABLET_CREDENTIAL = 'test-only-tablet-credential-dispatch-spawn';
+const TABLET = { id: 'kitchen-tablet', name: 'Tablet', kind: 'device' };
 const ASSURANCE = 'station_control_assurance_insufficient';
 const ROLE = 'station_control_role_required';
 // The spawn-side refusal crosses the dispatch as a code only, so it carries
@@ -156,6 +167,10 @@ const support = vi.hoisted(() => ({
   projectAgents: new Map<string, string[]>(),
   /** The Agent each caller session runs. */
   callerAgents: new Map<string, string>(),
+  /** Others could read the calling chat when it started. */
+  callerReadByOthers: false,
+  /** What a Project's Sessions start from, as the runtime gives it. */
+  projectSessionContext: undefined as unknown,
 }));
 
 vi.mock('../runtime-route-support.js', () => {
@@ -397,6 +412,8 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     support.agents.clear();
     support.projectAgents.clear();
     support.callerAgents.clear();
+    support.callerReadByOthers = false;
+    support.projectSessionContext = undefined;
     for (const close of closers.splice(0)) await close();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -455,6 +472,14 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       eventStore,
       adoptionLedger: eventStore.createAdoptionLedger(),
       listProjects: () => support.projectDirs,
+      ...(support.projectSessionContext
+        ? { projectSessionContext: support.projectSessionContext }
+        : {}),
+      // Hosted or not, as `runtime-initialize.ts` asks it.
+      requireTenantExecutionContext: isHostedTenantExecutionRequired,
+      validateRecoveredTenantExecutionContext: (
+        context: TenantExecutionContext | undefined,
+      ) => context && tenantExecutionContextFromSession(context),
       // What `runtime-initialize.ts` wires: the connection's own default.
       ...(support.withoutConnectionReader
         ? {}
@@ -542,6 +567,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         metadata: {
           userId: LOCAL_OPERATOR_PRINCIPAL_ID,
           adoptedFromThreadId: 'attached',
+          ...(support.callerReadByOthers
+            ? { [READ_BY_OTHERS_METADATA_KEY]: true }
+            : {}),
           ...(project
             ? { [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project }
             : {}),
@@ -743,17 +771,22 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
+          [OPERATOR_CREDENTIAL, TABLET_CREDENTIAL].includes(credential),
         authorizeCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL,
+          [OPERATOR_CREDENTIAL, TABLET_CREDENTIAL].includes(credential),
         verifyOperatorCredential: (credential: string) =>
           credential === OPERATOR_CREDENTIAL,
         resolveGrantedScope: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL
+          [OPERATOR_CREDENTIAL, TABLET_CREDENTIAL].includes(credential)
             ? 'orchestration:read orchestration:operate'
             : undefined,
-        identifyDevice: () => undefined,
-        devicePairing: deepStub({}),
+        identifyDevice: (credential: string) =>
+          credential === TABLET_CREDENTIAL ? TABLET : undefined,
+        credentialHasOwnerStanding: () => false,
+        devicePairing: deepStub({
+          identifyDevice: (credential: string) =>
+            credential === TABLET_CREDENTIAL ? TABLET : undefined,
+        }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -1308,6 +1341,109 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     },
   );
 
+  describe('what a delegated session starts from', () => {
+    const NOTE = 'Hiring plan for the spring';
+    const BRIEF = 'Run npm test before saying done.';
+    /** A Project with a brief everybody may have and a note of its owner's. */
+    async function project(readByOthers: boolean) {
+      support.callerReadByOthers = readByOthers;
+      const composed = await setup();
+      layout();
+      const [dir] = support.projectDirs;
+      const home = makeTempDir('delegated-session-memory-');
+      const previews = new FeaturePreviewRegistry(home, {
+        debug() {},
+        info() {},
+        warn() {},
+        error() {},
+      } as never);
+      const { memory, sessionContext } = composeProjectCoordinationRuntime({
+        knowledge: deepStub({}) as never,
+        preview: previews.bind({
+          id: 'project-coordination',
+          label: 'Project memory',
+          description: 'Project memory notes',
+        }),
+        projectHomeDir: home,
+        getProject: () =>
+          ({ ...dir, name: 'Project A', instructions: BRIEF }) as never,
+      });
+      await previews.setEnabled('project-coordination', true);
+      await memory.createNote(
+        dir!.slug,
+        { title: NOTE, body: '' },
+        { kind: 'person', label: 'Project owner' },
+      );
+      support.projectSessionContext = sessionContext;
+      return { ...composed, adapter: composed.restart() };
+    }
+    /** Through the tool's own request; answers what the session starts from. */
+    async function delegate(
+      f: { base: string; adapter: RecordingAcpAdapter },
+      from: string,
+      route: keyof typeof DISPATCH = 'POST /delegations',
+    ) {
+      const { path, body } = DISPATCH[route]();
+      const before = f.adapter.starts.length;
+      const response = await post(
+        f.base,
+        path,
+        as('bearer-exposed', from),
+        body,
+      );
+      expect(response.status, response.detail).toBe(200);
+      const start = f.adapter.starts[before]!.input;
+      const turn = await waitFor(
+        () => f.adapter.turns.find((item) => item.threadId === start.threadId),
+        (found) => found !== undefined,
+      );
+      const said = `${turn!.input}\n${turn!.ambientContext ?? ''}`;
+      expect(said).toContain(BRIEF);
+      return { id: start.threadId, metadata: start.metadata, said };
+    }
+
+    test.each(ROUTES)(
+      '%s: a chat others read delegates without the owner’s own notes, however far down',
+      async (route) => {
+        const f = await project(true);
+        const first = await delegate(f, 'op-caller-a', route);
+        expect(first.said).not.toContain(NOTE);
+        expect(first.metadata?.[READ_BY_OTHERS_METADATA_KEY]).toBe(true);
+      },
+    );
+
+    test.each(ROUTES)(
+      '%s: the owner’s own chat delegates with their notes, as before',
+      async (route) => {
+        const f = await project(false);
+        const first = await delegate(f, 'op-caller-a', route);
+        expect(first.said).toContain(NOTE);
+        expect(first.metadata).not.toHaveProperty(READ_BY_OTHERS_METADATA_KEY);
+      },
+    );
+
+    test('a delegated session keeps to it when its engine is started again', async () => {
+      const f = await project(true);
+      const { id } = await delegate(f, 'op-caller-a');
+      await waitFor(
+        () => f.eventStore.listEvents(id).map(({ payload }) => payload.method),
+        (methods) => methods.includes('turn.completed'),
+      );
+      const again = f.restart();
+      const response = await post(
+        f.base,
+        `/api/orchestration/delegations/${encodeURIComponent(id)}/continue`,
+        operatorUi,
+        { message: 'and then' },
+      );
+      expect(response.status, response.detail).toBe(200);
+      expect(
+        again.starts[0]!.input.metadata?.[READ_BY_OTHERS_METADATA_KEY],
+      ).toBe(true);
+      expect(JSON.stringify(again.turns)).not.toContain(NOTE);
+    });
+  });
+
   // Owner decision 2026-10-13: an agent in a Project that starts a session
   // and names no workspace starts it in its own Project. Started for real:
   // the session runs in the Project's working directory and its start
@@ -1720,6 +1856,72 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     expect(adapter.starts.map((start) => start.cwd)).toEqual([folder]);
     expect(realpathSync(folder)).toBe(join(root, 'proj', 'sub'));
   });
+
+  // RD-1 through the caller records this composition builds itself: a turn
+  // from a device without the owner's standing runs without the owner's powers,
+  // and so does what it starts. `narrowed-turn-standing.test.ts` holds the rule
+  // over records it wires on its own.
+  test.each([
+    ['the computer', OPERATOR_CREDENTIAL, false],
+    ['a tablet with limited access', TABLET_CREDENTIAL, true],
+  ])(
+    'an agent’s tool call after a message from %s has that device’s powers',
+    async (_sender, credential, narrowed) => {
+      support.withoutConnectionReader = true;
+      const { base, adapter } = await setup();
+      const service = support.service as OrchestrationService;
+      const { folder } = layout();
+      support.agents.set('writer', { name: 'Writer' });
+      const message = DISPATCH['POST /chat']();
+      const sent = await post(
+        base,
+        message.path,
+        {
+          'content-type': 'application/json',
+          authorization: `Bearer ${credential}`,
+        },
+        message.body,
+      );
+      expect([sent.status, sent.code], sent.detail).toEqual([200, undefined]);
+      const chat = adapter.turns[0]!.threadId;
+      // The owner's chat either way; only the powers differ.
+      await waitFor(
+        () => service.sessionRecordedOwnerId(chat),
+        (owner) => owner === LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
+      expect(adapter.starts).toHaveLength(1);
+
+      // Its agent starts a task in a folder any of the owner's agents may use:
+      // the task has the powers of the turn that started it.
+      const task = DISPATCH['POST /delegations']({
+        kind: 'directory',
+        cwd: folder,
+      });
+      const started = await post(base, task.path, as('bound', chat), task.body);
+      expect([started.status, started.code], started.detail).toEqual([
+        200,
+        undefined,
+      ]);
+      expect(adapter.starts).toHaveLength(2);
+      expect(service.isTurnNarrowed(adapter.starts[1]!.input.threadId)).toBe(
+        narrowed,
+      );
+
+      // Where Station cannot tell which folder a task would run in, only the
+      // owner's own powers may start it.
+      const elsewhere = DISPATCH['POST /delegations']();
+      const answer = await post(
+        base,
+        elsewhere.path,
+        as('bound', chat),
+        elsewhere.body,
+      );
+      expect([answer.status, answer.code], answer.detail).toEqual(
+        narrowed ? [403, ROLE] : [200, undefined],
+      );
+      expect(adapter.starts).toHaveLength(narrowed ? 2 : 3);
+    },
+  );
 
   // #6067 second review, findings 4 and 5: what a chat's default tools were
   // admitted to start is decided again where the engine is spawned, on

@@ -201,6 +201,8 @@ export interface ChatMessage {
    * step it stopped otherwise reads as cancelled for no reason.
    */
   steerInterruptedRun?: boolean;
+  /** Why this turn ran without the chat's full access; the bubble says so. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /**
    * A check-back Station sent into the chat (the agent scheduled it): sent

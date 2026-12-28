@@ -11,7 +11,7 @@ import {
 } from '@kontourai/station-contracts/layout';
 
 /** The one config key this module owns. */
-const WORKING_DIRECTORY_KEY = 'workingDirectory';
+export const WORKING_DIRECTORY_KEY = 'workingDirectory';
 
 /**
  * The config key naming WHICH of the project's repos a repository-bound layout is about

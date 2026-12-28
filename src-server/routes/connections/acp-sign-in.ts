@@ -49,6 +49,7 @@ import {
   isManagedEngineRefusal,
   managedEngineRefusalBody,
 } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
@@ -140,7 +141,7 @@ function browserOnHost(c: Context): boolean {
 function maySignOutHere(c: Context): boolean {
   const request = c.req.raw;
   return (
-    isOperatorInPersonNotAgent(request) &&
+    isOperatorActingInPerson(request) &&
     (isBoundRuntimeLocalOperator(request) ||
       getRuntimeAuthenticatedRequestPrincipal(request)?.authority ===
         'operator-credential') &&

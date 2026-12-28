@@ -57,7 +57,10 @@ id-plus-secret split, so possession of the token is the whole authentication.
 `/api/environments/peers` use, because *minting a share mints a credential*.
 The named pairing presets omit `access:manage`, but historical/default grants
 can include it. This is a scope boundary, not a blanket operator-only identity
-check: share operations also use the request's session-read authority. The `GET` is deliberately not split down to
+check. Share operations also use the request's Session read authority.
+Minting a link requires permission to change the chat. A caller with only
+read access gets the same 404 as for a missing answer, and Station stores
+no link. The `GET` is deliberately not split down to
 `orchestration:read`: the list names which answers have been published and to
 how many live links, which is a relationship fact of the same class
 `/api/environments/peers` is gated for.

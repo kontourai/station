@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Updated person binding approval (administrator binding, deviceOwner), Project delete and brief roles, preferences and person feed for operator-bound devices, custom appearance identity, monitoring rows, Task code review owner, Boards and the visibility example. Checked against runtime-routes.ts, projects.ts, connected-account-owner.ts, the account preferences and person notification routes, and the pairing-routes tests.","inputs":["docs/reference/api.md"]}
+  ]
+}

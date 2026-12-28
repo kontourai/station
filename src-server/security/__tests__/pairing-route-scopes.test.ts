@@ -10,11 +10,13 @@ import {
 } from '@kontourai/station-contracts';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { isOperatorSessionLeaf } from '../../services/identity/operator-sessions.js';
 import {
   assertRuntimeHttpRouteCoverage,
   credentialAuthorizedForScope,
   EXTERNAL_SURFACE_CAPABILITY_TABLE,
   findUnclassifiedRuntimeHttpRoutes,
+  isDeviceAccessManagementLeaf,
   isLeafScopeDeclared,
   matchPairingScopeRule,
   PAIRING_SCOPE_CATCH_ALL_MOUNT_EXCEPTIONS,
@@ -30,6 +32,27 @@ import {
 } from './pairing-route-leaf-scan.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+test.each([
+  ['/api/pairing/devices/phone/owner', true],
+  ['/api/pairing/logins/owner', true],
+  ['/api/pairing/people/human%3Alocal%3Aoperator/tokens/one/keep', false],
+  ['/api/pairing/waiting-tokens/keep', false],
+] as const)('owner answer admission for POST %s', (path, deviceAnswer) => {
+  const route = { method: 'POST', path };
+  expect(requiredPairingScope(route.method, path)).toBe('access:manage');
+  expect(isOperatorSessionLeaf(route.method, path)).toBe(true);
+  expect(isDeviceAccessManagementLeaf(route)).toBe(deviceAnswer);
+  expect(
+    pairingScopeSatisfiesHttpRoute('access:devices', 'access:manage', route),
+  ).toBe(deviceAnswer);
+  // With no granted scope, only the verified-home owner-answer exception can match.
+  expect(
+    pairingScopeSatisfiesHttpRoute('', 'access:manage', route, false, true),
+  ).toBe(deviceAnswer);
+  expect(isOperatorSessionLeaf('GET', path)).toBe(false);
+  expect(isOperatorSessionLeaf('POST', `${path}/extra`)).toBe(false);
+});
 
 test.each([
   ['POST', 'archive-preparations'],

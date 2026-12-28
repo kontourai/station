@@ -6,12 +6,29 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createTaskRoutes } from '../../../routes/orchestration/tasks.js';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  type RuntimeAuthenticatedRequestPrincipal,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import {
   DevicePairingService,
   type PairingApproval,
 } from '../../../services/ssh/device-pairing-service.js';
+import {
+  INTERNAL_CONTROL_CALLER_BINDING_HEADER,
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
+
+import {
+  getInternalApiToken,
+  INTERNAL_API_TOKEN_HEADER,
+} from '../../../utils/internal-api-token.js';
+import {
+  createRequestPrincipalChecks,
+  ownerStandingChanged,
+} from '../request-principal-current.js';
 import {
   type CurrentRuntimeRequestPrincipalSecurity,
   isRuntimeRequestPrincipalCurrent,
@@ -169,4 +186,87 @@ describe('current runtime request principal scope replay', () => {
       [],
     );
   });
+});
+
+describe('standing recorded on a request', () => {
+  const internal: RuntimeAuthenticatedRequestPrincipal = {
+    kind: 'internal',
+    credential: getInternalApiToken(),
+    authority: undefined,
+    source: 'bearer',
+  };
+  const phone: RuntimeAuthenticatedRequestPrincipal = {
+    kind: 'credential',
+    credential: 'phone',
+    deviceKind: 'device',
+    deviceId: 'phone',
+    authority: 'device-credential',
+    source: 'bearer',
+  };
+  const security = (owner: boolean) => ({
+    authorizeCredential: () => true,
+    resolveGrantedScope: () => 'orchestration:read orchestration:operate',
+    identifyDevice: () => undefined,
+    credentialHasOwnerStanding: vi.fn(() => owner),
+  });
+
+  test.each([
+    [
+      'an agent',
+      internal,
+      { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
+    ],
+    [
+      'Station Control',
+      internal,
+      { [INTERNAL_CONTROL_CALLER_BINDING_HEADER]: 'station-control-caller' },
+    ],
+    ['the internal token', internal, {}],
+    [
+      'another Station',
+      { ...phone, deviceKind: 'delegation', standing: 'narrowed' },
+      {},
+    ],
+    [
+      'a webhook',
+      { ...internal, kind: 'credential', authority: 'operator-credential' },
+      {},
+    ],
+    ['recovery without a standing record', phone, {}],
+  ] as const)(
+    '%s keeps its existing authority without a principal resolver',
+    (_label, principal, headers) => {
+      const request = new Request('http://station.test/scheduler/webhook', {
+        method: 'POST',
+        headers: {
+          ...headers,
+          ...(principal.kind === 'internal'
+            ? { [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken() }
+            : {}),
+        },
+      });
+      setRuntimeAuthenticatedRequestPrincipal(request, principal);
+      const live = security(true);
+      expect(ownerStandingChanged(request, live)).toBe(false);
+      expect(live.credentialHasOwnerStanding).not.toHaveBeenCalled();
+      expect(
+        createRequestPrincipalChecks(live).isRequestPrincipalCurrent(request),
+      ).toBe(true);
+    },
+  );
+
+  test.each(['owner-device', 'narrowed'] as const)(
+    'a phone admitted as %s keeps only that standing',
+    (standing) => {
+      const request = new Request('http://station.test/scheduler/jobs');
+      setRuntimeAuthenticatedRequestPrincipal(request, { ...phone, standing });
+      const live = security(standing === 'owner-device');
+      const { isRequestPrincipalCurrent } = createRequestPrincipalChecks(live);
+      expect(ownerStandingChanged(request, live)).toBe(false);
+      expect(isRequestPrincipalCurrent(request)).toBe(true);
+      live.credentialHasOwnerStanding.mockReturnValue(standing === 'narrowed');
+      expect(ownerStandingChanged(request, live)).toBe(true);
+      expect(isRequestPrincipalCurrent(request)).toBe(false);
+    },
+  );
 });

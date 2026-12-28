@@ -34,6 +34,7 @@ import {
   createInboxHarness,
   eventually,
   OWNER,
+  READ_ONLY_READER,
   READER,
   STRANGER,
 } from './helpers/thread-inbox-harness.js';
@@ -540,7 +541,11 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       previous: 'old text',
       message: revised,
     };
-    expect((await world.as(READER, () => update(edit))).status).toBe(409);
+    // Somebody who may read the chat but is not its owner changes nothing
+    // in it; READER is one of the owner's own ids, so it is the owner here.
+    expect((await world.as(READ_ONLY_READER, () => update(edit))).status).toBe(
+      409,
+    );
     expect((await update(edit)).status).toBe(200);
     expect((await update(edit)).status).toBe(409);
     expect(
@@ -1779,14 +1784,25 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       whenBusy: 'queue',
     });
     expect(held.status, await held.clone().text()).toBe(202);
-    // The reader may read and continue the conversation, so the live path
-    // would otherwise take the key's turn claim.
+    // READER is one of the owner's own ids: other words under the owner's
+    // own held key are a conflict, never a second entry.
     for (const extra of [{}, { whenBusy: 'queue' }]) {
       const squat = await world.as(READER, () =>
         world.send('owner-key', 'from the reader', extra),
       );
       expect(squat.status, await squat.clone().text()).toBe(409);
-      expect(await squat.json()).toMatchObject({ code: 'inbox_key_held' });
+      expect(await squat.json()).toMatchObject({
+        code: 'client_turn_input_conflict',
+      });
+    }
+    // Somebody who may read the chat but is not its owner is told the key
+    // is held, and nothing of theirs is sent under it.
+    for (const extra of [{}, { whenBusy: 'queue' }]) {
+      const reader = await world.as(READ_ONLY_READER, () =>
+        world.send('owner-key', 'from a reader', extra),
+      );
+      expect(reader.status, await reader.clone().text()).toBe(409);
+      expect(await reader.json()).toMatchObject({ code: 'inbox_key_held' });
     }
     // Someone who may not read the conversation is not told about the key.
     const stranger = await world.as(STRANGER, () =>
@@ -1815,12 +1831,28 @@ describe('POST /chat whenBusy queue (#3568)', () => {
       whenBusy: 'queue',
     });
     expect(held.status).toBe(202);
-    const squat = await world.as(READER, () =>
+    // Here the change rule answers before any key: somebody who may read the
+    // chat but is not its owner may not continue it, so nobody but its
+    // owner reaches the held-key answer on this route, and nothing is sent.
+    const reader = await world.as(READ_ONLY_READER, () =>
+      world.continueSend('owner-key', 'from a reader'),
+    );
+    expect(reader.status, await reader.clone().text()).toBe(400);
+    expect(await reader.json()).toMatchObject({
+      error: 'The requested conversation is unavailable.',
+    });
+    expect(world.continuations).toEqual([]);
+    // READER is one of the owner's own ids: it is not refused as somebody
+    // else and goes on to the owner's continuation (a stand-in here; the
+    // runtime's answers from the held entry, `execution-target-execution.ts`).
+    const own = await world.as(READER, () =>
       world.continueSend('owner-key', 'from the reader'),
     );
-    expect(squat.status, await squat.clone().text()).toBe(409);
-    expect(await squat.json()).toMatchObject({ code: 'inbox_key_held' });
-    expect(world.continuations).toEqual([]);
+    expect(await own.text()).not.toContain('inbox_key_held');
+    expect(world.continuations).toEqual([
+      { clientTurnId: 'owner-key', userId: READER },
+    ]);
+    world.continuations.length = 0;
     // Control: a key of the reader's own reaches the continuation.
     await world.as(READER, () => world.continueSend('reader-key', 'mine'));
     expect(world.continuations).toEqual([
@@ -2294,7 +2326,19 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
 
   test("another member's tap on the held Continue key is refused: it is already being continued", async () => {
     const { world } = await queuedContinuation();
-    const other = await world.as(READER, () =>
+    // READER is one of the owner's own ids: its tap is the owner's own
+    // Continue, which answers the entry already waiting.
+    const own = await world.as(READER, () =>
+      world.send(
+        turnInterruptedContinueClientTurnId(BOUNDARY),
+        TURN_INTERRUPTED_CONTINUE_PROMPT,
+      ),
+    );
+    expect(own.status, await own.clone().text()).toBe(202);
+    expect(await own.json()).toMatchObject({ data: { outcome: 'queued' } });
+    // Somebody who may read the chat but is not its owner is told the key
+    // is held, and nothing of theirs is sent under it.
+    const other = await world.as(READ_ONLY_READER, () =>
       world.send(
         turnInterruptedContinueClientTurnId(BOUNDARY),
         TURN_INTERRUPTED_CONTINUE_PROMPT,

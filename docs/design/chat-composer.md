@@ -2520,6 +2520,17 @@ the same label to the native menu item. On touch, the floating button sits
 
 ## 4. API parity contract
 
+Project members on a personal Station can see Agents shared with their
+Project, but cannot start Agent turns from the composer. The model picker and remote Station
+catalog are for the Station owner.
+
+Continuing a chat requires permission to change it. If part of the chat
+belongs to someone else, Station refuses the owner's send with 403
+(`chat-part-somebody-elses`). A refused steer goes back into the draft,
+ahead of any text typed while it was sending. When a turn runs without
+the chat's full access, a note below the message explains why. Consecutive
+messages with the same reason share one note.
+
 Composer sends use the canonical foreground execution surface. The internal
 orchestration command union is broader than the public `/commands` schema:
 `startSession` and `sendTurn` are not accepted public HTTP commands.
@@ -2589,6 +2600,7 @@ the brief while Station loads its controls. If loading fails, the title, goal
 and checklist remain readable. **Retry** loads the controls again
 without creating a Task. In a paired chat or a conversation record, the brief
 is read-only. Open the original chat on its Station to create the Task.
+Creating a Task from the brief requires permission to change that chat.
 While an automation rule holds the original chat, the brief stays readable
 and explains why **Create Task** is unavailable.
 

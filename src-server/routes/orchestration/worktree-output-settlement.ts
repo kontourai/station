@@ -26,6 +26,7 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -196,7 +197,7 @@ export function createWorktreeOutputSettlementRoutes(deps: {
   orchestration: Pick<
     OrchestrationService,
     | 'canUserReadSession'
-    | 'canUserMutateSession'
+    | 'canUserEndSession'
     | 'readSession'
     | 'successorConversationId'
   >;
@@ -299,10 +300,11 @@ export function createWorktreeOutputSettlementRoutes(deps: {
     const authority = deps.authority(c.req.raw);
     const mayMutate = () =>
       [requested, id].every((session) =>
-        deps.orchestration.canUserMutateSession(
+        deps.orchestration.canUserEndSession(
           session,
           authority.userId,
           authority.tenantExecutionContext,
+          isNarrowedDeviceRequest(c.req.raw),
         ),
       );
     if (!deps.current(c.req.raw) || !person(c.req.raw) || !mayMutate())

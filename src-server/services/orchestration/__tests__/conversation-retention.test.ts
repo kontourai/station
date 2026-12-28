@@ -14,6 +14,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { BoardStore } from '../../board/board-store.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createStorageReport } from '../../infra/storage-report.js';
 import { attachmentBlobRefFor } from '../attachment-blob-store.js';
 import { startConversationRetention } from '../conversation-retention-job.js';
@@ -21,7 +22,7 @@ import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
-const owner = 'retention-owner';
+const owner = LOCAL_OPERATOR_PRINCIPAL_ID;
 const timestamp = '2025-01-01T00:00:00.000Z';
 const future = () => Date.now() + 40 * 86_400_000;
 

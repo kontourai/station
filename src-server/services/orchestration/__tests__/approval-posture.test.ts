@@ -41,6 +41,7 @@ import {
   installManagedApprovalCeiling,
   ManagedApprovalCeilingRefusedError,
 } from '../../../security/managed-approval-ceiling.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ApprovalPosture } from '../approval-posture.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -177,6 +178,35 @@ const desktop: ClientOrigin = {
   reported: { version: 1, surface: 'desktop', build: '1' },
 };
 
+/**
+ * Every chat here is the Station owner's: a coding engine starts for nobody
+ * else (`coding-engine-for-others.ts`), and this suite is about approvals.
+ */
+class OwnersOrchestrationService extends OrchestrationService {
+  override dispatch(
+    ...[command, context, internal]: Parameters<
+      OrchestrationService['dispatch']
+    >
+  ): ReturnType<OrchestrationService['dispatch']> {
+    return super.dispatch(
+      command.type === 'startSession'
+        ? {
+            ...command,
+            input: {
+              ...command.input,
+              metadata: {
+                userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+                ...command.input.metadata,
+              },
+            },
+          }
+        : command,
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID, ...context },
+      internal,
+    );
+  }
+}
+
 describe('server-ordered approval posture (#2436)', () => {
   let tmp: string;
   let store: EventStore;
@@ -190,8 +220,10 @@ describe('server-ordered approval posture (#2436)', () => {
   let service: OrchestrationService;
 
   function createService(): OrchestrationService {
-    return new OrchestrationService({
+    return new OwnersOrchestrationService({
       adapterRegistry: registry([claude, codex, acp]),
+      // As at a Station only its owner has used so far.
+      unnamedFullAccessIsOwners: () => true,
       eventBus: bus,
       eventStore: store,
       acpApprovalControl: (connectionId) => acpControls[connectionId],
@@ -578,6 +610,15 @@ describe('server-ordered approval posture (#2436)', () => {
       resumeCursor: { cursor: 'resume-dormant' },
       createdAt: '2026-09-01T00:00:00.000Z',
       updatedAt: '2026-09-01T00:00:05.000Z',
+    });
+    store.appendEvent({
+      eventId: 'started-before-restart',
+      provider: 'claude',
+      threadId: 't-dormant',
+      createdAt: '2026-09-01T00:00:00.000Z',
+      method: 'session.started',
+      sessionId: 't-dormant',
+      metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     });
     store.appendEvent({
       eventId: 'posture-before-restart',
@@ -1124,7 +1165,10 @@ describe('server-ordered approval posture (#2436)', () => {
         createdAt: '2026-09-01T00:00:01.000Z',
         method: 'session.started',
         sessionId: threadId,
-        metadata: stamp === undefined ? {} : { stationConfinement: stamp },
+        metadata: {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          ...(stamp === undefined ? {} : { stationConfinement: stamp }),
+        },
       } as CanonicalRuntimeEvent);
       if (recordedNever)
         store.appendEvent({
@@ -1429,12 +1473,13 @@ describe('server-ordered approval posture (#2436)', () => {
             threadId,
             provider: options.provider ?? 'claude',
             metadata: {
+              userId: LOCAL_OPERATOR_PRINCIPAL_ID,
               agentSlug: 'target-agent',
               delegation: options.claimed ?? context,
             },
           },
         },
-        {},
+        { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
         {
           resourceAdmissionIntent: 'delegated_background',
           conversationIdentity: {
@@ -1521,8 +1566,10 @@ describe('server-ordered approval posture (#2436)', () => {
     test('refuses delegated full access when the target engine has no sandbox', async () => {
       // Only Codex's own sandbox: Claude has no OS sandbox on this host.
       await service.shutdown();
-      service = new OrchestrationService({
+      service = new OwnersOrchestrationService({
         adapterRegistry: registry([claude, codex, acp]),
+        // As at a Station only its owner has used so far.
+        unnamedFullAccessIsOwners: () => true,
         eventBus: bus,
         eventStore: store,
         acpApprovalControl: (connectionId) => acpControls[connectionId],
@@ -1659,6 +1706,7 @@ describe('server-ordered approval posture (#2436)', () => {
         method: 'session.started',
         sessionId: 'd-dormant-child',
         metadata: {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
           agentSlug: 'target-agent',
           delegation: createChildDelegationContext({
             agentSlug: 'parent-agent',

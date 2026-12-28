@@ -7,6 +7,10 @@ window, take control, or revoke access at any time. It is off by default and
 is separate from [Browser access](browser-workspace.md) and
 [Device](mobile-device-workspace.md) access.
 
+Only a session working for you from this computer, or from a device paired
+with standard access, can ask: work you send from a device paired with less
+access runs without it.
+
 Station does the capture and input through a [Cua Driver](https://cua.ai/docs/cua-driver)
 you install yourself. Station never forwards a tool name or command to the
 driver: it builds every call and always names the approved window.

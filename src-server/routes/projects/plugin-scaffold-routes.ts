@@ -54,9 +54,9 @@ const REFUSAL_MESSAGES: Record<PluginScaffoldWriteRefusal['code'], string> = {
 const logger = createLogger({ name: 'plugin-scaffold-routes' });
 
 /**
- * What a refusal may say about the folder. Any Project member may call this
- * route, and the folder is the operator's: a refusal must not become a way
- * to list it. So entries found in the folder are reported only as counts.
+ * What a refusal may say about the folder. The gate for other people keeps
+ * this route the owner's; behind it a Project member may pass, and the folder
+ * is the operator's: a refusal must not become a way to list it. So entries found in the folder are reported only as counts.
  * Paths named here come from the scaffold itself (its own file list), never
  * from what is on disk.
  */
@@ -83,9 +83,8 @@ function publicRefusalDetail(
 export interface PluginScaffoldRouteDeps {
   dependencies?: PluginScaffoldDependencies;
   /**
-   * Who is asking, for the audit line. Any Project member may scaffold into
-   * an empty Project folder (owner decision, epic #2323), so the record
-   * names the person, not just the Project.
+   * Who is asking, for the audit line: the record names the person, not just
+   * the Project.
    */
   requestPrincipalId?: (c: Context) => string | undefined;
 }
@@ -262,8 +261,8 @@ export function createPluginScaffoldRoutes(
         alreadyPresent: result.alreadyPresent,
         principal: principalOf(c),
       });
-      // Relative paths only: the Project read already discloses its folder,
-      // and this answer has no reason to repeat it. A retry into a folder
+      // Relative paths only: a member asks this too, and the folder is the
+      // owner's. A retry into a folder
       // that already holds exactly this scaffold is the same success, so a
       // lost answer never strands the person.
       return c.json(

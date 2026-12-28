@@ -184,9 +184,10 @@ export function PluginManagementView() {
             : 'Find apps in Discover, or install a plugin from a folder or Git URL.'
         }
         headerActions={
-          <>
-            {/* Beside Install plugin: someone looking to add a plugin is
-                also the person who might want to build one. */}
+          // Beside Install plugin: someone looking to add a plugin is also the
+          // person who might want to build one. It writes to the Station's
+          // computer, so it is there for whoever may install one.
+          canManage && (
             <Button
               variant="secondary"
               className="plugins__registry-btn"
@@ -194,7 +195,7 @@ export function PluginManagementView() {
             >
               New plugin
             </Button>
-          </>
+          )
         }
         listIntro={
           canManage &&

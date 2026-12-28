@@ -37,6 +37,12 @@ export type CreateConversationInput = {
 /** Filters, order and page for a conversation listing. */
 export type ConversationQueryOptions = {
   userId?: string;
+  /**
+   * Any of these owners, in place of `userId`; an empty list matches
+   * nothing. Sent with `userId`, so a store that reads only `userId` still
+   * returns no one else's.
+   */
+  userIds?: readonly string[];
   resourceId?: string;
   limit?: number;
   offset?: number;

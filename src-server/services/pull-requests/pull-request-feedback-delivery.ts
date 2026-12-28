@@ -274,6 +274,11 @@ export interface Candidate {
   /** failing-checks: the failing names as a person reads them, required first. */
   shown?: string[];
   /**
+   * It carries text from somebody who may not write in this repository. Such
+   * a turn is nobody's here, so it never gets the chat's full access.
+   */
+  outsideText: boolean;
+  /**
    * The block's lines: `excerptChars` bounds each quoted excerpt (0: none),
    * `maxItems` how many items are written out (the rest are counted).
    */
@@ -284,6 +289,42 @@ interface ReviewItem {
   key: string;
   thread?: PullRequestReviewThread;
   review?: PullRequestFeedbackReview;
+}
+
+/**
+ * Whether the head branch, and so what it can put into check names, logs, paths
+ * and review findings, is the repository's or this Station's own fork's.
+ */
+function branchIsOurs(observation: PullRequestFeedbackObservation): boolean {
+  if (observation.crossRepository === false) return true;
+  return (
+    observation.viewerLogin !== undefined &&
+    observation.headOwner?.toLowerCase() ===
+      observation.viewerLogin.toLowerCase()
+  );
+}
+
+/** The comments of a thread the message quotes; each one's author counts. */
+function quotedComments(
+  thread: PullRequestReviewThread,
+): PullRequestReviewThread['comments'] {
+  return thread.comments.slice(-1);
+}
+
+/** Whether who wrote `quoted` may write in this repository, as far as is known. */
+function writtenByOutsider(
+  observation: PullRequestFeedbackObservation,
+  quoted: { author: string; authorIsMember?: true },
+): boolean {
+  if (quoted.authorIsMember) return false;
+  const author = quoted.author.toLowerCase();
+  if (!author) return true;
+  return !(
+    author === observation.viewerLogin?.toLowerCase() ||
+    // The pull request's owner, unless it came from somebody else's fork.
+    (author === observation.authorLogin?.toLowerCase() &&
+      branchIsOurs(observation))
+  );
 }
 
 /** Whether `thread`'s newest comment is the agent's own reply. */
@@ -366,6 +407,7 @@ function failingCandidate(
       ...failing.map((check) => `${check.name}\u0001${check.conclusion}`),
     ]),
     summary: { count: failing.length, failing: names },
+    outsideText: !branchIsOurs(observation),
     shown: [
       ...new Set(
         [...failing]
@@ -429,6 +471,14 @@ function reviewCandidate(
     category: 'review-threads',
     signature: digest(fresh.map((item) => item.key).sort()),
     summary: { count: fresh.length, items: fresh.map((item) => item.key) },
+    outsideText:
+      !branchIsOurs(observation) ||
+      fresh
+        .flatMap(({ thread, review }) => [
+          ...(thread ? quotedComments(thread) : []),
+          ...(review ? [review] : []),
+        ])
+        .some((quoted) => writtenByOutsider(observation, quoted)),
     render: (host, excerptChars, maxItems) => {
       const lines: string[] = [];
       const notes = [
@@ -454,7 +504,8 @@ function reviewCandidate(
           lines.push(
             `- ${linked(where, url)}${file ? ' (file)' : ''} ${loginOf(author)}${requesting.has(author.toLowerCase()) ? ' (changes requested)' : ''}`,
           );
-          lines.push(...excerpt(newest?.body, excerptChars));
+          for (const { body } of quotedComments(thread!))
+            lines.push(...excerpt(body, excerptChars));
           if (thread!.totalComments > 1)
             lines.push(
               `  (${thread!.totalComments - 1} earlier ${thread!.totalComments === 2 ? 'comment' : 'comments'} in the thread)`,
@@ -495,6 +546,8 @@ function conflictCandidate(
       'conflicting',
     ]),
     summary: { count: 1 },
+    // Station's own sentence; a branch name is checked before it is named.
+    outsideText: false,
     render: () => {
       const head = BRANCH.test(observation.headRefName)
         ? `\`${observation.headRefName}\``
@@ -544,6 +597,8 @@ function reviewFindingsCandidate(
       required.map((finding) => finding.id),
     ),
     summary: { count: required.length, items: required.map((f) => f.id) },
+    // Reviewer agents wrote it after reading the branch.
+    outsideText: !branchIsOurs(observation),
     render: (_host, excerptChars, maxItems) => {
       const others = review.others
         ? `; ${review.others} ${review.others === 1 ? 'other' : 'others'} in Station`
@@ -999,6 +1054,7 @@ export class PullRequestFeedbackDelivery {
       clientTurnId: batch.key,
       message: batch.message,
       actor: { userId: batch.actor.userId },
+      ...(batch.actor.outsideText ? { outsideText: true as const } : {}),
       sender: {
         kind: 'pull-request-feedback',
         // The Session that receives it, as context (no Session sent it).
@@ -1147,7 +1203,14 @@ export class PullRequestFeedbackDelivery {
       generation: Math.max(...sent.map((section) => section.claim.generation)),
       state: 'submitting',
       message,
-      actor: { userId: actor },
+      actor: {
+        userId: actor,
+        ...(sent.some((section) =>
+          section.parts.some(({ candidate }) => candidate.outsideText),
+        )
+          ? { outsideText: true as const }
+          : {}),
+      },
       createdAt: nowIso,
       summary: sent.map((section) => ({
         prKey: section.claim.prKey,
@@ -1261,6 +1324,8 @@ export class PullRequestFeedbackDelivery {
         category: 'merge-queue-removal',
         signature: landing.id,
         summary: { count: 1 },
+        // The queue's own words, which nobody outside writes.
+        outsideText: false,
         render: (_maxItems, excerptChars) => [
           'Removed from the merge queue. Inspect the queue result before trying to land again.',
           ...excerpt(landing.reason ?? '', excerptChars),

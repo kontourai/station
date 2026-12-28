@@ -11,6 +11,7 @@ import { WAITING_FOR_YOU } from './automationRuns';
 const tone = {
   Active: 'positive',
   Held: 'neutral',
+  "Won't run": 'neutral',
   Paused: 'neutral',
   Running: 'active',
   Done: 'neutral',

@@ -17,6 +17,12 @@
   gap: var(--k-space-6);
 }
 
+.notifications-page__member-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 .notifications-page__filter-row,
 .notifications-page__filter-controls {
   display: flex;

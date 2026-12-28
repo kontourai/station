@@ -8,7 +8,9 @@ and keeping Station updated. To share a Project with someone, read the
 ## Quickstart
 
 This walkthrough goes from a fresh install to a Task you can answer from your
-phone. Each step links to the section that explains it in full.
+phone. Follow it as the Station owner. If someone invited you to a Project,
+open their invitation to see the work they shared. Your Inbox shows mentions
+of you in your Projects.
 
 ### 1. Install and open Station
 
@@ -291,6 +293,25 @@ replies, continue chats, and review work. Start on your computer:
    with access** on the computer (and in the desktop tray), where **Remove**
    ends its access.
 
+Every device you approve is yours unless you say otherwise. A phone that
+signed in through Tailscale with a sign-in that isn't known as yours asks
+**Whose device is this?**: **This is my device**, or that person's device.
+Their device uses Station as them, with only the Projects they're added to.
+Station remembers the answer for that sign-in. This computer's own Tailscale
+sign-in asks nothing while nobody else ever used this Station.
+
+After an update, **Needs you** may ask **Is <sign-in> you?**, once for each
+Tailscale sign-in that devices, chats or automations came under. **It's me**
+makes all of them yours at once. Until you answer you can read those chats but
+not write in them. Once Tailscale on this computer has answered, a device under
+that sign-in opens none of your Projects until you answer; one with limited
+access waits even before that. **Somebody else's** asks once more: Station then
+treats that sign-in as another person, its chats leave your list, and its
+automations stay but don't run. Nothing is deleted. If somebody else uses this
+Station, or somebody connected through Tailscale while Station can't tell which
+Tailscale sign-in this computer has, **Devices with access** may also ask about
+a device you connected with a code: **This is my device**.
+
 Scanning a pairing code on the phone needs a reachable HTTPS address, such as
 the computer's Tailscale HTTPS address, which Station lists first when it is
 configured. Both devices still need access to that address. With the
@@ -352,7 +373,11 @@ Full device access under **More options** before creating the invitation. When
 the phone requests access, review the device and type the six digits shown on
 the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
-Removing a device ends access it already received.
+Removing a device ends access it already received. It also ends what the
+device prepared that nobody has used yet: invitations it created, requests it
+approved that have not finished pairing, and tokens it made. Devices it
+approved stay with their person; remove them separately if they should go
+too.
 
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
@@ -434,6 +459,10 @@ this was available, gets full access on its next turn too: Station relaunches
 Claude Code first and resumes the same conversation. A chat that is waiting on
 you or still running background work, or one on a Station running as root
 outside a sandbox, needs a restart.
+
+If someone else started all or part of a chat, you may be able to read it
+as the Station owner but you can't send or approve anything there. You can
+still deny a request. Start a new chat to continue the work.
 
 ## Read recent conversations offline
 
@@ -2484,8 +2513,9 @@ the drive responds, the conversation moves to its Project.
 
 Station copies what it reads into its own history and search index, so a
 conversation stays in history and in search after the original transcript is
-gone. You can open these conversations, and so can every device you have
-paired with session read access, including a phone.
+gone. On a personal Station you can open these conversations on your own
+paired devices with session read access. Sharing the Project doesn't give
+members access to these chats.
 
 To stop reading conversations from folders outside your Projects, turn off
 **Conversations outside projects** in **Settings → Advanced** (under Host options), then **Save**
@@ -2691,7 +2721,8 @@ this Station's logs and diagnostics don't cover it.
    configuration only through Station's approval prompts, after you agree. It
    will not restart the Station it runs in; it gives you the steps instead.
 4. To file, it shows the complete redacted report first and waits for your
-   yes. It posts the issue itself only when you are the Station owner and this
+   yes. It posts the issue itself only when you're the Station owner using
+   this computer or one of your own devices with full access, and this
    computer's GitHub CLI can label issues in kontourai/station. Otherwise it
    gives you a prefilled link to submit as yourself.
 

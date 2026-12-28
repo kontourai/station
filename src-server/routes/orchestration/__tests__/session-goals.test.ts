@@ -9,6 +9,7 @@ function fixture() {
   let enabled = true;
   let current = true;
   let owner = true;
+  let writes = true;
   let person = true;
   let deviceKind: RuntimeAuthenticatedRequestPrincipal['deviceKind'] = 'device';
   const read = vi.fn(async () => ({ state: 'unsupported' as const }));
@@ -21,7 +22,8 @@ function fixture() {
     orchestration: {
       liveSessionGoalAdapter: () => adapter,
       canUserReadSession: () => owner,
-      canUserMutateSession: () => owner,
+      canUserMutateSession: () => owner && writes,
+      canUserEndSession: () => owner,
     },
     preview: {
       select: (branches) =>
@@ -56,6 +58,9 @@ function fixture() {
     },
     disown: () => {
       owner = false;
+    },
+    onlyEnds: () => {
+      writes = false;
     },
     asAgent: () => {
       person = false;
@@ -162,4 +167,18 @@ describe('Session Goal HTTP admission', () => {
     expect((await post(f.app, command)).status).toBe(200);
     expect(f.control).toHaveBeenCalledExactlyOnceWith('exact', command);
   });
+});
+
+test('who may only end things there pauses and clears a goal, and neither sets nor resumes one', async () => {
+  const f = fixture();
+  f.onlyEnds();
+  for (const operation of ['pause', 'clear'])
+    expect((await post(f.app, { operation })).status, operation).toBe(200);
+  expect(f.control).toHaveBeenCalledTimes(2);
+  for (const body of [
+    { operation: 'resume' },
+    { operation: 'set', objective: 'More work', tokenBudget: null },
+  ])
+    expect((await post(f.app, body)).status, body.operation).toBe(404);
+  expect(f.control).toHaveBeenCalledTimes(2);
 });

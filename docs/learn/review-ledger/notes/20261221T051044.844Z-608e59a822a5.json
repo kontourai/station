@@ -1,0 +1,7 @@
+{
+  "revision": "dfded9f63d7f17d9995979420ad9fdc717b32fed",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Edited in this change for the authority model v2 follow-up; reviewed the edited sections against device-pairing-service.ts, device-owner-migration.ts, runtime-routes.ts, conversations.ts, runtime-http.ts and peer-principal-compat.ts.","inputs":["docs/design/station-connection.md"]}
+  ]
+}

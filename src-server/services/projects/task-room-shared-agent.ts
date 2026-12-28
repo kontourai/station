@@ -19,7 +19,7 @@ import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { agentAudienceAdmits } from '../agents/agent-audience.js';
 import { agentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
 import type { AgentService } from '../agents/agent-service.js';
-import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
+import { principalKind } from '../identity/principal-kinds.js';
 
 import type { SharedComputeGenerations } from '../orchestration/shared-compute-generations.js';
 
@@ -181,8 +181,9 @@ export async function resolveSharedAgentConfiguration(
 ) {
   try {
     const initial = currentMember();
-    if (!initial || !isDeploymentAccountPrincipalId(initial.principal.id))
-      return;
+    // v2 (RD-7): any person member, however they signed in, is held to the
+    // same Project role; the operator and other Stations never come here.
+    if (!initial || principalKind(initial.principal.id) !== 'person') return;
     const slug = agentId(selection.agentId);
     if (isStationAgentIdentity(slug) || sources.agents.isPluginOwnedAgent(slug))
       return;

@@ -178,7 +178,9 @@ When Do Not Track is on, Home does not ask, and the page says that nothing is se
 and that the choice applies when it is turned off. A Detailed choice without a
 current acknowledgement stays pending after that.
 
-A standard paired device may lower or keep tiers. Only the operator (including
+On a personal Station these controls are for the Station owner. A Project
+member cannot change them. The owner's standard paired device may lower or
+keep tiers. Only the operator (including
 one of the owner's own devices with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 or a device with `access:manage` may raise tiers. Agent-originated requests cannot
