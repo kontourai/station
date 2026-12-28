@@ -230,6 +230,7 @@ vi.mock(
 );
 
 vi.mock('../components/coding-layout/DiffPanel', () => ({
+  useWorkingTreeLineCounts: () => undefined,
   ObservedDiffPanel: ({ diff }: { diff: string }) => <pre>{diff}</pre>,
 }));
 
