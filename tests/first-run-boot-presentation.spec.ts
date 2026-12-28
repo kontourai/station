@@ -301,13 +301,38 @@ test.describe('First launch with the installer still loading', () => {
       let requestedPath: string | undefined;
       await page.route('**/assets/InstallerCard-*.js', async (route) => {
         requestedPath = new URL(route.request().url()).pathname;
+        testInfo.annotations.push({
+          type: 'held asset',
+          description: requestedPath,
+        });
         await held;
         await route.continue();
       });
       await mockFirstRunStation(page, 0);
-      await page.goto('/');
-      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
+      // Advance through startup a frame at a time. Once the choice appears,
+      // keep its first labels on screen while Playwright measures the cards.
+      const start = Date.now();
+      await page.clock.install({ time: start - 60_000 });
+      await page.clock.pauseAt(start);
+      await page.goto('/', { waitUntil: 'commit' });
       const choice = page.getByTestId('home-engine-choice');
+      const installers = [
+        { id: 'claude', label: 'Install Claude Code' },
+        { id: 'codex', label: 'Install Codex' },
+      ].map(({ id, label }) => ({
+        label,
+        button: choice.locator(`[data-engine="${id}"]`).getByRole('button'),
+      }));
+      await expect
+        .poll(
+          async () => {
+            await page.clock.runFor(16);
+            return choice.getByRole('heading', { level: 1 }).isVisible();
+          },
+          { timeout: 20_000, intervals: [50] },
+        )
+        .toBe(true);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const places = async () =>
         Promise.all(
           (await choice.locator('.engine-choice__card').all()).map((card) =>
@@ -318,35 +343,27 @@ test.describe('First launch with the installer still loading', () => {
         picture(page, testInfo, `${moment}-${width}-${scheme}`);
       const before = await places();
       expect(before).toHaveLength(3);
-      await expect(
-        choice.getByRole('button', { name: 'Install Claude Code' }),
-      ).toBeDisabled();
-      await expect(
-        choice.getByRole('button', { name: 'Install Codex' }),
-      ).toBeDisabled();
+      for (const { button, label } of installers) {
+        await expect(button).toHaveAccessibleName(label);
+        await expect(button).toBeDisabled();
+      }
       await capture('at-once');
+      await page.clock.resume();
       await expect
         .poll(() => requestedPath)
         .toMatch(/^\/assets\/InstallerCard-[^/]+\.js$/);
-      testInfo.annotations.push({
-        type: 'held asset',
-        description: requestedPath,
-      });
-      const checking = choice
-        .getByRole('button')
-        .filter({ hasText: 'Checking…' });
-      await expect(checking).toHaveCount(2);
-      for (const button of await checking.all())
+      await assertFirstRunEngineChoice(page, { timeout: 20_000 });
+      for (const { button } of installers) {
+        await expect(button).toHaveAccessibleName('Checking…');
         await expect(button).toBeDisabled();
+      }
       expect(await places()).toEqual(before);
       await capture('checking');
       release();
-      await expect(
-        choice.getByRole('button', { name: 'Install Claude Code' }),
-      ).toBeEnabled();
-      await expect(
-        choice.getByRole('button', { name: 'Install Codex' }),
-      ).toBeEnabled();
+      for (const { button, label } of installers) {
+        await expect(button).toHaveAccessibleName(label);
+        await expect(button).toBeEnabled();
+      }
       await expect(choice.getByText('Checking…')).toHaveCount(0);
       expect(await places()).toEqual(before);
       await capture('ready');
