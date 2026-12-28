@@ -23,8 +23,6 @@ import {
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { isPlainLeftClick } from '../utils/attentionOpen';
-import { parseEpochMs } from '../utils/parseEpochMs';
-import { relativeTime } from '../utils/relativeTime';
 import type { WorkFacts } from '../views/home/work-facts';
 import { TaskAgentLine } from '../views/project-page/TaskAgentLine';
 import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
@@ -393,11 +391,6 @@ function TaskShelf({
   );
 }
 
-function activityLabel(at: number) {
-  const age = relativeTime(at, Date.now());
-  return /^\d+[mhd]$/.test(age) ? `Active ${age} ago` : `Active ${age}`;
-}
-
 function TaskCard({
   task,
   derivation,
@@ -427,10 +420,6 @@ function TaskCard({
   const titleId = `${id}-title`;
   const href = `/tasks/${encodeURIComponent(task.id)}`;
   const branch = task.taskWorktree?.branch;
-  const factTime = parseEpochMs(derivation.factTime);
-  const activity = factTime !== undefined && (
-    <span>{activityLabel(factTime)}</span>
-  );
   const action = derivation.nextAction;
   const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
     running:
@@ -552,7 +541,7 @@ function TaskCard({
       <TaskAgentLine
         derivation={derivation}
         presentation={presentation}
-        hideNotStarted
+        surface="card"
       />
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
@@ -577,7 +566,6 @@ function TaskCard({
           checkTabIndex={list ? undefined : -1}
         />
       ) : null}
-      {list && activity && <p className="task-card__meta">{activity}</p>}
       {list ? (
         <a
           className="inline-link"
@@ -597,7 +585,6 @@ function TaskCard({
             {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
             {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
             {task.agentId && <span>{task.agentId}</span>}
-            {activity}
           </p>
           {action.kind === 'mark-done' ? (
             <MarkTaskDone task={task} buttonRef={markDone} />
