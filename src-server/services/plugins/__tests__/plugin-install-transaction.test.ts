@@ -53,6 +53,7 @@ import {
   withUnreadable,
 } from '../../infra/__tests__/helpers/store-faults.js';
 import { ContextSafetyError } from '../../orchestration/context-safety.js';
+import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { readCurrentWorkspacePaneCatalog } from '../../projects/workspace-pane-catalog.js';
 import { AgentPluginLoader } from '../agent-plugin-loader.js';
@@ -8603,6 +8604,26 @@ describe('plugin install consent gate (station#4288)', () => {
       await uninstallInstalledPlugin('second-parent', installDeps);
       expect(existsSync(join(root, 'plugins', 'middle-plugin'))).toBe(false);
       expect(existsSync(join(root, 'plugins', 'transitive-leaf'))).toBe(false);
+    });
+
+    test('a listener that fails when it hears of a removal changes nothing about it', async () => {
+      const { root, installDeps } = await sharedParents(['creator']);
+      // The real one: by now the folder is gone, so nothing may undo this.
+      const eventBus = new EventBus();
+      const heard: string[] = [];
+      eventBus.subscribe(({ event }) => {
+        if (event === 'plugins:removed') throw new Error('listener failure');
+      });
+      eventBus.subscribe(({ event }) => {
+        heard.push(event);
+      });
+      await expect(
+        uninstallInstalledPlugin('creator', { ...installDeps, eventBus }),
+      ).resolves.toMatchObject({ success: true });
+      expect(heard).toContain('plugins:removed');
+      expect(existsSync(join(root, 'plugins', 'creator'))).toBe(false);
+      expect(existsSync(join(root, 'plugins', 'shared-providers'))).toBe(false);
+      expect(getPluginGrants(root, 'creator')).toEqual([]);
     });
 
     test('restores removed dependencies when parent uninstall fails after cleanup', async () => {
