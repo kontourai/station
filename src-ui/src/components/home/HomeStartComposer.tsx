@@ -1069,7 +1069,13 @@ export function HomeStartComposer({
     setFailedOf(setupErrorOf);
   const setupInLine = line && failedOf !== undefined && failedOf !== 'projects';
   const setupFailed = useOwnFailure(setupInLine);
-  useKeepTrying(setupInLine, () => void refreshSetup().catch(() => undefined));
+  // A Start that waits needs the answer, so it is asked for sooner.
+  const startWaits = keptNow.since !== undefined && Boolean(setupError);
+  useKeepTrying(
+    setupInLine || startWaits,
+    () => void refreshSetup().catch(() => undefined),
+    startWaits,
+  );
   const shownAgentChip: StartAgentChip = setupFailed
     ? {
         status: 'failed',
@@ -1146,15 +1152,6 @@ export function HomeStartComposer({
     !modelsFetching;
   const refreshSetupRef = useRef(refreshSetup);
   refreshSetupRef.current = refreshSetup;
-  const readAgain = keptNow.since !== undefined && Boolean(setupError);
-  useEffect(() => {
-    if (!readAgain) return;
-    const beat = setInterval(
-      () => void refreshSetupRef.current().catch(() => undefined),
-      2500,
-    );
-    return () => clearInterval(beat);
-  }, [readAgain]);
   const resumeName = resumeAgent?.name ?? 'The engine';
   // What the message was to go to still has to be what it would go to: the same
   // Station (by its own identity, not "current"), connection, Agent and place to
