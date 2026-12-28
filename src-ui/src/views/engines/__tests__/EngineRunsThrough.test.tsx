@@ -279,7 +279,7 @@ describe('a hub, from the engine', () => {
   test.each<{
     what: string;
     change?: () => void;
-    engine?: 'codex';
+    engine?: 'claude' | 'codex';
     given?: { config?: Record<string, unknown>; managedLocked?: boolean };
   }>([
     {
