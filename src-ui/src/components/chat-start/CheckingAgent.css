@@ -4,7 +4,8 @@
 }
 .checking-agent > * {
   grid-area: 1 / 1;
-  animation: checking-agent-out 200ms 1s forwards;
+  animation: checking-agent-out var(--motion-base) forwards;
+  animation-delay: 1s;
 }
 .checking-agent > .checking-agent__label {
   color: var(--k-text-secondary);
