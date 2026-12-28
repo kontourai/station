@@ -10,11 +10,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { processFingerprint } from '../generation-registry.ts';
 import { supervisorRunDir } from '../protocol.ts';
 import {
-  freePort,
   getBoot,
   startSupervisor,
   trackHome,
@@ -150,7 +150,7 @@ describe('stale generations (real processes)', () => {
 
   it('reaps a recorded orphan that holds the port, then serves on it', async () => {
     const home = makeTempDir('sup-stale-recorded-');
-    const port = await freePort();
+    const port = await freeTestPort();
     // An escaped core from an older build: detached, listening on the port.
     const orphan = spawn(
       process.execPath,

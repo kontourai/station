@@ -31,7 +31,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import http from 'node:http';
-import { createConnection, createServer } from 'node:net';
+import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,7 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import {
   type ControlConnection,
   connectControl,
@@ -764,17 +765,6 @@ afterEach(async () => {
   );
 });
 
-async function freeLoopbackPort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolveListen) =>
-    server.listen(0, '127.0.0.1', resolveListen),
-  );
-  const address = server.address();
-  await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
-  if (typeof address !== 'object' || !address) throw new Error('no port');
-  return address.port;
-}
-
 async function startSourceSupervisor(home: string) {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -792,7 +782,7 @@ async function startSourceSupervisor(home: string) {
       SOURCE_INSTANCE,
     ],
     {
-      env: { ...env, FAKE_CORE_PORT: String(await freeLoopbackPort()) },
+      env: { ...env, FAKE_CORE_PORT: String(await freeTestPort()) },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     },
