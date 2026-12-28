@@ -188,8 +188,18 @@ afterEach(() => {
   state.send.mockReset();
 });
 
-function reader() {
-  return render(
+type AskParent = (
+  message: string,
+) => Promise<
+  | { kind: 'queued' }
+  | { kind: 'sent'; messageId: string }
+  | { kind: 'failed'; reason: string }
+>;
+function reader(ask?: AskParent, authorityKey?: string) {
+  return render(readerContent(ask, authorityKey));
+}
+function readerContent(ask?: AskParent, authorityKey = scope.authorityKey) {
+  return (
     <QueryClientProvider client={new QueryClient()}>
       <PreviewProvider>
         <AuthorityPersistenceContext.Provider
@@ -213,7 +223,8 @@ function reader() {
               writableParent={{
                 threadId: 'parent',
                 apiBase: scope.apiBase,
-                authorityKey: scope.authorityKey,
+                authorityKey,
+                ask,
               }}
             >
               <ChildChatOutlet />
@@ -221,7 +232,7 @@ function reader() {
           </ConversationConnectionProvider>
         </AuthorityPersistenceContext.Provider>
       </PreviewProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
 
@@ -430,12 +441,25 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
   ];
   const ended = reader();
   await screen.findByText('Failed', {
-    selector: '.child-instructions__outcome strong',
+    selector: '.child-parent-bar__row span',
   });
   const result = screen.getByText('Provider error');
   expect(result.closest('details')?.textContent).toContain(
     'The build command exited early.',
   );
+  const settledReader = ended.container.innerHTML;
+  ended.unmount();
+  showUnsteerableChild();
+  const asking = reader(vi.fn());
+  await transcriptRows();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ask through parent' }),
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Message to parent chat' }),
+    { target: { value: 'Test the retry path.' } },
+  );
+  const requestReader = asking.container.innerHTML;
   const graph = createUiModuleGraph();
   const stylesheets = [
     ...graph.closure(
@@ -455,7 +479,10 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
     .map((path) => resolveCssImports(resolve(path)))
     .join('\n');
   assertNoImportsSurvive(styles);
-  const output = resolve('test-results/child-chat-instructions');
+  const output = resolve(
+    process.env.STATION_AGENTS_PICTURES ??
+      'test-results/child-chat-instructions',
+  );
   mkdirSync(output, { recursive: true });
   const browser = await chromium.launch();
   try {
@@ -503,7 +530,7 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
           for (const animation of document.getAnimations())
             if (animation.effect?.getComputedTiming().iterations !== Infinity)
               animation.finish();
-        }, ended.container.innerHTML);
+        }, settledReader);
         const footer = page.getByRole('region', {
           name: 'Subagent instructions',
         });
@@ -517,6 +544,34 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
         await page.screenshot({
           path: `${output}/settled-${width}-${theme}.png`,
         });
+        await page.evaluate((html) => {
+          document.querySelector('main')!.innerHTML = html;
+        }, requestReader);
+        const field = page.getByRole('textbox', {
+          name: 'Message to parent chat',
+        });
+        await field.focus();
+        if (width === 390) await page.setViewportSize({ width, height: 410 });
+        const send = page.getByRole('button', { name: 'Send to parent' });
+        const rect = await send.boundingBox();
+        expect(rect!.y).toBeGreaterThanOrEqual(0);
+        expect(rect!.y + rect!.height).toBeLessThanOrEqual(
+          page.viewportSize()!.height,
+        );
+        expect(
+          await send.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            return button.contains(
+              document.elementFromPoint(
+                box.x + box.width / 2,
+                box.y + box.height / 2,
+              ),
+            );
+          }),
+        ).toBe(true);
+        await page.screenshot({
+          path: output + '/ask-parent-' + width + '-' + theme + '.png',
+        });
         await page.close();
       }
     }
@@ -524,3 +579,141 @@ test('inline instructions fit desktop and phone panes in both themes', async () 
     await browser.close();
   }
 }, 120_000);
+
+function showUnsteerableChild() {
+  state.sessions = [
+    {
+      threadId: 'parent',
+      provider: 'codex',
+      childWork: {
+        children: {
+          observability: 'reported',
+          running: [{ ...child, controls: { stop: 'provider-task-stop' } }],
+        },
+      },
+    },
+  ];
+}
+test('asking through the parent posts the visible addressed text to that chat only', async () => {
+  showUnsteerableChild();
+  const send = vi
+    .fn()
+    .mockResolvedValue({ kind: 'sent', messageId: 'event-42' });
+  reader(send);
+  await transcriptRows();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ask through parent' }),
+  );
+  expect(screen.getByText(/parent decides/i)).toBeTruthy();
+  const field = screen.getByRole('textbox', { name: /parent chat/i });
+  fireEvent.change(field, { target: { value: 'Test the retry path.' } });
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByText(/For “Review files”/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Send to parent' }));
+  await waitFor(() =>
+    expect(send).toHaveBeenCalledWith(
+      'For “Review files”: Test the retry path.',
+    ),
+  );
+  expect(state.send).not.toHaveBeenCalled();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.click(await screen.findByText('Sent to “Parent chat”'));
+  await waitFor(() =>
+    expect(window.location.hash).toBe('#station-message=event-42'),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Ask through parent' }),
+  ).toBeNull();
+});
+test('the relay is absent without a writable parent, on another authority and for steerable children', async () => {
+  showUnsteerableChild();
+  reader();
+  await transcriptRows();
+  expect(
+    await screen.findByRole('button', { name: 'Open parent' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Ask through parent' }),
+  ).toBeNull();
+  cleanup();
+  reader(vi.fn(), 'other-station');
+  await transcriptRows();
+  expect(
+    await screen.findByRole('button', { name: 'Open parent' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Ask through parent' }),
+  ).toBeNull();
+  cleanup();
+  state.sessions = [
+    {
+      threadId: 'parent',
+      provider: 'codex',
+      childWork: { children: { observability: 'reported', running: [child] } },
+    },
+  ];
+  reader(vi.fn());
+  await transcriptRows();
+  expect(await screen.findByRole('textbox')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Ask through parent' }),
+  ).toBeNull();
+});
+test('a rejected parent message keeps its draft and never falls through to child steering', async () => {
+  showUnsteerableChild();
+  const send = vi.fn().mockResolvedValue({ kind: 'failed', reason: 'Offline' });
+  reader(send);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ask through parent' }),
+  );
+  const field = screen.getByRole('textbox', {
+    name: /parent chat/i,
+  }) as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: 'Recheck the import.' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Send to parent' }));
+  await screen.findByText(/offline/i);
+  expect(field.value).toBe('Recheck the import.');
+  expect(state.send).not.toHaveBeenCalled();
+});
+
+test('a busy parent can queue a message written before the child finished', async () => {
+  showUnsteerableChild();
+  const send = vi.fn().mockResolvedValue({ kind: 'queued' });
+  const { rerender } = reader(send);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Ask through parent' }),
+  );
+  const field = screen.getByRole('textbox', {
+    name: /parent chat/i,
+  }) as HTMLTextAreaElement;
+  fireEvent.change(field, { target: { value: 'Recheck after the restart.' } });
+  state.sessions = [
+    {
+      threadId: 'parent',
+      provider: 'codex',
+      childWork: {
+        children: {
+          observability: 'reported',
+          running: [],
+          settled: [{ ...child, status: 'completed', controls: undefined }],
+        },
+      },
+    },
+  ];
+  rerender(readerContent(send));
+  expect(
+    (
+      screen.getByRole('textbox', {
+        name: /parent chat/i,
+      }) as HTMLTextAreaElement
+    ).value,
+  ).toBe('Recheck after the restart.');
+  fireEvent.click(screen.getByRole('button', { name: 'Send to parent' }));
+  await screen.findByText('Waiting in “Parent chat”');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(send).toHaveBeenCalledWith(
+    'For “Review files”: Recheck after the restart.',
+  );
+  expect(state.send).not.toHaveBeenCalled();
+});

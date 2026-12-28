@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { idleAfterFirstView } from '../app-shell/after-home-paint';
+import type { AskParent } from '../components/chat-dock/ChildChatNavigationContext';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -1174,6 +1175,57 @@ export function useChatInput({
     [sessionId, agentSlug, conversationId, sendMessageAction, connection],
   );
 
+  // A request from a child reader is a new, visible parent message.
+  // Only a foreground receipt or the host queue confirms where it went.
+  const askParent = useCallback<AskParent>(
+    async (text) => {
+      if (!sessionId || !agentSlug || connection?.isCurrent() === false)
+        return { kind: 'failed', reason: 'Parent chat unavailable' };
+      const result: { value: Awaited<ReturnType<AskParent>> } = {
+        value: { kind: 'failed', reason: "Couldn't send to the parent chat." },
+      };
+      const key = randomCorrelationId();
+      await sendMessageAction(
+        sessionId,
+        agentSlug,
+        conversationId,
+        text,
+        [],
+        undefined,
+        key,
+        {
+          connection,
+          preserveComposer: true,
+          queueOnBusy: true,
+          onQueued: () => {
+            result.value = { kind: 'queued' };
+          },
+          onAccepted: (receipt) => {
+            result.value = {
+              kind: 'sent',
+              messageId: 'turn-input:' + receipt.providerTurnId,
+            };
+          },
+          onAdmission: (status, error) => {
+            if (status === 'indeterminate')
+              result.value = {
+                kind: 'failed',
+                reason:
+                  "Couldn't confirm delivery. Check the parent before sending again.",
+              };
+            else if (error)
+              result.value = {
+                kind: 'failed',
+                reason: describeStationFailure(error).body,
+              };
+          },
+        },
+      );
+      return result.value;
+    },
+    [sessionId, agentSlug, conversationId, connection, sendMessageAction],
+  );
+
   /**
    * Send words spoken in a call while the composer holds something. Like a
    * composed message, the composer is not part of it: its draft, quotes and
@@ -1840,6 +1892,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,
@@ -1901,6 +1954,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,

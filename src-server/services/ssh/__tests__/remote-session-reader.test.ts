@@ -1,5 +1,8 @@
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
-import { StationRequestTimeoutError } from '@kontourai/station-sdk/client';
+import {
+  StationHttpError,
+  StationRequestTimeoutError,
+} from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -122,6 +125,34 @@ describe('listConnectedRemoteSessions', () => {
       { environmentId: 'env-slow', environmentName: 'Slow box' },
     ]);
   });
+
+  test.each([
+    [new StationRequestTimeoutError('http://127.0.0.1:1', 100), true],
+    [Object.assign(new Error(), { cause: { code: 'ECONNREFUSED' } }), true],
+    [new StationHttpError(403), false],
+    [new StationHttpError(503, 'busy', { code: 'ECONNREFUSED' }), false],
+    [new Error('timed out'), false],
+  ] as const)(
+    'marks only a transport loss offline (%s)',
+    async (error, offline) => {
+      const result = await listConnectedRemoteSessions(
+        {
+          list: () => [connectedView('env', 'Lab', 'http://127.0.0.1:1')],
+        } as never,
+        async () => {
+          throw error;
+        },
+      );
+      expect(result.unavailable).toStrictEqual([
+        {
+          environmentId: 'env',
+          environmentName: 'Lab',
+          ...(offline ? { offline: true } : {}),
+        },
+      ]);
+      expect(result.authenticationRequired).toEqual([]);
+    },
+  );
 
   test('a malformed (non-array) remote response is treated as unavailable, not thrown to the caller', async () => {
     const service = {

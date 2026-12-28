@@ -40,6 +40,7 @@ import {
   useChatListSearchMore,
 } from './ChatListSearchMore';
 import { ChatRowDialogHost } from './ChatRowDialogHost';
+import type { ChatMapSource } from './chatMapModel';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import {
@@ -48,6 +49,7 @@ import {
   inboxRefreshFingerprint,
 } from './inboxRetry';
 import { useChatListSources } from './useChatListSources';
+import { useChatMap } from './useChatMap';
 import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
@@ -63,6 +65,8 @@ export interface ChatDockInboxPanelProps {
   authority?: InboxPanelControllerOptions['authority'];
   /** The saved status filter, offered on the Chats page. The dock's list omits it. */
   status?: InboxPanelControllerOptions['status'];
+  mapSource?: ChatMapSource;
+  onMapCovered?: (covered: boolean) => void;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
@@ -134,7 +138,7 @@ function useListWidth(ref: RefObject<HTMLElement | null>) {
     const measure = () => {
       const { height, width } = panel.getBoundingClientRect();
       // Nothing laid out: hidden, or no layout engine.
-      if (height <= 0) return;
+      if (height <= 0 || panel.hasAttribute('data-chat-map')) return;
       frame?.style.setProperty('--chat-list-width', `${Math.round(width)}px`);
     };
     measure();
@@ -163,6 +167,8 @@ function ChatDockInboxPanelImpl({
   agentsLoaded,
   authority,
   status,
+  mapSource,
+  onMapCovered,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -230,9 +236,16 @@ function ChatDockInboxPanelImpl({
   // browser saw, and the held-read note above already says so.
   const online = useOnline();
   const listRef = useRef<HTMLDivElement>(null);
+  const map = useChatMap(mapSource);
+  useLayoutEffect(() => {
+    if (!map.showing || !onMapCovered) return;
+    onMapCovered(true);
+    return () => onMapCovered(false);
+  }, [map.showing, onMapCovered]);
   const controller = useInboxPanelController({
     items,
     open: !exiting,
+    onActivated: map.showing ? map.reveal : undefined,
     unanswered: sync && {
       waiting: sync.pending,
       failed: sync.failed || !online,
@@ -301,11 +314,16 @@ function ChatDockInboxPanelImpl({
     [sections, setDeviceSetting],
   );
 
-  const hasAnyItems = controller.hasVisibleItems;
+  const showMap = map.showing;
+  const hasAnyItems =
+    controller.hasVisibleItems ||
+    (showMap &&
+      mapSource?.inventory?.data?.unavailable.some((item) => item.offline));
 
   return (
     <aside
       ref={panelRef}
+      data-chat-map={map.showing || undefined}
       data-coarse-pointer={coarsePointer || undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
       style={chatDockInboxSizeStyle(width)}
@@ -313,6 +331,7 @@ function ChatDockInboxPanelImpl({
       tabIndex={-1}
     >
       <ChatListBar
+        viewChoice={map.choice}
         scope={scope}
         status={listStatus}
         query={query}
@@ -324,7 +343,14 @@ function ChatDockInboxPanelImpl({
             ?.querySelector<HTMLElement>('.chat-dock-inbox__item')
             ?.focus()
         }
-        onNewChat={onNewChat}
+        onNewChat={
+          map.showing && onNewChat
+            ? (opener) => {
+                map.reveal();
+                onNewChat(opener);
+              }
+            : onNewChat
+        }
         sources={sources.actions}
         refresh={sync?.refresh}
         updating={
@@ -373,10 +399,30 @@ function ChatDockInboxPanelImpl({
             />
           )
         )}
-        {hasAnyItems && (
+        {(hasAnyItems || showMap) && (
           <InboxGroupList
             key={controller.stateKey}
-            swipeActions={swipeActions}
+            map={
+              showMap && mapSource
+                ? {
+                    ...mapSource,
+                    phone: false,
+                    filter: JSON.stringify([
+                      scope.effectiveValue,
+                      scope.pullRequestFilter,
+                      statusFilter,
+                      query,
+                    ]),
+                    allStations:
+                      scope.effectiveValue === 'all' &&
+                      !query &&
+                      statusFilter === 'All statuses' &&
+                      !scope.pullRequestFilter,
+                    reveal: map.reveal,
+                  }
+                : undefined
+            }
+            swipeActions={!showMap && swipeActions}
             groups={groups}
             idPrefix="chat-dock-inbox"
             activeChatSessionId={activeChatSessionId}

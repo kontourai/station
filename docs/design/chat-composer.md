@@ -119,7 +119,7 @@ Message action rows reserve their layout space. Hover and keyboard focus may
 reveal controls, but must not change bubble size or the position of later messages.
 **Details** (the header's Details control or ⌘I, in every layout, with or
 without Chat workspace) opens short: what runs the chat, one line each for
-background tasks, origin and Chat inventory, then Setup, Usage and Work folded,
+Agents, origin and Chat inventory, then Setup, Usage and Work folded,
 each with its main figure on its line. A folded figure reads only once Details
 is open and reuses its section's own query. Work shows recorded outputs and observed file changes for a chat
 on this Station; a chat on another Station keeps its work there. The separate
@@ -1677,8 +1677,8 @@ and 3 tools running"), even before Station's own count catches up; only a single
 task is named. Each running task appears once in the transcript: work the
 transcript already shows (a subagent card, a call in a tool batch) is counted
 "above" ("9 agents above · 3 tools running"), and the strip's card lists only
-the rest, each with a kind glyph and the activity line the Agents pane
-shows (latest tool, progress, elapsed time), ticking live.
+the rest, each with a kind glyph, latest tool, progress and elapsed time.
+The Agents panel shows only the chat’s agents.
 With everything shown above, no list renders.
 A chat that recorded a local failure (a send refused during a restart, an
 earlier session's error) still reads Running in the inbox and header while the
@@ -1750,12 +1750,17 @@ While a turn or its background work is running, its status leads the composer.
 Expand the activity pill to see armed check-backs and their Cancel controls.
 Reported running subagents show their engine's mark in the pill, one per
 engine, beside the count. In the dock the pill opens the chat's Agents list
-(the Agents pane, or its phone sheet; see placement.md's One Agents list
-amendment), where each subagent shows its own model and elapsed time and opens
+(the Agents pane or its phone sheet, described in the chat-scoped
+Agents amendment in placement.md), where each subagent shows its own model and elapsed time and opens
 in the same dock. A host with no Agents list keeps the pill's own activity
 details, centered above the status pill. A writable child uses the regular message editor, Send arrow,
 Return-key preference and run identity control. Sending addresses the current
 child turn. A child that advertises image steering shows the usual paperclip for images and screenshots. The text-only child composer omits it. The child’s reported model is available in Agent & model.
+A sub-agent without a writable turn shows **Open parent**. When a Codex
+child cannot take instructions, **Ask through parent** uses the verified
+parent chat's regular send and queue path. The address stays visible in the
+request and the parent's own draft and files remain intact. A delegated chat
+opens with its own conversation controls when available.
 Once work finishes, the pill shows **Waiting** and the earliest armed check-back
 time. Approval requests keep their own actions.
 The shared work-status selector keeps a settled conversation with an armed
@@ -2701,7 +2706,7 @@ picker offers **Make this a Task** even with an empty Task catalog.
 
 The Chats list is the one place that lists saved chats; the separate list
 behind **Browse all conversations** was removed on 2026-12-23. **History** opens the current conversation's
-read-only timeline. Chat actions also keeps background tasks, connection
+read-only timeline. Chat actions also keeps Agents, connection
 management where needed, and Details. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
 44px **Full screen chat** / **Restore chat size** control (#4391). Restore

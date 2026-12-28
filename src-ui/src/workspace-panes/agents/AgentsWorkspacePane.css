@@ -1,39 +1,109 @@
-/* #2459: the Agents pane's scope toggle and notes. Lazy chunk only. */
-
 .agents-pane {
-  display: flex;
+  min-width: 0;
   min-height: 0;
   flex: 1;
-  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--k-space-2);
 }
-
-/* The scope strip is the shared `<Tabs fill>` (page-layout.css); the list
-   under it is its tabpanel and the part that scrolls. */
-.agents-pane__body {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.agents-pane__scope-chat {
-  overflow: hidden;
+.agents-pane__list {
+  list-style: none;
+  padding: 0;
   margin: 0;
-  /* Aligned with the section labels below it. */
-  padding: var(--k-space-2) var(--k-space-2) 0;
+}
+.agent-line {
+  position: relative;
+  display: flex;
+  gap: var(--k-space-1);
+  align-items: center;
+  flex-wrap: wrap;
+  margin-inline-start: calc(var(--agent-depth, 0) * var(--k-space-4));
+  border-bottom: 1px solid var(--k-line);
+}
+.agent-line[data-nested="true"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(-1 * var(--k-space-2));
+  inset-block: 0 50%;
+  width: var(--k-space-2);
+  border-inline-start: 1px solid var(--k-line-strong);
+  border-bottom: 1px solid var(--k-line-strong);
+  border-end-start-radius: var(--k-radius-sm);
+}
+.agent-line__open {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-width: 0;
+  flex: 1;
+  min-height: 52px;
+  background: transparent;
+  border: none;
+  text-align: start;
+  font: inherit;
+  color: var(--k-text);
+  padding: var(--k-space-1) var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+}
+.agent-line__open:enabled:hover {
+  background: var(--k-panel-raised);
+}
+.agent-line__open:disabled {
+  opacity: 1;
+}
+.agent-line__open > svg {
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
+  flex: none;
+}
+.agent-line__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+  gap: var(--k-space-1);
+}
+.agent-line__body strong,
+.agent-line__engine {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-
-.agents-pane__section-qualifier {
-  color: var(--text-tertiary);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+.agent-line__body strong {
+  font-size: var(--st-body);
+  font-weight: 600;
 }
-
+.agent-line__meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--k-space-1);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--st-meta);
+  color: var(--k-text-muted);
+}
+.agent-line__engine {
+  flex: 1;
+  min-width: 0;
+}
+.agent-line[data-status="running"] .agent-line__state {
+  color: var(--st-info-ink);
+}
+.agent-line[data-status="failed"] .agent-line__state {
+  color: var(--st-danger-ink);
+}
+.agent-line[data-waiting="true"] .agent-line__state {
+  color: var(--st-warning-ink);
+  font-weight: 600;
+}
+.agent-line .child-work-row__hint {
+  flex-basis: 100%;
+}
+@media (pointer: coarse) {
+  .agent-line > button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 .agents-pane__note {
   margin: 0;
   padding: var(--space-1) var(--space-2);
@@ -42,7 +112,6 @@
   font-size: var(--k-text-sm);
 }
 
-/* "All chats": what is running and finished, by kind, above the groups. */
 .agents-pane__summary {
   display: flex;
   flex-wrap: wrap;
@@ -53,18 +122,14 @@
   font-size: var(--k-text-sm);
 }
 
-.agents-pane__summary + .background-tasks-sheet__section {
-  margin-top: var(--k-space-2);
-}
-
 /* The two counts that ask for a look; the words carry the meaning. */
 .agents-pane__summary [data-count="needs-you"] {
-  color: var(--k-caution);
+  color: var(--st-warning-ink);
   font-weight: 600;
 }
 
 .agents-pane__summary [data-count="failed"] {
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
   font-weight: 600;
 }
 
@@ -89,77 +154,8 @@
   font-size: var(--k-text-sm);
 }
 
-/* Under a finished agent, on the line of its texts. */
-.agents-pane__branches {
-  padding-inline: var(--k-space-3);
-}
-
-/* One chat's work in "All chats". */
-.agents-pane__group-header {
-  display: flex;
+.agent-line > .agents-pane__branches {
+  flex-basis: 100%;
   min-width: 0;
-  align-items: flex-start;
-  gap: var(--k-space-1);
-  padding: var(--k-space-2) var(--k-space-2) var(--k-space-1);
-}
-
-.agents-pane__group-toggle {
-  min-width: 32px;
-  min-height: 32px;
-  justify-content: center;
-  border-radius: var(--k-radius-sm);
-}
-
-.agents-pane__group-toggle:hover {
-  background: var(--k-panel-raised);
-}
-
-.agents-pane__group-text {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  flex-direction: column;
-  padding-top: var(--k-space-1);
-}
-
-.agents-pane__group-heading {
-  display: flex;
-  min-width: 0;
-  margin: 0;
-  font: inherit;
-}
-
-.agents-pane__group-title {
-  overflow: hidden;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--k-text);
-  font: inherit;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-button.agents-pane__group-title {
-  cursor: pointer;
-}
-
-button.agents-pane__group-title:hover {
-  text-decoration: underline;
-}
-
-.agents-pane__group-meta {
-  overflow: hidden;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agents-pane__group + .agents-pane__group {
-  border-top: 1px solid var(--k-line);
+  padding: 0 var(--k-space-3) var(--k-space-2);
 }

@@ -1312,6 +1312,18 @@ after its row's last poll has that activity read once more, so its reply is not
 left out. A phone sheet mounts the pane outside the conversation, so the chat is
 resolved on the Station the sheet names. A missing fact is omitted.
 
+**Chat-scoped Agents amendment (2026-12-28).** This supersedes the scope,
+grouping and opening rules above. The saved occurrence remains valid and
+ignores old scope preferences. The panel follows the chat beside it. A
+sheet receives that chat’s identity and Station directly. Without a chat it
+offers no activity from elsewhere. The Work inspector retains tools, commands
+and monitors. Agents follows reported relationships, keeps waiting families
+first and exposes three recent results before the disclosure. The summary and
+the dock use the same agent selection. Delegated chats use the standard
+session-opening policy. An engine sub-agent opens in the child reader, with
+Stop available only for independent control. A writable Codex parent can
+receive a visible, addressed request when direct steering is unavailable.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is
@@ -2398,6 +2410,14 @@ status remains explicit, and real recency timestamps stay separate. Search is
 local to the loaded, scoped work list. Task review, Activity, snooze, dismissal
 and recovery keep their existing owners. The mobile bar owns New chat.
 
+The Chats page offers **List** and **Map** inside the same toolbar. The
+device preference stores only that choice. Map loads on demand and reads the
+filtered groups and Station responses already used by the list. On desktop
+it covers the reader and puts details beside the selected branch. On a phone
+the same nested lists use indented connectors. Only a reported transport loss
+keeps earlier titles in memory, without actions, under the same verified
+authority and filter. A failed inventory read clears them.
+
 The implementation owners are `ChatDock.tsx`, `useChatDockOverlays.ts`,
 `ChatDockMobileHeader.tsx` and `MobileInboxPanel.tsx`.
 The mounted pane journey is covered in
@@ -2411,9 +2431,9 @@ crowded and that nothing said what belonged in it. The rule:
 | In the bar | Where it went instead |
 | --- | --- |
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
-| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
+| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows agent activity as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
-| A Details gear (Setup, Usage and Work), then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (Make this a Task, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
+| Details and one overflow (⋯). The overflow groups working chats, Open chat…, chat commands, panels including **Agents**, Copy actions and origin information. Details also links to **Agents** when this chat has agent work. Open in Coding stays beside Open terminal in the composer menu. | Region Move, Add pane and maximize actions use the same overflow when the host supplies them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | — | The "This chat" chip went with the card: Details (the gear) replaces both. |
 | — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |

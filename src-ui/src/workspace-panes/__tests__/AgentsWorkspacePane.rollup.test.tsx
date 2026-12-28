@@ -31,6 +31,10 @@ let replies: Record<string, unknown[]> = {};
 let copies: Record<string, unknown> = {};
 const readCopy = vi.fn();
 const showSurface = vi.fn();
+const focus = vi.fn();
+vi.mock('../../contexts/open-chats-store', () => ({
+  openChatsStore: { focus: (detail: unknown) => focus(detail) },
+}));
 const inventoryConfig = vi.fn();
 const refetchActivity = vi.fn();
 
@@ -204,7 +208,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test('#5780: tools, delegates and the badge agree when the store key, session and conversation differ', () => {
+test('#5780: Work counts tools while Agents lists only the delegate when the store key, session and conversation differ', () => {
   tool(EXECUTION, 'call-1', 'Run the focused tests');
   delegate('del-1', 'Audit the dependencies');
   render(
@@ -214,7 +218,7 @@ test('#5780: tools, delegates and the badge agree when the store key, session an
     </>,
   );
   expect(screen.queryByText('No subagents running')).toBeNull();
-  expect(screen.getByText('Run the focused tests')).toBeTruthy();
+  expect(screen.queryByText('Run the focused tests')).toBeNull();
   expect(screen.getByText('Audit the dependencies')).toBeTruthy();
   expect(screen.getByTestId('badge').textContent).toBe('2');
 });
@@ -232,7 +236,7 @@ test('#5780: work of an earlier execution session stays with its chat; another c
   render(
     <>
       <BadgeProbe />
-      <AgentsWorkspacePane />
+      <AgentsWorkspacePane runningFor={STORE_KEY} />
     </>,
   );
   expect(screen.getByText('Still building')).toBeTruthy();
@@ -246,11 +250,11 @@ test('#5780: omitted tool rows are noted for the chat whose session dropped them
   render(
     <>
       <BadgeProbe />
-      <AgentsWorkspacePane />
+      <AgentsWorkspacePane runningFor={STORE_KEY} />
     </>,
   );
   expect(screen.getByTestId('badge').textContent).toBe('100+');
-  expect(screen.getByText(/Older tool rows are omitted/)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(100);
 });
 
 const session = (
@@ -299,8 +303,6 @@ const reply = (threadId: string, itemId: string, delta: string) => ({
   delta,
 });
 
-const headings = () =>
-  screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent);
 const summary = (container: HTMLElement) =>
   [...container.querySelectorAll('.agents-pane__summary > span')].map(
     (node) => node.textContent,
@@ -334,23 +336,14 @@ test('the rollup counts children by state and puts the one waiting on the reader
   };
   const { container } = render(<AgentsWorkspacePane />);
 
-  // A running delegate names its agent beside what it is doing.
-  expect(row('Port the parser').textContent).toMatch(
-    /Release reviewer\s·\s.*Read/,
-  );
-  // The tool call is listed, not counted as a child; a stop is not a finish.
+  expect(row('Port the parser').textContent).toContain('Release reviewer');
+  expect(screen.queryByText('Run the focused tests')).toBeNull();
   expect(summary(container)).toEqual([
     '1 needs you',
     '1 running',
     '1 failed',
     '1 finished',
     '1 stopped',
-  ]);
-  expect(headings()).toEqual([
-    'Needs you · 1 agent',
-    'Working · 1 agent · 1 tool',
-    'Failed · 1 agent',
-    'Finished · 2 agents',
   ]);
   const ask = row('Publish the package');
   expect(within(ask).getByText('Needs approval')).toBeTruthy();
@@ -380,7 +373,7 @@ test('a delegate row names its agent, its last reply and its pull request’s ch
   };
   render(<AgentsWorkspacePane />);
   const done = row('Audit the dependencies');
-  expect(within(done).getByText(/^Release reviewer · /)).toBeTruthy();
+  expect(done.textContent).toContain('Release reviewer');
   expect(within(done).getByText('Two packages are outdated.')).toBeTruthy();
   expect(within(done).queryByText(/lockfile/)).toBeNull();
   expect(within(done).getByText('#42')).toBeTruthy();
@@ -388,15 +381,12 @@ test('a delegate row names its agent, its last reply and its pull request’s ch
   expect(screen.queryByText('#7')).toBeNull();
 
   const open = within(done).getByRole('button', {
-    name: 'Open Audit the dependencies',
-    description: /Run finished.*Two packages are outdated.*checks failing/,
+    name: /^Open Audit the dependencies.*Run finished.*Two packages are outdated/i,
   });
   fireEvent.click(open);
-  expect(showSurface).toHaveBeenCalledWith('chat', {
-    session: CONVERSATION,
-    childSessionId: 'del-done',
-    childTitle: 'Audit the dependencies',
-  });
+  expect(focus).toHaveBeenCalledWith(
+    expect.objectContaining({ threadId: 'del-done', agentSlug: 'reviewer' }),
+  );
   // Read from the cache the chat list keeps; the pane requests nothing.
   expect(inventoryConfig).toHaveBeenCalled();
   for (const [config] of inventoryConfig.mock.calls)
@@ -423,8 +413,7 @@ test('a finished delegate whose copy holds work nobody else has says so', () => 
   render(<AgentsWorkspacePane />);
   expect(
     within(row('Write the parser')).getByRole('button', {
-      name: 'Open Write the parser',
-      description: /2 files and 1 commit aren’t saved anywhere else/,
+      name: /^Open Write the parser.*2 files and 1 commit aren’t saved anywhere else/,
     }),
   ).toBeTruthy();
   expect(screen.getAllByText(/saved anywhere else/)).toHaveLength(1);
@@ -465,7 +454,7 @@ test('the commits a removed copy left are said under its agent, one press from t
 test('one child stays calm: no count line, and facts nobody holds are left out', () => {
   delegate('del-1', 'Audit the dependencies', 'turn.completed');
   const { container } = render(<AgentsWorkspacePane />);
-  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(screen.getByText('Run finished')).toBeTruthy();
   expect(summary(container)).toEqual([]);
   expect(container.querySelector('.agents-pane__result')).toBeNull();
   expect(container.querySelector('.agents-pane__pull-request')).toBeNull();
@@ -492,12 +481,12 @@ test('a session list older than a delegate’s end does not still ask for the re
   delegate('del-1', 'Publish the package', 'turn.completed');
   sessions = [session('del-1', { ...awaitingApproval, lastEventAt: at(10) })];
   const view = render(<AgentsWorkspacePane />);
-  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(screen.getByText('Run finished')).toBeTruthy();
   view.unmount();
   // A request recorded after that end is current.
   sessions = [session('del-1', { ...awaitingApproval, lastEventAt: at(50) })];
   render(<AgentsWorkspacePane />);
-  expect(headings()).toEqual(['Needs you · 1 agent']);
+  expect(screen.getByText('Needs approval')).toBeTruthy();
 });
 
 test('fifty children keep the ones to act on ahead of the finished ones', () => {
@@ -515,7 +504,9 @@ test('fifty children keep the ones to act on ahead of the finished ones', () => 
   const { container } = render(<AgentsWorkspacePane />);
   expect(summary(container)).toEqual(['2 need you', '48 finished']);
   const rows = [...container.querySelectorAll('li')];
-  expect(rows).toHaveLength(50);
+  expect(rows).toHaveLength(5);
+  fireEvent.click(screen.getByRole('button', { name: '45 older results' }));
+  expect(container.querySelectorAll('li')).toHaveLength(50);
   expect(rows[0]?.textContent).toContain('Needs approval');
   expect(rows[1]?.textContent).toContain('Question');
 });
@@ -565,7 +556,7 @@ test('a delegate that ends while the pane is open is read once more, until its e
       turnId: 'del-1-turn',
     }),
   );
-  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(screen.getByText('Run finished')).toBeTruthy();
   expect(refetchActivity).toHaveBeenCalledTimes(1);
   view.unmount();
 
@@ -633,4 +624,76 @@ test('the last reply is the latest turn’s own message', () => {
       'd',
     ),
   ).toBe('New answer');
+});
+
+test('restoring the old all scope shows only this chat’s agents, even after a chat switch', () => {
+  localStorage.setItem('station.agents-pane.scope', 'all');
+  localStorage.setItem(
+    'station.agents-pane.collapsed-chats',
+    JSON.stringify([STORE_KEY]),
+  );
+  delegate('mine', 'Check downloads');
+  delegate('other', 'Repair storage', undefined, OTHER_KEY);
+  tool(EXECUTION, 'read-file', 'Read package');
+  const { rerender } = render(<AgentsWorkspacePane />);
+  expect(screen.queryByRole('tablist')).toBeNull();
+  expect(row('Check downloads').textContent).toContain('Delegated chat');
+  expect(screen.queryByText('Read package')).toBeNull();
+  expect(screen.queryByText('Repair storage')).toBeNull();
+  activeChat = OTHER_KEY;
+  rerender(<AgentsWorkspacePane />);
+  expect(screen.getByText('Repair storage')).toBeTruthy();
+  expect(screen.queryByText('Check downloads')).toBeNull();
+  activeChat = null;
+  rerender(<AgentsWorkspacePane />);
+  expect(screen.queryByText('Repair storage')).toBeNull();
+  expect(screen.getByText(/open a chat/i)).toBeTruthy();
+});
+
+test('the pane keeps an active descendant beside its finished parent and promotes the waiting family', () => {
+  delegate('other', 'Review wording');
+  delegate('root', 'Download maps', 'turn.completed');
+  delegate('nested', 'Set the limit', undefined, 'root');
+  sessions = [
+    session('other'),
+    session('root', { lifecycleState: 'idle', hasActiveTurn: false }),
+    session('nested', awaitingApproval),
+  ];
+  const { container } = render(<AgentsWorkspacePane />);
+  const rows = [...container.querySelectorAll('li')];
+  expect(rows.indexOf(row('Download maps'))).toBe(0);
+  expect(rows.indexOf(row('Set the limit'))).toBe(1);
+  expect(row('Set the limit').textContent).toMatch(
+    /waiting for you|needs approval/i,
+  );
+  expect(rows.indexOf(row('Review wording'))).toBe(2);
+  expect(screen.getAllByText('Download maps')).toHaveLength(1);
+});
+
+test('three newest results are visible and older results expand without changing the active chat', () => {
+  for (let index = 1; index <= 7; index++) {
+    const threadId = 'child-' + index;
+    delegate(threadId, 'Task ' + index);
+    ingest({
+      threadId,
+      method: 'turn.completed',
+      createdAt: at(index + 1),
+      turnId: threadId + '-turn',
+    });
+    replies[threadId] = [reply(threadId, 'result', 'Result ' + index)];
+  }
+  const { container, rerender } = render(<AgentsWorkspacePane />);
+  expect(
+    [...container.querySelectorAll('li strong')]
+      .map((el) => el.textContent)
+      .filter((v) => v?.startsWith('Task ')),
+  ).toEqual(['Task 7', 'Task 6', 'Task 5']);
+  expect(screen.queryByText('Result 4')).toBeNull();
+  expect(screen.getByText('Result 7')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /4 older results/i }));
+  expect(screen.getByText('Result 1')).toBeTruthy();
+  expect(showSurface).not.toHaveBeenCalled();
+  activeChat = OTHER_KEY;
+  rerender(<AgentsWorkspacePane />);
+  expect(screen.queryByText('Result 1')).toBeNull();
 });

@@ -1227,7 +1227,7 @@ a chat from the list and use Back to return.
 Open **Details** for the chat. It opens short: when the chat started, its
 engine and model, its folder (with **Open in Chats** when the Chat workspace
 preview is off, and **Open files**), its branch and changed files, then one
-line each for **Background tasks**, where the chat came from and **Chat
+line each for **Agents**, where the chat came from and **Chat
 inventory**, then **Setup**, **Usage** and **Work** folded.
 Each folded section shows its main figure on its line: the bound account,
 the account's week left (or this chat's tokens), and failing checks or the
@@ -1502,7 +1502,7 @@ The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
-the chat's engine and folder, its running background tasks, inventory,
+the chat's engine and folder, its agents, inventory,
 setup, usage and work, in one scroll. The chat's state and pending messages
 stay in the chat list and the message box, and its copy actions in the
 three-dot menu. With the **Station tools in chats** preview on, Setup
@@ -2441,14 +2441,33 @@ how Station preserves the same work identity through retries and response loss.
 
 ## Read Child Conversations
 
-While agents run, the status above the composer says how many, with each
-engine's mark. Tap it to open **Agents**: beside the chat on a wide screen, or
-as a sheet on a phone that you can drag up to full height. **This chat** lists
-the agents this chat started, running and finished, with their model, latest
-activity and time; **All chats** lists every chat's. Tap an agent to read it,
-or use its round stop button to stop it.
+With the Chat workspace preview on, choose **Map** in **Chats** to see which
+chats started other work. Expand a Project to follow the lines. On a computer,
+select a chat or sub-agent to see its details and open it. On a phone, tap the
+indented row to open it. Choose **List** to return to the usual layout.
+Station remembers your choice on this device. Both views use the same filters.
 
-Choose an agent in **Agents**, or **Open chat** on a subagent card, to read its
+If a connected Station stops answering, **Offline** shows when it was last
+seen. Previously visible titles can stay dimmed while the map is open. They
+cannot be opened until the Station answers. After a reload, an unreachable
+Station has only its name. If access changes, its old titles disappear.
+
+Open **Agents** from the chat menu or the status above the composer. The
+panel follows the open chat. On a phone it opens as a sheet. Agents that
+need your answer appear first, with their children indented below them.
+The three latest results are visible. Choose **older results** to see more.
+Tool calls stay in the transcript. The **Work** inspector also lists running
+commands and monitors.
+
+A **Delegated chat** opens as its own conversation. You can reply there
+when you have access. A **Sub-agent** runs inside the parent chat. Its
+**Stop** button appears only if the engine can stop it independently.
+Choose **Open parent** to return. When Codex cannot take a direct message,
+**Ask through parent** sends your words with the sub-agent’s name to the
+parent as a visible message. The parent decides whether to pass it on.
+A busy parent may queue the message. Its existing draft and files stay put.
+
+Choose a sub-agent in **Agents**, or **Open chat** on a subagent card, to read its
 transcript in the chat pane, laid out like any chat: the subagent's prompt,
 then its tool calls and answers. The title becomes **Parent chat / Subagent**;
 choose an ancestor to return to that chat without losing its draft or reading

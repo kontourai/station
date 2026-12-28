@@ -320,7 +320,7 @@ describe('mobile conversation focus', () => {
       'Copy chat ID',
       'Chats',
       'Make this a Task',
-      'Background tasks — 2 running',
+      'Agents — 2 running',
       'Full screen',
       'Details',
     ]);
@@ -694,24 +694,24 @@ describe('the mobile dock bar control set (#928 C2b)', () => {
 });
 
 /**
- * #2510: on a phone the dock's desktop "Background tasks" row does not
+ * #2510: on a phone the dock's desktop "Agents" row does not
  * render, so the ⋯ sheet carries it. The row calls the handler ChatDock
  * routes through `showBackgroundTasks` (the sheet on a bottom-only device)
  * and carries the desktop row's label shape. Removing the row fails the
  * first two tests; rendering it with no handler fails the third.
  */
-describe('the ⋯ sheet’s Background tasks row (#2510)', () => {
+describe('the ⋯ sheet’s Agents row (#2510)', () => {
   test('names the running count and opens background tasks', async () => {
     const onOpenBackgroundTasks = vi.fn<() => void>();
     renderHeader({ onOpenBackgroundTasks, backgroundTasksRunningCount: 2 });
     await openActions();
     const row = await screen.findByRole('menuitem', {
-      name: 'Background tasks — 2 running',
+      name: 'Agents — 2 running',
     });
     expect(row.getAttribute('aria-haspopup')).toBe('dialog');
     fireEvent.click(row);
     expect(onOpenBackgroundTasks).toHaveBeenCalledOnce();
-    // The sheet dismisses itself so the Background tasks sheet is on top.
+    // The sheet dismisses itself so the Agents sheet is on top.
     expect(screen.queryByRole('dialog', { name: 'Chat actions' })).toBeNull();
   });
   test('reads plainly when nothing is running', async () => {
@@ -721,16 +721,14 @@ describe('the ⋯ sheet’s Background tasks row (#2510)', () => {
     });
     await openActions();
     expect(
-      await screen.findByRole('menuitem', { name: 'Background tasks' }),
+      await screen.findByRole('menuitem', { name: 'Agents' }),
     ).toBeTruthy();
   });
   test('offers no row without a handler to open the surface', async () => {
     renderHeader();
     await openActions();
     await screen.findByRole('menuitem', { name: 'Details' });
-    expect(
-      screen.queryByRole('menuitem', { name: /^Background tasks/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /^Agents/ })).toBeNull();
   });
 });
 

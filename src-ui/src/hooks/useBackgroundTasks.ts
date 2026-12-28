@@ -267,8 +267,7 @@ export function useChatStoreKey(
   );
 }
 
-function useChatBackgroundTasksCount(
-  list: 'running' | 'finished',
+export function useChatBackgroundTasksRunningCount(
   chatThreadId: string | null,
   source?: StationStateSource,
   /**
@@ -298,36 +297,10 @@ function useChatBackgroundTasksCount(
           ),
         )
       : activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks;
-    return selectChatBackgroundTasks(state, chatThreadId, tasks, threads)[list]
-      .length;
-  }, [list, chatThreadId, apiBase, reported, station]);
+    return selectChatBackgroundTasks(state, chatThreadId, tasks, threads)
+      .running.length;
+  }, [chatThreadId, apiBase, reported, station]);
   return useBackgroundSnapshot(apiBase, getSnapshot);
-}
-
-export function useChatBackgroundTasksRunningCount(
-  chatThreadId: string | null,
-  source?: StationStateSource,
-  reported?: Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'> | null,
-): number {
-  return useChatBackgroundTasksCount('running', chatThreadId, source, reported);
-}
-
-/**
- * The chat's finished background tasks, from the same selection as the
- * running count: Details offers the Background tasks line while any are
- * listed, so a phone can still open the finished list (#2510).
- */
-export function useChatBackgroundTasksFinishedCount(
-  chatThreadId: string | null,
-  source?: StationStateSource,
-  reported?: Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'> | null,
-): number {
-  return useChatBackgroundTasksCount(
-    'finished',
-    chatThreadId,
-    source,
-    reported,
-  );
 }
 
 export function useChatBackgroundTasksLimited(

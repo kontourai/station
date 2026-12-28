@@ -480,6 +480,7 @@ export function useSendMessage(
         restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission, error?: unknown) => void;
+        onQueued?: () => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
         onStationRefusal?: (error: unknown) => void;
@@ -1727,6 +1728,7 @@ export function useSendMessage(
               ? { status: currentState?.status ?? 'idle' }
               : {}),
           });
+          options?.onQueued?.();
           options?.onAdmission?.('accepted');
           return options?.dispatch
             ? ({ kind: 'queued' } satisfies OutboundDispatchTransportResult)
@@ -2341,6 +2343,7 @@ export function useSendMessage(
             status: 'queued',
             abortController: undefined,
           });
+          options?.onQueued?.();
           options?.onAdmission?.('accepted');
           return false;
         }

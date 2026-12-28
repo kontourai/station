@@ -15,20 +15,7 @@ import {
   CHILD_WORK_GROUP_STATUS_LABEL,
 } from '../../utils/child-work-display';
 import { parseEpochMs } from '../../utils/parseEpochMs';
-import type { AllChatsRow } from './childWorkSelectors';
-
-/**
- * "This chat" as an answer to "what came back, and what needs me": the
- * chat's rows split by what they ask of the reader, and one count line over
- * them. Pure, over rows the pane already selected.
- */
-export interface ChatRollup {
-  needsYou: AllChatsRow[];
-  running: AllChatsRow[];
-  /** Failed, or cut short when its engine process ended. */
-  failed: AllChatsRow[];
-  finished: AllChatsRow[];
-}
+import type { ChildWorkRowModel } from './childWorkSelectors';
 
 /**
  * The word for what a delegate waits on a person for ("Needs approval"), or
@@ -38,14 +25,14 @@ export interface ChatRollup {
  * so a summary older than the card's end is not a current request.
  */
 export function delegateAttention(
-  entry: BackgroundTaskEntry,
+  entry: BackgroundTaskEntry | undefined,
   session: OrchestrationSessionSummary | undefined,
 ): string | undefined {
   if (!session || orchestrationLifecycleLabel(session) !== 'Needs attention')
     return undefined;
   const observedAt = parseEpochMs(session.lastEventAt ?? session.updatedAt);
   if (
-    entry.terminalAt !== undefined &&
+    entry?.terminalAt !== undefined &&
     observedAt !== undefined &&
     observedAt < entry.terminalAt
   )
@@ -53,36 +40,7 @@ export function delegateAttention(
   return sessionLadderWord(session);
 }
 
-type RowStatus = keyof typeof CHILD_WORK_GROUP_STATUS_LABEL;
-
-function rowStatus(row: AllChatsRow): RowStatus {
-  if (row.kind === 'child') return childWorkDisplayStatus(row.row.item);
-  return row.entry.state === 'stopped' ? 'cancelled' : row.entry.state;
-}
-
-const isFailed = (row: AllChatsRow) =>
-  rowStatus(row) === 'failed' || rowStatus(row) === 'interrupted';
-
-const isTool = (row: AllChatsRow) =>
-  row.kind === 'task' && row.entry.kind === 'tool';
-
-export function rollUpChat(
-  running: readonly AllChatsRow[],
-  finished: readonly AllChatsRow[],
-  needsYou: (row: AllChatsRow) => boolean,
-): ChatRollup {
-  const settled = finished.filter((row) => !needsYou(row));
-  // A failed tool call is part of a turn's work, not a child that came back.
-  const failed = settled.filter((row) => isFailed(row) && !isTool(row));
-  return {
-    needsYou: [...running, ...finished].filter(needsYou),
-    running: running.filter((row) => !needsYou(row)),
-    failed,
-    finished: settled.filter((row) => !failed.includes(row)),
-  };
-}
-
-export interface RollupCount {
+interface RollupCount {
   key: 'needs-you' | 'running' | 'failed' | 'finished' | 'other';
   text: string;
 }
@@ -90,29 +48,22 @@ export interface RollupCount {
 /**
  * The count line: "1 needs you · 3 running · 2 failed · 12 finished". Tool
  * calls are not counted, and an end that is not a finish (stopped, no result,
- * cut off) is named rather than passed off as one. Empty for a single child:
- * its own row already says everything the line would.
+ * cut off) is named separately.
  */
-export function rollupCounts(rollup: ChatRollup): RollupCount[] {
-  const children = (rows: readonly AllChatsRow[]) =>
-    rows.filter((row) => !isTool(row));
-  const needsYou = children(rollup.needsYou).length;
-  const running = children(rollup.running).length;
-  const failed = rollup.failed.length;
-  const ended = children(rollup.finished);
-  if (needsYou + running + failed + ended.length < 2) return [];
-
-  let finished = 0;
+export function agentCounts(rows: readonly ChildWorkRowModel[]) {
+  let needsYou = 0,
+    running = 0,
+    failed = 0,
+    finished = 0;
   const other = new Map<string, number>();
-  for (const row of ended) {
-    const cutOff =
-      row.kind === 'child'
-        ? childWorkCutOff(row.row.item)
-        : row.entry.cutOff === true;
-    const status = rowStatus(row);
-    if (status === 'completed' && !cutOff) finished += 1;
+  for (const { item, attention } of rows) {
+    const status = childWorkDisplayStatus(item);
+    if (attention) needsYou++;
+    else if (status === 'running') running++;
+    else if (status === 'failed' || status === 'interrupted') failed++;
+    else if (status === 'completed' && !childWorkCutOff(item)) finished++;
     else {
-      const label = cutOff
+      const label = childWorkCutOff(item)
         ? CHILD_WORK_GROUP_CUT_OFF_LABEL
         : CHILD_WORK_GROUP_STATUS_LABEL[status];
       other.set(label, (other.get(label) ?? 0) + 1);
@@ -123,13 +74,20 @@ export function rollupCounts(rollup: ChatRollup): RollupCount[] {
     amount: number,
     label: string,
   ): RollupCount[] => (amount > 0 ? [{ key, text: `${amount} ${label}` }] : []);
-  return [
+  const parts = [
     ...count('needs-you', needsYou, needsYou === 1 ? 'needs you' : 'need you'),
     ...count('running', running, CHILD_WORK_GROUP_STATUS_LABEL.running),
     ...count('failed', failed, CHILD_WORK_GROUP_STATUS_LABEL.failed),
     ...count('finished', finished, CHILD_WORK_GROUP_STATUS_LABEL.completed),
     ...[...other].flatMap(([label, amount]) => count('other', amount, label)),
   ];
+  return {
+    running,
+    waiting: needsYou,
+    finished,
+    parts,
+    label: parts.map((part) => part.text).join(' · '),
+  };
 }
 
 /**

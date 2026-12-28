@@ -2774,7 +2774,10 @@ passes its owning connection's `apiBase` and `requestScope`; without them
 the host's configured Station is used. `useRemoteSessionsQuery` lists these rows.
 A rejected inventory read carries its HTTP status as a `StationHttpError`.
 A successful inventory can have zero remote sessions and can identify individual
-unavailable environments.
+unavailable environments. Only a timeout or refused connection sets
+`offline: true` on an `unavailable` entry. An HTTP refusal, an invalid answer,
+or an older host omits the flag. A missing or rejected credential goes under
+`authenticationRequired`. Discard earlier rows when access is uncertain.
 This Station relays the remote's bounded `window-v1` read over the
 environment's tunnel and peer bearer, and labels the page with its own
 `environmentName`. `readRemoteSessionHistoryCapability(apiBase)` reports the

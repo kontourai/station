@@ -311,10 +311,22 @@ vi.mock('../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));
 
+vi.mock('../hooks/useChatAgentCounts', () => ({
+  useChatAgentCounts: () => ({
+    running: fixture.backgroundRunning,
+    waiting: 0,
+    finished: fixture.backgroundFinished,
+    label: [
+      fixture.backgroundRunning && fixture.backgroundRunning + ' running',
+      fixture.backgroundFinished && fixture.backgroundFinished + ' finished',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  }),
+}));
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => fixture.backgroundRunning,
-  useChatBackgroundTasksFinishedCount: () => fixture.backgroundFinished,
 }));
 
 vi.mock('../hooks/useChatDockActions', () => ({
@@ -782,7 +794,7 @@ describe('Details opens from the dock', () => {
         expect(dialog.textContent).toContain('feature/parser'),
       );
       expect(dialog.textContent).toContain('Demo project');
-      expect(dialog.textContent).toContain('Background tasks');
+      expect(dialog.textContent).toContain('Agents');
       expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
         1,
       );
@@ -837,10 +849,10 @@ describe('Details opens from the dock', () => {
     await waitFor(() => expect(card()).not.toBeNull());
     // 1 local + 2 Station-held + 1 outbox: the message box's "4 pending"
     // (QueuedMessages' own tests count it). Details no longer repeats it
-    // (owner, 2026-12-23): the Background tasks line names only the tasks.
+    // (owner, 2026-12-23): the Agents line names only the agents.
     expect(
       await within(card()!).findByRole('button', {
-        name: 'Background tasks — 2 running',
+        name: 'Agents — 2 running',
       }),
     ).toBeTruthy();
     expect(card()!.textContent).not.toMatch(/pending/);
@@ -876,24 +888,24 @@ describe('Details opens from the dock', () => {
 
   // #2510: with the menu row gone, finished tasks still need a way in on a
   // phone, so the line stays while any are listed.
-  test('finished tasks keep the Background tasks line, and it opens them', async () => {
+  test('finished agents keep the Agents line, and it opens them', async () => {
     fixture.backgroundRunning = 0;
     fixture.backgroundFinished = 3;
     await renderDetailsDock();
     showSurfaceStub.mockClear();
     fireEvent.click(
       await within(card()!).findByRole('button', {
-        name: 'Background tasks — 3 finished',
+        name: 'Agents — 3 finished',
       }),
     );
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
 
-  test('with nothing running, Details draws no Background tasks line', async () => {
+  test('with nothing running, Details draws no Agents line', async () => {
     fixture.backgroundRunning = 0;
     await renderDetailsDock();
     await waitFor(() => expect(card()!.textContent).toContain('Demo project'));
-    expect(card()!.textContent).not.toContain('Background tasks');
+    expect(card()!.textContent).not.toContain('Agents');
     expect(card()!.textContent).not.toContain('None running');
   });
 
@@ -912,13 +924,11 @@ describe('Details opens from the dock', () => {
     ).not.toBeNull();
   });
 
-  test('Activity opens Background tasks', async () => {
+  test('Activity opens Agents', async () => {
     await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     showSurfaceStub.mockClear();
-    fireEvent.click(
-      screen.getByRole('button', { name: /Background tasks — 2 running/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /Agents — 2 running/ }));
     // A desktop dock places the Agents pane (#2050) rather than the sheet.
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
@@ -1190,7 +1200,7 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'History',
       // The retired Chat settings panel's Summarize keeps a home here.
       'Summarize chat',
-      'Background tasks — 2 running',
+      'Agents — 2 running',
       'Browse turns',
       'Copy chat ID',
       'Copy session ID',

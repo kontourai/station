@@ -13,7 +13,7 @@
   display: flex;
   position: static;
   width: 100% !important;
-  max-height: 62dvh;
+  max-height: min(96dvh, 100%);
   flex-direction: column;
   border: 1px solid var(--st-line);
   border-width: 1px 0 0;
@@ -31,7 +31,6 @@
   overflow-y: auto;
   padding: 0 var(--k-space-2) var(--k-space-4);
 }
-/* The pane's tab rule meets the sheet's edges, as the header rule above it. */
-.chat-agents-sheet__body .page__tabs--fill {
-  margin-inline: calc(-1 * var(--k-space-2));
+.chat-agents-sheet__body .agents-pane {
+  padding-inline: 0;
 }
