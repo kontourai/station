@@ -36,7 +36,7 @@ import {
   SCHEDULED_TURN_TERMINAL_METHODS,
   ScheduledConversationRuns,
 } from '../scheduled-conversation-runs.js';
-import { createSchedulerLedger } from '../scheduler-ledger.js';
+import type { SchedulerLedger } from '../scheduler-ledger.js';
 
 /**
  * An automation's run across real Station restarts: the scheduler, the chat's
@@ -102,6 +102,7 @@ const running: Array<{ stop(): Promise<void> }> = [];
 afterEach(async () => {
   for (const station of [...running]) await station.stop();
   engineSessions.clear();
+  vi.unstubAllEnvs();
 });
 
 async function startStation(home: string) {
@@ -183,9 +184,9 @@ async function startStation(home: string) {
   inbox.start();
 
   const notices = vi.fn(async (..._args: unknown[]) => ({}));
-  const ledger = createSchedulerLedger({ directory: join(home, 'scheduler') });
+  // Its ledger is its own, as in Station: only then it hears of dead owners.
+  vi.stubEnv('STATION_HOME', home);
   const scheduler = new BuiltinScheduler({
-    ledger,
     turnAdapter: { invoke: () => new Promise(() => undefined) },
     notificationService: {
       dispatch: (_name: string, task: () => Promise<unknown>) => {
@@ -227,6 +228,7 @@ async function startStation(home: string) {
         }),
     },
   });
+  const { ledger } = scheduler as unknown as { ledger: SchedulerLedger };
   const told: Array<Record<string, unknown>> = [];
   scheduler.subscribe((data) => told.push(JSON.parse(data)));
   service.initialize();
