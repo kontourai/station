@@ -5,9 +5,9 @@ import {
   AnchoredMenuActions,
 } from '../AnchoredMenuActions';
 import { Button } from '../Button';
-import { WarningGlyph } from '../icons/Glyph';
 import { unsentChat } from '../notifications/unsent-here';
 import type { UnsentMessage } from '../notifications/unsent-messages';
+import { NeedMark } from './NeedRow';
 import './needs.css';
 import type { OutboundStationIdentity } from '../../lib/outboundQueue';
 import { showUnsent } from '../../lib/showUnsent';
@@ -74,9 +74,8 @@ export function UnsentRow({
   ];
   return (
     <li className="need-row">
-      <span className="need-row__mark" aria-hidden="true">
-        <WarningGlyph />
-      </span>
+      {/* The chat list's sign for "Not sent". */}
+      <NeedMark kind="failed" />
       <button type="button" className="need-row__text" onClick={openChat}>
         <span className="need-row__title">{message.text}</span>
         <span className="need-row__detail" role="status">
