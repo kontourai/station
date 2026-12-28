@@ -14,6 +14,8 @@ import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
+import { AttachedNotice } from '../state/AttachedNotice';
+import { LastingState } from '../state/LastingState';
 import { useInstallStepMode } from './EngineNotInstalledStep';
 import { describeInstallFailure } from './engine-install-failure';
 import {
@@ -394,6 +396,14 @@ function ScopedInstaller({
               <Button onClick={() => setClearing(true)}>It has ended</Button>
             </div>
           ) : null}
+          {/* What came of the press, at its button. Its line is always there. */}
+          <AttachedNotice
+            notice={
+              installation.said
+                ? { tone: 'warning', text: installation.said }
+                : null
+            }
+          />
           {terminal && !reviewedHere ? (
             <>
               {failure ? (
@@ -458,11 +468,6 @@ function ScopedInstaller({
             ) : undefined
           }
         />
-      ) : null}
-      {installation.said ? (
-        <p className="editor-help" role="status">
-          {installation.said}
-        </p>
       ) : null}
       <ConfirmModal
         isOpen={clearing}
@@ -711,7 +716,9 @@ function InstallerOutput({
         <p className="editor-help">{heading}</p>
       )}
       {/* Folded, the notice describes the pane, so it shows with the pane. */}
-      {notice && open ? <p className="editor-help">{notice}</p> : null}
+      <LastingState>
+        {notice && open ? <p className="editor-help">{notice}</p> : null}
+      </LastingState>
       {open ? (
         <div
           className="engine-sign-in__terminal"

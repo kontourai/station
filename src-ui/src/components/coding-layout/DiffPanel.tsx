@@ -1133,16 +1133,18 @@ export function ObservedDiffPanel({
             Files changed while Station was reading. It looks again by itself.
           </p>
         )}
-        {!loading &&
-          !error &&
-          !hasDiff &&
-          !changing &&
-          unnamed === 0 &&
-          undrawn.length === 0 && (
-            <div className="diff-panel__note">
-              {hasPatchText ? 'Unable to parse diff.' : noChanges}
-            </div>
-          )}
+        <LastingState>
+          {!loading &&
+            !error &&
+            !hasDiff &&
+            !changing &&
+            unnamed === 0 &&
+            undrawn.length === 0 && (
+              <div className="diff-panel__note">
+                {hasPatchText ? 'Unable to parse diff.' : noChanges}
+              </div>
+            )}
+        </LastingState>
       </div>
     </div>
   );
