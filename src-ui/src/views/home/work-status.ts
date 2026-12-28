@@ -66,6 +66,7 @@ export type WorkLane = LiveLaneId | 'finished' | 'drafts' | 'external';
 export type WorkStatusRung =
   | 'external'
   | WorkAttentionKind
+  | 'notSent'
   | 'failed'
   | 'stopped'
   | 'unanswerable'
@@ -129,6 +130,11 @@ export function attentionWord(kind: WorkAttentionKind): string {
   return SESSION_STATUS_WORDS[kind];
 }
 
+/** The open requests that ask something; the unsent messages are one more. */
+export function openQuestions(facts: WorkFacts | undefined): number {
+  return (facts?.openRequests ?? 0) - (facts?.notSent ? 1 : 0);
+}
+
 /**
  * What a Task waits on a person for, by how its words end; an agent's name
  * only ever stands in front. `work-status.test.ts` pins them to the board's
@@ -151,6 +157,15 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   const own = ownRungFor(item, facts);
   const requests = facts?.openRequests;
   if (requests === undefined || own.lane === 'external') return own;
+  // What the person asked never reached the agent: that comes before how the
+  // chat stood, and after anything it asks them.
+  if (facts?.notSent && openQuestions(facts) === 0)
+    return {
+      rung: 'notSent',
+      lane: 'needsYou',
+      tone: 'broken',
+      word: WORK_STATUS_WORDS.notSent,
+    };
   if (requests > 0)
     return own.lane === 'needsYou'
       ? own

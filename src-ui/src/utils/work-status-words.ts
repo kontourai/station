@@ -9,4 +9,5 @@ export const WORK_STATUS_WORDS = {
   canceled: 'Canceled',
   failed: SESSION_STATUS_WORDS.failed,
   cutOff: SESSION_STATUS_WORDS.cutOff,
+  notSent: 'Not sent',
 } as const;

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { SnoozeMap } from '../../utils/activity-snooze-store';
 import { finishedAtOf } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -41,7 +42,11 @@ export function useInboxGroups(
         : undefined,
     [state.supported, state.settled, items],
   );
-  const snoozed = useWorkSnoozes(items, now, workFacts);
+  const putOff = useWorkSnoozes(items, now, workFacts);
+  const snoozed = useMemo(
+    () => withoutUnsent(putOff, workFacts),
+    [putOff, workFacts],
+  );
   const shown = useMemo(
     () =>
       searching
@@ -91,6 +96,19 @@ export function useInboxGroups(
       settledAt,
     ],
   );
+}
+
+/**
+ * A message that was not sent brings its chat back early: what the person put
+ * off is what the chat asks, not their own words. The bell counts it, too.
+ */
+function withoutUnsent(snoozed: SnoozeMap, facts?: WorkFactsById): SnoozeMap {
+  const kept = Object.entries(snoozed).filter(
+    ([id]) => !facts?.get(id)?.notSent,
+  );
+  return kept.length === Object.keys(snoozed).length
+    ? snoozed
+    : Object.fromEntries(kept);
 }
 
 const ASKED_FOR: ReadonlySet<MobileActivityGroup['id']> = new Set([

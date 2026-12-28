@@ -21,6 +21,7 @@ const WORK_GLYPHS = {
   [WORK_STATUS_WORDS.canceled]: 'canceled',
   [WORK_STATUS_WORDS.failed]: 'failed',
   [WORK_STATUS_WORDS.cutOff]: 'cut-off',
+  [WORK_STATUS_WORDS.notSent]: 'failed',
 } as const satisfies Record<
   (typeof WORK_STATUS_WORDS)[keyof typeof WORK_STATUS_WORDS],
   LiveStatusGlyphKind

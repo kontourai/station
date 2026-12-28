@@ -15,6 +15,7 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { showUnsent } from '../../lib/showUnsent';
 import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPins } from '../../utils/inbox-pin-store';
@@ -376,6 +377,11 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         if (current()) callbacks.onActivated?.();
         return;
       }
+      // Their own words come first in the chat they open for them.
+      if (workFacts?.get(item.id)?.notSent)
+        showUnsent(
+          item.conversationId ?? item.orchestrationThreadId ?? item.id,
+        );
       const outcome = await openWorkItem(item, {
         agentsLoaded: options.agentsLoaded,
         onFocusChat: (id) => {

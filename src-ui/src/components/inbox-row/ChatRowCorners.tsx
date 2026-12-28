@@ -113,6 +113,9 @@ export function ChatRowCorners({
     (status.rung === 'approval' ||
       status.rung === 'answer' ||
       status.rung === 'waiting');
+  // It asks something as well: that is the state, and this stands beside it.
+  const notSentToo =
+    Boolean(facts?.notSent) && (status.rung !== 'notSent' || questions > 1);
   const workspace = facts?.observedWorkspace;
   const comparisonBranch = workspace?.diffStat?.baseRef.replace(
     /^(?:refs\/heads\/|(?:refs\/remotes\/)?origin\/)/,
@@ -156,7 +159,7 @@ export function ChatRowCorners({
                 unsent message the word is always there: a mark is easy to miss. */}
               <span
                 className={
-                  status.tone === 'active' || word === heading
+                  status.tone === 'active' || (word === heading && !notSentToo)
                     ? 'inbox-row__word sr-only'
                     : 'inbox-row__word'
                 }
@@ -213,11 +216,17 @@ export function ChatRowCorners({
         branch ||
         failure ||
         asksLater ||
+        notSentToo ||
         contextualChips.length > 0) && (
         <span className="chat-row__differences">
           {asksLater && (
             <span className="chat-row__fact">
               Asks you something · until {wakeTime(snoozedUntil, now)}
+            </span>
+          )}
+          {notSentToo && (
+            <span className="chat-row__failure">
+              {WORK_STATUS_WORDS.notSent}
             </span>
           )}
           {station && (

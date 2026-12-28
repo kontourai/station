@@ -20,6 +20,7 @@ import { workAttentionCount } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workRequestIds } from '../../views/home/work-needs-you';
+import { openQuestions } from '../../views/home/work-status';
 import type { InboxReviewTarget } from '../../views/task-workspace/review/review-types';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
@@ -366,7 +367,7 @@ export const InboxGroupList = memo(function InboxGroupList({
     const questions = [
       item,
       ...(group.childrenById?.get(item.id) ?? []),
-    ].reduce((sum, { id }) => sum + (workFacts?.get(id)?.openRequests ?? 0), 0);
+    ].reduce((sum, { id }) => sum + openQuestions(workFacts?.get(id)), 0);
     const snoozedUntil = group.until?.get(item.id);
     if (item.kind === 'task') {
       const pending =

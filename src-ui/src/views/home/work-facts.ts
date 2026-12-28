@@ -126,6 +126,8 @@ export interface WorkFacts {
    * own state says whether it needs the person.
    */
   openRequests?: number;
+  /** How many messages the person wrote here were not sent. One request. */
+  notSent?: number;
   activity?: WorkActivity;
   /**
    * #5398: messages this device sent in this conversation whose delivery

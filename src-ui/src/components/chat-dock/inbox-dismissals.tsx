@@ -22,6 +22,7 @@ import {
 } from '../../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { openQuestions } from '../../views/home/work-status';
 import {
   trackPendingUndo,
   untrackPendingUndo,
@@ -188,7 +189,9 @@ export function useInboxDismissActions(
         reviewedChecks
           ? 'Marked reviewed on this device'
           : facts?.get(item.id)?.openRequests
-            ? 'Marked done. It stays here until you answer.'
+            ? openQuestions(facts.get(item.id)) > 0
+              ? 'Marked done. It stays here until you answer.'
+              : 'Marked done. It stays here until your message is sent or removed.'
             : localDoneNotice(item, workState.supported),
         () => restore(item),
       );

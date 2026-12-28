@@ -1,13 +1,18 @@
-import {
-  type NeedsYou,
-  needsYou,
-} from '@kontourai/station-contracts/attention';
 import { useMemo } from 'react';
+import {
+  type NeedsYouOnThisDevice,
+  needsYouOnThisDevice,
+} from '../components/notifications/needs-you-here';
+import { useUnsentHere } from '../components/notifications/unsent-here';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useScopedAttention } from './useScopedAttention';
 
-/** What needs the person, from the bell's own read (`needsYou`). */
-export function useNeedsYou(): NeedsYou {
+/** What needs the person, as the bell on this device says it. */
+export function useNeedsYou(): NeedsYouOnThisDevice {
   const { attention } = useScopedAttention(useHostRequestAuthorityScope());
-  return useMemo(() => needsYou(attention), [attention]);
+  const unsent = useUnsentHere();
+  return useMemo(
+    () => needsYouOnThisDevice(attention, unsent),
+    [attention, unsent],
+  );
 }

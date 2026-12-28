@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { expect, test } from 'vitest';
 import { countNeeds, inboxLists } from '../../notifications/inbox-lists';
+import { needsYouOnThisDevice } from '../../notifications/needs-you-here';
 import { needsYouHere } from '../../notifications/unsent-here';
 import type { UnsentMessage } from '../../notifications/unsent-messages';
 import { collectNeeds, needsCount } from '../needs-model';
@@ -64,7 +65,7 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
     3,
   ],
 ])(
-  'the bell, the Inbox and Home say the same number: %s',
+  'the bell, the Inbox, Home and the chat list say the same number: %s',
   (_, items, messages, number) => {
     // The Station counts its own entries by the same rule.
     const read = {
@@ -84,10 +85,17 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
         projectNames: new Map(),
       }),
     );
-    expect({ bell, inbox, home }).toEqual({
+    const chats = needsYouOnThisDevice(read, messages);
+    const heading = chats.chatsOf([
+      ...items.flatMap((item) => [item.conversationId, item.sessionId]),
+      ...messages.map(({ sessionId }) => sessionId),
+    ]);
+    expect({ bell, inbox, home, chats: chats.chats, heading }).toEqual({
       bell: number,
       inbox: number,
       home: number,
+      chats: number,
+      heading: number,
     });
   },
 );

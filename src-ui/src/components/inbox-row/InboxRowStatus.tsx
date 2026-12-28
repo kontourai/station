@@ -39,6 +39,7 @@ const RUNG_GLYPHS: Record<
   answer: WORK_STATUS_WORDS.needsYou,
   waiting: WORK_STATUS_WORDS.needsYou,
   queued: OutboxGlyph,
+  notSent: WORK_STATUS_WORDS.notSent,
   blocked: LockGlyph,
   interrupted: WarningGlyph,
   failed: WORK_STATUS_WORDS.failed,

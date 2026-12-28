@@ -1,4 +1,3 @@
-import { needsYou } from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -56,6 +55,8 @@ import {
 } from '../LazyBoundary';
 import { NavRow } from '../NavRow';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
+import { needsYouOnThisDevice } from '../notifications/needs-you-here';
+import { useUnsentHere } from '../notifications/unsent-here';
 import { ResizeEdge } from '../ResizeEdge';
 import {
   Empty,
@@ -228,7 +229,11 @@ function ProjectSidebarImpl() {
     hostRequestAuthority,
     projects.length > 0,
   );
-  const needs = useMemo(() => needsYou(attention), [attention]);
+  const unsent = useUnsentHere();
+  const needs = useMemo(
+    () => needsYouOnThisDevice(attention, unsent),
+    [attention, unsent],
+  );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
