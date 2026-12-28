@@ -706,7 +706,13 @@ describe('a card’s right-click', () => {
     given({
       tasks,
       pullRequests: {
-        todo: [pr('12', { provider: 'gitlab', readiness: 'clean' })],
+        todo: [
+          {
+            ...pr('12', { readiness: 'clean' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
       },
     });
     render(<Harness tasks={tasks} />);
