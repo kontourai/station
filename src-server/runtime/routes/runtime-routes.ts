@@ -13223,9 +13223,10 @@ export function configureRuntimeRoutes(
         },
         getAgent: (_access, id) => readExecutionTargetAgent(context, id),
         getConnection: async (_access, id) => {
-          const connection = await context.connectionService.getConnection(id);
-          if (!connection) throw new ProjectMembershipRefusal('unavailable');
-          return connection;
+          const read = await connectionLists.readForStart(id);
+          if (read.status !== 'found')
+            throw new ProjectMembershipRefusal('unavailable');
+          return read.connection;
         },
         getProject: async (_access, slug) =>
           context.projectService.getProject(slug),

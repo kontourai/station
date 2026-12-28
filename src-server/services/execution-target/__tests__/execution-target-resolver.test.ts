@@ -756,7 +756,9 @@ describe('resolveExecutionTarget', () => {
     expect((await refused({ signInRefused: true })).modelId).toBe(
       'codex-model',
     );
-    await expect(refused({})).rejects.toThrow('is not ready for execution');
+    await expect(refused({})).rejects.toMatchObject({
+      code: 'engine_not_ready',
+    });
   });
 
   // #355: each refusal names its failed predicate and a remedy instead of
@@ -770,7 +772,7 @@ describe('resolveExecutionTarget', () => {
       name: 'a degraded status',
       patch: { status: 'degraded' },
       message:
-        "Engine connection 'codex' is not ready for execution (status: degraded). Check this connection in Customize → Engines or run `station connections test codex`",
+        'codex is not ready. Check it in Customize → Engines or run `station connections test codex`. Nothing was sent.',
     },
     {
       name: 'an error status, without echoing its readiness evidence',
@@ -792,7 +794,7 @@ describe('resolveExecutionTarget', () => {
         },
       },
       message:
-        "Engine connection 'codex' is not ready for execution (status: error). Check this connection in Customize → Engines or run `station connections test codex`",
+        'codex is not ready. Check it in Customize → Engines or run `station connections test codex`. Nothing was sent.',
     },
     {
       name: 'a missing prerequisite',
@@ -813,7 +815,19 @@ describe('resolveExecutionTarget', () => {
         ],
       },
       message:
-        "Engine connection 'codex' is not ready for execution (status: missing_prerequisites): Codex CLI (codex-cli) is missing: Install Codex; run `npm install -g @openai/codex`",
+        'codex is not ready. Codex CLI (codex-cli) is missing: Install Codex; run `npm install -g @openai/codex`. Nothing was sent.',
+    },
+    {
+      name: 'an engine that has not answered',
+      patch: { status: 'degraded', readiness: 'no-answer' },
+      message:
+        'codex has not answered yet. Station goes on asking, so try again in a moment. Nothing was sent.',
+    },
+    {
+      name: 'an engine that is turned off',
+      patch: { enabled: false, status: 'disabled' },
+      message:
+        'codex is turned off. Turn it on in Customize → Engines. Nothing was sent.',
     },
     {
       name: 'a missing agent-runtime capability on a ready connection',

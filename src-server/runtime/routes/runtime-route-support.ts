@@ -579,12 +579,16 @@ export async function checkStarterAgentReadiness(
     if (!spec.execution?.agentConnectionId)
       return { state: 'ready' as const, agentId };
     const connections = new Map(
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) => [
-          connection.id,
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
-        ],
-      ),
+      (
+        await context.connectionService.listRuntimeConnections({
+          only: spec.execution.agentConnectionId,
+          includeModelCatalog: false,
+          includeCommands: false,
+        })
+      ).map((connection) => [
+        connection.id,
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
+      ]),
     );
     return isHonestlyAvailableConnectedAgent(spec, connections)
       ? { state: 'ready' as const, agentId }

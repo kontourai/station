@@ -5604,9 +5604,9 @@ describe('asking one provider beside everything else', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     await silent;
 
-    expect(await service.testConnection('proxy')).toMatchObject({
-      healthy: true,
-    });
+    const passed = service.testConnection('proxy');
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await passed).toMatchObject({ healthy: true });
     const tested = ask();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(await tested).toMatchObject({ check: { status: 'passed' } });
@@ -5773,6 +5773,48 @@ describe('ordinary engine inventory and dispatch admission', () => {
     }
   });
 
+  test('reading one engine asks no other engine and no provider', async () => {
+    const engine = (provider: string, prerequisites: () => Promise<[]>) => ({
+      provider,
+      metadata: {
+        displayName: provider,
+        capabilities: ['agent-runtime'],
+        runtimeId: provider,
+        executionClass: 'connected',
+      },
+      getPrerequisites: prerequisites,
+    });
+    const silent = vi.fn(() => new Promise<never>(() => undefined));
+    catalogControl.mode.set('silent-proxy', 'manual');
+    catalogControl.calls.delete('silent-proxy');
+    const service = createConnectionServiceForTest(
+      {
+        ...providerService,
+        listProviderConnections: () => [
+          {
+            id: 'silent-proxy',
+            type: 'controlled-llm',
+            name: 'Silent',
+            enabled: true,
+            capabilities: ['llm'],
+            config: {},
+          },
+        ],
+      },
+      () => [engine('claude', silent), engine('codex', async () => [])],
+      async () => [],
+      () => ({ connections: [] }),
+      async () => ({}),
+      vi.fn(),
+    );
+    expect(await service.getConnection('codex')).toMatchObject({
+      id: 'codex',
+      status: 'ready',
+    });
+    expect(silent).not.toHaveBeenCalled();
+    expect(catalogControl.calls.has('silent-proxy')).toBe(false);
+  });
+
   test('a completed inventory distinguishes a live catalog from an unavailable engine inspection', async () => {
     const service = createConnectionServiceForTest(
       providerService,
@@ -5878,7 +5920,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
     const warming = await service.getConnection('fixture-acp');
     expect(warming).not.toBeNull();
     expect(() => assertConnectionReady(warming!)).toThrow(
-      /still checking access.*finish, then retry/,
+      /has not answered yet/,
     );
 
     available = true;
