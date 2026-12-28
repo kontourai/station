@@ -132,7 +132,7 @@ export function ComposerRunControl({
   const shownModel =
     shortModel && namesAgent ? namedModelLabel(shortModel) : shortModel;
   const parts =
-    engineId === 'claude' && shownModel
+    !namesAgent && engineId === 'claude' && shownModel
       ? modelLabelParts(shownModel)
       : undefined;
   // Effort qualifies a Model, so it is shown only beside one.
@@ -237,9 +237,7 @@ export function ComposerRunControl({
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {namesAgent && (
-                    <span className="composer-run-control__dot">{' · '}</span>
-                  )}
+                  {namesAgent && ' · '}
                   {parts?.family ? (
                     <>
                       <span key={shownModel} ref={fitModelFamily}>
@@ -310,11 +308,6 @@ export function ComposerRunControl({
               '--composer-run-name': Math.min(
                 7,
                 (namesAgent ? displayedAgent : shownModel)?.length ?? 7,
-              ),
-              // The model after an Agent's name, with the " · " before it.
-              '--composer-run-model': Math.min(
-                8,
-                (shownModel?.length ?? 5) + 3,
               ),
             } as CSSProperties
           }

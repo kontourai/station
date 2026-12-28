@@ -275,7 +275,7 @@ The Before frames and the Project page's After frame are historical: they
 predate the paperclip and mic added to the start composer and are not current
 references for its attachment controls. The New chat After frame shows the
 390px layout at `7f7c805189`, with its paperclip, mic, Agent & model picker
-and **Start** in one control row. It predates the stacked Agent and model names.
+and **Start** in one control row. It predates the current rules for fitting the names.
 
 | Surface | Before | After |
 | --- | --- | --- |
@@ -325,10 +325,9 @@ with a mouse as with a finger. Where less than that is left, the control is its 
 and caret alone, as the reply composer's is on a phone; the Agent and engine
 marks, the Full access warning and the changed dot stay in every step. A new
 chat leads with its Agent's name. A custom Agent keeps its initials and colour
-as its mark. The model follows in quieter text. In a narrow
-bar the model sits under the Agent inside the same button, so **Claude Code**
-and **Sonnet 5.6** can both fit beside **Start**. A long name ends in an
-ellipsis. Open the button to see the full selection and effort. A start with
+as its mark. The model follows in quieter text on the same line.
+As the space narrows, the effort drops out first, then the model. If the
+Agent’s whole name no longer fits, its mark and the caret remain. Open the button to see the full selection and effort. A start with
 no Agent chosen, and a reply, show the mark and the model as above. An engine's
 "(recommended)" stays in the picker and the accessible name. The control measures the room it is left
 (a container query on its own slot, not the viewport), so a narrow dock

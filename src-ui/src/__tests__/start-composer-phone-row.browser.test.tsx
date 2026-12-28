@@ -2,11 +2,9 @@
  * The new-chat composer's bar is one row at every width: attach, voice and
  * More at the leading edge, then Agent & model against Start at the trailing
  * edge. Agent & model gives its width up instead of taking a second row. A
- * `route/model` label reads as its model; a name that still does not fit
- * ends in an ellipsis, never narrower than seven digit widths (a shorter name
- * shows wherever it fits whole); below that the control is its marks and
- * caret, as the reply composer's is on a phone. The
- * control's accessible name and tooltip keep the whole label.
+ * `route/model` label reads as its model. Drop the effort, then the model,
+ * then the Agent name if it cannot fit in full. The marks, caret and the
+ * control's accessible name and tooltip stay available.
  *
  * Where the chat runs (the Station, the checkout or worktree, the folder) is
  * under the box. The workspace choice used to sit in the bar, where on a
@@ -161,19 +159,9 @@ const readBar = (page: import('@playwright/test').Page) =>
     const setup = one('[data-testid="run-setup-trigger"]');
     const start = one('.start-composer__start');
     const model = one('.composer-run-control__model');
-    // Seven digit widths in the label's own font: the least of a name shown.
     const line = rect(one('.composer-run-control__label'));
-    // What the name leaves no room for wraps onto a line the label clips.
-    const shows = (element: Element) => {
-      const box = rect(element);
-      return box.width > 0 && line.width > 0 && box.top < line.bottom - 2;
-    };
     const agent = one('.composer-run-control__agent');
-    const probe = document.createElement('span');
-    probe.style.cssText = 'position:absolute;visibility:hidden;width:7ch';
-    model.parentElement!.append(probe);
-    const least = probe.getBoundingClientRect().width;
-    probe.remove();
+    const shows = (element: Element) => rect(element).width > 0;
     const controls = [...one('.start-composer__bar').querySelectorAll('button')]
       .filter((control) => control.getClientRects().length > 0)
       .map(rect);
@@ -200,21 +188,20 @@ const readBar = (page: import('@playwright/test').Page) =>
         swatch.remove();
         return ink;
       })(),
+      line,
       agent: {
+        ...rect(agent),
         text: agent.textContent,
         shown: shows(agent),
-        right: rect(agent).right,
-        width: rect(agent).width,
         cut: agent.scrollWidth > agent.clientWidth,
       },
       model: {
+        ...rect(model),
         text: model.textContent,
         shown: shows(model),
-        width: rect(model).width,
         scrollWidth: model.scrollWidth,
         clientWidth: model.clientWidth,
         cut: model.scrollWidth > model.clientWidth,
-        least,
       },
       name: setup.getAttribute('aria-label'),
       title: setup.getAttribute('title'),
@@ -236,7 +223,7 @@ const readBar = (page: import('@playwright/test').Page) =>
     };
   });
 
-test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
+test('the start picker shows only whole names on one line and keeps the full selection accessible', async () => {
   // The fixture aborts font requests. Both the model and the Start button
   // beside it are wider in the Linux fallback than in Station.
   const { browser, page, errors } = await scrollBrowserFixture(
@@ -261,7 +248,7 @@ test('the Claude mark leaves room for the model version when the full name does 
       await page.evaluate((theme) => {
         document.documentElement.dataset.theme = theme;
       }, theme);
-      for (const width of [390, 360, 320, 1440]) {
+      for (const width of [390, 360, 320, 412, 1440, 390]) {
         await page.setViewportSize({ width, height: 844 });
         let caret: number | undefined;
         for (const name of [
@@ -293,22 +280,24 @@ test('the Claude mark leaves room for the model version when the full name does 
             continue;
           }
           expect(bar.agent.cut, at).toBe(false);
-          expect(bar.model.shown, at).toBe(true);
+          expect(bar.agent.text, at).toBe('Claude Code');
+          expect(bar.agent.middle, at).toBeCloseTo(bar.setup.middle, 0);
+          expect(bar.agent.left, at).toBeGreaterThanOrEqual(bar.line.left);
+          expect(bar.agent.right, at).toBeLessThanOrEqual(bar.line.right);
+          expect(bar.model.shown, at).toBe(width === 1440);
           caret ??= bar.caret.left;
           expect(bar.caret.left, at).toBeCloseTo(caret, 0);
-          const label = page.locator('.composer-run-control__model');
-          expect(await label.allInnerTexts(), at).toEqual([
-            width === 1440 ? ` · ${model}` : name,
-          ]);
-          const cut = width === 390 && name === 'Sonnet 5.6 Extended';
-          expect(bar.model.cut, at).toBe(cut);
-          if (!cut) {
-            const ink = await label.evaluate((label) => {
-              const words = document.createRange();
-              words.selectNodeContents(label);
-              return words.getBoundingClientRect().width;
-            });
-            expect(bar.model.width, at).toBeCloseTo(ink, 0);
+          const visible = (
+            await page
+              .locator('.composer-run-control__label > :visible')
+              .allTextContents()
+          ).join('');
+          expect(visible, at).toBe(width === 1440 ? bar.name : 'Claude Code');
+          if (bar.model.shown) {
+            expect(bar.model.cut, at).toBe(false);
+            expect(bar.model.middle, at).toBeCloseTo(bar.agent.middle, 0);
+            expect(bar.model.left, at).toBeGreaterThanOrEqual(bar.agent.right);
+            expect(bar.model.right, at).toBeLessThanOrEqual(bar.line.right);
           }
         }
         await page.evaluate(() =>
@@ -396,18 +385,16 @@ for (const theme of ['dark', 'light'] as const)
           expect(bar.startText, at).toBe('Start');
           expect(bar.startCut, at).toBe(false);
 
-          // The Agent leads. The model stands beside it only where the
-          // whole of the Agent's name does; it is the one that gives way.
+          // The model appears only beside a complete Agent name.
           expect(bar.agent.text, at).toBe('OpenCode');
           expect(bar.model.text, at).toBe(` · ${NAMES[name].shown}`);
           if (bar.model.shown) {
             expect(bar.agent.shown, at).toBe(true);
-            expect(bar.agent.cut, at).toBe(false);
           }
-          if (bar.agent.shown && bar.agent.cut)
-            expect(bar.agent.width, at).toBeGreaterThanOrEqual(
-              bar.model.least - 0.5,
-            );
+          expect(bar.agent.cut, at).toBe(false);
+          expect(bar.model.cut, at).toBe(false);
+          if (bar.model.shown)
+            expect(bar.model.middle, at).toBeCloseTo(bar.agent.middle, 0);
           // Alone, the Agent's name has the caret right behind it.
           if (bar.agent.shown && !bar.model.shown)
             expect(bar.caret.left - bar.agent.right, at).toBeLessThanOrEqual(
@@ -452,12 +439,9 @@ for (const theme of ['dark', 'light'] as const)
         expect(bar.name, at).toBe(
           'OpenCode · zai-coding-plan/GLM-5.4; Full access',
         );
-        // The Agent's name in front of both marks and the badge is whole or
-        // gone, never cut below its least width.
-        if (bar.agent.shown && bar.agent.cut)
-          expect(bar.agent.width, at).toBeGreaterThanOrEqual(
-            bar.model.least - 0.5,
-          );
+        // The two marks and badge must not squeeze either name into a fragment.
+        expect(bar.agent.cut, at).toBe(false);
+        expect(bar.model.cut, at).toBe(false);
         expect(bar.engineMark, at).not.toBeNull();
         expect(bar.engineMark!.width, at).toBe(16);
         expect(bar.engineMark!.right, at).toBeLessThanOrEqual(bar.caret.left);
@@ -927,7 +911,8 @@ test("the model leaves the agent's name together with its effort, and the contro
             model: shows('model'),
             effort: shows('effort'),
             inOrder:
-              (agent.bottom <= model.top || agent.left < model.left) &&
+              Math.abs(agent.top - model.top) < 1 &&
+              agent.right <= model.left &&
               model.left < position('effort').left,
             name: document
               .querySelector('[data-testid="run-setup-trigger"]')!

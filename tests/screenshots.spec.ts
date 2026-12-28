@@ -12162,7 +12162,7 @@ const SCREENS: Screen[] = [
               );
             const trigger = draft.getByTestId('run-setup-trigger');
             await expect(trigger).toHaveAccessibleName(/^Station · Mini/);
-            // The Agent leads the model, beside it or above it in one button.
+            // Station and Mini fit side by side in all six scenes.
             const agent = trigger.locator('.composer-run-control__agent');
             const model = trigger.locator('.composer-run-control__model');
             await expect(agent).toHaveText('Station');
@@ -12175,12 +12175,10 @@ const SCREENS: Screen[] = [
             }
             const agentBox = (await agent.boundingBox())!;
             const modelBox = (await model.boundingBox())!;
-            expect(
-              agentBox.y + agentBox.height <= modelBox.y + 1 ||
-                (Math.abs(agentBox.y - modelBox.y) <= 1 &&
-                  agentBox.x + agentBox.width <= modelBox.x + 1),
-              'Station must precede Mini in the closed picker',
-            ).toBe(true);
+            expect(Math.abs(agentBox.y - modelBox.y)).toBeLessThanOrEqual(1);
+            expect(agentBox.x + agentBox.width).toBeLessThanOrEqual(
+              modelBox.x + 1,
+            );
             const setupBox = (await trigger.boundingBox())!;
             const startBox = (await draft
               .getByRole('button', { name: 'Start', exact: true })

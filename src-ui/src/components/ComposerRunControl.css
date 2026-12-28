@@ -233,28 +233,21 @@
   white-space: pre;
 }
 
-/* A new chat: the Agent's name keeps the line and ends in an ellipsis when
-   it is long. The model follows it, quieter. Where eight characters of it, or
-   the whole of a shorter one, do not fit, it wraps onto the line the label
-   clips (`--composer-run-model`, set by the trigger). */
+/* A new chat keeps complete names on one line. useAgentAlone measures
+   each part at its natural width before dropping the trailing words. */
 .composer-run-control__label--agent-first {
-  flex-flow: row wrap;
+  flex-flow: row nowrap;
   justify-content: flex-start;
-}
-.composer-run-control__label--agent-first > .composer-run-control__agent {
-  order: 0;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--k-text);
-}
-.composer-run-control__label--agent-first > .composer-run-control__model {
-  flex: 1000 1 8ch;
-  min-width: calc(var(--composer-run-model, 8) * 1ch);
-}
-/* After the model it qualifies, so it wraps out of sight with it. */
-.composer-run-control__label--agent-first > .composer-run-control__effort {
-  order: 0;
+  & > .composer-run-control__agent,
+  & > .composer-run-control__model,
+  & > .composer-run-control__effort {
+    order: 0;
+    flex: none;
+    min-width: 0;
+  }
+  & > .composer-run-control__agent {
+    color: var(--k-text);
+  }
 }
 
 /* A toolbar pill: the painted surface is quiet; the hit area remains 44px. */
@@ -368,22 +361,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: pre;
-}
-
-/* The two lines share one 44px target. The effort stays beside its model. */
-.composer-run-control__label--agent-first[data-stacked] {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  max-height: none;
-  line-height: 1.2;
-  & > .composer-run-control__agent {
-    grid-column: 1 / -1;
-  }
-  & > .composer-run-control__model {
-    min-width: 0;
-    max-width: 100%;
-  }
-  & .composer-run-control__dot {
-    display: none;
-  }
 }
