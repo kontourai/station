@@ -577,6 +577,39 @@ test('mobile restores focus when the host closes Chats while opening its reader'
   expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
 });
 
+test('a chat found by searching still opens when the search is cleared meanwhile, and not when another is typed', async () => {
+  const user = userEvent.setup();
+  const answers: (() => void)[] = [];
+  const open = vi.fn<Open>(
+    (_id, _agent, _project, _name, _model, _updated, _accepted, activation) =>
+      new Promise<Awaited<ReturnType<Open>>>((resolve) => {
+        answers.push(() =>
+          resolve(activation?.beforeFocus?.() ? true : 'cancelled'),
+        );
+      }),
+  );
+  const { acknowledge } = mount('desktop', open);
+  const search = screen.getByRole('searchbox');
+  const press = async () => {
+    await user.clear(search);
+    await user.type(search, 'First');
+    await user.click(
+      screen.getByRole('button', { name: /^First selection\b/ }),
+    );
+  };
+
+  await press();
+  await user.clear(search);
+  await act(async () => answers[0]!());
+  expect(acknowledge).toHaveBeenCalledWith(items[0]);
+
+  acknowledge.mockClear();
+  await press();
+  await user.type(search, ' and more');
+  await act(async () => answers[1]!());
+  expect(acknowledge).not.toHaveBeenCalled();
+});
+
 for (const layout of ['desktop', 'mobile'] as const) {
   test(
     layout + ' retires an out-of-order open before focus and route commit',

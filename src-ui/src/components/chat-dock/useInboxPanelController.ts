@@ -300,7 +300,6 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     void scope.effectiveValue;
     void scope.pullRequestFilter;
     void statusFilter;
-    void query;
     invalidate();
     return invalidate;
   }, [
@@ -309,9 +308,13 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     scope.effectiveValue,
     scope.pullRequestFilter,
     statusFilter,
-    query,
     invalidate,
   ]);
+  // Looking for something else is a new choice. Clearing the search that found
+  // the chat is not: the chat goes on opening.
+  useLayoutEffect(() => {
+    if (query) invalidate();
+  }, [query, invalidate]);
 
   const activate = async (
     item: HomeWorkItem,
@@ -353,7 +356,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
           scope.pullRequestFilter,
           statusFilter,
         ]) &&
-      latest.current.query === query &&
+      (latest.current.query === query || !latest.current.query) &&
       authority?.isCurrent() !== false &&
       latest.current.items.some(
         (candidate) =>
