@@ -781,9 +781,15 @@
   justify-content: flex-end;
   min-width: var(--composer-run-marks-min);
   overflow: visible;
-  container: start-run / inline-size;
+  container-type: inline-size;
 }
 .start-composer__run > .start-composer__chips > .composer-run-control {
+  gap: clamp(var(--k-space-1), calc((100cqi - 14rem) * 1000), var(--k-space-2));
+  padding-inline-start: clamp(
+    0px,
+    calc((100cqi - 14rem) * 1000),
+    var(--k-space-1)
+  );
   --composer-label-collapse: var(--composer-run-label-min);
   --composer-run-collapsed-pull: var(--k-space-1);
 }
@@ -1038,8 +1044,19 @@
   }
   /* Leave room for the model and Start before flex wraps the row. */
   .start-composer[data-rest] .start-composer__project {
+    min-inline-size: 44px;
     max-inline-size: max(44px, 100% - 13rem);
     padding-inline: var(--k-space-1);
+    gap: var(--k-space-1);
+    /* Below 20rem keep the Project icon and caret in place of a cut name. */
+    --project-name-room: max(0px, calc((100cqi - 20rem) * 1000));
+    & .start-composer__project-name {
+      max-inline-size: min(100%, var(--project-name-room));
+    }
+    & .start-composer__global {
+      display: block;
+      max-inline-size: max(0px, var(--st-icon-sm) - var(--project-name-room));
+    }
   }
   /* The tools come under that row, so Start stays under the finger. */
   .start-composer[data-open] .start-composer__actions {
@@ -1048,18 +1065,5 @@
   .start-composer[data-open] .start-composer__tools {
     flex-basis: 100%;
     order: 1;
-  }
-}
-/* Keep the Project picker recognizable when only its icon fits. */
-@container start-line (inline-size < 20rem) {
-  .start-composer[data-rest] .start-composer__project {
-    min-inline-size: 44px;
-    gap: var(--k-space-1);
-  }
-  .start-composer__project-name {
-    display: none;
-  }
-  .start-composer__global {
-    display: block;
   }
 }
