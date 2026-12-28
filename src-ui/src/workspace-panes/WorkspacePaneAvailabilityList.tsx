@@ -4,7 +4,7 @@ import { PlugGlyph } from '../components/icons/Glyph';
 import { PaneChooserRow } from '../components/NavRow';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
-import { TurnOnLayout } from './TurnOnLayout';
+import { TurnedOffReason, TurnOnLayout } from './TurnOnLayout';
 import {
   presentWorkspacePaneCatalogEntry,
   type WorkspacePaneAvailabilityCatalogEntry,
@@ -130,7 +130,10 @@ function WorkspacePaneAvailabilityCard({
             </span>
           </div>
           <span className="workspace-pane-availability-list__summary">
-            {reasonLabel}
+            <TurnedOffReason
+              reasonLabel={reasonLabel}
+              turnedOff={presentation.turnedOff}
+            />
           </span>
           {presentation.turnedOff.layout && (
             <TurnOnLayout layout={presentation.turnedOff.layout} />

@@ -1,6 +1,7 @@
 import { useRegistryLayoutActionMutation } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { InlineLink } from '../components/InlineLink';
 import { ResponsiveSurfaceActions } from '../components/ResponsiveDialogSurface';
 import { AttachedNotice } from '../components/state/AttachedNotice';
 import {
@@ -55,5 +56,26 @@ export function TurnOnLayout({
         }
       />
     </div>
+  );
+}
+
+/** Why a pane is off, with the way to its app for whoever can turn it on. */
+export function TurnedOffReason({
+  reasonLabel,
+  turnedOff,
+}: {
+  reasonLabel: string;
+  turnedOff?: { app?: string };
+}) {
+  const canManage = usePluginManagementAuthority() === true;
+  if (!turnedOff?.app || !canManage) return <>{reasonLabel}</>;
+  return (
+    <>
+      You can turn it on in{' '}
+      <InlineLink to={`/apps/library/${encodeURIComponent(turnedOff.app)}`}>
+        Apps › Library
+      </InlineLink>
+      .
+    </>
   );
 }

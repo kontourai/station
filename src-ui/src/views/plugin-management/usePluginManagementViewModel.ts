@@ -328,9 +328,9 @@ export function usePluginManagementViewModel() {
     updateParams,
   ]);
 
-  async function reloadClientPluginRegistry() {
+  async function reloadClientPluginRegistry(changed?: readonly string[]) {
     try {
-      const registryState = await pluginRegistry.reload();
+      const registryState = await pluginRegistry.reload(changed);
       if (registryState === 'degraded') {
         throw new Error('browser plugin registry is still degraded');
       }
@@ -934,7 +934,7 @@ export function usePluginManagementViewModel() {
                 setMessage({ type: 'error', text: appsKeptMessage(name) }),
             },
           );
-        await reloadClientPluginRegistry();
+        await reloadClientPluginRegistry([name]);
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
