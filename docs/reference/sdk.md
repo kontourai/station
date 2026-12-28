@@ -5972,7 +5972,7 @@ not microphone permission, audio quality, provider health or safe data handling.
 ## Context Registry
 
 For providers that contribute ambient message context, such as timezone or
-location. Station's `MessageContextContext` subscribes to registry membership
+attached files. Station's `MessageContextContext` subscribes to registry membership
 and toggle changes; the chat send/drain callers explicitly request composed
 context. Importing the SDK does not attach context to every API call.
 
