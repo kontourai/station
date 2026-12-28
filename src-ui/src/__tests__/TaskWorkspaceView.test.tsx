@@ -3504,7 +3504,7 @@ describe('TaskWorkspaceView', () => {
           return Response.json({ success: false }, { status: 404 });
         });
       try {
-        const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+        render(<TaskWorkspaceView taskId="task-alpha" />, {
           openDetails: false,
         });
         expect(
