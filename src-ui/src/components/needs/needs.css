@@ -137,3 +137,9 @@
 .needs-list > li + li {
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
+
+/* A menu that is half of the decision, so it shows on touch as well. */
+.need-row__own-menu {
+  display: inline-flex;
+  flex: none;
+}

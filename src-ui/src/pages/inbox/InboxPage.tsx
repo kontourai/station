@@ -16,6 +16,7 @@ import {
   CheckGlyph,
   SettingsGlyph,
 } from '../../components/icons/Glyph';
+import { ChatNeeds } from '../../components/needs/ChatNeeds';
 import {
   FinishedEntry,
   finishedUpdate,
@@ -24,7 +25,9 @@ import { isUnreadUpdate } from '../../components/needs/finished-result';
 import { NeedRow } from '../../components/needs/NeedRow';
 import { attentionNeeds } from '../../components/needs/needs-model';
 import { TroubleEntries } from '../../components/needs/TroubleEntries';
+import { UnsentRow } from '../../components/needs/UnsentRow';
 import { useOpenNeed } from '../../components/needs/useOpenNeed';
+import { chatOf } from '../../components/notifications/chat-of';
 import {
   overNotice,
   useHeldRows,
@@ -35,13 +38,11 @@ import {
   countNeeds,
   entryProject,
   finishedProject,
+  groupByChat,
   inboxLists,
 } from '../../components/notifications/inbox-lists';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
-import {
-  requestHeading,
-  useInboxContext,
-} from '../../components/notifications/inboxContext';
+import { useInboxContext } from '../../components/notifications/inboxContext';
 import {
   snoozeMenuItems,
   useInboxSnooze,
@@ -79,7 +80,6 @@ import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
 import { EarlierFailures, ForYou, SnoozedEntries } from './InboxExtras';
 import { readRememberedProject, rememberProject } from './remembered-project';
-import { UnsentRow } from './UnsentRow';
 import { useInboxColumns } from './useInboxColumns';
 import { useLinkedRequest } from './useLinkedRequest';
 import { WorkingNow } from './WorkingNow';
@@ -244,14 +244,24 @@ function Inbox({
     // Mark done is the person's own press, so that row leaves at once.
     !(row.item.kind === 'update' && completion.phase(row.item.update));
   const needsRows = needs.rows.filter(listed);
-  const trouble = needsRows.flatMap(({ item }) =>
+  // A chat that asks something, or needs the person for several things, is one
+  // card. What else there is stands below as rows.
+  const groups = groupByChat(needsRows);
+  const cards = groups.filter(
+    ({ rows }) =>
+      rows.length > 1 || rows.some(({ item }) => item.kind === 'request'),
+  );
+  const single = groups
+    .filter((group) => !cards.includes(group))
+    .flatMap(({ rows }) => rows);
+  const trouble = single.flatMap(({ item }) =>
     item.kind === 'update' ? [item.update] : [],
   );
   // Sent or discarded here, so it leaves at once.
-  const unsent = needsRows.flatMap(({ item, gone }) =>
+  const unsent = single.flatMap(({ item, gone }) =>
     item.kind === 'unsent' && !gone ? [item.message] : [],
   );
-  const failingJobs = needsRows.flatMap(({ item }) =>
+  const failingJobs = single.flatMap(({ item }) =>
     item.kind === 'automation' ? [item.job] : [],
   );
   const projectNames = new Map(
@@ -278,7 +288,10 @@ function Inbox({
   // needs the person. A choice stays while its row does, whatever arrives.
   const beside = columns === 3;
   const selectable = new Map<string, DetailEntry>([
-    ...needsRows.map(({ key, item }) => [key, item] as const),
+    ...cards.map(({ key }) => [key, { kind: 'card' }] as const),
+    ...single.flatMap(({ key, item }) =>
+      item.kind === 'request' ? [] : [[key, item] as const],
+    ),
     ...finishedRows.map(
       ({ key, item }) => [key, { kind: 'finished', item }] as const,
     ),
@@ -287,9 +300,8 @@ function Inbox({
     ? undefined
     : choice && selectable.has(choice)
       ? choice
-      : linked && selectable.has(linked)
-        ? linked
-        : [...selectable.keys()][0];
+      : (cards.find(({ rows }) => rows.some(({ key }) => key === linked))
+          ?.key ?? [...selectable.keys()][0]);
   useEffect(() => {
     if (selected && selected !== choice) setChoice(selected);
   }, [selected, choice]);
@@ -307,6 +319,98 @@ function Inbox({
           snooze.pending,
         )
       : [];
+
+  /** A chat's card: in the list, or whole in the middle. */
+  const chatCard = ({ key: chat, rows }: (typeof cards)[number]) => {
+    const several = rows.length > 1;
+    const { title, context } = chatOf(rows, contextFor.forAttention);
+    const within = several ? title : undefined;
+    return (
+      <ChatNeeds key={chat} title={title} context={context} several={several}>
+        {rows.map(({ key, item: entry, gone }) => {
+          if (entry.kind === 'automation') return null;
+          if (entry.kind === 'unsent')
+            return (
+              station &&
+              !gone && (
+                <ul key={key} className="needs-list">
+                  <UnsentRow message={entry.message} station={station} />
+                </ul>
+              )
+            );
+          if (entry.kind === 'update')
+            return (
+              <TroubleEntries
+                key={key}
+                rows={[entry.update]}
+                jobs={[]}
+                now={now}
+                inbox={inbox}
+                completion={completion}
+                snooze={snooze}
+                projectNames={projectNames}
+                within={several}
+              />
+            );
+          const { item } = entry;
+          return (
+            <AttentionCard
+              key={key}
+              item={item}
+              context={contextFor.forAttention(item)}
+              within={within}
+              pendingPairingCount={pendingPairingCount}
+              proposalActions={PluginProposalAttentionActions}
+              focused={key === linked}
+              markDoneAvailable={!(key === linked && link.revived)}
+              confirmedDecision={
+                inbox.receiptFor(item) ?? overNotice(item, gone)
+              }
+              menuItems={[
+                ...(select && chat !== selected
+                  ? [
+                      {
+                        id: 'beside',
+                        label: 'Show beside the list',
+                        onSelect: () => select(chat),
+                      },
+                    ]
+                  : []),
+                ...requestMenu(item),
+              ]}
+            />
+          );
+        })}
+      </ChatNeeds>
+    );
+  };
+  /** The one line that stands in the list for the card in the middle. */
+  const chatLine = ({ key, rows }: (typeof cards)[number]) => {
+    const items = rows.flatMap(({ item }) =>
+      item.kind === 'request'
+        ? [item.item]
+        : item.kind === 'update'
+          ? [item.update.item]
+          : [],
+    );
+    const [need] = attentionNeeds(items, projectNames, now);
+    if (!need) return null;
+    return (
+      <ul key={key} className="needs-list">
+        <NeedRow
+          need={{
+            ...need,
+            title: chatOf(rows, contextFor.forAttention).title,
+            ...(rows.length > 1 ? { what: `${rows.length} things wait` } : {}),
+          }}
+          now={now}
+          selected
+          onSelect={() => {}}
+          onOpen={openNeed}
+        />
+      </ul>
+    );
+  };
 
   const needsYou = (
     <Section
@@ -375,57 +479,10 @@ function Inbox({
       )}
       {needsRows.length > 0 ? (
         <div className="inbox-page__card inbox-page__card--needs">
-          {needsRows.map(({ key, item: entry, gone }) => {
-            if (entry.kind !== 'request') return null;
-            const { item } = entry;
-            const receipt = inbox.receiptFor(item) ?? overNotice(item, gone);
-            // Its card is in the middle; one request never has two of them.
-            if (key === selected)
-              return (
-                <ul key={key} className="needs-list">
-                  {attentionNeeds([item], projectNames, now).map((need) => (
-                    <NeedRow
-                      key={need.key}
-                      need={{
-                        ...need,
-                        title: requestHeading(
-                          item,
-                          contextFor.forAttention(item),
-                        ).title,
-                      }}
-                      now={now}
-                      selected
-                      onSelect={() => {}}
-                      onOpen={openNeed}
-                    />
-                  ))}
-                </ul>
-              );
-            return (
-              <AttentionCard
-                key={key}
-                item={item}
-                context={contextFor.forAttention(item)}
-                pendingPairingCount={pendingPairingCount}
-                proposalActions={PluginProposalAttentionActions}
-                focused={key === linked}
-                markDoneAvailable={!(key === linked && link.revived)}
-                confirmedDecision={receipt}
-                menuItems={[
-                  ...(select
-                    ? [
-                        {
-                          id: 'beside',
-                          label: 'Show beside the list',
-                          onSelect: () => select(key),
-                        },
-                      ]
-                    : []),
-                  ...requestMenu(item),
-                ]}
-              />
-            );
-          })}
+          {cards.map((group) =>
+            // Its card is in the middle; one chat never has two of them.
+            group.key === selected ? chatLine(group) : chatCard(group),
+          )}
           {station && unsent.length > 0 && (
             <ul className="needs-list">
               {unsent.map((message) => (
@@ -538,30 +595,13 @@ function Inbox({
               authority={authority}
               completion={completion}
               context={
-                chosen.kind === 'request'
-                  ? contextFor.forAttention(chosen.item)
-                  : chosen.kind === 'finished'
-                    ? contextFor.forNotification(chosen.item)
-                    : chosen.kind === 'update'
-                      ? contextFor.forAttention(chosen.update.item)
-                      : []
+                chosen.kind === 'finished'
+                  ? contextFor.forNotification(chosen.item)
+                  : chosen.kind === 'update'
+                    ? contextFor.forAttention(chosen.update.item)
+                    : []
               }
-              pendingPairingCount={pendingPairingCount}
-              focused={selected === linked}
-              receipt={
-                chosen.kind === 'request'
-                  ? (inbox.receiptFor(chosen.item) ??
-                    overNotice(
-                      chosen.item,
-                      needsRows.some(
-                        ({ key, gone }) => gone && key === selected,
-                      ),
-                    ))
-                  : undefined
-              }
-              requestMenu={
-                chosen.kind === 'request' ? requestMenu(chosen.item) : []
-              }
+              card={cards.filter(({ key }) => key === selected).map(chatCard)}
               unsentRow={
                 chosen.kind === 'unsent' && station ? (
                   <UnsentRow message={chosen.message} station={station} />

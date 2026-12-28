@@ -10,7 +10,7 @@ export interface UnsentMessage {
   projectSlug?: string;
   conversationId?: string;
   sessionId: string;
-  /** How "Send now" sends it; absent when sending again can't work. */
+  /** How "Send again" sends it; absent when sending again can't work. */
   send?: 'retry' | 'held';
 }
 
@@ -37,7 +37,7 @@ export function unsentMessages(
           ? 'Not sent: its window was closed first'
           : blocked
             ? 'Not sent: choose a provider in the chat first'
-            : 'Not sent. Your text is kept here',
+            : 'Not sent · only on this device',
         at: turn.lastAttemptAt ?? turn.createdAt,
         sessionId: turn.sessionId,
         ...(turn.projectSlug ? { projectSlug: turn.projectSlug } : {}),

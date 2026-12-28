@@ -2268,7 +2268,7 @@ function peerOpenRequestForPresentation(
  */
 const ONE_RESTART_MS = 2 * 60_000;
 
-/** Gives the chats that one restart cut off the same mark, so they count once. */
+/** Gives the chats that one restart cut off the same mark, so a list can show them as one row. */
 function markRestarts<Item extends AttentionItem>(
   items: readonly Item[],
 ): Item[] {

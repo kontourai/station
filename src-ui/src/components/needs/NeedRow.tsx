@@ -85,14 +85,16 @@ export function NeedRow({
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
-      <span className="need-row__detail">
-        {need.place}
-        {since && <span className="need-row__since"> · {since}</span>}
-        {'work' in target && <WorkDraft item={target.work} />}
-        {need.by && <span className="need-row__by"> · {need.by}</span>}
-        {/* "Answer" on the button already says that it needs one. */}
-        {need.what && need.kind !== 'answer' && ` · ${need.what}`}
-      </span>
+      {(need.place || 'work' in target) && (
+        <span className="need-row__detail">
+          {need.place}
+          {since && <span className="need-row__since"> · {since}</span>}
+          {'work' in target && <WorkDraft item={target.work} />}
+          {need.by && <span className="need-row__by"> · {need.by}</span>}
+          {/* "Answer" on the button already says that it needs one. */}
+          {need.what && need.kind !== 'answer' && ` · ${need.what}`}
+        </span>
+      )}
     </>
   );
   return (

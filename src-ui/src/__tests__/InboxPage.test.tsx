@@ -37,6 +37,7 @@ import {
   resolveViewFromPath,
 } from '../app-shell/routing';
 import NotificationHistory from '../components/notifications/NotificationHistory';
+import { unsentHere } from '../components/notifications/unsent-here';
 import {
   resetUndoableActionsForTest,
   undoLatestAction,
@@ -423,8 +424,8 @@ test('one number stands at the bell and over the list, whatever the rows are', (
   attention = {
     items: [cutOff('a'), cutOff('b'), stopped, approval('one')],
     pendingCount: 4,
-    // Both chats are one thing; the second automation has no entry.
-    needsYouCount: 3,
+    // Each chat counts, also of one restart; the second automation has no entry.
+    needsYouCount: 4,
     automationsNeedingYou: 1,
   };
   // A stored notice nothing waits for stands with the finished work.
@@ -432,14 +433,128 @@ test('one number stands at the bell and over the list, whatever the rows are', (
     stored({ id: 'old', category: 'turn-failed', title: 'An older failure' }),
   ];
   mount(true);
-  expect(pageHeading('Needs you 4')).toBeTruthy();
+  expect(pageHeading('Needs you 5')).toBeTruthy();
   expect(
-    bellPanel().getByRole('heading', { name: 'Needs you · 4' }),
+    bellPanel().getByRole('heading', { name: 'Needs you · 5' }),
   ).toBeTruthy();
   // The automation with an entry of its own isn't listed a second time.
   expect(page().getAllByText(/^nightly-report failed/i)).toHaveLength(1);
   expect(page().queryByText(/^opening-hours failed/i)).toBeNull();
   expect(within(finishedRegion()).getByText('An older failure')).toBeTruthy();
+});
+
+/** The page's and the bell's card of one chat. */
+const cardsOf = (chat: string) => screen.getAllByRole('region', { name: chat });
+
+test('two approvals of one chat are one card, and each keeps its own words and buttons', async () => {
+  const writes = matrixServer();
+  const ask = (id: string, title: string): AttentionItem => ({
+    ...approval(id),
+    title,
+    sessionId: 'menu-chat',
+    requestReference: { ...lifecycleReference, requestId: id },
+  });
+  attention = {
+    items: [ask('one', 'Run the tests'), ask('two', 'Write the menu')],
+    pendingCount: 2,
+    needsYouCount: 1,
+  };
+  mount(true);
+  expect(pageHeading('Needs you 1')).toBeTruthy();
+  const parts = () => page().getAllByTestId('attention-item');
+  expect(parts()).toHaveLength(2);
+  for (const part of parts())
+    expect(
+      await within(part).findByRole('button', { name: 'Approve once' }),
+    ).toBeTruthy();
+  const second = parts()[1]!;
+  expect(second.textContent).toContain('Write the menu');
+  fireEvent.click(within(second).getByRole('button', { name: 'Approve once' }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  // Only the one it belongs to was answered.
+  expect(writes[0]?.body).toMatchObject({ requestId: 'two' });
+  expect(
+    within(parts()[0]!).getByRole('button', { name: 'Approve once' }),
+  ).toBeTruthy();
+});
+
+test('an answer being typed stays when the same chat needs something else too', async () => {
+  matrixServer();
+  const question: AttentionItem = {
+    id: 'needs_input:menu',
+    kind: 'needs_input',
+    title: 'Menu for tomorrow',
+    body: 'Which soup?',
+    createdAt: time,
+    updatedAt: time,
+    sessionId: lifecycleReference.threadId,
+    source: { threadId: lifecycleReference.threadId },
+    inputReference: lifecycleReference,
+    requestType: 'input',
+    openHref: '/?chat=menu',
+  };
+  const unsent: AttentionItem = {
+    ...failed(lifecycleReference.threadId, { title: 'Menu for tomorrow' }),
+    sessionId: lifecycleReference.threadId,
+  } as AttentionItem;
+  attention = { items: [question], pendingCount: 1, needsYouCount: 1 };
+  const view = mount();
+  const box = await screen.findByRole('textbox');
+  await waitFor(() => expect(box.hasAttribute('disabled')).toBe(false));
+  fireEvent.change(box, { target: { value: 'Tomato' } });
+  attention = {
+    items: [question, unsent],
+    pendingCount: 2,
+    needsYouCount: 1,
+  };
+  view.refresh();
+  // It waits while somebody writes; then it joins the same card.
+  fireEvent.click(await screen.findByRole('button', { name: /^Show 1 new/ }));
+  const [card] = cardsOf('Menu for tomorrow');
+  expect(within(card!).getByText('Which soup?')).toBeTruthy();
+  expect(within(card!).getByRole('button', { name: /^See why/ })).toBeTruthy();
+  expect(within(card!).getAllByText('Menu for tomorrow')).toHaveLength(1);
+  expect(screen.getByRole('textbox')).toBe(box);
+  expect((box as HTMLTextAreaElement).value).toBe('Tomato');
+  expect(pageHeading('Needs you 1')).toBeTruthy();
+});
+
+test('the bell names a message that was not sent in the card of its chat, and counts the chat once', async () => {
+  attention = {
+    items: [{ ...approval('menu'), title: 'Run the tests', sessionId: 'menu' }],
+    pendingCount: 1,
+    needsYouCount: 1,
+  };
+  const message = (id: string, sessionId: string, text: string) => ({
+    id,
+    sessionId,
+    text,
+    why: 'Not sent · only on this device',
+    at: Date.parse(time),
+  });
+  unsentHere.set([
+    message('m1', 'menu', 'And a second soup'),
+    message('m2', 'bread', 'Forty rolls please'),
+  ]);
+  try {
+    mount(true);
+    expect(
+      bellPanel().getByRole('heading', { name: 'Needs you · 2' }),
+    ).toBeTruthy();
+    const card = bellPanel().getByRole('region', { name: 'Chat' });
+    // Its name isn't known here, and what it asks isn't its name.
+    expect(within(card).getByText('Run the tests')).toBeTruthy();
+    expect(within(card).getByText('And a second soup')).toBeTruthy();
+    expect(within(card).queryByText('Forty rolls please')).toBeNull();
+    fireEvent.click(
+      bellPanel().getByRole('button', {
+        name: 'Open chat: Forty rolls please',
+      }),
+    );
+    expect(window.location.href).toContain('bread');
+  } finally {
+    unsentHere.set([]);
+  }
 });
 
 test('marking the last thing done leaves no empty box, and Undo brings it back', async () => {
@@ -1167,7 +1282,10 @@ function matrixServer(
         )
           return reply({
             state: 'open',
-            reference: requestReference,
+            reference: {
+              ...requestReference,
+              requestId: path.split('/requests/')[1]?.split('/')[0],
+            },
             requestType: 'approval',
             allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
             provider: 'codex',

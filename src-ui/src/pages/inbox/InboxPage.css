@@ -314,11 +314,6 @@
   color: var(--k-text);
 }
 
-.inbox-page__unsent-menu {
-  display: inline-flex;
-  flex: none;
-}
-
 /* A phone's notices stand at the page's end, above the chat bar. The last row
    scrolls clear of one, and nothing moves when it goes. */
 .inbox-page[data-columns="1"] {

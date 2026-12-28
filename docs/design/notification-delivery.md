@@ -115,11 +115,14 @@ filtered by Project. The top bar's search finds the entries of both.
 
 One rule in the contract, `isNeedsYouAttentionItem`, decides what every **Needs
 you** number counts: the page, the bell, a Project's badge and the app icon. It
-counts requests and also chats that failed or were cut off, one each. An entry
+counts requests and also chats that failed or were cut off. A chat counts once,
+however many things are open in it, and stands in the lists as one card that
+names each of them. `needsYouKey` says what an entry counts as, for the number
+and the lists alike. Each request in a card keeps its own text and buttons. An entry
 leaves when it is answered, opened, continued or marked done; the Station keeps
 that per person, so it holds on every device. A snoozed entry is out of the
 number until its time, or until something new needs the person. Chats that one
-restart cut off count as one entry (`restart`), and each is still its own chat.
+restart cut off are one row (`restart`), and each of them counts.
 A failed chat counts as opened when the person has viewed it after it failed.
 One that stopped for want of a sign-in stays until its engine is signed in or it
 is marked done. The Station records when it began to count failures

@@ -1,0 +1,46 @@
+.chat-needs__head {
+  padding: var(--k-space-4) var(--k-space-4) 0;
+}
+
+.chat-needs__title {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+  line-height: var(--k-leading-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Each thing in a frame of its own, so its buttons are plainly its own. */
+.chat-needs[data-several] > :is(.attention-item, .needs-list) {
+  margin: var(--k-space-3) var(--k-space-4) 0;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+
+/* One thing alone stands in the frame of the list, without a second one. */
+.chat-needs:not([data-several]) > .attention-item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.chat-needs[data-several] > :last-child {
+  margin-block-end: var(--k-space-4);
+}
+
+.chat-needs[data-several] > .attention-item {
+  padding: var(--k-space-3);
+}
+
+/* Its mark and words start where those of the request above it do. The words
+   come first: without room beside them, menu and button go below. */
+.chat-needs[data-several] .need-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--k-space-2);
+  padding: var(--k-space-3);
+}
+
+.chat-needs[data-several] .need-row > .need-row__text {
+  /* In a row under 19rem all that the mark leaves, else a share of it. */
+  flex: 1 1 clamp(10rem, (19rem - 100%) * 999, 100% - 2rem - var(--k-space-3));
+}

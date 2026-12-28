@@ -9,7 +9,7 @@ import {
 } from '../../utils/attention';
 import { BarCount } from '../BarCount';
 import { BellGlyph } from '../icons/Glyph';
-import { unsentCount } from '../notifications/unsent-count';
+import { unsentChatsBeside, unsentHere } from '../notifications/unsent-here';
 import { useBellNews } from './useBellNews';
 
 /** A fault while the bell draws takes away the bell, not the page around it. */
@@ -65,13 +65,15 @@ function Bell({
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
-  const unsentHere = useSyncExternalStore(
-    unsentCount.subscribe,
-    unsentCount.get,
-    unsentCount.get,
+  const unsent = useSyncExternalStore(
+    unsentHere.subscribe,
+    unsentHere.get,
+    unsentHere.get,
   );
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: needsYouAttentionTotal(attention) + unsentHere,
+    attentionCount:
+      needsYouAttentionTotal(attention) +
+      unsentChatsBeside(unsent, attention?.items),
   });
   const failed = hasFailedAttention(attention);
   const news = useBellNews(

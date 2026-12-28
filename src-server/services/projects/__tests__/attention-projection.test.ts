@@ -415,7 +415,7 @@ describe('AttentionProjectionService', () => {
     });
   });
 
-  test('two Sessions of one conversation count as two requests in one chat', async () => {
+  test('two Sessions of one conversation count once, as one chat', async () => {
     const { items } = await makeService({
       sessions: [
         baseSession({ threadId: 'first', lifecycleState: 'needs_input' }),
@@ -433,7 +433,7 @@ describe('AttentionProjectionService', () => {
       ],
     }).list();
 
-    expect(needsYou({ items })).toMatchObject({ requests: 3, chats: 2 });
+    expect(needsYou({ items })).toMatchObject({ requests: 2, chats: 2 });
     expect(
       items.map(({ sessionId, conversationId }) => [sessionId, conversationId]),
     ).toEqual(
@@ -1370,7 +1370,7 @@ describe('AttentionProjectionService', () => {
         };
       };
 
-      test('chats of one restart count once, those of another apart', async () => {
+      test('chats of one restart carry one mark, and each of them counts', async () => {
         const chat = (name: string, at: string) =>
           cutOff({
             threadId: name,
@@ -1386,7 +1386,7 @@ describe('AttentionProjectionService', () => {
             chat('later', '2026-12-23T12:06:00.000Z'),
           ],
         }).list();
-        expect(needsYouCount).toBe(2);
+        expect(needsYouCount).toBe(4);
         const mark = (name: string) =>
           items.find(({ id }) => id.endsWith(`:${name}`))?.restart;
         expect(mark('first')).toBeTruthy();

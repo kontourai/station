@@ -7,7 +7,12 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect, test } from 'vitest';
 import { inboxColumns } from '../../../pages/inbox/useInboxColumns';
-import { countNeeds, inboxLists, linkedRequest } from '../inbox-lists';
+import {
+  countNeeds,
+  groupByChat,
+  inboxLists,
+  linkedRequest,
+} from '../inbox-lists';
 
 const at = (minute: number) =>
   `2026-12-23T10:${String(minute).padStart(2, '0')}:00.000Z`;
@@ -126,7 +131,41 @@ test("a failed run is finished work once its automation works, and its entry's u
   expect(lists.finished.map(({ item }) => item.id)).toEqual(['over']);
 });
 
-test('the heading counts like the bell: one restart is one, a stored notice is finished work', () => {
+test('one chat is one thing and one card, however much is open in it', () => {
+  const inChat = (item: AttentionItem, sessionId: string) =>
+    ({ ...item, sessionId }) as AttentionItem;
+  const lists = inboxLists(
+    [
+      inChat(approval('a1'), 't1'),
+      approval('elsewhere'),
+      inChat(approval('a2'), 't1'),
+      inChat(failedChat, 't1'),
+      // The engine's sign-in names the chat it was found in, and isn't its.
+      {
+        ...inChat(failedChat, 't1'),
+        id: 'sign-in',
+        signInNeeded: true,
+        engine: 'codex',
+      } as AttentionItem,
+    ],
+    [],
+    true,
+    undefined,
+    // Not sent from this device, in the same chat: it adds nothing.
+    [{ id: 'm1', text: 'Hello', why: 'Not sent', at: 1, sessionId: 't1' }],
+  );
+  expect(
+    groupByChat(lists.needsYou).map(({ rows }) => rows.map(({ key }) => key)),
+  ).toEqual([
+    expect.arrayContaining(['unsent:m1', 'attention:session-failed:t1']),
+    [expect.stringContaining('elsewhere')],
+    ['attention:sign-in'],
+  ]);
+  expect(groupByChat(lists.needsYou)[0]?.rows).toHaveLength(4);
+  expect(countNeeds(lists.needsYou)).toBe(3);
+});
+
+test('the heading counts chats: each one a restart cut off, a stored notice is finished work', () => {
   const cutOff = (id: string) =>
     ({
       ...failedChat,
@@ -140,7 +179,7 @@ test('the heading counts like the bell: one restart is one, a stored notice is f
     true,
   );
   expect(lists.needsYou).toHaveLength(3);
-  expect(countNeeds(lists.needsYou)).toBe(2);
+  expect(countNeeds(lists.needsYou)).toBe(3);
   expect(lists.finished.map(({ item }) => item.id)).toEqual(['old']);
 });
 

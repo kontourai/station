@@ -1,36 +1,40 @@
 import { notificationSessionHref } from '@kontourai/station-contracts/notification';
 import { useState } from 'react';
-import { Button } from '../../components/Button';
-import { WarningGlyph } from '../../components/icons/Glyph';
-import {
-  RowMenu,
-  type RowMenuItem,
-} from '../../components/notifications/RowMenu';
-import type { UnsentMessage } from '../../components/notifications/unsent-messages';
+import { Button } from '../Button';
+import { WarningGlyph } from '../icons/Glyph';
+import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { unsentChat } from '../notifications/unsent-here';
+import type { UnsentMessage } from '../notifications/unsent-messages';
+import './needs.css';
 import type { OutboundStationIdentity } from '../../lib/outboundQueue';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
 import { describeStationFailure } from '../../utils/stationFailure';
 
-/** A message that never left: what it says, and to send it or let it go. */
+/**
+ * A message that never left this device: what it says, and the way to its chat,
+ * where it can be sent. With `station` its menu can also deal with it here.
+ */
 export function UnsentRow({
   message,
   station,
+  onOpen,
 }: {
   message: UnsentMessage;
-  station: OutboundStationIdentity;
+  station?: OutboundStationIdentity;
+  onOpen?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const { id, conversationId, send } = message;
-  const openChat = () =>
+  const openChat = () => {
     navigateToAttentionTarget(
-      notificationSessionHref({
-        sessionId: conversationId ?? message.sessionId,
-      }),
+      notificationSessionHref({ sessionId: unsentChat(message) }),
     );
+    onOpen?.();
+  };
   const run = async (action: 'send' | 'discard') => {
-    if (busy) return;
+    if (busy || !station) return;
     setBusy(true);
     setFailure(undefined);
     try {
@@ -48,7 +52,15 @@ export function UnsentRow({
     }
   };
   const menu: RowMenuItem[] = [
-    { id: 'open', label: 'Open chat', onSelect: openChat },
+    ...(send
+      ? [
+          {
+            id: 'send',
+            label: 'Send again',
+            onSelect: () => void run('send'),
+          },
+        ]
+      : []),
     {
       id: 'discard',
       label: 'Discard message',
@@ -57,7 +69,7 @@ export function UnsentRow({
     },
   ];
   return (
-    <li className="need-row inbox-page__unsent">
+    <li className="need-row">
       <span className="need-row__mark" aria-hidden="true">
         <WarningGlyph />
       </span>
@@ -71,17 +83,19 @@ export function UnsentRow({
         {formatNotificationTime(new Date(message.at).toISOString())}
       </span>
       {/* Visible on touch as well: Discard is half of this decision. */}
-      <span className="inbox-page__unsent-menu">
-        <RowMenu items={menu} label={`Actions for ${message.text}`} />
-      </span>
+      {station && (
+        <span className="need-row__own-menu">
+          <RowMenu items={menu} label={`Actions for ${message.text}`} />
+        </span>
+      )}
       <Button
         size="sm"
         className="need-row__do"
         pending={busy}
-        aria-label={`${send ? 'Send now' : 'Open'}: ${message.text}`}
-        onClick={() => (send ? void run('send') : openChat())}
+        aria-label={`Open chat: ${message.text}`}
+        onClick={openChat}
       >
-        {send ? 'Send now' : 'Open'}
+        Open chat
       </Button>
     </li>
   );

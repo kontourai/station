@@ -6,6 +6,7 @@ import {
   isNeedsYouAttentionItem,
   isPendingAttentionItem,
   isStandingAttentionKind,
+  needsYouKey,
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
@@ -14,6 +15,7 @@ import { finishedAt } from '../needs/finished-result';
 import { failedTurnPairs } from './failed-turn-pairs';
 import { type InboxUpdate, inboxUpdates } from './inbox-updates';
 import { isDeferredNotification } from './snooze';
+import { unsentChat } from './unsent-here';
 import type { UnsentMessage } from './unsent-messages';
 
 /** An entry with the key its row keeps for as long as it is listed. */
@@ -132,15 +134,29 @@ export function inboxLists(
   };
 }
 
-/** How many things these rows are. All that one restart cut off is one. */
-export function countNeeds(rows: readonly KeyedRow<NeedsYouEntry>[]): number {
-  return new Set(
-    rows.map(
-      ({ key, item }) =>
-        (item.kind === 'update' && item.update.item.restart) || key,
-    ),
-  ).size;
+/** What a row counts as, and stands under. */
+function groupKey({ key, item }: KeyedRow<NeedsYouEntry>): string {
+  if (item.kind === 'request') return needsYouKey(item.item);
+  if (item.kind === 'update') return needsYouKey(item.update.item);
+  if (item.kind === 'unsent') return unsentChat(item.message);
+  return key;
 }
+
+/** The rows by chat, each chat at the place of its first row. */
+export function groupByChat<Row extends KeyedRow<NeedsYouEntry>>(
+  rows: readonly Row[],
+): { key: string; rows: Row[] }[] {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const key = groupKey(row);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups].map(([key, own]) => ({ key, rows: own }));
+}
+
+/** How many things these rows are: a chat is one, however much it asks. */
+export const countNeeds = (rows: readonly KeyedRow<NeedsYouEntry>[]): number =>
+  groupByChat(rows).length;
 
 const isRunFailure = (item: Notification) =>
   item.source === 'scheduler' && item.category === 'job-failure';

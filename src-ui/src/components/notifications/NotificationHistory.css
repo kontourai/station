@@ -336,6 +336,10 @@
   border-radius: 0;
 }
 
+.notification-history .chat-needs + :is(.chat-needs, .needs-list) {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
 .notification-history .inbox-source-notice {
   margin-inline: var(--k-space-4);
   font-size: var(--k-text-sm);

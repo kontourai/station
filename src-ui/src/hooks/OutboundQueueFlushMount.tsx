@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { unsentCount } from '../components/notifications/unsent-count';
+import { unsentHere } from '../components/notifications/unsent-here';
 import { unsentMessages } from '../components/notifications/unsent-messages';
 import { useStationConnections } from '../connections/StationConnectionsContext';
 import type {
@@ -100,12 +100,11 @@ export function OutboundQueueFlushMount({ apiBase }: { apiBase: string }) {
               authorityNamespace: namespace,
             }),
           ),
-        ).length
-      : 0;
-  useEffect(() => {
-    unsentCount.set(unsent);
-    return () => unsentCount.set(0);
-  }, [unsent]);
+        )
+      : [];
+  // The same messages again change nothing, so this can run each time.
+  useEffect(() => unsentHere.set(unsent));
+  useEffect(() => () => unsentHere.set([]), []);
   const bindings = useMemo(() => {
     const chatBindings: unknown[] = JSON.parse(chatBindingsSignature);
     const next = new Map<string, ChatStationBindingV1>();

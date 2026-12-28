@@ -149,6 +149,7 @@ export function AttentionCard({
   compactContext,
   proposalActions,
   markDoneAvailable = true,
+  within,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -169,6 +170,8 @@ export function AttentionCard({
     hadFocus: boolean,
   ) => void;
   markDoneAvailable?: boolean;
+  /** The name of the chat whose card it stands in, which says it already. */
+  within?: string;
   /** The bell's narrow panel: only the facts that tell work apart. */
   compactContext?: boolean | 'with-station';
   /**
@@ -178,6 +181,9 @@ export function AttentionCard({
   proposalActions?: ProposalActions;
 }) {
   const heading = requestHeading(item, context);
+  const named = within !== undefined && heading.title === within;
+  // Under the chat's name the first line is what is asked.
+  const line = named ? (heading.ask ?? item.body) : heading.title;
   // A receipt is shorter than what it replaces. The card keeps the height it
   // had, so nothing below moves under the next press.
   const footer = useRef<HTMLDivElement>(null);
@@ -258,12 +264,14 @@ export function AttentionCard({
               ) : null}
             </span>
           </div>
-          <div className="attention-item__message">
-            {signInNeeded
-              ? `${signInNeededName(signInNeeded)} needs a sign-in`
-              : heading.title}
-          </div>
-          {!signInNeeded && heading.ask && (
+          {(signInNeeded || line) && (
+            <div className="attention-item__message">
+              {signInNeeded
+                ? `${signInNeededName(signInNeeded)} needs a sign-in`
+                : line}
+            </div>
+          )}
+          {!signInNeeded && !named && heading.ask && (
             <div className="attention-item__detail">{heading.ask}</div>
           )}
           {signInNeeded ? (
@@ -278,7 +286,8 @@ export function AttentionCard({
               showIdentity={context.length === 0}
             />
           ) : (
-            item.body && (
+            item.body &&
+            item.body !== line && (
               <div className="attention-item__detail">{item.body}</div>
             )
           )}
@@ -288,7 +297,7 @@ export function AttentionCard({
           {item.kind === 'gate-route-back' && (
             <GateRouteBackDetail item={item} />
           )}
-          {!signInNeeded && (
+          {!signInNeeded && within === undefined && (
             <InboxContextLine
               parts={heading.context}
               compact={compactContext}

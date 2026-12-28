@@ -57,6 +57,7 @@ export function TroubleEntries({
   onSelect,
   onOpen,
   inlineUndo = false,
+  within = false,
 }: {
   rows: readonly InboxUpdate[];
   jobs: readonly SchedulerJob[];
@@ -73,6 +74,8 @@ export function TroubleEntries({
   onOpen?: () => void;
   /** Offers Undo in the row's place, where a pop-up would be covered. */
   inlineUndo?: boolean;
+  /** In its chat's card, which names the chat: the row says only what is up. */
+  within?: boolean;
 }) {
   const leaveTo = useOpenNeed(() => {});
   const openNeed = (need: Need) => {
@@ -97,8 +100,12 @@ export function TroubleEntries({
         )
       : []),
   ];
-  const needOf = (item: AttentionItem): Need | undefined =>
-    attentionNeeds([item], projectNames, now)[0];
+  const needOf = (item: AttentionItem): Need | undefined => {
+    const [need] = attentionNeeds([item], projectNames, now);
+    return need && within
+      ? { ...need, title: need.what ?? need.place, place: '', what: undefined }
+      : need;
+  };
   const single = (row: InboxUpdate) => {
     const phase = inlineUndo ? completion.phase(row) : undefined;
     if (phase)

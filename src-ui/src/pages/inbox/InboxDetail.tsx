@@ -3,8 +3,6 @@ import type { Notification } from '@kontourai/station-contracts/notification';
 import { getLatestTurnDigest } from '@kontourai/station-sdk/session-digest';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { AttentionCard } from '../../components/attention/AttentionCard';
-import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
 import { SessionFailureFacts } from '../../components/attention/SessionFailureFacts';
 import { Button } from '../../components/Button';
 import {
@@ -17,7 +15,6 @@ import type { NeedsYouEntry } from '../../components/notifications/inbox-lists';
 import type { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import type { InboxContextPart } from '../../components/notifications/inboxContext';
 import { InboxContextLine } from '../../components/notifications/inboxContext';
-import type { RowMenuItem } from '../../components/notifications/RowMenu';
 import { useNotificationOpen } from '../../components/notifications/useNotificationOpen';
 import { useNavigation } from '../../contexts/NavigationContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
@@ -29,8 +26,10 @@ import { OutcomeCells } from '../../views/schedule/OutcomeStrip';
 
 type Authority = NonNullable<AttentionInboxController['authority']>;
 
+/** A chat's card, or one thing that belongs to no chat's. */
 export type DetailEntry =
-  | NeedsYouEntry
+  | { kind: 'card' }
+  | Exclude<NeedsYouEntry, { kind: 'request' }>
   | { kind: 'finished'; item: Notification };
 
 /** The selected entry whole: a head, a body that scrolls, and its buttons. */
@@ -84,10 +83,7 @@ export function InboxDetail({
   authority,
   completion,
   context,
-  pendingPairingCount,
-  focused,
-  receipt,
-  requestMenu,
+  card,
   unsentRow,
   ownStepRow,
 }: {
@@ -96,11 +92,8 @@ export function InboxDetail({
   authority: Authority;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
   context: readonly InboxContextPart[];
-  pendingPairingCount: number;
-  focused: boolean;
-  /** What was decided about the request, or that it is over. */
-  receipt?: string;
-  requestMenu: readonly RowMenuItem[];
+  /** The chat's card, the same as in the list. */
+  card: ReactNode;
   /** The page's own rows for kinds whose controls live on the row. */
   unsentRow: ReactNode;
   ownStepRow: ReactNode;
@@ -114,18 +107,8 @@ export function InboxDetail({
       aria-label="Selected entry"
       data-kind={entry.kind}
     >
-      {entry.kind === 'request' ? (
-        <div className="inbox-detail__body">
-          <AttentionCard
-            item={entry.item}
-            context={context}
-            pendingPairingCount={pendingPairingCount}
-            proposalActions={PluginProposalAttentionActions}
-            focused={focused}
-            confirmedDecision={receipt}
-            menuItems={requestMenu}
-          />
-        </div>
+      {entry.kind === 'card' ? (
+        <div className="inbox-detail__body">{card}</div>
       ) : entry.kind === 'finished' ? (
         <Finished
           notification={entry.item}

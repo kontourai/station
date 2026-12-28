@@ -1775,9 +1775,12 @@ screen the entry you choose opens between the two lists.
 
 **Notification settings** are behind the gear, on a phone in the **⋯** menu.
 
-If a message could not be sent, its text is kept here. **Send now** sends the
-same message again, so it cannot arrive twice. **Discard message** is in the
-row's menu. While Station is still finding out whether a message arrived, you
+A chat stands here once, however many things are open in it. Its card names each
+of them, and every request keeps its own text and buttons.
+
+If a message could not be sent, its text is kept on this device. **Open chat**
+leads to where you can send it. **Send again** and **Discard message** are in the
+row's menu; sent again, it cannot arrive twice. While Station is still finding out whether a message arrived, you
 do not have to do anything.
 
 ### Finish setup and return

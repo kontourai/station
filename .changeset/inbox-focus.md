@@ -16,6 +16,8 @@ needs you. It is red only when something that failed is among it.
 
 Everything under **Needs you** is counted. Automations that Station can't run count
 while that is so. A failure that is over stands under **Finished** with its time.
+A chat counts once, however many things are open in it, and is one card that names
+each of them. Every request in it keeps its own text and buttons.
 
 When somebody joins a Project with an invitation, its owner and the person who sent
 the invitation see it under **For you**. It never interrupts.
@@ -25,7 +27,7 @@ you when something you did failed.
 
 Adds `AUTOMATIONS_NOT_RUNNING`, `isAttentionRequest`, `readAttentionItem`, `NoticeAttentionItem`,
 `AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
-`automationsNeedingPerson`,
+`automationsNeedingPerson`, `needsYouKey`,
 `AttentionProjection.automationsNeedingYou`, `automationNeedsPerson`,
 `isFollowUpDue` and `turnFilesChanged` to the contracts, and
 `@kontourai/station-sdk/session-digest`. `isNeedsYouAttentionItem` now decides

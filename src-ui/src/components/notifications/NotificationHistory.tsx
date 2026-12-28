@@ -28,9 +28,11 @@ import { AttentionCard } from '../attention/AttentionCard';
 import { PluginProposalAttentionActions } from '../attention/PluginProposalAttentionActions';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
 import { UnavailableAttentionSources } from '../attention/UnavailableAttentionSources';
+import { ChatNeeds } from '../needs/ChatNeeds';
 import { FinishedEntry, finishedUpdate } from '../needs/FinishedEntry';
 import { isUnreadUpdate } from '../needs/finished-result';
 import { TroubleEntries } from '../needs/TroubleEntries';
+import { UnsentRow } from '../needs/UnsentRow';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -42,15 +44,21 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../state';
+import { chatOf } from './chat-of';
 import { overNotice, useHeldRows, useOnList } from './held-rows';
-import { inboxLists } from './inbox-lists';
+import {
+  groupByChat,
+  inboxLists,
+  type KeyedRow,
+  type NeedsYouEntry,
+} from './inbox-lists';
 import {
   INBOX_EMPTY_DESCRIPTION,
   useInboxUpdateCompletion,
 } from './inbox-updates';
 import { useInboxContext } from './inboxContext';
 import { snoozeMenuItems, useInboxSnooze } from './snooze';
-import { unsentCount } from './unsent-count';
+import { unsentChatsBeside, unsentHere } from './unsent-here';
 import { useMarkChatOpened, useUnreadChats } from './useUnreadChats';
 import './NotificationHistory.css';
 
@@ -65,6 +73,16 @@ interface NotificationHistoryProps {
   /** The person has more than one Station, so a row names its own. */
   severalStations?: boolean;
 }
+
+/** What draws one row below the cards: a restart for all its chats, or a chat. */
+const restartOrKey = ({
+  key,
+  rows: [first],
+}: {
+  key: string;
+  rows: readonly KeyedRow<NeedsYouEntry>[];
+}): string =>
+  (first?.item.kind === 'update' && first.item.update.item.restart) || key;
 
 export default function NotificationHistory({
   isOpen,
@@ -116,10 +134,10 @@ function NotificationHistoryPanel({
   const projectNames = new Map(
     projects.map(({ slug, name }) => [slug, name || slug]),
   );
-  const unsentHere = useSyncExternalStore(
-    unsentCount.subscribe,
-    unsentCount.get,
-    unsentCount.get,
+  const unsent = useSyncExternalStore(
+    unsentHere.subscribe,
+    unsentHere.get,
+    unsentHere.get,
   );
 
   useClickOutside(!sheet, dropdownRef, onClose);
@@ -131,6 +149,7 @@ function NotificationHistoryPanel({
     inbox.notifications,
     snooze.enabled,
     jobs.data,
+    unsent,
   );
   // Requests and automations stand above what finished. Until both are read
   // the panel says it is loading: a list shown early would look like nothing
@@ -153,24 +172,40 @@ function NotificationHistoryPanel({
     inPanel,
   );
   // Requests first, each with its own controls; then what failed or stopped.
-  const requests = needs.rows.flatMap(({ item, gone }) =>
-    item.kind === 'request' ? [{ item: item.item, gone }] : [],
+  // A chat that asks something, or needs the person for several things, is one
+  // card, as on the page.
+  const groups = groupByChat(needs.rows);
+  const asks = groups.filter(
+    ({ rows }) =>
+      rows.length > 1 || rows.some(({ item }) => item.kind === 'request'),
   );
-  const rest = needs.rows.filter(({ item }) => item.kind !== 'request');
-  const shownRest = rest.slice(0, TROUBLE_LIMIT);
+  const cards = asks.slice(0, NEEDS_YOU_LIMIT);
+  const rest = groups.filter((group) => !asks.includes(group));
+  // Chats one restart cut off are one row, so the limit takes all or none.
+  const lines = [...new Set(rest.map(restartOrKey))].slice(0, TROUBLE_LIMIT);
+  const shownGroups = rest.filter((group) =>
+    lines.includes(restartOrKey(group)),
+  );
+  const shownRest = shownGroups.flatMap(({ rows }) => rows);
   const trouble = shownRest.flatMap(({ item }) =>
     item.kind === 'update' ? [item.update] : [],
   );
   const failingJobs = shownRest.flatMap(({ item }) =>
     item.kind === 'automation' ? [item.job] : [],
   );
-  const total = inbox.needsYouCount + unsentHere;
+  const unsentAlone = shownRest.flatMap(({ item, gone }) =>
+    item.kind === 'unsent' && !gone ? [item.message] : [],
+  );
+  const total = inbox.needsYouCount + unsentChatsBeside(unsent, inbox.items);
   const pendingPairingCount = inbox.items.filter(
     isPendingPairingRequest,
   ).length;
-  const selected = requests.slice(0, NEEDS_YOU_LIMIT);
-  const shown = selected.length + shownRest.length;
-  const listed = needs.rows.length + unsentHere;
+  const inCards = cards.flatMap(({ rows }) => rows);
+  const selected = inCards.flatMap(({ item, gone }) =>
+    item.kind === 'request' ? [{ item: item.item, gone }] : [],
+  );
+  const shown = cards.length + shownGroups.length;
+  const listed = groups.length;
   const current = inbox.authority?.isCurrent();
   const projected = new Map(
     inbox.items.map((item) => [requestInstanceKey(item), item]),
@@ -200,6 +235,15 @@ function NotificationHistoryPanel({
       requestRows.map(({ key, item, receipt }) => [key, { item, receipt }]),
     );
   });
+  // Grouped only now, so a request answered here keeps its place in its card.
+  const receipts = new Map(requestRows.map((row) => [row.key, row.receipt]));
+  const chatCards = groupByChat([
+    ...requestRows.map(({ key, item }) => ({
+      key,
+      item: { kind: 'request' as const, item },
+    })),
+    ...inCards.filter(({ item }) => item.kind !== 'request'),
+  ]);
   const finished = done.rows.slice(0, FINISHED_LIMIT).map(({ item }) => item);
   const completable = finished.map(finishedUpdate).filter(completion.eligible);
   const openLink = (
@@ -268,35 +312,80 @@ function NotificationHistoryPanel({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            {requestRows.map(({ key, item, receipt }) => (
-              <AttentionCard
-                key={key}
-                item={item}
-                pendingPairingCount={pendingPairingCount}
-                proposalActions={PluginProposalAttentionActions}
-                context={contextFor.forAttention(item)}
-                compactContext={severalStations ? 'with-station' : true}
-                onOpen={onClose}
-                confirmedDecision={receipt}
-                onDecisionConfirmed={(decision, hadFocus) => {
-                  const slot = slots.current.get(key);
-                  if (slot)
-                    slot.receipt =
-                      decision === 'answered'
-                        ? 'Answer sent.'
-                        : exactDecisionReceipt(decision);
-                  if (hadFocus) holdFocus();
-                }}
-                menuItems={
-                  snooze.enabled && !receipt
-                    ? snoozeMenuItems(
-                        (until) => snooze.attention(item, until),
-                        snooze.pending,
-                      )
-                    : []
-                }
-              />
-            ))}
+            {chatCards.map(({ key: chat, rows }) => {
+              const several = rows.length > 1;
+              const { title: name, context } = chatOf(
+                rows,
+                contextFor.forAttention,
+              );
+              return (
+                <ChatNeeds
+                  key={chat}
+                  title={name}
+                  context={context}
+                  compactContext={severalStations ? 'with-station' : true}
+                  several={several}
+                >
+                  {rows.map(({ key, item: entry }) => {
+                    if (entry.kind === 'update')
+                      return (
+                        <TroubleEntries
+                          key={key}
+                          rows={[entry.update]}
+                          jobs={[]}
+                          now={now}
+                          inbox={inbox}
+                          completion={completion}
+                          snooze={snooze}
+                          projectNames={projectNames}
+                          onOpen={onClose}
+                          inlineUndo
+                          within={several}
+                        />
+                      );
+                    if (entry.kind === 'unsent')
+                      return (
+                        <ul key={key} className="needs-list">
+                          <UnsentRow message={entry.message} onOpen={onClose} />
+                        </ul>
+                      );
+                    if (entry.kind !== 'request') return null;
+                    const { item } = entry;
+                    const receipt = receipts.get(key);
+                    return (
+                      <AttentionCard
+                        key={key}
+                        item={item}
+                        within={several ? name : undefined}
+                        pendingPairingCount={pendingPairingCount}
+                        proposalActions={PluginProposalAttentionActions}
+                        context={contextFor.forAttention(item)}
+                        compactContext={severalStations ? 'with-station' : true}
+                        onOpen={onClose}
+                        confirmedDecision={receipt}
+                        onDecisionConfirmed={(decision, hadFocus) => {
+                          const slot = slots.current.get(key);
+                          if (slot)
+                            slot.receipt =
+                              decision === 'answered'
+                                ? 'Answer sent.'
+                                : exactDecisionReceipt(decision);
+                          if (hadFocus) holdFocus();
+                        }}
+                        menuItems={
+                          snooze.enabled && !receipt
+                            ? snoozeMenuItems(
+                                (until) => snooze.attention(item, until),
+                                snooze.pending,
+                              )
+                            : []
+                        }
+                      />
+                    );
+                  })}
+                </ChatNeeds>
+              );
+            })}
             {trouble.length + failingJobs.length > 0 && (
               <TroubleEntries
                 rows={trouble}
@@ -310,6 +399,17 @@ function NotificationHistoryPanel({
                 inlineUndo
               />
             )}
+            {unsentAlone.length > 0 && (
+              <ul className="needs-list">
+                {unsentAlone.map((message) => (
+                  <UnsentRow
+                    key={message.id}
+                    message={message}
+                    onOpen={onClose}
+                  />
+                ))}
+              </ul>
+            )}
             {listed > shown && (
               <p className="notification-history__more">
                 Showing {shown} of {listed} · {openLink}
@@ -318,7 +418,7 @@ function NotificationHistoryPanel({
             {(inbox.notificationsLoading || aboveLoading) && (
               <div className="notification-history__content--state">
                 <SkeletonList
-                  count={requestRows.length ? 1 : 3}
+                  count={chatCards.length ? 1 : 3}
                   label="Loading inbox"
                 />
               </div>
@@ -363,7 +463,7 @@ function NotificationHistoryPanel({
               !aboveLoading &&
               !error &&
               !inbox.unavailableSources.length &&
-              !requestRows.length &&
+              !chatCards.length &&
               !rest.length &&
               !finished.length && (
                 <div className="notification-history__content--state">
