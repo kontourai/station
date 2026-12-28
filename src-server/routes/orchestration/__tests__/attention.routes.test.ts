@@ -25,6 +25,16 @@ const personalSnoozes = (home: string) =>
     new FileAttentionSnoozeStore(home),
   );
 
+/** Nobody is told more than they may see unless the Station says who they are. */
+const viewerWithoutRights = {
+  mayDecidePairingRequests: false,
+  isOperator: false,
+  automationsStandStillSince: expect.any(Function),
+};
+const standStillSaidTo = (viewer: {
+  automationsStandStillSince: () => string | undefined;
+}) => viewer.automationsStandStillSince();
+
 describe('Attention Routes', () => {
   test('GET / returns the read-only attention projection', async () => {
     const list = vi.fn().mockResolvedValue({
@@ -130,8 +140,9 @@ describe('Attention Routes', () => {
       'session-failed:thread-1',
       undefined,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      viewerWithoutRights,
     );
+    expect(standStillSaidTo(acknowledge.mock.calls[0]?.[3])).toBeUndefined();
   });
 
   /**
@@ -178,16 +189,15 @@ describe('Attention Routes', () => {
     // from the request principal, and defaults closed when no predicate is
     // wired). Asserted explicitly rather than relaxed to `expect.anything()`:
     // the fail-closed `false` is the security-relevant half of this call.
-    expect(list).toHaveBeenCalledWith(authority, {
-      mayDecidePairingRequests: false,
-      isOperator: false,
-    });
+    expect(list).toHaveBeenCalledWith(authority, viewerWithoutRights);
+    expect(standStillSaidTo(list.mock.calls[0]?.[1])).toBeUndefined();
     expect(acknowledge).toHaveBeenCalledWith(
       'session-failed:alpha',
       authority,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      viewerWithoutRights,
     );
+    expect(standStillSaidTo(acknowledge.mock.calls[0]?.[3])).toBeUndefined();
   });
 });
 
