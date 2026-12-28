@@ -1,0 +1,41 @@
+{
+  "revision": "d8c32dc94cc051e68e387d91828e453e8c8005ce",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. This page's ingress rules and limits do not touch tool calls.","inputs":["deploy/public-ingress/README.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. Read the two passages on elicitation: who owns it and how it enters a turn are unchanged.","inputs":["docs/architecture.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked whether the change moves a module or an owner this map lists. It does not: copying a repository stays in the project services, which now ask the shared Git helper whether Git is there. mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call.","inputs":["docs/architecture/module-map.md","src-server/runtime/mcp/mcp-manager.ts","src-server/services/projects/repository-acquisition-service.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked this page against the changed Connections guide. The change is about copying a repository without Git. Curation, trust in listed content and dispatch are unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the parts on local clone sources and on who verifies a source. The service still verifies the source before the copy and binds the result in the same way. Only the explanation of a failed copy can now name missing Git.","inputs":["docs/design/portable-project-identity.md","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"api.md gained the cause of a failed clone. This page takes nothing from that passage.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md gained the cause of a failed clone. This page takes nothing from that passage.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. system-status-routes.ts asks for Git through one shared helper; its answers are unchanged. Read the passages on tool servers and on injected events: they still hold.","inputs":["docs/guides/agent-configuration.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the clone part with the form, the status read and the copy itself. Without Git the form says so before a copy is tried and offers a folder where one can be chosen. Corrected how soon it notices: the form asks by itself, and Station checks its computer again after at most a minute. On a Mac without Apple's developer tools git is never started. mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call.","inputs":["docs/guides/connections.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/mcp/mcp-manager.ts","src-server/services/projects/repository-acquisition-service.ts","src-server/utils/git-exec.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. This page makes no claim about forms or Stop.","inputs":["docs/guides/deployment.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md gained the cause of a failed clone. This page takes nothing from that passage.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked its references to the Connections guide for addresses, grants and pairing. The changed passage is about Git on the Station computer and touches none of them.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. system-status-routes.ts asks for Git through one shared helper; its answers are unchanged. The steps on this page are unaffected.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the entry on repository acquisition. A failed copy can now carry the cause git-missing, which the entry explains. The status codes, the recorded operation and the fixed explanation are as described.","inputs":["docs/reference/api.md","src-server/routes/system/system-status-routes.ts","src-server/services/projects/repository-acquisition-service.ts","src-server/utils/git-exec.ts"]},
+
+    {"path":"docs/reference/config.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. No setting changed.","inputs":["docs/reference/config.md","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. system-status-routes.ts asks for Git through one shared helper; its answers are unchanged. Read the section on elicitation forms: the shared contract is unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/project.ts","src-server/routes/system/system-status-routes.ts","src-server/runtime/mcp/mcp-manager.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the steps to create a Project from a repository. New Project says first when the Station computer has no Git, as the added sentence states. The other steps and the choice of a folder are unchanged.","inputs":["docs/user/getting-started.md","packages/contracts/src/project.ts","src-server/services/projects/repository-acquisition-service.ts","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/components/modals/NewProjectRepositorySource.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"mcp-manager.ts now lets a cancelled form reach the tool server before Stop ends the call. system-status-routes.ts asks for Git through one shared helper; its answers are unchanged. The example's steps are unaffected.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/mcp/mcp-manager.ts"]}
+  ]
+}
