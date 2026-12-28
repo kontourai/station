@@ -6,12 +6,9 @@ import {
   useExecutionStations,
 } from '../../hooks/useExecutionStationCatalog';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import {
-  peerPlacementRefusals,
-  peerStationLabel,
-} from '../../utils/executionPlacement';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ArrowDownGlyph, MonitorGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import type { StartPickerMenu } from './StartPickerMenus';
 
 /**
@@ -104,44 +101,29 @@ interface StationTriggerProps {
   onUnavailable?: (reason: string) => void;
 }
 
-export function StationChoiceTrigger({
-  disabled,
-  onOpen,
-  choosable,
-  label,
-  offers,
-  peerListUpdatedAt,
-  refresh,
-  onSetup,
-  onUse,
-  onBack,
-  onUnavailable,
-}: StationTriggerProps & ReturnType<typeof useStartStationChoice>) {
+const loadStationOffer = () => import('./StartStationOffer');
+
+export function StationChoiceTrigger(
+  choice: StationTriggerProps & ReturnType<typeof useStartStationChoice>,
+) {
+  const { disabled, onOpen, choosable, label, offers, onSetup, onUse, onBack } =
+    choice;
   const [checking, setChecking] = useState<string>();
-  const checkStation = async (
-    station: ExecutionStation,
-    trigger: HTMLElement,
-  ) => {
-    setChecking(station.name);
-    const result = await refresh();
-    setChecking(undefined);
-    const peer = result.isSuccess
-      ? result.data.find((entry) => entry.environmentId === station.id)
-      : undefined;
-    if (
-      peer?.readiness?.status !== 'online' ||
-      peer.readiness.reason ||
-      peerPlacementRefusals(peer).length ||
-      peerStationLabel(peer) !== station.name
-    ) {
-      onUnavailable?.(
-        `${station.name} isn’t connected. Choose another Station or an engine here.`,
-      );
-      return;
-    }
-    if (trigger.isConnected) onUse?.(station, trigger);
-  };
-  if (onUse && onSetup && (offers.length || checking))
+  if (onUse && onSetup && (offers.length || checking)) {
+    // Keep the exact label and caret in place while the action loads. Local
+    // setup is independent, even if the other Station's control fails to load.
+    const content = (
+      <>
+        <span role="status">
+          {checking
+            ? `Checking ${checking}…`
+            : offers.length === 1
+              ? `Use ${offers[0].name}`
+              : 'Use another Station'}
+        </span>
+        {offers.length > 1 && <ArrowDownGlyph className="choice-caret" />}
+      </>
+    );
     return (
       <>
         <button
@@ -152,33 +134,23 @@ export function StationChoiceTrigger({
         >
           Choose an engine
         </button>
-        <button
-          type="button"
-          className="choice-trigger start-composer__station"
-          aria-haspopup={offers.length > 1 ? 'dialog' : undefined}
-          disabled={disabled || !!checking}
-          onClick={(event) => {
-            const trigger = event.currentTarget;
-            if (offers.length === 1) void checkStation(offers[0], trigger);
-            else
-              onOpen(trigger, {
-                stations: offers,
-                peerListUpdatedAt,
-                onChoose: (station) => void checkStation(station, trigger),
-              });
-          }}
-        >
-          <span role="status">
-            {checking
-              ? `Checking ${checking}…`
-              : offers.length === 1
-                ? `Use ${offers[0].name}`
-                : 'Use another Station'}
-          </span>
-          {offers.length > 1 && <ArrowDownGlyph className="choice-caret" />}
-        </button>
+        <LazyBoundary
+          load={loadStationOffer}
+          shareAcrossMounts
+          surface={{ id: 'station-offer', label: 'the other Stations' }}
+          pending={
+            <span
+              className="choice-trigger start-composer__station start-composer__station--fixed"
+              aria-busy="true"
+            >
+              {content}
+            </span>
+          }
+          componentProps={{ choice, checking, setChecking, content }}
+        />
       </>
     );
+  }
   if (!choosable)
     return (
       <span className="choice-trigger start-composer__station start-composer__station--fixed">

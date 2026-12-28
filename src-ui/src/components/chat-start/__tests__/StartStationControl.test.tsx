@@ -8,6 +8,7 @@ import {
   fireEvent,
   render as renderView,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -21,15 +22,34 @@ import {
   useStartStationChoice,
 } from '../StartStationControl';
 
+// Hold the real offer at its import boundary so a fast disk cannot hide a
+// request on a normal start or a missing control while the chunk is in flight.
+const offerImport = vi.hoisted(() => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { requested: vi.fn(), waiting, release };
+});
+vi.mock('../StartStationOffer', async (importOriginal) => {
+  offerImport.requested();
+  await offerImport.waiting;
+  return importOriginal<typeof import('../StartStationOffer')>();
+});
+
 function StartStationControl(
   props: Parameters<typeof useStartStationChoice>[0] & {
     onOpen: (trigger: HTMLElement) => void;
+    onSetup?: () => void;
+    onUse?: () => void;
   },
 ) {
   return (
     <StationChoiceTrigger
       {...useStartStationChoice(props)}
       onOpen={props.onOpen}
+      onSetup={props.onSetup}
+      onUse={props.onUse}
     />
   );
 }
@@ -187,6 +207,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('StartStationControl', () => {
+  test('only a paired offer loads its action and keeps local setup available while waiting', async () => {
+    const onSetup = vi.fn();
+    const onUse = vi.fn();
+    const actions = { onSetup, onUse, onOpen: vi.fn() };
+    const peer = {
+      ...PAIRED,
+      readiness: { status: 'online', checkedAt: Date.now() },
+    };
+    reads.peers.data = [peer];
+    render(<StartStationControl canChoose {...actions} />);
+    expect(
+      screen.getByRole('button', { name: /Runs on kontour/ }),
+    ).toBeTruthy();
+    expect(offerImport.requested).not.toHaveBeenCalled();
+    cleanup();
+    render(<StartStationControl canChoose offerConnected {...actions} />);
+    const name = 'Use attic-media';
+    try {
+      await waitFor(() => expect(offerImport.requested).toHaveBeenCalledOnce());
+      expect(screen.getByText(name).closest('[aria-busy="true"]')).toBeTruthy();
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Choose an engine' }));
+      expect(onSetup).toHaveBeenCalledOnce();
+      expect(onUse).not.toHaveBeenCalled();
+    } finally {
+      offerImport.release();
+    }
+    retries.peers.mockResolvedValueOnce({ isSuccess: true, data: [peer] });
+    const button = await screen.findByRole('button', { name });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(onUse).toHaveBeenCalledWith(
+        expect.objectContaining({ id: peer.environmentId }),
+        button,
+      ),
+    );
+  });
+
   test('with another Station to run on, it names where the work runs and opens the Station choice, not a task launcher', () => {
     reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     const onOpen = vi.fn();
