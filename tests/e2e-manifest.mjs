@@ -2792,6 +2792,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/settings-app-restart.spec.ts',
+    bucket: 'extended',
+    surface: 'Settings',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'The app path of the Project sharing row is a browser fact: the Tauri runtime marker must be present before Settings loads, and the public sentence "Not possible in the app yet. A Station installed as a service can do it." must stand on that row, with the switch locked, on phone and computer, in light and dark. jsdom can mock the marker; only a browser run shows the rendered row and the pictures. Stand-in preview and setting data keep the row off, with no person and no address.',
+    exceptions: [],
+  },
+  {
     path: 'tests/settings.spec.ts',
     bucket: 'product',
     surface: 'Settings',
