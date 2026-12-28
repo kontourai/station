@@ -539,6 +539,14 @@ function TranscriptRowContent({
   );
 }
 
+function answerContentTop(log: HTMLElement, field: HTMLElement) {
+  return (
+    field.getBoundingClientRect().top -
+    log.getBoundingClientRect().top +
+    log.scrollTop
+  );
+}
+
 function ChatMessageListComponent({
   followUpEnabled,
   showAgentProfiles,
@@ -667,6 +675,9 @@ function ChatMessageListComponent({
     (request) => request.inputRequest,
   )?.approvalEventId;
   const questionPosition = useRef<'opening' | 'shown' | 'reading'>('opening');
+  const focusedAnswer = useRef<{ field: HTMLElement; top: number } | null>(
+    null,
+  );
   // The store is already live at the shell; reading its scalar snapshot here
   // avoids adding a second subscription/allocation to every streaming row.
   // A mid-stream toggle is observed on the next stream flush.
@@ -848,12 +859,31 @@ function ChatMessageListComponent({
     lastKnownScrollTopRef.current = el.scrollTop;
     noteTranscriptProgrammaticScroll(el.scrollTop);
   }, []);
+  // While typing, keep the field where the reader put it. Compensate for
+  // text growing above the field, never for the reader moving the viewport.
+  const keepAnswerInPlace = useCallback(
+    (el: HTMLElement) => {
+      const answer = focusedAnswer.current;
+      if (!answer || answer.field !== el.ownerDocument.activeElement)
+        return false;
+      const top = answerContentTop(el, answer.field);
+      const delta = top - answer.top;
+      answer.top = top;
+      if (Math.abs(delta) > 0.5) {
+        el.scrollTop += delta;
+        noteProgrammaticScroll(el);
+      }
+      return true;
+    },
+    [noteProgrammaticScroll],
+  );
   const writeProgrammaticScroll = useCallback(
     (el: HTMLDivElement, top: number) => {
+      if (keepAnswerInPlace(el)) return;
       el.scrollTop = top;
       noteProgrammaticScroll(el);
     },
-    [noteProgrammaticScroll],
+    [keepAnswerInPlace, noteProgrammaticScroll],
   );
 
   const recordReaderIdentityRef = useRef(activeSession.id);
@@ -886,7 +916,7 @@ function ChatMessageListComponent({
     const el = messagesContainerRef.current;
     if (!el || layoutHeight === undefined) return;
     // A form is below the message rows, so it has no message anchor.
-    if (questionId && el.querySelector('.pending-approvals :focus')) return;
+    if (keepAnswerInPlace(el)) return;
     // A reader holding a row they opened is reading too: their rows stay.
     if (
       (isUserScrolledUpRef.current || readerHoldRef.current) &&
@@ -905,6 +935,7 @@ function ChatMessageListComponent({
     lastClientHeightRef.current = el.clientHeight;
   }, [
     layoutHeight,
+    keepAnswerInPlace,
     questionId,
     noteProgrammaticScroll,
     writeProgrammaticScroll,
@@ -1746,11 +1777,13 @@ function ChatMessageListComponent({
   // before either the row observer or the reader's position has caught up.
   const canFollowTail = useCallback(() => {
     const input = readerInputRef.current;
+    const answer = focusedAnswer.current;
     return (
       !input.touching &&
       !input.pressing &&
       !readerHoldRef.current &&
-      !isUserScrolledUpRef.current
+      !isUserScrolledUpRef.current &&
+      !(answer && answer.field === answer.field.ownerDocument.activeElement)
     );
   }, []);
   const pinToLatest = useCallback(() => {
@@ -1909,6 +1942,17 @@ function ChatMessageListComponent({
       !readerHoldRef.current
     )
       questionPosition.current = 'opening';
+    const rememberAnswer = () => {
+      const field = log.ownerDocument.activeElement;
+      focusedAnswer.current =
+        field instanceof HTMLElement &&
+        strip.contains(field) &&
+        field.matches('.input-request-card :is(input, textarea, select)')
+          ? { field, top: answerContentTop(log, field) }
+          : null;
+    };
+    rememberAnswer();
+    strip.addEventListener('focusin', rememberAnswer);
     const visibleCards = new Set<Element>();
     const visibility =
       typeof IntersectionObserver === 'function'
@@ -1956,6 +2000,8 @@ function ChatMessageListComponent({
     return () => {
       observer.disconnect();
       visibility?.disconnect();
+      strip.removeEventListener('focusin', rememberAnswer);
+      focusedAnswer.current = null;
       // When the question being read leaves, start at the next one. A
       // reader who left the whole strip stays at their earlier messages.
       if (visibleCards.size && strip.isConnected)
@@ -2030,10 +2076,12 @@ function ChatMessageListComponent({
       visibleAnchorRef.current = anchor;
       return;
     }
+    if (keepAnswerInPlace(el)) return;
     if (restoreChatScrollAnchor(el, anchor)) noteProgrammaticScroll(el);
     visibleAnchorRef.current = captureChatScrollAnchor(el);
   }, [
     transcriptRows,
+    keepAnswerInPlace,
     noteProgrammaticScroll,
     messagesContainerRef,
     readerPositionKey,
@@ -2099,6 +2147,7 @@ function ChatMessageListComponent({
       lastContainerWidthRef.current = observedWidth;
       const resized =
         reanchorGate.shouldReanchor(el.clientHeight) || widthChanged;
+      if (keepAnswerInPlace(el)) return;
       if (returning && coveredBookmarkRef.current) {
         const bookmark = coveredBookmarkRef.current;
         coveredBookmarkRef.current = undefined;
@@ -2178,6 +2227,7 @@ function ChatMessageListComponent({
     return () => observer.disconnect();
   }, [
     currentReaderBookmark,
+    keepAnswerInPlace,
     keepApprovalInView,
     noteProgrammaticScroll,
     readerPositionIsCurrent,
@@ -2260,7 +2310,7 @@ function ChatMessageListComponent({
       if (el.clientHeight === 0) return;
       // A running glide aims at the live end on every frame already.
       if (scrollAnimationRef.current || approvalRevealPending.current) return;
-      if (keepApprovalInView(el)) return;
+      if (keepAnswerInPlace(el) || keepApprovalInView(el)) return;
       const held = readerHoldRef.current ? activatedRowRef.current : null;
       const toggle = held ? openHeldToggle(el, held) : null;
       if (held && toggle && toggle !== held.toggle)
@@ -2390,6 +2440,7 @@ function ChatMessageListComponent({
       children.disconnect();
     };
   }, [
+    keepAnswerInPlace,
     keepApprovalInView,
     noteProgrammaticScroll,
     readerActing,

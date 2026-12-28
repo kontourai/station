@@ -48,6 +48,7 @@ import type { Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { installKeyboardEmulation } from '../../../tests/helpers/keyboard-emulation';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 import { appCss, shellStubs } from './transcript-turn-rail-fixture';
 
@@ -384,7 +385,7 @@ export async function tailFixture(
       reducedMotion,
       ...(touch ? { hasTouch: true, isMobile: true } : {}),
     },
-    undefined,
+    touch && question ? installKeyboardEmulation : undefined,
     classicScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
   );
   await fixture.page.addStyleTag({ content: appCss() });

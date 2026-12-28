@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
+import { emulateKeyboard } from '../../../tests/helpers/keyboard-emulation';
 import { captureSettledScreenshot } from './scroll-browser-fixture';
 import {
   DESKTOP,
+  distanceFromEnd,
   frames,
   PHONE,
   tailFixture,
@@ -208,6 +210,109 @@ test('two questions keep a counted shortcut and answering the first reveals the 
     expect(
       await page.locator('[data-chat-status-pill="answer"]').isVisible(),
     ).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 20000);
+
+for (const viewport of [DESKTOP, PHONE]) {
+  test(`a focused answer stays in place past the input grace period and through streamed text at ${viewport.width}px`, async () => {
+    const phone = viewport === PHONE;
+    const { page, browser, errors } = await tailFixture(viewport, {
+      question: 'waiting',
+      readerPositions: true,
+      dockHeight: 282,
+      touch: phone,
+    });
+    try {
+      const log = transcript(page);
+      if (phone)
+        await log.getByRole('button', { name: 'Answer', exact: true }).tap();
+      const form = page.getByRole('form', { name: 'Answer OpenCode' });
+      const other = form.getByRole('radio', { name: /Other/ });
+      await other.waitFor();
+      if (!phone) {
+        await log.hover();
+        await page.mouse.wheel(0, 500);
+        await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      }
+      await other.click();
+      const answer = form.getByRole('textbox');
+      await answer.click();
+      if (phone) await emulateKeyboard(page, 370);
+      await frames(page);
+      const before = (await answer.boundingBox())!;
+      if (phone)
+        expect(before.y + before.height).toBeLessThanOrEqual(
+          PHONE.height - 370,
+        );
+      await page.keyboard.type('Visitor centre');
+      // Wait past the deferred scroll that follows a press, even on fast hosts.
+      await page.waitForTimeout(1250);
+      expect(
+        (await answer.boundingBox())!.y,
+        'after the press settles',
+      ).toBeCloseTo(before.y, 0);
+      const height = () => log.evaluate((el) => el.scrollHeight);
+      const initial = await height();
+      await page.evaluate(
+        'window.__streamTail(" The path continues through the park.".repeat(24))',
+      );
+      await expect.poll(height).toBeGreaterThan(initial + 50);
+      await frames(page);
+      await page.keyboard.type(' at noon');
+      expect(await answer.inputValue()).toBe('Visitor centre at noon');
+      expect(
+        (await answer.boundingBox())!.y,
+        'while the reply grows',
+      ).toBeCloseTo(before.y, 0);
+      if (!phone) {
+        const bounds = (await log.boundingBox())!;
+        await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2);
+        await page.mouse.wheel(0, -38);
+        await expect
+          .poll(async () => (await answer.boundingBox())!.y)
+          .toBeGreaterThan(before.y + 20);
+        await frames(page);
+        const moved = (await answer.boundingBox())!.y;
+        await page.evaluate('window.__setLayoutHeight(260)');
+        await frames(page);
+        expect((await answer.boundingBox())!.y).toBeCloseTo(moved, 0);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 20000);
+}
+
+test('with no answer in progress the transcript follows new text after a press', async () => {
+  const { page, browser, errors } = await tailFixture(DESKTOP, {
+    readerPositions: true,
+    dockHeight: 282,
+  });
+  try {
+    const log = transcript(page);
+    const reply = log.getByText(/^Reply 6:/);
+    await reply.waitFor();
+    await frames(page);
+    await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+    await reply.hover();
+    await page.mouse.down();
+    // Finish rendering the last paragraph while the pointer is held. Unlike
+    // a new message, this reaches the same deferred scroll as a growing form.
+    await reply.evaluate((el) => {
+      const text = document.createElement('span');
+      text.textContent = ' The path continues through the park.'.repeat(30);
+      el.append(text);
+    });
+    await frames(page);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(50);
+    await page.mouse.up();
+    await expect
+      .poll(() => distanceFromEnd(page), { timeout: 5000 })
+      .toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
