@@ -1,0 +1,114 @@
+import { resolve } from 'node:path';
+import { expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { scrollBrowserFixture } from './scroll-browser-fixture';
+
+test.each([320, 390])(
+  'the question and actions fit at %ipx with large text',
+  async (width) => {
+    const height = width === 320 ? 568 : 844;
+    const { browser, page, errors } = await scrollBrowserFixture(
+      `
+      import './src-ui/src/components/control-surfaces.css';
+      import {createRoot} from 'react-dom/client';
+      import {applyTextSize} from './src-ui/src/lib/font-preferences';
+      import {InputRequestCard} from './src-ui/src/components/chat/InputRequestCard';
+      import {claudeInputRequest} from './src-server/providers/adapters/harness-questions';
+      const climbs = {
+        header:'Climbs', question:'Should climbs under 5 m count?',
+        options:[{label:'Count them all'}, {label:'Only count climbs of 5 m or more'}],
+      };
+      const distance = {
+        header:'Distance', question:'Which distance should the chart use?',
+        options:[{label:'The full route'}, {label:'Uphill sections only'}],
+      };
+      const root=createRoot(document.getElementById('root'));
+      window.answers=[];
+      window.showRound = (multiple) => root.render(
+        <main style={{padding:'var(--k-space-3)'}}>
+          <InputRequestCard key={String(multiple)} form={claudeInputRequest({questions:multiple?[climbs,distance]:[climbs]})}
+            onRespond={async action=>window.answers.push(action)}/>
+        </main>
+      );
+      applyTextSize(document.documentElement,125);
+      window.showRound(false);
+      `,
+      [],
+      { viewport: { width, height }, isMobile: true, hasTouch: true },
+    );
+    try {
+      page.setDefaultTimeout(5000);
+      const styles = await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      await styles.evaluate((el) => document.head.prepend(el));
+      const sheet = page.getByRole('dialog');
+      const button = (name: string) =>
+        page.getByRole('button', { name, exact: true });
+      const send = button('Send');
+      const capture = async (scene: string) => {
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          const bounds = await send.boundingBox();
+          expect(bounds).not.toBeNull();
+          expect(bounds!.height).toBeGreaterThanOrEqual(44);
+          expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
+          expect(
+            await sheet.evaluate((el) =>
+              [
+                el,
+                ...el.querySelectorAll(
+                  'form, .request-sheet__body, .request-sheet__actions',
+                ),
+              ].every((node) => node.scrollWidth <= node.clientWidth),
+            ),
+          ).toBe(true);
+          await send.tap({ trial: true });
+          if (process.env.STATION_GUIDE_SCREENSHOTS)
+            await page.screenshot({
+              path: resolve(
+                process.env.STATION_GUIDE_SCREENSHOTS,
+                `questions-${width}-${scene}-${theme}.png`,
+              ),
+              animations: 'disabled',
+            });
+        }
+      };
+      await button('Answer').tap();
+      const prompt = sheet.getByRole('group', {
+        name: 'Should climbs under 5 m count?',
+        exact: true,
+      });
+      await prompt.waitFor();
+      expect(await sheet.getByText('Climbs').count()).toBe(0);
+      expect(await sheet.getByText(/Share only/).count()).toBe(0);
+      await capture('single');
+      await button('Decline').tap();
+      await page.getByText('Declined', { exact: true }).waitFor();
+      await page.evaluate(() => Reflect.get(window, 'showRound')(true));
+      await button('Answer').tap();
+      await sheet.getByText('Distance', { exact: true }).waitFor();
+      await capture('multiple');
+      const top = (await sheet.boundingBox())!.y;
+      const sendTop = (await send.boundingBox())!.y;
+      await sheet.getByRole('radio', { name: /Other/ }).first().tap();
+      await sheet.getByRole('textbox').fill('Count climbs above 3 m');
+      await sheet.getByText(/Share only/).waitFor();
+      await capture('typing');
+      expect((await sheet.boundingBox())!.y).toBeCloseTo(top, 0);
+      expect((await send.boundingBox())!.y).toBeCloseTo(sendTop, 0);
+      await sheet.getByRole('radio', { name: 'The full route' }).tap();
+      await send.tap();
+      await page.getByText('Answered', { exact: true }).waitFor();
+      expect(await page.evaluate(() => Reflect.get(window, 'answers'))).toEqual(
+        ['decline', 'accept'],
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  30000,
+);
