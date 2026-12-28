@@ -419,6 +419,10 @@ test('a member finds the message their bell counts', () => {
     expect(
       screen.getByRole('button', { name: 'Open chat: Forty rolls please' }),
     ).toBeTruthy();
+    // Red, as in the chat list: it failed.
+    expect(
+      document.querySelector('.need-row__mark')?.getAttribute('data-kind'),
+    ).toBe('failed');
   } finally {
     unsentHere.set([]);
   }
