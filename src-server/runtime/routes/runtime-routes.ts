@@ -1135,6 +1135,7 @@ import { PeerMachineLoadService } from '../../services/peers/peer-machine-load-s
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
+import { scanInstalledPluginInventory } from '../../services/plugins/installed-plugin-inventory.js';
 import { IntegrationIconAssets } from '../../services/plugins/integration-icon-assets.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
 import {
@@ -5335,16 +5336,23 @@ export function configureRuntimeRoutes(
     '/api/consent',
     createConsentNativeRoutes({ consentChannel: context.consentChannel }),
   );
+  const appName = (id: string) =>
+    scanInstalledPluginInventory(
+      join(context.configLoader.getProjectHomeDir(), 'plugins'),
+    ).find((app) => app.manifest?.name === id)?.manifest?.displayName;
   context.app.route(
     '/api/auth',
-    createAuthRoutes({
-      // #481 groundwork: the observation resolves through the SAME canonical
-      // principal owner every orchestration route uses — the memoized
-      // closure below — and reads the SAME verified boundary facts.
-      resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
-      security: context.environmentSecurityService,
-      deploymentAuthentication: context.deploymentAuthentication,
-    }),
+    createAuthRoutes(
+      {
+        // #481 groundwork: the observation resolves through the SAME canonical
+        // principal owner every orchestration route uses — the memoized
+        // closure below — and reads the SAME verified boundary facts.
+        resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
+        security: context.environmentSecurityService,
+        deploymentAuthentication: context.deploymentAuthentication,
+      },
+      appName,
+    ),
   );
   if (
     !hostedTenantRegistry &&
@@ -16749,7 +16757,8 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/boot',
     createBootRoutes({
-      auth: async () => (await createAuthRoutes().request('/status')).json(),
+      auth: async () =>
+        (await createAuthRoutes(undefined, appName).request('/status')).json(),
       // Reachability is decided by the boot request's client.
       config: async (c) =>
         (

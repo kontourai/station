@@ -1,4 +1,5 @@
 import type {
+  AppSignInWait,
   AuthStatus,
   UserIdentity,
 } from '@kontourai/station-contracts/auth';
@@ -196,9 +197,9 @@ export interface SystemStatus {
   ready: boolean;
 }
 
-export interface AuthStatusData extends AuthStatus {
+export type AuthStatusData = (AuthStatus | AppSignInWait) & {
   user: UserIdentity | null;
-}
+};
 
 export interface MonitoringAgentStat {
   slug: string;

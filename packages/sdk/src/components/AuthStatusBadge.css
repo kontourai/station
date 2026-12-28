@@ -37,6 +37,22 @@
   color: var(--text-secondary, #9ca3af);
 }
 
+.auth-badge--waiting {
+  gap: 8px;
+  color: var(--text-secondary, #9ca3af);
+  cursor: default;
+}
+
+.auth-badge__again {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .auth-badge__dot {
   width: 6px;
   height: 6px;

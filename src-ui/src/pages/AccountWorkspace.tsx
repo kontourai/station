@@ -63,7 +63,7 @@ export function AccountWorkspace() {
 }
 
 function Identity() {
-  const { user, name, avatar } = useAccountIdentity();
+  const { user, name, avatar, waiting } = useAccountIdentity();
   const { navigate } = useNavigationActions();
   const [lookup, setLookup] = useState(false);
   return (
@@ -74,7 +74,7 @@ function Identity() {
             {avatar}
           </span>
           <div>
-            <h2>{name}</h2>
+            {!waiting && <h2>{name}</h2>}
             {user?.alias && (
               <Button variant="ghost" onClick={() => setLookup(true)}>
                 @{user.alias}

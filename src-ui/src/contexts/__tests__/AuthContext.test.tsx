@@ -2,7 +2,13 @@
  * @vitest-environment jsdom
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 let activeConnection: {
@@ -28,8 +34,12 @@ vi.mock('@kontourai/station-sdk', () => ({
 import { AuthProvider, useAuth } from '../AuthContext';
 
 function AuthStatusProbe() {
-  const { status } = useAuth();
-  return <div>{status}</div>;
+  const { status, checkAgain } = useAuth();
+  return (
+    <button type="button" onClick={checkAgain}>
+      {status}
+    </button>
+  );
 }
 
 describe('AuthProvider', () => {
@@ -72,6 +82,44 @@ describe('AuthProvider', () => {
     );
 
     await waitFor(() => expect(refreshAuthStatus).toHaveBeenCalledTimes(1));
+  });
+
+  test('a silent App is looked at again by itself, and "Try again" says so for one try', async () => {
+    vi.useFakeTimers();
+    const answer = (status: string) =>
+      refreshAuthStatus.mockResolvedValue({
+        data: { status, provider: 'Acme', expiresAt: null, user: null },
+      });
+    const pass = (ms: number) =>
+      act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    try {
+      answer('checking');
+      render(
+        <AuthProvider>
+          <AuthStatusProbe />
+        </AuthProvider>,
+      );
+      await pass(0);
+      const probe = screen.getByRole('button');
+      expect(probe.textContent).toBe('checking');
+      answer('no-answer');
+      await pass(2_000);
+      expect(probe.textContent).toBe('no-answer');
+
+      fireEvent.click(probe);
+      await pass(0);
+      expect(probe.textContent).toBe('checking');
+      await pass(13_000);
+      expect(probe.textContent).toBe('no-answer');
+
+      answer('valid');
+      await pass(15_000);
+      expect(probe.textContent).toBe('valid');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('skips the minute status check while hidden and checks once when shown', async () => {

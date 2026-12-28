@@ -2,6 +2,7 @@ import { userInfo } from 'node:os';
 import type { UserIdentity } from '@kontourai/station-contracts/auth';
 import { Hono } from 'hono';
 import {
+  authProviderSource,
   getAuthProvider,
   getUserDirectoryProvider,
   getUserIdentityProvider,
@@ -16,6 +17,7 @@ import { authOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { RouteError } from '../../utils/route-error.js';
 import { errorMessage, param } from '../schemas/schemas.js';
+import { AppSignInStatus } from './app-sign-in-status.js';
 
 const logger = createLogger({ name: 'auth' });
 
@@ -70,18 +72,28 @@ export interface AuthRoutesAuthorityObservationDeps {
   deploymentAuthentication?: import('../../services/identity/authority-observation.js').AuthorityObservationDeploymentAuthentication;
 }
 
+const appSignIn = new AppSignInStatus();
+
 export function createAuthRoutes(
   authorityObservation?: AuthRoutesAuthorityObservationDeps,
+  /** What an installed App is called, by its id. */
+  appName: (id: string) => string | undefined = () => undefined,
 ) {
   const app = new Hono();
 
   app.get('/status', async (c) => {
     authOps.add(1, { operation: 'status' });
     const [authStatus, user] = await Promise.all([
-      getAuthProvider().getStatus(),
+      appSignIn.read(getAuthProvider(), () => {
+        const id = authProviderSource() ?? 'the app';
+        return appName(id) ?? id;
+      }),
+      // The one-second limit is only for the App's sign-in, not for this.
       resolveUser(),
     ]);
-    return c.json({ ...authStatus, user });
+    const waiting =
+      authStatus.status === 'checking' || authStatus.status === 'no-answer';
+    return c.json({ ...authStatus, user: waiting ? null : user });
   });
 
   /**

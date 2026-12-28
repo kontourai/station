@@ -8,11 +8,12 @@ import { raceWithSignal } from '../../utils/bounded-async.js';
 const BOOT_PAYLOAD_VERSION = 1;
 
 /**
- * An installed App can answer these in Station's place. One that is slow or
+ * An installed App can answer this in Station's place. One that is slow or
  * silent must not hold the first screen: its section is then missing, which
- * says "not known", and the page asks for it itself.
+ * says "not known", and the page asks for it itself. The sign-in an App shows
+ * has the same limit in its own route, which also says who is silent.
  */
-const ANSWERED_BY_AN_APP: ReadonlySet<string> = new Set(['auth', 'branding']);
+const ANSWERED_BY_AN_APP: ReadonlySet<string> = new Set(['branding']);
 const APP_LIMIT_MS = 1_000;
 
 /** Each provider receives the boot request, so a section can answer per caller. */

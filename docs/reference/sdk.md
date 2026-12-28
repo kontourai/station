@@ -1970,16 +1970,20 @@ const { isOpen, toggle } = useDockState();
 
 #### `useAuth(): SDKAuthState`
 
-Returns the current auth state.
+Returns the sign-in an installed app shows. It is for showing only: Station's own
+access decides who may see what, whatever this says. While the app has not
+answered, `status` is `checking` or `no-answer`, `provider` is the app's name and
+`user` is `null`; `checkAgain`, when present, asks it again.
 
 ```ts
 type AuthStateExcerpt = {
-  status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured' | 'loading';
+  status: 'valid' | 'expiring' | 'expired' | 'missing' | 'not-configured' | 'loading' | 'checking' | 'no-answer';
   user: { alias: string; name?: string; title?: string; email?: string; profileUrl?: string } | null;
   expiresAt: Date | null;
   provider: string;
   renew: () => Promise<void>;
   isRenewing: boolean;
+  checkAgain?: () => void;
 }
 ```
 
@@ -5221,7 +5225,8 @@ an Agent turn without that host callback.
 Reads `useAuth()` and displays that provider's status. Activating the badge
 loads the confirmation dialog. Cancel and Escape close the dialog and return
 focus to the badge. **Open terminal** invokes the provider's `renew` callback.
-If the dialog fails to load, the badge shows a reload instruction. It renders
+If the dialog fails to load, the badge shows a reload instruction. While the app
+has not answered it says so, with **Try again** once it stayed silent. It renders
 nothing while provider status is loading or when the provider is missing or
 `none`. This is the configured provider's auth status, not a Device
 grant, account session or Project-membership verdict.
