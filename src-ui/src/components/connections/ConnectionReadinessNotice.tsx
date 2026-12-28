@@ -22,6 +22,7 @@ import type {
   ConnectionReadinessEvidence,
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
+import type { ReactNode } from 'react';
 import {
   blockingPrerequisite,
   hostActionIdForRemedy,
@@ -54,6 +55,8 @@ interface ConnectionReadinessNoticeProps {
   failing?: boolean;
   /** With `callout`: names the region. */
   ariaLabel?: string;
+  /** What the page itself can do about it, after everything else. */
+  children?: ReactNode;
 }
 
 export function ConnectionReadinessNotice({
@@ -66,6 +69,7 @@ export function ConnectionReadinessNotice({
   variant = 'notice',
   failing = false,
   ariaLabel = 'Readiness',
+  children,
 }: ConnectionReadinessNoticeProps) {
   const blocker = blockingPrerequisite(prerequisites);
   const steps = blocker?.installGuide?.steps ?? [];
@@ -100,6 +104,7 @@ export function ConnectionReadinessNotice({
           )}
         </>
       )}
+      {children}
     </>
   );
   if (variant === 'callout')

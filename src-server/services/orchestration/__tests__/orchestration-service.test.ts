@@ -24398,9 +24398,6 @@ describe('OrchestrationService', () => {
     ).resolves.toMatchObject({
       ok: false,
       reasonCode: 'empty-response',
-      reason: 'The smoke turn completed without an assistant response.',
-      action:
-        'Check the selected model and runtime logs, then run the smoke again.',
     });
   });
 
@@ -24550,52 +24547,51 @@ describe('OrchestrationService', () => {
     expect(claude.adoptSession).toHaveBeenCalledOnce();
   });
 
+  const answerSmoke = async (outputText: string) => {
+    claude.sendTurn.mockImplementationOnce(async (input) => {
+      const turnId = 'claude-answer-smoke-turn';
+      queueMicrotask(() =>
+        claude.events.push({
+          eventId: 'claude-answer-smoke-complete',
+          provider: 'claude',
+          threadId: input.threadId,
+          turnId,
+          createdAt: new Date().toISOString(),
+          method: 'turn.completed',
+          finishReason: 'stop',
+          outputText,
+        }),
+      );
+      return { threadId: input.threadId, turnId };
+    });
+    return runScriptedSmoke({
+      connectionId: 'claude',
+      provider: 'claude',
+      cwd: tmp,
+      timeoutMs: 1_000,
+    });
+  };
+
   test.each([
-    ['prefixed response', 'Confirmed: STATION_SMOKE_OK'],
-    ['suffixed response', 'STATION_SMOKE_OK confirmed'],
-    ['markdown-wrapped response', '**STATION_SMOKE_OK**'],
-    ['markdown-fenced response', '```text\nSTATION_SMOKE_OK\n```'],
-    ['unrelated response', 'The connection appears to be healthy.'],
-  ])(
-    'rejects an %s without retaining assistant output',
-    async (_, outputText) => {
-      claude.sendTurn.mockImplementationOnce(async (input) => {
-        const turnId = 'claude-unexpected-smoke-turn';
-        queueMicrotask(() =>
-          claude.events.push({
-            eventId: 'claude-unexpected-smoke-complete',
-            provider: 'claude',
-            threadId: input.threadId,
-            turnId,
-            createdAt: new Date().toISOString(),
-            method: 'turn.completed',
-            finishReason: 'stop',
-            outputText,
-          }),
-        );
-        return { threadId: input.threadId, turnId };
-      });
+    'Confirmed: STATION_SMOKE_OK',
+    '**STATION_SMOKE_OK**',
+    '```text\nSTATION_SMOKE_OK\n```',
+  ])('takes %j as an answer', async (outputText) => {
+    expect(await answerSmoke(outputText)).toMatchObject({ ok: true });
+  });
 
-      const result = await runScriptedSmoke({
-        connectionId: 'claude',
-        provider: 'claude',
-        cwd: tmp,
-        timeoutMs: 1_000,
-      });
-
-      expect(result).toMatchObject({
-        ok: false,
-        reasonCode: 'unexpected-response',
-        reason:
-          'The assistant response did not exactly match the required smoke confirmation.',
-        action:
-          'Check the selected model or runtime instructions, then run the explicit smoke again.',
-      });
-      if (result.ok)
-        throw new Error('Expected the smoke response to be rejected');
-      if (outputText) expect(result.reason).not.toContain(outputText);
-    },
-  );
+  test('hands another answer over for Details, shortened and without keys', async () => {
+    const result = await answerSmoke(
+      `Hello! My token=abc123secret.\n${'x'.repeat(600)}`,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      reasonCode: 'unexpected-response',
+    });
+    if (result.ok) throw new Error('expected another answer');
+    expect(result.detail).toMatch(/^Hello! My token=\[redacted\]/);
+    expect(result.detail).toHaveLength(500);
+  });
 
   test('uses exact projected assistant output when the completion omits output text', async () => {
     claude.sendTurn.mockImplementationOnce(async (input) => {
@@ -24966,7 +24962,7 @@ describe('OrchestrationService', () => {
         expect(result).toMatchObject({
           ok: false,
           reasonCode: 'start-failed',
-          reason: failureReason,
+          detail: failureReason,
         });
         expect(deleteThread).toHaveBeenCalledOnce();
         expect(dispatch).toHaveBeenCalledTimes(
@@ -24976,7 +24972,8 @@ describe('OrchestrationService', () => {
         expect(result).toMatchObject({
           ok: false,
           reasonCode: 'cleanup-failed',
-          reason: expect.stringContaining(failureReason),
+          first: { reasonCode: 'start-failed' },
+          detail: failureReason,
         });
         expect(deleteThread).not.toHaveBeenCalled();
       }

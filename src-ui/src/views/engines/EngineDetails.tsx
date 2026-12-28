@@ -15,8 +15,7 @@ import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
  * "Passed 2m ago": the last check Station recorded for this engine, if any.
  * An engine's own checks (a connection check, a provider check) come first.
  * An ACP engine has neither until one is run, but Station observes its
- * handshake every time it connects: that observation, and whether the engine
- * reads ready after it, is its check.
+ * handshake every time it connects, and says that it connected.
  */
 function lastCheck(connection: AgentConnectionView): string {
   const smoke = connection.readinessEvidence?.smoke;
@@ -24,12 +23,16 @@ function lastCheck(connection: AgentConnectionView): string {
   const recorded = smoke?.testedAt ?? check?.checkedAt;
   const at = recorded ?? connection.lastCheckedAt;
   if (!at) return 'No connection check yet';
+  const ago = relativeTimeAgoFromIso(at);
+  if (smoke?.testedAt && smoke.reasonCode === 'unexpected-response')
+    return `Unclear answer ${ago}`;
+  // A handshake is no check: the page says "Not checked" beside it.
+  if (!recorded)
+    return `${connection.status === 'ready' ? 'Connected' : 'Failed'} ${ago}`;
   const failed = smoke?.testedAt
     ? smoke.status === 'failed'
-    : check?.checkedAt
-      ? check.status === 'failed'
-      : connection.status !== 'ready';
-  return `${failed ? 'Failed' : 'Passed'} ${relativeTimeAgoFromIso(at)}`;
+    : check?.status === 'failed';
+  return `${failed ? 'Failed' : 'Passed'} ${ago}`;
 }
 
 /**

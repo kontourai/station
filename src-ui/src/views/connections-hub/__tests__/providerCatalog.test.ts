@@ -38,7 +38,7 @@ describe('provider catalog presentation', () => {
     [
       { enabled: true, status: 'error', setup: null },
       'Unreachable',
-      'Reconnect',
+      'Connect again',
     ],
   ] as const)(
     'pins backend setup state %j to one readiness and action',
@@ -313,7 +313,7 @@ test('a failed engine connection check does not render as Ready beside a live ca
     },
   });
   expect(result.readiness).toBe('Check failed');
-  expect(result.actionLabel).toBe('Check connection');
+  expect(result.actionLabel).toBe('Check again');
 });
 
 describe('what a failed engine check says', () => {
@@ -349,16 +349,7 @@ describe('what a failed engine check says', () => {
     ).toBe('The engine exited when Station started it.');
   });
 
-  test('is never raw transport text: the failure code says it in Station words', () => {
-    const result = failed({
-      reason: 'spawn ENOENT at connect (net.js:12:5)',
-      reasonCode: 'start-failed',
-    });
-    expect(result.detail).toBe("The engine didn't start.");
-    expect(result.detail).not.toContain('ENOENT');
-  });
-
-  test("says the check didn't finish when it recorded neither a reason nor a code", () => {
+  test("says the check didn't finish when it recorded no reason", () => {
     expect(failed({}).detail).toBe("The last connection check didn't finish.");
   });
 });

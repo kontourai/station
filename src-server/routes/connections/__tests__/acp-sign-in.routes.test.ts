@@ -42,6 +42,7 @@ import {
   registerEngineCredentials,
 } from '../../../services/acp/engine-credentials.js';
 import {
+  EngineSignInError,
   EngineSignInService,
   type SignInTerminalHost,
 } from '../../../services/acp/engine-sign-in.js';
@@ -509,6 +510,31 @@ describe.runIf(posix)('engine sign-in route authority', () => {
       { value: SECRET },
     );
     expect(key.status).toBe(200);
+  });
+});
+
+test('a start that another engine stands in the way of says which one', async () => {
+  const f = await fixture();
+  const runningAt = { connectionId: 'kiro', engineName: 'Kiro CLI' };
+  vi.spyOn(EngineSignInService.prototype, 'startAgent').mockRejectedValueOnce(
+    new EngineSignInError(
+      'A sign-in for this account is already running at Kiro CLI.',
+      409,
+      runningAt,
+    ),
+  );
+  const refused = await f.call(
+    f.operator.credential,
+    'POST',
+    'droid/sign-in/start',
+    { methodId: 'device-pairing' },
+  );
+  expect(refused.status).toBe(409);
+  expect(refused.body).toEqual({
+    success: false,
+    code: 'engine-sign-in-refused',
+    error: 'A sign-in for this account is already running at Kiro CLI.',
+    data: { runningAt },
   });
 });
 

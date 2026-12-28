@@ -61,6 +61,7 @@ const state = vi.hoisted(() => ({
   refetchModels: vi.fn(),
   refetchAcp: vi.fn(),
   reconnectEngine: vi.fn(),
+  checkEngine: vi.fn(),
   testProvider: vi.fn(),
   reconnectTool: vi.fn(),
   saveEngine: vi.fn(),
@@ -96,6 +97,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   useReconnectACPConnectionMutation: () => ({
     mutate: state.reconnectEngine,
     isPending: state.checking.engine,
+    isError: false,
+  }),
+  useTestAgentConnectionMutation: () => ({
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+  }),
+  useSmokeAgentConnectionMutation: () => ({
+    mutate: state.checkEngine,
+    isPending: false,
     isError: false,
   }),
   useTestModelConnectionMutation: () => ({
@@ -400,6 +411,7 @@ beforeEach(() => {
   state.refetchModels.mockReset();
   state.refetchAcp.mockReset();
   state.reconnectEngine.mockReset();
+  state.checkEngine.mockReset();
   state.testProvider.mockReset();
   state.reconnectTool.mockReset();
   navigate.mockReset();
@@ -645,7 +657,7 @@ describe('recorded readiness failures', () => {
     expect(markedCards()).toEqual(['Engines', 'Providers', 'Tools']);
     const fix = (name: RegExp) => screen.getByRole('link', { name });
     expect(
-      fix(/^Retry check, Cursor couldn't start/).getAttribute('href'),
+      fix(/^Connect again, Cursor couldn't start/).getAttribute('href'),
     ).toBe('/customize/engines/cursor');
     expect(
       fix(/^Check connection, Z\.AI|^Fix and test again, Z\.AI/).getAttribute(
@@ -922,27 +934,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       .map((link) => link.querySelector('.nav-row__label')!.textContent!);
   }
 
-  const failedSmoke = {
-    evidenceVersion: 1,
-    level: 'prerequisite-ready',
-    observedAt: CHECKED,
-    freshness: 'fresh',
-    summary: '',
-    smoke: { status: 'failed', freshness: 'fresh', turnLimit: 1 },
-  };
-
   test.each([
-    [
-      'a fresh failed engine check',
-      () => {
-        state.engines = [
-          engine('claude', 'Claude Code', { readinessEvidence: failedSmoke }),
-        ];
-      },
-      'Claude Code failed its last check',
-      'Engines',
-      /^Retry check, Claude Code failed its last check/,
-    ],
     [
       'a runtime authentication rejection on an adopted engine',
       () => {
@@ -979,7 +971,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       },
       'Claude Code is slow to answer',
       'Engines',
-      /^Retry check, Claude Code is slow to answer/,
+      /^Connect again, Claude Code is slow to answer/,
     ],
     [
       'a limited adopted engine',
@@ -1009,7 +1001,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       },
       "Claude Code couldn't start",
       'Engines',
-      /^Retry check, Claude Code couldn't start/,
+      /^Connect again, Claude Code couldn't start/,
     ],
     [
       'a provider unreachable past its retry window',
@@ -1091,23 +1083,61 @@ describe('every recorded failure, through the banner, the card and the roll-up',
 });
 
 describe('fixes that need no input run on the card', () => {
+  test('Check again on an engine whose last check failed sends one message, however often it is pressed', () => {
+    freshStation();
+    state.engines = [
+      engine('claude', 'Claude Code', {
+        readinessEvidence: {
+          level: 'catalog-ready',
+          observedAt: CHECKED,
+          freshness: 'fresh',
+          summary: '',
+          smoke: { status: 'failed', freshness: 'fresh', turnLimit: 1 },
+        },
+      }),
+    ];
+    render(<CustomizeLanding />);
+    expect(markedCards()).toEqual(['Engines']);
+    const again = screen.getByRole('button', {
+      name: 'Check again, Claude Code failed its last check',
+    });
+    // In plain sight before it is pressed, not only on hover.
+    expect(
+      screen.getByText(
+        'Check again sends one short message, which can cost a little.',
+      ).id,
+    ).toBe(again.getAttribute('aria-describedby'));
+    fireEvent.click(again);
+    fireEvent.click(again);
+    expect(state.checkEngine).toHaveBeenCalledExactlyOnceWith(
+      { id: 'claude', confirmed: true },
+      expect.anything(),
+    );
+    expect(state.reconnectEngine).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   const cursor = () =>
     engine('cursor', 'Cursor', {
       status: 'error',
       setup: { state: 'configured', detected: true, configured: true },
     });
 
-  test('Retry check on an added ACP engine runs its check, and says Checking… meanwhile', () => {
+  test('Connect again on an added ACP engine runs its check, and says Checking… meanwhile', () => {
     freshStation();
     state.engines = [engine('claude', 'Claude Code'), cursor()];
     state.acp = [{ id: 'cursor' }];
     const { unmount } = render(<CustomizeLanding />);
     fireEvent.click(
       screen.getByRole('button', {
-        name: "Retry check, Cursor couldn't start",
+        name: "Connect again, Cursor couldn't start",
       }),
     );
-    expect(state.reconnectEngine).toHaveBeenCalledWith('cursor');
+    expect(state.reconnectEngine).toHaveBeenCalledWith(
+      'cursor',
+      expect.anything(),
+    );
+    expect(state.checkEngine).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
     unmount();
     state.checking.engine = true;
@@ -1122,7 +1152,9 @@ describe('fixes that need no input run on the card', () => {
     state.engines = [engine('claude', 'Claude Code'), cursor()];
     render(<CustomizeLanding />);
     fireEvent.click(
-      screen.getByRole('link', { name: "Retry check, Cursor couldn't start" }),
+      screen.getByRole('link', {
+        name: "Connect again, Cursor couldn't start",
+      }),
     );
     expect(navigate).toHaveBeenCalledWith('/customize/engines/cursor');
     expect(state.reconnectEngine).not.toHaveBeenCalled();
@@ -1499,7 +1531,7 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     render(<CustomizeLanding />);
     // No navigation link in place of the inline check.
     expect(
-      screen.queryByRole('link', { name: /Retry check, Cursor/ }),
+      screen.queryByRole('link', { name: /Connect again, Cursor/ }),
     ).toBeNull();
     // The failed read shows its Retry on the page and beside the problem.
     expect(screen.getByText("Couldn't check everything")).toBeTruthy();
@@ -1542,9 +1574,9 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     state.acpRead = 'pending';
     render(<CustomizeLanding />);
     expect(
-      screen.queryByRole('link', { name: /Retry check, Cursor/ }),
+      screen.queryByRole('link', { name: /Connect again, Cursor/ }),
     ).toBeNull();
-    const waiting = screen.getByRole('button', { name: 'Retry check' });
+    const waiting = screen.getByRole('button', { name: 'Connect again' });
     expect((waiting as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -1554,7 +1586,9 @@ describe('round 2: Station ready, the ACP list and the default line', () => {
     state.acp = [{ id: 'another' }];
     render(<CustomizeLanding />);
     expect(
-      screen.getByRole('link', { name: "Retry check, Cursor couldn't start" }),
+      screen.getByRole('link', {
+        name: "Connect again, Cursor couldn't start",
+      }),
     ).toBeTruthy();
   });
 

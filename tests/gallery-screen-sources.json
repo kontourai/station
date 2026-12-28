@@ -2708,6 +2708,54 @@
       "src-ui/src/views/CustomizeSectionFrame.tsx",
       "src-ui/src/views/AgentConnectionView.tsx",
       "src-ui/src/views/engines/EngineRunsThrough.tsx"
+    ],
+    "engine-check-unclear-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-unclear-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-empty-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-list-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-overview-desktop": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-overview-mobile": [
+      "src-ui/src/views/customize/CustomizeLanding.tsx",
+      "src-ui/src/views/customize/CustomizeNav.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-elsewhere-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-desktop": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
+    ],
+    "engine-check-sign-in-refused-mobile": [
+      "src-ui/src/views/CustomizeSectionFrame.tsx",
+      "src-ui/src/views/AgentConnectionView.tsx"
     ]
   }
 }

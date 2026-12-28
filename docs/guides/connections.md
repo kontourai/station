@@ -108,7 +108,7 @@ that with **Retry** beside whatever is already known. A line under it reads
 "New chats start on …" with the Agent Station recorded as the default for new chats (and its model when
 it records one), why (signed in first, or chosen), and **Change**, which stays on the line with the
 sentence's last word. A remembered or recent Agent can
-still outrank it in a chat's composer. A card with a problem shows it with its fix. **Retry check**
+still outrank it in a chat's composer. A card with a problem shows it with its fix. **Connect again** or **Check again**
 (an added engine), **Check connection** (a tool server) and **Reconnect** (a provider) run on the card
 and show "Checking…". A fix that needs a key, sign-in or program path opens the connection's own page.
 **Turn off** beside an engine's fix moves that engine to **Off** and clears its attention mark.
@@ -141,7 +141,7 @@ Select the action on the row. Station keeps transport, process, and connection-k
 out of the overview; they remain available only where setup or diagnosis needs them.
 
 For an unavailable ACP engine such as OpenCode, open
-**Customize → Engines → the affected engine** and choose **Retry check** to
+**Customize → Engines → the affected engine** and choose **Connect again** to
 retry its startup handshake. Engine repair actions
 in Agents and New Chat open that connection directly. A past successful chat
 check does not hide a concrete failure observed in the engine's current state.
@@ -1168,7 +1168,10 @@ engine with its own sign-in check), or, for Station's own engine, a provider tha
 check. An engine that is installed but has no sign-in check is under **Installed, sign-in not
 checked**, so *Ready* never means only that a program was found. **Needs attention** gives the
 observed reason with **See why** and the step that helps: **Sign in** when the engine refuses
-or lacks its sign-in, else **Retry check**. **Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
+or lacks its sign-in, **Connect again** when Station can't reach it, and **Check again** when its last check
+failed or its answer was unclear. **Connect again** sends nothing; **Check again** sends one short message, which can cost a little,
+and every place with that button says so beside it.
+**Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.
 
@@ -1350,14 +1353,14 @@ opens on that entry's first step.
    page says so and keeps checking. If it has not finished after about 90
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
-   **Retry check** (or add it again) if it was not ready by then.
+   **Connect again** (or add it again) if it was not ready by then.
 4. Read the readiness result. When Claude Code or Codex needs its default
    account, choose **Sign in** here. Cancel to return to the result without
    adding the engine again. For a named account, Station opens the engine page.
    For a proxy or custom environment, choose **Finish setup** to open that page.
    If the engine is **Slow to answer**,
-   wait for the next background check or choose **Retry check**. A failed check
-   gives the phase and reason. Use **Retry check** after fixing the cause, or
+   wait for the next background check or choose **Connect again**. A failed check
+   gives the phase and reason. Use **Connect again** after fixing the cause, or
    **Edit setup** for a custom engine. On a saved engine that
    isn't connected yet, **Troubleshoot** asks the Station Assistant about the
    failure. The engine's Agent is added only once its check succeeds.
@@ -1378,16 +1381,20 @@ the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
 is off adds no account and polls no sign-in.
-A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
-policy refuses (**Not allowed**), which has no repair; a Ready engine offers **Check connection** there instead, which
-asks first because it sends one short message. Its answer is one line at the top of the page.
+An engine Station can't reach offers **Connect again** in the page header, which sends nothing. One whose last check
+failed offers **Check again**, which sends one short message at once. An engine the managed policy refuses
+(**Not allowed**) has no repair. A Ready engine offers **Check connection** there instead, which
+asks first because it sends one short message. When the engine answers, one line at the top of the page says so.
+When it doesn't, the page says why in one sentence and opens the part that sentence names, **Models** or **Advanced**.
+An engine that answers with something other than what was asked reads **Unclear answer**: it can be used, and
+**Details** shows what it said. Station shows that text only right after a check and doesn't save it.
 A Ready engine's header also offers **New chat**, which opens New chat with the engine's Agent selected, the
 same way **Start a chat with** does after Add engine. It sends nothing. An off, failing or refused engine has no
 **New chat**.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled
-**Sign-in** section, and offers **Retry check**. When it only wants a sign-in, both say **Sign in required** and
+**Sign-in** section, and offers **Connect again**. When it only wants a sign-in, both say **Sign in required** and
 offer **Sign in**; it connects by itself afterwards. The page also offers
 **Remove engine** under **Manage**, and, for a custom engine, **Edit setup**. It is not counted as one of your engines until a check
 succeeds. A command engine's page also opens its **Connection details**: what

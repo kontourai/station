@@ -3849,8 +3849,9 @@ describe('ConnectionService', () => {
       smoke: {
         status: 'failed',
         reasonCode: 'unknown',
-        reason:
-          'The bounded smoke runner failed before it could publish a safe receipt.',
+        reason: expect.stringMatching(
+          /^The check didn't work, so it says nothing about .+\. Check again\.$/,
+        ),
       },
     });
     expect(JSON.stringify(failed)).not.toContain('do-not-store');
@@ -3966,7 +3967,9 @@ describe('ConnectionService', () => {
       smoke: {
         status: 'failed',
         reasonCode: 'unsupported-runtime',
-        reason: 'This runtime has no configured model selector.',
+        reason: expect.stringMatching(
+          / needs a default model\. Choose one under Models, then check again\.$/,
+        ),
       },
     });
   });
@@ -4008,7 +4011,9 @@ describe('ConnectionService', () => {
       smoke: {
         status: 'failed',
         reasonCode: 'unsupported-runtime',
-        reason: 'This runtime has no configured model selector.',
+        reason: expect.stringMatching(
+          / needs a default model\. Choose one under Models, then check again\.$/,
+        ),
       },
     });
   });
@@ -4149,11 +4154,49 @@ describe('ConnectionService', () => {
     completeSmoke();
 
     await expect(pending).rejects.toThrow(
-      'changed while its smoke was running',
+      'settings changed during the check. Check again.',
     );
     expect(
       (await service.listRuntimeConnections())[0].readinessEvidence,
     ).toMatchObject({ smoke: { status: 'not-tested' } });
+  });
+
+  test('the engine’s answer is only told to whoever just checked', async () => {
+    const service = createConnectionServiceForTest(
+      {
+        listProviderConnections: vi.fn(() => []),
+        saveProviderConnection: vi.fn(),
+        deleteProviderConnection: vi.fn(),
+        checkHealth: vi.fn(),
+      } as any,
+      () => [],
+      async () => [
+        { id: 'kiro', name: 'Kiro', command: 'kiro-cli', enabled: true },
+      ],
+      () => ({ connections: [{ id: 'kiro', status: 'available' }] }),
+      async () => ({}) as any,
+      vi.fn(),
+    );
+    service.setSmokeRunner(
+      vi.fn().mockResolvedValue({
+        ok: false,
+        durationMs: 25,
+        reasonCode: 'unexpected-response',
+        detail: 'Hello! How can I help?',
+      }),
+    );
+    const words =
+      'Kiro answered, but not the way Station expected. It may still work. Check again, or start a chat with it.';
+
+    const checked = await service.smokeConnection('kiro', { confirmed: true });
+    expect(checked.smoke).toMatchObject({
+      reasonCode: 'unexpected-response',
+      reason: words,
+      detail: 'Hello! How can I help?',
+    });
+    const [listed] = await service.listRuntimeConnections();
+    expect(listed.readinessEvidence?.smoke.reason).toBe(words);
+    expect(JSON.stringify(listed)).not.toContain('How can I help');
   });
 
   test('does not smoke a configured selector absent from the runtime catalog', async () => {
@@ -4209,7 +4252,10 @@ describe('ConnectionService', () => {
       smoke: {
         status: 'failed',
         reasonCode: 'unsupported-runtime',
-        reason: 'The configured model is absent from the runtime catalog.',
+        reason: expect.stringMatching(
+          / no longer offers the chosen model\. Choose another one under Models, then check again\.$/,
+        ),
+        detail: 'configured-model',
       },
     });
   });

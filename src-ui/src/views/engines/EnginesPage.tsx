@@ -3,8 +3,6 @@ import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provi
 import {
   useEngineConnectionsQuery,
   useModelConnectionsQuery,
-  useReconnectACPConnectionMutation,
-  useTestAgentConnectionMutation,
 } from '@kontourai/station-sdk';
 import {
   useEngineAccountsQuery,
@@ -17,6 +15,7 @@ import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-e
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { RefreshGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -58,6 +57,7 @@ import {
   subscriptionName,
 } from '../providers/provider-rows';
 import { everyAddedEngineOff } from './added-engines';
+import { CHECK_SENDS, REPAIR_LABEL } from './engine-repair';
 import {
   buildEngineRows,
   ENGINE_GROUP_ORDER,
@@ -68,6 +68,7 @@ import {
   type RunsThrough,
   rowsInGroup,
 } from './engine-rows';
+import { useEngineRepair } from './useEngineRepair';
 import '../customize/customize.css';
 import './EnginesPage.css';
 
@@ -243,19 +244,18 @@ function EngineRow({
   onAdd: (row: EngineRowModel) => void;
   policyLocked: boolean;
 }) {
-  const reconnect = useReconnectACPConnectionMutation({ requestScope: scope });
-  const recheck = useTestAgentConnectionMutation({ requestScope: scope });
+  const repairing = useEngineRepair(scope);
   const { setEnabled, pendingId, error } = useSetEngineEnabled();
   const policyReasonId = useId();
+  const sendsId = useId();
   const policyReason = row.policy
     ? row.reason
     : policyLocked
       ? 'Managed by your organization.'
       : undefined;
   const found = row.group === 'found';
-  const pending = reconnect.isPending || recheck.isPending;
+  const { pending } = repairing;
   const tried = triedAt(row.lastTriedAt);
-  const retryFailed = reconnect.isError || recheck.isError;
   const facts =
     row.group === 'attention'
       ? [row.reason, tried ? `Last tried ${tried}.` : null]
@@ -265,6 +265,7 @@ function EngineRow({
         ? row.reason
         : engineFacts(row);
   const retry = row.attention?.retry;
+  const repair = retry === 'check' ? 'check' : 'connect';
   const signIn = row.connection
     ? asksForSignIn(row.connection)
     : row.signInNeeded === true;
@@ -339,14 +340,13 @@ function EngineRow({
               <Button
                 size="sm"
                 disabled={pending || !scope}
-                aria-label={`Retry check, ${row.name}`}
-                onClick={() => {
-                  if (!scope?.isCurrent()) return;
-                  if (retry === 'acp') reconnect.mutate(row.id);
-                  else if (row.connection) recheck.mutate(row.connection.id);
-                }}
+                aria-label={`${REPAIR_LABEL[repair]}, ${row.name}`}
+                aria-describedby={repair === 'check' ? sendsId : undefined}
+                onClick={() =>
+                  repairing.run(repair, { id: row.id, acp: retry === 'acp' })
+                }
               >
-                {pending ? 'Checking…' : 'Retry check'}
+                <RefreshGlyph /> {pending ? 'Checking…' : REPAIR_LABEL[repair]}
               </Button>
             )}
             {row.group === 'attention' && (
@@ -395,6 +395,11 @@ function EngineRow({
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
         </p>
       )}
+      {!signIn && retry === 'check' && (
+        <p id={sendsId} className="page-row__facts">
+          {CHECK_SENDS}
+        </p>
+      )}
       {policyLocked && !row.policy && policyReason && (
         <span id={policyReasonId} className="sr-only">
           {policyReason}
@@ -405,7 +410,7 @@ function EngineRow({
           {describeStationFailure(error.cause).body}
         </p>
       )}
-      {retryFailed && (
+      {repairing.failed && (
         <p className="page-row__facts">Station couldn't run the check.</p>
       )}
     </PageRow>

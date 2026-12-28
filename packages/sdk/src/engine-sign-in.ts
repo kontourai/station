@@ -431,6 +431,11 @@ export function useEngineSignInMutation(
         publishCompletion(client, scope, connectionId, attempt);
       client.setQueryData(attemptKey(scope, connectionId), attempt);
     },
+    // Another window may have one running: then its link and "Cancel" are here.
+    onError: () =>
+      client.invalidateQueries({
+        queryKey: attemptKey(scope, connectionId),
+      }),
     retry: false,
     gcTime: 0,
   });
