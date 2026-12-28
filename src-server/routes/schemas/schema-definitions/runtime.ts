@@ -563,7 +563,7 @@ export const chatSchema = z.object({
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: attachmentError });
     }
   }),
-  // Ambient, model-facing context (timezone, geolocation, …) composed into
+  // Ambient, model-facing context (timezone, attached files, …) composed into
   // the model input server-side; never part of the persisted user turn.
   ambientContext: z.string().max(CHAT_AMBIENT_CONTEXT_MAX_CHARS).optional(),
   options: z

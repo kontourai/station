@@ -254,7 +254,7 @@ export function buildConversationTurnPayload(input: {
   chatOptions?: Record<string, unknown>;
   clientTurnId?: string;
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) delivered
+   * Ambient, model-facing context (timezone, attached files, …) delivered
    * out-of-band (#685). The server composes it into the model input only;
    * the persisted user turn stays `content`.
    */

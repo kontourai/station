@@ -1511,11 +1511,6 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       context: {
         providers: [
           {
-            id: 'geolocation',
-            name: 'Geolocation',
-            visibleOn: ['mobile'],
-          },
-          {
             id: 'timezone',
             name: 'Timezone',
             visibleOn: ['all'],

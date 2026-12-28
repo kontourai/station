@@ -433,7 +433,7 @@ export function useSendMessage(
       conversationId: string | undefined,
       content: string,
       attachments?: FileAttachment[],
-      // Ambient, model-facing context (timezone, geolocation, …) delivered
+      // Ambient, model-facing context (timezone, attached files, …) delivered
       // out-of-band (archive#685): never part of `content`, so the rendered and
       // persisted user turn stays exactly what the user typed.
       ambientContext?: string,

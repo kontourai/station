@@ -8,7 +8,7 @@
  *  - Settings › Voice shows the Dictation and Read aloud pickers
  *  - Dictation has no recipient until one is chosen, and Off persists
  *  - Provider selection persists to localStorage
- *  - Context provider toggles (geolocation, timezone) render and toggle
+ *  - The timezone context toggle renders and toggles, with no location toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
  *  - Dictation preserves a draft through permission denial and retry
  *  - The microphone test hears a real signal, plays it back and sends nothing
@@ -68,10 +68,7 @@ const CAPABILITIES_RESPONSE = JSON.stringify({
     ],
   },
   context: {
-    providers: [
-      { id: 'geolocation', name: 'Geolocation', visibleOn: ['mobile'] },
-      { id: 'timezone', name: 'Timezone', visibleOn: ['all'] },
-    ],
+    providers: [{ id: 'timezone', name: 'Timezone', visibleOn: ['all'] }],
   },
 });
 
@@ -332,6 +329,10 @@ test.describe('Voice Providers — Settings UI', () => {
     ).toBeVisible();
     // Timezone is registered unconditionally, so it renders on desktop too.
     const toggle = page.getByRole('switch', { name: 'Timezone' });
+    await expect(toggle).toBeVisible();
+    await expect(page.getByRole('switch', { name: /location/i })).toHaveCount(
+      0,
+    );
     const before = await toggle.getAttribute('aria-checked');
     expect(before === 'true' || before === 'false').toBe(true);
     const after = before === 'true' ? 'false' : 'true';

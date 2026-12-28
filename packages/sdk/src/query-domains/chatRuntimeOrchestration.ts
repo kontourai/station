@@ -1728,7 +1728,7 @@ export async function sendOrchestrationTurn(input: {
   modelId?: string;
   modelOptions?: Record<string, unknown>;
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) delivered
+   * Ambient, model-facing context (timezone, attached files, …) delivered
    * out-of-band (#685). The server composes it into the model input only;
    * the persisted user turn stays `text`.
    */

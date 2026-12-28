@@ -49,7 +49,7 @@ export type {
 
 /**
  * `sendTurn` command input: the provider turn input plus optional ambient,
- * model-facing context (timezone, geolocation, …). The orchestration service
+ * model-facing context (timezone, attached files, …). The orchestration service
  * composes `ambientContext` into the model-facing `input` at one choke point
  * and never forwards the field to provider adapters; the persisted/rendered
  * user turn stays the typed `input` alone.

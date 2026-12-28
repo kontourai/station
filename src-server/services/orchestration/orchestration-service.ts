@@ -13220,7 +13220,7 @@ export class OrchestrationService {
           // archive#895 wave C: an engine with no native systemPrompt
           // channel gets its authored prompt delivered by prepending it
           // into THIS turn's ambientContext — the same choke point ordinary
-          // ambient context (timezone, geolocation) already crosses —
+          // ambient context (timezone, attached files) already crosses —
           // but only on the session's genuine first turn, or the first since
           // the engine began a new context (both read before this
           // dispatch's own turn.started exists).

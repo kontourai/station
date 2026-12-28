@@ -9917,7 +9917,7 @@ The server's own update routes (#3851):
 ### Get Server Capabilities
 
 `GET /api/system/capabilities` returns the runtime label, WebSpeech STT/TTS
-hints, geolocation/timezone context hints, `scheduler: true`, and deployment
+hints, a timezone context hint, `scheduler: true`, and deployment
 capabilities. The voice/context entries here are fixed declarations in the
 status handler, not live browser permission/API probes or discovery of every
 registered voice provider. Their `configured: true` does not prove a particular
