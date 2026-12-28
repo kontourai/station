@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
@@ -57,7 +58,6 @@ import {
 import { CHECKING_AGENT, CheckingAgent } from './CheckingAgent';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
-import { useLineRoom } from './useLineRoom';
 import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
 
@@ -398,6 +398,7 @@ export function StartComposer({
   hideHeading = false,
   rest,
   keepOpen = false,
+  atRest,
   menuOpen = false,
   notice = null,
   note,
@@ -501,6 +502,11 @@ export function StartComposer({
   rest?: 'line';
   /** Stays open whatever has the focus: it says something. */
   keepOpen?: boolean;
+  /**
+   * At rest, in a few words in the Agent's place, what the open box says under
+   * itself. So it covers nothing, and nothing moves when it comes or goes.
+   */
+  atRest?: string;
   /** One of its pickers is up, so it stays as it is. */
   menuOpen?: boolean;
   /** What just happened to Start, on the box's own bottom edge. */
@@ -664,7 +670,7 @@ export function StartComposer({
   const hasLocation = !hideLocation || Boolean(workspace);
   const draft = layout === 'draft';
   const line = rest === 'line';
-  const focused = useRestingLine(rootRef, line, menuOpen);
+  const [focused, openLine] = useRestingLine(rootRef, line, menuOpen);
   const open =
     line &&
     (focused ||
@@ -672,7 +678,18 @@ export function StartComposer({
       prompt !== '' ||
       Boolean(files?.list.length || fileError || voiceError) ||
       drop.isDraggingFiles);
-  useLineRoom(rootRef, line && !open);
+  const says = line && !open ? atRest : undefined;
+  /** To what it says at length, and never to the field: a phone's keyboard. */
+  const openFromWords = () => {
+    flushSync(openLine);
+    const said = rootRef.current;
+    const next =
+      said?.querySelector<HTMLElement>(
+        ':is(.start-composer__note, .start-composer__alert) button',
+      ) ??
+      said?.querySelector<HTMLElement>('[data-testid="run-setup-trigger"]');
+    next?.focus();
+  };
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
@@ -1004,6 +1021,16 @@ export function StartComposer({
                   <WarningGlyph />
                   <span>{agent.words} · Trying again</span>
                 </p>
+              ) : says ? (
+                <Button
+                  variant="ghost"
+                  className="start-composer__trying start-composer__says"
+                  title={says}
+                  onClick={openFromWords}
+                >
+                  <WarningGlyph />
+                  <span>{says}</span>
+                </Button>
               ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"

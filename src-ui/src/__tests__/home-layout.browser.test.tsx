@@ -46,6 +46,7 @@ const fixture = `
             canStart={false}
             pending={false}
             onStart={noop}
+            atRest={more && 'A rather long engine name isn’t available'}
             note={more && 'A rather long engine name isn’t available right now. Choose another one.'}
           >
             {more === 'card' && <div style={{height: 160}}>Setup</div>}
@@ -99,11 +100,13 @@ test('the box stays clear of the page, a list without a row keeps one height, an
         await notice.evaluate((node) => node.scrollWidth <= node.clientWidth),
       ).toBe(true);
     }
-    // Whatever the box has to say at rest, the page makes room for it, and
-    // opening the box moves nothing.
+    // Whatever the box has to say, at rest it is as high as ever, and nothing
+    // on the page moves when that comes, goes, or is opened.
+    const heading = '.home-frame .home-board__heading';
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      for (const more of ['note', 'card', undefined]) {
+      const seen = new Set<string>();
+      for (const more of [undefined, 'note', 'card', undefined]) {
         await page.evaluate(
           (value) =>
             (
@@ -111,24 +114,39 @@ test('the box stays clear of the page, a list without a row keeps one height, an
             ).setMore(value),
           more,
         );
-        const heading = '.home-frame .home-board__heading';
-        await expect
-          .poll(
-            async () =>
-              (await box(heading)).y - (await bottom('.start-composer')),
-          )
-          .toBeGreaterThan(8);
+        const words = page.getByRole('button', { name: /isn’t available/ });
+        await expect.poll(() => words.count()).toBe(more ? 1 : 0);
+        const at = async () =>
+          `${(await box('.start-composer')).height} ${(await box(heading)).y}`;
+        seen.add(await at());
+        expect((await box(heading)).y).toBeGreaterThan(
+          await bottom('.start-composer'),
+        );
+        if (!more) continue;
+        const row = await box('.start-composer__box');
+        const said = (await words.boundingBox())!;
+        expect(said.y).toBeGreaterThanOrEqual(row.y);
+        expect(said.y + said.height).toBeLessThanOrEqual(row.y + row.height);
+        expect(said.height).toBeGreaterThanOrEqual(44);
         const before = (await box(heading)).y;
-        await page.locator('.start-composer textarea').focus();
+        // It leads to the whole sentence, and not into the field.
+        await words.click();
         await expect
           .poll(() => page.locator('.start-composer[data-open]').count())
           .toBe(1);
+        expect(await page.getByText(/Choose another one/).isVisible()).toBe(
+          true,
+        );
+        expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+          'BUTTON',
+        );
         expect((await box(heading)).y, `${width}, ${more}`).toBe(before);
-        await page.locator('.start-composer textarea').blur();
+        await page.mouse.click(2, 890);
         await expect
           .poll(() => page.locator('.start-composer[data-open]').count())
           .toBe(0);
       }
+      expect([...seen], `${width}`).toHaveLength(1);
     }
     // Beside two lists the empty card ends where the lower one does.
     expect(await bottom('.home-frame .home-board__needs')).toBeCloseTo(

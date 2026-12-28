@@ -1954,6 +1954,24 @@ describe('a first job for somebody new', () => {
     fireEvent.change(field(), { target: { value: '' } });
   };
 
+  test('at rest the box says in the Agent’s place that it cannot start, and leads to the sentence', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    render(home());
+    const form = screen.getByRole('form', { name: 'Start work' });
+    const words = { name: "Muse Code isn't available" };
+    fireEvent.click(await screen.findByRole('button', words));
+    expect(form.hasAttribute('data-open')).toBe(true);
+    expect(
+      screen.getByText("Muse Code isn't available right now."),
+    ).toBeTruthy();
+    // The Agent has its place back, and a phone gets no keyboard for this.
+    expect(screen.queryByRole('button', words)).toBeNull();
+    expect(form.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).toBe('BUTTON');
+    noJob();
+  });
+
   test('fills the box, leaves the cursor at the end and starts nothing', async () => {
     const started = vi.fn();
     window.addEventListener('station:open-new-chat', started);
