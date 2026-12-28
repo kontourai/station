@@ -148,6 +148,7 @@ const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
 );
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useQueryClient: () => sdk.useQueryClient(),
   // #5401: no host records a default here by itself.
   useNewChatDefaultCapability: () => ({ data: false }),
   useRecordNewChatDefaultMutation: () => ({ mutate: state.recordDefault }),
@@ -352,12 +353,16 @@ vi.mock('../contexts/NavigationContext', () => ({
     selectedProjectLayout: null,
     setDockState: vi.fn(),
   }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
-// It has its own tests; here it is only the sentence it says.
-vi.mock('../components/engine-sign-in/EngineSignInLine', () => ({
-  EngineSignInLine: ({ engineName }: { engineName: string }) => (
-    <>{engineName} needs you to sign in.</>
-  ),
+// Whether this person may sign the engine in: no answer, which is not a no.
+vi.mock('@kontourai/station-sdk/engine-accounts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useEngineAccountsQuery: () => ({
+    data: undefined,
+    error: null,
+    refetch: async () => ({}),
+  }),
 }));
 vi.mock('../contexts/ActiveChatsContext', () => ({
   activeChatsStore: { getSnapshot: () => ({}) },
@@ -1235,6 +1240,9 @@ describe('an Agent that is not set up is never selected for you', () => {
         undefined,
         { timeout: 15_000 },
       );
+      expect(
+        within(box).getByRole('button', { name: 'Sign in to Claude Code' }),
+      ).toBeTruthy();
       expect(box.textContent).not.toContain('available right now');
       expect(
         within(box).queryByRole('region', { name: 'Set up an engine' }),

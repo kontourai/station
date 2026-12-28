@@ -157,7 +157,8 @@ export default function ChatDefaultsSection({
   const { settledAgent, defaultSelection } = selection;
   const defaultGone =
     !form.defaultAgent &&
-    settledAgent?.slug === stationAgentId &&
+    settledAgent !== undefined &&
+    settledAgent.slug === stationAgentId &&
     defaultSelection.settledGone;
   const providers = modelConnections.filter(
     (connection) =>
@@ -197,7 +198,7 @@ export default function ChatDefaultsSection({
       <PageRow
         label={<label htmlFor={agentInput}>Agent</label>}
         description={
-          defaultGone && settledAgent
+          defaultGone
             ? `${startAgentProblem(settledAgent, true)} Choose one here.`
             : defaults.engineLabel && `Runs on ${defaults.engineLabel}.`
         }
