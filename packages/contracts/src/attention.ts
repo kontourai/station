@@ -153,8 +153,9 @@ export interface AttentionItemBase {
    */
   earlier?: true;
   /**
-   * The same on every entry of the chats one restart cut off, which count as
-   * one thing. Only to compare, never to show; absent when it stands alone.
+   * The same on every entry of the chats one restart cut off, which a list
+   * shows as one row. Each of them still counts. Only to compare, never to
+   * show; absent when it stands alone.
    */
   restart?: string;
   /**
@@ -1038,7 +1039,7 @@ export function isAttentionRequest(
 /**
  * THE rule behind every "Needs you" number: the Inbox heading, the bell, a
  * Project's badge and the app icon's. It counts requests and also what failed
- * or stopped, one per thing.
+ * or stopped, and a chat only once (`needsYouKey`).
  *
  * An entry leaves once it is answered, opened, continued, marked done or
  * snoozed. Two kinds never count: a standing notice, which nobody can finish
@@ -1074,9 +1075,18 @@ export const isEngineRequest = (request: AttentionItem): boolean =>
 const needsYouInItsProject = (item: AttentionItem): boolean =>
   isNeedsYouAttentionItem(item) && !isEngineRequest(item);
 
-/** Everything one restart cut off is one thing to deal with. */
+/**
+ * What an entry counts as, and what a list groups by, so that a number and the
+ * rows under it agree: its chat, however many things are open in it, else the
+ * entry itself (a device that wants to connect, an engine's sign-in). A
+ * question left on a Task belongs with the Task's own chat.
+ */
+export function needsYouKey(item: AttentionItem): string {
+  return requestChat(item) ?? item.id;
+}
+
 const countEntries = (items: readonly AttentionItem[]): number =>
-  new Set(items.map((item) => item.restart ?? item.id)).size;
+  new Set(items.map(needsYouKey)).size;
 
 /**
  * The automations that need the person and have no entry of their own. One
@@ -1144,16 +1154,15 @@ export interface NeedsYou {
    */
   known: boolean;
   /**
-   * The bell's number: open requests and what failed, one per thing. Chats cut
-   * off by the same restart are one, and automations that failed are in it.
+   * The bell's number: the chats that need the reader, each once, and what
+   * needs them without being a chat. Automations that failed are in it.
    */
   requests: number;
-  /** Open requests by Project slug. A Project without one has no entry. */
+  /** The same by Project slug. A Project without one has no entry. */
   requestsByProject: ReadonlyMap<string, number>;
   /**
-   * How many chats have an open request, for a surface that leads to a list
-   * of chats. One chat can ask several things, and some requests have no chat
-   * (a device that wants to connect), so this differs from `requests`.
+   * The chats in `requests` alone, for a surface that leads to a list of
+   * chats: some requests have no chat (a device that wants to connect).
    */
   chats: number;
   /**

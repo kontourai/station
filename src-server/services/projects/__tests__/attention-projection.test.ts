@@ -4641,12 +4641,16 @@ describe('versioned attention snooze', () => {
       approvalRegistry: { has: () => true },
     });
     const { items, needsYouCount } = await service.list();
-    expect(needsYouCount).toBe(2);
+    // Both are listed; their chat counts once.
+    expect(items).toHaveLength(2);
+    expect(needsYouCount).toBe(1);
     await service.snooze(items[0].id, until);
     expect((await service.list()).needsYouCount).toBe(0);
 
     notifications.push(request('third', '2026-07-23T12:01:00.000Z'));
-    expect((await service.list()).needsYouCount).toBe(3);
+    const again = await service.list();
+    expect(again.items.filter((item) => !item.snoozedUntil)).toHaveLength(3);
+    expect(again.needsYouCount).toBe(1);
   });
 
   test("an engine's missing sign-in and the chat it was found in are put off apart", async () => {

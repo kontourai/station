@@ -8,6 +8,7 @@ import {
   isNeedsYouAttentionItem,
   isTaskWaiting,
   needsYou,
+  needsYouKey,
   readAttentionItem,
 } from '../attention';
 import type { TaskStatus } from '../task-graph';
@@ -69,12 +70,13 @@ const items = [
   question('failed', { kind: 'session-failed', sessionId: 'third' }),
 ];
 
-test('requests, chats and one chat are answered from the same open requests', () => {
+test('a chat counts once, however much is open in it', () => {
   const needs = needsYou({ items });
 
-  expect(needs.requests).toBe(6);
+  // Three chats, and the device that wants in.
+  expect(needs.requests).toBe(4);
   expect(needs.chats).toBe(3);
-  expect([...needs.requestsByProject]).toEqual([['ferry', 2]]);
+  expect([...needs.requestsByProject]).toEqual([['ferry', 1]]);
   expect(needs.requestsOf(['first'])).toBe(3);
   expect(needs.requestsOf(['later'])).toBe(1);
   expect(needs.requestsOf(['second'])).toBe(1);
@@ -132,7 +134,7 @@ test('a question left on a Task belongs to the Task, and is one chat with its ru
   expect(needs.requestsOf(['run'])).toBe(0);
   expect(
     needsYou({ items: [onTask, question('a', { sessionId: 'run' })] }),
-  ).toMatchObject({ requests: 2, chats: 1 });
+  ).toMatchObject({ requests: 1, chats: 1 });
   expect(needsYou({ items: [{ ...onTask, sessionId: undefined }] }).chats).toBe(
     1,
   );
@@ -316,7 +318,22 @@ test('a known kind is passed on as it is', () => {
   expect(readAttentionItem(known)).toBe(known);
 });
 
-test('a Project counts its failures with its requests, one per thing', () => {
+test('what a number counts, a list can group by', () => {
+  const open = items.filter(isNeedsYouAttentionItem);
+  expect(open.map(needsYouKey)).toEqual([
+    'first',
+    'first',
+    'first',
+    'second',
+    'device',
+    'third',
+  ]);
+  expect(new Set(open.map(needsYouKey)).size).toBe(
+    needsYou({ items }).requests,
+  );
+});
+
+test('a Project counts its failures with its requests', () => {
   const counts = attentionProjectCounts([
     item('approval', { id: 'a', projectSlug: 'web' }),
     item('session-failed', { id: 'b', projectSlug: 'web' }),
@@ -330,7 +347,7 @@ test('a Project counts its failures with its requests, one per thing', () => {
   ]);
 });
 
-test('chats one restart cut off are one thing to deal with, and still that many chats', () => {
+test('each chat one restart cut off counts, though a list shows them as one row', () => {
   const cut = (id: string, restart: string, projectSlug?: string) =>
     question(id, {
       sessionId: id,
@@ -346,16 +363,16 @@ test('chats one restart cut off are one thing to deal with, and still that many 
       question('asks', { sessionId: 'four' }),
     ],
   });
-  expect(needs).toMatchObject({ requests: 3, chats: 4 });
+  expect(needs).toMatchObject({ requests: 4, chats: 4 });
   expect(needs.requestsOf(['two'])).toBe(1);
   expect([...needs.requestsByProject]).toEqual([
-    ['web', 1],
+    ['web', 2],
     ['docs', 1],
   ]);
 });
 
 test('automations that failed are in the one number, beside no other', () => {
-  expect(needsYou({ items, automationsNeedingYou: 2 }).requests).toBe(8);
+  expect(needsYou({ items, automationsNeedingYou: 2 }).requests).toBe(6);
   expect(
     needsYou({ items, needsYouCount: 9, automationsNeedingYou: 2 }).requests,
   ).toBe(11);
