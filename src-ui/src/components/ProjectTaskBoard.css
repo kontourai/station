@@ -175,6 +175,15 @@
   > .attached-notice__strip[data-tone="warning"] {
   cursor: pointer;
 }
+/* Beside a button in the narrowest column the words need the sign's place. */
+.task-move-notice.attached-notice--line {
+  container-type: inline-size;
+}
+@container (max-width: 183px) {
+  .task-move-notice.attached-notice--line .attached-notice__icon {
+    display: none;
+  }
+}
 /* Two lines of it have to end under the line above. */
 .task-move-notice.attached-notice--line
   > .attached-notice__strip

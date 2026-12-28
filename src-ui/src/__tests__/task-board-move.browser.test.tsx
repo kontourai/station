@@ -30,7 +30,7 @@ const station: Plugin = {
         export const useOrchestrationSessionsQuery = () => read([]);
         export const useOrchestrationSessionActivityQuery = () => read(undefined);
         export const useTaskPullRequestFactsQuery = () => read(window.facts);
-        export const useUpdateTaskStatusMutation = () => ({mutateAsync: () => Promise.reject(new StationHttpError(409, 'locked', {code: 'task_status_locked', persisted: false}))});`,
+        export const useUpdateTaskStatusMutation = () => ({mutateAsync: () => Promise.reject(new StationHttpError(409, 'refused', {persisted: false, ...(window.refusal ?? {code: 'task_status_locked'})}))});`,
     }));
   },
 };
@@ -79,7 +79,7 @@ export async function openBoard(width: number, list = false) {
     await card.waitFor();
     await card.locator('.task-card__title').click({ button: 'right' });
     await view.page.getByRole('menuitem', { name: 'Blocked' }).click();
-    await card.getByText('Not moved: still starting.').waitFor();
+    await card.getByText('Not moved:').waitFor();
     return card;
   };
   return { ...view, move };
@@ -88,20 +88,33 @@ export async function openBoard(width: number, list = false) {
 const NOTICE = '.attached-notice__strip[data-tone]';
 
 // 1040: the narrowest columns the board has.
-for (const [width, list] of [
+for (const [width, list, refusal] of [
   [390, false],
   [1040, false],
+  // The longest of the short reasons.
+  [390, false, { from: 'in_progress', to: 'blocked' }],
+  [1040, false, { from: 'in_progress', to: 'blocked' }],
   [1440, false],
   [320, true],
   [390, true],
   [1440, true],
 ] as const)
-  test(`at ${width}px${list ? ' in the list' : ''} a refused move stands inside its card and moves nothing`, async () => {
+  test(`at ${width}px${list ? ' in the list' : ''} a refused move${refusal ? ' of a moved Task' : ''} stands inside its card and moves nothing`, async () => {
     const { page, browser, errors, move } = await openBoard(width, list);
+    if (refusal)
+      await page.evaluate((details) => {
+        (window as unknown as { refusal: unknown }).refusal = {
+          code: 'task_status_transition_refused',
+          details,
+        };
+      }, refusal);
     try {
       for (const title of width < 700 && !list
         ? ['Write the notes', 'Repaint the markers']
-        : ['Write the notes', 'Repaint the markers', 'Fix the map']) {
+        : // This one is in progress already.
+          refusal
+          ? ['Write the notes', 'Repaint the markers']
+          : ['Write the notes', 'Repaint the markers', 'Fix the map']) {
         const card = page.locator('.task-card').filter({ hasText: title });
         await card.waitFor();
         const stand = () =>
@@ -137,6 +150,7 @@ for (const [width, list] of [
               const box = line.getBoundingClientRect();
               return box.bottom > over.top + 1 && box.top < over.top - 1;
             }),
+            details: strip.querySelectorAll('button').length,
             cut: words.scrollHeight > words.clientHeight + 6,
             covers: [
               ...document.querySelectorAll(
@@ -159,13 +173,17 @@ for (const [width, list] of [
           };
         });
         // There the button leaves room for half of it.
-        const narrow = width === 1040 && title !== 'Write the notes';
+        const narrow =
+          width === 1040 &&
+          (title === 'Fix the map' ||
+            (Boolean(refusal) && title === 'Repaint the markers'));
         expect(seen, title).toEqual({
           leaves: false,
           lines: narrow ? 2 : 1,
           air: true,
           sliced: false,
           cut: false,
+          details: 0,
           covers: [],
         });
       }

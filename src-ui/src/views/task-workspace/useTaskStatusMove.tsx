@@ -148,9 +148,8 @@ export function TaskMoveNotice({
         state.kind === 'refused'
           ? {
               tone: 'warning',
-              // On the Task's own card "This Task is" goes without saying. The
-              // narrowest cards have room for one line of it.
-              text: `Not moved: ${state.said.replace(/^This Task is /, '')}`,
+              // The narrowest cards have room for one line.
+              text: `Not moved: ${state.brief ?? state.said}`,
               attempt,
             }
           : looking

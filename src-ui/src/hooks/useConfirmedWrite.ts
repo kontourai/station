@@ -46,6 +46,8 @@ export type WriteState =
   | {
       kind: 'refused';
       said: string;
+      /** The same in the few words a card has room for. */
+      brief?: string;
       /** Whether trying again can change the answer. */
       retryable: boolean;
       /** What to do instead when it cannot, as a chip and an action. */
@@ -63,6 +65,7 @@ type ReadBack = 'applied' | 'absent' | 'unknown';
 interface Refusal {
   /** Replaces what the Station said in the hover, when it needs plain words. */
   said?: string;
+  brief?: string;
   retryable?: boolean;
   fix?: { chip: string; action: string };
 }
@@ -221,6 +224,7 @@ export function useConfirmedWrite<I, R = unknown>(options: Options<I, R>) {
               (refusedBeforeWriting(error) && error.message
                 ? error.message
                 : errorText(error)),
+            ...(known.brief ? { brief: known.brief } : {}),
             retryable: known.retryable ?? !known.fix,
             ...(known.fix ? { fix: known.fix } : {}),
           };

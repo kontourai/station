@@ -45,6 +45,7 @@ test('a refusal takes the card’s own line until a press or Escape', () => {
     state: {
       kind: 'refused',
       said: 'This Task is still starting.',
+      brief: 'still starting.',
       retryable: true,
     } as const,
     check: vi.fn(),

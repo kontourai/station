@@ -44,21 +44,26 @@ export function useTaskStatusWrite(task: TaskRecord) {
       if (!(error instanceof StationHttpError) || error.persisted !== false)
         return undefined;
       const details = isRecord(error.details) ? error.details : {};
+      const retryable = error.code === 'task_status_locked';
+      if (retryable)
+        return {
+          said: 'This Task is still starting.',
+          brief: 'still starting.',
+          retryable,
+        };
+      const refused = { brief: 'Station refused it.', retryable };
+      if (error.code !== 'task_status_transition_refused')
+        return { ...refused, said: 'Station refused the change.' };
+      const read = (status: unknown, known: TaskStatus) =>
+        typeof status === 'string' && isTaskStatus(status) ? status : known;
+      const from = read(details.from, input.from);
       return {
-        said:
-          error.code === 'task_status_locked'
-            ? 'This Task is still starting.'
-            : error.code === 'task_status_transition_refused'
-              ? transitionRefusal(
-                  typeof details.from === 'string' && isTaskStatus(details.from)
-                    ? details.from
-                    : input.from,
-                  typeof details.to === 'string' && isTaskStatus(details.to)
-                    ? details.to
-                    : input.to,
-                )
-              : 'Station refused the change.',
-        retryable: error.code === 'task_status_locked',
+        ...refused,
+        said: transitionRefusal(from, read(details.to, input.to)),
+        // It was moved elsewhere, and this page doesn't show that yet.
+        ...(taskStatusLabel(from) !== taskStatusLabel(input.from) && {
+          brief: `now ${taskStatusLabel(from)}.`,
+        }),
       };
     },
     onSaved() {
