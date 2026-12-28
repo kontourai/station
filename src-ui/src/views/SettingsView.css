@@ -1194,6 +1194,14 @@
   color: var(--text-primary);
   font-weight: 600;
 }
+/* The editor's symmetric padding would put the last letters under the kit caret. */
+.settings .editor-select.control--select {
+  padding-inline-end: calc(
+    var(--k-space-3) +
+    var(--st-icon-sm) +
+    var(--k-space-1)
+  );
+}
 .settings__project-scope .settings__field-hint {
   flex-basis: 100%;
 }
