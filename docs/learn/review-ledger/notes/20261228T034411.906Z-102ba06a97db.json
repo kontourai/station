@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The switching test now expects the provider's own model name, Claude Sonnet 5.6. The page names the file only as a source of observations and quotes no model name; its commands and limits are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts",".github/workflows/daily-driver.yml","tests/first-run-live.spec.ts"]}
+  ]
+}
