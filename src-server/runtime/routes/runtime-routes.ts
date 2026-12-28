@@ -7238,6 +7238,7 @@ export function configureRuntimeRoutes(
         .map((project) => context.storageAdapter.getProject(project.slug)),
     sessions: context.orchestrationService,
     events: context.orchestrationEventStore,
+    warn: (message, details) => context.logger.warn(message, details),
     readAuthority: conversationReadAuthorityForRequest,
     current: (request) => {
       if (
