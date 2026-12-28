@@ -2396,7 +2396,9 @@ function isInboxCompletableUpdate(row: StoredNotification): boolean {
       row.category,
     );
   if (row.source === 'scheduler')
-    return ['job-failure', 'external-monitor'].includes(row.category);
+    return ['job-failure', 'job-interrupted', 'external-monitor'].includes(
+      row.category,
+    );
   return (
     row.source === 'api' &&
     !row.actions?.length &&
@@ -2443,7 +2445,7 @@ function automationRunOf(
 ): AutomationRunRef | undefined {
   const { jobName, runId } = row.metadata ?? {};
   return row.source === 'scheduler' &&
-    row.category === 'job-failure' &&
+    (row.category === 'job-failure' || row.category === 'job-interrupted') &&
     typeof jobName === 'string' &&
     typeof runId === 'string'
     ? { jobName, runId }
@@ -2475,6 +2477,7 @@ function toPublicNotification(
   if (
     publicNotification.source === 'scheduler' &&
     (publicNotification.category === 'job-failure' ||
+      publicNotification.category === 'job-interrupted' ||
       publicNotification.category === 'external-monitor')
   ) {
     return structuredClone({
@@ -2482,7 +2485,9 @@ function toPublicNotification(
       title:
         publicNotification.category === 'external-monitor'
           ? 'An automation monitor needs attention'
-          : 'An automation failed',
+          : publicNotification.category === 'job-interrupted'
+            ? 'An automation was interrupted'
+            : 'An automation failed',
       body: 'Open Automations to see the work you can access.',
       actions: [{ id: 'view-scheduler', label: 'View Automations' }],
       metadata: { link: '/automations' },

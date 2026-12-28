@@ -70,6 +70,7 @@ export function getSchedulerEventInvalidationKeys(
     case 'job.failed':
     case 'job.retrying':
     case 'job.skipped':
+    case 'job.interrupted':
       return [['scheduler'], ['runs']];
     default:
       return [['scheduler']];
@@ -225,7 +226,10 @@ export function useSchedulerEvents(enabled = true) {
               clearRunTimeout(evt.job);
             }
             invalidateSchedulerEventQueries(qc, evt.event);
-          } else if (evt.event === 'job.skipped') {
+          } else if (
+            evt.event === 'job.skipped' ||
+            evt.event === 'job.interrupted'
+          ) {
             runningRef.current.delete(evt.job);
             clearRunTimeout(evt.job);
             invalidateSchedulerEventQueries(qc, evt.event);

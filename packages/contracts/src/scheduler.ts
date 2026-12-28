@@ -355,10 +355,16 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), or `unknown` (Station cannot
- * tell whether the run reached the engine).
+ * of run, see `SchedulerLogEntry.skipped`), `interrupted` (Station restarted
+ * during it, see `SchedulerLogEntry.interrupted`), or `unknown` (Station
+ * cannot tell whether the run reached the engine).
  */
-export type SchedulerRunOutcome = 'worked' | 'failed' | 'skipped' | 'unknown';
+export type SchedulerRunOutcome =
+  | 'worked'
+  | 'failed'
+  | 'skipped'
+  | 'interrupted'
+  | 'unknown';
 
 export interface SchedulerJob {
   /** Internal slug: the identity routes, runs and stats are keyed by. */
@@ -496,6 +502,14 @@ export interface SchedulerLogEntry {
    * taken out. Not a failure: none of them notifies or counts toward fatigue.
    */
   skipped?: 'late' | 'chat-waiting' | 'chat-busy';
+  /**
+   * Station restarted during this run; `state` is `indeterminate`. What the
+   * run was doing then: `waiting` for a person's answer, or `working`. Station
+   * never starts it again by itself. When a person continues it in its chat,
+   * `state` is `running` until that ends; then the run takes its result and
+   * this goes away. Not a failure: it doesn't count toward fatigue.
+   */
+  interrupted?: keyof typeof import('./session-attention.js').RESTART_INTERRUPTION_SENTENCES;
 }
 
 export interface AddJobOpts {
@@ -669,6 +683,8 @@ export interface SchedulerEvent {
     | 'job.missed'
     /** A run was taken out of its chat's queue: see `SchedulerLogEntry.skipped`. */
     | 'job.skipped'
+    /** A run a restart interrupted: recorded, going on in its chat, or ended. */
+    | 'job.interrupted'
     | 'monitor.observed'
     | 'monitor.actionable'
     | 'monitor.blocked'

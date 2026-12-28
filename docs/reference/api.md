@@ -8761,14 +8761,17 @@ instruction to execute a job.
 job `name`, provider-neutral schedule information, an automation's `target`
 and `createdBy.userId`, and the derived `consecutiveFailures`,
 `lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
-each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
+each `worked`, `failed`, `skipped`, `interrupted` or `unknown`, and `more` when older ones
 exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
 job turned off for repeated failures and no person has turned it back on;
 `reason` is the one failure those runs shared, as each recorded it, and is
 absent when they differed). A run's `metadata` also says `skipped`: `"late"` for
 a late occurrence recorded missed, `"chat-waiting"` or `"chat-busy"` for a run
 taken out of its chat's queue at its limit, behind a question nobody answered or
-behind other work. None of them counts as a failure. An
+behind other work. It says `interrupted` for a run a Station restart cut off:
+`"waiting"` when it had asked a person something, `"working"` otherwise; the
+run is running again while its chat continues it, and then has that result without
+the field. None of them counts as a failure. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.

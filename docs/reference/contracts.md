@@ -1321,7 +1321,9 @@ client sends a run key again only while the key is younger than that, less an
 hour, and never when no window is stated. Exact proposal approval recovery is
 advertised separately as `proposal-approval-replay`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
-`SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
+`SchedulerRunOutcome`; `interrupted` is a run a Station restart cut off, see
+`SchedulerLogEntry.interrupted` and the sentences for it in
+`RESTART_INTERRUPTION_SENTENCES`, from the `session-attention` subpath) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader, and one run they may not read is `unknown`.
 

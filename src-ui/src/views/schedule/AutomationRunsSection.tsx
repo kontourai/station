@@ -44,6 +44,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  interrupted: WORK_STATUS_WORDS.interrupted,
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
 };

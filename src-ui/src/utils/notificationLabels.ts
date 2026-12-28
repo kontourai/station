@@ -45,6 +45,7 @@ const NOTIFICATION_LABELS: Readonly<Record<string, string>> = {
   // The scheduler's own notices speak of automations, never the scheduler.
   'scheduler-unhealthy': 'Automations',
   'job-failure': 'Failed',
+  'job-interrupted': 'Interrupted',
 };
 
 export function notificationCategoryLabel(category: string): string {

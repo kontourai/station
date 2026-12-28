@@ -10,4 +10,5 @@ export const WORK_STATUS_WORDS = {
   failed: SESSION_STATUS_WORDS.failed,
   cutOff: SESSION_STATUS_WORDS.cutOff,
   notSent: 'Not sent',
+  interrupted: SESSION_STATUS_WORDS.interrupted,
 } as const;

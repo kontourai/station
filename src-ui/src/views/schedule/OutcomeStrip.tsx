@@ -2,12 +2,14 @@ import type {
   SchedulerJob,
   SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import './outcome-strip.css';
 
 const OUTCOME_LABELS: Record<SchedulerRunOutcome, string> = {
   worked: 'Worked',
   failed: 'Failed',
   skipped: 'Skipped',
+  interrupted: WORK_STATUS_WORDS.interrupted,
   unknown: 'Unknown',
 };
 
@@ -39,13 +41,17 @@ export function OutcomeCells({
   );
 }
 
-/** The legend for every strip on the page; Unknown only when one is shown. */
+/** The legend for every strip; the rarer outcomes only when one is shown. */
 export function OutcomeLegend({ jobs }: { jobs: readonly SchedulerJob[] }) {
   const shown = new Set(
     jobs.flatMap((job) => job.recentOutcomes?.outcomes ?? []),
   );
-  const entries = (['worked', 'failed', 'skipped', 'unknown'] as const).filter(
-    (outcome) => outcome !== 'unknown' || shown.has(outcome),
+  const entries = (
+    ['worked', 'failed', 'interrupted', 'skipped', 'unknown'] as const
+  ).filter(
+    (outcome) =>
+      (outcome !== 'unknown' && outcome !== 'interrupted') ||
+      shown.has(outcome),
   );
   return (
     <ul className="automations-legend" aria-label="Run outcomes">

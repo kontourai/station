@@ -1234,11 +1234,14 @@ import { RemoteTaskCredentials } from '../../services/remote-task-engines/creden
 import { resolveRemoteTaskRepository } from '../../services/remote-task-engines/repository.js';
 import { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
 import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
+import type { InterruptedRunFollower } from '../../services/scheduling/builtin-scheduler.js';
+import { readInterruptedScheduledRun } from '../../services/scheduling/interrupted-scheduled-runs.js';
 import {
   conversationAutomationsFrom,
   dedicatedConversationOwnersFrom,
   readStoredPersonWait,
   readStoredScheduledTurnTerminal,
+  SCHEDULED_TURN_TERMINAL_METHODS,
   ScheduledConversationRuns,
   scheduledRunPlacementRefusal,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
@@ -9227,6 +9230,38 @@ export function configureRuntimeRoutes(
     });
   }
 
+  /** Reads what became, in its chat, of a run a restart cut off. */
+  function createInterruptedRunFollower(
+    inbox: ThreadInboxDelivery,
+    eventStore: EventStore,
+  ): InterruptedRunFollower {
+    return {
+      recovered: context.orchestrationService.whenInterruptedTurnsRecovered(),
+      read: (run) =>
+        readInterruptedScheduledRun(
+          {
+            store: eventStore,
+            turnKey: standingAgentRoutineTurnKey,
+            entry: (conversationId, clientTurnId) =>
+              inbox.entry(conversationId, clientTurnId),
+          },
+          run,
+        ),
+      onTurnChanged: (listener) =>
+        context.eventBus.subscribe((frame) => {
+          if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
+          const method = (frame.data?.event as { method?: unknown } | undefined)
+            ?.method;
+          if (
+            typeof method === 'string' &&
+            (method === 'turn.started' ||
+              SCHEDULED_TURN_TERMINAL_METHODS.includes(method))
+          )
+            listener();
+        }),
+    };
+  }
+
   /** #3568: follow-ups a busy conversation holds until its turn ends. */
   /**
    * #3628: the coordinator wake's placement policy, bound once the wake
@@ -9815,6 +9850,14 @@ export function configureRuntimeRoutes(
   const scheduledConversationRuns =
     threadInbox && context.orchestrationEventStore
       ? createScheduledConversationRuns(
+          threadInbox,
+          context.orchestrationEventStore,
+        )
+      : undefined;
+
+  const interruptedRuns =
+    threadInbox && context.orchestrationEventStore
+      ? createInterruptedRunFollower(
           threadInbox,
           context.orchestrationEventStore,
         )
@@ -17618,6 +17661,7 @@ export function configureRuntimeRoutes(
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
+    ...(interruptedRuns ? { interruptedRuns } : {}),
     jobRefusal: (job) => standingAgents.routineRefusal(job),
     ...(scheduledProjectRuns ? { projectRuns: scheduledProjectRuns } : {}),
     projectHold: projectLifecycle.projectHold,

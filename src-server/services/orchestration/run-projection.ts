@@ -148,6 +148,10 @@ export function projectSchedulerLogToRun(
       ...(log.failureCode ? { failureCode: log.failureCode } : {}),
       // A late occurrence recorded missed: not a failure, and not a run.
       ...(log.skipped ? { skipped: log.skipped } : {}),
+      // A restart cut it off; `failureMessage` is the sentence for it.
+      ...(log.interrupted && log.state !== 'running'
+        ? { interrupted: log.interrupted }
+        : {}),
     },
   };
 }

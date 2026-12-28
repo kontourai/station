@@ -28,6 +28,9 @@ import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
  */
 export const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
 
+/** Starts the event id of recovery's abort of a cut-off turn; its boundary id follows. */
+export const INTERRUPTED_TURN_ABORT_EVENT_PREFIX = 'turn-interrupted-abort:';
+
 /** Narrow structural logger: this module warns, never debugs. */
 type InterruptedTurnRecoveryLogger = {
   warn(message: string, meta?: Record<string, unknown>): void;
@@ -1010,7 +1013,7 @@ export class InterruptedTurnRecovery {
             failed.push(record);
             continue;
           }
-          const abortEventId = `turn-interrupted-abort:${record.boundaryId}`;
+          const abortEventId = `${INTERRUPTED_TURN_ABORT_EVENT_PREFIX}${record.boundaryId}`;
           if (!eventStore.hasEventId(abortEventId)) {
             const published = this.deps.publishEvent({
               eventId: abortEventId,

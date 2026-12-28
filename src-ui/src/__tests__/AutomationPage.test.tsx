@@ -1,4 +1,5 @@
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
+import { RESTART_INTERRUPTION_SENTENCES } from '@kontourai/station-contracts/session-attention';
 /**
  * @vitest-environment jsdom
  *
@@ -605,6 +606,35 @@ describe('Runs', () => {
         row!.querySelector('.automation-page__run-what')!.textContent,
       ).toBe(`Skipped${words}`);
       expect(row!.querySelector('svg')).toBeNull();
+    },
+  );
+
+  test.each([
+    ['waiting', RESTART_INTERRUPTION_SENTENCES.waiting],
+    ['working', RESTART_INTERRUPTION_SENTENCES.working],
+  ])(
+    'a run a restart cut off while it was %s says so and leads to its chat',
+    (interrupted, words) => {
+      sixteenAndFailures();
+      state.runs = [
+        logRun(
+          'r1',
+          '2026-11-20T15:00:00.000Z',
+          { status: 'failed', failureMessage: words },
+          { schedulerState: 'indeterminate', interrupted },
+        ),
+      ];
+      render(<AutomationPage name="digest" />);
+      const [row] = within(
+        screen.getByRole('list', { name: 'Runs' }),
+      ).getAllByRole('listitem');
+      expect(
+        row!.querySelector('.automation-page__run-what')!.textContent,
+      ).toBe(`Interrupted${words}`);
+      expect(
+        within(row!).getByRole('button', { name: /Open in chat|open in chat/ }),
+      ).toBeTruthy();
+      expect(row!.textContent).not.toMatch(/Failed|Outcome unknown/);
     },
   );
 

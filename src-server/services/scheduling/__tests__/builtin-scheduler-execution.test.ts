@@ -379,6 +379,13 @@ describe('executeSchedulerJobAttempt', () => {
     await expect(running).resolves.toMatchObject({ outcome: 'indeterminate' });
     expect(seenSignal!.aborted).toBe(true);
     expect(settle).toHaveBeenCalledOnce();
+    expect(settle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        state: 'indeterminate',
+        interrupted: 'working',
+        error: 'Station restarted while this was running.',
+      }),
+    );
     resolveLate({ kind: 'completed', output: 'late' });
     await Promise.resolve();
     expect(settle).toHaveBeenCalledOnce();

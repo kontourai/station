@@ -106,6 +106,15 @@ export function isRecordedInterruption(
   );
 }
 
+/**
+ * What a person reads about work a Station restart cut off: `waiting` had
+ * asked something and nobody had answered yet, `working` was under way.
+ */
+export const RESTART_INTERRUPTION_SENTENCES = {
+  waiting: 'Station restarted before you answered.',
+  working: 'Station restarted while this was running.',
+} as const;
+
 /** Which door an `awaiting` session came through — and, server-side, which attention kind it projects. */
 export type SessionAwaitingVia = 'needs_input' | 'review_pending' | 'blocked';
 
