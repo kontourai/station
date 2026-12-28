@@ -429,6 +429,9 @@ function clickAgent(slug: string) {
   return row;
 }
 
+const SETUP = 'Set up an engine';
+const SETUP_LOADS = 'Loading setup options';
+
 test('the box says first of all that the Agent’s engine needs a sign-in', async () => {
   const codex = {
     id: 'codex',
@@ -437,8 +440,14 @@ test('the box says first of all that the Agent’s engine needs a sign-in', asyn
     config: { signInNeeded: true },
     prerequisites: [],
   };
-  selectionModelState.agents = [AUTHORED_CODEX];
-  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  // As Station answers while its engine is signed out: it can't start.
+  const signedOut = {
+    ...AUTHORED_CODEX,
+    available: false,
+    unavailableReason: 'Codex is not signed in.',
+  };
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
   selectionModelState.agentConnections = [codex];
   const box = () => (
     <NewChatModal
@@ -468,8 +477,18 @@ test('the box says first of all that the Agent’s engine needs a sign-in', asyn
   render(box());
   expect(await screen.findByText(needs)).toBeTruthy();
   expect(screen.queryByText(context)).toBeNull();
+  // One way to fix it, not two.
+  expect(screen.queryByRole('region', { name: SETUP })).toBeNull();
+  expect(screen.queryByRole('status', { name: SETUP_LOADS })).toBeNull();
   cleanup();
+  // It can't start for another reason: the card says which.
   selectionModelState.agentConnections = [{ ...codex, config: {} }];
+  render(box());
+  expect(await screen.findByRole('region', { name: SETUP })).toBeTruthy();
+  expect(screen.queryByText(needs)).toBeNull();
+  cleanup();
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
   render(box());
   expect(await screen.findByText(context)).toBeTruthy();
   expect(screen.queryByText(needs)).toBeNull();

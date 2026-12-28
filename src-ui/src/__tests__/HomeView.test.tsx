@@ -762,6 +762,9 @@ describe('HomeView', () => {
       slug: 'codex-agent',
       name: 'Codex',
       execution: { agentConnectionId: 'codex' },
+      // As Station answers while its engine is signed out.
+      available: false,
+      unavailableReason: 'Codex is not signed in.',
     };
     const codex = {
       id: 'codex',
@@ -774,7 +777,18 @@ describe('HomeView', () => {
     const props = { continuation: null, onNavigate: vi.fn() };
     const { unmount } = await renderHomeView(props);
     expect(await screen.findByText('Codex needs you to sign in.')).toBeTruthy();
+    // One way to fix it, not two: the setup card stays away.
+    expect(
+      screen.queryByRole('region', { name: 'Set up an engine' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('status', { name: 'Loading setup options' }),
+    ).toBeNull();
     unmount();
+    fixtures.defaultAgent = {
+      ...fixtures.defaultAgent,
+      available: true,
+    } as never;
     fixtures.engines = [{ ...codex, config: {} }];
     await renderHomeView(props);
     expect(screen.queryByText('Codex needs you to sign in.')).toBeNull();
