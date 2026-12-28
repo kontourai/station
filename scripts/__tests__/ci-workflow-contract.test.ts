@@ -4104,6 +4104,53 @@ describe('every pinned Playwright image matches the lockfile', () => {
     );
   });
 
+  it('opens the packaged macOS app only by hand, with read rights, no secret and a time limit', () => {
+    const { on, jobs } = load(workflow('daily-driver.yml')) as {
+      on: { schedule: Array<{ cron: string }> };
+      jobs: Record<
+        string,
+        {
+          if?: string;
+          permissions?: Record<string, string>;
+          'timeout-minutes'?: number;
+          steps: Array<{
+            run?: string;
+            uses?: string;
+            if?: string;
+            env?: Record<string, string>;
+            with?: Record<string, unknown>;
+          }>;
+        }
+      >;
+    };
+    // Every scheduled run starts all the weekly jobs.
+    expect(on.schedule).toEqual([{ cron: '17 5 * * 2' }]);
+    const { 'packaged-start': start, ...weekly } = jobs;
+    expect(start.if).toBe(
+      "\${{ github.event_name == 'workflow_dispatch' && inputs.only_packaged_start }}",
+    );
+    expect(start.permissions).toEqual({ contents: 'read' });
+    expect(start['timeout-minutes']).toBeLessThanOrEqual(45);
+    expect(Object.keys(weekly)).toEqual(['baseline', 'ui-journeys', 'macos']);
+    for (const [name, job] of Object.entries(weekly))
+      expect(job.if, name).toBe('\${{ !inputs.only_packaged_start }}');
+    expect(JSON.stringify(start)).not.toContain('secrets.');
+    expect(start.steps.map(({ run }) => run)).toContain(
+      'npm run test:tauri-shell -- --build --lane=packaged-start',
+    );
+    // A ref reaches the shell only as a variable, and only as a full commit.
+    const older = start.steps.find((step) => step.env?.OLDER_REF);
+    expect(older?.if).toBe('inputs.older_ref');
+    expect(older?.run).toContain('^[0-9a-f]{40}$');
+    expect(older?.run).not.toContain('inputs.');
+    // The app's own log stays on the runner: artifacts here are public.
+    expect(
+      start.steps.find((step) =>
+        step.uses?.startsWith('actions/upload-artifact@'),
+      )?.with?.path,
+    ).toBe('.kontourai/tauri-shell-e2e/packaged-start/');
+  });
+
   it('pins each browser workflow to the resolved playwright-core version', () => {
     const lockfile = readPnpmLockfile(root) as {
       importers: Record<

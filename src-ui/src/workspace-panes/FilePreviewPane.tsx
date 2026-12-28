@@ -16,9 +16,7 @@ import {
 import {
   createContext,
   type FormEvent,
-  lazy,
   type KeyboardEvent as ReactKeyboardEvent,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -33,7 +31,7 @@ import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { inItsPlace, LazyBoundary, latePart } from '../components/LazyBoundary';
 import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -77,10 +75,18 @@ const MAX_RENDERED_MARKDOWN_SYNTAX_TOKENS = 4_096;
 const MAX_RENDERED_MARKDOWN_NESTING = 64;
 const MAX_RENDERED_MARKDOWN_DELIMITER_RUN = 128;
 const MARKDOWN_LIST_MARKER = /(?:[-+*]|\d{1,9}[.)])(?=\s)/y;
-const LazyInertRenderedMarkdown = lazy(() =>
-  import('./InertRenderedMarkdown').then(({ InertRenderedMarkdown }) => ({
-    default: InertRenderedMarkdown,
-  })),
+const LazyInertRenderedMarkdown = latePart(
+  () =>
+    import('./InertRenderedMarkdown').then(({ InertRenderedMarkdown }) => ({
+      default: InertRenderedMarkdown,
+    })),
+  inItsPlace(
+    'the preview',
+    <SkeletonBlock
+      count={3}
+      label="Loading bounded rendered Markdown preview"
+    />,
+  ),
 );
 const MARKDOWN_SYNTAX_CHARACTERS = new Set([
   '#',
@@ -869,18 +875,7 @@ function InertRenderedMarkdown({ content }: { content: string }) {
         to inspect it safely.
       </p>
     );
-  return (
-    <Suspense
-      fallback={
-        <SkeletonBlock
-          count={3}
-          label="Loading bounded rendered Markdown preview"
-        />
-      }
-    >
-      <LazyInertRenderedMarkdown content={content} />
-    </Suspense>
-  );
+  return <LazyInertRenderedMarkdown content={content} />;
 }
 
 function ReadyMarkdownPreview(props: {

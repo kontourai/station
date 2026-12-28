@@ -21,6 +21,7 @@ declare global {
     openWarm: () => Promise<{ decoder: string }>;
     openDock: (size: 'half' | 'full') => void;
     persistRequests?: number;
+    workerChanged?: boolean;
   }
 }
 
@@ -33,6 +34,10 @@ let server: ReturnType<typeof createServer>;
 let origin: string;
 let readerAsset: string;
 let navigationFailure: 'disconnect' | 'unavailable' | undefined;
+/** Runs before the worker's own code, to slow down what it stands on. */
+let beforeWorker = '';
+/** Files the server begins and never ends. */
+let stopsHalfway: RegExp | undefined;
 const requests: { path: string; cookie?: string }[] = [];
 let selectUpdatedBuild: (updated: boolean) => void;
 beforeAll(async () => {
@@ -49,6 +54,7 @@ beforeAll(async () => {
     import {createRoot} from 'react-dom/client';
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {OfflineReadingBoundary} from '${ROOT}/src-ui/src/components/OfflineReadingBoundary';
+    import {ReloadQuestion} from '${ROOT}/src-ui/src/components/ReloadQuestion';
     import {WebOfflineShell} from '${ROOT}/src-ui/src/components/WebOfflineShell';
     import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
@@ -81,7 +87,7 @@ beforeAll(async () => {
         <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
       </main>;
     }
-    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
+    function App(){return <><WebOfflineShell/><ReloadQuestion/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
       <Workspace/>
     </QueryClientProvider></OfflineReadingBoundary></>}
     createRoot(document.getElementById('root')).render(<ConnectionsProvider defaultUrl={location.origin}><Probe/><App/></ConnectionsProvider>);
@@ -209,6 +215,14 @@ beforeAll(async () => {
           : name.endsWith('.html')
             ? 'text/html'
             : 'application/octet-stream';
+    if (stopsHalfway?.test(url.pathname)) {
+      res.writeHead(200, {
+        'Content-Type': type,
+        'Content-Length': content.byteLength,
+      });
+      res.write(content.subarray(0, content.byteLength / 2));
+      return;
+    }
     res.writeHead(200, {
       'Content-Type': type,
       'Cache-Control': 'no-cache',
@@ -227,7 +241,9 @@ beforeAll(async () => {
               '<head>',
               '<head><script nonce="fresh-request">window.liveNonceRan=true</script>',
             )
-        : content,
+        : name === 'sw.js'
+          ? beforeWorker + content.toString()
+          : content,
     );
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -249,6 +265,13 @@ const hitTarget = (button: Element) => {
     document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2),
   );
 };
+
+/** A reload that somebody presses is always asked about. */
+const agreeToReload = (page: Page) =>
+  page
+    .getByRole('alertdialog', { name: 'Reload Station?' })
+    .getByRole('button', { name: 'Reload', exact: true })
+    .click();
 
 /** Install a new build's worker behind an open page. */
 async function offerUpdate(page: Page) {
@@ -311,6 +334,7 @@ test('a real worker update and offline-reading action coexist and reload the new
     await context.setOffline(false);
     await read.waitFor({ state: 'hidden' });
     await reload.click();
+    await agreeToReload(page);
     await page.waitForFunction(
       () => document.documentElement.dataset.fixtureBuild === 'updated',
     );
@@ -320,6 +344,35 @@ test('a real worker update and offline-reading action coexist and reload the new
         .getAttribute('content'),
     ).toBe('updated-build');
     expect(await reload.count()).toBe(0);
+  } finally {
+    await context.close();
+    selectUpdatedBuild(false);
+  }
+});
+
+test('a page that already loaded the new build is not asked to reload when its worker arrives', async () => {
+  const context = await browser.newContext();
+  context.setDefaultTimeout(5000);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.addInitScript(() =>
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        window.workerChanged = true;
+      }),
+    );
+    selectUpdatedBuild(true);
+    await page.reload();
+    await page.waitForFunction(() => window.workerChanged);
+    expect(
+      await page.evaluate(() => document.documentElement.dataset.fixtureBuild),
+    ).toBe('updated');
+    // Longer than the page needs to compare itself with the served one.
+    await page.waitForTimeout(1000);
+    expect(
+      await page.getByRole('button', { name: 'Reload to update' }).count(),
+    ).toBe(0);
   } finally {
     await context.close();
     selectUpdatedBuild(false);
@@ -392,6 +445,7 @@ test('an open dock on a phone turned sideways keeps both notices usable and give
     await context.setOffline(false);
     await read.waitFor({ state: 'hidden' });
     await reload.click();
+    await agreeToReload(page);
     await page.waitForFunction(
       () =>
         document.documentElement.dataset.fixtureBuild === 'updated' &&
@@ -731,6 +785,54 @@ test('the worker waits for a session to warm named chunks anonymously and keeps 
   }
 });
 
+test('a saved file that is read slowly opens although the network stops halfway', async () => {
+  beforeWorker = `{ const read = Cache.prototype.match;
+    Cache.prototype.match = async function (...asked) {
+      await new Promise((done) => setTimeout(done, 1500));
+      return read.apply(this, asked);
+    }; }\n`;
+  const context = await browser.newContext();
+  context.setDefaultTimeout(15_000);
+  try {
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await page.evaluate(() =>
+      navigator.serviceWorker.controller!.postMessage('station:warm-workspace'),
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const names = await caches.keys();
+            const saved = await (await caches.open(names[0]!)).keys();
+            return saved.some(({ url }) => url.includes('/warm-surface-'));
+          }),
+        { timeout: 20_000 },
+      )
+      .toBe(true);
+    stopsHalfway = /\/warm-surface-/;
+    const before = requests.length;
+    const opened = await page.evaluate(() =>
+      Promise.race([
+        window.openWarm().then(({ decoder }) => decoder),
+        new Promise<string>((late) => setTimeout(() => late('never'), 8_000)),
+      ]),
+    );
+    expect(opened).toContain('/assets/decoder-');
+    // The network was asked, and had begun the file.
+    expect(
+      requests
+        .slice(before)
+        .some(({ path: asked }) => stopsHalfway!.test(asked)),
+    ).toBe(true);
+  } finally {
+    stopsHalfway = undefined;
+    beforeWorker = '';
+    await context.close();
+  }
+});
+
 test('storage bounds, authority fencing, expiry and clearing prevent stale copies returning', async () => {
   const context = await browser.newContext();
   context.setDefaultTimeout(5000);
@@ -927,6 +1029,7 @@ test.each(['disconnect', 'unavailable'] as const)(
       await page.getByText('Route offline copy', { exact: true }).waitFor();
       navigationFailure = undefined;
       await page.getByRole('button', { name: 'Reconnect' }).click();
+      await agreeToReload(page);
       await page.getByRole('heading', { name: 'Live app' }).waitFor();
       expect(
         await page.getByText('Route offline copy', { exact: true }).count(),

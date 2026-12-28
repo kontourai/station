@@ -443,6 +443,7 @@ function ProjectSidebarImpl() {
         <LazyBoundary
           load={loadWaitingDeviceRow}
           pending={null}
+          quiet
           componentProps={{}}
         />
       </div>
@@ -676,10 +677,10 @@ function ProjectSidebarImpl() {
                 <LazyBoundary
                   load={loadSections}
                   pending={standardSections}
-                  unavailable={(onRetry) => (
+                  unavailable={(action) => (
                     <>
                       <LazyBoundaryError
-                        onRetry={onRetry}
+                        action={action}
                         surface={{
                           id: 'sidebar-sections',
                           label: 'sidebar sections',
@@ -732,10 +733,10 @@ function ProjectSidebarImpl() {
               }}
               // Fixed places: only their extras wait for this code.
               pending={fixedPlaces}
-              unavailable={(onRetry) => (
+              unavailable={(action) => (
                 <>
                   <LazyBoundaryError
-                    onRetry={onRetry}
+                    action={action}
                     surface={{ id: 'sidebar-account', label: 'account' }}
                   />
                   {fixedPlaces}

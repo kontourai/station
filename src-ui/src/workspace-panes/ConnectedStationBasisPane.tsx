@@ -10,15 +10,18 @@ import {
   useSessionToolResultQuery,
   useTaskToolResultReferencesQuery,
 } from '@kontourai/station-sdk/task-tool-results';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 
-const LazyBasisTaskPicker = lazy(() =>
-  import('./BasisTaskPicker').then(({ BasisTaskPicker }) => ({
-    default: BasisTaskPicker,
-  })),
+const LazyBasisTaskPicker = latePart(
+  () =>
+    import('./BasisTaskPicker').then(({ BasisTaskPicker }) => ({
+      default: BasisTaskPicker,
+    })),
+  inItsPlace('Tasks', <SkeletonBlock count={2} label="Loading Task picker" />),
 );
 
 export interface ConnectedStationBasisPaneProps {
@@ -334,16 +337,12 @@ function KeepInPickedTask({
         Keep in Task
       </button>
       {open ? (
-        <Suspense
-          fallback={<SkeletonBlock count={2} label="Loading Task picker" />}
-        >
-          <LazyBasisTaskPicker
-            input={input}
-            currentProjectId={currentProjectId}
-            requestScope={requestScope}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
+        <LazyBasisTaskPicker
+          input={input}
+          currentProjectId={currentProjectId}
+          requestScope={requestScope}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   );

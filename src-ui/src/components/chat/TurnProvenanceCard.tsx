@@ -687,7 +687,7 @@ export function TurnProvenanceCard({
               componentProps={{
                 contextInjection: provenance.contextInjection.value,
               }}
-              pending={null}
+              quiet
             />
           )}
 

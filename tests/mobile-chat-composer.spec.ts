@@ -18,6 +18,7 @@ import {
   expect,
   type Locator,
   type Page,
+  type Route,
   type TestInfo,
 } from '@playwright/test';
 import { PNG } from 'pngjs';
@@ -3394,7 +3395,7 @@ async function checkMobileMessageActions(
       JSON.stringify(stored.map((entry) => ({ ...entry, name }))),
     );
   }, longStationName);
-  const taskActionChunk = '**/assets/AttachAnswerToTaskButton-*.js';
+  const taskActionChunk = '**/assets/AttachAnswerToTaskButton-*.js*';
   let releaseTaskAction: () => void = () => undefined;
   const taskActionMayLoad = new Promise<void>((resolve) => {
     releaseTaskAction = resolve;
@@ -3537,7 +3538,8 @@ async function checkMobileMessageActions(
     .getByRole('button', { name: 'Answer details and actions', exact: true })
     .click();
   const unavailable = answerSheet.locator('.turn-footer__unavailable-note');
-  await expect(unavailable).toBeVisible();
+  // Asked for four times first.
+  await expect(unavailable).toBeVisible({ timeout: 15_000 });
   await expect(unavailable).toHaveText('Add to Task is unavailable.');
   expect(refusedTaskChunkRequests).toBeGreaterThan(0);
   await expect(attachAnswer).toHaveCount(0);
@@ -8158,7 +8160,12 @@ async function openPendingQueue(page: Page, name: string | RegExp) {
 async function queueSendForRetry(
   page: Page,
   viewport: { width: number; height: number },
-  options: { maximize?: boolean; withHistory?: boolean } = {},
+  options: {
+    maximize?: boolean;
+    withHistory?: boolean;
+    /** Station's own program files stop arriving too, as in a real outage. */
+    withoutFiles?: boolean;
+  } = {},
 ) {
   await page.setViewportSize(viewport);
   await installMockOrchestrationSse(page);
@@ -8185,22 +8192,35 @@ async function queueSendForRetry(
   // and the connection check fails. A queued send is replayed the moment the
   // connection reads as healthy, so the state under test (queued, waiting)
   // exists only once the app has noticed the outage.
-  await page.route('**/api/orchestration/chat{,/background}', (route) =>
-    route.abort(),
-  );
+  let away = true;
+  const outage = (route: Route) => (away ? route.abort() : route.fallback());
+  await page.route('**/api/orchestration/chat{,/background}', outage);
   await page.route(
     /\/api\/orchestration\/conversations\/[^/]+\/turn-deliveries\/[^/?]+(?:\?|$)/,
-    (route) =>
-      route.request().method() === 'GET'
-        ? route.abort()
-        : rejectUnexpectedFixtureRequest(route),
+    (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (away) return route.abort();
+      // Station is back and cannot tell either, so the row keeps its flag.
+      const [, conversationId, clientTurnId] =
+        /\/conversations\/([^/]+)\/turn-deliveries\/([^/?]+)/.exec(
+          route.request().url(),
+        )!;
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { outcome: 'indeterminate', conversationId, clientTurnId },
+        },
+      });
+    },
   );
   for (const health of [
     '**/api/system/status',
     '**/api/system/identity',
     '**/.well-known/station/v1',
   ])
-    await page.route(health, (route) => route.abort());
+    await page.route(health, outage);
+  if (options.withoutFiles) await page.route('**/assets/**', outage);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(
     page.getByRole('button', { name: STATION_CHIP_NAME }),
@@ -8215,6 +8235,11 @@ async function queueSendForRetry(
       .locator('.chat-messages')
       .getByText("Send wasn't confirmed — queued to retry automatically"),
   ).toHaveCount(1);
+  const stationReturns = () => {
+    away = false;
+  };
+  // The queue's list is one of the files that do not come.
+  if (options.withoutFiles) return { textarea, stationReturns };
   // Measure the settled state: the queue has listed the message (a send with
   // no answer waits for Station to confirm it never arrived before it is
   // sent again, #3652) and the send's "Working" pill has left.
@@ -8227,8 +8252,67 @@ async function queueSendForRetry(
   await pending.getByRole('button', { name: 'Close queue' }).click();
   await expect(pending).toBeHidden();
   await expect(page.locator('.chat-status-pill')).toHaveCount(0);
-  return { textarea };
+  return { textarea, stationReturns };
 }
+
+// A row's flag for a message without an answer is loaded when a chat first has
+// one. Somebody who sends while Station is away therefore needs a file that
+// cannot come, on Home and in the dock's chat list at once.
+test.describe('the flag of a message sent while Station is away', () => {
+  // The worker would serve the file past the route that holds it back.
+  test.use({ serviceWorkers: 'block' });
+  test('comes by itself on Home and in the chat list when Station returns', async ({
+    page,
+  }) => {
+    const { stationReturns } = await queueSendForRetry(
+      page,
+      { width: 1440, height: 1000 },
+      // A chat somebody has read, so only the flag itself was never needed.
+      { withoutFiles: true, withHistory: true },
+    );
+    const places = [
+      page.getByRole('region', { name: 'Continue', exact: true }),
+      page.getByRole('complementary', { name: 'Chats' }),
+    ];
+    // Only the arrived file has a button, whatever the button is called.
+    const check = (place: Locator) =>
+      place.getByTestId('inbox-row-unconfirmed-flag').getByRole('button');
+    for (const place of places) {
+      // The row still says what matters, in the flag's own words.
+      await expect(
+        place.getByText('Last message may not have arrived'),
+      ).toBeVisible();
+      await expect(place.getByText(/^Couldn't load/)).toHaveCount(0);
+      await expect(check(place)).toHaveCount(0);
+    }
+    const heights = () =>
+      Promise.all(
+        places.map(async (place) => {
+          const row = place.locator('.inbox-row', {
+            hasText: 'Last message may not have arrived',
+          });
+          // To the tenth: the same height comes back with a rounding error.
+          return Math.round(((await row.boundingBox())?.height ?? 0) * 10) / 10;
+        }),
+      );
+    const before = await heights();
+    for (const height of before) expect(height).toBeGreaterThan(0);
+
+    // Nothing is pressed, and no browser event announces the return.
+    stationReturns();
+    const returned = Date.now();
+    for (const place of places)
+      await expect(check(place)).toBeVisible({
+        timeout: 30_000,
+      });
+    // The button takes the place that was held for it.
+    expect(await heights()).toEqual(before);
+    test.info().annotations.push({
+      type: 'back after',
+      description: `${Date.now() - returned} ms`,
+    });
+  });
+});
 
 /**
  * Every Discard button the page has, with where it sits. The transcript's copy

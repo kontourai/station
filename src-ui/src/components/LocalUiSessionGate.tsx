@@ -28,6 +28,7 @@ import {
   subscribeLocalUiSessionAttempt,
 } from '../lib/local-ui-bootstrap';
 import { LOCAL_UI_SESSION_ATTEMPT_LIMIT } from '../lib/local-ui-session-retry';
+import { reloadStation } from '../lib/reload-station';
 import { probeServerConnection } from '../lib/serverHealth';
 import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
@@ -487,10 +488,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
             <p role="alert">Station is taking longer than expected.</p>
             <div className="local-ui-session-wait__actions">
               {wait}
-              <Button
-                variant="secondary"
-                onClick={() => window.location.reload()}
-              >
+              <Button variant="secondary" onClick={reloadStation}>
                 Retry
               </Button>
             </div>

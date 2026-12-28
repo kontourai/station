@@ -46,11 +46,7 @@ export function SidebarAccountControl({
   return (
     <>
       {preview && !onDismissDrawer && (
-        <LazyBoundary
-          load={loadWorkspaceControls}
-          pending={null}
-          componentProps={{}}
-        />
+        <LazyBoundary load={loadWorkspaceControls} quiet componentProps={{}} />
       )}
       <button
         ref={triggerRef}
@@ -71,7 +67,11 @@ export function SidebarAccountControl({
       {open && (
         <LazyBoundary
           load={loadProfileMenu}
-          pending={null}
+          opens={{
+            title: 'Your menu',
+            closeLabel: 'Close',
+            anchor: triggerRef.current,
+          }}
           componentProps={{
             anchor: triggerRef.current,
             viewType: view.type,

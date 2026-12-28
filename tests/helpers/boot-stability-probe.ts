@@ -699,17 +699,20 @@ export async function stageBootReads(
 export async function delayAppChunks(
   page: Page,
   { name, delayMs }: { name: RegExp; delayMs: number },
-): Promise<void> {
+): Promise<string[]> {
+  const delayed: string[] = [];
   await page.route(
     (url) => {
       const file = url.pathname.split('/').pop() ?? '';
       return /\.(js|tsx?)$/.test(file) && name.test(file);
     },
     async (route: Route) => {
+      delayed.push(route.request().url());
       await new Promise((resolve) => setTimeout(resolve, delayMs));
       await route.fallback();
     },
   );
+  return delayed;
 }
 
 /**

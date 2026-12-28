@@ -12,10 +12,9 @@ import {
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
-import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { LazyBoundary } from './LazyBoundary';
-import { ErrorState, SkeletonBlock } from './state';
+import { LazyBoundary, MissingPart } from './LazyBoundary';
+import { SkeletonBlock } from './state';
 
 const loadCommandPalette = () => import('./CommandPalette');
 
@@ -97,14 +96,9 @@ export function CommandPaletteHost() {
       pending={
         request && frame(<SkeletonBlock count={1} label="Opening search" />)
       }
-      unavailable={(retry) =>
+      unavailable={(action) =>
         request &&
-        frame(
-          <ErrorState
-            title="Couldn't load search"
-            action={<Button onClick={retry}>Retry</Button>}
-          />,
-        )
+        frame(<MissingPart title="Couldn't load search" action={action} />)
       }
     />
   );

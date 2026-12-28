@@ -70,8 +70,9 @@ memory. If it stays failed with Station in reach, "Couldn't load notifications."
 appears where a notice would. It stands over the page and never moves it.
 **Close** puts it away until someone asks for the approval queue. **Retry** keeps
 the current page and its draft open and requests a fresh copy of the failed
-module, including its styles. **Reload Station** restarts the entire page. Save
-any pending edits first.
+module, including its styles. **Reload Station** restarts the entire page and
+asks first, as text you haven't sent may be lost. Where only a reload brings the
+module back, it is offered in place of **Retry**.
 
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the

@@ -213,7 +213,7 @@ export function InboxTaskRow({
       {rowActionsEnabled && detailsOpen && mounted && onDetailsOpenChange && (
         <LazyBoundary
           load={loadChatInboxDetailsSheet}
-          pending={null}
+          opens={{ title: item.title, closeLabel: 'Close details' }}
           componentProps={{
             item,
             now,

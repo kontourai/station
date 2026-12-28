@@ -10,10 +10,10 @@ import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { Empty } from '../state';
 import './PortableDraftsMenu.css';
-import { ComposerIconAction } from './ComposerIconAction';
+import { PortableDraftsTrigger } from './ComposerIconAction';
 import { composerDisplayValue } from './composer-mentions';
 
-interface PortableDraftsMenuProps {
+export interface PortableDraftsMenuProps {
   hideTrigger?: boolean;
   textOnly?: boolean;
   quotes?: readonly DraftQuote[];
@@ -60,25 +60,7 @@ export function PortableDraftsMenu({
   return (
     <>
       {!hideTrigger && (
-        <ComposerIconAction
-          label="Drafts"
-          className="chat-input__drafts-button"
-          expanded={open}
-          onClick={() => onOpenChange(true)}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <path d="M7 3h8l4 4v14H7z" />
-            <path d="M15 3v5h4M10 12h6M10 16h6M3 7v14" />
-          </svg>
-        </ComposerIconAction>
+        <PortableDraftsTrigger open={open} onOpen={() => onOpenChange(true)} />
       )}
       {open && (
         <Dialog

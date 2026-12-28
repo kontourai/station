@@ -255,15 +255,15 @@ export function SettingRowStatus({
                 label="Loading where this value comes from"
               />
             }
-            unavailable={(onRetry) => (
+            unavailable={(action) => (
               <p className="setting-row-status__pending">
                 Couldn't load this explanation.{' '}
                 <button
                   type="button"
                   className="button button--link"
-                  onClick={onRetry}
+                  onClick={action.onClick}
                 >
-                  Retry
+                  {action.label}
                 </button>
               </p>
             )}

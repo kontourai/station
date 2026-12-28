@@ -50,7 +50,10 @@ export function ReportProblemHost() {
         consoleEntries: openEntries,
         onClose: () => setOpenEntries(null),
       }}
-      pending={null}
+      opens={{
+        title: 'Report a problem',
+        closeLabel: 'Close report a problem',
+      }}
     />
   );
 }
