@@ -58,8 +58,7 @@
 }
 
 /* A branch that was not opened says so over what follows, moving nothing. */
-.branch-toolbar__row > .branch-toolbar__refused,
-.branch-toolbar__unpushed > .branch-toolbar__refused {
+.branch-toolbar__row > .branch-toolbar__refused {
   z-index: var(--layer-sticky);
   margin-block-start: var(--k-space-1);
 }
@@ -381,6 +380,10 @@
   padding-bottom: var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+.branch-toolbar__unpushed > .attached-notice {
+  flex: 1 1 auto;
 }
 
 .branch-toolbar__commit-btn {

@@ -654,7 +654,8 @@ describe('a card’s right-click', () => {
       "Status can't change while this Task starts.",
     );
     writeStatus.mockResolvedValue({});
-    fireEvent.click(within(card).getByRole('button', { name: 'Move again' }));
+    rightClick('Work todo');
+    choose('Blocked');
     await vi.waitFor(() => expect(card.textContent).not.toContain('Not moved'));
     expect(writeStatus).toHaveBeenCalledTimes(2);
   });

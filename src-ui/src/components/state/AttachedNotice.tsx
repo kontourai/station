@@ -80,6 +80,24 @@ function frame(element: Element) {
   return up;
 }
 
+/** Whether the end of the first sentence, or of "Not saved:", is cut off. */
+function cutsFirst(words: HTMLElement) {
+  const text = words.querySelector('span')?.firstChild;
+  if (!text || words.scrollHeight <= words.clientHeight + 1) return false;
+  const all = text.textContent ?? '';
+  const end = all.search(/[.!?…:](?=\s)/) + 1 || all.length;
+  const last = document.createRange();
+  last.setStart(text, end - 1);
+  last.setEnd(text, end);
+  const at = last.getBoundingClientRect();
+  const box = words.getBoundingClientRect();
+  // The "…" takes the end of the last line.
+  const onLast = at.bottom + at.height / 2 > box.bottom;
+  return (
+    at.bottom > box.bottom + 1 || (onLast && at.right + at.height > box.right)
+  );
+}
+
 /**
  * Keeps the strip off the next control: as many lines as there is room for
  * before it, or as its lowest height holds. Returns whether that cut the text.
@@ -113,9 +131,11 @@ function useRoom(
     const measure = () => {
       show();
       element.removeAttribute('data-tight');
+      element.removeAttribute('data-short');
       if (said === undefined) return setCut(false);
       if (open) return;
       show(lines);
+      let shown = lines ?? 0;
       const covers = (box: DOMRect) => {
         const own = element.getBoundingClientRect();
         return (
@@ -138,18 +158,38 @@ function useRoom(
             : [];
         },
       );
-      if (next.length) {
-        element.setAttribute('data-tight', '');
+      const fill = () => {
+        shown = 1;
         show(1);
         const least = element.offsetHeight;
-        for (let most = 2; most <= (lines ?? MOST_LINES); most++) {
-          show(most);
+        while (shown < (lines ?? MOST_LINES)) {
+          show(shown + 1);
           // Fewer lines help only where they make it lower.
           if (element.offsetHeight > least && next.some(covers)) {
-            show(most - 1);
+            show(shown);
             break;
           }
+          shown += 1;
         }
+        return element.offsetHeight;
+      };
+      if (next.length) {
+        element.setAttribute('data-tight', '');
+        const height = fill();
+        // Its buttons no longer fit beside the text: Details goes first.
+        if (next.some(covers)) {
+          element.setAttribute('data-short', '');
+          if (fill() >= height) {
+            element.removeAttribute('data-short');
+            fill();
+          }
+        }
+      }
+      // What happened is said in full: Details gives up its room for it, and
+      // then the strip grows.
+      if (shown && cutsFirst(words)) {
+        element.setAttribute('data-short', '');
+        while (shown < MOST_LINES && cutsFirst(words)) show(++shown);
       }
       setCut(words.scrollHeight > words.clientHeight + 1);
     };
@@ -283,6 +323,7 @@ export function AttachedNotice({
             variant="ghost"
             tone="link"
             size="sm"
+            className="attached-notice__details"
             aria-expanded={open}
             onClick={() => setOpened(open ? undefined : said)}
           >

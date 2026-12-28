@@ -674,7 +674,8 @@ function MessageBubbleComponent({
     isAssistant && !rowIsLiveTurn && resendSource && onResendFromMessage
       ? () => onResendFromMessage({ ...resendSource, mode: 'regenerate' })
       : undefined;
-  const rating =
+  /** The rating buttons, with the row's own words where a row has them. */
+  const ratingBeside = (words?: ReactNode) =>
     hostAnswerActions &&
     !replaying &&
     isAssistant &&
@@ -688,8 +689,12 @@ function MessageBubbleComponent({
         turnId={msg.turnId}
         sessionId={msg.sessionId}
         projectSlug={activeSession.projectSlug}
-      />
-    ) : null;
+      >
+        {words}
+      </MessageRating>
+    ) : (
+      words
+    );
   const registeredRowAgent = rowAgentSlug
     ? agents.find((candidate) => candidate.slug === rowAgentSlug)
     : undefined;
@@ -961,7 +966,7 @@ function MessageBubbleComponent({
       )}
       {msg.role === 'assistant' && !hasTurnFooter && desktopCopy}
 
-      {!hasTurnFooter && rating}
+      {!hasTurnFooter && ratingBeside()}
     </>
   );
   // The row's identity facts. The phone sheet states them first, above its
@@ -1151,7 +1156,7 @@ function MessageBubbleComponent({
       {traceLink}
       {desktopCopy}
       {!isMobile && turnActions}
-      {rating}
+      {ratingBeside()}
     </>
   );
   // #926 amendment (owner, 2026-10): Basis stays visible at rest, beside
@@ -1778,8 +1783,7 @@ function MessageBubbleComponent({
           )}
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
-          {rating}
-          {replySignature}
+          {ratingBeside(replySignature)}
         </MessageActionBar>
       ) : (
         isMobile && !chatWorkspace && mobileDetails

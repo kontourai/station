@@ -102,6 +102,9 @@
   flex-basis: min(4rem, 100% - 2rem);
   padding-block: 0;
 }
+.attached-notice__strip[data-short] > .attached-notice__details {
+  display: none;
+}
 /* With a second sentence below it, the first is the headline. */
 .attached-notice__title,
 .attached-notice__attempts {

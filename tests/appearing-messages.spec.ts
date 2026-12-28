@@ -147,7 +147,7 @@ const SETTINGS: Record<string, Case> = {
     return {
       control: page.locator('.station-name-control'),
       action: () => page.getByRole('button', { name: 'Save name' }).click(),
-      message: page.getByText(/^The name wasn’t saved/),
+      message: page.getByText(/^Name not saved/),
     };
   },
   'a knowledge store': async (page) => {

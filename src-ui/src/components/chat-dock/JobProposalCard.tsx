@@ -28,7 +28,6 @@ import { Button } from '../Button';
 import { ProposalCard } from '../chat/ProposalCard';
 import { browserTimeZone } from '../scheduler/scheduleValue';
 import { AttachedNotice } from '../state/AttachedNotice';
-import { ErrorState } from '../state/ErrorState';
 import { WriteOutcome } from '../WriteOutcome';
 
 type Receipt = SchedulerCreateResponse | ConversationScheduledJob;
@@ -48,9 +47,11 @@ export function OpenApprovedAutomation({
 }) {
   const { navigate } = useNavigation();
   const [unavailable, setUnavailable] = useState(false);
+  const [tries, setTries] = useState(0);
   const open = async () => {
     if (!scope.isCurrent()) return;
     setUnavailable(false);
+    setTries((count) => count + 1);
     try {
       const receipt = await readReceipt();
       if (scope.isCurrent() && receipt?.jobId === jobId) {
@@ -65,7 +66,7 @@ export function OpenApprovedAutomation({
     setUnavailable(true);
   };
   return (
-    <>
+    <div className="job-proposal-card__footer">
       <ActionRow
         overflowLabel="More automation actions"
         primary={
@@ -74,14 +75,18 @@ export function OpenApprovedAutomation({
           </Button>
         }
       />
-      {unavailable && (
-        <ErrorState
-          variant="compact"
-          mark="glyph"
-          title="Couldn't load this automation"
-        />
-      )}
-    </>
+      <AttachedNotice
+        notice={
+          unavailable
+            ? {
+                tone: 'warning',
+                text: "Couldn't load this automation",
+                attempt: tries,
+              }
+            : null
+        }
+      />
+    </div>
   );
 }
 export type JobProposalOutcome =

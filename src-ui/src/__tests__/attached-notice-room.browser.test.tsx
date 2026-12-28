@@ -158,7 +158,7 @@ for (const width of [320, 390, 1440]) {
       await expectNothingMoves(page, {
         control: place,
         action: () => place.getByRole('button', { name: 'Save name' }).click(),
-        message: place.getByText('The name wasn’t saved.'),
+        message: place.getByText('Name not saved.'),
       });
       expect(await covered(page)).toEqual([]);
       expect(errors).toEqual([]);
@@ -202,7 +202,11 @@ for (const width of [320, 390, 1440]) {
               (element) => element.scrollHeight <= element.clientHeight + 1,
             );
           const details = strip.getByRole('button', { name: 'Details' });
-          expect(await details.count()).toBe((await whole()) ? 0 : 1);
+          // Only a first sentence without other room takes the place of Details.
+          const short = await strip.evaluate((element) =>
+            element.hasAttribute('data-short'),
+          );
+          expect(await details.count()).toBe((await whole()) || short ? 0 : 1);
           if (!(await details.count())) continue;
           await details.click();
           expect(await whole()).toBe(true);

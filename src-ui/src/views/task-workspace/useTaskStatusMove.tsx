@@ -11,6 +11,7 @@ import {
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
 import {
+  type ReactNode,
   type Ref,
   useEffect,
   useImperativeHandle,
@@ -65,18 +66,22 @@ export function useTaskStatusMove(task: TaskRecord) {
 }
 
 /**
- * What came of a card's move, hung over the card so that no other card shifts.
+ * What came of a card's move, in place of the card's own line (`children`). A
+ * card without such a line has it over its edge, where it can be put away.
  * A move that worked says so by changing lanes. Without an answer Station goes
  * on looking by itself, with growing pauses.
  */
 export function TaskMoveNotice({
-  write: { state, check, retry },
+  write: { state, check, retry, reset },
+  children,
 }: {
   write: {
     state: WriteState;
     check: () => Promise<unknown>;
     retry: () => Promise<unknown>;
+    reset: () => void;
   };
+  children?: ReactNode;
 }) {
   const [attempt, setAttempt] = useState(0);
   const looks = useRef(0);
@@ -95,23 +100,30 @@ export function TaskMoveNotice({
   const looking = kind === 'unconfirmed' || kind === 'checking';
   return (
     <AttachedNotice
-      place="over"
+      place={children ? 'line' : 'over'}
+      className="task-move-notice"
       notice={
         state.kind === 'refused'
           ? {
               tone: 'warning',
               text: 'Not moved',
               detail: state.said,
-              action: state.retryable
-                ? { label: 'Move again', onClick: () => void retry() }
-                : undefined,
+              // In the card's own line the reason has the room, and the card's
+              // button or menu moves it again.
+              action:
+                state.retryable && !children
+                  ? { label: 'Move again', onClick: () => void retry() }
+                  : undefined,
               attempt,
+              onDismiss: children ? undefined : reset,
             }
           : looking
             ? { tone: 'info', text: 'Still moving…' }
             : null
       }
-    />
+    >
+      {children}
+    </AttachedNotice>
   );
 }
 
@@ -124,15 +136,17 @@ export interface TaskStatusMoverHandle {
 export function TaskStatusMover({
   task,
   handleRef,
+  children,
 }: {
   task: TaskRecord;
   handleRef: Ref<TaskStatusMoverHandle>;
+  children?: ReactNode;
 }) {
   const { write, modal, disabled, move } = useTaskStatusMove(task);
   useImperativeHandle(handleRef, () => ({ disabled, move }));
   return (
     <>
-      <TaskMoveNotice write={write} />
+      <TaskMoveNotice write={write}>{children}</TaskMoveNotice>
       {modal}
     </>
   );

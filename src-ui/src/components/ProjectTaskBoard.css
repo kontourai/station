@@ -85,7 +85,7 @@
 }
 
 .task-card {
-  /* A move's outcome hangs from the card (`TaskMoveNotice`). */
+  /* In the list a move's outcome hangs from the card (`TaskMoveNotice`). */
   position: relative;
   display: grid;
   justify-items: start;
@@ -129,6 +129,20 @@
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* The line is as tall as the button beside it. Without one it is as tall as its
+   words, and a notice takes the card's edge and the gap below it as well. */
+.task-card__footer .task-move-notice {
+  --attached-notice-line: max(
+    var(--st-picker-h, 28px),
+    var(--touch-target-min, 0px) -
+    3 *
+    var(--k-space-1)
+  );
+  flex: 1 1 0;
+  align-self: stretch;
+  min-block-size: 0;
 }
 
 .task-card > .inline-link {

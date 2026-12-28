@@ -502,6 +502,25 @@ function TaskCard({
   // The write behind Move to is set up once a card's menu has been opened, not
   // for every card on the board, and then stays to show how a move ended.
   if (menu && !menuUsed) setMenuUsed(true);
+  // The card's last line. How a move ended stands in its place.
+  const meta = (
+    <p className="task-card__meta">
+      {branch && branch !== projectBranch && (
+        <Tag className="tag--wrap">{branch}</Tag>
+      )}
+      {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
+      {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
+      {task.agentId && <span>{task.agentId}</span>}
+      {activity}
+    </p>
+  );
+  const line = menuUsed ? (
+    <TaskStatusMover task={task} handleRef={mover}>
+      {meta}
+    </TaskStatusMover>
+  ) : (
+    meta
+  );
 
   return (
     <article
@@ -590,18 +609,15 @@ function TaskCard({
         </a>
       ) : (
         <div className="task-card__footer">
-          <p className="task-card__meta">
-            {branch && branch !== projectBranch && (
-              <Tag className="tag--wrap">{branch}</Tag>
-            )}
-            {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
-            {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
-            {task.agentId && <span>{task.agentId}</span>}
-            {activity}
-          </p>
           {action.kind === 'mark-done' ? (
-            <MarkTaskDone task={task} buttonRef={markDone} />
-          ) : action.kind !== 'open-task' || action.label !== 'Open Task' ? (
+            <MarkTaskDone task={task} buttonRef={markDone}>
+              {line}
+            </MarkTaskDone>
+          ) : (
+            line
+          )}
+          {action.kind !== 'mark-done' &&
+          (action.kind !== 'open-task' || action.label !== 'Open Task') ? (
             <span className="task-card__action">
               <Button
                 size="sm"
@@ -617,7 +633,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
-      {menuUsed && <TaskStatusMover task={task} handleRef={mover} />}
+      {menuUsed && list && <TaskStatusMover task={task} handleRef={mover} />}
       {menu}
     </article>
   );
@@ -658,26 +674,30 @@ function useWaitingAnnouncement(
 function MarkTaskDone({
   task,
   buttonRef,
+  children,
 }: {
   task: TaskListRecord;
   buttonRef: Ref<HTMLButtonElement>;
+  children: ReactNode;
 }) {
   const { write: status, modal, move } = useTaskStatusMove(task);
   return (
-    <span className="task-card__action">
-      <Button
-        ref={buttonRef}
-        size="sm"
-        tabIndex={-1}
-        pending={status.pending}
-        disabled={status.state.kind === 'unconfirmed'}
-        aria-label={`Mark done ${task.title}`}
-        onClick={() => move('done')}
-      >
-        Mark done
-      </Button>
-      <TaskMoveNotice write={status} />
+    <>
+      <TaskMoveNotice write={status}>{children}</TaskMoveNotice>
+      <span className="task-card__action">
+        <Button
+          ref={buttonRef}
+          size="sm"
+          tabIndex={-1}
+          pending={status.pending}
+          disabled={status.state.kind === 'unconfirmed'}
+          aria-label={`Mark done ${task.title}`}
+          onClick={() => move('done')}
+        >
+          Mark done
+        </Button>
+      </span>
       {modal}
-    </span>
+    </>
   );
 }
