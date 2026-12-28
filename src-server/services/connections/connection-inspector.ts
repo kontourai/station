@@ -672,10 +672,13 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
             ...(detectOnly ? { detectOnly } : {}),
           }) ?? Promise.resolve([]),
       );
-      return getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
+      const rows =
+        getProviderAdapterRegistrationProvenance(adapter) === 'builtin' &&
         adapter.metadata.abortSettlement === 'await'
-        ? await this.inspectWithSettlement(probe, limit)
-        : await raceWithSignal(probe, limit);
+          ? await this.inspectWithSettlement(probe, limit)
+          : await raceWithSignal(probe, limit);
+      if (rows.some(({ reason }) => reason === 'timed_out')) partial();
+      return rows;
     } catch {
       throwIfAborted(signal);
       partial();

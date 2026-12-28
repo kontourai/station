@@ -16,6 +16,12 @@ import { shareCliProbe } from './shared-cli-probe.js';
 import { cliInvocation } from './windows-cli-invocation.js';
 
 const CLI_PROBE_TIMEOUT_MS = 10_000;
+/**
+ * How long an engine's program may take to say that it is there. Each reader
+ * has its own, shorter patience; the program goes on meanwhile, so a slow one
+ * counts once it answers instead of being stopped and asked anew for ever.
+ */
+const READINESS_PROBE_TIMEOUT_MS = 30_000;
 const LOGIN_PATH_RESOLVE_TIMEOUT_MS = 5_000;
 
 export type CliAuthState = 'authenticated' | 'unauthenticated' | 'unknown';
@@ -740,7 +746,16 @@ export function runReadinessProbe(
   signal?: AbortSignal,
   envOverlay?: Record<string, string>,
 ): Promise<CliCommandResult | null> {
-  return shareCliProbe(runCliCommand, command, args, signal, envOverlay);
+  return shareCliProbe(
+    (program, given, stop, env) =>
+      runCliCommand(program, given, stop, env, {
+        timeoutMs: READINESS_PROBE_TIMEOUT_MS,
+      }),
+    command,
+    args,
+    signal,
+    envOverlay,
+  );
 }
 
 function extractAuthBoolean(value: unknown): boolean | undefined {
@@ -963,6 +978,16 @@ export async function buildCliRuntimePrerequisites(input: {
         steps: [input.authStep],
       },
     });
+    return prerequisites;
+  }
+  if (versionResult.timedOut) {
+    // Silence is not a program that fails: the reader may ask again.
+    prerequisites[0] = {
+      ...prerequisites[0],
+      description: `${program} did not answer in time.`,
+      status: 'error',
+      reason: 'timed_out',
+    };
     return prerequisites;
   }
   if (versionResult.code !== 0) {

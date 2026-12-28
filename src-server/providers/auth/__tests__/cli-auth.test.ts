@@ -426,6 +426,30 @@ describe('buildCliRuntimePrerequisites detecting only', () => {
     });
   });
 
+  test('a program that says nothing in its time is silent, not broken', async () => {
+    const asked = (result: object) =>
+      buildCliRuntimePrerequisites({
+        ...base,
+        findBinary: found,
+        runCommand: async () => ({
+          stdout: '',
+          stderr: '',
+          code: 1,
+          ...result,
+        }),
+      });
+    expect((await asked({ timedOut: true }))[0]).toMatchObject({
+      id: 'tool-cli',
+      status: 'error',
+      reason: 'timed_out',
+      description: expect.stringContaining('did not answer in time'),
+    });
+    // The control: one that ended with an error still says so.
+    const failed = (await asked({}))[0];
+    expect(failed.description).toContain('failed to run cleanly');
+    expect(failed).not.toHaveProperty('reason');
+  });
+
   test('a program that is not found still reads as missing, and nothing is run', async () => {
     const run = vi.fn(async () => ({ stdout: 'x', stderr: '', code: 0 }));
     const rows = await buildCliRuntimePrerequisites({

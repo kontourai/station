@@ -607,6 +607,8 @@ export interface Prerequisite {
   programPath?: string;
   category: 'required' | 'optional';
   source?: string;
+  /** Beside `error`: nothing was said in time, so nothing is known to be wrong. */
+  reason?: 'timed_out';
   installGuide?: {
     steps: string[];
     commands?: string[];
