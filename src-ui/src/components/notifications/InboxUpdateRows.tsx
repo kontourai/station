@@ -8,12 +8,23 @@ import { attentionKindLabel } from '../../utils/notificationLabels';
 import { describeStationFailure } from '../../utils/stationFailure';
 import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 import { GateReEvaluateAction } from '../attention/AttentionCard';
+import {
+  ACKNOWLEDGE_ATTENTION_ACTION,
+  DISMISS_NOTIFICATION_ACTION,
+} from '../attention/notificationRowActions';
 import { SessionFailureFacts } from '../attention/SessionFailureFacts';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
 } from '../attention/usePullRequestFeedbackChange';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
+import {
+  CheckGlyph,
+  MessageGlyph,
+  PullRequestGlyph,
+  SendGlyph,
+  ToggleOffGlyph,
+} from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { ErrorState } from '../state';
 import { InboxDeliveryFlag } from './InboxDeliveryFlag';
@@ -63,7 +74,11 @@ export function InboxUpdateRows({
     if (completion.eligible(row)) {
       menuItems.push({
         id: 'dismiss',
-        label: 'Mark done',
+        label:
+          row.kind === 'attention'
+            ? ACKNOWLEDGE_ATTENTION_ACTION.label
+            : DISMISS_NOTIFICATION_ACTION.label,
+        icon: <CheckGlyph />,
         onSelect: () => completion.offer([row]),
       });
     }
@@ -238,10 +253,11 @@ function PullRequestFeedbackUpdate({
   onManagementStart?: () => void;
 }) {
   const { change, sendAgain } = usePullRequestFeedbackChange(item, authority);
-  const items = [...menuItems];
+  const items: AnchoredMenuAction[] = [];
   if (sendAgain) {
     items.push({
       id: 'open-chat',
+      icon: <MessageGlyph />,
       label: 'Open chat',
       onSelect: () => {
         if (!authority.isCurrent()) return;
@@ -254,6 +270,7 @@ function PullRequestFeedbackUpdate({
   if (pullRequestUrl && /^https?:\/\//i.test(pullRequestUrl)) {
     items.push({
       id: 'open-pull-request',
+      icon: <PullRequestGlyph />,
       label: 'Open pull request',
       onSelect: () => {
         if (authority.isCurrent())
@@ -264,6 +281,7 @@ function PullRequestFeedbackUpdate({
   if (item.viewerMayChange) {
     items.push({
       id: 'turn-off-feedback',
+      icon: <ToggleOffGlyph />,
       label: 'Turn off agent feedback',
       disabled: change.isPending,
       onSelect: () => change.mutate('turn-off'),
@@ -271,7 +289,7 @@ function PullRequestFeedbackUpdate({
   }
   return (
     <NotificationHistoryRow
-      items={items}
+      items={[...items, ...menuItems]}
       title={item.title}
       label={attentionKindLabel(item)}
       mark={attentionKindMark(item)}
@@ -285,12 +303,14 @@ function PullRequestFeedbackUpdate({
             disabled={change.isPending}
             onClick={() => change.mutate('send-again')}
           >
+            <SendGlyph />
             Send again
           </NoticeAction>
         ) : (
           <UpdateLink
             href={item.openHref}
             label="Open chat"
+            icon={<MessageGlyph />}
             authority={authority}
             onOpen={onOpen}
           />

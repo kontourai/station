@@ -2337,6 +2337,7 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
       source: { conversationId: 'feedback-chat', identity },
       reason: 'round-limit',
       openHref: '/?chat=feedback-chat',
+      pullRequestUrl: 'https://github.com/example/reports/pull/42',
       viewerMayChange: true,
     },
   ];
@@ -2345,6 +2346,19 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
   );
   mount();
   const updates = needsRegion();
+  const more = within(updates).getByRole('button', { name: 'More actions' });
+  fireEvent.click(more);
+  const menu = await screen.findByRole('menu');
+  for (const name of [
+    'Open chat',
+    'Open pull request',
+    'Turn off agent feedback',
+    'Mark done',
+  ]) {
+    const action = within(menu).getByRole('menuitem', { name });
+    expect(action.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  }
+  fireEvent.keyDown(menu, { key: 'Escape' });
   fireEvent.click(within(updates).getByRole('button', { name: 'Send again' }));
   await waitFor(() =>
     expect(sendFeedback).toHaveBeenCalledExactlyOnceWith(
