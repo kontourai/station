@@ -87,6 +87,20 @@ function markup() {
           action={<button type="button">Its own height</button>}
         />
       </div>
+      <div data-case="warning">
+        <ErrorState
+          variant="compact"
+          title="Station couldn't record this start."
+          description="A different Windows account owns the file."
+          action={
+            <details>
+              <summary>Details</summary>
+              Rename the file named in the startup message, then restart
+              Station.
+            </details>
+          }
+        />
+      </div>
       <div data-case="held">
         <HeldReadNote since={0} failed onRefresh={() => {}} />
       </div>
@@ -164,6 +178,27 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         expect.soft(box?.width, name).toBeGreaterThanOrEqual(44);
         expect.soft(box?.height, name).toBeGreaterThanOrEqual(44);
       }
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('opening Details keeps a narrow warning readable', async () => {
+    const page = await open(320);
+    try {
+      const warning = page.locator('[data-case="warning"]');
+      const title = warning.getByText("Station couldn't record this start.");
+      await warning.locator('summary').click();
+      await warning.locator('details[open]').waitFor();
+      const lines = await title.evaluate(
+        (element) =>
+          element.getBoundingClientRect().height /
+          parseFloat(getComputedStyle(element).lineHeight),
+      );
+      expect(lines).toBeLessThanOrEqual(3);
+      expect(
+        await warning.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
     } finally {
       await page.close();
     }
