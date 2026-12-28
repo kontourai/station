@@ -906,8 +906,11 @@ right-click elsewhere closes it and opens that item's menu instead.
 
 macOS raises no `contextmenu` for the menu key or Shift+F10.
 [`ContextMenuKey`](../../src-ui/src/components/ContextMenuKey.tsx) raises one on
-the focused element there, once for the app, so an item needs no key handler of
-its own. A field and the terminal keep the key, and **Files** handles it itself.
+the focused element there, once for the app. A field and the terminal keep the
+key, and **Files** handles it itself. A Project row handles the key even before
+the app listener loads. It saves a right-click, a menu key or a hold on the
+Project button while its actions load. Escape or an outside press cancels the
+request. A second right-click opens the menu at the new point.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
