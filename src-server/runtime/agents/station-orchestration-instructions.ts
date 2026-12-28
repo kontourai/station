@@ -277,6 +277,11 @@ function repliesSection(has: (...n: string[]) => boolean): Section | undefined {
       '`declare_pull_request` for each PR you open or own in a stack. Skip reviews and references. Link before watching.',
     );
   }
+  if (has('declare_file')) {
+    lines.push(
+      '`declare_file` for each finished file the person asked for or will open, such as a report. Never for code or files you merely touched.',
+    );
+  }
   if (has('notify_user')) {
     lines.push('`notify_user` only for requested alerts or needed action.');
   }

@@ -131,6 +131,7 @@ describe('registry', () => {
         'html_render',
         'schedule_wake_up',
         'declare_pull_request',
+        'declare_file',
         'notify_user',
         'browser_status',
         'browser_open',
@@ -688,7 +689,7 @@ describe('a session without the default set is told what the base commit told it
         toolSearch: true,
         controlTools: new Set(CATALOG),
       },
-      '2c21857e23e95d4e:5240',
+      'b5e11d2d596240c2:5412',
     ],
   };
 

@@ -3001,6 +3001,14 @@ is dropped if the turn is aborted, interrupted, ends in an error or is replaced
 restarts before the turn completes (declarations wait in memory until the
 terminal event is stored). The keep above applies to it unchanged.
 
+`declare_file` does the same for a file, by
+`POST /api/orchestration/station-control/declare-file` with a body of exactly
+`{path, mediaType?, label?}`. The caller, the scope and the turn follow the rules
+above. `path` is relative to the Session's folder or absolute inside it, and the
+file follows the rules of `declare_output`: a regular file of at most 5 MB, inside
+the folder, with no link on the way. Anything else is `409` with the reason in
+words. `already-declared` means the same content at the same path in this turn.
+
 `POST /api/tasks/:taskId/overview-reopen` accepts `{}` and sets the Task's
 `overviewReopenedAt` to now, restarting the Project Overview's auto-resolve
 clock (#5064). It leaves `updatedAt` alone, refuses a done or canceled Task

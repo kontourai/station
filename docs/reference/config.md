@@ -545,8 +545,8 @@ removed immediately. A blob still shared with another conversation survives:
 content addressing means those are the same bytes, and the other conversation
 still shows them.
 
-A file that an agent delivers (`declare_output`, up to 5 MB) is kept here too and
-follows the same rules, so it stays readable when the folder it was in is gone.
+A file that an agent delivers (`declare_output`, or `declare_file` on another
+engine, up to 5 MB) is kept here too and follows the same rules, so it stays readable when the folder it was in is gone.
 Without room for it, the delivery succeeds all the same and the file stays only
 in its folder.
 

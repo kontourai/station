@@ -201,7 +201,36 @@ function label(value: unknown): string | undefined {
     : undefined;
 }
 
-async function readWorkspaceFile(input: {
+/** Why a file can't be declared, for a caller that answers in its own words. */
+export type DeclaredFileRefusal =
+  | 'outside-folder'
+  | 'not-a-file'
+  | 'too-large'
+  | 'changed';
+
+export class DeclaredFileRefusedError extends Error {
+  constructor(
+    readonly reason: DeclaredFileRefusal,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'DeclaredFileRefusedError';
+  }
+}
+
+const notAFile = () =>
+  new DeclaredFileRefusedError(
+    'not-a-file',
+    'Declared output must be a regular workspace file.',
+  );
+const changedWhileDeclared = () =>
+  new DeclaredFileRefusedError(
+    'changed',
+    'Declared output file changed while it was being declared.',
+  );
+
+/** Reads one regular file inside `root`; a link anywhere on its way is refused. */
+export async function readWorkspaceFile(input: {
   root: string;
   requestedPath: unknown;
   mediaType: unknown;
@@ -211,29 +240,42 @@ async function readWorkspaceFile(input: {
 }> {
   const requested = boundedText(input.requestedPath, 4096);
   if (!requested || isAbsolute(requested)) {
-    throw new Error(
+    throw new DeclaredFileRefusedError(
+      'outside-folder',
       'A declared output file must be one workspace-relative path.',
     );
   }
   const root = await realpath(input.root);
   const joined = resolve(root, requested);
   if (!isCanonicalPathStrictlyWithin(root, joined))
-    throw new Error('Declared output file is outside the workspace.');
+    throw new DeclaredFileRefusedError(
+      'outside-folder',
+      'Declared output file is outside the workspace.',
+    );
+  // A link leads somewhere else, perhaps out of the workspace. It is refused
+  // unopened, in the same words as a missing file, so that the answer says
+  // nothing about what is there.
+  if ((await realpath(joined).catch(() => null)) !== joined) throw notAFile();
   // Open once with O_NOFOLLOW, then read and verify the very same descriptor.
   // Path-based stat/read after a precheck is an attacker-controlled swap gap.
   let descriptor: Awaited<ReturnType<typeof open>>;
   try {
-    descriptor = await open(joined, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // Not blocking: a named pipe would hold the call until somebody writes.
+    descriptor = await open(
+      joined,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
   } catch {
-    throw new Error('Declared output must be a regular workspace file.');
+    throw notAFile();
   }
   try {
     const before = await descriptor.stat();
     if (!before.isFile()) {
-      throw new Error('Declared output must be a regular workspace file.');
+      throw notAFile();
     }
     if (before.size > NATIVE_OUTPUT_DECLARATION_MAX_FILE_BYTES) {
-      throw new Error(
+      throw new DeclaredFileRefusedError(
+        'too-large',
         'Declared output file exceeds the 5 MiB declaration limit.',
       );
     }
@@ -260,9 +302,7 @@ async function readWorkspaceFile(input: {
       before.mtimeMs !== after.mtimeMs ||
       offset !== before.size
     ) {
-      throw new Error(
-        'Declared output file changed while it was being declared.',
-      );
+      throw changedWhileDeclared();
     }
     // The pathname must still resolve to this exact opened regular file, and
     // its resolved target must stay inside the recorded workspace.
@@ -276,9 +316,7 @@ async function readWorkspaceFile(input: {
       !isCanonicalPathStrictlyWithin(root, finalResolved) ||
       finalResolved !== joined
     ) {
-      throw new Error(
-        'Declared output file changed while it was being declared.',
-      );
+      throw changedWhileDeclared();
     }
     const relativePath = relative(root, joined);
     const mediaType = boundedText(input.mediaType, 160);

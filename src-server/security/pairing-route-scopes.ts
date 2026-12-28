@@ -4233,6 +4233,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/api/orchestration/station-control/declare-pull-request',
     },
+    // `declare_file`: the same record for a file, by the same rule.
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/declare-file',
+    },
     // Reactive event-driven watches (`watch_pull_request`, `watch_workflow_run`).
     // Internal-only at the route (404 otherwise) and bound to the verified
     // station-control caller's own conversation.
