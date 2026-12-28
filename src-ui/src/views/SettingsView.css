@@ -863,6 +863,9 @@
 .settings__notif-subscribe {
   margin-top: 0.5rem;
 }
+.settings__notif-subscribe .button--small {
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
 .settings__notif-subscribed {
   display: flex;
   align-items: center;
