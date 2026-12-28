@@ -64,6 +64,12 @@ function encodePng(width: number, height: number, noise = false): Buffer {
 }
 
 const makeTempDir = trackTempDirs();
+const onWindows = process.platform === 'win32';
+/**
+ * A rule only macOS and Linux have; each case says which. What Windows checks
+ * instead is in `host-image-capture.windows.test.ts`.
+ */
+const posix = test.runIf(!onWindows);
 
 describe('host image destinations', () => {
   test('reads inline, angle-bracketed, titled and reference images, not code', () => {
@@ -108,7 +114,7 @@ describe('host image destinations', () => {
         String.raw`![a](C:\dev\.work\_shots\a.png) ![b](C:/dev/.work/b.png)`,
         String.raw`![c](<C:\Users\Maya Lee\-new\c.png>)`,
         String.raw`![d](C:\\dev\\.work\\d.png)`,
-        String.raw`![e][shot]` +
+        '![e][shot]' +
           '\n\n' +
           String.raw`[shot]: C:\dev\.work\e.png`,
         // Everywhere else a backslash stays an escape.
@@ -129,7 +135,7 @@ describe('host image destinations', () => {
       hostImagePaths([
         String.raw`![a](\\server\share\x.png) ![b](\\\\server\\share\\x.png)`,
         '![c](//server/share/x.png) ![d](file://server/share/x.png)',
-        String.raw`![e](file:////server/share/x.png)`,
+        '![e](file:////server/share/x.png)',
         '![f](javascript:alert(1)/x.png)',
       ]),
     ).toEqual([]);
@@ -237,13 +243,10 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('a shared temp directory, an ancestor of one, or a world-writable folder is never a working-folder root', async () => {
+  test('a shared temp directory or an ancestor of one is never a working-folder root', async () => {
     const shared = join(base, 'shared-tmp');
-    const open = join(base, 'world-writable');
     const project = join(shared, 'project');
     mkdirSync(project, { recursive: true });
-    mkdirSync(open);
-    chmodSync(open, 0o777);
     const rootsFor = (cwd: string) =>
       hostImageCaptureRoots({
         cwd,
@@ -254,7 +257,6 @@ describe('captureHostImages', () => {
       });
     expect(await rootsFor(shared)).toEqual([]);
     expect(await rootsFor(base)).toEqual([]);
-    expect(await rootsFor(open)).toEqual([]);
     // A Project folder inside the shared temp directory is still a root.
     expect(await rootsFor(project)).toEqual([project]);
     // The real defaults refuse the host's own temp directory.
@@ -266,26 +268,46 @@ describe('captureHostImages', () => {
     ).toEqual([]);
   });
 
-  test('a folder under a world-writable, non-sticky ancestor is not a root; under a sticky one it is', async () => {
-    const open = join(base, 'open');
-    const sticky = join(base, 'sticky');
-    mkdirSync(join(open, 'proj'), { recursive: true });
-    mkdirSync(join(sticky, 'proj'), { recursive: true });
+  // chmod sets no permissions on Windows, which checks a picture's owner.
+  posix('a world-writable folder is never a working-folder root', async () => {
+    const open = join(base, 'world-writable');
+    mkdirSync(open);
     chmodSync(open, 0o777);
-    chmodSync(sticky, 0o1777);
-    const rootsFor = (cwd: string) =>
-      hostImageCaptureRoots({
-        cwd,
+    expect(
+      await hostImageCaptureRoots({
+        cwd: open,
         home: join(base, 'home'),
         stationHome: join(base, 'station-home'),
         listWorktrees: async () => [],
         sharedTempDirs: [],
-      });
-    expect(await rootsFor(join(open, 'proj'))).toEqual([]);
-    expect(await rootsFor(join(sticky, 'proj'))).toEqual([
-      join(sticky, 'proj'),
-    ]);
+      }),
+    ).toEqual([]);
   });
+
+  // chmod sets no permissions on Windows, and there is no sticky bit.
+  posix(
+    'a folder under a world-writable, non-sticky ancestor is not a root; under a sticky one it is',
+    async () => {
+      const open = join(base, 'open');
+      const sticky = join(base, 'sticky');
+      mkdirSync(join(open, 'proj'), { recursive: true });
+      mkdirSync(join(sticky, 'proj'), { recursive: true });
+      chmodSync(open, 0o777);
+      chmodSync(sticky, 0o1777);
+      const rootsFor = (cwd: string) =>
+        hostImageCaptureRoots({
+          cwd,
+          home: join(base, 'home'),
+          stationHome: join(base, 'station-home'),
+          listWorktrees: async () => [],
+          sharedTempDirs: [],
+        });
+      expect(await rootsFor(join(open, 'proj'))).toEqual([]);
+      expect(await rootsFor(join(sticky, 'proj'))).toEqual([
+        join(sticky, 'proj'),
+      ]);
+    },
+  );
 
   test('a working folder swapped for a link under an open ancestor is refused, judged on the path as given', async () => {
     const open = join(base, 'open');
@@ -303,42 +325,52 @@ describe('captureHostImages', () => {
       listWorktrees: async () => [],
       sharedTempDirs: [],
     });
+    // Windows refuses a linked working folder whoever may write beside it.
     expect(roots).toEqual([]);
+    if (onWindows) return;
     expect(await workingFolderSwappable(join(open, 'proj'))).toBe(true);
     expect(await workingFolderSwappable(secret)).toBe(false);
   });
 
-  test('a link chain is walked one hop at a time: a link held in an open folder further along is caught', async () => {
-    // The review probe: x is open (0777, no sticky) and holds b, a link to a
-    // safe folder; a is a link to x/b/proj. Resolving a whole chain at once
-    // skips x, and anyone could replace x/b.
-    const x = join(base, 'x');
-    const safe = join(base, 'safe');
-    mkdirSync(x);
-    mkdirSync(join(safe, 'proj'), { recursive: true });
-    chmodSync(x, 0o777);
-    symlinkSync(safe, join(x, 'b'));
-    symlinkSync(join(x, 'b', 'proj'), join(base, 'a'));
-    expect(await workingFolderSwappable(join(base, 'a'))).toBe(true);
-    expect(await workingFolderSwappable(join(x, 'b', 'proj'))).toBe(true);
-    expect(await workingFolderSwappable(join(safe, 'proj'))).toBe(false);
-    // A relative link target resolves against the link's own folder.
-    symlinkSync('x/b/proj', join(base, 'rel'));
-    expect(await workingFolderSwappable(join(base, 'rel'))).toBe(true);
-    symlinkSync('safe/proj', join(base, 'rel-safe'));
-    expect(await workingFolderSwappable(join(base, 'rel-safe'))).toBe(false);
-  });
+  // Windows refuses any linked working folder, so it never walks a chain.
+  posix(
+    'a link chain is walked one hop at a time: a link held in an open folder further along is caught',
+    async () => {
+      // The review probe: x is open (0777, no sticky) and holds b, a link to a
+      // safe folder; a is a link to x/b/proj. Resolving a whole chain at once
+      // skips x, and anyone could replace x/b.
+      const x = join(base, 'x');
+      const safe = join(base, 'safe');
+      mkdirSync(x);
+      mkdirSync(join(safe, 'proj'), { recursive: true });
+      chmodSync(x, 0o777);
+      symlinkSync(safe, join(x, 'b'));
+      symlinkSync(join(x, 'b', 'proj'), join(base, 'a'));
+      expect(await workingFolderSwappable(join(base, 'a'))).toBe(true);
+      expect(await workingFolderSwappable(join(x, 'b', 'proj'))).toBe(true);
+      expect(await workingFolderSwappable(join(safe, 'proj'))).toBe(false);
+      // A relative link target resolves against the link's own folder.
+      symlinkSync('x/b/proj', join(base, 'rel'));
+      expect(await workingFolderSwappable(join(base, 'rel'))).toBe(true);
+      symlinkSync('safe/proj', join(base, 'rel-safe'));
+      expect(await workingFolderSwappable(join(base, 'rel-safe'))).toBe(false);
+    },
+  );
 
-  test('a chain of 41 links is refused, 40 is followed: the link cap, not the depth cap', async () => {
-    const target = join(base, 'chain-target');
-    mkdirSync(target);
-    const link = (i: number) => join(base, `chain-${i}`);
-    // chain-40 -> target, chain-39 -> chain-40, ..., chain-0 -> chain-1.
-    symlinkSync(target, link(40));
-    for (let i = 39; i >= 0; i -= 1) symlinkSync(link(i + 1), link(i));
-    expect(await workingFolderSwappable(link(1))).toBe(false);
-    expect(await workingFolderSwappable(link(0))).toBe(true);
-  });
+  // Windows refuses any linked working folder, so it never counts links.
+  posix(
+    'a chain of 41 links is refused, 40 is followed: the link cap, not the depth cap',
+    async () => {
+      const target = join(base, 'chain-target');
+      mkdirSync(target);
+      const link = (i: number) => join(base, `chain-${i}`);
+      // chain-40 -> target, chain-39 -> chain-40, ..., chain-0 -> chain-1.
+      symlinkSync(target, link(40));
+      for (let i = 39; i >= 0; i -= 1) symlinkSync(link(i + 1), link(i));
+      expect(await workingFolderSwappable(link(1))).toBe(false);
+      expect(await workingFolderSwappable(link(0))).toBe(true);
+    },
+  );
 
   test('a relative worktree path is refused as not-absolute', async () => {
     const refusals: Array<[string, string]> = [];
@@ -356,7 +388,8 @@ describe('captureHostImages', () => {
     expect(refusals).toEqual([['relative/worktree', 'not-absolute']]);
   });
 
-  test('depth and link count are limited separately', async () => {
+  // The walk with its two limits is only for the permissions chmod sets.
+  posix('depth and link count are limited separately', async () => {
     // 70 nested folders: deeper than the old 64-step cap, a normal path.
     let deep = join(base, 'deep');
     for (let i = 0; i < 70; i += 1) deep = join(deep, 'd');
@@ -368,8 +401,8 @@ describe('captureHostImages', () => {
     expect(await workingFolderSwappable(join(base, 'loop-a'))).toBe(true);
   });
 
-  test('on POSIX a backslash is part of a folder name, not a separator', async () => {
-    if (process.platform === 'win32') return;
+  // On Windows a backslash is a separator.
+  posix('a backslash is part of a folder name, not a separator', async () => {
     const odd = join(base, 'foo\\..');
     mkdirSync(odd);
     expect(await workingFolderSwappable(odd)).toBe(false);
@@ -397,36 +430,45 @@ describe('captureHostImages', () => {
         onRefused: (directory, reason) => refusals.push([directory, reason]),
       });
     expect(refusals).toEqual([
-      [join(open, 'proj'), 'swappable-path'],
+      // chmod opens nothing on Windows, so this folder is not refused there.
+      ...(onWindows ? [] : [[join(open, 'proj'), 'swappable-path']]),
       [home, 'home-or-station-data'],
     ]);
   });
 
-  test('a group-writable ancestor is refused unless the group is this user own', async () => {
-    const own = join(base, 'own-group');
-    mkdirSync(join(own, 'proj'), { recursive: true });
-    chmodSync(own, 0o770);
-    expect(await workingFolderSwappable(join(own, 'proj'))).toBe(false);
-    const other = process
-      .getgroups?.()
-      .find((gid) => gid !== process.getgid?.());
-    if (other === undefined) return;
-    const shared = join(base, 'other-group');
-    mkdirSync(join(shared, 'proj'), { recursive: true });
-    chownSync(shared, process.getuid!(), other);
-    chmodSync(shared, 0o770);
-    expect(await workingFolderSwappable(join(shared, 'proj'))).toBe(true);
-  });
+  // Windows has no group permission bits.
+  posix(
+    'a group-writable ancestor is refused unless the group is this user own',
+    async () => {
+      const own = join(base, 'own-group');
+      mkdirSync(join(own, 'proj'), { recursive: true });
+      chmodSync(own, 0o770);
+      expect(await workingFolderSwappable(join(own, 'proj'))).toBe(false);
+      const other = process
+        .getgroups?.()
+        .find((gid) => gid !== process.getgid?.());
+      if (other === undefined) return;
+      const shared = join(base, 'other-group');
+      mkdirSync(join(shared, 'proj'), { recursive: true });
+      chownSync(shared, process.getuid!(), other);
+      chmodSync(shared, 0o770);
+      expect(await workingFolderSwappable(join(shared, 'proj'))).toBe(true);
+    },
+  );
 
-  test('the default shared-temp list covers /tmp, /var/tmp and the process temp dir, through the real resolver', async () => {
-    const shared = await defaultSharedTempDirs();
-    for (const path of ['/tmp', '/var/tmp', tmpdir()])
-      expect(containsSharedTemp(realpathSync(path), shared), path).toBe(true);
-    // A Project folder inside one is not itself a shared temp directory.
-    expect(
-      containsSharedTemp(join(realpathSync('/tmp'), 'project'), shared),
-    ).toBe(false);
-  });
+  // These folders are not on Windows; its own list is in the Windows file.
+  posix(
+    'the default shared-temp list covers /tmp, /var/tmp and the process temp dir, through the real resolver',
+    async () => {
+      const shared = await defaultSharedTempDirs();
+      for (const path of ['/tmp', '/var/tmp', tmpdir()])
+        expect(containsSharedTemp(realpathSync(path), shared), path).toBe(true);
+      // A Project folder inside one is not itself a shared temp directory.
+      expect(
+        containsSharedTemp(join(realpathSync('/tmp'), 'project'), shared),
+      ).toBe(false);
+    },
+  );
 
   test('a project working directory and the session temp folder are roots', async () => {
     const home = join(base, 'home');
@@ -449,7 +491,7 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('admits a path through a symlinked prefix of a root (macOS /tmp is /private/tmp)', async () => {
+  test('a path through a symlinked prefix of a root (macOS /tmp is /private/tmp) is admitted, and refused on Windows', async () => {
     writeFileSync(join(root, 'shot.png'), fixture('chromium.png'));
     const alias = join(base, 'alias');
     symlinkSync(root, alias);
@@ -457,10 +499,25 @@ describe('captureHostImages', () => {
       join(alias, 'shot.png'),
       join(alias, 'gone.png'),
     ]);
-    expect(result.sources).toEqual([
-      { path: join(alias, 'shot.png'), attachmentIndex: 0 },
-      { path: join(alias, 'gone.png'), refused: 'not-found' },
-    ]);
+    // Windows admits only the path as it really is, and says no more.
+    expect(result.sources).toEqual(
+      onWindows
+        ? [
+            {
+              path: join(alias, 'shot.png'),
+              refused: 'outside-allowed-roots',
+            },
+            {
+              path: join(alias, 'gone.png'),
+              refused: 'outside-allowed-roots',
+            },
+          ]
+        : [
+            { path: join(alias, 'shot.png'), attachmentIndex: 0 },
+            { path: join(alias, 'gone.png'), refused: 'not-found' },
+          ],
+    );
+    expect(result.attachments).toHaveLength(onWindows ? 0 : 1);
   });
 
   test('refuses a symlink inside the root that resolves outside it', async () => {
@@ -475,7 +532,8 @@ describe('captureHostImages', () => {
       { path: join(root, 'link.png'), refused: 'outside-allowed-roots' },
       {
         path: join(root, 'linked-dir', 'secret.png'),
-        refused: 'outside-allowed-roots',
+        // Windows stops at the linked folder, before it looks where it leads.
+        refused: onWindows ? 'unreadable' : 'outside-allowed-roots',
       },
     ]);
     expect(result.attachments).toEqual([]);
@@ -492,15 +550,19 @@ describe('captureHostImages', () => {
     ]);
   });
 
-  test('refuses an image in a folder every user can write to, inside the root', async () => {
-    mkdirSync(join(root, 'drop'));
-    chmodSync(join(root, 'drop'), 0o777);
-    writeFileSync(join(root, 'drop', 'x.png'), fixture('chromium.png'));
-    const result = await capture([join(root, 'drop', 'x.png')]);
-    expect(result.sources).toEqual([
-      { path: join(root, 'drop', 'x.png'), refused: 'shared-folder' },
-    ]);
-  });
+  // chmod opens nothing on Windows, which checks the picture's owner instead.
+  posix(
+    'refuses an image in a folder every user can write to, inside the root',
+    async () => {
+      mkdirSync(join(root, 'drop'));
+      chmodSync(join(root, 'drop'), 0o777);
+      writeFileSync(join(root, 'drop', 'x.png'), fixture('chromium.png'));
+      const result = await capture([join(root, 'drop', 'x.png')]);
+      expect(result.sources).toEqual([
+        { path: join(root, 'drop', 'x.png'), refused: 'shared-folder' },
+      ]);
+    },
+  );
 
   test('refuses a file with a second hard link', async () => {
     writeFileSync(join(outside, 'secret.png'), fixture('chromium.png'));
