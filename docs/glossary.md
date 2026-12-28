@@ -207,7 +207,7 @@ records delivery differences.
   - **Discard draft** is one label for both drafts: an unstarted server Draft, discarded on the server after an eight-second Undo, and this device's unsent composer text, cleared with an Undo that puts it back.
 - **Task lanes** — To do, In progress, In review and Done in the Project Tasks view. Blocked, Backlog and Canceled sit on shelves. Board and List group Tasks by stored status via [`taskBoardPlacement`](../packages/contracts/src/task-lane.ts). Stored `triage` reads **Backlog**. The same derivation projects agent activity and pull request facts into separate lines on the card.
 - **Live lanes** — the unfinished work every inbox surface lists (Home, the project live-work badge, the chat dock's **Chats** list and the phone picker; the dock's list reads Chats, not Inbox, which is the attention page's word), split by what is happening. One derivation decides it: the status ladder, [`workStatus`](../src-ui/src/views/home/work-status.ts), whose words are the shared `SESSION_STATUS_WORDS` in [`session-attention`](../packages/contracts/src/session-attention.ts), the table Station Control's `list_project_activity` also words a Session from.
-  - **The three live lanes.** **Needs you** (an approval, question, review or block you can answer, or a send of yours queued while offline that waits on the connection), **Working** (a turn or reported child work is in flight, or an armed check-back is waiting to resume) and **Idle** (not finished, nothing in flight, nothing asked of you — including a request nothing here can answer, which reads *Read only* with its basis in the hover card). Idle is not "your turn": an idle session may already be done from your point of view, and it is not counted as active.
+  - **The three live lanes.** **Needs you** (an approval, question, review or block you can answer, a queue waiting for you to choose a model, or a send of yours queued while offline that waits on the connection), **Working** (a turn or reported child work is in flight, or an armed check-back is waiting to resume) and **Idle** (not finished, nothing in flight, nothing asked of you — including a request nothing here can answer, which reads *Read only* with its basis in the hover card). Idle is not "your turn": an idle session may already be done from your point of view, and it is not counted as active.
   - **One status line.** The same call that files a row under a lane also writes the row's one **status line**, and it is the ONLY source of status words on these surfaces (the session detail header, the Plan panel's strip and the chat status pill read it too; `session-state-word-consistency.test.ts` fails on a synonym). The lane follows the recorded work state. An owed decision outranks running because the shared attention fold files an awaiting Session ahead of an active one. The server's read state also determines the shelf for a finished result from a resumable delegation.
   - **Status words.** *Needs you* (an open approval, permission, confirmation or question, or an owed decision whose kind was not recorded), *Interrupted* (a turn cut short by a restart), *Blocked*, *Queued to send*; *Working* (with the current tool in words, then how long the turn has run, e.g. `Working · Updating the plan · 12m`), *N sub-agents*, *Waiting* (an armed check-back after a settled turn), *Quiet · 34m · quiet 5m*; *Idle* (work at rest, including an ordinary finished turn), *Archived* (work explicitly archived), *Cut off* (the turn completed but the engine stopped its reply at its output limit, so the reply is incomplete; the transcript says so under the reply), *Canceled* (an intentional stop or cancellation), *Failed* (with its cause); *Draft*; *Read only* (an attached conversation Station cannot reply to, or a request nothing here can answer — the reason is the hover card's and the Details sheet's, never the row's). Engine identity alone does not identify the originating app.
   - **Flags.** A flag sits beside a row's status and never replaces it or moves the row to another lane. *Last message may not have arrived*, with **Check**, marks a conversation holding a message this device sent whose delivery nothing can confirm (#5398). It comes from this device's outbox, so another device does not show it, and like device-local dismissal it is kept apart from the conversation's synced status and personal settlement: it never settles or reopens the conversation.
@@ -429,19 +429,13 @@ retired names.
   **Details** holds **Setup** for chat settings and **Usage** for resource
   information. **Changes** can show the whole checkout, while **Work** links
   observations to the turns in the open chat.
-- **Session context card** — the Chat dock's compact "what is the state of
-  this chat" panel, titled **This chat** where users see it
-  ([SessionContextCard](../src-ui/src/components/chat-dock/SessionContextCard.tsx)).
-  Its rows are the workspace (project and directory), the branch with its
-  changed-file count, the activity line (the inbox row's status-ladder word,
-  background tasks and pending messages) and any linked pull requests; its
-  footer opens Chat inventory. Each row shows a fact the dock already holds
-  and opens a surface that already exists; it computes no state of its own.
-  It sits beside the transcript when the dock body has room for it, a 640px
-  transcript and anything else open beside the transcript (Chat inventory),
-  and is otherwise one tap away: a header chip on a desktop
-  dock, a row of the Chat actions sheet on a phone. It is a Panel, not a
-  pane, and is not persisted.
+- **Session context card** — the content of the Chat dock's **Details**
+  sheet ([SessionContextCard](../src-ui/src/components/chat-dock/SessionContextCard.tsx)):
+  Setup, Usage and Work for the chat on screen. Setup and the activity line
+  show facts the dock already holds; Work reads the chat's inventory. It
+  opens from the header's Details control (⌘I) on desktop and from the Chat
+  actions sheet on a phone. It is a Panel, not a pane, and is not persisted;
+  the inline card beside the transcript is retired.
 
 > **Composition:** the **shell** has regions; a region holds a **surface**;
 > a surface or a layout holds a **pane host**; a pane host holds **panes** in
@@ -571,7 +565,7 @@ release delivery.
 | One list of the files people add to a Project and the files its Tasks keep | **Library** (on the Project's **Files** tab). A file whose Task was deleted is **Orphaned**, still listed and readable. Developer contract: `@kontourai/station-contracts/project-library`, station-control `list_project_library` / `read_project_library_file` |
 | Creating a Project or a Project Task from a chat | **Save to Project…** (the chat's More menu) |
 | Execution episode | **Session** |
-| The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Chat inventory**, part of **Basis**. An answer's **Basis** chip opens it scoped to that answer; the dock's More menu opens the whole chat. In Chats with the **Chat workspace** preview on, **Work** replaces that menu entry for editable chats on this Station. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
+| The navigable record of what one chat drew on and produced (inputs, execution, sources, outputs, kept results), whole or scoped to one answer | **Work** in Details (formerly Chat inventory), part of **Basis**. An assessed answer's **Basis** chip, or **About this answer** in its menu, opens it scoped to that answer; Details opens the whole chat. Never "Session inventory" in Station's UI. The developer contract keeps the name: `@kontourai/station-contracts/session-inventory`, the SDK's `useSessionInventoryQuery`, and the portable MCP App's server identity (its visible text says Chat inventory) |
 | One agent working through a request from start to stop | **Agent run** (the Settings card is **Agent runs**) |
 | An authored instruction a user or agent can reuse (some are runnable as `/command`) | **Skill** — the page is **Skills** (`/skills`, with a Has a command filter) |
 | The live transcript's map of user turns, and stepping between them | **Conversation turns** (the desktop gutter's name; contributors call it the turn rail); **Previous turn** / **Next turn** on desktop, or **Browse turns** in the chat More menu on desktop and phones. History replay's separate view is **History** |

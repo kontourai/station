@@ -218,7 +218,7 @@ function Shell() {
                     </div>
                     <div className="chat-input" data-surface="composer" data-testid="composer"
                       style={{ flex: 'none', height: dock.composer, padding: 16, background: 'var(--k-panel)', borderTop: '1px solid var(--k-line)' }}>
-                      <div className="chat-input__capsule" data-testid="capsule" style={{ padding: 12 }}>Write a message…</div>
+                      <div className="chat-input__capsule" data-testid="capsule" style={{ padding: 12 }}>Type a message…</div>
                     </div>
                   </div>
                 </div>

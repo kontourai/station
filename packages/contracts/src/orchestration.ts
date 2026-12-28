@@ -1,6 +1,9 @@
 import type { AgentId, EngineId } from './agent-identity.js';
 import type { AttentionRequestReference } from './attention.js';
-import type { QueuedChatAttachmentDescriptor } from './chat-attachment.js';
+import type {
+  ChatAttachmentKind,
+  QueuedChatAttachmentDescriptor,
+} from './chat-attachment.js';
 import type { ChatStationTools } from './chat-station-tools.js';
 import type { SessionChildWork } from './child-work.js';
 import type { ClientOrigin, ClientOriginSender } from './client-origin.js';
@@ -1762,6 +1765,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   conversationActivity?: ConversationTurnActivity;
   /** Durable current execution child for this row's conversation, when read. */
   currentSessionId?: string;
+  /**
+   * The conversation's queued messages wait for a person to pick a model: the
+   * engine no longer offers `model`. Only on the conversation's current
+   * Session. Absent on older hosts.
+   */
+  heldQueue?: { model: string };
   /** Authoritative unresolved request ids when this summary carries a reader. */
   openRequestIds?: string[];
   /** Current requests that suspend progress; absent on older hosts. */
@@ -2134,6 +2143,23 @@ export const CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE =
 export const CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE =
   'conversation_predecessor_engine_live';
 
+/** No message was sent. A new conversation can start from the last answer. */
+export const CONTINUATION_UNCONFIRMED_CODE = 'conversation_start_unconfirmed';
+export const CONTINUATION_UNSTARTED_CODE =
+  'conversation_continuation_unstarted';
+
+export function isBlockedContinuation(code: unknown): boolean {
+  return (
+    code === CONTINUATION_UNCONFIRMED_CODE ||
+    code === CONTINUATION_UNSTARTED_CODE
+  );
+}
+
+export function unconfirmedStartMessage(withMessage: boolean): string {
+  const reason = "Station can't tell if this chat is still starting.";
+  return withMessage ? reason + " Your new message wasn't sent." : reason;
+}
+
 /**
  * Machine codes on a refused Agent/engine handoff beside
  * {@link CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE}. Each names a state of the
@@ -2409,15 +2435,33 @@ export interface ConversationInboxEntry {
   expectedHead?: string;
   /** Whether the authenticated reader is the recorded sender. */
   ownedByCaller?: boolean;
+  /** The sender can explicitly replace this refused follow-up with a new send. */
+  canResend?: boolean;
   state: ConversationInboxEntryState;
   /** 1 for the next to be sent, among entries still waiting; absent once settled. */
   position?: number;
+  /** The model this message asks for, while it waits; absent when it names none. */
+  model?: string;
+  /**
+   * The engine clearly does not offer this model, so Station has not sent the
+   * message. It and everything behind it wait until its sender picks another
+   * model or removes it. Only a message a person queued is held.
+   */
+  heldModel?: string;
+  /**
+   * The provider connection this message runs on, by name, while Station can't
+   * reach it. Nothing was sent. It and everything behind it go by themselves
+   * once the connection answers. Only a message a person queued waits so.
+   */
+  heldConnection?: string;
   message: string;
   /**
    * Files sent with the message, when it carries any (`followUpAttachments`
    * hosts). Descriptors only; the bytes stay on the Station.
    */
   attachments?: QueuedChatAttachmentDescriptor[];
+  /** Kinds known to be refused at send time, when Station could identify them. */
+  unsupportedAttachmentKinds?: ChatAttachmentKind[];
   createdAt: string;
   updatedAt: string;
   /** The turn it started, once `sent`. */
@@ -2425,7 +2469,15 @@ export interface ConversationInboxEntry {
   /** The execution Session it was sent to, once Station picked one. */
   sessionId?: string;
   /**
-   * Why it was `refused` or is `unconfirmed`, one of a closed set:
+   * A queued head can report `engine_starting` while Station waits for its
+   * connected engine or `start_waiting` after a temporary or unrecognized
+   * refusal before sending. After 30 such attempts it reports `start_retry_limit`.
+   * A fresh message blocked by an earlier unresolved start reports
+   * `conversation_start_unconfirmed` and can be continued in a new chat.
+   * A final engine check can report `engine_removed`,
+   * `engine_disabled`, `engine_not_allowed`, `engine-sign-in-required`,
+   * `engine_not_installed`, `engine_update_required` or `engine_start_failed`.
+   * Other reasons it was `refused` or is `unconfirmed`:
    * `not_permitted`, `device_not_permitted`, `may_have_been_sent`,
    * `start_deadline`, `unreadable_entry`, `session_ended`,
    * `execution_engine_changed`, `provider_session_start_failed`,
@@ -2437,11 +2489,12 @@ export interface ConversationInboxEntry {
    * `continuation_workspace_different_project`,
    * `continuation_workspace_worktree_moved`, `attachment_unavailable` (a file
    * held with the message was no longer stored), `attachment_input_unsupported`
-   * (the engine takes no files), or `start_refused` for any
-   * other refusal.
+   * (the engine takes no files), `client_turn_input_conflict`,
+   * `client_turn_input_unsupported`, `inbox_key_conflict`, or `start_refused`
+   * for another known final refusal or an older generic refusal.
    */
   reasonCode?: string;
-  /** A fixed message for `reasonCode`; never the raw refusal text. */
+  /** Station wording for `reasonCode`. An engine wait can include its configured name. */
   reason?: string;
 }
 

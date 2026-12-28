@@ -20,6 +20,7 @@ export function ChatStatusPillView({
   sessionSummary,
   stopControl,
   onRevealApproval,
+  onShowWaiting,
   onRepair,
   onResync,
   onRecoveryFocus,
@@ -30,6 +31,8 @@ export function ChatStatusPillView({
   sessionSummary?: OrchestrationSessionSummary | null;
   stopControl?: import('react').ReactNode;
   onRevealApproval: () => void;
+  /** Opens the list of messages that wait or weren't sent. */
+  onShowWaiting?: () => void;
   onRepair: () => void;
   /** Re-reads the conversation; absent leaves an unobservable pill inert. */
   onResync?: () => void;
@@ -106,6 +109,7 @@ export function ChatStatusPillView({
         onOpenAgents={onOpenAgents}
         stopControl={stopControl}
         onRevealApproval={onRevealApproval}
+        onShowWaiting={onShowWaiting}
         onRepair={onRepair}
         onResync={onResync}
         onRecoveryFocus={onRecoveryFocus}

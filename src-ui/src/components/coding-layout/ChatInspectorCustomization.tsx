@@ -13,7 +13,8 @@ const previews = {
 const STORAGE_KEY = 'station.chat-inspector.sections';
 export const detailLabels = {
   running: 'Now running',
-  lineage: 'Lineage',
+  // What a person reads; the id `lineage` stays, so saved choices hold.
+  lineage: 'Where it came from',
   usage: 'Usage',
   checks: 'Checks',
 } as const;

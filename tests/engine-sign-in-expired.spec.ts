@@ -147,7 +147,7 @@ test.describe
         await box.press('Enter');
         await expect(
           chat(page).getByRole('button', {
-            name: `Queue · ${index + 1} pending`,
+            name: `Waiting · ${index + 1}`,
           }),
         ).toBeVisible();
       }

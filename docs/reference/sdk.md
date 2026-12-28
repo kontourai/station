@@ -109,7 +109,7 @@ native shell's host-owned transport), and `requestTicket`, `createSocket` and
   new session in `target` (`{projectId, bindingKey}`). `launch` names a
   server-resolved program (`{kind: 'shell'}`, `{kind: 'agent', connectionId,
   mode}`, or `{kind: 'repository-sign-in', provider}`). The repository sign-in
-  profile runs a fixed GitHub or GitLab browser login in an interactive terminal
+  profile runs a fixed GitLab browser login in an interactive terminal
   when the Station operator has command authority. The client supplies no executable
   or arguments. `legacyTerminalId`
   imports a pre-socket Coding terminal's owned history once.
@@ -3640,8 +3640,12 @@ change nothing: jj and Git each keep their own record of a write.
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
 from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
 nested?, undrawn?, revision, patchError? }` compared with the last commit.
-`nested` lists repositories a commit leaves out. `undrawn` lists new files the
-patch does not contain: a possible secret, a link, or one that is too large.
+`nested` lists repositories a commit leaves out. `undrawn` lists the files the
+patch does not contain: a possible secret, a link, one that is too large, or
+whatever no longer fits. `undrawnReasons` says why, by path (`secret`, `link`,
+`large`, `full`, `closed`, `staged`, `unclear` or `changed`). `unnamed` counts
+changed files whose name is no text; nobody can choose them. `changing` means
+that files changed during every attempt to read: the patch may be a moment old.
 Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
 instead. When Station knows the files but cannot draw the patch, `patchError`
 says why, and the files can still be committed. Each file has its `path`,
@@ -7200,9 +7204,14 @@ The queue uses `updateConversationQueue(apiBase,
 conversationId, action)` to edit or move queued follow-ups from the same
 sender or steer an attachment-free queued follow-up. The inbox read reports
 this capability to `listConversationInbox` callers through `onQueueControls`.
+For a refused follow-up with `canResend: true`, the sender can pass
+`{kind: 'resend', key, previous, message}` to send it again with the saved files.
+Station appends one new entry, even when two windows repeat the request.
 An edit names the original
 message and replacement text and keeps the queue position. A move names the observed
-neighbor and direction. A steer names the source, a fresh UUID, the original
+neighbor and direction. A `choose-model` action answers a message held on a model
+the engine no longer offers: it names that model in `held` and the replacement in
+`model`, and `all` applies it to every message this person has waiting. A steer names the source, a fresh UUID, the original
 message and the running turn token from `onQueueControls`. Station cancels the source and accepts the
 steer in one transaction. If the queue or conversation has changed, refresh
 before acting again.
@@ -8337,8 +8346,10 @@ signs in itself, the view carries
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),
 `useEngineHostAuthSignOutMutation` and `useManagedEngineInstallMutation`
-(`{ consent: true }`) drive `/host-auth/login`, `/host-auth/sign-out` and
-`/managed-install`; the view polls while an install runs. A
+(`{ consent: true, number }`, the `number` the view's `install` carries) drive `/host-auth/login`, `/host-auth/sign-out` and
+`/managed-install`; the view polls while an install runs, or while it names
+another one (`install.other`) that this one waits for. Both fields are only for
+a caller who may install. A
 `{ identity: 'social' }` start answers with `authorizationUrl`, Kiro's page to
 open on the Station's computer, and a failed attempt may carry `failure`. The
 view lists `social` only for a browser on that computer and otherwise carries
@@ -8351,11 +8362,34 @@ the picker catalog and the connection reads), as the engine status event does.
 
 ## Engine setup queries
 
+`@kontourai/station-sdk/track-changes` exposes `useTrackChanges(projectSlug,
+workingDir, scope)`. `offer` says what "Track changes" would do in the folder a
+view shows (a `TrackChangesOffer` from
+`@kontourai/station-contracts/track-changes`) and follows a start that runs,
+whoever began it. It is null for anyone but the Station operator and on an older
+host. `start` takes the offer's `fingerprint`, so what is saved is what the
+person saw. `undo` moves Station's own first history aside, and `folderChanged`
+has every read of the folder made again.
+
+`@kontourai/station-sdk/engine-setup` also exposes `useGitReadiness(scope)`,
+whether Git works on the computer Station runs on and, when it is missing, a
+`GitInstallPlan` with how to get it, and `readGitReady(scope)`, the short read to
+repeat while it is being installed. Git itself is installed like an engine, with
+the id `git`.
+
+`useInstallation(scope)` returns `{ query, change }` for the Station's one
+installation. The query holds the record as the host says it, and is read every
+second while something is being installed (`isInstalling(record)`), and again
+after a failed read. `change` sends one request with the `number` that was read:
+`{ number, id, command }` starts, `method: 'DELETE'` stops, `path: '/check'`
+looks again and `path: '/clear'` says that it has ended. Nothing is ever sent a
+second time by itself: after a refusal or a lost answer the record is read
+again, before the error is shown.
+
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
 `useEngineStationTools`. Both take an engine id and captured
 `ApiRequestScope`; cache keys partition host and credential authority. Both
-read at once; neither waits on a preview. The installer hook finds and stops a
-retained installation after a reload. An older host's 404 reads as unsupported,
+read at once; neither waits on a preview. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
@@ -8363,12 +8397,16 @@ names the kinds this client knows (`failureKinds`). `installed` says that an
 installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
-The installer hook reads the reviewed command and existing terminal, starts
-with `{ command, operationId }` only after the person confirms, and stops with
-that terminal's id and operation id. Writes are never automatically retried;
-settlement re-reads status to reconcile a lost response. Polling runs only
-while a terminal starts or runs. Terminal attachment uses the server's target
-and id with `attachOnly`; it never opens a second shell.
+`useGitHubTool(scope)` returns `{ query, change }` for GitHub's own tool on the
+Station's computer: whether it is there, how far a download is, and why the last
+one failed. `change` takes `{ method: 'POST' | 'DELETE', number }` with the
+`number` that was read. It reads null for anyone but the Station operator.
+
+The installer hook reads the reviewed command, its last terminal and what that
+one printed. Given the installation's record as its third argument it reads
+again while that is about this engine, and once more when it is over. Terminal
+attachment uses the server's target and id with `attachOnly`; it never opens a
+second shell.
 
 The tool-selection hook reads the canonical Agent's selection, explicitly adds
 Station Control/Knowledge/Docs, and offers a reviewed launch repair where one

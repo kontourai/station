@@ -3,6 +3,7 @@ import type {
   TurnPatchCommentAnchor,
 } from '@kontourai/station-contracts/diff-comment';
 import type { PullRequestReviewComment } from '@kontourai/station-contracts/pull-request-provider';
+import { TRACK_CHANGES_START } from '@kontourai/station-contracts/track-changes';
 import {
   type DiffComment,
   useCodingChangesQuery,
@@ -10,6 +11,7 @@ import {
   useCreateDiffCommentMutation,
   useDeleteDiffCommentMutation,
   useDiffCommentsQuery,
+  useGitStatusQuery,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
@@ -41,9 +43,13 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useIntersecting } from '../../hooks/useIntersecting';
+import { useDocumentVisible } from '../../lib/documentVisibility';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 import { DiffCommentThread } from './DiffCommentThread';
+import { TrackedFolder } from './TrackedFolder';
+import { UndrawnFiles } from './UndrawnFiles';
 import './DiffPanel.css';
 import { createPortal } from 'react-dom';
 import {
@@ -264,6 +270,18 @@ function diffTotalChangeCounts(files: FileDiffMetadata[]): DiffChangeCounts {
   return { additions, deletions };
 }
 
+/** Right after "Track changes" nothing has changed yet: say what comes. */
+function NoChanges(location: { projectSlug: string; workingDir: string }) {
+  const { data } = useGitStatusQuery(location);
+  const last = data?.isRepo ? data.lastCommit : null;
+  return last?.message === TRACK_CHANGES_START.message &&
+    last.author === TRACK_CHANGES_START.author ? (
+    <TrackedFolder {...location} />
+  ) : (
+    'No changes'
+  );
+}
+
 export function useWorkingTreeLineCounts(
   location: { projectSlug: string; workingDir: string } | undefined,
 ) {
@@ -294,6 +312,9 @@ function isLargeDiffChange(counts: DiffChangeCounts): boolean {
   return counts.additions + counts.deletions > LARGE_DIFF_COLLAPSE_THRESHOLD;
 }
 
+/** Long enough for an agent to get further, and short enough to wait for. */
+const READ_AGAIN_MS = 5_000;
+
 export function DiffPanel({
   workingDir,
   projectSlug,
@@ -311,7 +332,7 @@ export function DiffPanel({
     refetch,
   } = useCodingDiffQuery({ projectSlug, workingDir }, apiBase);
   // The same read as the patch above, so the two describe one moment.
-  const { data: changes } = useCodingChangesQuery(
+  const { data: changes, dataUpdatedAt } = useCodingChangesQuery(
     { projectSlug, workingDir },
     apiBase,
   );
@@ -332,9 +353,17 @@ export function DiffPanel({
       }
       onRetry={undrawable ? undefined : () => void refetch()}
       undrawn={changes?.undrawn}
+      undrawnReasons={changes?.undrawnReasons}
+      unnamed={changes?.unnamed}
+      changing={changes?.changing}
+      readAt={dataUpdatedAt}
+      onReadAgain={refetch}
       worktree
       observationKey={workingDir}
       projectSlug={projectSlug}
+      noChanges={
+        <NoChanges projectSlug={projectSlug} workingDir={workingDir} />
+      }
     />
   );
 }
@@ -345,24 +374,41 @@ export function ObservedDiffPanel({
   loading = false,
   error = null,
   undrawn = [],
+  undrawnReasons,
+  unnamed = 0,
+  changing = false,
+  readAt,
+  onReadAgain,
   onRetry,
   observationKey,
   worktree = false,
   projectSlug,
+  noChanges = 'No changes',
   providerComments,
   turnReview,
 }: {
   diff: string;
   loading?: boolean;
   error?: string | null;
-  /** New files the patch leaves out; named under it, never silently. */
+  /** What the patch leaves out; named under it, never silently. */
   undrawn?: readonly string[];
+  /** Why, by path. */
+  undrawnReasons?: Readonly<Record<string, string>>;
+  /** How many changed files have a name that is no text. */
+  unnamed?: number;
+  /** Files kept changing during the read. */
+  changing?: boolean;
+  /** When that was; while they change and this is on screen, it asks again. */
+  readAt?: number;
+  onReadAgain?: () => unknown;
   /** Re-read after an error; the error line offers it when given. */
   onRetry?: () => void;
   observationKey: string;
   /** A combined diff from a merge commit need not indicate a live conflict. */
   worktree?: boolean;
   projectSlug?: string;
+  /** Said in place of an empty diff. */
+  noChanges?: ReactNode;
   /**
    * A forge's inline review comments to show read-only on their lines. Only
    * comments with a line are placed; the caller lists the rest.
@@ -379,6 +425,16 @@ export function ObservedDiffPanel({
   };
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
+  // Files changed during the reading: it is out of date, so read once more.
+  const documentVisible = useDocumentVisible();
+  const onScreen = useIntersecting(performanceSurfaceRef) && documentVisible;
+  const readAgain = useRef(onReadAgain);
+  readAgain.current = onReadAgain;
+  useEffect(() => {
+    if (!changing || !readAt || !onScreen) return;
+    const timer = setTimeout(() => readAgain.current?.(), READ_AGAIN_MS);
+    return () => clearTimeout(timer);
+  }, [changing, readAt, onScreen]);
 
   // Inline review comments are only available when a project owns the diff.
   const commentsEnabled = !!projectSlug;
@@ -1062,16 +1118,33 @@ export function ObservedDiffPanel({
         {hasDiff && codeView}
         <LastingState>
           {!loading && !error && undrawn.length > 0 && (
+            <UndrawnFiles paths={undrawn} reasons={undrawnReasons} />
+          )}
+          {!loading && !error && unnamed > 0 && (
             <p className="diff-panel__note">
-              {`New but not shown here (it may hold a secret, be a link, or be too large): ${undrawn.slice(0, 5).join(', ')}${undrawn.length > 5 ? ` and ${undrawn.length - 5} more` : ''}`}
+              {unnamed === 1
+                ? '1 file has a name Station can’t show.'
+                : `${unnamed.toLocaleString()} files have names Station can’t show.`}
             </p>
           )}
         </LastingState>
-        {!loading && !error && !hasDiff && undrawn.length === 0 && (
-          <p className="diff-panel__note">
-            {hasPatchText ? 'Unable to parse diff.' : 'No changes'}
+        {!loading && !error && changing && (
+          <p className="diff-panel__note" role="status">
+            Files changed while Station was reading. It looks again by itself.
           </p>
         )}
+        <LastingState>
+          {!loading &&
+            !error &&
+            !hasDiff &&
+            !changing &&
+            unnamed === 0 &&
+            undrawn.length === 0 && (
+              <div className="diff-panel__note">
+                {hasPatchText ? 'Unable to parse diff.' : noChanges}
+              </div>
+            )}
+        </LastingState>
       </div>
     </div>
   );

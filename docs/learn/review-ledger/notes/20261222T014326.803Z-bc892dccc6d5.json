@@ -1,0 +1,39 @@
+{
+  "revision": "03848831a47c9c7e41c0a7710cbec0f31a2abe45",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked every citing page: the change only closes the Details sheet on an owner change through a ref compare instead of a suppressed effect, with the same behavior (a new chat or authority closes it; mount does not). No page describes this.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the commands guide: usagePathForChat is now private to the module and its one caller; what /usage opens is unchanged, so the guide.s /usage claim (Usage in the Details sheet) holds.","inputs":["src-ui/src/slashCommands/usage.ts"]},
+
+    {"path":"docs/design/motion.md","note":"After merging main (#6825), this branch's Project settings scenarios are main's exactly; its remaining spec changes are the N+O Gallery hunks already reviewed (dock project mismatch focus wait, inventory drill-down fixture route and typing). The motion, testing, shared and usage-telemetry pages make no claim about those screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"After merging main (#6825), this branch's Project settings scenarios are main's exactly; its remaining spec changes are the N+O Gallery hunks already reviewed (dock project mismatch focus wait, inventory drill-down fixture route and typing). The motion, testing, shared and usage-telemetry pages make no claim about those screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"After merging main (#6825), this branch's Project settings scenarios are main's exactly; its remaining spec changes are the N+O Gallery hunks already reviewed (dock project mismatch focus wait, inventory drill-down fixture route and typing). The motion, testing, shared and usage-telemetry pages make no claim about those screens.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"After merging main (#6825), this branch's Project settings scenarios are main's exactly; its remaining spec changes are the N+O Gallery hunks already reviewed (dock project mismatch focus wait, inventory drill-down fixture route and typing). The motion, testing, shared and usage-telemetry pages make no claim about those screens.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

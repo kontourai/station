@@ -65,6 +65,7 @@ import { useACPConnections } from '../../hooks/useACPConnections';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import type { useChatInput } from '../../hooks/useChatInput';
+import { useConversationInboxSnapshot } from '../../hooks/useConversationInboxSnapshot';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -113,6 +114,7 @@ import {
   sessionSteeringPlacement,
 } from '../../utils/execution';
 import { currentChatError } from '../../utils/historyChatError';
+import type { ModelHold } from '../../utils/model-hold';
 import type {
   ModelProviderOption,
   SelectableModel,
@@ -216,6 +218,27 @@ import {
 } from './SettledConversationNotes';
 import { useConversationController } from './useConversationController';
 
+// A cold probe has not failed. While Station holds the message, prefer the
+// queue's live explanation to a suggestion to reconnect the same engine.
+function EngineAvailability({
+  conversationId,
+  children,
+}: {
+  conversationId: string;
+  children: React.ReactNode;
+}) {
+  const held = useConversationInboxSnapshot(conversationId);
+  const waiting = held.find(
+    (entry) =>
+      entry.state === 'queued' && entry.reasonCode === 'engine_starting',
+  );
+  return waiting?.reason ? (
+    <span role="status">{waiting.reason}</span>
+  ) : (
+    children
+  );
+}
+
 function EmptyTranscriptStatus({
   children,
   loadingLabel,
@@ -242,13 +265,6 @@ function EmptyTranscriptStatus({
 const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
 const loadVisualAssistance = () =>
   import('../visual-assistance/VisualAssistance');
-// The context meter stays live. Load the panel and its queries together on demand.
-const loadConversationStats = () =>
-  import('../conversation-stats/ConversationStats').then(
-    ({ ConversationStats }) => ({
-      default: ConversationStats,
-    }),
-  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
@@ -368,6 +384,7 @@ export interface ConversationTranscriptSnapshot {
   chatId: string;
   conversationId?: string;
   messages: readonly ChatMessage[];
+  hasEarlierMessages: boolean;
   requestScope: NonNullable<
     ReturnType<typeof useConversationConnection>['requestScope']
   >;
@@ -394,7 +411,6 @@ export interface ConversationBodyProps {
   onRetryOrchestrationSessions?: () => void;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
   modelSupportsAttachments: boolean;
@@ -473,7 +489,8 @@ export interface ConversationBodyProps {
   /** The host sends this draft once its uploads finish (Start's first message). */
   sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
-  setShowStatsPanel: (show: boolean) => void;
+  /** Opens this chat's usage from the context ring; absent, the ring only shows. */
+  onOpenUsage?: () => void;
 }
 
 /** Whether the turn that ended at `index` had answered or used a tool before. */
@@ -622,59 +639,6 @@ export function staleSendFailureIds(
   return stale;
 }
 
-/**
- * The newest "queued to retry" notice, for the composer to carry while a short
- * dock hides the transcript that holds it. It is a queued send, not a failure,
- * so `latestSendFailureLine` never repeats it; its action (Discard) is what the
- * composer must keep reachable. Like a failure it is stale once a LATER message
- * was accepted; `queued` (the chat still waits on its retry) ends it too. The
- * outbox projection removes the notice itself once Station accepts the
- * message, so it no longer outlives the retry in the transcript.
- */
-export function latestQueuedRetryNotice<
-  Message extends {
-    role: string;
-    content: string;
-    ephemeral?: boolean;
-    queuedRetry?: boolean;
-    action?: {
-      label: string;
-      handler: () => void;
-      /** Ask first with the shared unconfirmed-message discard. */
-      confirm?: 'unconfirmed-discard';
-    };
-  },
->(messages: readonly Message[], queued: boolean) {
-  if (!queued) return undefined;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message.ephemeral) {
-      if (!message.queuedRetry || !message.action) continue;
-      const line = noticeLine(message.content);
-      return line ? { line, action: message.action } : undefined;
-    }
-    if (message.role === 'user') return undefined;
-  }
-  return undefined;
-}
-
-/**
- * The chat's ephemeral messages once the queue panel's "x" has discarded a
- * queued turn: only the queued-retry notices go, and only when no queued turn
- * is left for them to explain. Undefined when nothing changes, so a send
- * failure or a command's output survives the discard.
- */
-export function ephemeralAfterQueueDiscard<Message extends object>(
-  ephemeral: readonly Message[],
-  remaining: number,
-) {
-  if (remaining > 0) return undefined;
-  const kept = ephemeral.filter(
-    (message) => !(message as { queuedRetry?: boolean }).queuedRetry,
-  );
-  return kept.length === ephemeral.length ? undefined : kept;
-}
-
 function noticeLine(content: string) {
   if (!content) return undefined;
   const line = content
@@ -709,7 +673,6 @@ function LiveConversationBody({
   onRetryOrchestrationSessions,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   modelSupportsAttachments,
   fileAttachmentsSupported,
@@ -739,7 +702,7 @@ function LiveConversationBody({
   loadingEscapeDelayMs = LOADING_ESCAPE_DELAY_MS,
   onForkFromTurn,
   onResendFromMessage,
-  setShowStatsPanel,
+  onOpenUsage,
 }: ConversationBodyProps) {
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
@@ -781,6 +744,7 @@ function LiveConversationBody({
       chatId: activeSession.id,
       conversationId: activeSession.conversationId,
       messages: currentTranscriptMessages,
+      hasEarlierMessages: transcript.enabled && transcript.hasMore,
       requestScope: mentionRequestScope,
     };
     transcriptSnapshotRef.current = snapshot;
@@ -792,6 +756,8 @@ function LiveConversationBody({
     activeSession.id,
     activeSession.conversationId,
     currentTranscriptMessages,
+    transcript.enabled,
+    transcript.hasMore,
     mentionRequestScope,
     transcriptSnapshotRef,
   ]);
@@ -1070,45 +1036,20 @@ function LiveConversationBody({
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   // On phones, Stop lives in the compact composer bar (when empty) or its
   // whisper strip (when typing) so the status row stays slim.
+  // Messages that wait for a model say so in the status, which opens them.
+  const [modelHold, setModelHold] = useState<ModelHold>();
+  // Its name stays on the card of the answer it cut off, also once it is back.
+  const silentProvider = useRef<string>(undefined);
+  silentProvider.current = modelHold?.connection ?? silentProvider.current;
+  const openWaitingMessages = useRef<(() => void) | null>(null);
+  const showWaitingMessages = useCallback(
+    () => openWaitingMessages.current?.(),
+    [],
+  );
   const stoppingTurnId = stoppingReply(
     activeSession,
     transcript.enabled ? transcript.messages : activeSession.messages,
   );
-  const {
-    pill: statusPill,
-    statusInPill,
-    resyncInPill,
-    stopInPill,
-  } = useChatStatusPill({
-    activeSession,
-    sessionSummary:
-      activeOrchestrationSessionRead === 'error'
-        ? null
-        : activeOrchestrationSession,
-    streamStatus,
-    turnLive: isTurnStreamLive(activeSession),
-    stopping:
-      !!stoppingTurnId ||
-      (!!activeSession.stopPending &&
-        !activeSession.conversationActivity?.openTurn &&
-        !activeSession.openTurnId &&
-        isTurnStreamLive(activeSession)),
-    enabled: !activeSession.replay,
-    stopControl: !isMobile && turnInFlight && (
-      <ConversationStopControl
-        onCancel={chatInput.handleCancel}
-        stopPending={!!activeSession.stopPending}
-      />
-    ),
-    windowRequests,
-    observationUnavailable: observationUnavailable || resyncPending,
-    resyncPending,
-    onResync: resyncConversation,
-    onRecoveryFocus: focusRecoveredComposer,
-    catchingUp: streamCatchingUp,
-    apiBase,
-    onOpenAgents: onOpenBackgroundTasks,
-  });
   /*
    * One transitional state for the whole conversation, from the two things
    * that are actually still in flight after a reload: the conversation-open
@@ -1735,6 +1676,96 @@ function LiveConversationBody({
     () => activeSession.messages.filter((m) => m.ephemeral),
     [activeSession.messages],
   );
+  const lastFailure = useMemo(() => {
+    for (let i = activeSession.messages.length - 1; i >= 0; i--) {
+      const message = activeSession.messages[i];
+      if (message.ephemeral ? message.sendFailure : message.role === 'user')
+        return message;
+    }
+  }, [activeSession.messages]);
+  const continueInNewChat =
+    callerMayStartChat && resendFromMessage && activeSession.conversationId
+      ? (text: string, targetAgent?: string, files: FileAttachment[] = []) =>
+          resendFromMessage({
+            fork: latestSideChatSource(renderedSession) ?? {
+              turnId: '',
+              agentSlug: activeSession.agentSlug,
+            },
+            targetAgent,
+            text,
+            mode: 'continue',
+            parts: files.map((file) => ({
+              type: 'file',
+              name: file.name,
+              mediaType: file.type,
+              url: file.data,
+            })),
+          })
+      : undefined;
+  const recovery =
+    lastFailure?.continueInNewChat && continueInNewChat
+      ? lastFailure
+      : undefined;
+  const {
+    pill: statusPill,
+    statusInPill,
+    resyncInPill,
+    stopInPill,
+  } = useChatStatusPill({
+    activeSession,
+    sessionSummary:
+      activeOrchestrationSessionRead === 'error'
+        ? null
+        : activeOrchestrationSession,
+    streamStatus,
+    turnLive: isTurnStreamLive(activeSession),
+    stopping:
+      !!stoppingTurnId ||
+      (!!activeSession.stopPending &&
+        !activeSession.conversationActivity?.openTurn &&
+        !activeSession.openTurnId &&
+        isTurnStreamLive(activeSession)),
+    enabled: !activeSession.replay,
+    stopControl: !isMobile && turnInFlight && (
+      <ConversationStopControl
+        onCancel={chatInput.handleCancel}
+        stopPending={!!activeSession.stopPending}
+      />
+    ),
+    windowRequests,
+    observationUnavailable: observationUnavailable || resyncPending,
+    resyncPending,
+    onResync: resyncConversation,
+    onRecoveryFocus: focusRecoveredComposer,
+    catchingUp: streamCatchingUp,
+    apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
+    modelHold: recovery
+      ? // The strip above the box already says that a message wasn't sent.
+        modelHold && { ...modelHold, notSent: undefined }
+      : modelHold,
+    onShowWaiting: showWaitingMessages,
+  });
+  // A staged reference is bound to this conversation. Only the composer's
+  // actual bytes can travel, never a grant or a reference from the old chat.
+  const forkFiles = recovery
+    ? chatInput.attachments.filter((file) => file.data?.startsWith('data:'))
+    : [];
+  const filesStayHere = recovery
+    ? [
+        ...new Set(
+          [
+            ...chatInput.attachments.map(({ id, name }) => ({ id, name })),
+            ...chatInput.attachmentStages.map((stage) => ({
+              id: stage.clientAttachmentId,
+              name: stage.name,
+            })),
+          ]
+            .filter(({ id }) => !forkFiles.some((file) => file.id === id))
+            .map(({ name }) => name),
+        ),
+      ]
+    : [];
   const sendFailureNotice = latestSendFailureLine(
     activeSession.messages.filter((message) => !message.deliveryNotice),
   );
@@ -1742,22 +1773,6 @@ function LiveConversationBody({
     () => staleSendFailureIds(activeSession.messages),
     [activeSession.messages],
   );
-  const queuedRetry = latestQueuedRetryNotice(
-    activeSession.messages,
-    activeSession.status === 'queued',
-  );
-  const queuedRetryNotice = queuedRetry
-    ? {
-        text: queuedRetry.line,
-        confirm: queuedRetry.action.confirm === 'unconfirmed-discard',
-        // What the transcript's own action does: run it, then drop the notice.
-        onDiscard: () => {
-          queuedRetry.action.handler();
-          clearEphemeralMessages(activeSession.id);
-        },
-      }
-    : undefined;
-
   // Every "New chat" affordance funnels rejections here: a typed
   // NewChatUnavailableError (the chat never started) surfaces bare, anything
   // else keeps its own context. Silent rejections are the dead-button class
@@ -2168,6 +2183,7 @@ function LiveConversationBody({
   const renderOverride = useCallback(
     (msg: ChatMessage, idx: number): React.ReactNode | null => {
       if (msg.ephemeral) {
+        if (recovery && msg === recovery) return <></>;
         const messageId = msg.id || `ephemeral-${idx}`;
         if (staleSendFailures.has(messageId) && 'action' in msg && msg.action) {
           // The message stays readable; only its Retry goes (#4400).
@@ -2274,6 +2290,7 @@ function LiveConversationBody({
                 message: chatErrorText,
                 code: chatErrorCode,
                 engineName: refusingEngineLabel,
+                providerName: silentProvider.current,
               })
             : undefined;
         // Signed in since this refusal: what is left is to send it again.
@@ -2464,6 +2481,7 @@ function LiveConversationBody({
     [
       chatFontSize,
       removingMessages,
+      recovery,
       staleSendFailures,
       activeSession.id,
       activeSession.replay,
@@ -2525,7 +2543,8 @@ function LiveConversationBody({
     ? {
         count: outboundTurns.length,
         needsReview: outboundTurns.some(outboxNeedsReview),
-        notSent: outboundTurns.some((turn) => turn.status === 'failed'),
+        notSent: outboundTurns.filter((turn) => turn.status === 'failed')
+          .length,
         node: (
           <LazyBoundary
             load={loadOutboundQueuedMessages}
@@ -2542,17 +2561,6 @@ function LiveConversationBody({
               onSendHeld: sendHeldCopy,
               messages: renderedSession.messages,
               onError: (error: string) => surfaceRecoveryFailure(error),
-              // The "x" discards the same queued turn as the notice's Discard;
-              // once none is left, the notice has nothing to explain.
-              onDiscarded: (remaining: number) => {
-                const kept = ephemeralAfterQueueDiscard(
-                  ephemeralMessages,
-                  remaining,
-                );
-                if (!kept) return;
-                if (kept.length === 0) clearEphemeralMessages(activeSession.id);
-                else updateChat(activeSession.id, { ephemeralMessages: kept });
-              },
               onRetry: async (clientTurnId: string) => {
                 try {
                   const { outboundDispatch } = await import(
@@ -2593,27 +2601,6 @@ function LiveConversationBody({
     >
       {!activeSession.replay && (
         <CoordinatorToolsNotice conversationId={conversationKey} />
-      )}
-      {showStatsPanel && (
-        <LazyBoundary
-          key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
-          load={loadConversationStats}
-          pending={null}
-          componentProps={{
-            agentSlug: activeSession.agentSlug,
-            conversationId: activeSession.conversationId || '',
-            apiBase,
-            isVisible: showStatsPanel,
-            onToggle: () => setShowStatsPanel(false),
-            messageCount: activeSession.messages.length,
-            showContextCache,
-            engineMcpServers: activeSession.engineMcpServers,
-            engineMcpReconnect: activeSession.engineMcpReconnect === true,
-            engineMcpComplete: activeSession.engineMcpComplete === true,
-            engineName: activeAcpConnection?.name,
-            executionThreadId: liveControlThreadId,
-          }}
-        />
       )}
       {transcriptDisplayed && historyFailureNotice}
       {sessionRecordPending &&
@@ -2792,8 +2779,8 @@ function LiveConversationBody({
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
-              // The dock's header gear opens ChatSettingsPanel, which carries the
-              // Summarize entry point (#3310).
+              // The dock's menus carry Summarize (#3310): the transcript
+              // never draws its own button, exactly as on main.
               hasSettingsEntryPoint: true,
             }}
           />
@@ -2879,6 +2866,8 @@ function LiveConversationBody({
               ? undefined
               : activeSession.conversationId,
             conversationActive: isExecutionActive,
+            models: availableModels,
+            chatModel: chatInput.currentModel,
             onResend: (message: string) => {
               const latest = activeChatsStore.getSnapshot()[activeSession.id];
               if (!latest || latest.input.trim()) return false;
@@ -2890,9 +2879,56 @@ function LiveConversationBody({
             metadata: activeSession.queuedMessageMetadata,
             nextFirst: true,
             queueToolbar,
+            onContinueInNewChat: continueInNewChat,
+            engine: {
+              available:
+                activeAcpConnection?.enabled &&
+                activeAcpConnection.status === 'available' &&
+                !activeAcpConnection.lastChatStartFailure,
+              name:
+                activeAcpConnection?.name ??
+                // An engine's own default Agent keeps its name after removal.
+                // A custom Agent's name need not name the engine it uses.
+                (engineId && String(activeSession.agentSlug) === engineId
+                  ? activeSession.agentName
+                  : undefined) ??
+                refusingEngineLabel,
+              ...(!station || station.routeKind === 'host'
+                ? {
+                    open: () => navigate('/customize/engines'),
+                    signIn:
+                      engineId && !mayNotSignIn
+                        ? () => signInTo(engineId)
+                        : undefined,
+                    signedInAt: Math.max(signedInAt, signInWorkingSince),
+                  }
+                : {}),
+            },
             composerEdit: {
               target: queueEditTarget,
               text: queueEdit?.text,
+              copyToDraft:
+                chatInput.input ||
+                chatInput.quotes.length ||
+                chatInput.attachments.length ||
+                chatInput.attachmentStages.length ||
+                sendQueuedForUploads ||
+                queueEditing
+                  ? undefined
+                  : (text: string) => {
+                      const latest =
+                        activeChatsStore.getSnapshot()[activeSession.id];
+                      if (
+                        !latest ||
+                        latest.input ||
+                        latest.attachments.length ||
+                        latest.attachmentStages?.length
+                      )
+                        return false;
+                      chatInput.handleInputChange(text);
+                      chatInput.textareaRef.current?.focus();
+                      return true;
+                    },
               start: (text: string) =>
                 setQueueDraft({ sessionId: activeSession.id, text }),
               finish: () =>
@@ -2907,6 +2943,8 @@ function LiveConversationBody({
                 ),
             },
             pendingSteerTarget,
+            openRef: openWaitingMessages,
+            onModelHold: setModelHold,
             outbox: outboxRows,
             // The pill's fact when the server's turn record is here (it
             // survives a reload; the live parts do not), unless the user
@@ -3486,7 +3524,15 @@ function LiveConversationBody({
                 ) : null}
               </>
             ) : (
-              <>
+              <EngineAvailability
+                conversationId={
+                  !activeSession.replay &&
+                  agent.unavailableFix?.kind === 'connection-broken' &&
+                  agent.unavailableFix.target === engineId
+                    ? (activeSession.conversationId ?? '')
+                    : ''
+                }
+              >
                 <strong>This agent is unavailable.</strong>{' '}
                 {agent.unavailableReason ? `${agent.unavailableReason} ` : ''}
                 {agent.unavailableFix?.kind === 'cli-missing' ||
@@ -3549,7 +3595,7 @@ function LiveConversationBody({
                     </button>
                   </>
                 ) : null}
-              </>
+              </EngineAvailability>
             )}
           </div>
         )}
@@ -3856,7 +3902,7 @@ function LiveConversationBody({
                   messageCount={activeSession.messages.length}
                   liveUsage={activeSession.liveUsage}
                   showContextCache={showContextCache}
-                  onClick={() => setShowStatsPanel(true)}
+                  onClick={onOpenUsage}
                 />
               ) : undefined
             }
@@ -3874,10 +3920,29 @@ function LiveConversationBody({
             quoteContext={chatInput.quotes}
             citationEditor={citationEditor}
             sessionId={activeSession.id}
-            sendFailureNotice={sendFailureNotice}
+            sendFailureNotice={recovery ? undefined : sendFailureNotice}
+            continuationRecovery={
+              recovery && continueInNewChat && !queueEditing
+                ? {
+                    message: recovery.content,
+                    filesStayHere,
+                    open: () =>
+                      continueInNewChat(
+                        inputRef.current,
+                        recovery.continueInNewChat?.targetAgent,
+                        forkFiles,
+                      ),
+                  }
+                : undefined
+            }
             composerNotice={
               unavailableWorktreeNotice ??
-              (settled ? SETTLED_COMPOSER_NOTICE : chatInput.modelNotice)
+              (settled
+                ? SETTLED_COMPOSER_NOTICE
+                : activeOrchestrationSession?.heldQueue
+                  ? // The status asks for a model for what waits.
+                    undefined
+                  : chatInput.modelNotice)
             }
             stagedAgentNotice={
               stagedAgentChange
@@ -3917,7 +3982,6 @@ function LiveConversationBody({
                   })()
                 : undefined
             }
-            queuedRetryNotice={queuedRetryNotice}
             activeConversationId={activeSession.conversationId}
             input={queueEdit?.text ?? chatInput.input}
             editingQueue={queueEditing}
@@ -4159,8 +4223,7 @@ function LiveConversationBody({
             slashCommands={chatInput.slashCommands}
             onInputChange={
               queueEdit
-                ? (text) =>
-                    setQueueDraft({ sessionId: queueEdit.sessionId, text })
+                ? (text) => setQueueDraft({ ...queueEdit, text })
                 : chatInput.handleInputChange
             }
             promptSuggestion={promptSuggestion}
@@ -4168,8 +4231,7 @@ function LiveConversationBody({
             onCancel={chatInput.handleCancel}
             onClearInput={
               queueEdit
-                ? () =>
-                    setQueueDraft({ sessionId: queueEdit.sessionId, text: '' })
+                ? () => setQueueDraft({ ...queueEdit, text: '' })
                 : chatInput.handleClearInput
             }
             selectAttachmentFiles={

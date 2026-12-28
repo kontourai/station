@@ -160,7 +160,7 @@ function ContentArea({
       agentDefaultModelId={null}
       availableModels={[]}
       chatInput={{} as never}
-      onToggleStatsPanel={vi.fn()}
+      onOpenUsage={vi.fn()}
       onNewChat={onNewChat}
     />
   );

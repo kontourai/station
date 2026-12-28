@@ -63,7 +63,7 @@ export function useNotificationMuteActions(
     preferences.isError ||
     preferences.data !== 'ok'
   )
-    return { items: [] };
+    return { items: [], outcome: undefined };
   const item = (
     label: string,
     target: NotificationMuteTarget,

@@ -135,7 +135,7 @@ function pendingFailureMarkup(): string {
         outbox={{
           count: 1,
           needsReview: true,
-          notSent: false,
+          notSent: 0,
           node: <button type="button">Check</button>,
         }}
       />

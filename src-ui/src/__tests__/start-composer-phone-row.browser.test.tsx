@@ -255,18 +255,23 @@ test('the Claude mark leaves room for the model version when the full name does 
         expect(bar.name).toBe(`Claude Code · ${model}`);
         expect(bar.title).toBe(bar.name);
         expect(bar.overlap).toBe(false);
-        caret ??= bar.caret.left;
-        expect(bar.caret.left).toBeCloseTo(caret, 0);
+        const at = `${name}, ${width}px: ${JSON.stringify(bar)}`;
+        // The Agent leads, and its name is never given up for the model's.
+        expect(bar.agent.shown, at).toBe(true);
+        expect(bar.agent.cut, at).toBe(false);
         if (width === 360) {
-          expect(bar.model.width).toBe(0);
+          expect(bar.model.shown, at).toBe(false);
           continue;
         }
+        expect(bar.model.shown, at).toBe(true);
+        caret ??= bar.caret.left;
+        expect(bar.caret.left, at).toBeCloseTo(caret, 0);
         const label = page.locator('.composer-run-control__model');
-        expect(await label.allInnerTexts()).toEqual([
-          width === 1440 ? model : name,
+        expect(await label.allInnerTexts(), at).toEqual([
+          ` · ${width === 1440 ? model : name}`,
         ]);
         const cut = width === 390 && name === 'Sonnet 5.6 Extended';
-        expect(bar.model.cut).toBe(cut);
+        expect(bar.model.cut, at).toBe(cut);
         if (!cut) {
           const ink = await label.evaluate((label) => {
             const words = document.createRange();
@@ -803,7 +808,7 @@ test('Home says where a chat runs on one line, and a phone gives the names more 
 // Where the Agent's name leaves the model no room, the effort goes with it:
 // alone it would say nothing. The control's own name keeps all three.
 const ownFixture = fixture.replace(
-  'agent: opencode,',
+  'agent: start.claude ? claude : opencode,',
   "agent: {slug: 'own-agent', name: start.own ?? 'Writer'}, effortLabel: start.effort,",
 );
 

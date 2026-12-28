@@ -179,8 +179,10 @@ export function ChatDeleteConfirm({
     for (const chat of chats) {
       try {
         if (chat.kind === 'file') await removeFile.mutateAsync(chat);
-        else if (chat.kind === 'kept' && wanted.has(chat.rowId))
-          notGone ??= (await removeKept.mutateAsync(chat.threadId))?.left;
+        else if (chat.kind === 'kept' && wanted.has(chat.rowId)) {
+          const outcome = await removeKept.mutateAsync(chat.threadId);
+          notGone ??= outcome?.left;
+        }
       } catch (failure) {
         failed.add(chat.rowId);
         reason = failure;

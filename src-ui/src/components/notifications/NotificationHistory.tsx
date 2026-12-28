@@ -188,7 +188,11 @@ function NotificationHistoryPanel({
     inbox.member || (inbox.attentionComplete && !jobs.isPending),
     inPanel,
     undefined,
-    leavesWithNumber,
+    // One marked done here says so in its place: a phone's sheet stands on its
+    // lower edge, so a row that goes moves every row above it.
+    (entry) =>
+      leavesWithNumber(entry) &&
+      !(entry.kind === 'update' && completion.phase(entry.update)),
   );
   const sent = useHeldRows(
     forYou.mentions.map((item) => ({ key: item.id, item })),

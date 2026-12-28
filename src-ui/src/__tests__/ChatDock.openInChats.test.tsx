@@ -14,7 +14,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
@@ -38,7 +44,7 @@ const viewSession = vi.hoisted(() => ({ current: null as unknown }));
 /** The chat's primary layout: built-in Coding, or a plugin's own. */
 const layout = vi.hoisted(() => ({ current: undefined as unknown }));
 const phone = vi.hoisted(() => ({ current: false }));
-/** The chat details card's workspace row action, as the card receives it. */
+/** Details' folder-line action, as its sheet receives it. */
 const card = vi.hoisted(() => ({
   action: undefined as undefined | { label: string; onSelect: () => void },
   rendered: false,
@@ -82,21 +88,15 @@ vi.mock('../components/chat-dock/ConversationBoundaryDialogs', () => ({
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => vi.fn(),
 }));
-vi.mock('../components/chat-dock/SessionContextCard', () => ({
-  SessionContextCard: (props: {
+// Details replaced the inline card: its sheet receives the folder line.
+vi.mock('../components/chat-dock/SessionContextSheet', () => ({
+  SessionContextSheet: (props: {
     workspace?: { action?: { label: string; onSelect: () => void } };
   }) => {
     card.rendered = true;
     card.action = props.workspace?.action;
     return null;
   },
-}));
-// The card shows beside a chat wide enough for it: this one is.
-vi.mock('../components/chat-dock/sessionContextCardModel', async (load) => ({
-  ...(await load<
-    typeof import('../components/chat-dock/sessionContextCardModel')
-  >()),
-  useSessionContextCardFits: (_ref: unknown, offered: boolean) => offered,
 }));
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
@@ -425,9 +425,25 @@ describe.each(DEVICES)('on %s', (_device, isPhone) => {
 });
 
 /** The card stands beside a chat on a computer, without the preview. */
+/**
+ * Open Details from the chat header, as a person does: main's header has the
+ * Details gear; Chat workspace's header lists Details in its chat menu.
+ */
+async function openDetails() {
+  if (previews.ids.includes('chat-workspace')) {
+    fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+  } else {
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Open chat details' }),
+    );
+  }
+}
+
 describe('the chat details card', () => {
   test('names the same action: Open in Chats opens this chat', async () => {
     await renderPane();
+    await openDetails();
     await waitFor(() => expect(card.action?.label).toBe('Open in Chats'));
     card.action?.onSelect();
     await waitFor(() =>
@@ -438,11 +454,24 @@ describe('the chat details card', () => {
   test("names a plugin's own layout by its name, as the menu does", async () => {
     layout.current = PLUGIN;
     await renderPane();
+    await openDetails();
     await waitFor(() => expect(card.action?.label).toBe('Open in Review room'));
+  });
+
+  // Owner's drawing (2026-12-26): with Chat workspace a line about a folder
+  // opens the folder (Open files) and nothing else; the Project is one press
+  // away in Details' first line.
+  test('with the Chat workspace preview, the folder line offers no page to open', async () => {
+    previews.ids = ['chat-workspace'];
+    await renderPane();
+    await openDetails();
+    await waitFor(() => expect(card.rendered).toBe(true));
+    expect(card.action).toBeUndefined();
   });
 
   test("without the chat's id, offers the project rather than Chats", async () => {
     await renderPane({ conversationId: undefined, id: '' });
+    await openDetails();
     await waitFor(() => expect(card.rendered).toBe(true));
     expect(card.action?.label).toBe('Open project');
     // Nor does the composer's menu offer it.

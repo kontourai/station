@@ -49,6 +49,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['session_configuration_replaced', 'busy', true],
     ['turn_start_held', 'busy', true],
     ['turn_start_busy', 'busy', true],
+    ['conversation_continuation_unstarted', 'conflict', false],
+    ['conversation_start_unconfirmed', 'conflict', false],
     ['conversation_predecessor_engine_live', 'busy', true],
     ['turn_start_held_until_restart', 'conflict', false],
     ['peer_conversation_handoff_refused', 'conflict', false],

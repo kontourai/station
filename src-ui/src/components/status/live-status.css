@@ -207,6 +207,16 @@ button.chat-status-pill {
   white-space: nowrap;
 }
 
+/* Why, where the row has the room; the pill's name says it everywhere. */
+.chat-status-pill__reason {
+  display: none;
+}
+@container (min-width: 560px) {
+  .chat-status-pill__reason {
+    display: inline;
+  }
+}
+
 .chat-status-pill__clock {
   flex-shrink: 0;
   min-width: 5ch;

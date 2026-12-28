@@ -144,6 +144,7 @@ describe('safeListModelCatalog', () => {
       await expect(pending).resolves.toEqual({
         source: 'configured',
         models: [{ id: 'configured/model', name: 'configured/model' }],
+        silent: true,
       });
     } finally {
       vi.useRealTimers();
@@ -191,6 +192,7 @@ describe('safeListModelCatalog', () => {
       await expect(pending).resolves.toEqual({
         source: 'unavailable',
         models: [],
+        silent: true,
       });
       expect(observedSignals[0]?.aborted).toBe(true);
     } finally {
@@ -226,7 +228,11 @@ describe('safeListModelCatalog', () => {
       5,
     );
 
-    expect(catalog).toEqual({ source: 'unavailable', models: [] });
+    expect(catalog).toEqual({
+      source: 'unavailable',
+      models: [],
+      silent: true,
+    });
     expect(cleanupComplete).toBe(true);
   });
 
@@ -256,6 +262,7 @@ describe('safeListModelCatalog', () => {
       await expect(pending).resolves.toEqual({
         source: 'unavailable',
         models: [],
+        silent: true,
       });
     } finally {
       vi.useRealTimers();

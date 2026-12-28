@@ -253,10 +253,11 @@ async function receiverFixture(
     }
     if (
       request.method() === 'GET' &&
-      /^\/acp\/registry\/[^/]+\/install-terminal$/.test(path)
+      (path === '/acp/installation' ||
+        /^\/acp\/registry\/[^/]+\/install-terminal$/.test(path))
     ) {
-      // Home reads each engine's installer to decide what its card offers. The
-      // installer belongs to the Station operator; this receiver is a paired
+      // Home reads each engine's installer, and whether one is at work, to
+      // decide what its card offers. The installer belongs to the Station operator; this receiver is a paired
       // Device, not the operator in person, so the route refuses it exactly
       // as `engine-setup-actions.ts` does, and the card reads that as "not
       // yours to install".

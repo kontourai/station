@@ -68,8 +68,8 @@ describes each one. For an existing Codex account, follow
 Type a request such as “Give me three questions to check before I review a
 documentation change. Use no tools.” Choose **Start** to open a direct chat,
 then read the answer. If an approval or question appears, inspect it before
-responding. To inspect the recorded inputs, choose **Basis** on the answer. On
-a phone, open the answer’s **⋯** menu to find **Basis**.
+responding. To inspect the recorded inputs, open the answer’s **⋯** menu and
+choose **About this answer**.
 
 ### 4. Open a Project and create a Task
 
@@ -151,7 +151,8 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project** and watch the clone progress.
+   until you edit it. If the Station host has no Git, New Project says so first.
+   Choose **Create project** and watch the clone progress.
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
@@ -189,6 +190,33 @@ choose **Up to Files** to return to the selected file. On a phone, **Back**
 leaves the docked file browser. If the tree stays visible, you can hide the
 preview alongside it.
 
+If the folder has no history yet, **Changes** offers **Track changes**. The card
+says how many files are saved and what stays out: files that often hold secrets,
+such as `.env` or a private key, very large files, and what your `.gitignore`
+names. One press saves exactly that and shows what your agents change from then
+on. If the folder looks different by then, the card shows it again first. A
+password in an ordinary file isn't recognized and is saved too.
+
+The history is kept in the folder, where only you can open it. If the folder is
+synced or shared, so is the history, and an upload sends the first snapshot too.
+Until something else is saved, **Stop tracking** moves the history to a folder
+called `.station-history` and the date. Your files stay as they are.
+
+If the computer has no Git, **Changes** offers **Install Git** and goes on by
+itself once it is there. It says beforehand what else is downloaded or accepted.
+It never asks for your computer's password: the system's own window does, or you
+run the command yourself.
+
+If the computer has no GitHub tool (`gh`), the list of your GitHub repositories
+offers **Set up GitHub**. Station fetches GitHub's own tool for itself, then you
+sign in. If you have the tool already or install it later, Station uses yours.
+To sign out, open **Customize → Engines** and look under **Tools on** your computer.
+
+With the copy Station fetched, Station itself can clone and push. Agents can't use
+that sign-in in their own commands, such as a `git push` of theirs over HTTPS. If
+they should, install [GitHub's tool](https://cli.github.com/) yourself and sign in
+once more.
+
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Open
 either from **Files → Add a pane** or the dock’s pane chooser. In a Coding
 layout on a phone, the picker at the start of the header lists its panes.
@@ -221,16 +249,15 @@ Station settings** turns this off.
 
 ## Inspect what a chat used
 
-With the [Chat workspace preview](#use-the-chat-workspace-preview) on, choose
-**More → Work** in Chats for a chat you can edit on this Station.
-Otherwise, choose **⋯** then **Chat inventory** in the chat header. Pick a group,
+Open **Details** from the chat header (or press ⌘I) and expand **Work**. A chat
+that runs on another Station keeps its work there, and Work says so. Pick a group,
 then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. If a delivered file was changed, moved or
 deleted since, the window says so. Items that cannot be read show an unavailable
-state rather than an empty result. For a single answer, choose **Basis** from
-its footer on desktop or its **⋯** menu on a phone.
+state rather than an empty result. For a single answer, an assessed answer's
+**Basis** chip opens Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Usage** in the
@@ -925,7 +952,10 @@ channel name to switch, and people who can edit can add, rename or archive
 channels. React to a message with an emoji, and tap a reaction to add or take
 back yours. You can edit or delete your own messages (press ↑ in an empty
 composer to edit your last one); a deleted message leaves "Message deleted" so
-replies still make sense. Use **Bring an Agent** for an explicit request whose answer returns
+replies still make sense. When the connection breaks, your messages wait in the
+channel and go by themselves, in their order. One that Station didn't take, or
+that was waiting when you closed the window, stays there on this device until you
+retry or discard it. Only you see it. Use **Bring an Agent** for an explicit request whose answer returns
 to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
@@ -1170,13 +1200,12 @@ Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
-file or pull request to inspect it or keep it in a Task. Choose **Before
-handoff** for earlier outputs. Open a file under **Changed files** to see
-its turns. Select a tool outcome or a message count to find the related
+file or pull request to inspect it or keep it in a Task. Open a file under
+**Changed files** to see its turns. Select a tool outcome or a message count to find the related
 turn. With only part of the history open, **4+** means at least four
 and a dash means none are visible yet.
 
-In **Work** or **Jump to a turn…**, choose **First new message** to return to the
+In **Jump to a turn…**, choose **First new message** to return to the
 first new prompt or reply since you last had this chat in focus. Station
 remembers up to 12 recent chats in this window. Reloading clears those
 positions. If the last visit falls outside the loaded history, choose
@@ -1190,31 +1219,45 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
-Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked changes. **Checks** shows GitHub pull requests and GitLab merge
-requests with their reported CI status. Open a title to visit the change.
-Empty Checks and Lineage sections stay out of the way. **Customize** lets
-you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a
-position, or focus the grip and use the arrow keys.
+Open **Details** for the chat. It opens short: when the chat started, its
+engine and model, its folder (with **Open in Chats** when the Chat workspace
+preview is off, and **Open files**), its branch and changed files, then one
+line each for **Agents**, where the chat came from and **Chat
+inventory**, then **Setup**, **Usage** and **Work** folded.
+Each folded section shows its main figure on its line: the bound account,
+the account's week left (or this chat's tokens), and failing checks or the
+chat's pull requests. Unfold a section to keep it open on this device.
+**Setup** shows the chat's agent, model, effort and approvals, that its
+account is the engine's (change it in **Engines**), its tool servers with
+**Manage tool servers**, and links to **Settings › Chat**. **Usage** shows the context, the
+account's limits, tokens by agent with delegated work included, and engine
+history. **Work** lists checks on linked pull requests, delegated work, what
+the chat produced and the files its answers changed. **Copy chat ID**,
+**Copy session ID** and **Copy folder path** are in the chat's menu. In Chats the inspector also holds **Files**, **Changes** and
+**Terminal**. From an answer with a
+recorded patch, choose **Open turn patch** to review it under Changes.
 
-**Context** shows the current engine’s window. **Usage** keeps turns and tokens
-by engine across the chat, including when you return to an earlier engine.
-A missing reading means the engine hasn’t reported it. In **Engine history**,
-use the session range to revisit older sessions, three at a time. Model changes
-within a session and subagent activity cover recent turns.
+**Checks** in Work shows GitHub pull requests and GitLab merge requests with
+their reported CI status; open a title to visit the change. Empty Checks and
+**Where it came from** blocks stay out of the way. **Customize**, at the end of Details, lets
+you hide or reorder these blocks on this device: drag a block by its grip, tap
+the grip and choose a position, or focus the grip and use the arrow keys.
+
+**Context** in Usage shows the current engine’s window. **Usage** keeps turns
+and tokens by engine across the chat, including when you return to an earlier
+engine. A missing reading means the engine hasn’t reported it. In **Engine
+history**, use the session range to revisit older sessions, three at a time.
+Model changes within a session and subagent activity cover recent turns.
 
 Use **Open files** to browse the chat’s checkout. In the desktop app, when
 this Station runs locally, **Open in** also offers the system file manager
 and supported editors found in standard install locations. Confirm the
 folder in the desktop prompt. Remote Stations keep file browsing in Station.
 
-**Project remote base** shows how many commits the
-checkout is ahead of and behind the repository's locally recorded `origin`
-default branch. The comparison is unavailable when Station cannot resolve that
-branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat settings**. The inspector also
-holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
-with a recorded patch, choose **Open turn patch** to review it under Changes.
+**Project remote base** shows how many commits the checkout is ahead of and
+behind the repository's locally recorded `origin` default branch. The
+comparison is unavailable when Station cannot resolve that branch in the
+Project repository.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
@@ -1446,18 +1489,20 @@ screen, about three quarters, or full screen, and a quick flick down closes it.
 The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
-Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
-the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. In the coding inspector,
-use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. With the **Station tools in chats** preview on,
-it also says which Station tools the chat has, or why it has none, with a link
-to the Agent's tools. On a computer, a wide dock
+Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
+the chat's engine and folder, its running background tasks, inventory,
+setup, usage and work, in one scroll. The chat's state and pending messages
+stay in the chat list and the message box, and its copy actions in the
+three-dot menu. With the **Station tools in chats** preview on, Setup
+also says which Station tools the chat has, or why it has none, with a link to
+the Agent's tools. In the coding inspector,
+use the section picker beside the close button to switch between **Details**
+and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-In **Details**, **This chat and delegated work** combines recorded tokens and
+In **Details**, **With delegated work** combines recorded tokens and
 costs for the conversation and its children. The weekly limit belongs to the
 engine account shown above the bar. It covers that account across chats.
 If the provider supplies a reset time, it appears below the bar. Switching
@@ -1494,8 +1539,7 @@ work runs. **Task** marks delegated work. Open it to see the result.
 - With **Paired Station chats** on, you can open the receiving Station’s
   conversation if you have access. Reply in the same chat. A lock means
   this connection can only read the conversation. To see the original task
-  status and session ID, open **Details** or **This chat** and look under
-  **Task**.
+  status and session ID, open **Details** and look under **Task**.
 
 The task keeps its original outcome. Approvals and questions have separate
 permissions.
@@ -1903,7 +1947,8 @@ recorded sits at that prompt and appears once; one it has not recorded yet
 follows the latest messages. An instruction sent by someone else, or from
 another app, names its sender or app. **Show later instructions** at the end of
 the transcript reads instructions beyond the first ten. An unconfirmed
-instruction you sent is the last message, with **Check** and **Discard**.
+instruction you sent is the last message, with **Check if it arrived**, and
+**Discard** in its **⋯** menu.
 
 Keep typing during a turn. **Queue** holds your message until the turn finishes,
 and **Steer** delivers it into the running turn when the engine supports it. Tap
@@ -1913,7 +1958,8 @@ next safe boundary. An ACP engine with interrupting steering stops the running
 step before continuing with your instruction. A steer appears with an outline
 while waiting for acknowledgement.
 
-Open the Queue count to review waiting messages. Use the grip to move a
+Select the count in the message box to open **Waiting**, the list of messages
+that have not gone yet. Use the grip to move a
 message, tap its text to edit it, or swipe left to reveal the trash icon. The
 More button reveals the same action. On a supported running turn, the green
 arrow on a queued text message steers with that message. **Stop** remains
@@ -1923,6 +1969,23 @@ message with files is queued: Station keeps the files with it and sends them
 when the turn ends, and the pending row names them. On a Station that cannot
 hold files yet, they wait in the draft, which says why, until you send it after
 the turn ends.
+
+If the engine stops offering the model a waiting message asked for, Station does
+not send it on another one. The chat's status says how many messages are waiting
+and leads to **Choose a model**, above the same list. The nearest model is
+selected there. Use it for all waiting messages or only the first. New messages
+wait behind it. To drop a message instead, cancel it. If the model comes back,
+the messages go by themselves. With Station's own engine they also wait while
+the model's provider can't be reached, for example when Ollama isn't running.
+Nothing is sent meanwhile, and they go by themselves once it answers.
+
+If Station can't send a message at all, the status says **1 message wasn't sent**
+instead, and the list shows it first, with the reason and what you can do.
+Pressing **Not sent** in a list of chats, on Home or in the Inbox leads straight
+to that message.
+**Send again** puts it at the end of the messages that wait. A message whose
+engine needs a new chat goes there without its files: the list names the ones
+that stay, so you can attach them again.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the
@@ -1941,10 +2004,12 @@ page never loaded, such as one with a quote, returns to the box and says so. If 
 replaced the page itself, the words stay in the box and the notice offers **Reload**.
 
 If Station cannot confirm delivery after three automatic checks, the row shows
-**May have reached the agent** and pauses those checks. **Check** asks what
+**May have reached the agent** and pauses those checks. **Check if it arrived**
+asks what
 happened and shows the result without resending. If Station confirms it never
 received the message, **Retry** sends it with the same identity. **Copy message**
-is in **More delivery actions**; **Discard…** removes the saved row after confirmation.
+and **Discard…** are in **More delivery actions**; Discard removes the saved row
+after confirmation.
 
 Once Station confirms a turn started, a late network error does not queue that
 message again.
@@ -1968,25 +2033,23 @@ When something needs your attention instead, the bubble opens one short line:
   says so and offers **Try again**
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
-  sent once only if it never arrived
+  sent once only if it never arrived. There is nothing to press
 - **Waits for the unsent message above**: messages in a chat go in order, so a
   message waits until an earlier one that was not sent is retried or discarded
 - **Waits for its own Station**, for a message written for another Station
 - **Not sent**, with **Retry** (the same message again, never a second copy) and
   **Edit** (the text goes back to the composer); **Discard unsent message** is in
   the message's **⋯** menu (on a phone, listed in its sheet)
-- **May have reached the agent**, with **Check**, which asks Station again and
-  never resends
+- **May have reached the agent**, with **Check if it arrived**, which asks
+  Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station
   (for example a send that was stopped)
 
 A message that may have reached the agent, or got no answer, is never discarded
 automatically:
-**Discard…**, on the message, in the queued-message notice or in **Queue**,
-states the risk and removes it from every open window only after **I checked,
-discard it**. In a short chat dock, look for **Discard…** by the composer
-controls if the transcript has too little room. The unconfirmed message does
-not hold back later messages.
+**Discard…**, in the **⋯** menu on the message or in **Waiting**, states the
+risk and removes it from every open window only after **I checked, discard it**.
+The unconfirmed message does not hold back later messages.
 
 The chat status says **Needs you** for both questions and tool permissions. Approval takes priority when both wait. Background work keeps
 its count and elapsed time visible after the main turn ends. Elapsed time uses
@@ -2011,7 +2074,7 @@ Editing or clearing a message keeps drafts already saved in other chats.
 Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
 merge edits made at the same time.
 
-Choose **Chat settings → Return in chat** to change
+Choose **Settings › Chat › Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 

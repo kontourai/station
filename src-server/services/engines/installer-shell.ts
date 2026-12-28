@@ -28,8 +28,10 @@ export function installerShell(
   }
 }
 
-/** Windows' own folders. */
-function windowsSystemPath(env: NodeJS.ProcessEnv): string {
+/** Windows' own folders, as a search path. */
+export function windowsSystemPath(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
   const shell = windowsSystemUtilityPath('powershell', env);
   const system32 = win32.resolve(shell, '..', '..', '..');
   return [system32, win32.dirname(system32), win32.dirname(shell)].join(';');
@@ -61,7 +63,7 @@ const runSystemProgram: Run = (file, args, timeoutMs) =>
         cwd: win32.dirname(file),
         env: {
           ...allowedEnvironment('win32', process.env),
-          Path: windowsSystemPath(process.env),
+          Path: windowsSystemPath(),
         },
       },
       (error, stdout) => resolve(error ? null : stdout),

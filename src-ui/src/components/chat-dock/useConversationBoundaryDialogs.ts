@@ -26,7 +26,7 @@ interface ForkSourceView {
 }
 
 export interface ForkFollowUp {
-  mode: 'regenerate' | 'edit';
+  mode: 'regenerate' | 'edit' | 'continue';
   text: string;
   attachments: FileAttachment[];
 }

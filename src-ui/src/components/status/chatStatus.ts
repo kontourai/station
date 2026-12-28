@@ -7,6 +7,11 @@ import {
 } from '../../utils/background-work-label';
 import { retryActivityLabel } from '../../utils/chat-activity';
 import { openTurnStartedAtMs } from '../../utils/conversation-activity';
+import {
+  goneModelText,
+  type ModelHold,
+  notSentText,
+} from '../../utils/model-hold';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { toolNameWordsIfLoaded } from '../../utils/tool-name-words';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
@@ -18,6 +23,7 @@ export type ChatStatusKind =
   | 'answer'
   | 'approval'
   | 'blocked'
+  | 'held'
   | 'reconnecting'
   | 'catching-up'
   | 'restored'
@@ -34,6 +40,12 @@ export interface ChatStatus {
   /** What the pill says. Kind-level: the announcement for screen readers. */
   label: string;
   tool?: string;
+  /** Why, for a pill with the room to say so. */
+  reason?: string;
+  /** What a tap is for, said beside the label. */
+  verb?: string;
+  /** Said to a screen reader in place of a label whose numbers move. */
+  announce?: string;
   /** Epoch ms the clock counts from — the OPEN TURN's start, never a phase's. */
   clockFrom?: number;
   /** Pending approvals, shown as a badge when more than one. */
@@ -45,7 +57,13 @@ export interface ChatStatus {
    */
   details: Array<{ text: string; since?: number }>;
   /** What a tap does. */
-  action: 'reveal-approval' | 'repair' | 'resync' | 'details' | undefined;
+  action:
+    | 'reveal-approval'
+    | 'repair'
+    | 'resync'
+    | 'show-waiting'
+    | 'details'
+    | undefined;
 }
 
 export interface ChatStatusInput {
@@ -72,6 +90,8 @@ export interface ChatStatusInput {
    * absent, the pill can only give Station's count.
    */
   backgroundWork?: BackgroundWorkCounts;
+  /** Messages that wait for a model or a connection, or weren't sent. */
+  modelHold?: ModelHold;
   /** This chat's own send is out and its turn has not started yet. */
   sendAwaitingTurnStart?: boolean;
   /** Station's delivery lookup said it has that send (`received`). */
@@ -92,7 +112,8 @@ const STREAM_DETAIL =
 
 /**
  * The one status a chat pane shows: transport recovery, then failed-read
- * recovery, Stop, approvals, connection confirmation and turn activity.
+ * recovery, Stop, then approvals, messages held for a model, connection
+ * confirmation and turn activity.
  * Cached approvals cannot hide repair while their observation is unverified.
  *
  * Pure; times are carried as epoch starts, never as rendered durations, so
@@ -172,6 +193,39 @@ export function deriveChatStatus(
       details: [],
       action: 'reveal-approval',
     };
+  // Nothing more is sent until somebody chooses. A turn still running comes
+  // first: its messages wait for it anyway.
+  if (input.modelHold && !input.turnLive) {
+    const { notSent, waiting, model, connection, canChoose } = input.modelHold;
+    const held: Omit<ChatStatus, 'label'> = {
+      kind: 'held',
+      tone: 'attention',
+      glyph: 'attention',
+      details: [],
+      // The list says why, and holds what can be done about it.
+      action: 'show-waiting',
+    };
+    // The one a person has to act on comes first; the list counts both.
+    if (notSent)
+      return {
+        ...held,
+        label: notSentText(notSent),
+        announce: 'A message wasn’t sent',
+      };
+    const label = waiting === 1 ? '1 message' : `${waiting} messages`;
+    return connection
+      ? {
+          ...held,
+          label: `${label} waiting for ${connection}`,
+          announce: `Messages are waiting for ${connection}`,
+        }
+      : {
+          ...held,
+          label: `${label} waiting`,
+          reason: goneModelText(model ?? 'The model'),
+          ...(canChoose ? { verb: 'Choose a model' } : {}),
+        };
+  }
   if (stream?.kind === 'restored') {
     return {
       kind: 'restored',

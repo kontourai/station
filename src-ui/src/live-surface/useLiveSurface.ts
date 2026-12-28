@@ -25,6 +25,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useIntersecting } from '../hooks/useIntersecting';
 import { useDocumentVisible } from '../lib/documentVisibility';
 import { holdTabStreamsWhile } from '../lib/hiddenTabStreams';
 import {
@@ -229,21 +230,6 @@ export const liveSurfaceFoldDeclines = new Set<string>();
 const LIVE_SURFACE_RECONNECT_DELAYS_MS = [
   500, 1_000, 2_000, 4_000, 8_000, 10_000,
 ] as const;
-
-function useIntersecting(ref: RefObject<Element | null>): boolean {
-  const [intersecting, setIntersecting] = useState(true);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (entry) setIntersecting(entry.isIntersecting);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return intersecting;
-}
 
 /** `?projectSlug=` (or '') for a surface reached from a Project (D12). */
 function contextQuery(projectSlug: string | undefined): string {

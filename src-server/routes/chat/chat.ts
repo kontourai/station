@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
+import { ModelNotOfferedError } from '../../services/connections/model-not-offered-error.js';
 import { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { NativeMemoryContinuityUnavailableError } from '../../services/orchestration/native-memory-continuity.js';
 import { projectToolContext } from './project-tool-context.js';
@@ -413,15 +414,27 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
           selectionRefusal = error;
         },
       }).catch((error: unknown) => {
-        if (!selectionRefusal || error !== selectionRefusal) throw error;
+        // Both are found before the turn reaches a model. Station's own relay
+        // is told so, or it could only say the message may have been sent.
+        const notOffered =
+          matchedRelay && error instanceof ModelNotOfferedError;
+        if (!notOffered && (!selectionRefusal || error !== selectionRefusal))
+          throw error;
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         nativeWorkspace?.close();
         nativeForeground?.refuse();
         return c.json(
-          providerAmbiguityBody(
-            AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
-            matchedRelay,
-          ),
+          notOffered
+            ? {
+                success: false as const,
+                error: error.message,
+                code: error.code,
+                failurePhase: 'refused' as const,
+              }
+            : providerAmbiguityBody(
+                AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
+                matchedRelay,
+              ),
           409,
         );
       });
@@ -767,9 +780,10 @@ async function chatAgentSpec(
  * exactly the one whose binding may be the reason it did not register, and
  * leaving it unread would run the turn on a default connection instead. It
  * never reads the request, so a caller cannot name a connection the Agent is
- * not bound to.
+ * not bound to. A waiting message asks the same question before it is sent, so
+ * both name the same connection.
  */
-async function agentBoundModelConnectionId(
+export async function agentBoundModelConnectionId(
   ctx: ChatRuntimeContext,
   slug: string,
   captured: AgentSpec | undefined,

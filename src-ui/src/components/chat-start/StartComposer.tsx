@@ -621,6 +621,7 @@ export function StartComposer({
           onOpenAgents,
         }
       : undefined;
+  const needsModel = Boolean(remote) && choiceNeeded;
   const canStart = startAllowed && !remote;
   const effort = remote ? undefined : readyAgent?.effortLabel;
   const agentModel = remote
@@ -994,7 +995,7 @@ export function StartComposer({
               ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"
-                  data-needs-model={(remote && choiceNeeded) || undefined}
+                  data-needs-model={needsModel || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}
@@ -1013,7 +1014,9 @@ export function StartComposer({
                     }
                     label={agentIdentity.label}
                     agentLabel={agentName}
-                    agentFirst
+                    // A model still to be chosen comes first: on a phone
+                    // there is no room for the Agent's name as well.
+                    agentFirst={!needsModel}
                     initials={Boolean(
                       readyAgent?.agent && madeByPerson(readyAgent.agent),
                     )}

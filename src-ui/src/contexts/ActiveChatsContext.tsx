@@ -35,13 +35,10 @@ type ActiveChatsContextType = {
       action?: {
         label: string;
         handler: () => void;
-        /** Ask first with the shared unconfirmed-message discard. */
-        confirm?: 'unconfirmed-discard';
       };
       fullAccessRefusal?: FullAccessRefusalNotice;
       sendFailure?: boolean;
       deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-      queuedRetry?: boolean;
     },
   ) => void;
   clearEphemeralMessages: (sessionId: string) => void;
@@ -113,12 +110,9 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
         action?: {
           label: string;
           handler: () => void;
-          /** Ask first with the shared unconfirmed-message discard. */
-          confirm?: 'unconfirmed-discard';
         };
         sendFailure?: boolean;
         deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-        queuedRetry?: boolean;
       },
     ) => {
       activeChatsStore.addEphemeralMessage(sessionId, message);

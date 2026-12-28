@@ -7,7 +7,7 @@ export type HomeChart = (typeof HOME_CHARTS)[number];
 /** Rows a list on Home shows before its "Show all". */
 export const HOME_LIST_ROWS = 5;
 /** Finished chats Home names; the Inbox has the rest. */
-export const HOME_FINISHED_ROWS = 3;
+const HOME_FINISHED_ROWS = 3;
 
 /** The same by the width of the page, whose steps are in `HomeView.css`. */
 export interface RowLimit {

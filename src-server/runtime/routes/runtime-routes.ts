@@ -277,6 +277,7 @@ import { createSshDeviceHostActions } from '../../services/devices/hosts/ssh-dev
 import { setConfiguredJavaHomeReader } from '../../services/devices/toolchain/device-java-runtime.js';
 import { setConfiguredAndroidSdkReader } from '../../services/devices/toolchain/device-platform-readiness.js';
 import { DeviceToolchainService } from '../../services/devices/toolchain/device-toolchain-service.js';
+import { withoutInstallation } from '../../services/engines/installations.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
 import { accountSharingOriginOptions } from '../../services/identity/account-sharing-origins.js';
@@ -355,6 +356,7 @@ import {
   taskDescriptionBeforePlan,
 } from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
+import { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { ReviewGuideError } from '../../services/pull-requests/pull-request-review-guide-errors.js';
@@ -365,6 +367,10 @@ import {
 import { PullRequestReviewGuideStore } from '../../services/pull-requests/pull-request-review-guide-store.js';
 import { matchPullRequestOpen } from '../../services/pull-requests/pull-request-watch-guard.js';
 import { FileSessionSummaryStore } from '../../services/session-summary/session-summary-store.js';
+import {
+  GitHubTool,
+  renewGitHubTool,
+} from '../../services/setup/github-tool.js';
 import { readTelemetryCompanionPrerequisites } from '../../services/telemetry-companion.js';
 import {
   prepareTelemetryCompanionArchive,
@@ -627,7 +633,10 @@ import { createUnattendedGrantRoutes } from '../../routes/agents/unattended-gran
 import { createUntrustedContentRoutes } from '../../routes/agents/untrusted-content-routes.js';
 import { createBoardRoutes } from '../../routes/board.js';
 import { createAgentConversationTitleRoutes } from '../../routes/chat/agent-conversation-title.js';
-import { createChatRoutes } from '../../routes/chat/chat.js';
+import {
+  agentBoundModelConnectionId,
+  createChatRoutes,
+} from '../../routes/chat/chat.js';
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import {
   conversationReferenceReadDeps,
@@ -648,7 +657,11 @@ import { createACPSignInRoutes } from '../../routes/connections/acp-sign-in.js';
 import { createAppHomeRoutes } from '../../routes/connections/app-home.js';
 import { createBedrockRoutes } from '../../routes/connections/bedrock.js';
 import { createConnectionRoutes } from '../../routes/connections/connections.js';
-import { createEngineSetupActionsRoutes } from '../../routes/connections/engine-setup-actions.js';
+import {
+  createEngineSetupActionsRoutes,
+  createInstalling,
+} from '../../routes/connections/engine-setup-actions.js';
+import { createGitHubToolRoutes } from '../../routes/connections/github-tool.js';
 import { createModelsRoutes } from '../../routes/connections/models.js';
 import { createProviderRoutes } from '../../routes/connections/providers.js';
 import { createConsentNativeRoutes } from '../../routes/consent/consent-native-routes.js';
@@ -1158,6 +1171,10 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
+import {
+  createOfferedModels,
+  createProviderOfferedModels,
+} from '../../services/orchestration/offered-models.js';
 import { readOrbitReceipt } from '../../services/orchestration/orbit-receipt.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
@@ -1548,6 +1565,7 @@ import {
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
 import { configureHostEnrollmentRoutes } from './host-enrollment-routes.js';
+import { inboxEngineReadiness } from './inbox-engine-readiness.js';
 import {
   agentOfConversationReader,
   composeJobOwnership,
@@ -1939,6 +1957,8 @@ export interface ConfigureRuntimeRoutesContext {
   checkOllamaAvailability: () => Promise<boolean>;
   buildRuntimeContext: () => RuntimeContext;
   getAgentConfigurationRevision: () => number | null;
+  /** Current queue tail. Settles on success or failure of the pending refresh. */
+  getAgentConfigurationQueue?: () => Promise<void>;
   /** Why a repeatedly-failed agent activation was abandoned, per slug. */
   getAgentActivationFailure?: (
     slug: string,
@@ -5249,6 +5269,18 @@ export function configureRuntimeRoutes(
   // #3851: the server's own update lifecycle, one per runtime. It checks
   // once after boot and when a newer client connects (below), never on a
   // schedule; see the coordinator's header.
+  const installing = createInstalling({
+    home: context.configLoader.getProjectHomeDir(),
+    terminals: () => context.scopedTerminals.sessions,
+  });
+  const githubTool = new GitHubTool(context.configLoader.getProjectHomeDir());
+  // Not while Station starts; a copy it never fetched is left alone.
+  setTimeout(() => {
+    void renewGitHubTool(githubTool, installing.installations).catch(
+      (error: unknown) =>
+        context.logger.warn('GitHub’s tool was not renewed', { error }),
+    );
+  }, 60_000).unref();
   const serverUpdate = new ServerUpdateCoordinator({
     provenance: resolveThisServerProvenance,
     // #4522: the managed policy's update limit, loaded once at startup.
@@ -5257,10 +5289,15 @@ export function configureRuntimeRoutes(
     },
     readDownloadPolicy: async () =>
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
+    // An installation is running work as well: a restart would cut it off.
     reserveIdleRestart: async () =>
-      context.orchestrationService.reserveIdleRestart(),
+      withoutInstallation(installing.installations, () =>
+        context.orchestrationService.reserveIdleRestart(),
+      ),
     reserveRestartReview: async () =>
-      context.orchestrationService.reserveRestartReview(),
+      withoutInstallation(installing.installations, () =>
+        context.orchestrationService.reserveRestartReview(),
+      ),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -10073,6 +10110,22 @@ export function configureRuntimeRoutes(
     eventStore: EventStore,
   ): ThreadInboxDelivery {
     const service = context.orchestrationService;
+    const offeredModels = createOfferedModels({
+      readCatalogs: async (signal) =>
+        new Map(
+          (
+            await context.connectionService.listRuntimeConnections({
+              signal,
+              includeCommands: false,
+              includePrerequisites: false,
+            })
+          ).map(({ id, runtimeCatalog }) => [id, runtimeCatalog]),
+        ),
+    });
+    const providerOfferedModels = createProviderOfferedModels({
+      readCatalog: (connectionId, timeoutMs) =>
+        context.providerService.readModelCatalog(connectionId, timeoutMs),
+    });
     return new ThreadInboxDelivery({
       ...conversationDeliveryPorts(eventStore),
       get sharedTask() {
@@ -10087,6 +10140,47 @@ export function configureRuntimeRoutes(
       store: eventStore.threadInboxStore(),
       isDeleted: (conversationId) =>
         eventStore.conversationDeletions.isDeleted(conversationId),
+      chatModel: (conversationId) =>
+        service.ownAgentStart(
+          service.currentConversationSessionId(conversationId),
+        )?.model,
+      // The route for Station's own agent takes a model by its listed name only.
+      onlyListedModels: (conversationId) =>
+        service.ownAgentStart(
+          service.currentConversationSessionId(conversationId),
+        ) !== undefined,
+      modelOffered: async (conversationId, model, patient) => {
+        const threadId = service.currentConversationSessionId(conversationId);
+        const own = service.ownAgentStart(threadId);
+        if (own) {
+          // As the chat route picks it when the message goes.
+          const providerId =
+            await context.providerService.connectionForModelOverride({
+              projectSlug: own.projectSlug,
+              agentModelConnectionId: own.agentSlug
+                ? await agentBoundModelConnectionId(
+                    context.buildRuntimeContext(),
+                    own.agentSlug,
+                    undefined,
+                  )
+                : undefined,
+            });
+          return providerId
+            ? providerOfferedModels(providerId, model, patient)
+            : undefined;
+        }
+        const connectionId = service.sessionEngineConnectionId(threadId);
+        return connectionId ? offeredModels(connectionId, model) : undefined;
+      },
+      hasQueuedFile: (file) =>
+        eventStore.readAttachmentBlob(file.blobRef)?.length === file.size,
+      engineReadiness: inboxEngineReadiness(eventStore, context),
+      hasUnconfirmedContinuation: (id, threadId, userId) =>
+        service.hasUnconfirmedContinuation(
+          id,
+          threadId,
+          readAuthorityForExecution(userId),
+        ),
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
         scheduledRunPlacementRefusal(input, Date.now()) ??
@@ -10161,7 +10255,13 @@ export function configureRuntimeRoutes(
         service.ownerWritesInSomebodyElses(conversationId, userId),
       deviceMaySend: (deviceId, since) =>
         context.environmentSecurityService.deviceMaySendChat(deviceId, since),
-      inspectDelivery: (conversationId, clientTurnId, inputDigest, userId) => {
+      inspectDelivery: (
+        conversationId,
+        clientTurnId,
+        inputDigest,
+        userId,
+        purpose,
+      ) => {
         if (!userId)
           throw new Error('The requested conversation is unavailable.');
         return service.inspectTurnDelivery(
@@ -10169,6 +10269,7 @@ export function configureRuntimeRoutes(
           clientTurnId,
           readAuthorityForExecution(userId),
           inputDigest,
+          purpose,
         );
       },
       recordPostToolSteer: (input) => service.recordPostToolSteer(input),
@@ -12069,9 +12170,19 @@ export function configureRuntimeRoutes(
   });
   context.app.route('/api/agents', enrichedAgentRoutes);
 
+  if (isPersonalHost)
+    context.app.route(
+      '/api/github-tool',
+      createGitHubToolRoutes({
+        tool: githubTool,
+        installations: installing.installations,
+        current: isRequestPrincipalCurrent,
+      }),
+    );
   context.app.route(
     '/acp',
     createEngineSetupActionsRoutes({
+      installing,
       configLoader: context.configLoader,
       personalHost: isPersonalHost,
       terminals: () => scopedTerminals.sessions,
@@ -12164,6 +12275,7 @@ export function configureRuntimeRoutes(
     createACPSignInRoutes({
       ctx: runtimeContext,
       service: engineSignInService,
+      installations: installing.installations,
     }),
   );
   // docs/decisions/remote-task-engines.md: cloud coding agents. Bound here
@@ -17977,6 +18089,10 @@ export function configureRuntimeRoutes(
       resolveProjectFolder: resolveWorkspacePath,
       memberCaller: memberCallerForRequest,
       visibility: { resolvePrincipal: resolveOrchestrationRequestPrincipal },
+      trackChanges: new TrackChanges({
+        stationHome: context.configLoader.getProjectHomeDir(),
+        workIn: (folder) => context.orchestrationService.workInFolder(folder),
+      }),
     }),
   );
   context.app.route(

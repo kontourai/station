@@ -2,6 +2,7 @@ import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { installationsFixture } from '../../../__test-utils__/installations-fixture.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   loadOrCreateAgentRegistry,
@@ -88,6 +89,7 @@ async function panel(input: {
         close: async () => undefined,
       },
     }),
+    installations: installationsFixture(makeTempDir('installations-')),
   });
   const read = async () => {
     const response = await routes.request('/connections/cursor/sign-in');

@@ -12,6 +12,7 @@ import {
   readSkillExperienceRelayContext,
   runWithAuthorizedTurnCorrelation,
 } from '../../runtime/conversation/authorized-turn-correlation.js';
+import { isOutwardSafeTurnFailureText } from '../../runtime/conversation/chat-error-marker.js';
 import {
   outwardTurnFailureText,
   writeSSEError,
@@ -3147,6 +3148,44 @@ describe('StationAgentAdapter — inner /chat error frame becomes a classified r
         details: { httpStatus: 429 },
       });
       expect(error?.message).toBe(outwardTurnFailureText(upstream));
+      expect(JSON.stringify(events)).not.toContain(SECRET);
+    },
+  );
+
+  test.each([
+    ['in the middle of its answer', 200, 'UND_ERR_SOCKET'],
+    ['before it answered', undefined, 'ECONNREFUSED'],
+  ])(
+    'a provider that went away %s is named as the reason, live and after a reload',
+    async (_when, statusCode, code) => {
+      const upstream = new APICallError({
+        message: SECRET,
+        url: 'http://127.0.0.1:11434/v1/chat/completions',
+        requestBodyValues: {},
+        statusCode,
+        cause: new TypeError('terminated', {
+          cause: Object.assign(new Error(SECRET), { code }),
+        }),
+      });
+      let wire = '';
+      await writeSSEError(
+        {
+          write: async (text: string) => {
+            wire += text;
+          },
+        },
+        upstream,
+      );
+      const { error, events } = await runFailedTurn(
+        JSON.parse(wire.slice('data: '.length).trim()),
+      );
+      expect(error).toMatchObject({
+        message: 'The model provider stopped answering.',
+        code: 'station_agent_turn_failed',
+        retriable: true,
+      });
+      expect(error?.message).toBe(outwardTurnFailureText(upstream));
+      expect(isOutwardSafeTurnFailureText(error!.message)).toBe(true);
       expect(JSON.stringify(events)).not.toContain(SECRET);
     },
   );

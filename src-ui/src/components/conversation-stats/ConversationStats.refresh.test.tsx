@@ -9,7 +9,7 @@
  * turn-end hook several awaits after the transcript row the client counts, so
  * the message-count refresh can land before the write and leave the previous
  * turn's tokens on screen — but the poll belongs to the query, where it is
- * inert while the panel is closed and paused while the tab is hidden.
+ * inert without a chat and paused while the tab is hidden.
  *
  * The real `useStats` runs here (the mock is one layer lower, at the SDK
  * query) so the assertion covers what the component passes AND what the
@@ -18,7 +18,7 @@
 
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { ConversationStats } from './ConversationStats';
+import { SharedChatUsage } from './ContextPercentage';
 
 const refetch = vi.fn();
 const statsQueryConfig = vi.hoisted(() => [] as unknown[]);
@@ -43,24 +43,28 @@ vi.mock('@kontourai/station-sdk', () => ({
   useReconnectEngineMcpServerMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
-vi.mock('./ConversationStatsModal', () => ({
-  ConversationStatsModal: () => null,
-}));
-
-function statsPanel(messageCount: number, isVisible = true) {
+function statsPanel(messageCount: number, hasChat = true) {
   return (
-    <ConversationStats
-      agentSlug="codex"
-      conversationId="conversation-1"
-      apiBase="http://station.test"
-      isVisible={isVisible}
-      onToggle={() => {}}
-      messageCount={messageCount}
-    />
+    <SharedChatUsage
+      readTarget={null}
+      source={
+        hasChat
+          ? {
+              agentSlug: 'codex',
+              conversationId: 'conversation-1',
+              apiBase: 'http://station.test',
+              messageCount,
+              poll: true,
+            }
+          : undefined
+      }
+    >
+      <span>Chat</span>
+    </SharedChatUsage>
   );
 }
 
-describe('ConversationStats refresh triggers', () => {
+describe('Chat usage refresh triggers', () => {
   beforeEach(() => {
     refetch.mockClear();
     statsQueryConfig.length = 0;
@@ -83,13 +87,13 @@ describe('ConversationStats refresh triggers', () => {
     expect(setIntervalSpy).not.toHaveBeenCalled();
   });
 
-  test('leaves the read disabled while the panel is closed', () => {
+  test('leaves the read disabled when there is no chat', () => {
     render(statsPanel(3, false));
 
     expect(statsQueryConfig[0]).toMatchObject({
       enabled: false,
-      refetchInterval: 2000,
     });
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   test('still refreshes when the transcript gains a message', () => {

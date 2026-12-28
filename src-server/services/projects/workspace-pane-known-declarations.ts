@@ -138,13 +138,13 @@ export const KNOWN_WORKSPACE_PANE_DECLARATIONS = Object.freeze([
     },
     createWorkspaceCodingFileBrowserPaneInstance,
   ),
+  // No repository is needed to open Changes: there it offers to track them.
   declaration(
     WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
     {
       rollout: 'available',
       distribution: 'enabled',
       context: { project: 'present' },
-      requirements: { gitRepository: true },
     },
     createWorkspaceCodingDiffPaneInstance,
   ),

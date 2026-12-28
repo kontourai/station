@@ -77,6 +77,12 @@ export interface LLMModelCatalog {
    * answer at all (a timeout or an abort).
    */
   reasonKind?: 'refused' | 'no-catalog' | 'unreachable';
+  /**
+   * No connection was made at all, by the error's own code. `unreachable` says
+   * less: it is also every failure that nothing more is known about, such as
+   * settings that cannot produce a request.
+   */
+  noConnection?: true;
 }
 
 export interface LLMMessage {

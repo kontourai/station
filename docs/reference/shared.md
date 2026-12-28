@@ -33,6 +33,7 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/tailscale` — Node-only Tailscale access shared by the server and CLI: the reviewed executable list (the macOS app bundle, then `tailscale` on PATH), a bounded non-throwing runner, and the MagicDNS and Serve-status readers, including `parseServeOwnedOrigins`, the rule for which Serve addresses serve only this Station
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
+- `@kontourai/station-shared/model-names` — browser-safe comparison of two names for a model, so a short name and its full name count as the same, and whether a list of models offers a name
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
 - `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
 - `@kontourai/station-shared/display-text` — re-exports `@kontourai/station-contracts/display-text` unchanged for existing callers: the browser-safe display form for untrusted text on a one-line surface (bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation)
@@ -1320,8 +1321,11 @@ stand-in for the developer tools, it is `MISSING_GIT`, a path that does not
 exist, so starting it fails with `ENOENT` as on a computer without git and
 macOS opens no "install the command line developer tools" window. The tool
 folders are looked at on each call, so tools installed later in Apple's
-standard places are used without a restart. Everything in Station that starts
-git names it through this function.
+standard places are used without a restart. The first `git` on the search path
+that can be started decides, with links followed (`programAt(path)`): a link to
+the stand-in counts as the stand-in, and a relative folder doesn't count.
+Everything in Station that starts git names it through this function.
+`gitProgram(env)` is that program by its full path, except on Windows.
 
 ### `resolveGitInfo(hint?: string)`
 

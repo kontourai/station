@@ -336,6 +336,7 @@ function NewProjectDetails({
           state={state}
           clone={clone}
           scope={scope}
+          stationName={stationName}
           onUseFolder={folderUsable ? () => choose('folder') : undefined}
         />
       )}
@@ -386,7 +387,8 @@ function NewProjectForm({
   const needsFolder =
     draft.source === 'folder' &&
     (!draft.normalizedDirectory || draft.folder.state === 'missing');
-  const needsUrl = cloning && !draft.cloneUrl.trim();
+  const needsUrl =
+    cloning && (!draft.cloneUrl.trim() || clone?.gitMissing === true);
   const confirmedFailure = clone?.failure?.nothingCreated;
   // Whatever kept the Project from being made is said at the button; only a
   // folder that was typed says it at its own field.
@@ -401,7 +403,7 @@ function NewProjectForm({
     clone?.notice ||
     (clone?.failure
       ? confirmedFailure
-        ? 'Nothing was created. Fix the address and try again.'
+        ? 'Nothing was created.'
         : "Station couldn't confirm whether the clone started. Try again to check."
       : draft.source === 'folder'
         ? 'Station works in this folder. No files are moved or copied.'

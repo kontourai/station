@@ -274,6 +274,104 @@ describe('deriveChatStatus — one status, by priority', () => {
   });
 });
 
+describe('messages that wait for a model', () => {
+  const modelHold = { waiting: 3, model: 'Opus 4.1', canChoose: true };
+
+  test('come after what stops everything and after a running turn, before background work', () => {
+    const kind = (input: Partial<ChatStatusInput>) =>
+      deriveChatStatus({ ...base, modelHold, ...input })?.kind;
+    expect(kind({})).toBe('held');
+    expect(kind({ observationUnavailable: true })).toBe('blocked');
+    expect(kind({ approvalCount: 1 })).toBe('approval');
+    expect(kind({ inputCount: 1 })).toBe('answer');
+    expect(kind({ turnLive: true })).toBe('working');
+    expect(
+      kind({ backgroundWork: { agent: 1, command: 0, monitor: 0, tool: 0 } }),
+    ).toBe('held');
+    expect(
+      deriveChatStatus({ ...base, modelHold: { ...modelHold, waiting: 1 } })
+        ?.label,
+    ).toBe('1 message waiting');
+  });
+
+  test('say how many, why, and what one press does', () => {
+    const onShowWaiting = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, modelHold })}
+        onShowWaiting={onShowWaiting}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '3 messages waiting. Opus 4.1 is no longer offered. Choose a model',
+      }),
+    );
+    expect(onShowWaiting).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe(
+      '3 messages waiting. Opus 4.1 is no longer offered.',
+    );
+  });
+
+  test('a connection nobody answers at is named once, and a press opens the list', () => {
+    const status = deriveChatStatus({
+      ...base,
+      modelHold: { waiting: 1, connection: 'Ollama', canChoose: false },
+    });
+    expect(status).toMatchObject({
+      label: '1 message waiting for Ollama',
+      details: [],
+      action: 'show-waiting',
+    });
+    expect(status).not.toHaveProperty('reason');
+  });
+
+  test('somebody who cannot choose reads why, and is offered no choice', () => {
+    const onShowWaiting = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({
+          ...base,
+          modelHold: { ...modelHold, canChoose: false },
+        })}
+        onShowWaiting={onShowWaiting}
+      />,
+    );
+    expect(screen.queryByText('Choose a model')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '3 messages waiting. Opus 4.1 is no longer offered. Show the list',
+      }),
+    );
+    expect(onShowWaiting).toHaveBeenCalledOnce();
+  });
+
+  test('one that was not sent comes first, and is said once however the numbers move', () => {
+    const at = (notSent: number, waiting: number) =>
+      deriveChatStatus({
+        ...base,
+        modelHold: { notSent, waiting, connection: 'Ollama', canChoose: false },
+      });
+    const { rerender } = render(
+      <ChatStatusPill status={at(1, 3)} onShowWaiting={vi.fn()} />,
+    );
+    expect(screen.getByRole('button').textContent).toBe(
+      '1 message wasn’t sent',
+    );
+    const spoken = screen.getByRole('status');
+    expect(spoken.textContent).toBe('A message wasn’t sent');
+    rerender(<ChatStatusPill status={at(2, 2)} onShowWaiting={vi.fn()} />);
+    expect(screen.getByRole('button').textContent).toBe(
+      '2 messages weren’t sent',
+    );
+    expect(spoken.textContent).toBe('A message wasn’t sent');
+    rerender(<ChatStatusPill status={at(0, 4)} onShowWaiting={vi.fn()} />);
+    expect(spoken.textContent).toBe('Messages are waiting for Ollama');
+    rerender(<ChatStatusPill status={at(0, 3)} onShowWaiting={vi.fn()} />);
+    expect(spoken.textContent).toBe('Messages are waiting for Ollama');
+  });
+});
+
 describe('ChatStatusPill', () => {
   test('an unobservable conversation offers a visible Resync that re-reads it, not a re-pair', () => {
     const onRepair = vi.fn();

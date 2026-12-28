@@ -3,8 +3,11 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import type { useNewProjectClone } from '../../hooks/useNewProjectClone';
 import type { useNewProjectModalState } from '../../hooks/useNewProjectModalState';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
 import { ErrorState } from '../state';
+import { GitMissingNotice } from './GitMissingNotice';
 import { RepositoryProviderPicker } from './RepositoryProviderPicker';
+import './CloneNotice.css';
 
 type NewProjectModalState = ReturnType<typeof useNewProjectModalState>;
 type Clone = ReturnType<typeof useNewProjectClone>;
@@ -14,11 +17,13 @@ export function NewProjectCloneSource({
   state,
   clone,
   scope,
+  stationName,
   onUseFolder,
 }: {
   state: NewProjectModalState;
   clone: Clone;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  stationName: string;
   /** Absent for a client that cannot choose a folder on the host. */
   onUseFolder?: () => void;
 }) {
@@ -29,7 +34,12 @@ export function NewProjectCloneSource({
   const detailsId = useId();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const { failure } = clone;
-  const flagged = clone.malformed || failure !== null;
+  // Only a failure the address may have caused marks the address.
+  const flagged = clone.malformed || failure?.address === true;
+  if (clone.gitMissing)
+    return (
+      <GitMissingNotice stationName={stationName} onUseFolder={onUseFolder} />
+    );
   return (
     <>
       <RepositoryProviderPicker
@@ -64,36 +74,39 @@ export function NewProjectCloneSource({
           </p>
         )}
       </div>
-      {failure && (
-        <div id={reasonId}>
+      {failure?.gitHubSignIn && (
+        <div id={reasonId} className="clone-notice-slot">
+          <GitHubSignInCard
+            authority={scope}
+            stationName={stationName}
+            title="This repository needs a GitHub sign-in"
+            forRefusedCopy
+            onSignedIn={clone.create}
+          />
+        </div>
+      )}
+      {failure && !failure.gitHubSignIn && (
+        <div id={reasonId} className="clone-notice-slot">
           <ErrorState
             variant="compact"
-            className="new-project-modal__clone-failure"
+            className="clone-notice"
             title={failure.title}
-            description={failure.reason}
+            description={
+              failure.reason ??
+              `Check the address, and that ${stationName}'s computer can open it.`
+            }
             action={
-              <>
-                <div className="new-project-modal__clone-failure-bar">
-                  <div className="new-project-modal__clone-failure-actions">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="new-project-modal__try-again"
-                      onClick={clone.create}
-                    >
-                      Try again
+              (onUseFolder || failure.details.length > 0) && (
+                <>
+                  {onUseFolder && (
+                    <Button variant="ghost" tone="link" onClick={onUseFolder}>
+                      Use a folder instead
                     </Button>
-                    {onUseFolder && (
-                      <Button variant="ghost" tone="link" onClick={onUseFolder}>
-                        Use a folder instead
-                      </Button>
-                    )}
-                  </div>
+                  )}
                   {failure.details.length > 0 && (
                     <Button
                       variant="ghost"
                       tone="link"
-                      className="new-project-modal__clone-failure-toggle"
                       aria-expanded={detailsOpen}
                       aria-controls={detailsId}
                       onClick={() => setDetailsOpen((open) => !open)}
@@ -101,18 +114,15 @@ export function NewProjectCloneSource({
                       Details
                     </Button>
                   )}
-                </div>
-                {detailsOpen && failure.details.length > 0 && (
-                  <div
-                    className="new-project-modal__clone-failure-details"
-                    id={detailsId}
-                  >
-                    {failure.details.map((line) => (
-                      <p key={line}>{line}</p>
-                    ))}
-                  </div>
-                )}
-              </>
+                  {detailsOpen && failure.details.length > 0 && (
+                    <div className="clone-notice__details" id={detailsId}>
+                      {failure.details.map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )
             }
           />
         </div>

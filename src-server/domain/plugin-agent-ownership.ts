@@ -70,7 +70,7 @@ export const AGENT_CHATS_DIR = 'memory';
  */
 export const KEPT_AGENT_CHATS_FILE = '.station-kept-chats.json';
 
-export function holdsFiles(directory: string): boolean {
+function holdsFiles(directory: string): boolean {
   if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory())
     return false;
   return readdirSync(directory, { withFileTypes: true }).some((entry) =>

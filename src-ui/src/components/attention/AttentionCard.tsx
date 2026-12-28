@@ -1604,7 +1604,7 @@ export function GateReEvaluateAction({
  * shows everything that is missing, and an agent's question in its Task. The
  * entry says what it is about and has the one step there.
  */
-export function OneStepThere({
+function OneStepThere({
   href,
   label,
   onOpen,

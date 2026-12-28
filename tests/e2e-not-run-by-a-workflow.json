@@ -43,34 +43,5 @@
     "tests/workspace-pane-host-actions-live.spec.ts",
     "tests/workspace-pane-host-actions.spec.ts"
   ],
-  "exceptions": {
-    "tests/all-work.spec.ts": {
-      "reason": "New: the page that lists all work, with its filters and what each row opens. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "Home (feat/question-one-name)"
-    },
-    "tests/automation-restart.spec.ts": {
-      "reason": "New: walks an automation through real restarts of Station. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "Automations (joined with the Inbox)"
-    },
-    "tests/chat-deleted-for-good.spec.ts": {
-      "reason": "New: deletes a chat in a running Station and searches its folder for what is left. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "The chat list (feat/chats-on-inbox)"
-    },
-    "tests/home-dashboard.spec.ts": {
-      "reason": "New: Home under its message box at phone and computer widths, and that nothing on it moves while its answers arrive. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "Home (feat/question-one-name)"
-    },
-    "tests/home-invited.spec.ts": {
-      "reason": "New: Home for a person who was invited: what is shared with them and nothing else. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "Home (feat/question-one-name)"
-    },
-    "tests/restart-while-asked.spec.ts": {
-      "reason": "New: restarts Station while an agent waits for an answer. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "The chat list (feat/chats-on-inbox)"
-    },
-    "tests/undo-finishes.spec.ts": {
-      "reason": "All 12 cases passed in one local run on 27 December 2026, at e029d98d3c on a Mac. No workflow runs it yet: that comes with a change of its own to the browser lists.",
-      "owner": "Undo in Boards, apps and the Inbox (recovered/undo-results)"
-    }
-  }
+  "exceptions": {}
 }

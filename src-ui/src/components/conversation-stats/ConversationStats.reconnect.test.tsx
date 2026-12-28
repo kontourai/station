@@ -1,12 +1,5 @@
 // @vitest-environment jsdom
 
-/**
- * The engine MCP panel's Sign in / Reconnect reach the Session's engine:
- * ConversationStats owns the mutation and hands the real modal its handler,
- * the in-flight server and the outcome line. The SDK mutation is the seam
- * mocked here; the route and the client have their own tests.
- */
-
 import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-commands';
 import {
   cleanup,
@@ -17,46 +10,31 @@ import {
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  ConversationStats,
+  ChatDetailsToolServers,
   engineMcpReconnectNotice,
-} from './ConversationStats';
+} from '../chat-dock/ChatDetailsSetup';
 
 const mutateAsync = vi.hoisted(() => vi.fn());
 
-vi.mock('@kontourai/station-sdk', () => ({
-  useStatsQuery: () => ({
-    data: {
-      modelId: 'claude-sonnet-4.6',
-      turns: 1,
-      toolCalls: 0,
-      measurement: { source: 'engine-events', provider: 'acp' },
-    },
-    error: null,
-    refetch: vi.fn(),
-    isLoading: false,
-  }),
-  StationHttpError: class extends Error {},
-  useConversationUsageTreeQuery: () => ({
-    data: undefined,
-    error: null,
-    isPending: false,
-    fetchStatus: 'idle',
-  }),
-  useReconnectEngineMcpServerMutation: () => ({ mutateAsync }),
-}));
+const scope = {
+  apiBase: 'http://station.test',
+  authorityKey: 'reader',
+  isCurrent: () => true,
+};
 
-// Failure wording has its own owner and tests; here it only has to reach
-// the panel.
-vi.mock('../../utils/errorText', () => ({
-  userFacingErrorMessage: (error: unknown) =>
-    error instanceof Error ? error.message : String(error),
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  reconnectOrchestrationEngineMcpServer: mutateAsync,
 }));
-
-// The compaction control reads the Station's connections; it is not under
-// test here.
-vi.mock('./ContextCompactionControl', () => ({
-  ContextCompactionControl: () => null,
+vi.mock('../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
 }));
+// A reconnect's outcome is a toast, not a line in Details.
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../contexts/ToastContext', () => ({
+  useToast: () => ({ showToast }),
+}));
+const toastText = () => showToast.mock.calls.at(-1)?.[0];
 
 const SERVERS = [
   {
@@ -67,17 +45,17 @@ const SERVERS = [
   { name: 'tracker', state: 'failed' as const, scope: 'session' as const },
 ];
 
-function panel(executionThreadId?: string, engineMcpReconnect = true) {
+function panel(
+  executionThreadId?: string,
+  engineMcpReconnect = true,
+  canMutate = true,
+) {
   return (
-    <ConversationStats
-      agentSlug="kiro"
-      conversationId="conversation-1"
-      apiBase="http://station.test"
-      isVisible
-      onToggle={() => {}}
-      engineMcpServers={SERVERS}
-      engineMcpReconnect={engineMcpReconnect}
-      {...(executionThreadId ? { executionThreadId } : {})}
+    <ChatDetailsToolServers
+      sessionId={executionThreadId}
+      servers={SERVERS}
+      canReconnect={engineMcpReconnect ? true : undefined}
+      canMutate={canMutate}
     />
   );
 }
@@ -87,23 +65,58 @@ afterEach(() => {
   mutateAsync.mockReset();
 });
 
-describe('ConversationStats engine MCP reconnect', () => {
+describe('Chat Details tool servers', () => {
   test('Sign in asks the Session’s engine to start the sign-in and says what came of it', async () => {
     mutateAsync.mockResolvedValue({ kind: 'answered', success: true });
-    render(panel('thread-live'));
+    const view = render(panel('thread-live'));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Sign in: docs' }),
     );
     expect(mutateAsync).toHaveBeenCalledWith({
+      apiBase: scope.apiBase,
+      requestScope: scope,
       threadId: 'thread-live',
       serverName: 'docs',
       startOAuth: true,
     });
-    expect(
-      await screen.findByText(
+    await waitFor(() =>
+      expect(toastText()).toBe(
         'Asked the engine to sign in to docs. Its sign-in link appears in the chat.',
       ),
-    ).toBeTruthy();
+    );
+    view.unmount();
+    render(panel('thread-live'));
+    expect(screen.queryByText(/Its sign-in link appears/)).toBeNull();
+  });
+
+  test('an engine error text containing https:// renders as text, with no link', () => {
+    const url = 'https://sign-in.example.test/oauth?state=abc';
+    const view = render(
+      <ChatDetailsToolServers
+        sessionId="thread-live"
+        servers={[
+          {
+            name: 'docs',
+            state: 'failed',
+            scope: 'engine-config',
+            error: `Sign-in expired. Visit ${url} to continue.`,
+          },
+        ]}
+        canReconnect
+        canMutate
+      />,
+    );
+    expect(view.container.textContent).toContain(url);
+    expect(view.container.querySelector('a')).toBeNull();
+  });
+
+  test('a read-only chat shows server state without an action', () => {
+    render(panel('thread-live', true, false));
+    expect(screen.getByText('Sign in')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Sign in|Reconnect/ }),
+    ).toBeNull();
+    expect(mutateAsync).not.toHaveBeenCalled();
   });
 
   test('Reconnect sends no sign-in, and an engine refusal is shown as the engine said it', async () => {
@@ -117,13 +130,15 @@ describe('ConversationStats engine MCP reconnect', () => {
       await screen.findByRole('button', { name: 'Reconnect: tracker' }),
     );
     expect(mutateAsync).toHaveBeenCalledWith({
+      apiBase: scope.apiBase,
+      requestScope: scope,
       threadId: 'thread-live',
       serverName: 'tracker',
       startOAuth: false,
     });
-    expect(
-      await screen.findByText('Server tracker is not configured'),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(toastText()).toBe('Server tracker is not configured'),
+    );
   });
 
   test('a failed request is said, not swallowed', async () => {
@@ -132,12 +147,9 @@ describe('ConversationStats engine MCP reconnect', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Sign in: docs' }),
     );
-    await waitFor(() =>
-      expect(
-        // The dialog is portalled out of the render container.
-        document.querySelector('.engine-mcp-status__notice')?.textContent,
-      ).toBe('Session not live'),
-    );
+    await waitFor(() => expect(toastText()).toBe('Couldn’t reconnect docs.'));
+    // A refusal offers the next step beside it, in the notice.
+    expect(showToast.mock.calls.at(-1)?.[3]?.[0]?.label).toBe('Try again');
     // The button is usable again once the request settled.
     expect(
       (
@@ -151,7 +163,7 @@ describe('ConversationStats engine MCP reconnect', () => {
   test('with no live Session to command, the panel offers no action', async () => {
     render(panel());
     expect(
-      await screen.findByRole('region', { name: 'Engine MCP servers' }),
+      await screen.findByRole('region', { name: 'Tool servers' }),
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /Sign in:|Reconnect:/ }),
@@ -162,7 +174,7 @@ describe('ConversationStats engine MCP reconnect', () => {
   test('a live Session whose engine cannot reconnect (Codex) gets no action', async () => {
     render(panel('thread-live', false));
     expect(
-      await screen.findByRole('region', { name: 'Engine MCP servers' }),
+      await screen.findByRole('region', { name: 'Tool servers' }),
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /Sign in:|Reconnect:/ }),

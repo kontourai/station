@@ -107,10 +107,13 @@ import type {
   SteerTurnResult,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  CONTINUATION_UNCONFIRMED_CODE,
+  CONTINUATION_UNSTARTED_CODE,
   CONVERSATION_CONTEXT_UNAVAILABLE_CODE,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   PENDING_TURN_INTERRUPT_TTL_MS,
   SESSION_CONFIGURATION_REPLACED_CODE,
+  unconfirmedStartMessage,
 } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { projectEffortApplies } from '@kontourai/station-contracts/project';
@@ -386,6 +389,7 @@ import { sessionCorrelationBindings } from '../../utils/logger-correlation.js';
 import {
   canonicalPath,
   isCanonicalPathStrictlyWithin,
+  isCanonicalPathWithin,
 } from '../../utils/path-containment.js';
 import {
   expandTilde,
@@ -847,7 +851,10 @@ import {
   WorkspaceExecutionBarrier,
   WorkspaceExecutionUnknownError,
 } from './workspace-execution-barrier.js';
-import { resolveWorkspaceIdentity } from './workspace-identity.js';
+import {
+  resolveFolders,
+  resolveWorkspaceIdentity,
+} from './workspace-identity.js';
 
 /** The open point read's one read of the current child, reused by the resolver. */
 interface CurrentConversationOpenRead {
@@ -1085,6 +1092,7 @@ const ENDING_COMMANDS: ReadonlySet<OrchestrationCommand['type']> = new Set([
 ]);
 
 export class OrchestrationCommandDispatchError extends Error {
+  readonly unsupportedAttachmentKinds?: AttachmentInputUnsupportedError['unsupportedAttachmentKinds'];
   readonly code?: string;
   readonly outcome?: 'indeterminate';
   readonly retryable?: boolean;
@@ -1123,6 +1131,8 @@ export class OrchestrationCommandDispatchError extends Error {
       if (this.kind === 'indeterminate') this.failurePhase = 'indeterminate';
     }
     if (refusal && !indeterminateTurnStart) {
+      if (refusal instanceof AttachmentInputUnsupportedError)
+        this.unsupportedAttachmentKinds = refusal.unsupportedAttachmentKinds;
       this.kind = refusal.kind;
       this.retryable = refusal.retryable;
       this.failurePhase = refusal.failurePhase;
@@ -3545,6 +3555,8 @@ export class OrchestrationService {
    * restart can recreate the adapter's private quota routing identity.
    */
   private readonly sessionConnectionIds = new Map<string, string>();
+  /** Conversations last published as waiting for a model. */
+  private readonly heldQueues = new Map<string, string>();
   private readonly quarantinedThreads = new Set<string>();
   /**
    * Threads whose engine a recovery just started as a new engine session
@@ -3935,10 +3947,12 @@ export class OrchestrationService {
           });
         };
       },
-      inboxChanged: (conversationId) =>
+      inboxChanged: (conversationId) => {
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {
           conversationId,
-        }),
+        });
+        this.publishHeldQueue(conversationId);
+      },
     });
     this.resolveProjectSessionDirectory =
       options.resolveProjectSessionDirectory;
@@ -4585,6 +4599,32 @@ export class OrchestrationService {
     // assigned above; constructing it earlier would silently capture
     // undefined for both. Nothing mutates `options` post-construction.
     this.conversationLineage = new ConversationLineage({
+      checkEmptyContinuation: (id, scope, action) => {
+        const store = this.options.eventStore;
+        const lineage = store?.conversationSessions(id);
+        const tail = lineage?.at(-1);
+        if (
+          !store ||
+          !lineage ||
+          !tail ||
+          this.startsUnderway.has(tail.sessionId) ||
+          !this.sessionEventReads.hasEmptyContinuation(lineage) ||
+          !this.canUserReadConversation(id, scope)
+        )
+          return;
+        if (store.hasUnconfirmedSessionStart(tail.sessionId))
+          throw Object.assign(
+            new Error(unconfirmedStartMessage(action === 'send')),
+            { code: CONTINUATION_UNCONFIRMED_CODE },
+          );
+        if (action === 'change')
+          throw Object.assign(
+            new Error(
+              "This chat can't change while its last start is unfinished. Continue in a new chat.",
+            ),
+            { code: CONTINUATION_UNSTARTED_CODE },
+          );
+      },
       ...(options.eventStore ? { eventStore: options.eventStore } : {}),
       logger: options.logger,
       recordedSessionOwnerId: (threadId) =>
@@ -7022,6 +7062,7 @@ export class OrchestrationService {
       }
       return activity;
     };
+    const heldModels = eventStore?.threadInboxStore().heldModels();
     // #2310: the lineage half of the Draft fold, batched beside the reads
     // above for the same reason — one query for the whole list.
     const conversationDraftFactsByThread =
@@ -7070,6 +7111,10 @@ export class OrchestrationService {
               conversationActivity.conversationId,
             )
           : undefined;
+        const heldModel =
+          conversationActivity && currentSessionId === threadId
+            ? heldModels?.get(conversationActivity.conversationId)
+            : undefined;
         const conversationDraftFacts =
           conversationDraftFactsByThread?.get(threadId);
         const conversationName = nameByThread?.get(threadId);
@@ -7093,6 +7138,7 @@ export class OrchestrationService {
           ...(currentSessionId && readableThreadSet.has(currentSessionId)
             ? { currentSessionId }
             : {}),
+          ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
           ...(conversationFirstPromptedTurn
             ? { conversationFirstPromptedTurn }
             : {}),
@@ -8186,6 +8232,15 @@ export class OrchestrationService {
       this.conversationActivity?.readForThread(threadId);
     const conversationDraftFacts =
       this.options.eventStore?.conversationDraftFacts(threadId);
+    const heldModel =
+      conversationActivity &&
+      this.conversationActivity?.currentSessionId(
+        conversationActivity.conversationId,
+      ) === threadId
+        ? this.options.eventStore
+            ?.threadInboxStore()
+            .heldModel(conversationActivity.conversationId)
+        : undefined;
     return {
       session: buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
@@ -8203,6 +8258,7 @@ export class OrchestrationService {
         engineStartWait: this.engineStartWaits.get(threadId)?.observation,
         readChildWork: this.readChildWork,
         ...(conversationActivity ? { conversationActivity } : {}),
+        ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
         ...(conversationFirstPromptedTurn
           ? { conversationFirstPromptedTurn }
           : {}),
@@ -8467,6 +8523,26 @@ export class OrchestrationService {
     return readSessionDispatchFacts(store, threadId);
   }
 
+  /** A previous start can hold the Session busy forever. This is a read only. */
+  hasUnconfirmedContinuation(
+    conversationId: string,
+    threadId: string,
+    authority: SessionReadScope,
+  ): boolean {
+    const store = this.options.eventStore;
+    if (
+      !store?.hasUnconfirmedSessionStart(threadId) ||
+      this.startsUnderway.has(threadId)
+    )
+      return false;
+    const lineage = store.conversationSessions(conversationId);
+    return (
+      lineage.at(-1)?.sessionId === threadId &&
+      this.sessionEventReads.hasEmptyContinuation(lineage) &&
+      this.canUserReadConversation(conversationId, authority)
+    );
+  }
+
   currentConversationSessionId(conversationId: string): string {
     return this.conversationLineage.currentConversationSessionId(
       conversationId,
@@ -8664,6 +8740,7 @@ export class OrchestrationService {
     clientTurnId: string,
     authority: SessionReadScope,
     inputDigest?: string,
+    purpose?: 'replace-refused',
   ): ReturnType<ConversationLineage['inspectTurnDelivery']> {
     this.initialize();
     return this.conversationLineage.inspectTurnDelivery(
@@ -8671,6 +8748,7 @@ export class OrchestrationService {
       clientTurnId,
       authority,
       inputDigest,
+      purpose,
     );
   }
 
@@ -8703,7 +8781,10 @@ export class OrchestrationService {
         new Error("This message key belongs to someone else's queued message."),
         { code: 'inbox_key_held' },
       );
-    if (pending?.retired) throw new ClientTurnInputConflictError();
+    if (pending?.retired)
+      throw new ClientTurnInputConflictError(
+        'This message was replaced. Check the queue for the new message.',
+      );
     return pending;
   }
 
@@ -10004,8 +10085,13 @@ export class OrchestrationService {
         stationId: 'local',
         canReadConversation: (id, scope) =>
           this.canUserReadConversation(id, scope),
-        conversationThreadIds: (id) =>
-          eventStore.conversationSessions(id).map((entry) => entry.sessionId),
+        conversationThreadIds: (id) => {
+          const lineage = eventStore.conversationSessions(id);
+          const sessions = this.sessionEventReads.hasEmptyContinuation(lineage)
+            ? lineage.slice(0, -1)
+            : lineage;
+          return sessions.map((entry) => entry.sessionId);
+        },
         listUsageReceiptEventsForThreads: (threadIds, limit) =>
           eventStore.listUsageReceiptEventsForThreads(threadIds, limit),
         listChildWorkHistoryForThreads: (threadIds) =>
@@ -10365,8 +10451,11 @@ export class OrchestrationService {
     const store = this.options.eventStore;
     const lineage = store?.conversationSessions(conversationId) ?? [];
     if (lineage.length > 0)
-      return lineage.every((linked) =>
-        this.sessionAuthz.canReadSession(linked.sessionId, authority),
+      return lineage.every(
+        (linked, index) =>
+          this.sessionAuthz.canReadSession(linked.sessionId, authority) ||
+          (index === lineage.length - 1 &&
+            this.sessionEventReads.foldsEmptyContinuation(lineage, authority)),
       );
     if (store?.conversationForSession(conversationId)) return false;
     return this.sessionAuthz.canReadSession(conversationId, authority);
@@ -10385,15 +10474,19 @@ export class OrchestrationService {
   ): boolean {
     this.initialize();
     const store = this.options.eventStore;
-    return (
-      store !== undefined &&
-      this.canUserReadConversation(conversationId, authority) &&
-      this.canUserRenameSession(
-        store.conversationSessions(conversationId).at(-1)?.sessionId ??
-          conversationId,
-        authority,
-        narrowed,
-      )
+    if (!store || !this.canUserReadConversation(conversationId, authority))
+      return false;
+    const lineage = store.conversationSessions(conversationId);
+    const current = this.sessionEventReads.foldsEmptyContinuation(
+      lineage,
+      authority,
+    )
+      ? lineage.at(-2)
+      : lineage.at(-1);
+    return this.canUserRenameSession(
+      current?.sessionId ?? conversationId,
+      authority,
+      narrowed,
     );
   }
 
@@ -20013,19 +20106,64 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * A queue that starts or stops waiting for a model or a connection changes its chat's state
+   * in every list, and no Session event says so: re-read those lists.
+   */
+  private publishHeldQueue(conversationId: string): void {
+    const held = this.options.eventStore
+      ?.threadInboxStore()
+      .heldOn(conversationId);
+    if (held === this.heldQueues.get(conversationId)) return;
+    if (held) this.heldQueues.set(conversationId, held);
+    else this.heldQueues.delete(conversationId);
+    const threadId = this.currentConversationSessionId(conversationId);
+    this.options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+      threadId,
+      canRead: (scope: SessionReadScope) =>
+        this.canUserReadSession(threadId, scope),
+    });
+  }
+
+  /** What a Session of Station's own agent was started with, if it is one. */
+  ownAgentStart(
+    threadId: string,
+  ): { agentSlug?: string; projectSlug?: string; model?: string } | undefined {
+    if (this.threadProviderForPosture(threadId) !== 'station-agent')
+      return undefined;
+    // What a turn that names no model runs on.
+    const model =
+      this.sessionReadModel.get(threadId)?.model ??
+      this.options.eventStore?.readSessionByThread(threadId)?.model;
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    const text = (value: unknown) =>
+      typeof value === 'string' && value ? value : undefined;
+    const agentSlug =
+      text(metadata?.executionAgentId) ?? text(metadata?.agentSlug);
+    const projectSlug = text(metadata?.projectSlug);
+    return {
+      ...(agentSlug ? { agentSlug } : {}),
+      ...(projectSlug ? { projectSlug } : {}),
+      ...(model ? { model } : {}),
+    };
+  }
+
+  /** The engine connection a Session was started on, when recorded. */
+  sessionEngineConnectionId(threadId: string): string | undefined {
+    const started =
+      this.sessionConnectionIds.get(threadId) ??
+      this.readLatestSessionStartMetadata(threadId)?.connectionId;
+    return typeof started === 'string' && started ? started : undefined;
+  }
+
   private acpApprovalControlOfThread(
     threadId: string,
     provider: EngineId,
     connectionId?: string,
   ): AcpApprovalControl | undefined {
     if (provider !== 'acp') return undefined;
-    const started =
-      connectionId ??
-      this.sessionConnectionIds.get(threadId) ??
-      this.readLatestSessionStartMetadata(threadId)?.connectionId;
-    return typeof started === 'string' && started
-      ? this.options.acpApprovalControl?.(started)
-      : undefined;
+    const started = connectionId ?? this.sessionEngineConnectionId(threadId);
+    return started ? this.options.acpApprovalControl?.(started) : undefined;
   }
 
   private threadProviderForPosture(threadId: string): EngineId | undefined {
@@ -22175,6 +22313,30 @@ export class OrchestrationService {
         ({ cwd: candidate }) => this.workspaceFolderKey(candidate) === folder,
       )
       .map(({ sessionId }) => sessionId);
+  }
+
+  /**
+   * Whether an agent works in `folder` (resolved), in a folder inside it or in
+   * one around it; background commands and helpers count. `unknown` when one of
+   * their folders gives no answer in time.
+   */
+  async workInFolder(
+    folder: string,
+  ): Promise<'nobody' | 'somebody' | 'unknown'> {
+    this.retryPendingStartsAtOnce();
+    const at = await resolveFolders(
+      this.activeWorkspaceWriters(new Set()).map(({ cwd }) => cwd),
+    );
+    if (
+      at.some(
+        (their) =>
+          their !== undefined &&
+          (isCanonicalPathWithin(folder, their) ||
+            isCanonicalPathWithin(their, folder)),
+      )
+    )
+      return 'somebody';
+    return at.includes(undefined) ? 'unknown' : 'nobody';
   }
 
   private activeWorkspaceWriters(excluded: ReadonlySet<string>) {

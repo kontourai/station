@@ -68,8 +68,6 @@
 
     "src-ui/src/components/chat/PortableDraftsMenu.tsx",
 
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx",
-
     "packages/contracts/src/device-settings.ts",
 
     "src-ui/src/components/status/chatStatus.ts",

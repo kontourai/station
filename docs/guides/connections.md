@@ -2431,13 +2431,21 @@ operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported, except
 for a repository added to an existing Project: the Project names it by an
 address other Stations can reach, so a path is refused before it is copied.
-If Station refuses the source or the clone fails, the form stays open beside
-the URL with **Try again**, **Use a folder instead** (only where a folder can be
-chosen) and **Details** (the operation id and the server's record), and the
-footer says nothing was created once the Station has confirmed it. A refusal
-(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
-one fixed sentence that cannot say why, so the form reads "Station couldn't clone
-this repository." and does not guess. A request the Station never answered is
+Without Git on the Station computer, choosing **Clone from Git** says "Git isn't
+installed on" that Station, with **Use a folder** where a folder can be chosen,
+and **Add a repository** says the same. Station looks again every five seconds,
+so the form comes back once Git is there. On a Mac without Apple's developer
+tools it never starts `/usr/bin/git`, which would open Apple's install window.
+
+If Station refuses the source or the clone fails, the form stays open and the
+reason stands beside the URL, with **Use a folder instead** (only where a folder
+can be chosen) and **Details** (the operation id and the server's record).
+**Try again** is the form's own button, and the footer says nothing was created
+once the Station has confirmed it. A refusal (HTTP 400) carries its own plain
+sentence. A clone that failed is recorded with one fixed sentence, so the form
+reads "Station couldn't clone this repository." and asks to check the address
+and whether the Station's computer can open it. Only a clone that failed because
+Git is missing is recorded with that cause. A request the Station never answered is
 not called nothing-created: Try again asks the same operation again, and an
 operation the Station has no record of starts a fresh attempt.
 Two git operations keep the account's own configuration, because they are the only
@@ -2480,15 +2488,32 @@ the provider's returned clone transport. It does not clone automatically or
 establish that the host's separate Git credentials can access that repository.
 Discovery checks the account before and after listing, withholds late results
 after Station authority changes, and never reads or returns provider tokens.
-If the CLI or sign-in is unavailable, sign in on the host with `gh auth login`
-or `glab auth login`, retry, or choose **URL** and paste the address of the repository. Self-hosted forges remain an
+Without them, choose **URL** and paste the address of the repository. Self-hosted forges remain an
 explicit-URL flow; the account pickers target `github.com` and `gitlab.com`.
-When Station can identify a missing CLI or a provider sign-in failure, the
-picker shows installation or sign-in steps for that Station. The sign-in
-card shows the exact command and the Station. **Copy command** puts it on the
-clipboard. **Run in terminal** starts the fixed provider command in a fresh
+When Station can identify a missing CLI, the picker shows its installation steps
+for that Station.
+
+**Sign in to GitHub** works from any device, a phone too, and needs no terminal.
+It shows a code; **Copy and open GitHub** copies it and opens
+`github.com/login/device`. Enter the code there, and the repositories appear by
+themselves. Station runs GitHub's own `gh auth login` on its computer, keeps no
+token, and confirms the sign-in by asking GitHub. Then it runs
+`gh auth setup-git`, so that Git there uses the sign-in for `github.com`; without
+that a private repository would be listed but not cloned. If Git's settings there
+already name another sign-in for exactly GitHub's address, they stay as they are,
+and the window says so before you sign in; a general helper such as the Mac's
+keychain doesn't count as one. With Station's own copy of `gh`, those settings are
+not touched: Station lends it to its own clone and to **Push** in Changes, and agents
+can't use the sign-in in their own commands. A code lasts 15 minutes.
+Only the Station's operator can start, see or cancel the sign-in. When a copy
+fails because Git has no sign-in for GitHub, the same **Sign in to GitHub** stands
+in its place, and the copy goes on afterwards; with an account that is signed in
+already it only lets Git use it, without a code.
+
+For GitLab, the sign-in card shows the exact command and the Station. **Copy
+command** puts it on the clipboard. **Run in terminal** starts it in a fresh
 interactive terminal when this Station and the current dock Project allow it.
-Complete provider authorization, then retry the repository list.
+Complete the authorization, then retry the repository list.
 
 The Project overview and Sources open the repository tiles directly.
 Repository names link to their Git host. The overview marks which repository
@@ -2589,10 +2614,9 @@ read remains bounded by its original deadline.
 The account/scopes describe this Station’s `gh`, not a verified repository grant.
 Git may use another SSH key or credential helper. Other providers’ authentication
 is not reported here. Project/repository credential bindings are not managed in
-this view. **Sign-in help** names the owning machine and its supported `gh auth
-status` / `gh auth login --hostname github.com` commands; the browser cannot start
-remote sign-in. No connection credentials are copied to the browser or another
-Station. The metadata API and its legacy-compatible opt-in are described in the
+this view. When the sign-in needs attention, **Sign in to GitHub** starts it here
+with a code, as in the repository picker. No connection credentials are copied to
+the browser or another Station. The metadata API and its legacy-compatible opt-in are described in the
 [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
 
 Sources combines repository repair with knowledge-store
@@ -3199,6 +3223,14 @@ components with sample API responses and end before a remote sign-in or tool cal
 
 Each relationship has one clear home:
 
+- **Engines** lists, below the engines, **Tools on** the computer Station runs
+  on: Git, and GitHub with the account that is signed in. Each has its state and
+  one button: **Install Git**, **Set up GitHub**, **Sign in** or **Sign out**.
+  Only the Station operator sees it. A Project's repositories and the list of
+  your GitHub repositories name the account and link here, because the sign-in
+  belongs to the computer. Signing out needs the internet, since GitHub withdraws
+  the sign-in too; without it Station says that it didn't work, and you stay
+  signed in.
 - **Computers** combines saved Station and SSH relationships. Its rows distinguish
   authorization from observed reachability. **Add computer** asks whether to
   invite a device, connect another Station, or run work over SSH. Connecting a

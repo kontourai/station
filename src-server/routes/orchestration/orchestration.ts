@@ -77,6 +77,8 @@ import type {
   TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  CONTINUATION_UNCONFIRMED_CODE,
+  CONTINUATION_UNSTARTED_CODE,
   CONVERSATION_HANDOFF_REFUSAL_CODES,
   type ConversationDeletionPreview,
   type ConversationInboxQueuedReceipt,
@@ -1502,6 +1504,23 @@ const inboxMessageSchema = z
 export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
   z
     .object({
+      kind: z.literal('choose-model'),
+      key: z.string().min(1).max(200),
+      held: z.string().min(1).max(256),
+      model: z.string().trim().min(1).max(256),
+      all: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('resend'),
+      key: z.string().min(1).max(200),
+      previous: z.string().max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal('edit'),
       key: z.string().min(1).max(200),
       previous: z.string().max(CHAT_INPUT_MAX_CHARS),
@@ -2757,6 +2776,8 @@ export function createOrchestrationRoutes(
       Partial<
         Pick<
           ThreadInboxDelivery,
+          | 'chooseQueuedModel'
+          | 'resendRefused'
           | 'editQueued'
           | 'moveQueued'
           | 'promoteQueued'
@@ -3664,8 +3685,9 @@ export function createOrchestrationRoutes(
       return c.json(
         {
           success: false,
-          error:
-            'This message key was already used for a different queued message.',
+          error: submitted.replaced
+            ? 'This message was replaced. Check the queue for the new message.'
+            : 'This message key was already used for a different queued message.',
           code: INBOX_KEY_CONFLICT_CODE,
         },
         409,
@@ -5259,6 +5281,22 @@ export function createOrchestrationRoutes(
           return c.json({ success: false, error: 'The queue changed.' }, 409);
         return c.json({ success: true });
       }
+      if (body.kind === 'choose-model') {
+        if (!inbox.chooseQueuedModel)
+          return c.json(
+            { success: false, error: 'Choosing a model is unavailable.' },
+            404,
+          );
+        const { key, held, model, all } = body;
+        if (
+          !inbox.chooseQueuedModel(
+            { conversationId, key, held, model, ...(all ? { all } : {}) },
+            actor.userId,
+          )
+        )
+          return c.json({ success: false, error: 'The queue changed.' }, 409);
+        return c.json({ success: true });
+      }
       if (body.kind === 'move') {
         if (!inbox.moveQueued)
           return c.json(
@@ -5280,7 +5318,10 @@ export function createOrchestrationRoutes(
       const input = {
         conversationId,
         clientTurnId: body.key,
-        expectedHead: body.kind === 'promote' ? undefined : body.expectedHead,
+        expectedHead:
+          body.kind === 'promote' || body.kind === 'resend'
+            ? undefined
+            : body.expectedHead,
         payload: {
           message: body.message,
           actor: {
@@ -5298,6 +5339,39 @@ export function createOrchestrationRoutes(
             : {}),
         },
       };
+      if (body.kind === 'resend') {
+        const result = inbox.resendRefused?.(input, body.previous);
+        if (result?.kind === 'missing-file')
+          return c.json(
+            {
+              success: false,
+              code: 'attachment_unavailable',
+              error: `“${result.name}” is missing. Nothing was sent.`,
+            },
+            409,
+          );
+        if (result?.kind === 'capacity')
+          return c.json(
+            {
+              success: false,
+              code: 'conversation_inbox_full',
+              error: 'The queue is full. Try again after a message goes out.',
+            },
+            409,
+          );
+        if (result?.kind !== 'accepted' && result?.kind !== 'existing')
+          return c.json(
+            {
+              success: false,
+              error: 'The message changed or is no longer yours to send.',
+            },
+            409,
+          );
+        return c.json({
+          success: true,
+          data: { clientTurnId: result.entry.key },
+        });
+      }
       let result: Awaited<ReturnType<ThreadInboxDelivery['promoteQueued']>>;
       try {
         if (body.kind === 'promote') {
@@ -5611,7 +5685,18 @@ export function createOrchestrationRoutes(
             404,
           );
         }
-        return c.json({ success: false, error: errorMessage(error) }, 409);
+        const code = errorCode(error);
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            ...(code === CONTINUATION_UNCONFIRMED_CODE ||
+            code === CONTINUATION_UNSTARTED_CODE
+              ? { code }
+              : {}),
+          },
+          409,
+        );
       }
     },
   );

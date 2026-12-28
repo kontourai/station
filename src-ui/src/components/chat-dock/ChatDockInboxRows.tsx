@@ -800,7 +800,7 @@ export function InboxRowProjectLine({
   );
 }
 
-export function InboxRowSummary({
+function InboxRowSummary({
   item,
   now,
   status,

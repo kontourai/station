@@ -1379,11 +1379,14 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       await textarea.fill(heldMessage);
       await textarea.press('Enter');
       const queueButton = page.getByRole('button', {
-        name: 'Queue · 1 pending',
+        name: 'Waiting · 1',
         exact: true,
       });
       await queueButton.click();
-      const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+      const queue = page.getByRole('dialog', {
+        name: 'Waiting messages',
+        exact: true,
+      });
       const queuedFollowUp = queue.getByText(heldMessage, { exact: true });
       await expect(queuedFollowUp).toBeVisible();
       expect(heldRequests).toHaveLength(1);
@@ -1443,11 +1446,11 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
         },
       });
       await expect(
-        queue.getByText('Queue is empty', { exact: true }),
+        queue.getByText('Nothing is waiting', { exact: true }),
       ).toBeVisible();
       await expect(queuedFollowUp).toHaveCount(0);
       await queue
-        .getByRole('button', { name: 'Close queue', exact: true })
+        .getByRole('button', { name: 'Close waiting messages', exact: true })
         .click();
       await expectChatExecutionBound(page, threadId, paintSessionId);
       await expect(queueButton).toHaveCount(0);
@@ -1523,7 +1526,7 @@ test.describe('daily-driver scenario qualification (station#3307)', () => {
       await expectSettled(page, 2_000);
       await expectChatSelected(page, threadId);
       await expect(
-        page.getByRole('button', { name: /^Queue · \d+ pending$/ }),
+        page.getByRole('button', { name: /^Waiting · \d+$/ }),
       ).toHaveCount(0);
       const queueDrained =
         heldRequests.length === 1 &&

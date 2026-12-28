@@ -92,7 +92,7 @@ requests. No raw credentials belong in cache keys or pane props.
 ## Connected Session inventory
 
 Station presents groups in this order: Inputs, Execution, Decisions, Outputs,
-Work items, Verification & delivery, Sources, Kept, Attention, Resources and
+Work items, Step results, Sources, Kept, Attention, Resources and
 Live now. This presentation order does not change the wire order or turn
 lineage into answer support. In a narrow side dock, inventory occupies the
 conversation surface and hides the underlying transcript until Close; focus

@@ -108,7 +108,7 @@ export const COVERING_SHEET_SELECTOR =
  * covers anything. Credited only while a press on the button lands on it, and
  * the scroll still left in the list lifts every control in it clear.
  */
-export const FLOATING_ACTIONS = [
+const FLOATING_ACTIONS = [
   { action: '.mobile-inbox__new-chat', list: '.mobile-inbox__list' },
   { action: '.closed-dock', list: '.content-view' },
 ];

@@ -17,12 +17,14 @@ import { asksForSignIn } from '../../components/engine-sign-in/account-sign-in-e
 import { EngineSignInButton } from '../../components/engine-sign-in/EngineSignInButton';
 import { InlineLink } from '../../components/InlineLink';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import {
   Empty,
   ErrorState,
+  LastingState,
   Skeleton,
   SkeletonList,
 } from '../../components/state';
@@ -31,6 +33,7 @@ import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
+  type ACPConnectionInfo,
   useACPConnectionRegistry,
   useACPConnections,
   useUnregisteredACPConnections,
@@ -105,6 +108,9 @@ const GROUP_WORDS: Record<
     description: 'Not added yet',
   },
 };
+
+const loadStationTools = () =>
+  import('./StationTools').then((module) => ({ default: module.StationTools }));
 
 type ApiScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
@@ -222,6 +228,7 @@ function triedAt(iso: string | undefined): string | undefined {
 
 function EngineRow({
   row,
+  failure,
   isDefault,
   scope,
   addingId,
@@ -229,6 +236,7 @@ function EngineRow({
   policyLocked,
 }: {
   row: EngineRowModel;
+  failure?: ACPConnectionInfo['lastChatStartFailure'];
   isDefault: boolean;
   scope: ApiScope | undefined;
   addingId: string | null;
@@ -368,6 +376,20 @@ function EngineRow({
         )
       }
     >
+      {failure && (
+        <LastingState>
+          <div className="engines-page__launch">
+            Last chat start failed{' '}
+            <time dateTime={failure.at}>{triedAt(failure.at)}</time>
+            {failure.detail && (
+              <details>
+                <summary>Details</summary>
+                {failure.detail}
+              </details>
+            )}
+          </div>
+        </LastingState>
+      )}
       {row.runsThrough && row.group !== 'attention' && (
         <p className="page-row__facts">
           <RunsThroughFacts row={row} through={row.runsThrough} scope={scope} />
@@ -476,6 +498,19 @@ export function EnginesPage() {
         />
       </div>
     );
+  // Always last: what stands beside the engines never comes before them.
+  const tools = scope ? (
+    <LazyBoundary
+      key={`${scope.apiBase}:${scope.authorityKey}`}
+      load={loadStationTools}
+      componentProps={{
+        scope,
+        stationName: hostName ?? currentDeviceNoun().stationComputer,
+      }}
+      surface={{ id: 'station-tools', label: 'the tools on this Station' }}
+      pending={null}
+    />
+  ) : null;
   if (rows.length === 0)
     return (
       <div className="engines-page">
@@ -484,6 +519,7 @@ export function EnginesPage() {
           label="Add an engine to get started"
           description="Engines Station finds or you add show here."
         />
+        {tools}
       </div>
     );
 
@@ -528,6 +564,10 @@ export function EnginesPage() {
                     <EngineRow
                       key={`${row.group}:${row.id}`}
                       row={row}
+                      failure={
+                        acp.find((item) => item.id === row.id)
+                          ?.lastChatStartFailure
+                      }
                       isDefault={row.id === defaultEngineId}
                       scope={scope}
                       addingId={addingId}
@@ -548,6 +588,7 @@ export function EnginesPage() {
         );
       })}
       {addError && <ErrorState variant="compact" title={addError} />}
+      {tools}
     </div>
   );
 }

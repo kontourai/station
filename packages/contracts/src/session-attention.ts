@@ -28,15 +28,16 @@ import type { SessionLifecycleState } from './session-lifecycle.js';
  *    `lifecycleState` (event-fold outcome) are independent, so a runtime that
  *    crashes and then has its connection torn down (`status: 'closed'`) must
  *    read Failed, never Completed (station#1296 review).
- * 2. A recorded loss of this turn's outcome, and a turn recovery recorded as
+ * 2. A queue held for a model with no turn running awaits the person.
+ * 3. A recorded loss of this turn's outcome, and a turn recovery recorded as
  *    cut off (`isRecordedInterruption`), survive a closed connection.
  *    Otherwise a finished or closed session outranks stale sticky flags.
- * 3. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
+ * 4. awaiting — `pendingReview`, or a `needs_input`/`review_pending`/
  *    `blocked` lifecycleState: the session is waiting on the user. `via`
  *    names which door it came through, in the server's established
  *    precedence: a `needs_input` state is the most specific ask, then a
  *    pending review (flag or state), then a bare `blocked` state.
- * 4. active — everything else; whether that renders Running or Ready is the
+ * 5. active — everything else; whether that renders Running or Ready is the
  *    client's `hasActiveTurn` refinement (#1069), deliberately not decided
  *    here.
  *
@@ -67,6 +68,9 @@ export interface SessionAttentionSubject {
   transitionSource?: OrchestrationSessionSummary['transitionSource'];
   threadId?: string;
   currentSessionId?: string;
+  /** The queue waits for a person to pick a model; read once no turn runs. */
+  heldQueue?: OrchestrationSessionSummary['heldQueue'];
+  hasActiveTurn?: boolean;
   /** Only `kind` is read — see {@link isFirstSendFailure}. */
   terminalAttribution?: { kind: string };
 }
@@ -148,6 +152,11 @@ export function sessionAttentionDisposition(
   if (subject.lifecycleState === 'failed' || isFirstSendFailure(subject)) {
     return { state: 'failed' };
   }
+  // Nothing in a held queue goes until a person answers, so the session is not
+  // finished. A turn still running comes first; the queue waits for it anyway.
+  if (subject.heldQueue && !subject.hasActiveTurn) {
+    return { state: 'awaiting', via: 'needs_input' };
+  }
   if (subject.lifecycleState === 'blocked' && subject.turnObservationLost)
     return { state: 'awaiting', via: 'blocked' };
   // Continuing a cut-off chat can open a newer session; the older one keeps
@@ -213,6 +222,7 @@ export type SessionStateLabel =
  * | `status: 'closed'`, `running` | Running | **Completed** (archive#1296) |
  * | `needs_input`, `answerable: false` | Waiting on you | **Unanswerable** (archive#1783) |
  * | `queued`/`running`, `hasActiveTurn: false`, `draft: true` | Queued/Running | **Draft** (#2310) |
+ * | `heldQueue`, no turn running | any but Failed | **Needs attention** |
  * | live owned children or pending cleanup, including a closed parent | own turn ended | **Running** aggregate; custody words remain distinct |
  *
  * `answerability` is consulted only inside the awaiting arm (a detached

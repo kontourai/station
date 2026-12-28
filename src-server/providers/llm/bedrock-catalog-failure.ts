@@ -19,6 +19,7 @@
  */
 
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { isNoConnection } from './connection-errors.js';
 import type { LLMModelCatalog } from './model-provider-types.js';
 
 type BedrockCatalogFailureKind = NonNullable<LLMModelCatalog['reasonKind']>;
@@ -194,6 +195,7 @@ function errorText(error: unknown): string {
 export function describeBedrockCatalogFailure(error: unknown): {
   reason: string;
   reasonKind: BedrockCatalogFailureKind;
+  noConnection?: true;
 } {
   const reasonKind = classifyBedrockCatalogFailure(error);
   const message = redactAwsIdentifiers(errorText(error)).trim();
@@ -206,6 +208,7 @@ export function describeBedrockCatalogFailure(error: unknown): {
   }
   return {
     reasonKind,
+    ...(isNoConnection(error) ? { noConnection: true as const } : {}),
     reason:
       message ||
       'Station could not complete a Bedrock model-catalog request with these settings.',

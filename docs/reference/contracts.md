@@ -1228,6 +1228,13 @@ still outrank stale review flags.
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
+`heldQueue: { model }` on that child says the conversation's queued messages
+wait for a person to choose a model, because the engine no longer offers
+`model`. `sessionAttentionDisposition` then returns `awaiting` via
+`needs_input` once no turn is running, unless the Session failed. A held
+`ConversationInboxEntry` names the same model in `heldModel`. An entry that waits
+for a provider connection nobody answers at names it in `heldConnection`; that is
+not a question to anybody, so `heldQueue` stays absent.
 `lastRuntimeErrorMessage` carries the current terminal error when the event
 fold can prove one; `lastTurnAbortReason` carries a non-recovery abort's
 reason. A Codex retry of the current turn keeps it open and leaves the failure
@@ -1583,6 +1590,7 @@ non-retryable.
 | `continuation_workspace_worktree_gone` | `input_unsupported` | `false` |
 | `continuation_workspace_worktree_moved` | `input_unsupported` | `false` |
 | `conversation_checkpoint_missing` | `conflict` | `false` |
+| `conversation_continuation_unstarted` | `conflict` | `false` |
 | `conversation_fork_caller_unresolved` | `auth` | `false` |
 | `conversation_fork_history_too_large` | `input_unsupported` | `false` |
 | `conversation_fork_history_unavailable` | `unavailable` | `true` |
@@ -1599,6 +1607,7 @@ non-retryable.
 | `conversation_handoff_session_changed` | `conflict` | `false` |
 | `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
+| `conversation_start_unconfirmed` | `conflict` | `false` |
 | `conversation-context-unavailable` | `conflict` | `false` |
 | `copying_is_on` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
@@ -2894,6 +2903,11 @@ The [wire parser](../../packages/contracts/src/runtime.ts) checks those numeric
 fields; the [server projection](../../src-server/runtime/conversation/conversation-stats-view.ts)
 owns the storage-to-wire conversion. Neither proves that an engine measured
 every token or that an estimated cost matches a bill.
+
+A context reset may report `contextAwaiting: { provider }` until the newest
+readable Session reports usage. This field carries only a provider label.
+`engines[].lastContextPercentage` is optional and bounded to 0–100. A malformed
+marker or percentage is omitted while the remaining figures are kept.
 
 ### Source-only learning inspection
 

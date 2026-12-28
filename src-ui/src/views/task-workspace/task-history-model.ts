@@ -41,10 +41,7 @@ const agentName = (
 ): string =>
   (agent.id && agents.get(agent.id)) || agent.name || agent.id || 'An agent';
 
-export function historyWho(
-  by: TaskHistoryActor,
-  agents: AgentNames,
-): HistoryWho {
+function historyWho(by: TaskHistoryActor, agents: AgentNames): HistoryWho {
   switch (by.kind) {
     case 'person':
       return {

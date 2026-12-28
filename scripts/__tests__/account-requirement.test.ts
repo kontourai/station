@@ -80,7 +80,7 @@ function childEnv(extra: Record<string, string>) {
 
 // Launch the actual suite in a private checkout facade. The only executable
 // there is a Station stand-in that invokes a fixture engine and refuses boot.
-function smokeChild(root: string, specs: string[]) {
+function smokeChild(root: string, specs: string[], container = false) {
   for (const dir of ['tests', 'src-ui', 'src-server', 'packages'])
     symlinkSync(join(ROOT, dir), join(root, dir), 'dir');
   for (const name of ['chromium-1', 'chromium_headless_shell-1']) {
@@ -94,6 +94,12 @@ function smokeChild(root: string, specs: string[]) {
     join(root, 'station'),
     `#!/bin/sh
 if [ "$1" = stop ]; then exit 0; fi
+if [ "$GITHUB_ACTIONS" = true ]; then
+  # Exercise Git's real container ownership check even on a single-user host.
+  export GIT_TEST_ASSUME_DIFFERENT_OWNER=1 LC_ALL=C
+  git rev-parse --verify HEAD > suite-head || exit 71
+  git -C other rev-parse --show-toplevel 2> other-error && exit 72
+fi
 exec node fixture-engine.cjs
 `,
     { mode: 0o755 },
@@ -127,6 +133,9 @@ exec node fixture-engine.cjs
         PATH: [home, dirname(process.execPath), '/bin', '/usr/bin'].join(
           delimiter,
         ),
+        ...(container
+          ? { GITHUB_ACTIONS: 'true', GITHUB_WORKSPACE: realpathSync(root) }
+          : {}),
         PLAYWRIGHT_BROWSERS_PATH: root,
         STATION_UI_JOURNEY_RESULTS: 'journeys.json',
         BROWSER_SPECS_RESULTS: 'specs.json',
@@ -191,6 +200,42 @@ describe('E2E declarations', () => {
         executable: false,
         inherited: [],
       });
+    },
+  );
+  test.skipIf(process.platform === 'win32')(
+    'the isolated suite starts with Git trust only for its container checkout',
+    () => {
+      const root = scratch();
+      const git = (...args: string[]) => {
+        const result = spawnSyncBounded('git', args, {
+          cwd: root,
+          encoding: 'utf8',
+          timeout: 5000,
+          env: { PATH: process.env.PATH, HOME: root, GIT_CONFIG_NOSYSTEM: '1' },
+        });
+        expect(result.status, result.stderr).toBe(0);
+        return result.stdout.trim();
+      };
+      git('init', '--quiet', '--template=');
+      git('init', '--quiet', '--template=', 'other');
+      git(
+        '-c',
+        'user.name=Fixture',
+        '-c',
+        'user.email=fixture@example.invalid',
+        'commit',
+        '--allow-empty',
+        '--quiet',
+        '-m',
+        'fixture',
+      );
+      const head = git('rev-parse', '--verify', 'HEAD');
+      expect(smokeChild(root, [`--spec=${LOCAL_MODEL}`], true).home).toBe(true);
+      expect(readFileSync(join(root, 'suite-head'), 'utf8').trim()).toBe(head);
+      expect(readFileSync(join(root, 'other-error'), 'utf8')).toContain(
+        'dubious ownership',
+      );
+      expect(existsSync(join(root, 'host', '.gitconfig'))).toBe(false);
     },
   );
   test('the declared set is exactly the known account-dependent specs', () => {

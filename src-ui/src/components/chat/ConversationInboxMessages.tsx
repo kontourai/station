@@ -1,8 +1,13 @@
+import {
+  isPluginVisibilityForbidden,
+  usePluginVisibilityQuery,
+} from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import {
   useConversationInbox,
   visibleInboxEntries,
 } from '../../hooks/useConversationInbox';
+import { needsEngineHelp } from './engineHelp';
 import { type HeldMessages, QueuedMessages } from './QueuedMessages';
 import './ConversationInboxMessages.css';
 import { Tag } from '../Tag';
@@ -20,6 +25,9 @@ export function ConversationInboxMessages({
   conversationId,
   conversationActive,
   onResend,
+  models,
+  chatModel,
+  engine,
   ...queue
 }: Omit<QueuedMessagesProps, 'held'> & {
   /** Absent for a replay or a conversation Station has not named yet. */
@@ -28,12 +36,19 @@ export function ConversationInboxMessages({
   conversationActive?: boolean;
   /** Restore an unknown message for explicit review; false preserves a busy composer. */
   onResend?: (message: string) => boolean;
+  models?: HeldMessages['models'];
+  chatModel?: string;
 }) {
   const inbox = useConversationInbox(conversationId ?? '', {
     active: conversationActive,
   });
   const { entries, queueSteerTarget } = inbox;
   const visible = useMemo(() => visibleInboxEntries(entries), [entries]);
+  // Only the host supplies engine actions. Share Settings' operator read
+  // while a message needs help and withhold the actions until it succeeds.
+  const operator = usePluginVisibilityQuery({
+    enabled: Boolean(engine?.open && visible.some(needsEngineHelp)),
+  });
   const displayEntries = useMemo(
     () =>
       (entries ?? []).filter(
@@ -45,16 +60,33 @@ export function ConversationInboxMessages({
   const held: HeldMessages = {
     entries: visible,
     unavailable: lostSightOfEntries,
+    reading: Boolean(conversationId) && inbox.availability === 'loading',
     removing,
     removalError,
     onRemove: (key) => {
       void remove(key).catch(() => undefined);
     },
     onRetry: refresh,
+    models,
+    chatModel,
+    ...(inbox.supportsQueueControls
+      ? {
+          updating: inbox.updating,
+          updateError: inbox.updateError,
+          onChooseModel: (entry, model, all) => {
+            void inbox
+              .updateQueue({ kind: 'choose-model', ...entry, model, all })
+              .catch(() => undefined);
+          },
+        }
+      : {}),
     ...(queue.nextFirst && inbox.supportsQueueControls
       ? {
           updating: inbox.updating,
           updateError: inbox.updateError,
+          resendError: inbox.resendError,
+          onSendAgain: (key, previous, message) =>
+            inbox.updateQueue({ kind: 'resend', key, previous, message }),
           onEdit: (key, previous, message) =>
             inbox.updateQueue({ kind: 'edit', key, previous, message }),
           onMove: (key, neighbor, direction) => {
@@ -109,7 +141,22 @@ export function ConversationInboxMessages({
           ))}
         </section>
       )}
-      <QueuedMessages {...queue} held={held} />
+      <QueuedMessages
+        {...queue}
+        conversationId={conversationId}
+        engine={
+          operator.isSuccess
+            ? engine
+            : {
+                name: engine?.name,
+                available: engine?.available,
+                // A pending or unavailable read says nothing about who is here.
+                askOwner:
+                  !engine?.open || isPluginVisibilityForbidden(operator.error),
+              }
+        }
+        held={held}
+      />
     </>
   );
 }

@@ -963,13 +963,22 @@ export function createACPRoutes(
     const allConnections = await installedACPConnections(ctx.configLoader);
     const status = ctx.acpBridge.getStatus();
     const builtIns = builtInAcpEntries();
-    const connections = allConnections.map((cfg) => ({
-      ...connectionStatusView(cfg, status),
-      ...builtInConnectionPresentation(cfg, builtIns),
-      ...(acpApprovalControl(cfg.command) === 'requests'
-        ? { stationApprovalRequests: true as const }
-        : {}),
-    }));
+    const operator =
+      isOperatorInPersonNotAgent(c.req.raw) &&
+      stationControlRequestAuthority(c.req.raw)?.kind !== 'caller';
+    const connections = allConnections.map((cfg) => {
+      const failure = ctx.acpBridge.lastChatStartFailure?.(cfg.id);
+      return {
+        ...connectionStatusView(cfg, status),
+        ...(failure
+          ? { lastChatStartFailure: operator ? failure : { at: failure.at } }
+          : {}),
+        ...builtInConnectionPresentation(cfg, builtIns),
+        ...(acpApprovalControl(cfg.command) === 'requests'
+          ? { stationApprovalRequests: true as const }
+          : {}),
+      };
+    });
     return c.json({ success: true, data: connections });
   });
 

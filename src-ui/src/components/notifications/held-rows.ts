@@ -19,7 +19,7 @@ export interface HeldRow<T> extends KeyedRow<T> {
  * is only counted: adding it would move the buttons below it while somebody is
  * reading or about to press one. `leavesAtOnce` names what is not kept.
  */
-export function holdRows<T>(
+function holdRows<T>(
   shown: readonly HeldRow<T>[],
   incoming: readonly KeyedRow<T>[],
   leavesAtOnce: (item: T) => boolean = () => false,

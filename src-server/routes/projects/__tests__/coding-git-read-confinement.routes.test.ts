@@ -1063,7 +1063,8 @@ describe('coding git reads: repositories that are the Project’s own', () => {
       ).status,
     ).toBe(200);
     expect(
-      (await post('/exec', { cwd: main, command: 'touch ran-here' })).status,
+      (await post('/exec', { cwd: main, command: 'echo ran > ran-here' }))
+        .status,
     ).toBe(200);
     expect(existsSync(join(main, 'ran-here'))).toBe(true);
     writeFileSync(join(main, 'README.md'), '# main, edited\n');

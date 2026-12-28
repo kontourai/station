@@ -1,0 +1,13 @@
+{
+  "revision": "bed7d5f43455f37d60e222b0688148f8ce38d49f",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The change makes the project-mismatch Gallery screen wait for focus to return into the New chat draft before pressing Escape; checked each citing page, none describes that screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The change makes the project-mismatch Gallery screen wait for focus to return into the New chat draft before pressing Escape; checked each citing page, none describes that screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The change makes the project-mismatch Gallery screen wait for focus to return into the New chat draft before pressing Escape; checked each citing page, none describes that screen's steps.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The change makes the project-mismatch Gallery screen wait for focus to return into the New chat draft before pressing Escape; checked each citing page, none describes that screen's steps.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

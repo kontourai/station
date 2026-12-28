@@ -31,7 +31,7 @@ import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
  * request its dead turn left open (#3071), so a reader of the log can tell
  * it from a person's or an engine's decision.
  */
-export const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
+const INTERRUPTED_TURN_REQUEST_REASON = 'turn-interrupted';
 
 /**
  * Whether this event is recovery ending a request the cut-off turn stood still

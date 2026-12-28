@@ -250,7 +250,7 @@ describe('KeyboardShortcutsSection', () => {
     // From here the key does nothing, and stays with the browser.
     expect(fireEvent.keyDown(window, { key: 'y', altKey: true })).toBe(true);
     fireEvent.change(screen.getByLabelText('Search keyboard shortcuts'), {
-      target: { value: 'on the chats page' },
+      target: { value: 'chats page' },
     });
     expect(screen.getAllByText('Chats page')).toHaveLength(4);
     expect(screen.queryByText('Open Alpha')).toBeNull();

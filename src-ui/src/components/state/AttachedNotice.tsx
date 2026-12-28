@@ -28,7 +28,12 @@ export interface AttachedNoticeMessage {
   text: string;
   detail?: ReactNode;
   /** The next step. */
-  action?: { label: string; onClick: () => void; pending?: boolean };
+  action?: {
+    label: string;
+    onClick: () => void;
+    pending?: boolean;
+    variant?: 'primary' | 'link';
+  };
   onDismiss?: () => void;
   /**
    * How often the person has tried. It marks the notice as an answer to them:
@@ -94,6 +99,7 @@ export function AttachedNotice({
       strip.current?.scrollIntoView?.({ block: 'nearest' });
   }, [shown, attempt]);
   const Glyph = notice && TONE_GLYPH[notice.tone];
+  const primary = notice?.action?.variant === 'primary';
   const failed = notice?.tone === 'warning' || notice?.tone === 'danger';
   return (
     <div
@@ -115,6 +121,7 @@ export function AttachedNotice({
         ref={strip}
         className="attached-notice__strip"
         data-tone={notice?.tone}
+        data-action={notice?.action?.variant}
       >
         {/* Replays with each attempt, apart from the region that is read out. */}
         {shown && (
@@ -150,9 +157,9 @@ export function AttachedNotice({
         </div>
         {notice?.action && (
           <Button
-            variant="ghost"
-            tone="link"
-            size="sm"
+            variant={primary ? 'primary' : 'ghost'}
+            tone={primary ? undefined : 'link'}
+            size={primary ? undefined : 'sm'}
             pending={notice.action.pending}
             onClick={notice.action.onClick}
           >

@@ -24,7 +24,9 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import { z } from 'zod/v3';
 import {
   execGit,
+  GitCloneIncomplete,
   isLocalGitSource,
+  readGitPresence,
   spawnCancellableGit,
 } from '../../utils/git-exec.js';
 import { createLogger } from '../../utils/logger.js';
@@ -35,6 +37,7 @@ import { readCheckoutRemotes } from './checkout-remote-reader.js';
 import { requireProjectRepository } from './git-read-repository.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
 import { ProjectPlaceError, ProjectPlaces } from './project-places.js';
+import { stationsGitHubToolFor } from './stations-github-tool.js';
 
 const logger = createLogger({ name: 'repository-acquisitions' });
 const requestIdSchema = z.string().uuid();
@@ -71,6 +74,7 @@ const recordSchema = z
       .optional(),
     canonicalRemote: z.string().min(1).optional(),
     error: z.string().max(256).optional(),
+    cause: z.enum(['git-missing', 'github-sign-in']).optional(),
     interrupted: z.literal(true).optional(),
     cleanup: z.literal('pending').optional(),
     updatedAt: z.string().datetime(),
@@ -915,6 +919,8 @@ export class RepositoryAcquisitionService {
         ];
         if (request.sourceRef) args.push('--branch', request.sourceRef);
         args.push('--', request.sourceUrl, checkoutPath);
+        const githubTool = await stationsGitHubToolFor(request.sourceUrl);
+        assertCurrent();
         const controller = new AbortController();
         const { child, completed } = spawnCancellableGit(
           args,
@@ -924,6 +930,7 @@ export class RepositoryAcquisitionService {
             timeout: 120000,
             hardening: {
               allowFileProtocol: isLocalGitSource(request.sourceUrl),
+              ...(githubTool ? { githubTool } : {}),
             },
           },
           controller.signal,
@@ -1000,15 +1007,28 @@ export class RepositoryAcquisitionService {
           canonicalRemote,
           updatedAt: new Date().toISOString(),
         };
-      } catch {
+      } catch (failure) {
         await takeBack();
         // Keep the started-effect receipt uncertain until an authorized explicit retry.
         assertCurrent();
+        // The address is not at fault when there is no git to ask it with.
+        const gitMissing = (await readGitPresence()) === 'not_installed';
+        assertCurrent();
+        const cause = gitMissing
+          ? ('git-missing' as const)
+          : failure instanceof GitCloneIncomplete &&
+              failure.noSignInFor === 'github.com'
+            ? ('github-sign-in' as const)
+            : undefined;
         const failed: RepositoryAcquisition = {
           ...acquiring,
           phase: 'failed',
-          error:
-            'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+          error: gitMissing
+            ? "Git isn't installed on the Station computer. Install it, then try again."
+            : cause
+              ? 'This repository needs a GitHub sign-in on the Station computer.'
+              : "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+          ...(cause ? { cause } : {}),
           updatedAt: new Date().toISOString(),
           cleanup: 'pending',
         };
