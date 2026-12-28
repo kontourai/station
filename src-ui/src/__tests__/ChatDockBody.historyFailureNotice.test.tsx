@@ -335,7 +335,8 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(screen.queryByRole('button', { name: /Stop requested/ })).toBeNull();
     const retry = () =>
-      screen.getByRole('button', { name: /Reply hasn’t updated.*Try again/ });
+      screen.getByRole('button', { name: /Reply hasn’t updated.*Load again/ });
+    expect(retry().textContent).toContain('Load again');
     await act(async () => {
       fireEvent.click(retry());
     });

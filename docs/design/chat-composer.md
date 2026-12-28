@@ -1489,7 +1489,7 @@ also clears the current warning.
 When you press **Stop**, the button stays in place and is disabled while
 **Stopping…** shows. If Station acknowledges the stop and the final reply
 still hasn’t arrived ten seconds later, **Reply hasn’t updated** offers
-**Try again**. This refreshes the chat without sending another stop request.
+**Load again**. This refreshes the chat without sending another stop request.
 After a page reload, Station checks whether the turn is still open before
 offering **Stop** again.
 

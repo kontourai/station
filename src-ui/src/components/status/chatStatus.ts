@@ -148,7 +148,7 @@ export function deriveChatStatus(
       tone: 'broken',
       glyph: 'attention',
       label: 'Reply hasn’t updated',
-      resyncLabel: 'Try again',
+      resyncLabel: 'Load again',
       details: [],
       action: 'resync',
     };
