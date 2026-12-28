@@ -1,3 +1,4 @@
+import type { EngineAccounts } from '@kontourai/station-contracts/engine-accounts';
 import type {
   AgentConnectionView,
   ConnectionReadinessEvidence,
@@ -100,7 +101,11 @@ function answers({ saved = [], confirms = true }: HubAnswers) {
       method === 'GET' &&
       pathname === '/api/connections/agent/claude/accounts'
     )
-      return ok(route, { accounts: [], activeProfileRef: null });
+      return ok(route, {
+        engine: 'claude',
+        accounts: [],
+        activeProfileRef: null,
+      } satisfies EngineAccounts);
     if (
       method === 'GET' &&
       pathname === '/api/connections/agent/claude/credential-recovery'
@@ -277,6 +282,9 @@ const SCENES: ReadonlyArray<{
         name: 'Provider',
         exact: true,
       });
+      await expect(
+        page.getByRole('link', { name: 'All accounts', exact: true }),
+      ).toBeVisible();
       await expect(picker).toBeEnabled();
       await expect(
         picker.getByRole('option', { name: /Team hub/ }),
