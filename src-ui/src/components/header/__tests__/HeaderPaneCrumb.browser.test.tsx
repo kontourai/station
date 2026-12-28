@@ -390,12 +390,18 @@ test('on a phone nothing moves when the Station goes offline', async () => {
   const pane = await headerMarkup(PANE).finally(() => {
     mobile.value = false;
   });
-  for (const width of [390, 375, 360, 320]) {
-    for (const trail of [true, false]) {
+  // Each computer has another fallback font here, and a person can choose their
+  // own: wider letters must not move anything, either.
+  for (const letters of ['', '* { letter-spacing: 0.06em !important }']) {
+    for (const [width, trail] of [390, 375, 360, 320].flatMap((width) => [
+      [width, true] as const,
+      [width, false] as const,
+    ])) {
+      const context = `${width}${letters && ', wide letters'}`;
       const page = await browser.newPage({ viewport: { width, height: 120 } });
       try {
         await page.setContent(
-          `<!doctype html><html data-theme="light"><head><style>${css}</style></head>` +
+          `<!doctype html><html data-theme="light"><head><style>${css} ${letters}</style></head>` +
             `<body style="margin:0">${pane}</body></html>`,
         );
         const at = (word: string | null) =>
@@ -447,14 +453,14 @@ test('on a phone nothing moves when the Station goes offline', async () => {
             [word, trail] as const,
           );
         const calm = await at(null);
-        expect(calm.overflow, `${width}`).toBe(0);
+        expect(calm.overflow, context).toBe(0);
         for (const name of calm.names)
-          expect(name === 0 || name >= 48, `${name} at ${width}`).toBe(true);
+          expect(name === 0 || name >= 48, `${name} at ${context}`).toBe(true);
         // The usual phone shows it; the narrower ones have no room.
         if (trail && width === 390) expect(Math.min(...calm.names)).not.toBe(0);
         if (trail && width < 390) expect(Math.max(...calm.names)).toBe(0);
         for (const word of ['Offline', 'Busy'])
-          expect(await at(word), `${word} at ${width}`).toEqual(calm);
+          expect(await at(word), `${word} at ${context}`).toEqual(calm);
       } finally {
         await page.close();
       }
