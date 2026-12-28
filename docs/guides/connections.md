@@ -799,12 +799,13 @@ account submission or renew the old Device request. Staged delivery or an
 uncertain activation needs its own status recovery; keep that setup open.
 
 
-Configured routes are not selected automatically. A configured row says
-**Not in use** until you choose **Use this Station**. A selected configured row
-distinguishes **In use · sign in needed** from **In use** using the current native account scope; neither
-status says the workspace is connected. Sign in with the Station account only
-after selecting its route. Account sign-in does not approve a Device or create
-Project membership.
+Station never chooses a saved relay route for you. A configured route shows
+**Not in use** until you select it. If no Station is active, choose
+**Use this Station** or **Other ways to connect**. The app remembers your
+choice across updates if you reopen the last Station on launch.
+**In use · sign in needed** asks you to sign in with your Station account.
+**In use** means you’re signed in. Neither status confirms a live workspace
+connection. Signing in does not approve a Device or create Project membership.
 
 Before account sign-in, the native member shell shows Station setup on the
 page. After sign-in, shared Projects come first and **Stations** opens the
@@ -857,16 +858,17 @@ acceptance. The mounted journey checks live in the
 and [Project/member view tests](../../src-ui/src/__tests__/ProjectPage.test.tsx)
 and [member reader tests](../../src-ui/src/views/project-page/__tests__/MemberProjectPage.test.tsx).
 
-Already redeemed native routing grants have a separate foreground maintenance
-path. While the native renderer is visible, it observes every saved broker
-route and renews an existing unambiguous grant when at most 12 hours remain.
-It rechecks host status before renewal and after wake/online events, with
-bounded retries. More than 64 saved routes pauses maintenance for all routes
-and displays a limit notice. Saving a route or approving a Station key does
-not redeem a grant. This maintenance does not select an application route,
-sign in, pair a Device, or grant Project access. Mobile shells now mount this
-same supervisor; actual iOS background/foreground qualification remains
-separate from the mounted frontend checks.
+After you redeem an invitation, the app keeps access at that relay valid
+while the window is visible, even when the route says **Not in use**.
+Open **Access** to see the relay’s name or choose **Remove** to stop
+renewals. Removing a route also tells the relay that this app’s access has
+ended. If you’re offline, that happens later. Saving a route or approving a
+Station key alone does not start renewal. The app rechecks saved grants when
+it wakes or comes online and before renewing a single matching grant with
+12 hours or less left. Retries are bounded. More than 64 saved routes pauses
+renewal for all routes and displays a notice. Renewal does not select a
+Station, sign you in, pair a Device, or grant Project access. The same code
+runs on mobile. Physical iOS wake behavior still needs verification.
 The [host renewal and supervisor](self-hosted-broker.md#native-routing-grant-foundation-v2)
 keep credentials and durable retry identity out of the renderer.
 
