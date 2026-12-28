@@ -1249,6 +1249,20 @@ export function HomeStartComposer({
       ? 'Start your first conversation'
       : undefined;
   // What the box has to say comes first.
+  const signInEngine = agentConnections.find(
+    ({ id }) => id === agent?.execution?.agentConnectionId,
+  );
+  // The short of what stands under the open box, in the order it stands there.
+  const atRest = !reachable
+    ? undefined
+    : signInLine && signInEngine
+      ? `${signInEngine.name} needs a sign-in`
+      : setupError && !setupInLine
+        ? "Couldn't load your Projects"
+        : noAnswerYet || stationChoice.offers.length
+          ? undefined
+          : (problem?.replace(/( right now| any more)?\.$/, '') ??
+            (setupAgent && `${setupAgent.name} isn't available`));
   const speaks =
     keptNow.since !== undefined ||
     Boolean(keptNow.ended || notice || feedback || held.length > 0);
@@ -1259,6 +1273,7 @@ export function HomeStartComposer({
         placeholder={line ? 'What would you like to do?' : projectPrompt}
         rest={line ? 'line' : undefined}
         keepOpen={speaks}
+        atRest={atRest}
         suggestion={
           newcomer && (
             <AfterFirstView>
