@@ -8,6 +8,30 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use ureq::unversioned::transport::{Buffers, ConnectionDetails, Connector, NextTimeout, Transport};
 
+/// Ends a connection so that a read another thread waits in returns at once.
+///
+/// On Windows ending it alone wakes that read only when the other side closes
+/// too, so a frozen Station or a lost network would hold the request, and a
+/// stream has no time limit. The waiting read is cancelled there as well. The
+/// caller holds this connection and the lock its reader leaves the list under,
+/// so the handle is still this connection's.
+fn end_connection(socket: &TcpStream) {
+    // First, so that no later read can wait again.
+    let _ = socket.shutdown(Shutdown::Both);
+    #[cfg(windows)]
+    {
+        use std::os::windows::io::AsRawSocket;
+        // SAFETY: the borrowed stream keeps the socket open during the call. A
+        // null pointer names every operation this process has pending on it.
+        unsafe {
+            windows_sys::Win32::System::IO::CancelIoEx(
+                socket.as_raw_socket() as _,
+                std::ptr::null(),
+            );
+        }
+    }
+}
+
 static RESPONSE_WAITS: Mutex<Vec<Arc<ResponseWait>>> = Mutex::new(Vec::new());
 
 #[derive(Debug)]
@@ -83,7 +107,7 @@ pub(crate) fn cancel_body_read(cancel: &Arc<AtomicBool>) {
         .iter()
         .filter(|read| Arc::ptr_eq(&read.cancel, cancel))
     {
-        let _ = read.socket.shutdown(Shutdown::Both);
+        end_connection(&read.socket);
     }
 }
 pub(crate) fn read_body(
@@ -125,7 +149,7 @@ pub(crate) fn network_changed() {
     NETWORK_EPOCH.fetch_add(1, Ordering::AcqRel);
     for wait in waits.iter() {
         wait.interrupted.store(true, Ordering::Release);
-        let _ = wait.socket.shutdown(Shutdown::Both);
+        end_connection(&wait.socket);
     }
 }
 
