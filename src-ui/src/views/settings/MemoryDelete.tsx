@@ -81,7 +81,9 @@ export function MemoryDelete({
         changed
           ? 'Your memories changed, so nothing was deleted. Look again, then delete.'
           : remove.isError
-            ? "Couldn't delete it. It's still there."
+            ? status(remove.error) === undefined
+              ? 'Your Station didn’t answer. Try again to make sure it’s gone.'
+              : "Couldn't delete it. It's still there."
             : preview.isError && !gone
               ? "Couldn't check what goes with it, so it can't be deleted now."
               : null

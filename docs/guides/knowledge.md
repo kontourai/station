@@ -1017,8 +1017,10 @@ Three things make this root different from a personal or project store:
   automatically appear in search results — run `./station knowledge reindex --root=root:conversations`
   (or a plain `./station knowledge reindex`, which covers every root) after conversations you want to
   find have happened.
-- **Deleting is not.** Deleting a chat also overwrites its title and words in the index, whether the
-  setting is on or off. A connected Neo4j graph can still hold a copy.
+- **Deleting is not.** Deleting a chat, or clearing its history, also overwrites its title and words
+  in the index, whether the setting is on or off. If something else is using the index at that
+  moment, search no longer shows them, and Station removes them shortly after, or at its next start.
+  A connected Neo4j graph can still hold a copy.
 
 See [docs/design/knowledge-foundation.md](../design/knowledge-foundation.md)'s "Derived read-only
 roots" note for the implementation detail (canonical source, the `READ_ONLY` error code, and how

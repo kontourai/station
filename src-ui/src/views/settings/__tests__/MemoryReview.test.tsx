@@ -740,6 +740,32 @@ test('a changed memory is asked about again, and nothing is deleted meanwhile', 
   );
 });
 
+test('a lost answer is not called a failed deletion, and asking again settles it', async () => {
+  let answers = 0;
+  host({
+    queue: () => reply({ success: true, data: DECIDED }),
+    deletion: () => deletion('rev-1'),
+    remove: () => {
+      if (++answers === 1) throw new TypeError('Failed to fetch');
+      return reply({ success: true, data: { cleaned: true } });
+    },
+  });
+  mount();
+  fireEvent.click(await screen.findByText('Decided (1)'));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const question = await screen.findByRole('alertdialog');
+  const confirm = within(question).getByRole<HTMLButtonElement>('button', {
+    name: 'Delete',
+  });
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(confirm);
+  await within(question).findByText(/didn’t answer. Try again to make sure/);
+  expect(question.textContent).not.toMatch(/still there/);
+  fireEvent.click(confirm);
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(answers).toBe(2);
+});
+
 test('a memory that is already gone only offers to close', async () => {
   host({
     queue: () => reply({ success: true, data: DECIDED }),

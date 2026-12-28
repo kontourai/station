@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import type { IEmbeddingProvider } from '@kontourai/station-contracts/knowledge-index';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   CONVERSATION_ROOT_ID,
@@ -10,6 +11,9 @@ import {
 } from '../../knowledge-store/adapters/conversation-store.js';
 import { ensureConversationKnowledgeRoot } from '../../knowledge-store/conversation-root-bootstrap.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
+import { createKnowledgeIndexRoutes } from '../../routes/knowledge/knowledge-index-routes.js';
+import { ChatsLeftInIndex } from '../../services/orchestration/chats-left-in-index.js';
+import { EventStore } from '../../services/orchestration/event-store.js';
 import { forgetChatsInIndex } from '../forget-chats.js';
 import { SqliteVecIndexProvider } from '../sqlite-vec-index-provider.js';
 
@@ -86,19 +90,38 @@ async function setup() {
   });
   const index = new SqliteVecIndexProvider({ dbPath });
   opened.push(index);
-  const rebuild = (whileEmbedding = async () => {}) =>
+  const embedder = (whileEmbedding = async () => {}): IEmbeddingProvider => ({
+    id: 'test',
+    displayName: 'Test',
+    dimensions: () => 4,
+    embed: async (texts) => {
+      await whileEmbedding();
+      return texts.map(() => query);
+    },
+  });
+  const rebuild = (whileEmbedding?: () => Promise<void>) =>
     index.rebuildRoot(CONVERSATION_ROOT_ID, {
       store,
-      embedder: {
-        id: 'test',
-        displayName: 'Test',
-        dimensions: () => 4,
-        embed: async (texts) => {
-          await whileEmbedding();
-          return texts.map(() => query);
-        },
-      },
+      embedder: embedder(whileEmbedding),
     });
+  /** What a person sees who searches. */
+  const searched = async () => {
+    const app = createKnowledgeIndexRoutes({
+      store,
+      indexProvider: index,
+      dataDir: folder,
+      getEmbedder: () => embedder(),
+    });
+    const response = await app.request('/index/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'when does it open' }),
+    });
+    const { data } = (await response.json()) as {
+      data: { recordId: string }[];
+    };
+    return data.map(({ recordId }) => recordId).sort();
+  };
   const found = async () =>
     (await index.search(query, { topK: 10 })).map(({ recordId }) => recordId);
   /** The index's files, the write-ahead one included, that hold `word`. */
@@ -106,7 +129,7 @@ async function setup() {
     readdirSync(folder).filter((name) =>
       readFileSync(join(folder, name)).includes(word),
     );
-  return { dbPath, chats, index, rebuild, found, holding };
+  return { folder, dbPath, chats, index, rebuild, found, searched, holding };
 }
 
 test('nothing of a deleted chat stays in the index, and the others do', async () => {
@@ -156,3 +179,46 @@ test('makes no index where there is none', async () => {
   await forgetChatsInIndex(f.index, ['conversation:one']);
   expect(existsSync(f.dbPath)).toBe(false);
 });
+
+test('a chat deleted while the index is locked is not found, and its words go after the next start', async () => {
+  const f = await setup();
+  await f.rebuild();
+  expect(await f.searched()).toEqual(['conversation:one', 'conversation:two']);
+  const events = () => new EventStore(join(f.folder, 'orchestration.sqlite'));
+  /** One run of Station: its list and its own connection to the index. */
+  const start = (store: EventStore, index: SqliteVecIndexProvider) =>
+    new ChatsLeftInIndex({
+      store: store.chatsLeftInIndex,
+      forget: (ids) => forgetChatsInIndex(index, ids),
+      logger: { warn: vi.fn() },
+    });
+  const writer = new DatabaseSync(f.dbPath);
+  writer.exec('BEGIN IMMEDIATE');
+  const before = events();
+  const first = start(before, f.index);
+  f.chats.delete('conversation:one');
+  await expect(first.forget(['conversation:one'])).rejects.toThrow('locked');
+  // The words are still there, and nobody finds them.
+  expect(await f.found()).toContain('conversation:one');
+  expect(await f.searched()).toEqual(['conversation:two']);
+  first.stop();
+  before.close();
+  f.index.close();
+  writer.exec('ROLLBACK');
+  writer.close();
+  expect(f.holding(WORD)).not.toEqual([]);
+
+  const after = events();
+  const index = new SqliteVecIndexProvider({ dbPath: f.dbPath });
+  opened.push(index);
+  const next = start(after, index);
+  next.soon();
+  await vi.waitFor(() => expect(after.chatsLeftInIndex.all()).toEqual([]));
+  expect(f.holding(WORD)).toEqual([]);
+  expect(f.holding(TITLE)).toEqual([]);
+  expect(f.holding('wombatpier')).not.toEqual([]);
+  next.stop();
+  after.close();
+  index.close();
+  // The locked index is waited for once, five seconds.
+}, 30_000);

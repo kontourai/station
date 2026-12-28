@@ -40,6 +40,7 @@ import { type ChatDraftSource, resolveMemoryDraft } from './memory-draft.js';
 import {
   decodeMemoryEnvelope,
   MEMORY_CLAIM_CATEGORY,
+  namedInEnvelope,
   ROUTING_POLICY,
 } from './memory-envelope.js';
 import {
@@ -243,6 +244,7 @@ export class MemoryReviewService {
     const seen = new Map<string, LoadedClaim>();
     const claims: LoadedClaim[] = [];
     const notes: { proposalId: string; title: string }[] = [];
+    const unreadable: string[] = [];
     const ordered = [...proposals].sort(
       (a, b) =>
         instant(a.proposed_at) - instant(b.proposed_at) ||
@@ -258,7 +260,11 @@ export class MemoryReviewService {
         continue;
       }
       const decoded = decodeMemoryEnvelope(proposal.candidate.body);
-      if (!decoded) continue;
+      if (!decoded) {
+        const id = namedInEnvelope(proposal.candidate.body);
+        if (id) unreadable.push(memoryReviewItemName(id));
+        continue;
+      }
       const { session_id, source_refs } = proposal.candidate.provenance;
       const sessionIds = [
         session_id,
@@ -282,7 +288,7 @@ export class MemoryReviewService {
       seen.set(decoded.claim.id, entry);
       claims.push(entry);
     }
-    return { claims, notes };
+    return { claims, notes, unreadable };
   }
 
   private correctionTargets(snapshot: Snapshot) {
@@ -325,7 +331,7 @@ export class MemoryReviewService {
         if (snapshot.state.repeatedRoutines?.[itemName] !== decisionId) {
           const next = this.pruned(
             snapshot.state,
-            new Set(snapshot.claims.map((item) => item.itemName)),
+            await this.liveItemNames(authority, root, assertCurrent),
           );
           next.repeatedRoutines ??= {};
           next.repeatedRoutines[itemName] = decisionId;
@@ -597,7 +603,7 @@ export class MemoryReviewService {
     };
   }
 
-  /** The review items whose memory is readable right now, read fresh (under the review lock). */
+  /** The review items whose memory exists right now, read fresh (under the review lock). */
   private async liveItemNames(
     authority: SessionReadAuthority,
     root: KnowledgeStoreRoot,
@@ -608,7 +614,16 @@ export class MemoryReviewService {
       root,
       assertCurrent,
     );
-    return new Set(this.readable(proposals).claims.map((e) => e.itemName));
+    return this.liveNames(proposals);
+  }
+
+  /**
+   * A memory this Station can't read, such as one a newer version wrote, is
+   * shown nowhere, but it is not deleted: it still names its item.
+   */
+  private liveNames(proposals: readonly KitCreateProposal[]): Set<string> {
+    const { claims, unreadable } = this.readable(proposals);
+    return new Set([...claims.map((entry) => entry.itemName), ...unreadable]);
   }
 
   /** After a deletion: a correction holds the person's own words for it. */
@@ -616,9 +631,7 @@ export class MemoryReviewService {
     owner: string,
     proposals: readonly KitCreateProposal[],
   ): Promise<void> {
-    const live = new Set(
-      this.readable(proposals).claims.map((entry) => entry.itemName),
-    );
+    const live = this.liveNames(proposals);
     await new MemoryReviewStore(
       this.deps.home,
       memoryOwnerHash(owner),

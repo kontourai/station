@@ -2539,6 +2539,15 @@ export function createConversationRoutes(
     },
   );
 
+  /** Station notes it, and tries again by itself while the index is in use. */
+  const forgetWords = async (conversationId: string) => {
+    try {
+      await forgetInKnowledge?.([conversationId]);
+    } catch (error) {
+      logger.warn('Deleted words are still in the Knowledge index', { error });
+    }
+  };
+
   // Delete conversation
   const deleteConversation = async (c: Context, ownerOnly: boolean) => {
     const ownedNotFound = () =>
@@ -2561,6 +2570,7 @@ export function createConversationRoutes(
         409,
       );
     let forkRetired = false;
+    let anythingGone = ownerOnly;
     try {
       if (ownerOnly && !mayUseOwnedConversationRoute?.(c))
         return ownedNotFound();
@@ -2685,11 +2695,17 @@ export function createConversationRoutes(
             (stored) => ownsStoredConversation(stored) && current(),
           );
         }
+        const stored = await adapter.getConversation(conversationId);
         await adapter.deleteConversation(conversationId);
+        // One that stays keeps its words in the index too.
+        anythingGone =
+          !!stored && !(await adapter.getConversation(conversationId));
         return true;
       });
       if (!deleted)
         return forkRetired ? incompleteRetirement() : ownedNotFound();
+      // Right after the chat, before anything that can fail.
+      if (anythingGone) await forgetWords(conversationId);
       // Derived summaries do not outlive their source conversation. Their
       // owner-scoped coordinate prevents an ID reused later from inheriting
       // this conversation's derived text.
@@ -2709,14 +2725,6 @@ export function createConversationRoutes(
         conversationWorkState?.forget([conversationId]);
       } catch (error) {
         logger.warn('Could not prune inbox records of a deleted conversation', {
-          error,
-        });
-      }
-
-      try {
-        await forgetInKnowledge?.([conversationId]);
-      } catch (error) {
-        logger.warn('A deleted conversation is still in the Knowledge index', {
           error,
         });
       }
@@ -3363,6 +3371,8 @@ export function createConversationRoutes(
           content,
           memoryAdapters,
         );
+        if (action === 'clear-history' && storedConversation)
+          await forgetWords(conversationId);
         return c.json(result);
       } catch (error: unknown) {
         return conversationRouteFailure(

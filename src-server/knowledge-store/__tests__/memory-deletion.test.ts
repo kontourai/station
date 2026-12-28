@@ -296,3 +296,41 @@ test('the person’s own words in a correction go too', async () => {
   }
   expect(holding(f.home, WORD)).toEqual([]);
 });
+
+test('a memory this version can’t read keeps its decisions; one without its text doesn’t', async () => {
+  const f = await setup();
+  await f.remember('Lighthouse', 'pelicanpier');
+  const { manager, review } = f.station;
+  const { entries } = await review.recall(owner, f.root, current, '');
+  await review.decide(
+    owner,
+    f.root,
+    current,
+    entries[0]!.itemId,
+    { outcome: 'correct', correctedValue: `${WORD} at nine` },
+    'human',
+  );
+  const decisions = () =>
+    holding(f.home, WORD).filter((file) => file.includes('memory-review'));
+  const proposals = await manager.listProposals(owner, f.root, current);
+  const withBody = (change: (body: string) => string) =>
+    proposals.map((proposal) => ({
+      ...proposal,
+      candidate: {
+        ...proposal.candidate,
+        body: change(String(proposal.candidate.body)),
+      },
+    }));
+  // As a newer Station would have written it.
+  const newer = withBody((body) =>
+    body.replace('"dream":"1.2"', '"dream":"9"'),
+  );
+  expect(newer).not.toEqual(proposals);
+  await review.forgetDeleted(OWNER, newer);
+  expect(decisions()).not.toEqual([]);
+  await review.forgetDeleted(
+    OWNER,
+    withBody(() => ''),
+  );
+  expect(decisions()).toEqual([]);
+});
