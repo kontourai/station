@@ -11,6 +11,7 @@ import type {
   PullRequestMergeReadiness,
 } from './pull-request-provider.js';
 import {
+  OWNED_WORK_STATUS_WORDS,
   orchestrationLifecycleLabel,
   SESSION_STATUS_WORDS,
   sessionAttentionKind,
@@ -420,6 +421,18 @@ export function taskWorkNowWords(
           text: `${agent} is waiting for another engine to start`,
           short: 'Waiting for an engine',
         };
+      // The same words as its chat's: it may be stopping, or not be here.
+      if (now.count === 1 && now.run.ownedWork) {
+        const { state } = now.run.ownedWork;
+        if (state !== 'running') {
+          const short = OWNED_WORK_STATUS_WORDS[state];
+          return {
+            text:
+              state === 'unknown' ? `Can't tell if ${agent} is working` : short,
+            short,
+          };
+        }
+      }
       return now.count > 1
         ? {
             text: `${now.count} agents are working`,

@@ -21,6 +21,7 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -45,7 +46,7 @@ import type { SchedulerLedger } from '../scheduler-ledger.js';
  * and leaves it running until the test ends it.
  */
 const makeTempDir = trackTempDirs();
-const OWNER = 'owner-1';
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const CHAT = 'digest-chat';
 const JOB = 'digest';
 
