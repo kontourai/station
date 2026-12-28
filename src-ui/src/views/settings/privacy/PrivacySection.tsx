@@ -3,10 +3,7 @@ import type {
   TelemetryPublisherStatus,
   TelemetryTier,
 } from '@kontourai/station-contracts/product-telemetry';
-import {
-  useAnswerSharesQuery,
-  useTelemetryDeliveryStatusQuery,
-} from '@kontourai/station-sdk';
+import { useTelemetryDeliveryStatusQuery } from '@kontourai/station-sdk';
 import { ChoiceMenu } from '../../../components/ChoiceMenu';
 import { PageSection } from '../../../components/PageSection';
 import {
@@ -19,8 +16,15 @@ import { useDeviceSettings } from '../../../contexts/DeviceSettingsContext';
 import type { TelemetryStatus } from '../../../hooks/useTelemetryStatus';
 import type { AppConfig } from '../../../types';
 import { OfflineReadingRow } from '../OfflineReadingSection';
+import { useLiveAnswerShares } from '../useLiveAnswerShares';
 import { PrivacyRow } from './PrivacyRow';
-import { kontourLine, linksLine, monitoringLine } from './privacy-sentences';
+import {
+  collectorLine,
+  kontourLine,
+  linksLine,
+  monitoringLine,
+  ownReceiverLine,
+} from './privacy-sentences';
 
 /** Delivery status for the Station this page shows; its own server looks. */
 export function useDeliveryStatus() {
@@ -42,6 +46,7 @@ export function PrivacySection({
   config,
   savedConfig,
   authority,
+  ownReceiverHost,
   readOnly,
   hrefForSection,
   onChange,
@@ -51,21 +56,32 @@ export function PrivacySection({
   config: AppConfig;
   savedConfig: AppConfig;
   authority: TelemetryChoiceAuthority;
+  /** Where a receiver of one's own is, also when the environment names it. */
+  ownReceiverHost?: string;
   readOnly: boolean;
   hrefForSection: (section: string) => string;
   onChange: (config: AppConfig) => void;
 }) {
   const { developerToolsEnabled } = useDeviceSettings();
   const delivery = useDeliveryStatus();
-  const shares = useAnswerSharesQuery();
+  const shares = useLiveAnswerShares();
   const now = Date.now();
   const kontour = kontourLine(status?.publishers.kontour, statusFailed);
   const links = linksLine(shares.data, shares.isError);
   const monitoring = monitoringLine(
-    delivery.data,
-    savedConfig.otelTelemetryEndpoint ?? undefined,
-    now,
-    delivery.isError,
+    collectorLine(
+      delivery.data,
+      savedConfig.otelTelemetryEndpoint ?? undefined,
+      now,
+      delivery.isError,
+    ),
+    ownReceiverLine(
+      status?.publishers.operator,
+      delivery.data?.product,
+      ownReceiverHost,
+      now,
+      statusFailed,
+    ),
   );
   const ownReceiver =
     status?.publishers.operator?.endpointConfigured === true ||
@@ -174,9 +190,13 @@ function AppReportsRow({
       mark={app.tier === 'off' ? 'none' : 'out'}
       title={`Reports of the app ${name}`}
       description={
-        app.reason === 'disclosure'
-          ? 'Detailed waits for you to confirm it'
-          : 'To the app’s maker. They can contain codes'
+        app.reason === 'managed'
+          ? (app.managedDenial ?? 'Your organization turned this off.')
+          : app.reason === 'DNT'
+            ? 'Do Not Track is on, so nothing is sent'
+            : app.reason === 'disclosure'
+              ? 'Detailed waits for you to confirm it'
+              : 'To the app’s maker. They can contain codes'
       }
       control={
         <ChoiceMenu

@@ -5323,8 +5323,9 @@ for draft, evidence and qualification limits.
 
 `GET /api/usage-telemetry/delivery-status` requires `orchestration:read` and
 returns the current process's product queue, exact-receipt acknowledgements,
-loss/failure counters and OTel callback/probe state. It carries presence flags
-and counters rather than addresses, keys, installation IDs or receipt IDs.
+loss/failure counters and OTel callback/probe state. It carries presence flags,
+counters and the collector's host rather than addresses, keys, installation IDs or
+receipt IDs.
 A refused batch's optional `lastFailure.detail` is the receiver's stated reason,
 at most 200 characters with those identifiers masked; older servers omit it.
 `failingSince` on `product`, `otel.metrics` and `otel.traces` says since when nothing
@@ -5334,6 +5335,8 @@ defaults or cached success. Under a managed policy with `limits.telemetry:
 false`, `product.managedDenial` and `otel.managedDenial` carry the policy
 sentence, so a client can disable both connection checks; older servers omit
 them.
+`otel.host` names the host in use, never its path, credentials or query; it is
+absent without an address.
 
 `POST /api/usage-telemetry/connection-checks/product` and
 `POST /api/usage-telemetry/connection-checks/otel` require `access:manage`.

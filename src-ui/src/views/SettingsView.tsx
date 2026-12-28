@@ -1063,9 +1063,17 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 );
               }
             } finally {
-              if (telemetryTier) {
+              // An address or a key decides who gets something as well.
+              if (
+                telemetryTier ||
+                'productTelemetryEndpoint' in other ||
+                'productTelemetryKeyRef' in other ||
+                'otelTelemetryEndpoint' in other ||
+                'otelTelemetryKeyRef' in other
+              ) {
                 void invalidate(['telemetry-status']);
                 void invalidate(['usage-telemetry-disclosure']);
+                void invalidate(['telemetry-delivery']);
                 void invalidate(['telemetry-outbox']);
               }
             }
@@ -1547,6 +1555,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
               config={config}
               savedConfig={savedConfig}
               authority={usageSharingChoiceAuthority(telemetryDisclosure)}
+              ownReceiverHost={telemetryDisclosure.data?.additionalHost}
               readOnly={stationReadOnly}
               hrefForSection={hrefForSection}
               onChange={setConfig}
