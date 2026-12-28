@@ -39,7 +39,7 @@
   color: inherit;
   background: transparent;
   font: inherit;
-  font-size: max(var(--st-field-floor, 0px), var(--st-body));
+  font-size: max(var(--st-field-floor), var(--st-body));
   border: none;
   resize: vertical;
   max-height: 25dvh;
