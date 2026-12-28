@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -24,6 +25,11 @@ const client = new QueryClient({
 });
 
 beforeEach(() => {
+  // The running page sets one; without it the SDK sends nothing for a scope.
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
   onlyForStation = undefined;
   refusal = undefined;
   sent = [];
@@ -53,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   client.clear();
+  setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
 

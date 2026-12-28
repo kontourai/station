@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import type { GitHubSignIn } from '@kontourai/station-contracts/project';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -39,6 +40,11 @@ let onlyForStation: true | undefined;
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
+  // The running page sets one; without it the SDK sends nothing for a scope.
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
   station = null;
   begins = { phase: 'starting', expiresAt };
   requests = [];
@@ -63,6 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   for (const client of clients.splice(0)) client.clear();
+  setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
