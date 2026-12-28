@@ -56,7 +56,7 @@ const loadPanelHeader = () =>
  * on a window with more than one panel. A phone, a touch tablet and a pane
  * open over Chat keep the bar they have.
  */
-export function useOwnsPanelHeader(
+function useOwnsPanelHeader(
   chrome: DockShellChrome,
   overChat: boolean,
 ): boolean {

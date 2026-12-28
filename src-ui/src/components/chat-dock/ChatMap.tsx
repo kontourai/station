@@ -4,7 +4,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
-import { relativeTimeAgo } from '../../utils/relativeTime';
+import { relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { Button } from '../Button';
@@ -322,7 +322,7 @@ export default function ChatMap({
             <span>
               Offline
               {station.lastSeen
-                ? ` · last seen ${relativeTimeAgo(station.lastSeen, now)}`
+                ? ` · last seen ${relativeTime(station.lastSeen, now, 'explicit')}`
                 : ''}
             </span>
             {station.rows.length > 0 && (
