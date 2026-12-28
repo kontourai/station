@@ -213,6 +213,10 @@ for (const width of [390, 1440])
       await add.click();
       await page.getByText('Not added:').waitFor();
       expect(await add.boundingBox()).toEqual(before);
+      const strip = await page
+        .locator('.attached-notice__strip[data-tone]')
+        .boundingBox();
+      expect((strip?.y ?? 0) - before!.y - before!.height).toBeCloseTo(4, 0);
       // Nothing of it is cut off, and the dialog doesn't start to scroll.
       expect(
         await page

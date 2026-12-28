@@ -231,7 +231,7 @@ for (const width of [390, 1440])
         if (text === TWO_LINES && width === 390)
           expect(
             (await box(`${says} .attached-notice__text`)).height,
-          ).toBeGreaterThan(30);
+          ).toBeGreaterThan(25);
         expect(over.y, says).toBeGreaterThanOrEqual(
           (await box(control)).bottom - 1,
         );

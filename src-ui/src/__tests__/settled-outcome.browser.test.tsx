@@ -138,6 +138,20 @@ for (const width of [390, 1440]) {
             covers: 0,
           });
           expect(seen.lines, `${name} in ${place}`).toBeLessThanOrEqual(2);
+          // It keeps clear of the next row's title.
+          if (place === '#switch' || place === '#server')
+            expect(
+              await strip.evaluate((element, at) => {
+                const next = document
+                  .querySelector(at)
+                  ?.nextElementSibling?.querySelector('.page-row__label');
+                return (
+                  (next?.getBoundingClientRect().top ?? 0) -
+                  element.getBoundingClientRect().bottom
+                );
+              }, place),
+              `${name} in ${place}`,
+            ).toBeGreaterThanOrEqual(3.9);
         }
       }
       expect(errors).toEqual([]);
