@@ -35,7 +35,7 @@ describe('boot routes', () => {
       },
     });
   });
-  test.each(['auth'] as const)(
+  test.each(['auth', 'branding'] as const)(
     'an App that never answers for %s holds up nothing and vouches for nobody',
     async (name) => {
       const startedAt = performance.now();
@@ -45,7 +45,8 @@ describe('boot routes', () => {
       }).request('/');
       expect(performance.now() - startedAt).toBeLessThan(2_500);
       const { sections } = await json(response);
-      // Not "signed out" and not the last person: nothing is said at all.
+      // Not "signed out", not the last person, not Station's own look:
+      // nothing is said at all.
       expect(sections[name]).toEqual({ error: true });
       expect(sections.projects).toEqual({ data: { success: true, data: [] } });
     },

@@ -546,3 +546,14 @@ export function resolveCachedBrandingTheme(
     return null;
   }
 }
+
+/** The name this Station had last, so that a slow answer changes nothing. */
+export const BRANDING_NAME_STORAGE_KEY = 'station-branding-name-v1';
+
+export function rememberedBrandingName(): string | null {
+  try {
+    return localStorage.getItem(BRANDING_NAME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}

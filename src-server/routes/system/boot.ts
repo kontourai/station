@@ -12,7 +12,7 @@ const BOOT_PAYLOAD_VERSION = 1;
  * silent must not hold the first screen: its section is then missing, which
  * says "not known", and the page asks for it itself.
  */
-const ANSWERED_BY_AN_APP: ReadonlySet<string> = new Set(['auth']);
+const ANSWERED_BY_AN_APP: ReadonlySet<string> = new Set(['auth', 'branding']);
 const APP_LIMIT_MS = 1_000;
 
 /** Each provider receives the boot request, so a section can answer per caller. */
