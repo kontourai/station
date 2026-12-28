@@ -988,7 +988,11 @@ export class ACPProcess extends EventEmitter {
     return this.connection.notify(method, params);
   }
 
-  /** Destroy the process: SIGTERM → 1s → SIGKILL. */
+  /**
+   * Ask the engine to close, then force termination. POSIX signals the
+   * group. Windows checks each process handle before closing its window
+   * (when present) or terminating it.
+   */
   async destroy(): Promise<void> {
     if (this.destroyed) return;
     if (this.destroyPromise) return this.destroyPromise;
@@ -1166,14 +1170,18 @@ export class ACPProcess extends EventEmitter {
           return true;
       }
     } catch (error) {
-      // The engine could have exited while we were opening its handle.
-      if (await this.confirmProcessDead(pid)) return true;
-      this.opts.logger?.warn?.('[ACPProcess] Windows engine stop failed', {
-        pid,
-        error: errorMessage(error),
-      });
-      return false;
+      // A descendant may have resisted termination even if the engine exited.
+      this.opts.logger?.warn?.(
+        '[ACPProcess] Windows process tree stop failed',
+        {
+          pid,
+          error: errorMessage(error),
+        },
+      );
     }
+    // The engine can exit during the census or while opening a handle.
+    // A different birth also proves that this engine is gone.
+    if (!(await this.survivesCleanup())) return true;
     this.opts.logger?.warn?.(
       '[ACPProcess] Windows engine exit unconfirmed, keeping registry record',
       { pid },

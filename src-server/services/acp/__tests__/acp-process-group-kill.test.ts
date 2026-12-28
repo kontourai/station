@@ -131,6 +131,51 @@ describe('ACPProcess.forceGroupKill reports what it did (#3422)', () => {
     },
   );
 
+  test.each(['exited', 'reused', 'unavailable'])(
+    'Windows destroy checks again when the engine leaves the table (%s)',
+    async (scenario) => {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const pid = 424245;
+      const release = vi.fn();
+      vi.spyOn(process, 'kill').mockReturnValue(true);
+      const census = vi
+        .spyOn(processes, 'listWindowsProcesses')
+        .mockResolvedValue([]);
+      const stop = vi
+        .spyOn(processes, 'killWindowsProcesses')
+        .mockResolvedValue(undefined);
+      const acp = new ACPProcess({
+        command: 'node',
+        cwd,
+        logger: loggerSpy().logger,
+        createClient: () => ({}) as never,
+        probeIdentity: async () => {
+          if (scenario === 'exited') return { state: 'dead' };
+          if (scenario === 'unavailable') return { state: 'unavailable' };
+          return {
+            state: 'exact',
+            identity: { pid, start: '2026-10-31T10:00:00.1234570Z' },
+          };
+        },
+      });
+      Object.assign(acp, {
+        proc: { pid },
+        spawnedPid: pid,
+        spawnedBirth: '2026-10-31T10:00:00.1234560Z',
+        releaseOwnedChild: release,
+      });
+      if (scenario === 'unavailable') {
+        await expect(acp.destroy()).rejects.toThrow('did not confirm exit');
+        expect(release).not.toHaveBeenCalled();
+      } else {
+        await expect(acp.destroy()).resolves.toBeUndefined();
+        expect(release).toHaveBeenCalledOnce();
+      }
+      expect(census).toHaveBeenCalledOnce();
+      expect(stop).not.toHaveBeenCalled();
+    },
+  );
+
   test('a kill failure the code cannot read as "already gone" is reported', async () => {
     const { warnings, logger } = loggerSpy();
     const acpProcess = new ACPProcess({

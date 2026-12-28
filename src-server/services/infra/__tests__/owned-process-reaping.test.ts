@@ -17,6 +17,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { destroyProcessWithEscalation } from '../../acp/acp-probe.js';
 import { ACPProcess } from '../../acp/acp-process.js';
+import * as processes from '../process-utils.js';
 import {
   evaluateRegistryDirTrust,
   forgetOwnedProcess,
@@ -454,40 +455,74 @@ describe('owned-process reaping (#1863)', () => {
 
 describe('ACPProcess escalation (#1863)', () => {
   const makeTempDir = trackTempDirs();
-  test.runIf(process.platform === 'win32')(
-    'Windows escalation stops the engine and descendants, leaving a reused PID alone',
-    async () => {
-      const registryDir = makeTempDir('station-acp-tree-');
-      const gcFile = join(registryDir, 'grandchild.pid');
-      const { proc, birth, release } = spawnOwnedChild(
-        process.execPath,
-        [fixtureScript, gcFile],
-        {
-          stdio: ['ignore', 'pipe', 'inherit'],
-          registryDir,
-        },
-      );
-      const acp = new ACPProcess({
-        command: process.execPath,
-        cwd: registryDir,
-        createClient: () => ({}) as never,
-        logger: { warn: () => {}, debug: () => {} },
+  test.runIf(process.platform === 'win32').each([
+    {
+      title: 'escalation stops descendants and leaves a reused PID alone',
+      partial: false,
+    },
+    {
+      title: 'destroy reaches the engine after a child fails to stop',
+      partial: true,
+    },
+  ])('Windows $title', async ({ partial }) => {
+    const registryDir = makeTempDir('station-acp-tree-');
+    const gcFile = join(registryDir, 'grandchild.pid');
+    const { proc, birth, release } = spawnOwnedChild(
+      process.execPath,
+      [fixtureScript, gcFile],
+      {
+        stdio: ['ignore', 'pipe', 'inherit'],
+        registryDir,
+      },
+    );
+    const warn = vi.fn();
+    const acp = new ACPProcess({
+      command: process.execPath,
+      cwd: registryDir,
+      createClient: () => ({}) as never,
+      logger: { warn, debug: () => {} },
+    });
+    Object.assign(acp, {
+      proc,
+      spawnedPid: proc.pid,
+      spawnedBirth: birth,
+      releaseOwnedChild: release,
+    });
+    try {
+      const engine = await new Promise<number>((resolve, reject) => {
+        proc.once('error', reject);
+        proc.stdout!.once('data', (data) =>
+          resolve(Number(/ENGINE_PID=(\d+)/.exec(String(data))?.[1])),
+        );
       });
-      Object.assign(acp, {
-        proc,
-        spawnedPid: proc.pid,
-        spawnedBirth: birth,
-        releaseOwnedChild: release,
-      });
-      try {
-        const engine = await new Promise<number>((resolve, reject) => {
-          proc.once('error', reject);
-          proc.stdout!.once('data', (data) =>
-            resolve(Number(/ENGINE_PID=(\d+)/.exec(String(data))?.[1])),
+      const grandchild = Number(readFileSync(gcFile, 'utf8'));
+      expect(isAlive(engine) && isAlive(grandchild)).toBe(true);
+      if (partial) {
+        // Make the grandchild's timestamp overflow the Windows FILETIME
+        // conversion on its real open handle. The other handles are valid.
+        const list = processes.listWindowsProcesses;
+        const census = vi
+          .spyOn(processes, 'listWindowsProcesses')
+          .mockImplementationOnce(async () => {
+            const table = await list();
+            return (
+              table?.map((row) =>
+                row.pid === grandchild ? { ...row, createdUs: 1n << 63n } : row,
+              ) ?? null
+            );
+          });
+        try {
+          await acp.destroy();
+          expect(warn).toHaveBeenCalledWith(
+            expect.stringContaining('tree stop failed'),
+            expect.objectContaining({
+              error: expect.stringContaining(String(grandchild)),
+            }),
           );
-        });
-        const grandchild = Number(readFileSync(gcFile, 'utf8'));
-        expect(isAlive(engine) && isAlive(grandchild)).toBe(true);
+        } finally {
+          census.mockRestore();
+        }
+      } else {
         // The table can go stale while the stop helper starts. Pretend the
         // root now occupies the PID of a process born one microsecond earlier.
         await killWindowsProcesses(
@@ -502,14 +537,46 @@ describe('ACPProcess escalation (#1863)', () => {
         );
         expect(isAlive(proc.pid)).toBe(true);
         await acp.forceGroupKill();
-        expect([proc.pid, engine, grandchild].map(isAlive)).toEqual([
-          false,
-          false,
-          false,
-        ]);
-        expect(existsSync(join(registryDir, `engine-${proc.pid}.json`))).toBe(
-          false,
-        );
+      }
+      expect([proc.pid, engine, grandchild].map(isAlive)).toEqual([
+        false,
+        false,
+        partial,
+      ]);
+      expect(existsSync(join(registryDir, `engine-${proc.pid}.json`))).toBe(
+        false,
+      );
+    } finally {
+      reapGroup(proc);
+      // End the intentionally surviving fixture through its directory lease.
+      if (existsSync(gcFile)) {
+        const holder = Number(readFileSync(gcFile, 'utf8'));
+        rmSync(registryDir, { recursive: true, force: true });
+        await vi.waitFor(() => expect(isAlive(holder)).toBe(false));
+      }
+    }
+  });
+
+  test.runIf(process.platform === 'win32')(
+    'a late release preserves the next Windows engine record at the same PID',
+    async () => {
+      const registryDir = makeTempDir('station-acp-reused-');
+      const { proc, release } = spawnOwnedChild(
+        process.execPath,
+        ['-e', 'setTimeout(() => {}, 15000)'],
+        { stdio: 'ignore', registryDir },
+      );
+      const file = join(registryDir, `engine-${proc.pid}.json`);
+      try {
+        const record = JSON.parse(readFileSync(file, 'utf8'));
+        const next =
+          JSON.stringify({
+            ...record,
+            engineBirth: '2026-10-31T10:00:00.1234560Z',
+          }) + '\n';
+        writeFileSync(file, next);
+        release();
+        expect(readFileSync(file, 'utf8')).toBe(next);
       } finally {
         reapGroup(proc);
       }
@@ -594,7 +661,7 @@ describe('ACPProcess escalation (#1863)', () => {
       // Never reports the pid dead, regardless of the real OS state.
       probeIdentity: async () => ({
         state: 'exact',
-        identity: { pid: proc.pid as number, start: 'never-matches-dead' },
+        identity: { pid: proc.pid as number, start: birth! },
       }),
     });
     (acp as any).proc = proc;
@@ -666,7 +733,7 @@ describe('ACPProcess escalation (#1863)', () => {
       // confirm-wait poll always runs its full window.
       probeIdentity: async () => ({
         state: 'exact',
-        identity: { pid: proc.pid as number, start: 'never-matches-dead' },
+        identity: { pid: proc.pid as number, start: birth! },
       }),
     });
     (acp as any).proc = proc;
