@@ -16,6 +16,7 @@
 import type { ApnsSender } from './apns.ts';
 import type { ApnsEnvironment } from './apns-request.ts';
 import type { Ledger } from './channel-ledger.ts';
+import { faultForLog } from './log-safe.ts';
 
 /** Subrequests one sweep run may make (Free allows 50 per invocation). */
 const MAX_SWEEP_SUBREQUESTS = 45;
@@ -99,10 +100,7 @@ export async function sweepChannels(input: {
   if (scopes.length > 0 && budget > 0) {
     budget -= 1;
     await ledger.purge(nowSeconds).catch((error: unknown) => {
-      console.error(
-        'apns channel ledger purge failed:',
-        error instanceof Error ? error.message : 'unknown error',
-      );
+      console.error('apns channel ledger purge failed:', faultForLog(error));
     });
   }
   const candidates: Array<{ scope: SweepScope; due: string[]; next: number }> =
@@ -138,10 +136,7 @@ export async function sweepChannels(input: {
       if (triage.due.length > 0)
         candidates.push({ scope, due: triage.due, next: 0 });
     } catch (error) {
-      console.error(
-        `apns channel sweep skipped ${label}:`,
-        error instanceof Error ? error.message : 'unknown error',
-      );
+      console.error(`apns channel sweep skipped ${label}:`, faultForLog(error));
       report.skipped.push(label);
     }
   }
@@ -163,7 +158,7 @@ export async function sweepChannels(input: {
     } catch (error) {
       console.error(
         `apns channel sweep skipped ${environment}:${bundleId}:`,
-        error instanceof Error ? error.message : 'unknown error',
+        faultForLog(error),
       );
       report.skipped.push(`${environment}:${bundleId}`);
     }

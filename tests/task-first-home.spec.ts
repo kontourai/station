@@ -151,7 +151,7 @@ async function completeStartedTurn(
   });
   await expect(page.locator('.chat-dock textarea')).toHaveAttribute(
     'placeholder',
-    /^Type a message/,
+    /^Write a message/,
   );
 }
 
@@ -171,6 +171,31 @@ async function startProjectTask(
   await expect(chatHeader).toBeVisible();
   await expect(chatHeader).toContainText(prompt);
   if (options.settle) await completeStartedTurn(page, prompt);
+}
+
+/** Closes the dock as a person does: its button, or on a phone its handle. */
+async function closeChatDock(page: Page) {
+  const dock = page.locator('#chat-dock');
+  const restore = dock.getByRole('button', { name: 'Restore chat size' });
+  if (await restore.isVisible()) await restore.click();
+  await expect(dock).not.toHaveClass(/is-maximized/);
+  const close = dock
+    .getByRole('button', { name: /^(?:Hide Chat|Collapse chat)$/ })
+    .filter({ visible: true })
+    .first();
+  if (await close.isVisible()) await close.click();
+  else {
+    // `hover` waits until the dock has stopped moving; a box read during its
+    // animation is somewhere else when the button goes down.
+    const handle = dock.getByRole('separator', { name: 'Resize chat dock' });
+    await handle.hover();
+    const box = (await handle.boundingBox())!;
+    const x = box.x + box.width / 2;
+    await page.mouse.down();
+    await page.mouse.move(x, page.viewportSize()!.height - 2, { steps: 12 });
+    await page.mouse.up();
+  }
+  await expect(dock).toHaveClass(/is-collapsed/);
 }
 
 async function mockStationModelProviders(
@@ -597,9 +622,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
       const start = form.getByRole('button', { name: 'Start', exact: true });
       const draft = 'Keep this while Station checks which engine is installed';
       await composer.fill(draft);
+      // An engine that is only found has to be added first, so there is no
+      // agent to choose yet.
+      await expect(
+        form.getByText('Add an engine below to start'),
+      ).toBeVisible();
       await expect(
         form.getByRole('button', { name: 'Choose agent' }),
-      ).toBeEnabled();
+      ).toHaveCount(0);
       await expect(start).toBeDisabled();
       releaseStatus();
       await expect(start).toHaveAccessibleDescription(
@@ -725,7 +755,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const start = form.getByRole('button', { name: 'Start', exact: true });
     const advertised = await runSetupControl(form, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -790,7 +820,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -816,7 +846,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       (sent?.input as { target?: { workspace?: unknown } } | undefined)?.target
         ?.workspace,
     ).toBeUndefined();
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.3-codex');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.3 Codex');
   });
 
   // The project the person picks on Home's chip is where Start goes, with
@@ -838,7 +868,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(form, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.4',
+          name: 'Agent: Codex · GPT 5.4',
           exact: true,
         }),
       ),
@@ -864,7 +894,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         workspace: { kind: 'project', projectSlug: 'station' },
       },
     });
-    await expectStartedChatRuns(page, prompt, 'Codex', 'gpt-5.4');
+    await expectStartedChatRuns(page, prompt, 'Codex', 'GPT 5.4');
   });
 
   test('keeps sidebar, project-chat, help launch, and explicit maximize transitions connected', async ({
@@ -1143,7 +1173,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     // still names it after the picker closed.
     await expect(agentChip).toBeVisible();
     await sendDraft(opened, 'Send with the chosen model.');
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await ensureChatDockOpen(page);
     await expect
       .poll(() =>
         commands.some((command) => command.type === 'sendExecutionMessage'),
@@ -1172,7 +1202,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockStationModelProviders(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await ensureChatDockOpen(page);
     await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
     // The reply trigger opens the shared Agent & model picker (#6559),
@@ -1182,6 +1212,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
       'Station Agent, Codex · Work, Shared model',
     );
+    // First by mouse: the message box has the focus and keeps it.
+    const draft = page.locator('.chat-dock textarea');
+    await expect(draft).toBeFocused();
     await modelButton.click();
     const picker = modelPicker(page);
     await expect(picker).toBeVisible();
@@ -1196,20 +1229,22 @@ test.describe('Task-first Home (#332, mocked)', () => {
       .getByRole('button', { name: 'Shared model', exact: true })
       .press('Enter');
 
-    // Enter chooses and closes; focus returns to the trigger.
-    await expect(
-      replyModelTrigger(page, 'Station Agent, Bedrock · Prod, Shared model'),
-    ).toBeFocused();
-    await replyModelTrigger(
+    // Enter chooses and closes. The message box had the focus, so it gets it
+    // back; opened from the trigger with the keyboard, the trigger does.
+    const chosen = replyModelTrigger(
       page,
       'Station Agent, Bedrock · Prod, Shared model',
-    ).click();
+    );
+    await expect(chosen).toBeVisible();
+    await expect(draft).toBeFocused();
+    await chosen.focus();
+    await chosen.press('Enter');
     await modelPicker(page)
       .getByRole('button', { name: 'Use agent default' })
-      .click();
+      .press('Enter');
     await expect(
       replyModelTrigger(page, 'Station Agent, Codex · Work, Shared model'),
-    ).toBeVisible();
+    ).toBeFocused();
   });
 
   for (const newerDraft of [false, true]) {
@@ -1357,7 +1392,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(homeComposer).toHaveClass(/start-composer--compact/);
     const advertised = await runSetupControl(homeComposer, (panel) =>
       panel.getByRole('button', {
-        name: 'Agent: Codex · gpt-5.3-codex',
+        name: 'Agent: Codex · GPT 5.3 Codex',
         exact: true,
       }),
     );
@@ -1421,7 +1456,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(draft, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1453,7 +1488,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(
       await runSetupControl(homeAgain, (panel) =>
         panel.getByRole('button', {
-          name: 'Agent: Codex · gpt-5.3-codex',
+          name: 'Agent: Codex · GPT 5.3 Codex',
           exact: true,
         }),
       ),
@@ -1704,7 +1739,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const preview = launcher.getByRole('region', { name: 'Command preview' });
     await expect(preview).toContainText('Station');
     await expect(preview).toContainText('Codex');
-    await expect(preview).toContainText('gpt-5.3-codex');
+    await expect(preview).toContainText('GPT 5.3 Codex');
     await expect(preview).toContainText('bottom');
     await expect(preview).toContainText('1: launcher-context.md');
 
@@ -1772,6 +1807,65 @@ test.describe('Task-first Home (#332, mocked)', () => {
     });
   });
 
+  // The chat a person started has to come back the way they left it: from
+  // another page, and after they closed the dock.
+  for (const [device, viewport] of [
+    ['desktop', { width: 1440, height: 900 }],
+    ['phone', { width: 390, height: 844 }],
+  ] as const) {
+    test(`a chat started at Home comes back on another page after the dock was closed (${device})`, async ({
+      page,
+    }, testInfo) => {
+      const prompt = 'Start the project task.';
+      const picture = (name: string) =>
+        page.screenshot({
+          path: testInfo.outputPath(`chat-back-${device}-${name}.png`),
+          animations: 'disabled',
+        });
+      await page.setViewportSize(viewport);
+      await installMockOrchestrationSse(page);
+      await mockTaskFirstHome(page);
+      // The Automations page reads its runs.
+      await page.route('**/api/runs', (route) => route.fulfill(json([])));
+      await page.goto('/');
+      await startProjectTask(page);
+      const dock = page.locator('#chat-dock');
+      const transcript = dock.getByRole('log', {
+        name: 'Conversation transcript',
+      });
+      await ensureChatDockOpen(page);
+      await completeStartedTurn(page, prompt);
+      await expect(transcript).toContainText(prompt);
+      await picture('1-started');
+
+      await closeChatDock(page);
+      await expect(transcript).toBeHidden();
+      await picture('2-closed');
+
+      if (device === 'phone')
+        await page.getByRole('button', { name: 'Toggle menu' }).click();
+      await page
+        .getByRole('navigation', {
+          name: device === 'phone' ? 'Mobile navigation' : 'Primary navigation',
+        })
+        .getByRole('button', { name: 'Automations', exact: true })
+        .click();
+      await expect(page).toHaveURL(/\/automations/);
+      await expect(transcript).toBeHidden();
+      await picture('3-other-page');
+
+      await ensureChatDockOpen(page);
+      await expect(transcript).toBeVisible();
+      await expect(transcript).toContainText(prompt);
+      await expect(page.locator('.chat-dock textarea')).toBeEditable();
+      await expect(page).toHaveURL(/\/automations/);
+      await expect(
+        dock.locator('.chat-dock__header, .chat-dock__mobile-header').first(),
+      ).toContainText(prompt);
+      await picture('4-back');
+    });
+  }
+
   test('desktop active work reveals real files and task context beside usable chat', async ({
     page,
   }, testInfo) => {
@@ -1780,7 +1874,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await mockTaskFirstHome(page);
     await page.goto('/');
     await startProjectTask(page);
-    await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
+    await ensureChatDockOpen(page);
     await completeStartedTurn(page, 'Start the project task.');
 
     await profileJourney(
@@ -2637,7 +2731,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
         launcher.getByRole('textbox', { name: 'Task', exact: true }),
       ).toBeFocused();
       await expect(launcher).toContainText('Codex');
-      await expect(launcher).toContainText('gpt-5.3-codex · This Station');
+      await expect(launcher).toContainText('GPT 5.3 Codex · This Station');
       await expect(launcher.getByLabel('Worker')).toHaveCount(0);
       const changeRouting = launcher.getByRole('button', {
         name: 'Change routing',
@@ -3648,6 +3742,15 @@ test('profiles navigation between primary destinations at 1440px', async ({
     if (path === '/api/runs') return route.fulfill(json([]));
     if (path === '/api/plugins/visibility')
       return route.fulfill(json({ principals: [] }));
+    if (path === '/api/system/keep-awake')
+      return route.fulfill(
+        json({
+          state: 'idle',
+          work: { chats: 0, automations: 0, jobs: 0 },
+          batteryFloorPercent: 20,
+          platform: 'darwin',
+        }),
+      );
     // Typing in the palette also searches chat messages. None match here.
     if (path === '/api/conversations/search') return route.fulfill(json([]));
     // Searching Settings mounts every matching section at once. These

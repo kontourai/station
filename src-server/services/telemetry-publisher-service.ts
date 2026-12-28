@@ -8,12 +8,11 @@ import type {
   UsageTelemetryEvent,
   UsageTelemetryProperties,
 } from '@kontourai/station-contracts/product-telemetry';
-import {
-  TELEMETRY_ENGINES,
-  telemetrySendingForbidden,
-} from '@kontourai/station-contracts/product-telemetry';
+import { TELEMETRY_ENGINES } from '@kontourai/station-contracts/product-telemetry';
 import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
+import { telemetrySendingForbidden } from '@kontourai/station-contracts/telemetry-sending';
 import {
+  agreedToEarlierLiteWording,
   LITE_TELEMETRY_INVENTORY_REVISION,
   liteTelemetryNoticeText,
   liteTelemetryTerminalLines,
@@ -61,6 +60,25 @@ interface PublisherOptions {
   fetch: typeof globalThis.fetch;
 }
 const PUBLISHERS = ['kontour', 'operator'] as const;
+/**
+ * A version that kept no receipts took a saved yes as the answer. Kept in the
+ * receipts' own form, so the day that file is next written does not make it
+ * look like a new choice.
+ */
+function keptConfirmations(
+  prior: TelemetryDailyState | undefined,
+): NonNullable<TelemetryDailyState['confirmations']> {
+  if (!prior) return {};
+  if (prior.confirmations) return prior.confirmations;
+  const earlier = (publisher: Publisher): TelemetryConfirmationReceipt => ({
+    publisher,
+    tier: 'lite',
+    inventoryRevision: '',
+    confirmedAt: new Date(0).toISOString(),
+    via: 'settings',
+  });
+  return { kontour: earlier('kontour'), operator: earlier('operator') };
+}
 function utcWeek(date: Date): string {
   const monday = new Date(date);
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
@@ -162,6 +180,26 @@ export class TelemetryPublisherService {
       choice.tier !== 'off'
     );
   }
+  /** Destinations whose saved yes was given under earlier words. */
+  answersToAskAgain(): Publisher[] {
+    const daily = this.local.dailySnapshot();
+    const choices = this.options.configuration().publishers;
+    return PUBLISHERS.filter(
+      (publisher) =>
+        choices[publisher].source === 'config' &&
+        choices[publisher].confirmationTier !== 'off' &&
+        agreedToEarlierLiteWording(daily, publisher),
+    );
+  }
+  /** After the earlier yes was taken out of the settings. */
+  async rememberAskedAgain(): Promise<void> {
+    await this.local.daily((state) => {
+      if (!state) throw new Error('Telemetry daily state is unavailable');
+      state.askedAgain = true;
+      return state;
+    });
+    await this.refreshConfirmations();
+  }
   canSendDaily(): boolean {
     const receipts = this.local.confirmations();
     return PUBLISHERS.some(
@@ -188,7 +226,7 @@ export class TelemetryPublisherService {
     confirmation?: ConfirmationWrite,
   ): void {
     const choices = this.options.configuration().publishers;
-    state.confirmations ??= {};
+    state.confirmations = keptConfirmations(state);
     for (const publisher of PUBLISHERS) {
       const choice = choices[publisher];
       const managedDefault =
@@ -206,6 +244,7 @@ export class TelemetryPublisherService {
         : choice.source === 'env'
           ? 'env'
           : (via ?? 'settings');
+      if (via) delete state.askedAgain;
       const receipt = state.confirmations[publisher];
       if (
         receipt?.publisher === publisher &&
@@ -216,6 +255,15 @@ export class TelemetryPublisherService {
           ? receipt.via === origin
           : receipt.via !== 'env' && receipt.via !== 'managed') &&
         (!via || receipt.via === origin)
+      )
+        continue;
+      // A yes given under earlier words is not renewed: it waits for a new
+      // answer, and nothing is sent on it. A no needs no second asking.
+      if (
+        !via &&
+        origin === 'settings' &&
+        tier !== 'off' &&
+        agreedToEarlierLiteWording(state, publisher)
       )
         continue;
       state.confirmations[publisher] = {
@@ -241,6 +289,7 @@ export class TelemetryPublisherService {
     if (
       !receipt ||
       receipt.tier === 'off' ||
+      receipt.inventoryRevision !== LITE_TELEMETRY_INVENTORY_REVISION ||
       this.options.configuration().publishers[publisher].tier === 'off'
     )
       return;
@@ -314,8 +363,9 @@ export class TelemetryPublisherService {
       feedbackDays: prior?.feedbackDays ?? {},
       engineFailures: {},
       notices: prior?.notices ?? {},
-      confirmations: prior?.confirmations ?? {},
+      confirmations: keptConfirmations(prior),
       ...(prior?.sharingSince ? { sharingSince: prior.sharingSince } : {}),
+      ...(prior?.askedAgain ? { askedAgain: prior.askedAgain } : {}),
       ping: {
         event: 'station_daily',
         event_id: randomUUID(),

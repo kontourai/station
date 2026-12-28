@@ -27,6 +27,7 @@ import { DelegatedRuns, useDelegatedRunsEnabled } from './DelegatedRuns';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
 import { OutsideEngineUsage, usageCostSource } from './OutsideEngineUsage';
 import { UsagePeriod } from './UsagePeriod';
+import { UsageRowName } from './UsageRowName';
 import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
@@ -37,7 +38,7 @@ import {
   type UsageGroup,
   type UsageMeasure,
   type UsageViewDefinition,
-  usageGroupLabel,
+  usageGroupLabels,
   usageMeasures,
   usagePresets,
   usageRowCost,
@@ -318,8 +319,8 @@ function StationUsageViews({
       </div>
       <footer>
         What goes to Kontour is set in{' '}
-        <InlineLink to="/settings?view=telemetry&highlight=usage-telemetry">
-          Privacy &amp; sharing › Usage sharing
+        <InlineLink to="/settings?view=usage-numbers&highlight=usage-telemetry">
+          Privacy &amp; sharing › Usage numbers
         </InlineLink>
         .
       </footer>
@@ -429,6 +430,7 @@ function UsageViewResults({
     );
 
   const grouping = groupLabels[config.groupBy];
+  const labelOf = usageGroupLabels(data.rows, config.groupBy);
   const isSplit = config.splitBy && config.groupBy !== 'provider';
   const split =
     isSplit && !providerSplit.error ? (providerSplit.data ?? []) : [];
@@ -516,7 +518,13 @@ function UsageViewResults({
           rowKey={({ row, part }) => JSON.stringify([row.key, part.provider])}
           heading={{
             label: grouping,
-            cell: ({ row }) => usageGroupLabel(row, config.groupBy),
+            cell: ({ row }) => (
+              <UsageRowName
+                row={row}
+                group={config.groupBy}
+                name={labelOf(row)}
+              />
+            ),
           }}
           columns={[
             {
@@ -583,7 +591,7 @@ function UsageViewResults({
                   value;
               return {
                 key: row.key,
-                label: usageGroupLabel(row, config.groupBy),
+                label: labelOf(row),
                 value,
                 measurement: text(row),
                 detail: [

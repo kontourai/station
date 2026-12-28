@@ -1,7 +1,15 @@
 import { constants as fsConstants } from 'node:fs';
 import { lstat, open, readlink, realpath } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import {
+  dirname,
+  isAbsolute,
+  join,
+  parse,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import { crc32 } from 'node:zlib';
 import {
   CHAT_ATTACHMENT_MAX_COUNT,
@@ -20,7 +28,15 @@ import {
   WORKSPACE_FILE_PREVIEW_MAX_IMAGE_DIMENSION,
   WORKSPACE_FILE_PREVIEW_MAX_IMAGE_FINAL_RASTER_BYTES,
 } from '@kontourai/station-contracts/workspace-file-preview';
+import {
+  isWindowsFixedDrive,
+  verifyWindowsFileRead,
+  windowsProgramDataDirectory,
+  withWindowsPlainAncestors,
+} from '@kontourai/station-shared/windows-file-security';
+import { windowsSystemUtilityPath } from '@kontourai/station-shared/windows-system-utility';
 import { seatbeltWorkspaceRefusal } from '../../security/confinement/seatbelt.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { resolveHomeDir } from '../../utils/paths.js';
 import { listVerifiedWorktrees } from '../projects/verified-worktrees.js';
 
@@ -205,6 +221,33 @@ export interface HostImageCaptureHooks {
   beforeOpen?: (path: string) => Promise<void> | void;
 }
 
+// An overdue open still occupies a Node file worker. Serialize only opens
+// across chats, and pause them until a late result has been released.
+let windowsOpenQueue = Promise.resolve();
+let windowsOpenOverdue = false;
+
+function openWindowsPicture(path: string, flags: number) {
+  const result = windowsOpenQueue.then(() => {
+    if (windowsOpenOverdue) throw new Error('Windows picture open pending');
+    const opening = open(path, flags);
+    return withinDeadline(opening, 5000, () => {
+      windowsOpenOverdue = true;
+      void opening
+        .then((late) => late.close())
+        .catch(() => undefined)
+        .finally(() => {
+          windowsOpenOverdue = false;
+        });
+      throw new Error('Windows picture open timed out');
+    });
+  });
+  windowsOpenQueue = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+}
+
 /**
  * Read an admitted file without following a link at open time, and refuse it
  * if the path no longer names the same inode inside the same root after the
@@ -215,10 +258,13 @@ async function readAdmittedFile(
   realPath: string,
   root: string,
   hooks: HostImageCaptureHooks | undefined,
+  requireOwner = true,
 ): Promise<{ bytes: Buffer } | Refused> {
+  // NTFS file IDs can differ in bits lost by a JavaScript number.
+  const identity = { bigint: process.platform === 'win32' };
   let before: Awaited<ReturnType<typeof lstat>>;
   try {
-    before = await lstat(realPath);
+    before = await lstat(realPath, identity);
   } catch {
     return { refused: 'unreadable' };
   }
@@ -229,17 +275,19 @@ async function readAdmittedFile(
   let handle: Awaited<ReturnType<typeof open>>;
   try {
     // O_NONBLOCK: a FIFO swapped in after the lstat must not hang the read.
-    handle = await open(
-      realPath,
+    const flags =
       fsConstants.O_RDONLY |
-        (fsConstants.O_NOFOLLOW ?? 0) |
-        (fsConstants.O_NONBLOCK ?? 0),
-    );
+      (fsConstants.O_NOFOLLOW ?? 0) |
+      (fsConstants.O_NONBLOCK ?? 0);
+    handle =
+      process.platform === 'win32'
+        ? await openWindowsPicture(realPath, flags)
+        : await open(realPath, flags);
   } catch {
     return { refused: 'unreadable' };
   }
   try {
-    const opened = await handle.stat();
+    const opened = await handle.stat(identity);
     if (
       !opened.isFile() ||
       opened.dev !== before.dev ||
@@ -250,9 +298,14 @@ async function readAdmittedFile(
     // also lives elsewhere; such a file is not read at all.
     if (opened.nlink > 1) return { refused: 'hard-linked' };
     if (opened.size > HOST_IMAGE_MAX_BYTES) return { refused: 'too-large' };
+    if (
+      process.platform === 'win32' &&
+      verifyWindowsFileRead(handle.fd, realPath, requireOwner) === 'other-owner'
+    )
+      return { refused: 'other-owner' };
     // One byte past the bound detects a file that grew since the stat.
     const buffer = Buffer.alloc(
-      Math.min(opened.size, HOST_IMAGE_MAX_BYTES) + 1,
+      Math.min(Number(opened.size), HOST_IMAGE_MAX_BYTES) + 1,
     );
     let length = 0;
     while (length < buffer.length) {
@@ -269,7 +322,7 @@ async function readAdmittedFile(
     let after: Awaited<ReturnType<typeof lstat>>;
     let resolvedAfter: string;
     try {
-      after = await lstat(realPath);
+      after = await lstat(realPath, identity);
       resolvedAfter = await realpath(realPath);
     } catch {
       return { refused: 'unreadable' };
@@ -282,6 +335,11 @@ async function readAdmittedFile(
       !isWithin(root, resolvedAfter)
     )
       return { refused: 'unreadable' };
+    if (
+      process.platform === 'win32' &&
+      verifyWindowsFileRead(handle.fd, realPath, requireOwner) === 'other-owner'
+    )
+      return { refused: 'other-owner' };
     return { bytes: buffer.subarray(0, length) };
   } finally {
     await handle.close();
@@ -470,16 +528,23 @@ export interface HostImageCapture {
 export async function captureHostImages(input: {
   paths: readonly string[];
   roots: readonly string[];
+  refusedWindowsFolders?: readonly string[];
+  /** Only the directory recorded at engine launch. */
+  sessionTmpDir?: string;
   hooks?: HostImageCaptureHooks;
 }): Promise<HostImageCapture> {
   const realRoots: string[] = [];
+  const refusedFolders = [...(input.refusedWindowsFolders ?? [])];
   for (const root of input.roots) {
     if (!root || !isAbsolute(root)) continue;
     try {
-      const resolved = await realpath(root);
+      const resolved =
+        process.platform === 'win32'
+          ? await windowsImageDirectory(root)
+          : await realpath(root);
       if (!realRoots.includes(resolved)) realRoots.push(resolved);
     } catch {
-      // A missing root admits nothing.
+      if (process.platform === 'win32') refusedFolders.push(root);
     }
   }
   const attachments: ChatAttachmentInput[] = [];
@@ -490,9 +555,15 @@ export async function captureHostImages(input: {
       realRoots,
       attachments.length >= HOST_IMAGE_MAX_PER_TURN,
       input.hooks,
+      input.sessionTmpDir,
     );
     if ('refused' in outcome) {
-      sources.push({ path, refused: outcome.refused });
+      const refused =
+        outcome.refused === 'outside-allowed-roots' &&
+        refusedFolders.some((folder) => isWithin(folder, path))
+          ? 'windows-folder'
+          : outcome.refused;
+      sources.push({ path, refused });
       continue;
     }
     sources.push({ path, attachmentIndex: attachments.length });
@@ -512,6 +583,7 @@ async function captureOne(
   realRoots: readonly string[],
   full: boolean,
   hooks: HostImageCaptureHooks | undefined,
+  sessionTmpDir?: string,
 ): Promise<{ bytes: Buffer; mimeType: ChatImageMimeType } | Refused> {
   if (
     path.length > CHAT_HOST_IMAGE_MAX_PATH_LENGTH ||
@@ -520,6 +592,28 @@ async function captureOne(
     path.split(PATH_SEPARATORS).includes('..')
   )
     return { refused: 'invalid-path' };
+  const capture = () =>
+    captureResolved(path, realRoots, full, hooks, sessionTmpDir);
+  if (process.platform !== 'win32') return capture();
+  if (
+    !plainWindowsPath(path) ||
+    !realRoots.some((root) => isWithin(root, path))
+  )
+    return { refused: 'outside-allowed-roots' };
+  return withWindowsPlainAncestors(path, capture).catch(
+    (error: NodeJS.ErrnoException): Refused => ({
+      refused: error.code === 'ENOENT' ? 'not-found' : 'unreadable',
+    }),
+  );
+}
+
+async function captureResolved(
+  path: string,
+  realRoots: readonly string[],
+  full: boolean,
+  hooks: HostImageCaptureHooks | undefined,
+  sessionTmpDir?: string,
+): Promise<{ bytes: Buffer; mimeType: ChatImageMimeType } | Refused> {
   const inRoot = (resolved: string) =>
     realRoots.find((candidate) => isWithin(candidate, resolved));
   let real: string;
@@ -552,10 +646,13 @@ async function captureOne(
   }
   // A symlink inside a root that resolves elsewhere is refused here.
   const root = inRoot(real);
-  if (!root) return { refused: 'outside-allowed-roots' };
+  if (!root || (process.platform === 'win32' && relative(path, real) !== ''))
+    return { refused: 'outside-allowed-roots' };
   if (await inSharedFolder(real, root)) return { refused: 'shared-folder' };
   if (full) return { refused: 'limit-reached' };
-  const read = await readAdmittedFile(real, root, hooks);
+  const temporary =
+    sessionTmpDir !== undefined && relative(root, sessionTmpDir) === '';
+  const read = await readAdmittedFile(real, root, hooks, !temporary);
   if ('refused' in read) return read;
   const valid = validateHostImageBytes(read.bytes);
   if ('refused' in valid) return valid;
@@ -591,7 +688,12 @@ const SHARED_TEMP_DIRS = ['/tmp', '/var/tmp', '/dev/shm'];
 
 /** The host's shared temp directories, resolved (the default refusal list). */
 export async function defaultSharedTempDirs(): Promise<string[]> {
-  return Promise.all([tmpdir(), ...SHARED_TEMP_DIRS].map(resolvedOrSelf));
+  const folders = [tmpdir(), ...SHARED_TEMP_DIRS];
+  if (process.platform === 'win32') {
+    const systemRoot = dirname(dirname(windowsSystemUtilityPath('cmd')));
+    folders.push(join(systemRoot, 'Temp'), join(systemRoot, 'SystemTemp'));
+  }
+  return Promise.all(folders.map(resolvedOrSelf));
 }
 
 /** Whether `directory` is, or contains, one of the shared temp directories. */
@@ -610,6 +712,16 @@ async function sharedTempRefusal(
   sharedTemp: readonly string[],
 ): Promise<boolean> {
   if (containsSharedTemp(directory, sharedTemp)) return true;
+  if (process.platform === 'win32') {
+    const shared =
+      process.env.PUBLIC ??
+      join(parse(windowsSystemUtilityPath('cmd')).root, 'Users', 'Public');
+    return (
+      relative(shared, directory) === '' ||
+      isWithin(shared, directory) ||
+      isWithin(directory, shared)
+    );
+  }
   try {
     if (((await lstat(directory)).mode & 0o002) !== 0) return true;
   } catch {
@@ -738,7 +850,43 @@ export type WorkingFolderRefusal =
   /** It is or contains the home folder or Station's data, or is the filesystem root. */
   | 'home-or-station-data'
   /** It is or contains a shared temp directory, or is world-writable. */
-  | 'shared-temp';
+  | 'shared-temp'
+  | 'windows-permissions';
+
+function plainWindowsPath(path: string): boolean {
+  const drive = parse(path).root;
+  return (
+    /^[a-z]:[\\/]$/i.test(drive) &&
+    isWindowsFixedDrive(drive) &&
+    dirname(resolve(path)) !== resolve(path) &&
+    path
+      .slice(drive.length)
+      .split(PATH_SEPARATORS)
+      .every(
+        (part) =>
+          part &&
+          !/[:<>|"*?]|[. ]$/u.test(part) &&
+          !/^(?:con|prn|aux|nul|(?:com|lpt)[1-9\u00b9\u00b2\u00b3])(?:\.|$)/i.test(
+            part,
+          ),
+      )
+  );
+}
+
+async function windowsImageDirectory(directory: string): Promise<string> {
+  if (
+    !/^[a-z]:[\\/]/i.test(directory) ||
+    directory.split(PATH_SEPARATORS).includes('..')
+  )
+    throw new Error('Windows requires an absolute local folder');
+  directory = resolve(directory);
+  if (!plainWindowsPath(directory))
+    throw new Error('Windows requires a local folder');
+  return withWindowsPlainAncestors(
+    join(directory, '.station-directory-check'),
+    () => realpath(directory),
+  );
+}
 
 export async function hostImageCaptureRoots(input: {
   cwd?: string;
@@ -754,18 +902,35 @@ export async function hostImageCaptureRoots(input: {
   const roots: string[] = [];
   const sharedTemp = input.sharedTempDirs
     ? await Promise.all(input.sharedTempDirs.map(resolvedOrSelf))
-    : await defaultSharedTempDirs();
+    : await defaultSharedTempDirs().catch(() => undefined);
   const bounds = {
     home: await resolvedOrSelf(input.home ?? homedir()),
     stationHome: await resolvedOrSelf(input.stationHome ?? resolveHomeDir()),
   };
+  let programData: string | undefined;
   // Why `directory` is not a root, or undefined when it is one.
   const refusal = async (
     directory: string,
   ): Promise<WorkingFolderRefusal | undefined> => {
     if (!isAbsolute(directory)) return 'not-absolute';
     if (await workingFolderSwappable(directory)) return 'swappable-path';
-    const resolved = await resolvedOrSelf(directory);
+    const resolved =
+      process.platform === 'win32'
+        ? await windowsImageDirectory(directory).catch(() => undefined)
+        : await resolvedOrSelf(directory);
+    if (!resolved || !sharedTemp) return 'windows-permissions';
+    if (process.platform === 'win32') {
+      try {
+        programData ??= await realpath(windowsProgramDataDirectory());
+      } catch {
+        return 'windows-permissions';
+      }
+      if (
+        relative(resolved, programData) === '' ||
+        isWithin(resolved, programData)
+      )
+        return 'windows-permissions';
+    }
     if (seatbeltWorkspaceRefusal(resolved, bounds))
       return 'home-or-station-data';
     if (await sharedTempRefusal(resolved, sharedTemp)) return 'shared-temp';
@@ -775,7 +940,10 @@ export async function hostImageCaptureRoots(input: {
     const refused = await refusal(input.cwd);
     if (refused) input.onRefused?.(input.cwd, refused);
     else {
-      const cwd = await resolvedOrSelf(input.cwd);
+      const cwd =
+        process.platform === 'win32'
+          ? resolve(input.cwd)
+          : await resolvedOrSelf(input.cwd);
       roots.push(cwd);
       const worktrees = await (
         input.listWorktrees ?? ((root) => listVerifiedWorktrees(root, 5000))

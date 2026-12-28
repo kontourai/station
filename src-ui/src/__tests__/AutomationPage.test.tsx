@@ -348,7 +348,7 @@ describe('what the page says about the automation', () => {
       screen.getByRole('heading', { name: 'Who runs it' }).closest('section')!,
     );
     expect(who.getByText('Release helper')).toBeTruthy();
-    expect(who.getByText('Example Engine · large')).toBeTruthy();
+    expect(who.getByText('Example Engine · Large')).toBeTruthy();
     expect(who.getByText('Its own chat')).toBeTruthy();
     expect(who.getByText('Asks first, like any chat')).toBeTruthy();
   });
@@ -581,6 +581,32 @@ describe('Runs', () => {
     expect(said).toHaveLength(1);
     expect(said[0]).toContain('late');
   });
+
+  test.each([
+    ['chat-waiting', 'Its chat was still waiting for an answer.'],
+    ['chat-busy', 'Its chat was still busy.'],
+  ])(
+    'a run taken out of the queue (%s) says so and is no failure',
+    (skipped, words) => {
+      sixteenAndFailures();
+      state.runs = [
+        logRun(
+          'r1',
+          '2026-11-20T15:00:00.000Z',
+          { status: 'failed', failureMessage: 'Skipped: a longer record.' },
+          { skipped },
+        ),
+      ];
+      render(<AutomationPage name="digest" />);
+      const [row] = within(
+        screen.getByRole('list', { name: 'Runs' }),
+      ).getAllByRole('listitem');
+      expect(
+        row!.querySelector('.automation-page__run-what')!.textContent,
+      ).toBe(`Skipped${words}`);
+      expect(row!.querySelector('svg')).toBeNull();
+    },
+  );
 
   test('shows each outcome in words, with the reason on one line, and says why a run was skipped', () => {
     sixteenAndFailures();

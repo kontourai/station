@@ -1,0 +1,17 @@
+{
+  "revision": "67ff5da328bfa5f34685bf19d94e072c613c9a1c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The test presses the button by its new name; the lanes the citing page lists are unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The list of what a report holds opens below the answers at full length; the citing page describes neither its place nor its height.","inputs":["src-ui/src/components/UsageNumbersCard.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Its button names what it opens; the citing page does not quote it.","inputs":["src-ui/src/views/settings/privacy/SentReports.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Its button names what it opens; the citing pages do not quote it.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Its button names what it opens; the citing pages do not quote it.","inputs":["src-ui/src/views/settings/privacy/UsageNumbersSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The test presses the button by its new name.","inputs":["src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"]}
+  ]
+}

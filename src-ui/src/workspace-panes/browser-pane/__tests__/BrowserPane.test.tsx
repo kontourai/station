@@ -1357,6 +1357,15 @@ describe('BrowserPane address bar', () => {
         expect(pane).toMatch(/^[0-9a-f]{24}$/);
         return size;
       });
+  /**
+   * What a press asked for. A pane may say its size again at any time, because
+   * Station forgets it with a restart, so that is no part of the answer.
+   */
+  const asked = (
+    calls: ReturnType<typeof renderPane>['calls'],
+    intent: 'fit' | 'using',
+  ) => paneCalls(calls).filter((call) => call.intent === intent);
+  const SAID = { width: 800, height: 500, deviceScaleFactor: 1 };
 
   test('the pane tells Station how big it is, also in full screen, and asks for nothing', async () => {
     stages([800, 500], [1000, 700]);
@@ -1409,9 +1418,7 @@ describe('BrowserPane address bar', () => {
     ).toBeTruthy();
     await waitFor(() => expect(canvasState.refit).toBeDefined());
     act(() => canvasState.refit?.());
-    await waitFor(() =>
-      expect(paneCalls(calls).at(-1)).toMatchObject({ intent: 'fit' }),
-    );
+    await waitFor(() => expect(asked(calls, 'fit')).toHaveLength(1));
   });
 
   test('taking control names this pane, once it is not the one the page follows; closing it says so', async () => {
@@ -1439,11 +1446,11 @@ describe('BrowserPane address bar', () => {
     await waitFor(() => expect(paneCalls(calls)).toHaveLength(1));
     reportControl('you');
     act(() => canvasState.taking?.());
-    await waitFor(() => expect(paneCalls(calls)).toHaveLength(2));
-    expect(paneCalls(calls)[1]).toEqual({
-      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
-      intent: 'using',
-    });
+    await waitFor(() =>
+      expect(asked(calls, 'using')).toEqual([
+        { viewport: SAID, intent: 'using' },
+      ]),
+    );
     // Typing on: this pane is the one by now, and says nothing more.
     await waitFor(() => {
       act(() => canvasState.taking?.());
@@ -1577,10 +1584,20 @@ describe('BrowserPane address bar', () => {
         screen.queryByRole('button', { name: 'Fit to my screen' }),
       ).toBeNull(),
     );
-    expect(paneCalls(calls).at(-1)).toEqual({
-      viewport: { width: 800, height: 500, deviceScaleFactor: 1 },
-      intent: 'fit',
+    // The pane says its size again: nothing is asked for twice, and the page
+    // stays as it is.
+    const said = paneCalls(calls).length;
+    act(() => {
+      window.dispatchEvent(
+        Object.assign(new Event('pageshow'), { persisted: true }),
+      );
     });
+    await waitFor(() => expect(paneCalls(calls).length).toBeGreaterThan(said));
+    expect(paneCalls(calls).at(-1)).toEqual({ viewport: SAID });
+    expect(asked(calls, 'fit')).toEqual([{ viewport: SAID, intent: 'fit' }]);
+    expect(
+      screen.queryByRole('button', { name: 'Fit to my screen' }),
+    ).toBeNull();
     expect(screen.queryByText(/page size changed/)).toBeNull();
   });
 

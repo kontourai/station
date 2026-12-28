@@ -1,0 +1,11 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Train 9 join: the tray anchors to the bell via HeaderBell's buttonRef (#6215); header actions unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Train 9 join: the tray anchors to the bell via HeaderBell's buttonRef (#6215); header actions unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Train 9 join: the tray anchors to the bell via HeaderBell's buttonRef (#6215); header actions unchanged.","inputs":["src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

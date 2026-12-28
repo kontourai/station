@@ -45,6 +45,38 @@ const openTurn = {
 };
 
 describe('deriveChatStatus — one status, by priority', () => {
+  test('a stop says Stopping until the end is known, whatever else is open', () => {
+    const working = deriveChatStatus({
+      ...base,
+      turnLive: true,
+      activity: openTurn,
+    });
+    for (const rest of [
+      { turnLive: true },
+      // The receipt is in, the turn's end isn't yet.
+      { turnLive: false },
+      { turnLive: true, approvalCount: 1 },
+    ]) {
+      const stopping = deriveChatStatus({
+        ...base,
+        activity: openTurn,
+        ...rest,
+        stopping: true,
+      });
+      expect(stopping?.label).toBe('Stopping…');
+      // The same line, so it changes its word in place.
+      expect(stopping?.glyph).toBe(working?.glyph);
+      expect(stopping?.clockFrom).toBeUndefined();
+    }
+    expect(
+      deriveChatStatus({
+        ...base,
+        stopping: true,
+        stream: { kind: 'reconnecting' } as ChatStatusInput['stream'],
+      })?.label,
+    ).toBe('Reconnecting');
+  });
+
   test('says Sending, then Starting once Station has the send, until the agent has the turn', () => {
     const sending = deriveChatStatus({
       ...base,
@@ -269,6 +301,23 @@ describe('ChatStatusPill', () => {
     );
     expect(screen.queryByRole('button')).toBeNull();
     expect(document.body.textContent).not.toContain('Resync');
+  });
+
+  test('stopping with an open request never says Resumed', () => {
+    const view = render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, approvalCount: 1 })}
+      />,
+    );
+    view.rerender(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, approvalCount: 1, stopping: true })}
+      />,
+    );
+    expect(
+      document.querySelector('.chat-status-pill__label')?.textContent,
+    ).toBe('Stopping…');
+    expect(screen.queryByText('Resumed')).toBeNull();
   });
 
   test('an approval that resolves settles as "Resumed" before the pill moves on', () => {

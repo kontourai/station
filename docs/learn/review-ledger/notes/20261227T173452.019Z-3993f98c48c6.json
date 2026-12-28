@@ -1,0 +1,13 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Joined train 9: train 8's Task card row plus #6171's ToolCallApproval and ToolCallDetails rows; every surface still covered.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Joined train 9: train 8's Task card row plus #6171's ToolCallApproval and ToolCallDetails rows; every surface still covered.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Joined train 9: train 8's Task card row plus #6171's ToolCallApproval and ToolCallDetails rows; every surface still covered.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Joined train 9: train 8's Task card row plus #6171's ToolCallApproval and ToolCallDetails rows; every surface still covered.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

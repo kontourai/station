@@ -177,4 +177,21 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       ),
     ).rejects.toThrow(/did not see the stand-in/);
   });
+
+  test('a first start that says it does not look at this computer passes', async () => {
+    await expect(
+      assertNoHostSignIn(
+        'http://station',
+        {},
+        folder(),
+        answers({
+          success: true,
+          data: ['claude', 'codex'].map((id) => ({
+            id,
+            prerequisites: [{ id: `${id}-host-discovery`, status: 'missing' }],
+          })),
+        }),
+      ),
+    ).resolves.toBeUndefined();
+  });
 });

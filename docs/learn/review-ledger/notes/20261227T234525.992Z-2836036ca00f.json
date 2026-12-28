@@ -1,0 +1,9 @@
+{
+  "revision": "9d2d075f741613e945a018315480d75c3e42974d",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Read Engine-neutral failures against provider-failure.ts and the cited inventory test: kinds, required fields and the mapping are as described. The test now lists two more codes that are no engine failure: a stale tool server save, refused with 409, and an automation run that waited too long and was never sent.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the passage on a tool server save that somebody else overtook (tool-server-changed, HTTP 409) and the one on unknown failure kinds: both agree with the code. The cited inventory test now lists that code and the scheduler's own reason as no engine failure.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

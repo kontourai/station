@@ -141,6 +141,25 @@ function figuresOf(name: string) {
     .map((cell) => cell.textContent);
 }
 
+test('By model shows a readable name and keeps its exact ID on hover', async () => {
+  answers.model = rollup([MODEL, row('model:unattributed')]);
+  mount();
+  const table = within(await screen.findByRole('table', { name: 'By model' }));
+  expect(table.getByText('Opus 5.5').title).toBe('claude-opus-5-5');
+  expect(table.getByText('Model not reported').title).toBe('');
+});
+
+test('By model keeps distinct figures when two IDs have the same name', async () => {
+  answers.model = rollup([
+    MODEL,
+    row('model:opus-5-5', { model: 'opus-5-5', inputTokens: 0 }),
+  ]);
+  mount();
+  await screen.findByRole('table', { name: 'By model' });
+  expect(figuresOf('Opus 5.5 (claude-opus-5-5)')[0]).toBe(TOKENS);
+  expect(figuresOf('Opus 5.5 (opus-5-5)')[0]).toBe('200');
+});
+
 describe('failed and refused reads', () => {
   test.each([
     [403, 'Station refused this device access.'],

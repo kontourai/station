@@ -1,0 +1,13 @@
+{
+  "revision": "b82ae6de10528ab8f287e33397375d6ab7acdae4",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"The form no longer shows a Project as unfinished while this window is still making it; Finish setup appears only when the window closed or the outcome is unknown. Read this page's words on Finish setup and saved requests: they describe exactly that case.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The form no longer shows a Project as unfinished while this window is still making it; Finish setup appears only when the window closed or the outcome is unknown. Read this page's words on Finish setup and saved requests: they describe exactly that case.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The form no longer shows a Project as unfinished while this window is still making it; Finish setup appears only when the window closed or the outcome is unknown. Read this page's words on Finish setup and saved requests: they describe exactly that case.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The form no longer shows a Project as unfinished while this window is still making it; Finish setup appears only when the window closed or the outcome is unknown. Read this page's words on Finish setup and saved requests: they describe exactly that case.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]}
+  ]
+}

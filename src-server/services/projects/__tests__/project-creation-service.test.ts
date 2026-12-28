@@ -9,9 +9,10 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { shortenHome } from '../../../utils/paths.js';
 import {
   ProjectCreationService,
   requestedProjectPublisher,
@@ -21,6 +22,7 @@ import {
   ProjectDeletionCleanup,
 } from '../project-deletion-cleanup.js';
 import { ProjectManifestStore } from '../project-manifest-store.js';
+import { ProjectPlaces } from '../project-places.js';
 import {
   defaultedProjectWorkingDirectory,
   ProjectService,
@@ -126,8 +128,8 @@ test('publication before a lost response is recovered without recreating, and de
   ).toBe('unavailable');
 });
 
-const files = (f: ReturnType<typeof fixture>, id: string) => {
-  const root = join(f.home, 'project-creation-requests', id);
+const files = ({ home }: { home: string }, id: string) => {
+  const root = join(home, 'project-creation-requests', id);
   return {
     receipt: join(root, 'operation.json'),
     attempt: join(root, 'attempt.json'),
@@ -237,7 +239,7 @@ test.each([
 
 /** What is on disk when Station stops while it makes the Project. */
 async function cutOff(
-  f: ReturnType<typeof fixture>,
+  f: Pick<ReturnType<typeof fixture>, 'home' | 'service'>,
   id: string,
   request: Record<string, unknown>,
   before: (projectId: string) => Promise<unknown> = async () => {},
@@ -436,6 +438,90 @@ test('a start that cannot finish removes the empty folder it made, and nothing e
   }
 });
 
+describe('a Project’s folder where people find it', () => {
+  function visible() {
+    const f = fixture();
+    const parent = makeTempDir('station-visible-');
+    const places = new ProjectPlaces(f.home, () => f.storage.listProjects());
+    const projects = new ProjectService(
+      f.storage,
+      f.manifests,
+      async () => 'shared',
+      undefined,
+      places,
+    );
+    return {
+      ...f,
+      parent,
+      places,
+      publish: requestedProjectPublisher(projects, {
+        projectSource: async () => {
+          throw new Error('nothing was cloned');
+        },
+      }),
+      request: {
+        name: 'Harbor map',
+        slug: 'harbor-map',
+        parentDirectory: parent,
+      },
+    };
+  }
+
+  test('is made there under the next free name, and the next Project starts out there', async () => {
+    const f = visible();
+    mkdirSync(join(f.parent, 'harbor-map'));
+    writeFileSync(join(f.parent, 'harbor-map', 'mine.md'), 'mine');
+    const { project } = await f.service.create(
+      randomUUID(),
+      f.request,
+      f.publish,
+    );
+    expect(project?.workingDirectory).toBe(join(f.parent, 'harbor-map-2'));
+    expect(project).not.toHaveProperty('parentDirectory');
+    expect(readdirSync(join(f.parent, 'harbor-map'))).toEqual(['mine.md']);
+    expect((await f.places.propose({ name: 'Notes' })).folder).toBe(
+      shortenHome(join(f.parent, 'notes')),
+    );
+  });
+
+  test('is made once when Station stopped after making it', async () => {
+    const f = visible();
+    const id = randomUUID();
+    let made = '';
+    await cutOff(f, id, f.request, async () => {
+      made = await f.places.claim(
+        { name: f.request.name, parent: f.parent },
+        (makesFolder) =>
+          writeFileSync(files(f, id).attempt, JSON.stringify({ makesFolder })),
+      );
+    });
+    mkdirSync(made, { recursive: true });
+    await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+      f.publish,
+      f.complete,
+    );
+    expect(f.service.get(id)?.project?.workingDirectory).toBe(made);
+    expect(readdirSync(f.parent)).toEqual(['harbor-map']);
+  });
+
+  test('is gone again when the Project can’t be made', async () => {
+    const f = visible();
+    await expect(
+      f.service.create(
+        randomUUID(),
+        f.request,
+        async (projectId, request, newFolder) => {
+          await f.publish(projectId, request, newFolder);
+          // As far as the disk goes, the Project never arrived.
+          rmSync(join(f.home, 'projects'), { recursive: true });
+          throw new Error('The disk is full.');
+        },
+      ),
+    ).rejects.toThrow('The disk is full.');
+    expect(readdirSync(f.parent)).toEqual([]);
+  });
+});
+
 test('an unclear request from an older Station is never made by itself, and a broken one is kept', async () => {
   const f = fixture();
   const id = randomUUID();
@@ -605,6 +691,8 @@ test('a cloned repository named with ~ is found by its real folder', async () =>
     expect.objectContaining({ workingDirectory: folder }),
     'reserved',
     'chosen',
+    // It names its folder, so nothing is said about a new one.
+    {},
   );
 
   await publish('reserved', {

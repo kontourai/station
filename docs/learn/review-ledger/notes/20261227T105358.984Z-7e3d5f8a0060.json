@@ -1,0 +1,17 @@
+{
+  "revision": "467f64f83293248e3df219bc305b496e68e18b1d",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"StartComposer.tsx changed only the type of the offered models; it draws the same. Looked at the picture: still accurate as the earlier start.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"StartComposer.tsx changed only the type of the offered models; it draws the same. The picture shows no model name.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"StartComposer.tsx changed only the type of the offered models; the picture shows no start composer.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"StartComposer.tsx changed only the type of the offered models; it draws the same. The picture shows no model name.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The change names the model in the closed summary measurements; the picture shows neither those measurements nor a model name.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/components/conversation-stats/ContextCompactionControl.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The change words model rows; the picture groups by provider, whose names are unchanged.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

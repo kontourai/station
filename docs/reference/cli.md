@@ -896,7 +896,7 @@ publisher's choice through its authenticated configuration API:
 station telemetry status
 station telemetry confirm --station=<name>
 station telemetry confirm --tier off --station=<name>
-station telemetry set kontour anonymous
+station telemetry set kontour daily
 station telemetry set kontour off
 station telemetry set operator full
 station telemetry outbox --publisher operator
@@ -925,11 +925,11 @@ for permitted characters, reserved keys, and the retained legacy form.
 
 Plugin publishers default Off. Choose Lite or Full explicitly after reviewing the opt-in prompt; a notice receipt does not enable sending. Plugin Lite contains plugin-chosen counts which can encode identifiers.
 
-For `kontour` and `operator`, `anonymous` is an alias for `lite`; both inputs
-save `lite`. Plugin publishers accept `off|lite|full`, never `anonymous`.
+For `kontour` and `operator`, `daily` is the word for `lite`; both inputs
+save `lite`. Plugin publishers accept `off|lite|full`.
 
 Status prints each destination's plain sharing label, with built-in Lite shown
-as `Anonymous usage counts (anonymous)`. Plugin Lite remains
+as `Daily report (daily)`. Plugin Lite remains
 `Plugin usage counts (lite)`. Off and Full retain `off` and `full` in parentheses.
 Do Not Track and pending review use readable explanations. Kontour Detailed saving requires its own current acknowledgement when its build
 destination is configured. The CLI does not create that acknowledgement. The normal target and credential flags apply; `--json`
@@ -942,9 +942,9 @@ Operator environment-limited status also explains that restoring Full delivery r
 explicit config choice (`station telemetry set operator full`) and acknowledgement
 in Settings; a legacy environment true plus a receipt no longer enables Full.
 The outbox command prints the local 30-day/5-MiB payload ledger, optionally
-filtered by publisher. Non-desktop `station start` and `service run` print one combined anonymous-usage
-notice in the terminal after readiness when the pre-launch state lacks a current
-receipt; unattended starts retain the first-start notice in
+filtered by publisher. Non-desktop `station start` and `service run` print one
+notice about the daily report in the terminal after readiness while nobody has
+chosen, or while an earlier yes is asked about once more; unattended starts retain the first-start notice in
 their logs. These commands do not configure a receiver. See [Usage telemetry](usage-telemetry.md).
 
 `station telemetry producers` manages the tokens external telemetry producers
@@ -3092,6 +3092,10 @@ station group session-sync <group> --file=sync.json
 Create reads a bounded local JSON file and records the plan under its operation
 ID. Run dispatches ready Tasks through Station and can spend provider credits.
 Ctrl-C requests interruption. Inspect retained state with `session-get`.
+If a completion could not be recorded, the command explains which session
+is waiting. With `--json`, read `completionIssue.message`. Inspection retries
+the record without starting work. Use `session-run` on the same group to
+continue after a successful repair.
 Cancellation closes admission and requests a stop for confirmed initial turns.
 Sync reads a bounded JSON file containing the operation ID, run ID, folded
 context, and deadline. It can spend provider credits on completed retained
@@ -3114,7 +3118,7 @@ station service status [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port
 station service stop [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--json]
 station service uninstall [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>]
 station service run [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--host=<address>] [--allowed-origin=<origin>]...
-station service recover [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
+station service recover [--instance=<name>] [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
 ```
 
 `run` is the foreground supervisor used by installed OS units and containers.
@@ -3175,7 +3179,8 @@ version `install.sh` made active (on Linux and macOS), the unit runs the
 archive's bundled Node.js through `<install root>/current` (and puts
 `current/runtime/bin` on its `PATH`) with the fixed service launcher that
 `service install` copies to `<install root>/runtime/station-launcher.mjs`; the
-launcher runs the active version. For the version `install.ps1` made active
+launcher runs the active version. After an update that file picks the launcher
+the update brought, or the one before it. For the version `install.ps1` made active
 (on Windows, #2675 W3), `service install` also copies that version's
 `runtime\node.exe` to `<install root>\runtime\node.exe`, and the task's
 `cmd.exe` wrapper runs that copy with the launcher, from `<install
@@ -3208,8 +3213,8 @@ manifests (including native-engine effect custody under `service/engine-effects/
 `instances.json`, logs, monitoring, quarantine, `tmp` and the update
 restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
-the default project directories under
-`workspaces/`, real acquired working-copy
+the project directories an earlier Station made under
+`workspaces/`, its acquired working-copy
 directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
@@ -3227,7 +3232,22 @@ root (for example `browser` pointing at another volume) is kept as that link,
 and what it points to is neither snapshotted nor rolled back. The trial has 240 seconds to prove its
 identity; if it does, the update commits and `current` follows it. If it does
 not, the launcher restores the backup, including `.station-home-schema.json`,
-and restarts the previous version. A trial gets at most two attempts, and a
+and restarts the previous version. A new version that crashes at every start
+goes back after the third time, without waiting for the 240 seconds; one that
+finds its port taken is tried for the whole time. One that keeps moving on, such
+as through a large database, gets more time with each step, but no more than
+four hours in all. `station service recover --use=earlier` ends a trial that
+still runs, at any point of it, and goes back to the data from before the update.
+What its last start came to is kept as `lastStart` with the update in `service-state.json` and in
+`GET /core-update/service-update`. So are `startedAt`, `backedUpAt` and
+`trialStartedAt`, and after a way back `restored`: `yes` when the data from
+before the update was put back, `not-needed` when nothing had touched it, `no`
+when it could not be or you chose the newer data. During a trial, and
+while the earlier version is stopped, the page server's `/api/system/readiness` answer has an `update` with its `requestId`,
+versions, `phase`, `attempts` and `at`, the step the start is in with its count
+if it has one, and nothing else of that record. While the earlier version is
+stopped, the step `silent` means that it doesn't answer and is being ended; on
+Windows it isn't told. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
 restarts the unit). After that the update needs a decision: the launcher keeps
@@ -3284,9 +3304,73 @@ unpacks the new version, switches nothing, and prints that version's own
 it. It does the same when that install's update record is gone but a backup is
 there. Run this installer again afterwards.
 
-The launcher file is copied at `station service install`, and an update runs
-under the launcher and restore that were installed before it. So the first
-update to a release with a fix to either still runs without that fix.
+An update runs under the launcher and restore that were there before it, so the
+update to a release with a fix to either still runs without that fix. Once the
+new version is committed, it puts its own launcher beside the one before, and
+that one runs from the service's next start on. A version that an installer
+switched to while the service stood still does the same once it serves. When no
+Station comes to serve under the new launcher in two starts of the service, or
+it cannot be loaded, the launcher before takes over by itself. One that hangs is
+ended after an hour, or after five with an update on the way, which uses up a
+start. One that blocks completely is not
+noticed: restart the service twice, and the launcher before runs. On Windows a
+launcher that ends gives way at once, but one that runs on without Station ever
+serving uses up one start each time the task starts, so the one before runs
+from the third. The next update gives a launcher that was given up its two
+starts again. `station service install` sets the installed version's launcher
+anew.
+
+Releases before this one replaced the launcher only at `station service
+install`. The update from such a release still has 240 seconds in all to come up,
+however slow the computer is; when that is not enough, it goes back to the
+version before, with the data as it was. Try again when the computer is less
+busy. Every update after that one waits for a start that moves on.
+
+#### Return to the earlier version during an update
+
+An update usually ends by itself, or goes back by itself, within four hours at
+the latest. When it makes no progress and you don't want to wait, end it on the
+computer that Station runs on. This puts back the version and the data from
+before the update. Changes made since then are kept in a copy, not in Station.
+
+1. **Find the installation.** List the Station services of your account:
+
+   ```bash
+   launchctl list | grep io.kontourai.station.          # macOS
+   systemctl --user list-units --all 'station-*'        # Linux
+   ```
+
+   ```powershell
+   Get-ScheduledTask -TaskName 'KontourStation-*'       # Windows
+   ```
+
+   The name is what follows `io.kontourai.station.`, `station-` or
+   `KontourStation-`. Its data folder is `~/.station/instances/stable` for
+   Stable and `~/.station/instances/nightly` for Nightly, unless you chose
+   another one.
+2. **Confirm that it is the one.** Use the command of that installation,
+   `station` or `station-nightly`:
+
+   ```bash
+   station service status --instance=<name> --base="<data folder>"
+   ```
+
+   Its `update` line must name the two versions that the update page shows, for
+   example `1.4.0 -> 1.5.0: trial`. If the line is missing or names others,
+   this is another installation: go back to step 1. If it says
+   `NEEDS A DECISION`, see [settle a failed update](#settle-a-failed-update).
+3. **Go back.**
+
+   ```bash
+   station service recover --instance=<name> --base="<data folder>" --use=earlier
+   ```
+
+   It stops the service, puts the earlier data back, says where the copy of the
+   newer data is, and starts the service again. When the update was finished a
+   moment before, it changes nothing and says so. When `--instance` and the data
+   folder don't belong together, it refuses.
+
+The page connects again by itself. The same version is offered again later.
 
 #### Settle a failed update
 
@@ -3312,7 +3396,8 @@ offered: for example, when the update changed the data's format and the version
 the service goes back to cannot read it, or when the disk is too full, with
 how much to free. With `--use` it stops the service through its service
 manager, applies the choice, says where the other copy is, and starts the
-service again. While the update is still running it only says so.
+service again. While the update is still running it only says so, except for
+`--use=earlier`, which [ends the update](#return-to-the-earlier-version-during-an-update).
 `--json` prints the choices as JSON.
 
 If Station stops while it applies a choice, run `service recover` again. When
@@ -3346,8 +3431,9 @@ Until a choice is made, `service start`, `service install`, `service uninstall`,
 service** in the desktop app's menu. The installer switches nothing: it unpacks
 the new version beside the old one and prints the command to run.
 
-This protection has not been proven on Windows yet: no complete failed update
-has been run there with the real service and Task Scheduler.
+On Windows, an update that goes back by itself and one ended by hand have run
+with the real service. Settling one whose earlier data could not be put back has
+not been tried there.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
@@ -3749,6 +3835,11 @@ A supervised instance's identity is its instance id and the boot id its
 start minted, which every core generation inherits. The UI listener checks a
 backend's readiness against those two, not the build sha, because a handoff
 may serve a rebuilt bundle; a direct start still checks the sha.
+
+When a start takes longer, `start` says once, after ten seconds, that Station is
+still starting. Ctrl+C then stops the Station this command started and nothing
+else; a second Ctrl+C ends the command at once. On a slow computer a server that
+was not ready in time is started again with more time.
 
 ```bash
 station start
@@ -4190,8 +4281,11 @@ tree kill, which ends the server without its drain. The request and the
 signal share one 40-second budget, and the whole stop of a supervised
 instance, its UI listener and the final check included, is bounded at about
 55 seconds, inside `station service run`'s 60-second shutdown deadline. A
-supervisor that never answers is killed within that; its core then exits
-through its closed IPC channel. An instance started
+supervisor that takes the request and says nothing for 5 seconds may only be
+busy: it is asked once more, with 10 seconds to answer, and one that answers
+then has the same time to finish as any other. When it is silent again, the
+command says "Station doesn't answer, ending it" and kills it; its core then
+exits through its closed IPC channel. An instance started
 directly (by an earlier CLI, or with `STATION_DIRECT_LAUNCH=1`) is stopped as
 before.
 
@@ -4418,6 +4512,10 @@ excluded from backups. Re-acquirable `media-tools/` downloads and
 pinned `engines/` installs are also excluded; a restored home requires host
 tools or fresh download consent.
 See [media backup and rollback](../guides/local-speech.md#backup-and-update-rollback).
+Files of Projects whose folder lies outside the home are not in the backup, as in
+`~/Station` or a folder you chose. The command ends by saying how many Projects
+that concerns and names one; `--json` lists them all in `projectsOutside` with
+`name` and `folder`. Back up those folders as well.
 Defaults are 100,000 entries (files and directories), 20 GiB total,
 and 2 GiB per file. This is a private local copy, not an encrypted export or a
 transfer of execution authority.

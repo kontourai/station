@@ -135,7 +135,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { OfflineSessionIndex } from '../components/OfflineSessionIndex';
 import {
   isPluginCommandEffectCookieAuthEligible,
   notifyPluginCommandEffectAuthoritySwitch,
@@ -818,7 +817,6 @@ export function AuthorityQueryProvider({
           persistOptions={persistOptions}
         >
           <AuthoritySwitchInvalidator />
-          <OfflineSessionIndex requestScope={requestScope ?? undefined} />
           <ClientBootstrapContext.Provider value={clientBootstrap}>
             <SessionReadModelProvider>{children}</SessionReadModelProvider>
           </ClientBootstrapContext.Provider>

@@ -500,11 +500,9 @@ test.describe
       // Honest failure: an empty directory with no .obsidian/ marker.
       await vaultInput.fill(emptyDir);
       await page.keyboard.press('Escape');
-      await section.getByRole('button', { name: 'Validate' }).click();
+      await section.getByRole('button', { name: 'Check folder' }).click();
       await expect(
-        section.getByText(
-          'storeRoot is an empty directory with no .obsidian/ vault marker',
-        ),
+        section.getByText('This folder is empty. Choose your Obsidian vault.'),
       ).toBeVisible({ timeout: 10_000 });
       await expect(
         section.getByRole('button', { name: 'Connect' }),
@@ -513,11 +511,9 @@ test.describe
       // Real success: a minimal Obsidian-shaped vault (.obsidian/ + one note).
       await vaultInput.fill(vaultDir);
       await page.keyboard.press('Escape');
-      await section.getByRole('button', { name: 'Validate' }).click();
+      await section.getByRole('button', { name: 'Check folder' }).click();
       await expect(
-        section.getByText(
-          'storeRoot is an empty directory with no .obsidian/ vault marker',
-        ),
+        section.getByText('This folder is empty. Choose your Obsidian vault.'),
       ).toHaveCount(0);
       await expect(
         section.getByRole('button', { name: 'Connect' }),

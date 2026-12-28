@@ -330,6 +330,7 @@ function Panel({
           engine: provider === 'codex' ? 'Codex' : 'Claude Code',
           provider,
           model: 'GPT-5',
+          modelId: 'gpt-5',
           effort: 'High',
           where: 'Anderson',
           since: '2026-12-09T11:31:00Z',
@@ -455,6 +456,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   expect(
     running.getByRole('button', { name: '2 changed files · +2 −1' }),
   ).toBeTruthy();
+  expect(running.getByText('GPT-5').title).toBe('gpt-5');
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
   expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
@@ -538,6 +540,7 @@ test('one inspector picker switches between chat sections, including Setup and D
   ).toBeTruthy();
   fireEvent.click(picker.getByRole('menuitemradio', { name: 'Setup' }));
   const setup = within(screen.getByRole('region', { name: 'Setup' }));
+  expect(setup.getByText('GPT-5').title).toBe('gpt-5');
   expect(setup.getByText('Personal Max')).toBeTruthy();
   expect(setup.getByText('Linear')).toBeTruthy();
   expect(setup.getByText('Station · release')).toBeTruthy();

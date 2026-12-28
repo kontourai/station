@@ -581,8 +581,13 @@ as the newest report. A failing-checks removal names the merge group's
 failing checks, useful annotations, and available artifacts, including the
 redacted Vitest JSON report from a failing `fast-checks` shard.
 
-On a confirmed iOS runner-acquisition failure, the same job can enqueue the
-human-enqueued head again through the existing Station Automation GitHub App.
+The [iOS verification workflow](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow)
+can ask for a Mac three times in the same merge group. If none starts,
+the required verdict fails and the dequeue job leaves the PR out of the queue.
+
+For earlier runs where the required check itself failed to acquire a Mac,
+the dequeue job can enqueue the human-enqueued head again through the
+existing Station Automation GitHub App.
 It uses the enqueue actor in the GitHub timeline and matches the dequeue
 workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue

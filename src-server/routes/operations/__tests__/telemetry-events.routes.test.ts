@@ -877,6 +877,7 @@ test.each(['uninstall', 'off', 'DNT', 'registry'] as const)(
 test('publisher floods coalesce local drops and Full events are sent as one bounded batch per flush', async () => {
   const f = await fixture();
   await f.install();
+  vi.useFakeTimers({ toFake: ['Date'] });
   const local = new TelemetryLocalState(f.home);
   await local.record({
     publisher: 'kontour',
@@ -905,6 +906,12 @@ test('publisher floods coalesce local drops and Full events are sent as one boun
     disclosure.destination,
   );
   const token = await f.capability();
+  // Leave two requests today. The second batch exceeds the Full event
+  // limit, then the two route calls exceed the separate request limit.
+  await local.publisherDaily<{ requests?: number }>(f.id, (state) => {
+    if (!state) throw new Error('Missing publisher state');
+    return { ...state, requests: 98 };
+  });
   const events = Array.from({ length: 100 }, () => ({
     event: 'opened',
     attributes: { surface: 'main', items: 2 },
@@ -914,12 +921,17 @@ test('publisher floods coalesce local drops and Full events are sent as one boun
   await f.service.flush();
   expect(f.received).toHaveLength(1);
   expect((f.received[0] as { events: unknown[] }).events).toHaveLength(100);
-  for (let i = 0; i < 105; i++) await f.count();
+  expect((await f.count()).status).toBe(200);
+  expect((await f.count()).status).toBe(200);
+  expect(await local.publisherDaily(f.id, (state) => state)).toMatchObject({
+    requests: 100,
+    counts: { opened: { count: 200 } },
+  });
   expect(await local.outbox('kontour')).toHaveLength(1);
   expect(await local.outbox('operator')).toHaveLength(1);
   expect(
     (await local.outbox(f.id)).filter((row) => row.reason === 'overflow'),
-  ).toHaveLength(1);
+  ).toMatchObject([{ payload: { event: 'telemetry_dropped', count: 102 } }]);
 });
 
 test('expired Pane capabilities cannot count or borrow a renewed capability', async () => {

@@ -110,6 +110,7 @@ export function useChatStatusPill({
   stopControl,
   streamStatus,
   turnLive,
+  stopping,
   enabled,
   windowRequests,
   observationUnavailable = false,
@@ -129,6 +130,7 @@ export function useChatStatusPill({
   catchingUp?: boolean;
   streamStatus: ChatStreamStatus | undefined;
   turnLive: boolean;
+  stopping?: boolean;
   enabled: boolean;
   windowRequests?: readonly (RevealApprovalDetail & {
     requestKind?: 'input' | 'approval';
@@ -217,6 +219,7 @@ export function useChatStatusPill({
     inputCount,
     stream: streamStatus,
     turnLive,
+    stopping,
     // Not while a request is merely answered and unresolved: that waits on
     // the engine, not on the user.
     waitingOnUser:
@@ -258,6 +261,7 @@ export function useChatStatusPill({
     streamStatus?.kind !== 'catching-up';
   const hasApprovalToPresent =
     showingConversationStatus &&
+    !stopping &&
     pendingApprovals.length > 0 &&
     !observationUnavailable;
   const presentingApproval =

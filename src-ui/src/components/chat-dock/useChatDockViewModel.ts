@@ -85,7 +85,7 @@ function ensureActiveModelOption(
   return [
     {
       id: currentModelId,
-      name: modelIdentityLabel(currentModelId),
+      name: modelIdentityLabel(currentModelId, models),
       providerId,
       providerName,
       providerType,
@@ -621,7 +621,7 @@ export function useChatDockViewModel({
         agentConnectionId ?? '',
       ),
       ...(typeof currentModelId === 'string'
-        ? { modelLabel: currentModelId }
+        ? { modelLabel: modelIdentityLabel(currentModelId, effectiveModels) }
         : {}),
     },
   );

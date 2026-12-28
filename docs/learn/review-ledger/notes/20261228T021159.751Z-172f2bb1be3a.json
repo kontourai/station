@@ -1,0 +1,11 @@
+{
+  "revision": "bc5fc987460e64bf61fbd116270a1a3de1846d11",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on resource groups, their workers and the ownership through the resource manifest: they are as described. The command line now names the files of a folder with their shared ending once, which keeps it below Windows' limit; the same files are chosen.","inputs":["docs/guides/testing.md","scripts/__tests__/vitest-resource-manifest.test.ts","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read the rule that new child-process tests are classified in the resource manifest: it holds, and an entry is still one plain path. Only how the runner writes the list on its command line got shorter.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Read the row on the script tests: a test that spawns a child process is still classified in the resource manifest. Only how the runner writes the list on its command line got shorter.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

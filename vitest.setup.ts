@@ -7,6 +7,7 @@ import {
   preserveJobEventEnvironment,
   scrubEventScopedEnvironment,
 } from './scripts/lib/ci-event-environment.mjs';
+import { scaleLivenessMs } from './scripts/lib/liveness-scale.mjs';
 import {
   GROUP_MANIFEST_DIR_ENV,
   MANIFEST_DIR_ENV,
@@ -26,10 +27,9 @@ import { enableFixtureSqliteSynchronousOffForTest } from './src-server/utils/sql
 preserveJobEventEnvironment(process.env);
 scrubEventScopedEnvironment(process.env);
 
-// The host-pressure liveness factor (#3302) scaled the timeouts this worker
-// was started with; it must not also change what a test observes. Tests that
-// assert a default bound would otherwise pass on an idle host and fail on a
-// busy one. A test that needs a factor sets it explicitly.
+// Use the same host-pressure factor as Vitest (#3302) before clearing it.
+// Tests of the scaling helpers must see their defaults on any host.
+const domWaitMs = scaleLivenessMs(10_000);
 delete process.env.STATION_LIVENESS_SCALE;
 delete process.env.STATION_LIVENESS_SCALE_RESOLVED;
 
@@ -54,25 +54,23 @@ installNodeHttpCompatibility();
 
 refuseRunningStation();
 
-/**
- * Testing Library's `waitFor` / `findBy*` give up after 1,000 ms by default.
- * That figure is a latency assertion nobody wrote, in the same class as the
- * inherited 5 s `testTimeout` the config below replaced (#1531): a jsdom suite
- * that mounts a real provider tree and awaits a lazy chunk can exceed one
- * second on a loaded runner while being entirely correct, and the corpus has
- * 261 files that wait this way. The wait now scales with the test budget --
- * a genuine hang still fails inside `testTimeout`, just not in the time it
- * takes a busy machine to do real work.
- *
- * Only under jsdom: the DOM package is not loaded for node-environment
- * suites, and importing it there would drag a DOM into every server worker.
- * Negative waits (`expect(findBy…).rejects`) pass their own shorter timeout
- * already; the ones that did not would become slower, not wrong, and the
- * corpus has none (grep'd at the time of writing).
- */
+// Only jsdom suites need Testing Library. A short per-test timeout can
+// override the scaled Vitest default. Leave time for waitFor and findBy*
+// to report the missing element before Vitest ends the test.
 if (typeof document !== 'undefined') {
-  const { configure } = await import('@testing-library/dom');
-  configure({ asyncUtilTimeout: 10_000 });
+  const { configure, getConfig } = await import('@testing-library/dom');
+  const { beforeEach } = await import('vitest');
+  configure({ asyncUtilTimeout: domWaitMs });
+  beforeEach(({ task }) => {
+    if (task.timeout <= 0) return;
+    const { asyncUtilTimeout } = getConfig();
+    // Reserve one second for diagnostics, at most half of a short test.
+    const margin = Math.min(1_000, task.timeout / 2);
+    const limit = Math.floor(task.timeout - margin);
+    if (asyncUtilTimeout <= limit) return;
+    configure({ asyncUtilTimeout: limit });
+    return () => configure({ asyncUtilTimeout });
+  });
 }
 
 /**

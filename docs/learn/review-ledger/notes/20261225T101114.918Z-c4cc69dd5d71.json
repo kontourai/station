@@ -1,0 +1,7 @@
+{
+  "revision": "04695154a8b73659a7e97edcb5a76a7fe258be90",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only a comment in the manifest test changed: the appearing-messages spec no longer starts chats. The manifest, buckets and counts the page describes are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts"]}
+  ]
+}

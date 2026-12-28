@@ -1,0 +1,7 @@
+{
+  "revision": "e3c98af912165b62a20015ed4fe409f8fd78b510",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Edited: added the stacking table (.page-table-wrap, .page-table__secondary, .page-table__stacked in page-layout.css, used by the Automation run table) beside the link row and the ProposalCard frame; checked each against its component and caller.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "f62183e799d452260da76d4a1c05abe80bf39558",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Rechecked after a class rename on the store setup card. No behavior, wording or owner named here changed.","inputs":["docs/architecture/abstraction-review.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked after a class rename on the store setup card. No behavior, wording or owner named here changed.","inputs":["docs/architecture/module-map.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Rechecked after a class rename on the store setup card. No behavior, wording or owner named here changed.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Rechecked after a class rename on the store setup card. No behavior, wording or owner named here changed.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Rechecked after a class rename on the store setup card. No behavior, wording or owner named here changed.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/settings/KnowledgeStoreSection.tsx"]}
+  ]
+}

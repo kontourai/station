@@ -18,6 +18,7 @@ import {
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
 import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -28,7 +29,6 @@ import {
   sentCitationsToPlainText,
   splitSentCitations,
 } from '../../utils/citations';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -321,6 +321,7 @@ function MessageBubbleComponent({
   startedFrom,
   afterMarker = false,
 }: MessageBubbleProps) {
+  const modelName = useModelName();
   const isLastMessage = idx === activeSession.messageCount - 1;
   const rowIsLiveTurn =
     (activeSession.liveTurnId !== undefined &&
@@ -380,12 +381,14 @@ function MessageBubbleComponent({
   );
   const providerAmbiguityRefused =
     msg.deliveryNotice?.code === MODEL_PROVIDER_AMBIGUOUS_CODE;
-  const deliveryPort = providerAmbiguityRefused
+  const retryBlocked =
+    providerAmbiguityRefused || msg.deliveryNotice?.canRetry === false;
+  const deliveryPort = retryBlocked
     ? {
         ...(recordDelivery?.port ?? dockDeliveryPort),
         retry: undefined,
         canRetry: false,
-        edit: undefined,
+        ...(providerAmbiguityRefused ? { edit: undefined } : {}),
       }
     : recordDelivery
       ? recordDelivery.port
@@ -744,7 +747,7 @@ function MessageBubbleComponent({
   // is the one place that decides where each fact is stated — the strip
   // states the engine, the badge row states the model(s), and the card's
   // collapsed headline stands down for whatever they already said.
-  const modelIdentity = resolveTurnModelIdentity(msg);
+  const modelIdentity = resolveTurnModelIdentity(msg, modelName);
   const modelOptionsTitle = describeModelOptions(msg.modelOptions);
   // #2211: the settled row's reasoning moves out of the bubble into the turn
   // overflow menu. The reasoning part is the turn's record of what the model
@@ -987,7 +990,7 @@ function MessageBubbleComponent({
                 hardcoded table that answered "Custom" for every model newer
                 than Claude 3, so a row running claude-opus-5 with no
                 provenance envelope named it "Custom". */}
-            {modelIdentityLabel(msg.model)}
+            {modelName(msg.model)}
           </div>
         )}
 
@@ -1294,6 +1297,20 @@ function MessageBubbleComponent({
       </button>
     ) : null;
   const plainAnswer = chatWorkspace && isAssistant && !sender;
+  // The projection appends a separate italic marker to a partial reply.
+  // Show it once in the space already kept for the answer's controls.
+  // Keep the original parts for copying and for the other transcript views.
+  const finalPart = msg.contentParts?.at(-1);
+  const canceled =
+    chatWorkspace &&
+    showReplySignature &&
+    msg.turnEnded === 'aborted' &&
+    (msg.contentParts?.length ?? 0) > 1 &&
+    finalPart?.type === 'text' &&
+    finalPart.content === `_${endedTurnMarker(msg)}_`;
+  const visibleParts = canceled
+    ? msg.contentParts?.slice(0, -1)
+    : msg.contentParts;
   const replySignature = showReplySignature && (
     <ReplySignature
       model={
@@ -1304,7 +1321,7 @@ function MessageBubbleComponent({
               ? `Requested ${answerModel.value}`
               : answerModel.value
             : modelIdentity.source === 'metadata-absent' && msg.model
-              ? modelIdentityLabel(msg.model)
+              ? modelName(msg.model)
               : undefined
       }
       envelope={envelope}
@@ -1551,7 +1568,7 @@ function MessageBubbleComponent({
               sessionId={answerSessionId}
               contentParts={
                 sentCitations.length
-                  ? msg.contentParts?.map((part) =>
+                  ? visibleParts?.map((part) =>
                       part.type === 'text' && part.content
                         ? {
                             ...part,
@@ -1560,7 +1577,7 @@ function MessageBubbleComponent({
                         : part,
                     )
                   : taskProposal
-                    ? msg.contentParts?.map((part) =>
+                    ? visibleParts?.map((part) =>
                         part.type === 'text'
                           ? {
                               ...part,
@@ -1571,7 +1588,7 @@ function MessageBubbleComponent({
                             }
                           : part,
                       )
-                    : msg.contentParts
+                    : visibleParts
               }
               messageKey={anchorKey}
               pagedHistoryRowKey={
@@ -1725,6 +1742,10 @@ function MessageBubbleComponent({
         )}
         {!chatWorkspace && !isMobile && replySignature}
       </div>
+      {rowIsLiveTurn &&
+        ((plainAnswer && isLastMessage) || (chatWorkspace && personRow)) && (
+          <div className="message-action-space" aria-hidden="true" />
+        )}
       {chatWorkspace &&
       (showReplySignature ||
         (msg.role === 'user' && !sender && !rowIsLiveTurn)) ? (
@@ -1740,6 +1761,11 @@ function MessageBubbleComponent({
               : undefined
           }
         >
+          {canceled && (
+            <span className="message__turn-outcome-label">
+              {endedTurnMarker(msg)}
+            </span>
+          )}
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
           {rating}

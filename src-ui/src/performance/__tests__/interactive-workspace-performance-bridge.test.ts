@@ -684,7 +684,8 @@ test('observes a mounted Brief autosave before the input driver returns and wait
     measurements: [{ iteration: 0 }],
   });
   expect(editor.value).toBe('base0');
-  expect(screen.getByRole('status').textContent).toBe('Saved');
+  // The brief has a second, silent status line for a failed load.
+  expect(screen.getByText('Saved').getAttribute('role')).toBe('status');
 });
 
 test.each<BriefFault>([

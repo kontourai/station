@@ -1,0 +1,7 @@
+{
+  "revision": "c2fab53d6ca5e281fe725deb633e16c69474cfb3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"One test of the update backup looks for the clone of an earlier Station in both kinds of backup. The rows for the archive and the CLI name the same owners.","inputs":["docs/architecture/module-map.md","packages/shared/src/__tests__/station-home-update-backup.test.ts"]}
+  ]
+}

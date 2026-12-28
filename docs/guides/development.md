@@ -1199,7 +1199,12 @@ gh api repos/kontourai/station/rules/branches/main
   owner can add the admin role to the bypass list of the `main requires green
   checks` ruleset, merge the repair after running its checks, then remove the
   bypass at once.
-- **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
+- **Check the iOS attempts before requeuing.** A merge group can ask
+  GitHub for a Mac up to three times within the same run. It asks again
+  only if the previous job was cancelled without a runner or any steps.
+  A build that starts gets one attempt. Three missed allocations fail
+  `build-ios-verification` and leave the PR out of the queue.
+- **For older workflow runs**, when GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
   the queue. It checks the job record and GitHub's acquisition annotation.

@@ -148,6 +148,14 @@ const viewSchema: z.ZodType<CliSessionGroupView> = z
     maxDispatches: z.number().int().min(0).max(32),
     admissionClosed: z.literal('dispatch-limit-exhausted').optional(),
     dispatchCount: z.number().int().min(0).max(32),
+    completionIssue: z
+      .object({
+        reason: z.literal('completion-not-recorded'),
+        seatIds: z.array(seatId).min(1).max(32),
+        message: text,
+      })
+      .strict()
+      .optional(),
     contextSync: contextSyncSchema.optional(),
     guarantees: z
       .object({

@@ -24,6 +24,7 @@ import {
   WarningGlyph,
 } from '../../components/icons/Glyph';
 import type { StationConnection } from '../../connections/station-connection';
+import { useModelName } from '../../contexts/ModelNameContext';
 import {
   CHILD_WORK_MODEL_SOURCE_TEXT,
   childWorkKindLabel,
@@ -34,7 +35,6 @@ import {
   formatChildWorkElapsed,
   latestChildTool,
 } from '../../utils/child-work-display';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type {
   ChildWorkProvenance,
@@ -117,6 +117,7 @@ export function ChildWorkRow({
   onOpenSession: (threadId: string) => void;
   onOpenChild?: (item: ChildWorkItem, title: string) => void;
 }) {
+  const modelName = useModelName();
   const target = useOptionalConversationConnection();
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const owningStationName = target?.station?.binding.stationName ?? stationName;
@@ -247,7 +248,7 @@ export function ChildWorkRow({
     model === null
       ? 'Model not reported'
       : model
-        ? modelIdentityLabel(model.id)
+        ? modelName(model.id)
         : undefined,
     isDelegate ? undefined : kind,
   ]

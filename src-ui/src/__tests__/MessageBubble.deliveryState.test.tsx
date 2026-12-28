@@ -236,6 +236,25 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'Sends when connected');
   });
 
+  it('shows where to reply without offering Retry for a channel answer', () => {
+    const description = 'This answer was given in a channel. Reply there.';
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        state: 'not-sent',
+        description,
+        diagnostic: '',
+        canRetry: false,
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expectLine(bubble, 'Not sent');
+    expect(within(bubble).getByText(description)).toBeTruthy();
+    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
   it('not-sent: Retry resends the same key; no Check', async () => {
     setChat({
       outboundQueuedTurns: [

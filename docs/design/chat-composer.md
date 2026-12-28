@@ -35,7 +35,7 @@ Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
-it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
+it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -48,8 +48,11 @@ out of the draft's uploads and outgoing message. Remove the chip to dismiss its
 reason.
 
 The reply trigger opens Agent & model directly. Its accessible name keeps
-the model when the phone bar only shows marks. A compact picker keeps the Agent
-rail beside search and models. Tap Effort or Run options to edit supported
+the model when the phone bar only shows marks. On phones the Agent’s name
+sits above search and models. Tap the name to see all Agents. When there are
+two and the sheet has room, both names stay visible. If the sheet shrinks,
+the pair stays in place until search needs the space. On larger screens
+the names stay beside the models. Tap Effort or Run options to edit supported
 settings. Autopilot and approvals appear when available. New chats use the
 Agent & model setup panel beside Start. Touch targets stay at least 44px.
 
@@ -218,8 +221,10 @@ characters is searched through the
 [references route](../../src-server/routes/pull-requests/pull-request-routes.ts).
 No repository, no provider, a refused read and the preview being off each
 show a sentence instead of an empty list. A choice becomes a `#123` chip
-whose token keeps the provider, host, repository, URL and title; sending
-expands it to a Markdown link. Choosing a pull request the chat does not link
+(`!123` for a GitLab merge request, through `pullRequestWording`) whose token
+keeps the provider, host, repository, URL and title; sending expands it to a
+Markdown link, or to `owner/repo#123` (`group/repo!123`) text when the forge
+reported no page. Choosing a pull request the chat does not link
 offers **Link** through the conversation link store, which the pull requests
 pane and Details read too.
 
@@ -302,9 +307,15 @@ first: a label of the form `provider-or-route/model` reads as its model
 accessible name, the hover title and the panel's Model row. The route stays
 in the label too when another model the list offers has the same name, because
 it is then what tells them apart, and a label of any other form is not
-shortened. A reply's Agent & model label and a phone chat's identity line
-under its title read the same rule
-([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)). A name
+shortened. A reply's Agent & model label, a phone chat's identity line
+under its title and the lines under its answers read the same rule
+([`shortModelLabel`](../../src-ui/src/utils/modelCapabilities.ts)) from the
+same list. A provider's own name wins; an offered name that only repeats the
+id is made readable (`scripted-long` is **Scripted Long**), and an id with a
+tag, such as `harbor-helper:latest`, stays as it is (`modelOptionLabel`).
+Where a list offers two routes of one connection to one model, each also shows
+its route (**GLM 5.3 · zai**); two that differ in more than the route show their
+whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks
@@ -579,6 +590,13 @@ reported": a row with a model catalog but no reported model offers **Choose
 model**, and one with neither shows no model control. A row that cannot start
 keeps its Model control, so a choice made before its repair carries through it.
 The Model picker offers search, Favorites, Recent and provider collections.
+For a coding app, the picker and `/model` offer only that app’s models.
+Favorites and Recent follow the app being browsed. Choose a different app
+by name to see its models. The highlight follows the list you are viewing.
+A check stays beside the Agent in use and beside its model when visible.
+If a search matches another app, the link below the message opens its list
+and keeps the search. Browsing alone leaves the chat unchanged.
+An Agent you created can still use compatible engines.
 Filter by capability and adjust the current model's supported settings beside
 the list; on phones, **Models** and **Settings** are separate views. Effort and
 speed remain separate controls. Speed uses reported tier ids and names, so a
@@ -1180,7 +1198,7 @@ status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
 reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Type a message…** without the `@` and `/` hints. Anything that takes
+shows **Write a message…** without the `@` and `/` hints. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
@@ -1898,7 +1916,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   mark when both are the same picture), model
   and reported effort. Its accessible description names the active binding
   and any refusal. Full access and pending or refused approval changes add a
-  warning mark to the chip. Open the picker to browse agents and provider
+  warning triangle beside the marks. An engine without its own mark keeps
+  its name in the accessible description. The bolt appears only on the
+  **Full access** option. Open the picker to browse agents and provider
   sections, adjust options, or read the approval posture. Home and dock starts
   use **Run settings**.
   Once a chat has a Session, the Agent & model
@@ -1916,9 +1936,13 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere,
   the chip's description names the session engine and Agent default, the closed
   chip adds "Default differs" (a dot on the one-row phone bar), and **Agent & model**
-  states it on its own line. Above its model list, Agent & model always names the
-  engine ("Current engine: …", or "Previous engine: …" before a next-turn move),
-  the connection, and any move ("Agent default: …" or "Next turn on …"). Saving a
+  states it on its own line. The model list shows the connection and any change of engine
+  ("Agent default: …" or "Next turn on …") for the active agent. The routine
+  engine name remains available to screen readers. Browsing another agent
+  hides the active session's note and its **Default for new chats** line.
+  Returning to the chat's agent restores its default in that agent's own
+  model names. When a coding app has no matching model,
+  the picker can open a matching app’s list without choosing a model. Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
@@ -2828,7 +2852,8 @@ the selected pull request beside Chat. If several are linked, it opens a chooser
 The pull request picker below search and scope filters or sorts Chats by observed state.
 Filtering includes only matching observations. Closing a PR opened from a row
 returns focus to that row. With the device Linked pull requests preview on, the
-chip shows a state glyph and `#N` (`+N` for more links) and keeps the words in
+chip shows a state glyph and `#N` (`!N` for a GitLab merge request, `+N` for
+more links) and keeps the words in
 its tooltip and accessible name, and inbox search and Search's Chats rows also
 match a linked pull request's number, `owner/repo#N`, URL or observed title
 through `matchLinkedPullRequests` in the conversation pull request links

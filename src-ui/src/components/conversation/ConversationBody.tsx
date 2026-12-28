@@ -48,6 +48,7 @@ import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useScopedProjectChatDefaultsQuery } from '../../contexts/ProjectsContext';
 import { useWorkObservation } from '../../contexts/work-observation';
@@ -94,6 +95,7 @@ import {
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import type { CitationSource, SavedCitation } from '../../utils/citations';
+import { stoppingReply } from '../../utils/conversation-activity';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -1066,6 +1068,10 @@ function LiveConversationBody({
   // Live chat status shares the composer rail; replay keeps its recorded rows.
   // On phones, Stop lives in the compact composer bar (when empty) or its
   // whisper strip (when typing) so the status row stays slim.
+  const stoppingTurnId = stoppingReply(
+    activeSession,
+    transcript.enabled ? transcript.messages : activeSession.messages,
+  );
   const {
     pill: statusPill,
     statusInPill,
@@ -1079,6 +1085,12 @@ function LiveConversationBody({
         : activeOrchestrationSession,
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
+    stopping:
+      !!stoppingTurnId ||
+      (!!activeSession.stopPending &&
+        !activeSession.conversationActivity?.openTurn &&
+        !activeSession.openTurnId &&
+        isTurnStreamLive(activeSession)),
     enabled: !activeSession.replay,
     stopControl: !isMobile && turnInFlight && (
       <ConversationStopControl
@@ -1534,6 +1546,7 @@ function LiveConversationBody({
   });
 
   const stagedSelection = stagedAgentChange?.selection;
+  const modelName = useModelName();
   const stagedIdentity = useAgentModelLabel({
     agent: stagedSelection?.agent.name,
     engine:
@@ -1541,7 +1554,9 @@ function LiveConversationBody({
       stagedSelection?.agent.engineDisplayName ??
       stagedSelection?.connectionId ??
       'Station',
-    model: stagedSelection?.modelId ?? 'Agent default',
+    model: stagedSelection?.modelId
+      ? modelName(stagedSelection.modelId)
+      : 'Agent default',
   });
   const handleSendWithContext = useCallback(
     (intent?: 'steer', suggestedText?: string): Promise<void> => {
@@ -2719,6 +2734,7 @@ function LiveConversationBody({
                 visibilityFlags.has('work-follow-up') && !readOnlyTranscript,
               recordAgents: agents,
               suppressStreamingRow: transcript.openTurnProjected,
+              stoppingTurnId,
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
               composerLayoutReservationRef,
@@ -3988,7 +4004,12 @@ function LiveConversationBody({
                     ?.execution?.modelId ?? undefined)
                 : (agentDefaultModelId ?? undefined)
             }
-            newChatDefaultModel={newChatDefaultModel}
+            newChatDefaultModel={
+              stagedSelection &&
+              stagedSelection.agent.slug !== activeSession.agentSlug
+                ? undefined
+                : newChatDefaultModel
+            }
             defaultModelSource={activeSession.defaultModelSource}
             availableModels={stagedAgentChange?.models ?? availableModels}
             pickerModels={

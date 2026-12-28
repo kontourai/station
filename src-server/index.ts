@@ -23,6 +23,7 @@ import {
   StationHomeUpdateUnfinishedError,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
+  CORE_PORT_TAKEN_EXIT_CODE,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   HANDOFF_DEFAULTS,
 } from '@kontourai/station-supervisor/protocol';
@@ -602,7 +603,10 @@ async function main() {
     // A listener refused by admission is the same one-line managed refusal.
     if (error instanceof ManagedNetworkExposureError) refuseStartup(error);
     processLifecycle.observeShutdown('startup_failure');
-    processLifecycle.observeExit(1);
+    // Its supervisor tells this apart from a version that crashes.
+    const code =
+      supervisorLink && portIsTaken(error) ? CORE_PORT_TAKEN_EXIT_CODE : 1;
+    processLifecycle.observeExit(code);
     console.error('Failed to start Station:', error);
     logFatalAndFlush(
       logger,
@@ -611,8 +615,14 @@ async function main() {
       flushLogSink,
       buildProvenanceSnapshot,
     );
-    process.exit(1);
+    process.exit(code);
   }
+}
+
+function portIsTaken(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause)
+    if ((at as NodeJS.ErrnoException).code === 'EADDRINUSE') return true;
+  return false;
 }
 
 main().catch((error: unknown) => {

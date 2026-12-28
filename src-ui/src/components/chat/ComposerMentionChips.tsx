@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { SavedCitation } from '../../utils/citations';
 import { AgentSessionLink } from './agent-message/AgentSessionLink';
 import {
@@ -83,15 +84,19 @@ export function ComposerMentionChips({
           );
         }
         if (isPullRequestReferenceToken(token) || 'path' in token) {
+          const wording = isPullRequestReferenceToken(token)
+            ? pullRequestWording({ provider: token.provider, ref: token.label })
+            : undefined;
           const chip = isPullRequestReferenceToken(token)
             ? {
                 kind: 'pull-request',
-                glyph: '#',
+                // The number carries its forge's mark: `#42`, or `!42` on GitLab.
+                glyph: null,
                 label: token.title
-                  ? `${token.label} ${token.title}`
-                  : token.label,
-                title: `${token.repository.owner}/${token.repository.name}#${token.label}${token.title ? ` ${token.title}` : ''}`,
-                removeLabel: `Remove pull request reference #${token.label}`,
+                  ? `${wording?.reference} ${token.title}`
+                  : wording?.reference,
+                title: `${token.repository.owner}/${token.repository.name}${wording?.reference}${token.title ? ` ${token.title}` : ''}`,
+                removeLabel: `Remove ${wording?.noun} reference ${wording?.reference}`,
               }
             : {
                 kind: 'mention',
@@ -109,7 +114,9 @@ export function ComposerMentionChips({
                 aria-label={chip.removeLabel}
                 onClick={() => remove(token)}
               >
-                <span aria-hidden="true">{chip.glyph}</span>
+                {chip.glyph ? (
+                  <span aria-hidden="true">{chip.glyph}</span>
+                ) : null}
                 {chip.label}
                 <span aria-hidden="true">×</span>
               </button>

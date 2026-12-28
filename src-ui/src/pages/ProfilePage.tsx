@@ -93,14 +93,6 @@ function ProfileUsageGraph({
       {points.length === 0 ? (
         <Empty
           variant="compact"
-          icon={
-            <div className="profile-usage-graph__usage-bars" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-          }
           label="Daily activity not recorded in the last 14 days"
         />
       ) : (

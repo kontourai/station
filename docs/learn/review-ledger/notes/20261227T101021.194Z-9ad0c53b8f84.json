@@ -1,0 +1,15 @@
+{
+  "revision": "03dfab905c3ea561843ad34a40f2f39a1fe252ce",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"In the API and connections pages this joins, only these parts changed: a clone at startup, jj repositories, an installer's end, a Browser page's size, files in a crowded Linux home and where a new Project goes. This page links to shared Task agent requests, which none of them touches.","inputs":["docs/design/shared-task-channels.md"]},
+
+    {"path":"docs/design/terminal.md","note":"In the API and connections pages this joins, only these parts changed: a clone at startup, jj repositories, an installer's end, a Browser page's size, files in a crowded Linux home and where a new Project goes. This page links to the terminal socket and to connections from this Wi-Fi, which none of them touches.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"In the API and connections pages this joins, only these parts changed: a clone at startup, jj repositories, an installer's end, a Browser page's size, files in a crowded Linux home and where a new Project goes. This page links to S3 sources and to the page as a whole; what it says about calling Station still holds.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"In the API and connections pages this joins, only these parts changed: a clone at startup, jj repositories, an installer's end, a Browser page's size, files in a crowded Linux home and where a new Project goes. This page links to saved addresses, people and groups, and fleet inference, which none of them touches.","inputs":["docs/guides/machine-relationships.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"In the API and connections pages this joins, only these parts changed: a clone at startup, jj repositories, an installer's end, a Browser page's size, files in a crowded Linux home and where a new Project goes. This page has no link into them and says nothing about any of these.","inputs":["docs/design/mcp-subregistry-curation.md"]}
+  ]
+}

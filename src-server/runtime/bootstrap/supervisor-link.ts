@@ -61,6 +61,8 @@ export type SupervisorListenerName = (typeof SUPERVISOR_LISTENER_NAMES)[number];
 const DRAIN_IDLE_GRACE_MS = 1_000;
 /** How often a drain re-checks for connections that have gone idle. */
 const DRAIN_SWEEP_INTERVAL_MS = 100;
+/** For a last word to leave through the event streams before they end. */
+const LAST_WORD_MS = 50;
 /** A drain stops waiting for requests this long before its deadline. */
 const DRAIN_DEADLINE_MARGIN_MS = 2_000;
 /**
@@ -327,6 +329,7 @@ export class SupervisorLink implements ListenerLink {
   private readonly responses = new Set<ServerResponse>();
   private readonly pendingListens = new Set<Promise<unknown>>();
   private readonly drainListeners = new Set<(request: DrainRequest) => void>();
+  private readonly lastWords = new Set<() => boolean>();
   private readonly handoffWaiters = new Map<
     string,
     (outcome: HandoffRequestOutcome) => void
@@ -551,6 +554,17 @@ export class SupervisorLink implements ListenerLink {
   beginDrain(deadlineMs: number): DrainRequest {
     this.startDrain(deadlineMs, 'signal');
     return this.drainRequest as DrainRequest;
+  }
+
+  /**
+   * Called once when a drain begins, while the event streams are still open:
+   * the last moment to tell the pages why. `true` says that something was
+   * sent, which then gets a moment to leave. It must be quick, and a failure
+   * never holds up the drain. A page may miss it, so nothing may depend on it.
+   */
+  beforeEventStreamsEnd(tell: () => boolean): () => void {
+    this.lastWords.add(tell);
+    return () => this.lastWords.delete(tell);
   }
 
   onDrain(listener: (request: DrainRequest) => void): () => void {
@@ -1075,7 +1089,15 @@ export class SupervisorLink implements ListenerLink {
           Math.min(DRAIN_QUIET_CAP_MS, bound),
         )
       : this.closeListeners();
+    let told = false;
+    for (const tell of this.lastWords)
+      try {
+        told = tell() || told;
+      } catch (error) {
+        this.log(`drain: a last word failed: ${errorMessage(error)}`);
+      }
     const connectionsSettled = (async () => {
+      if (told) await sleep(Math.min(LAST_WORD_MS, bound));
       this.endEventStreams();
       await listenersClosed;
       // From here every response says Connection: close, so busy keep-alive

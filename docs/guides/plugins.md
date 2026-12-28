@@ -1811,6 +1811,8 @@ Plugins declare permissions in `plugin.json`. The server enforces them at instal
 
 - `network.fetch` — required to use `useServerFetch` / `POST /api/plugins/:name/fetch`
 - `ui.confirm` — required to raise the shell's confirm dialog (`host.confirm`). Without it the request is refused with `permission-required` and resolves `'cancelled'`; no dialog is shown. It is `active` rather than `passive` because the dialog is a focus-trapping, full-viewport overlay rendered in Station's own chrome with body text you supply — interrupting the user is something the user agrees to.
+  When a request is refused for a missing permission, the person sees once per
+  opening what the app tried and where its permissions are.
 - `layout.primaryChat` — required for the plugin's layout to keep `primary: "chat"`: without the grant the layout read states the layout without the claim, so the dock keeps Chat. A layout claiming Chat in a plugin that does not request it is refused at install.
 - `providers.register` — required to register server-side providers
 - `system.config` — required to modify app config

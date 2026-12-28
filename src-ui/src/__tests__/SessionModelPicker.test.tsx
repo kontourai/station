@@ -994,7 +994,7 @@ describe('SessionModelPicker', () => {
     expect(group.tagName).toBe('FIELDSET');
     expect(modelChoices(group).map((option) => option.textContent)).toEqual([
       expect.stringContaining('Claude Sonnet 4.5'),
-      expect.stringContaining('sonnet'),
+      expect.stringContaining('Sonnet'),
     ]);
     expect(
       within(group).queryByRole('button', { name: /^GPT-5.6/ }),
@@ -1021,7 +1021,7 @@ describe('SessionModelPicker', () => {
         'group',
       ),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: /^sonnet/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Sonnet/ })).toBeTruthy();
   });
 
   test('arrow keys cross a group boundary in visual order', () => {
@@ -1047,7 +1047,7 @@ describe('SessionModelPicker', () => {
     expect(options.map((option) => option.textContent)).toEqual([
       expect.stringContaining('GPT-5.6'),
       expect.stringContaining('Claude Sonnet 4.5'),
-      expect.stringContaining('sonnet'),
+      expect.stringContaining('Sonnet'),
       expect.stringContaining('GPT-5.5'),
     ]);
     // The boundary must actually exist: the middle two sit inside the group,

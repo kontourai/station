@@ -37,6 +37,7 @@ const fixture = vi.hoisted(() => ({
   fleet: false,
   authorityKey: 'anderson',
   partial: false,
+  modelIds: ['gpt-6'],
   useMuse: false,
   enginesLoading: false,
   accountMode: 'unavailable' as
@@ -103,7 +104,10 @@ function results(query: UsageRollupQuery) {
     delete row.estimatedCost;
   }
   return {
-    rows: [row],
+    rows:
+      group === 'model'
+        ? fixture.modelIds.map((id) => ({ ...row, key: `model:${id}` }))
+        : [row],
     coverage: [
       {
         state: fixture.partial ? 'partial' : 'complete',
@@ -254,6 +258,7 @@ beforeEach(() => {
   fixture.fleet = false;
   fixture.authorityKey = 'anderson';
   fixture.partial = false;
+  fixture.modelIds = ['gpt-6'];
   fixture.useMuse = false;
   fixture.enginesLoading = false;
   fixture.accountMode = 'unavailable';
@@ -393,7 +398,7 @@ test('each preset loads its grouping and displays its recorded identity', () => 
   renderViews();
   for (const [name, groupBy, label] of [
     ['By day', 'day', 'Dec 9'],
-    ['By model', 'model', 'gpt-6'],
+    ['By model', 'model', 'GPT 6'],
     ['By provider', 'provider', 'Codex'],
     ['By project', 'project', 'station'],
     ['By agent', 'agent', 'Build reviewer'],
@@ -405,6 +410,21 @@ test('each preset loads its grouping and displays its recorded identity', () => 
       expect.objectContaining({ groupBy, localOnly: true }),
     );
   }
+});
+
+test('two models that read alike stay apart in usage by model', () => {
+  fixture.modelIds = ['gpt-5.5', 'gpt-5-5', 'gpt-6'];
+  renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By model' }));
+  for (const name of ['GPT 5.5 (gpt-5.5)', 'GPT 5.5 (gpt-5-5)', 'GPT 6'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  // In the table, a name that hides the exact ID gives it on request.
+  change('Chart', 'Table');
+  expect(screen.getAllByRole('button', { name: /^More about/ })).toHaveLength(
+    1,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More about GPT 6' }));
+  expect(screen.getByRole('tooltip').textContent).toBe('Model ID: gpt-6');
 });
 
 test('turning off the server preview hides the Agent preset and grouping', () => {
@@ -533,11 +553,11 @@ test('saves a configured view and reopens it as a tab after remount', async () =
   });
   expect(
     await within(table).findByRole('row', {
-      name: /gpt-6 .*Claude Code.*3 tokens/,
+      name: /GPT 6 .*Claude Code.*3 tokens/,
     }),
   ).toBeTruthy();
   expect(
-    within(table).getByRole('row', { name: /gpt-6 .*Codex.*5 tokens/ }),
+    within(table).getByRole('row', { name: /GPT 6 .*Codex.*5 tokens/ }),
   ).toBeTruthy();
   expect(fixture.splitQueries.slice(-2)).toEqual([
     expect.objectContaining({
@@ -638,9 +658,9 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getByRole('link', { name: 'Privacy & sharing › Usage numbers' })
       .getAttribute('href'),
-  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
+  ).toBe('/settings?view=usage-numbers&highlight=usage-telemetry');
   expect(screen.getByRole('button', { name: 'Split by, None' })).toBeTruthy();
   change('Split by', 'Engine');
   expect(

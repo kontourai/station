@@ -503,6 +503,12 @@ returns the bound id as `oauthClientSecretBindingId`.
 
 ## Integration discovery
 
+`useIntegrationQuery(id)` returns the saved tool server’s `revision`.
+Pass that value as `expectedRevision` to `useSaveIntegrationMutation` when
+editing a server. Send only the fields that changed. If another edit reached
+Station first, the request fails with `tool-server-changed` (HTTP 409).
+Read the latest settings before deciding which changes to keep.
+
 `useReconnectIntegrationMutation` returns the redacted `IntegrationViewModel`
 from the connection check and invalidates the integrations query. Inspect
 `result.probe.ok`: a completed HTTP request can still report a failed discovery.
@@ -600,6 +606,10 @@ a group request. The personal Station must also have the preview enabled.
 `parseCliSessionGroupInput` validates a local plan before creation.
 Use [the group projection](api.md#personal-session-group-preview) to inspect
 the original member identities, dispatch limit, and observed completion.
+When `completionIssue` is present, use its `seatIds` to identify completed
+members whose results still need recording. A call to `getCliSessionGroup`
+can repair the record without starting a session. Call `runCliSessionGroup`
+to continue dispatch.
 `syncCliSessionGroup` submits folded context to completed retained members
 and checks the returned operation and run IDs. Request
 `includeContextSync: true` to inspect the latest receipt with
@@ -723,7 +733,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -2637,6 +2647,12 @@ their conversation read scope. A missing or unreadable Project answers
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
 
+A chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Other results carry no `provider`. `searchStation` accepts
+it only as text.
+
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
 exports `useUnifiedSearchQuery` and `unifiedSearchQueries`; its hook loads the
@@ -2850,7 +2866,10 @@ values. Invalidates the list and that Board's own key.
 
 Deletes a Board. Invalidates the list and REMOVES that Board's own cache entry
 rather than invalidating it — refetching a record that no longer exists would
-park a 404 under a key nothing should read again.
+park a 404 under a key nothing should read again. Pass the slug, or
+`{ layoutSlug, requestScope, keepalive }`: `requestScope` sends the write to
+the Station it was decided on, and `keepalive` lets it finish while the page
+closes. `usePromotePersonalLayoutMutation` takes the same two fields.
 
 ### `usePromotePersonalLayoutMutation(options?)`
 
@@ -3338,6 +3357,9 @@ the ready acquisition and derives the working directory before creating the
 Project. The returned `ProjectConfig.repositorySource` is historical,
 server-owned provenance. It does not authorize execution or replace the
 workspace checks when an Agent starts. See [repository acquisition](api.md#repository-acquisition).
+
+Without a `workingDirectory`, Station makes the folder. `parentDirectory` says where;
+it is not stored on the Project. See [where a new Project goes](api.md#where-a-new-project-goes).
 
 Operator callers may additionally supply `creationRequestId` and
 `starterLayoutId` (or `null`) to retain one exact create/setup intent. Query
@@ -8246,7 +8268,12 @@ fourth argument, `poll`, turns the polling off and keeps the one read, as the en
 does for an engine that is turned off),
 `useEngineSignInMutation` (start by method id, or cancel) and
 `useEngineCredentialMutation` (set a key value or clear it; the value is never
-read back). For an engine Station signs in itself, the view carries
+read back). Engines with reviewed CLI account actions can return
+`operation: 'sign-out'` on a method and its attempt. Only the local owner
+sees the sign-out method. Ask once, naming its `accountName` and the other
+programs affected, then pass `{ kind: 'sign-out', methodId }` to
+`useEngineSignInMutation`. A successful sign-out must not resume a chat. For an engine Station
+signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),

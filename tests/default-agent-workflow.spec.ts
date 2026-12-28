@@ -68,6 +68,7 @@ async function seedDefaultAgentRoutes(
     failAfterRequests?: number;
     inventorySource?: 'store' | 'runtime';
     initialConversations?: Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -80,6 +81,7 @@ async function seedDefaultAgentRoutes(
 ) {
   const state = {
     conversations: (options?.initialConversations ?? []) as Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -102,6 +104,7 @@ async function seedDefaultAgentRoutes(
       agentSlug: 'station',
       projectSlug: 'default',
       title: conversation.title,
+      canRename: conversation.canRename,
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,
       messageCount: state.messagesByConversation[conversation.id]?.length ?? 0,
@@ -551,7 +554,7 @@ async function openDefaultAgentSession(
       'Chat ready.',
     );
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeVisible({ timeout: 10_000 });
   }
   // Check the accepted chat's reply trigger after the opening turn (#6559).
@@ -605,7 +608,7 @@ test.describe('Default agent workflow', () => {
       'open the chat',
     ]);
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const sendButton = page.getByRole('button', { name: 'Send', exact: true });
 
     for (const [command, matcher] of [
@@ -676,7 +679,10 @@ test.describe('Default agent workflow', () => {
     await expect(page).toHaveURL(
       (url) => url.pathname === `/usage/${encodeURIComponent(threadId!)}`,
     );
-    const usage = page.getByRole('tabpanel', { name: 'Usage', exact: true });
+    // At this width the chat's inspector lies over the chat, as a dialog.
+    const usage = page
+      .getByRole('dialog', { name: 'This chat', exact: true })
+      .getByRole('region', { name: 'Usage', exact: true });
     await expect(
       usage.getByRole('heading', { name: 'This chat used', exact: true }),
     ).toBeVisible();
@@ -913,7 +919,7 @@ test.describe('Default agent workflow', () => {
       .toBe(1);
     await expect(page.getByText('The recorded basis.')).toBeVisible();
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
 
@@ -925,7 +931,7 @@ test.describe('Default agent workflow', () => {
       .poll(() => openRequests, { message: 'reload revalidation request' })
       .toBeGreaterThanOrEqual(2);
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
   });
@@ -943,7 +949,7 @@ test.describe('Default agent workflow', () => {
       answerWith: executionRequests,
     });
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('trigger failure');
     const refusal = page.waitForResponse(
@@ -1148,6 +1154,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Alpha Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:10Z',
         },
@@ -1156,6 +1163,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Beta Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:05Z',
         },

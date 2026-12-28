@@ -220,10 +220,10 @@ flow, an owner with repository administration access can open **Settings →
 Secrets and variables → Actions → Variables**, create the repository variable
 `STATION_AUTHOR_TELEMETRY_ENDPOINT`, and enter the receiver's HTTPS URL. For
 the [Kontour Worker receiver](../../deploy/telemetry-worker/README.md) that is
-`https://telemetry.kontourai.io/v1/lite/station`. Official builds post anonymous
-daily counts to this URL unchanged. Station disables Detailed for this
-receiver. Operators can choose Detailed for a compatible additional
-destination under **Privacy & sharing → Advanced**. The `station` source lists every ring's channel and the
+`https://telemetry.kontourai.io/v1/lite/station`. Official builds post the daily
+report to this URL unchanged. Station does not offer Detailed for this
+receiver. Operators can choose Detailed for a receiver of their own
+under **Privacy & sharing → Your own monitoring**. The `station` source lists every ring's channel and the
 ping carries its own, so one URL serves every ring. Never revoke `station`
 while builds post to it: senders record a refused ping as dropped without
 retrying, so revoking it would silently lose every ring's pings. Its channel
@@ -278,9 +278,9 @@ npm run test:focused -- scripts/__tests__/author-telemetry-build.test.ts
 
 For release acceptance, use an installed candidate with an isolated Station
 home on a supported desktop or portable host. Record its version, channel and
-source SHA. Confirm that Kontour offers anonymous counts and Off, and that a
-fresh desktop home sends only after the usage notice is handled. Run the host
-across a UTC day boundary with anonymous counts enabled, then inspect
+source SHA. Confirm that Kontour's page offers only the daily report and nothing, and that a
+fresh desktop home sends only after somebody chose. Run the host
+across a UTC day boundary with the daily report on, then inspect
 `station telemetry outbox --publisher kontour` for an acknowledged
 `station_daily` row with that version and channel. Read the exact version and
 channel breakdown in [private Insights](https://telemetry.kontourai.io/insights)
@@ -321,7 +321,7 @@ until the checks pass.
    explicitly on a test home and mark internal hosts as internal.
 2. Complete, fail and cancel one turn each. Leave a second day idle. Restart
    the host and upgrade it across a UTC rollover. Verify one active day,
-   the three outcomes, one code across restart, no extra anonymous send and
+   the three outcomes, one code across restart, no extra daily report and
    the reported base version. Do not infer upgrade success from version counts.
 3. Disconnect, restore connectivity, and simulate a lost acknowledgement
    after commit in a test environment. Verify deduplication, expiry and

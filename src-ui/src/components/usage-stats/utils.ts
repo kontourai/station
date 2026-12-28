@@ -1,5 +1,9 @@
 import { formatUsdBreakdown } from '../../lib/cost-formatting';
-import { modelOptionLabel } from '../../utils/modelCapabilities';
+import {
+  modelIdLabels,
+  modelOptionLabel,
+  prettifyModelId,
+} from '../../utils/modelCapabilities';
 
 export function formatRecordedCost(
   stats: {
@@ -65,8 +69,14 @@ export function getUsageModelDisplayName(
   const modelInfo = models.find(
     (model) => model.id === modelId || model.originalId === modelId,
   );
-  return (modelInfo && modelOptionLabel(modelInfo)) || modelId;
+  return modelInfo ? modelOptionLabel(modelInfo) : prettifyModelId(modelId);
 }
+
+/** The names in one list of recorded models; two that read alike stay apart. */
+export const getUsageModelNames = (
+  models: readonly UsageModel[],
+  modelIds: readonly string[],
+) => modelIdLabels(modelIds, (id) => getUsageModelDisplayName(models, id));
 
 export function getAgentModelBreakdown({
   agentStats,
@@ -79,10 +89,11 @@ export function getAgentModelBreakdown({
     return [];
   }
 
+  const nameOf = getUsageModelNames(models, Object.keys(agentStats.models));
   return Object.entries(agentStats.models)
     .map(([modelId, stats]) => ({
       modelId,
-      displayName: getUsageModelDisplayName(models, modelId),
+      displayName: nameOf(modelId),
       messages: stats.messages,
       cost: stats.cost,
       reportedCostUsd: stats.reportedCostUsd,

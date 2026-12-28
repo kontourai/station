@@ -20,6 +20,10 @@ import {
   taskProposalDeclined,
 } from '../../lib/task-proposal-answer';
 import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  CREATE_TASK_LABEL,
+  describeTaskProposalFailure,
+} from '../../utils/stationFailure.taskProposal';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
@@ -161,17 +165,7 @@ export function TaskProposalCard({
           ? (error.details as { taskId: string }).taskId
           : undefined;
       if (createdTaskId) setAcceptedId(createdTaskId);
-      setFailure(
-        error instanceof StationHttpError && error.status === 409
-          ? "This proposal no longer matches the agent's answer. Ask the agent for a fresh proposal."
-          : error instanceof StationHttpError &&
-              (error.code === 'task-document-full' ||
-                error.code === 'revision-history-full')
-            ? // The server's own words carry its capacity figure (#4007);
-              // retrying cannot help, so no retry is promised.
-              error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
-      );
+      setFailure(describeTaskProposalFailure(error));
     }
   }
   if (taskId)
@@ -282,11 +276,13 @@ export function TaskProposalCard({
       )}
       {failure && <ErrorState variant="compact" title={failure} />}
       <div className="task-proposal__foot">
-        <span className="task-proposal__note">
-          {projectId && projectId === selectedProject
-            ? 'This chat goes on and is linked to the Task.'
-            : 'This chat goes on.'}
-        </span>
+        {!failure && (
+          <span className="task-proposal__note">
+            {projectId && projectId === selectedProject
+              ? 'This chat goes on and is linked to the Task.'
+              : 'This chat goes on.'}
+          </span>
+        )}
         <div className="task-proposal__actions">
           <Button
             ref={next}
@@ -302,7 +298,7 @@ export function TaskProposalCard({
             pendingLabel="Creating Task…"
             onClick={() => void accept()}
           >
-            Create Task
+            {CREATE_TASK_LABEL}
           </Button>
         </div>
       </div>

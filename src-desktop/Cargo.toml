@@ -47,6 +47,7 @@ serde_json = "1"
 # (pinned by native_http_agent_can_actually_speak_tls).
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 url = "2"
+unicode-segmentation = "1"
 uuid = { version = "1", features = ["v4"] }
 dunce = "1"
 # OS-level notifications from the running app. Must sit in the shared
@@ -114,6 +115,10 @@ tauri-plugin-updater = "=2.14.1"
 # the mirror's origin. Same version and no features of its own, so it is the
 # plugin's instance and adds nothing to the build.
 reqwest = { version = "0.13", default-features = false }
+# The dialog plugin's own library, named for one dialog that must tell closing
+# it from its last button; the plugin reports both alike. Same version, no
+# features of its own, so it is the plugin's instance and adds nothing.
+rfd = { version = "0.18", default-features = false }
 # The one JS-reachable way to relaunch the process after an update installs.
 # Config-free, so unlike the updater plugin above it is always registered.
 tauri-plugin-process = "=2.4.0"

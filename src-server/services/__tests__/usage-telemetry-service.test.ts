@@ -17,6 +17,7 @@ import type {
   ProductTelemetryCommitReceipt,
   TelemetryOutboxEntry,
 } from '@kontourai/station-contracts/product-telemetry';
+import { DETAILED_EVENT_WORDS } from '@kontourai/station-contracts/product-telemetry';
 import {
   PRODUCT_TELEMETRY_DATA_INVENTORY_REVISION,
   parseProductTelemetryBatch,
@@ -2023,6 +2024,49 @@ describe('UsageTelemetryService', () => {
         .update(`${winner}operator${new Date().toISOString().slice(0, 7)}`)
         .digest('hex'),
     );
+  });
+  test('Detailed sends only events the person read about', async () => {
+    const fetch = vi.fn().mockImplementation(acceptProductBatch);
+    const subject = new UsageTelemetryService({
+      homeDir: await home(),
+      appConfig: configuredApp({ telemetryTier: { operator: 'full' } }),
+      version: '1.2.3',
+      logger: logger(),
+      env: { STATION_TELEMETRY_ENDPOINT: 'https://ingest.test' },
+      fetch,
+      setInterval: vi.fn() as any,
+    });
+    const shown = await subject.disclosure();
+    expect(
+      Object.fromEntries(
+        Object.entries(shown.events).map(([event, { description }]) => [
+          event,
+          description,
+        ]),
+      ),
+    ).toEqual(DETAILED_EVENT_WORDS);
+    await subject.acknowledgeDisclosure(shown.inventoryRevision);
+    // The contract knows this event; no sentence tells anybody about it.
+    await subject.track('safe_mode_entered', { reason: 'user' });
+    await subject.track('engine_turn', {
+      engine: 'claude',
+      outcome: 'completed',
+    });
+    await subject.shutdown();
+    const sent = fetch.mock.calls.flatMap(([, init]) =>
+      (JSON.parse(String(init?.body)) as ProductTelemetryBatch).events.map(
+        ({ event }) => event,
+      ),
+    );
+    expect(sent).toEqual(['engine_turn']);
+  });
+  test('the guide shows the sentences a person reads before choosing Detailed', async () => {
+    const docs = await readFile(
+      join(process.cwd(), 'docs/reference/usage-telemetry.md'),
+      'utf8',
+    );
+    for (const words of Object.values(DETAILED_EVENT_WORDS))
+      expect(docs).toContain(words);
   });
   test('DOCUMENT INVENTORY DEFECT: published docs are rendered from the registry', async () => {
     const docs = await readFile(

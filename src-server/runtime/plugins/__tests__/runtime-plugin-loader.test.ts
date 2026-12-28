@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -30,8 +31,10 @@ import {
 } from '../../../providers/registries/registry.js';
 import { registerPluginLifecycleRoutes } from '../../../routes/plugins/plugin-lifecycle-routes.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import { computePluginContentDigest } from '../../../services/plugins/plugin-content-integrity.js';
 import { createPluginGrantReconciliationService } from '../../../services/plugins/plugin-grant-reconciliation.js';
+import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
 import { publishGrantedPluginProviderGeneration } from '../../../services/plugins/plugin-installation-generation-fence.js';
 import {
   getPluginGrants,
@@ -126,6 +129,57 @@ describe('loadRuntimePluginProviders providerAdapter entries', () => {
     delete (globalThis as any).__ungrantedSingletonImported;
     delete (globalThis as any).__grantPublicationProbe;
     rmSync(projectHomeDir, { recursive: true, force: true });
+  });
+
+  test('one app that can’t be read does not keep the others from loading', async () => {
+    const pluginsDir = join(projectHomeDir, 'plugins');
+    const source = join(projectHomeDir, 'source');
+    mkdirSync(source);
+    writeFileSync(
+      join(source, 'plugin.json'),
+      JSON.stringify({
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+        name: 'unreadable',
+        version: '1.0.0',
+      }),
+    );
+    const store = new EventStore(join(projectHomeDir, 'events.sqlite'));
+    try {
+      const packageMcpJournal = store.createPackageMcpAdmissionJournal();
+      const logger = createLogger();
+      await installPluginFromSource(source, [], {
+        projectHomeDir,
+        pluginsDir,
+        agentsDir: join(projectHomeDir, 'agents'),
+        buildPlugin: async () => {},
+        packageMcpJournal,
+        logger,
+      } as any);
+      // Station has it on record, and somebody deleted its files.
+      for (const name of readdirSync(pluginsDir))
+        rmSync(join(pluginsDir, name), { recursive: true, force: true });
+      writePlugin(
+        pluginsDir,
+        'healthy',
+        'export default { label: "healthy" };',
+        true,
+        'branding',
+      );
+
+      await loadRuntimePluginProviders({
+        projectHomeDir,
+        logger,
+        loadPluginOverrides: async () => ({}),
+        packageMcpJournal,
+      });
+      expect(getProvider('branding')).toEqual({ label: 'healthy' });
+      expect(logger.error).toHaveBeenCalledWith(
+        'A plugin could not be read and stays off',
+        { plugin: 'unreadable', error: expect.any(String) },
+      );
+    } finally {
+      store.close();
+    }
   });
 
   test.each(['bootstrap', 'HTTP reload'] as const)(

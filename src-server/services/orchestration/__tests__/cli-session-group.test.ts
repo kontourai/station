@@ -193,3 +193,92 @@ test('a dispatch without an accepted receipt keeps its durable reservation acros
   expect(second.dispatchCount).toBe(1);
   expect(host.dispatch).toHaveBeenCalledTimes(1);
 });
+
+vi.mock('@kontourai/flow', async (original) => {
+  const flow = await original<typeof import('@kontourai/flow')>();
+  return { ...flow, attachEvidence: vi.fn(flow.attachEvidence) };
+});
+
+function renameFailure() {
+  return Object.assign(new Error('Windows could not rename the ticket'), {
+    code: 'EPERM',
+    syscall: 'rename',
+  });
+}
+
+test('A temporary rename failure keeps the completed member and starts the next one', async () => {
+  const { attachEvidence } = await import('@kontourai/flow');
+  const attach = vi
+    .mocked(attachEvidence)
+    .mockRejectedValueOnce(renameFailure());
+  try {
+    const { groups, input, host } = fixture();
+    const group = await groups.create(
+      'owner',
+      'create',
+      input,
+      host.assertCurrent,
+    );
+    const view = await groups.run(
+      group.groupId,
+      'owner',
+      host,
+      new AbortController().signal,
+    );
+    expect(attach.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(view.flow?.status).toBe('completed');
+    expect(view.members.map((m) => m.outcome)).toEqual([
+      'completed',
+      'completed',
+    ]);
+    expect(host.dispatch.mock.calls.map(([brief]) => brief)).toEqual([
+      'lead brief',
+      'review brief',
+    ]);
+  } finally {
+    attach.mockReset();
+  }
+}, 30000);
+
+test('An unavailable completion record explains the pending member and can be repaired by inspection', async () => {
+  const { attachEvidence } = await import('@kontourai/flow');
+  const attach = vi.mocked(attachEvidence).mockRejectedValue(renameFailure());
+  try {
+    const { groups, open, input, host } = fixture();
+    const group = await groups.create(
+      'owner',
+      'create',
+      input,
+      host.assertCurrent,
+    );
+    const run = () =>
+      open().run(group.groupId, 'owner', host, new AbortController().signal);
+    const view = await run();
+    expect(view).toMatchObject({
+      members: [
+        { seatId: 'lead', outcome: 'completed' },
+        { seatId: 'review', state: 'pending' },
+      ],
+      completionIssue: {
+        reason: 'completion-not-recorded',
+        seatIds: ['lead'],
+        message: expect.stringContaining('review'),
+      },
+    });
+    expect(attach).toHaveBeenCalled();
+    expect(host.dispatch).toHaveBeenCalledTimes(1);
+    attach.mockReset();
+    const reopened = open();
+    const inspected = await reopened.view(group.groupId, 'owner');
+    expect(attach).toHaveBeenCalledOnce();
+    expect(inspected.members[1]?.state).toBe('pending');
+    expect(host.dispatch).toHaveBeenCalledTimes(1);
+    expect((await run()).flow?.status).toBe('completed');
+    expect(host.dispatch.mock.calls.map(([brief]) => brief)).toEqual([
+      'lead brief',
+      'review brief',
+    ]);
+  } finally {
+    attach.mockReset();
+  }
+}, 30000);

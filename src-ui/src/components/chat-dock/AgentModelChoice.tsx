@@ -4,7 +4,10 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { agentEngineDescriptor } from '../../utils/engine';
 import type { EffectiveModelSource } from '../../utils/execution';
-import type { SelectableModel } from '../../utils/modelCapabilities';
+import {
+  modelOptionLabel,
+  type SelectableModel,
+} from '../../utils/modelCapabilities';
 import { selectChatReadyAgents } from '../agent-selection-policy';
 import { Button } from '../Button';
 import { engineChipLabel } from '../badges/EngineChip';
@@ -162,7 +165,9 @@ export function ModelChoiceField({
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        <span id={valueId}>{current?.name ?? 'Agent default'}</span>
+        <span id={valueId}>
+          {current ? modelOptionLabel(current) : 'Agent default'}
+        </span>
         <ArrowDownGlyph className="choice-caret" />
       </Button>
       {open && (

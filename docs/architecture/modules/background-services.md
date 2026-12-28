@@ -594,7 +594,10 @@ guard rule), and admits every edit, run, enable, disable or delete of a
 targeted job against its stored target the same way. A target refuses
 monitors and retries. The ledger records a targeted occurrence more than six
 hours late as missed (`skipped: 'late'`, with every passed-over occurrence in
-`missedCount`, stamped so the failure outbox skips it). Fatigue disables a
+`missedCount`, stamped so the failure outbox skips it). A run still in its
+chat's queue at its limit is withdrawn there and settled the same way
+(`skipped: 'chat-waiting'` or `'chat-busy'`); the inbox itself refuses one that
+an earlier process left behind (`scheduledRunPlacementRefusal`). Fatigue disables a
 job after five consecutive failed occurrences (retries of one occurrence count
 once; a re-enable resets the count) through `applyFatigue`, one transaction
 that disables the job and records its owed notification
@@ -1216,10 +1219,9 @@ driven by `STATION_DAILY_FIELDS`, daily network keys, source parsing,
 publication cells, cursors and response shapes. It is shared with the
 [Cloudflare Worker receiver](../../../deploy/telemetry-worker/README.md), whose
 [SQLite Durable Object](../../../deploy/telemetry-worker/src/receiver.ts) stores
-the open day's salt, erases closed days' salts and contributor keys from live
-storage (Durable Object point-in-time recovery can still restore them for 30
-days; restoring is forbidden by policy), refuses arrivals for closed days,
-finalizes each day once, and adds an exact per-day insights view for its owner
+nothing that comes from a client address, coded or not, and therefore counts
+reports where the Node receiver counts networks. It refuses arrivals for closed
+days, finalizes each day once, and adds an exact per-day insights view for its owner
 dashboard.
 Each receiver keeps only its storage adapter. The Worker implements the Lite
 and public routes, not the Full-tier, private-usage or publisher routes.

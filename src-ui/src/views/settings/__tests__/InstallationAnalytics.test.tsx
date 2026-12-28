@@ -11,6 +11,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { InstallationAnalytics } from '../InstallationAnalytics';
 
 const request = vi.hoisted(() => vi.fn());
+const device = vi.hoisted(() => ({ developerToolsEnabled: false }));
 vi.mock('@kontourai/station-sdk', () => ({ mutateJson: request }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -19,60 +20,78 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
 }));
-afterEach(cleanup);
-test('linked reports require a deliberate choice and deletion requires confirmation', async () => {
-  let active = false;
-  request.mockImplementation(async (_url, _method, _opts, body) => {
-    if (body.action === 'enroll') active = true;
-    if (body.action === 'erase') active = false;
-    return Response.json({
-      data: {
-        active,
-        enrolled: active,
-        available: true,
-        pending: 0,
-        expired: 0,
-        history: [],
-        population: 'internal',
-      },
-    });
-  });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <InstallationAnalytics />
-    </QueryClientProvider>,
-  );
-  const optIn = await screen.findByText('Agree and share linked reports');
-  expect(request.mock.calls.map((call) => call[3].action)).toEqual(['status']);
-  fireEvent.change(screen.getByRole('combobox'), {
-    target: { value: 'internal' },
-  });
-  fireEvent.click(optIn);
-  await screen.findByText('Stop linked reports');
-  expect(request.mock.calls[1][3]).toEqual({
-    action: 'enroll',
-    population: 'internal',
-    revision: 'station-installation/v1',
-  });
-  fireEvent.click(screen.getByText('Delete linked reports'));
-  expect(active).toBe(true);
-  expect(
-    screen.queryByRole('button', { name: 'Stop linked reports' }),
-  ).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(active).toBe(true);
-  expect(
-    screen.getByRole('button', { name: 'Stop linked reports' }),
-  ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Delete linked reports' }),
-  );
-  fireEvent.click(screen.getByText('Confirm deletion'));
-  await waitFor(() => expect(active).toBe(false));
-  expect(
-    await screen.findByText('Agree and share linked reports'),
-  ).toBeTruthy();
+vi.mock('../../../contexts/DeviceSettingsContext', () => ({
+  useDeviceSettings: () => device,
+}));
+afterEach(() => {
+  cleanup();
+  request.mockReset();
 });
+// Only Kontour's own people choose a group, with Developer tools on.
+test.each([
+  [false, 'external'],
+  [true, 'internal'],
+])(
+  'linked reports require a deliberate choice and deletion requires confirmation (Developer tools: %s)',
+  async (developerToolsEnabled, population) => {
+    device.developerToolsEnabled = developerToolsEnabled;
+    let active = false;
+    request.mockImplementation(async (_url, _method, _opts, body) => {
+      if (body.action === 'enroll') active = true;
+      if (body.action === 'erase') active = false;
+      return Response.json({
+        data: {
+          active,
+          enrolled: active,
+          available: true,
+          pending: 0,
+          expired: 0,
+          history: [],
+          population,
+        },
+      });
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <InstallationAnalytics />
+      </QueryClientProvider>,
+    );
+    const optIn = await screen.findByText('Agree and share linked reports');
+    expect(request.mock.calls.map((call) => call[3].action)).toEqual([
+      'status',
+    ]);
+    if (developerToolsEnabled)
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: population },
+      });
+    else expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(optIn);
+    await screen.findByText('Stop linked reports');
+    expect(request.mock.calls[1][3]).toEqual({
+      action: 'enroll',
+      population,
+      revision: 'station-installation/v1',
+    });
+    fireEvent.click(screen.getByText('Delete linked reports'));
+    expect(active).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'Stop linked reports' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(active).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Stop linked reports' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete linked reports' }),
+    );
+    fireEvent.click(screen.getByText('Confirm deletion'));
+    await waitFor(() => expect(active).toBe(false));
+    expect(
+      await screen.findByText('Agree and share linked reports'),
+    ).toBeTruthy();
+  },
+);
 
 test('the turn breakdown totals confirmed days and leaves pending reports separate', async () => {
   request.mockResolvedValueOnce(

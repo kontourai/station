@@ -1,0 +1,17 @@
+{
+  "revision": "704383661f3d7ee55ce27a9692ca05a9af1680dc",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI reference changed only in the paragraphs on a service's launcher and an update's times. Searched this page for both: it links to other sections and repeats neither.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The CLI reference changed only in the paragraphs on a service's launcher and an update's times. Searched this page for both: it links to other sections and repeats neither.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The CLI reference changed only in the paragraphs on a service's launcher and an update's times. Searched this page for both: it links to other sections and repeats neither.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI reference changed only in the paragraphs on a service's launcher and an update's times. Searched this page for both: it links to other sections and repeats neither.","inputs":["packages/cli/README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/decisions/nightly-is-a-channel.md","note":"ADR 0020 changed only in the sentence on how long a service launcher stays. Searched this record for its references to the ADR: they concern the desktop app, channels, keys and promotion, not that sentence.","inputs":["docs/decisions/nightly-is-a-channel.md","docs/adr/0020-distribution-two-trains-channels-as-pointers.md"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"ADR 0020 changed only in the sentence on how long a service launcher stays. Searched this record for its references to the ADR: they concern the desktop app, channels, keys and promotion, not that sentence.","inputs":["docs/decisions/rc-promotion-provenance.md","docs/adr/0020-distribution-two-trains-channels-as-pointers.md"]}
+  ]
+}

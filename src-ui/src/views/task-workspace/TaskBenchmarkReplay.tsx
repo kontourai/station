@@ -37,6 +37,7 @@ import {
   formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { modelOptionLabel } from '../../utils/modelCapabilities';
 import {
   benchmarkErrorText,
   benchmarkRequest,
@@ -486,7 +487,7 @@ function ReplaySetup({
               >
                 {(engine?.models ?? []).map((model) => (
                   <option key={model.id} value={model.id}>
-                    {model.name}
+                    {modelOptionLabel(model)}
                   </option>
                 ))}
               </Select>

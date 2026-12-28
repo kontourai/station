@@ -53,7 +53,7 @@ beforeAll(async () => {
     import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
     import {useMobileVisualViewport} from '${ROOT}/src-ui/src/hooks/useMobileVisualViewport';
-    import {OfflineReadingSection} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
+    import {OfflineReadingRow} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
     import * as shelf from '${ROOT}/src-ui/src/lib/offlineReadingShelf';
     window.reading={...shelf,...reading};
@@ -77,7 +77,7 @@ beforeAll(async () => {
       window.openDock=setDock;
       return dock ? <Dock size={dock}/> : <main className="app" style={{padding:'var(--k-space-4)'}}>
         <h1>Live app</h1>
-        <OfflineReadingSection/>
+        <OfflineReadingRow/>
         <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
       </main>;
     }
@@ -276,7 +276,10 @@ test('a real worker update and offline-reading action coexist and reload the new
     const page = await context.newPage();
     const reload = await offerUpdate(page);
     const link = page.getByRole('button', { name: 'Link chat' });
-    await page.locator('summary').first().press('Tab');
+    // The row's switch is the last control before the button in the corner.
+    await page
+      .getByRole('switch', { name: 'Read chats without a connection' })
+      .press('Tab');
     expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(
       true,
     );
@@ -439,7 +442,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
     });
     await page.goto(origin);
     await page
-      .getByRole('switch', { name: 'Save offline reading copies' })
+      .getByRole('switch', { name: 'Read chats without a connection' })
       .waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);

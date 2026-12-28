@@ -110,9 +110,9 @@ function run(args: string[]) {
 }
 
 test.each(['kontour', 'operator'] as const)(
-  'anonymous and lite both persist lite for %s through the published CLI',
+  'daily and lite both persist lite for %s through the published CLI',
   async (publisher) => {
-    for (const input of ['anonymous', 'lite']) {
+    for (const input of ['daily', 'lite']) {
       await loader.updateAppConfig({
         telemetryTier:
           publisher === 'kontour' ? { kontour: 'off' } : { operator: 'off' },
@@ -128,9 +128,9 @@ test.each(['kontour', 'operator'] as const)(
   60_000,
 );
 
-test('plugin anonymous is refused and plugin lite remains accepted', async () => {
+test('plugin daily is refused and plugin lite remains accepted', async () => {
   for (const publisher of [PLUGIN, NAMESPACED_PLUGIN] as const) {
-    const refused = await run(['set', publisher, 'anonymous']);
+    const refused = await run(['set', publisher, 'daily']);
     expect(refused.status).not.toBe(0);
     expect(refused.stderr).toContain('Usage: station telemetry set');
     expect(
@@ -149,15 +149,13 @@ test.each([
   { label: 'station telemetry', args: [] as string[] },
   { label: 'station telemetry status', args: ['status'] },
 ])(
-  'human status ($label) labels only built-in lite anonymous',
+  'human status ($label) labels only built-in lite daily',
   async ({ args }) => {
     const result = await run(args);
     expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('Kontour: Daily report (daily)');
     expect(result.stdout).toContain(
-      'Kontour: Anonymous usage counts (anonymous)',
-    );
-    expect(result.stdout).toContain(
-      'Additional destination: Anonymous usage counts (anonymous)',
+      'Additional destination: Daily report (daily)',
     );
     for (const publisher of [PLUGIN, NAMESPACED_PLUGIN] as const) {
       const label = publisher.slice('publisher:'.length);
@@ -165,7 +163,7 @@ test.each([
         .split('\n')
         .find((line) => line.startsWith(`${label}:`));
       expect(pluginLine).toBe(`${label}: Plugin usage counts (lite)`);
-      expect(pluginLine?.toLowerCase()).not.toContain('anonymous');
+      expect(pluginLine?.toLowerCase()).not.toContain('daily');
     }
   },
   60_000,
@@ -180,14 +178,12 @@ test('JSON status preserves the complete server object and lite values', async (
 test('help explains the built-in alias and plugin boundary', async () => {
   const result = await run(['--help']);
   expect(result.status, result.stderr).toBe(0);
-  expect(result.stdout).toContain(
-    '<kontour|operator> <off|anonymous|lite|full>',
-  );
+  expect(result.stdout).toContain('<kontour|operator> <off|daily|full>');
   expect(result.stdout).toContain(
     'station telemetry set publisher:<id> <off|lite|full>',
   );
   expect(result.stdout).toContain(
-    'anonymous is an alias for lite only for kontour and operator',
+    'daily is the daily report to kontour or operator',
   );
 }, 60_000);
 

@@ -42,6 +42,8 @@ senders against that contract before a rollout.
 Rate-limit refusals are 429 `{ error: "rate limited" }`; malformed bodies are
 400 `{ error: <reason> }`. Authentication failures return 401, oversized bodies
 413, unconfigured delivery 503, unknown paths 404 and unsupported methods 405.
+A crash answers 500 `{ error: "internal error" }` and logs only the failing part
+and the kind of error.
 `GET /health` returns `{ "ok": true }` without checking credentials, Apple,
 Google or the ledger. A provider's `sent` result means it accepted the request,
 not that a phone displayed or the user read it.
@@ -395,9 +397,14 @@ value as `APNS_CHANNEL_AUTH_SECRET_PREVIOUS` to avoid that churn.
 
 The configuration disables invocation logs to avoid collecting signed request
 headers. Code diagnostics use `console.error` for token exchange/configuration
-errors, provider reasons, failed compensation and sweep counts. It does not
-intentionally log request bodies or credentials; provider error text is still
-external input. Actual hosted log collection depends on the deployed settings.
+errors, provider reasons, failed compensation and sweep counts. No line carries
+a push token, a registration id or sealed content: [log-safe.ts](src/log-safe.ts)
+logs a provider's reason only when it is a known code, and a runtime error only
+by its kind (`TypeError`, `TimeoutError` and a few more, otherwise `other`). The
+Worker and the ledger catch their own crashes and log which part failed:
+`request`, `follow-up`, `sweep` or `ledger`. The
+[log privacy test](test/log-privacy.test.ts) sends made-up secrets through each
+of these paths. Actual hosted log collection depends on the deployed settings.
 
 ```sh
 npx --yes wrangler@4 tail station-push-gateway --format pretty
