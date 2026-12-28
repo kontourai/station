@@ -10,11 +10,19 @@ import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { managedEnvironmentLocked } from '../../components/ManagedEngineNotice';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useManagedPolicySummary } from '../../contexts/ManagedPolicyContext';
+import {
+  type ManagedEngineState,
+  managedEngineState,
+  managedEnginesView,
+} from '../../hooks/useManagedEngines';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   deriveConnectionHealth,
@@ -29,6 +37,7 @@ import {
   proxyFormatRefusalWords,
   proxyRouteFor,
   routeConfig,
+  routeImpactWords,
   useFormatCheck,
   useMayCheckFormats,
 } from '../engines/engine-proxy-format';
@@ -79,6 +88,84 @@ function needsWords(
   return base;
 }
 
+const providerPath = (id: string) => `/customize/providers/${id}`;
+
+/** What stands between an engine and this provider, whatever formats it answers. */
+interface RouteBlock {
+  chip: string;
+  tone: 'caution' | 'neutral';
+  words: string;
+  /** Where the person puts it right. */
+  fix?: { to: string; label: string };
+}
+
+/**
+ * The first thing that is missing, provider first: an engine must never look
+ * attachable because the address once answered its format. What is missing at
+ * the engine is said only when the address could carry it (`answers`).
+ */
+function routeBlock({
+  provider,
+  engine,
+  name,
+  managed,
+  unconfirmed,
+  answers,
+}: {
+  provider: ProviderConnection;
+  /** `null` when this Station has no such engine. */
+  engine: AgentConnectionView | null;
+  name: string;
+  managed: ManagedEngineState | null;
+  unconfirmed: boolean;
+  answers: boolean;
+}): RouteBlock | undefined {
+  const page = providerPath(provider.id);
+  if (managed?.disallowed || managedEnvironmentLocked(managed))
+    return {
+      chip: 'Managed',
+      tone: 'neutral',
+      words: `${managed?.organization} manages how ${name} connects.`,
+    };
+  if (!provider.enabled)
+    return {
+      chip: 'Turned off',
+      tone: 'neutral',
+      words: `${provider.name} is turned off. Turn it on before ${name} can use it.`,
+      fix: { to: page, label: 'Open provider' },
+    };
+  if (unconfirmed)
+    return {
+      chip: 'Not confirmed',
+      tone: 'caution',
+      words: `${provider.name} didn't pass its last check. ${name} can use it once a check passes.`,
+      fix: { to: page, label: 'Open provider' },
+    };
+  if (provider.config.apiKeyConfigured !== true)
+    return {
+      chip: 'Needs a key',
+      tone: 'caution',
+      words: `${name} can only use an address that has a key. Add one to ${provider.name}.`,
+      fix: { to: page, label: 'Add a key' },
+    };
+  if (!answers) return undefined;
+  if (!engine)
+    return {
+      chip: 'Not added',
+      tone: 'neutral',
+      words: `${name} isn't added to this Station.`,
+      fix: { to: '/customize/engines', label: `Add ${name}` },
+    };
+  if (!engine.enabled)
+    return {
+      chip: 'Turned off',
+      tone: 'neutral',
+      words: `${name} is turned off. Turn it on before it can use ${provider.name}.`,
+      fix: { to: `/customize/engines/${engine.id}`, label: `Open ${name}` },
+    };
+  return undefined;
+}
+
 /**
  * One provider's rows for the engines Station routes: Claude Code and Codex,
  * each with the format it needs and a pill for whether the address answers it,
@@ -93,15 +180,23 @@ export function ProxyEngineRows({
   engines,
   formats,
   couldNotAsk = false,
+  unconfirmed = false,
+  onOwnPage = false,
 }: {
   provider: ProviderConnection;
-  engines: readonly AgentConnectionView[];
+  /** Shown on this provider's page, which needs no link to itself. */
+  onOwnPage?: boolean;
+  /** `undefined` until the engines were read: then nothing is said of them. */
+  engines: readonly AgentConnectionView[] | undefined;
+  /** The check after saving did not pass, whatever the one before it found. */
+  unconfirmed?: boolean;
   /** The answers to show in place of the provider's stored ones. */
   formats?: Formats;
   /** The last ask for this provider did not give an answer. */
   couldNotAsk?: boolean;
 }) {
   const requestScope = useHostRequestAuthorityScope();
+  const managedEngines = managedEnginesView(useManagedPolicySummary());
   const save = useSaveAgentConnectionMutation({ requestScope });
   const owner = JSON.stringify([
     requestScope?.apiBase,
@@ -120,11 +215,27 @@ export function ProxyEngineRows({
     name: string;
   } | null>(null);
   const confirming = pending?.owner === owner ? pending : null;
+  /** The engine routed from here a moment ago, for the word beside its row. */
+  const [routed, setRouted] = useState<{ owner: string; engine: string }>();
   const stored = formats ?? formatsOf(provider);
   const checkedAt = provider.readinessEvidence?.check?.formatsCheckedAt;
   const failing =
     deriveConnectionHealth(modelHealthInput(provider)).verdict === 'failing';
   const askable = provider.config.apiKeyConfigured === true && !failing;
+  const engineOf = (type: ProxyEngine) =>
+    engines?.find((entry) => entry.type === type);
+  const blockOf = (type: ProxyEngine, name: string) =>
+    engines &&
+    routeBlock({
+      provider,
+      engine: engineOf(type) ?? null,
+      name,
+      managed: managedEngineState(managedEngines, type),
+      unconfirmed: unconfirmed || failing,
+      answers:
+        proxyRouteFor(provider, type, name, { failing }, stored).state ===
+        'usable',
+    });
 
   function route() {
     if (!confirming) return;
@@ -132,11 +243,10 @@ export function ProxyEngineRows({
     setConfirming(null);
     setRefusal(undefined);
     if (!requestScope?.isCurrent()) return;
-    const engine = engines.find(
-      (entry) => entry.id === id && entry.type === type,
-    );
+    const engine = engineOf(type);
     if (
-      !engine ||
+      engine?.id !== id ||
+      blockOf(type, name) ||
       proxyRouteFor(provider, type, name, { failing }, stored).state !==
         'usable'
     )
@@ -150,6 +260,9 @@ export function ProxyEngineRows({
         isNew: false,
       },
       {
+        onSuccess: () => {
+          if (requestScope.isCurrent()) setRouted({ owner, engine: engine.id });
+        },
         onError: (error) => {
           if (!requestScope.isCurrent()) return;
           setRefusal({
@@ -168,7 +281,7 @@ export function ProxyEngineRows({
     <>
       {ROUTED_ENGINES.map(({ type, name }) => {
         const needs = ENGINE_PROXY_FORMAT[type];
-        const engine = engines.find((entry) => entry.type === type);
+        const engine = engineOf(type);
         const answer = stored?.[needs];
         const decision = proxyRouteFor(
           provider,
@@ -180,6 +293,9 @@ export function ProxyEngineRows({
         const inUse =
           engine?.enabled === true &&
           engine.config.proxyConnectionId === provider.id;
+        const block = inUse ? undefined : blockOf(type, name);
+        const nowHere =
+          inUse && routed?.owner === owner && routed.engine === engine.id;
         const refused =
           refusal?.owner === owner && engine && refusal.engine === engine.id
             ? refusal.words
@@ -190,10 +306,22 @@ export function ProxyEngineRows({
             // The engine type is the id its icon is drawn from, as on "What uses it".
             icon={<AgentIcon agent={{ name, slug: type }} size={24} />}
             title={name}
-            description={needsWords(needs, answer, checkedAt)}
+            description={
+              inUse
+                ? `Every ${name} chat on this Station goes through ${provider.name}.`
+                : (block?.words ?? needsWords(needs, answer, checkedAt))
+            }
             status={
-              inUse ? (
+              nowHere ? (
+                <OutcomeChip
+                  tone="positive"
+                  chip="In use"
+                  hover={`${name} now goes through ${provider.name}.`}
+                />
+              ) : inUse ? (
                 <StatusChip tone="neutral">In use</StatusChip>
+              ) : block ? (
+                <StatusChip tone={block.tone}>{block.chip}</StatusChip>
               ) : (
                 answerChip(answer, { couldNotAsk, askable })
               )
@@ -203,6 +331,11 @@ export function ProxyEngineRows({
                 <InlineLink to={`/customize/engines/${engine?.id ?? type}`}>
                   Change
                 </InlineLink>
+              ) : block ? (
+                block.fix &&
+                !(onOwnPage && block.fix.to === providerPath(provider.id)) && (
+                  <InlineLink to={block.fix.to}>{block.fix.label}</InlineLink>
+                )
               ) : // A route is offered only after the format check passes.
               decision.state === 'usable' && engine ? (
                 <Button
@@ -240,7 +373,11 @@ export function ProxyEngineRows({
       <ConfirmModal
         isOpen={confirming !== null}
         title={`Route ${confirming?.name ?? 'this engine'} through ${provider.name}?`}
-        message={`This affects every ${confirming?.name ?? 'engine'} chat on this Station, including ones already open. ${confirming?.name ?? 'The engine'}'s own sign-in and custom settings stop being used.`}
+        message={routeImpactWords(
+          (confirming && engineOf(confirming.type)?.config) ?? {},
+          confirming?.name ?? 'engine',
+          'hub',
+        )}
         confirmLabel={`Route ${confirming?.name ?? 'it'} here`}
         cancelLabel="Cancel"
         variant="warning"
@@ -304,6 +441,7 @@ export function ProxyEngines({
           provider={provider}
           engines={engines}
           couldNotAsk={failure !== undefined}
+          onOwnPage
         />
       </PageGroupList>
       {failure && (

@@ -121,6 +121,7 @@ function renderPicker(
   engine: 'claude' | 'codex' = 'claude',
   onChange: (proxyId: string) => void = vi.fn(),
   showEnvironment?: boolean,
+  given: { config?: Record<string, unknown>; managedLocked?: boolean } = {},
 ) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
   return render(
@@ -134,7 +135,7 @@ function renderPicker(
           enabled: true,
           status: 'ready',
           capabilities: [],
-          config: {},
+          config: given.config ?? {},
           prerequisites: [],
         } as never
       }
@@ -143,6 +144,7 @@ function renderPicker(
       onChange={onChange}
       onConfigChange={async () => true}
       {...(showEnvironment === undefined ? {} : { showEnvironment })}
+      managedLocked={given.managedLocked}
       saving={false}
       feedback={null}
     />,
@@ -168,6 +170,86 @@ beforeEach(() => {
   state.operator = true;
   checkFormats.mockReset();
   checkFormats.mockResolvedValue({ formats: {}, checkedAt: 'now' });
+});
+
+describe('a hub, from the engine', () => {
+  const link = () => screen.queryByRole('link', { name: 'Add a hub or proxy' });
+
+  test.each(['claude', 'codex'] as const)(
+    '%s links straight to the hub setup',
+    (engine) => {
+      renderPicker(engine);
+      expect(link()?.getAttribute('href')).toBe(
+        '/customize/providers/new?service=proxy',
+      );
+    },
+  );
+
+  test('a device that may not check a provider, or an engine the policy holds, is not sent there', () => {
+    state.operator = false;
+    const { unmount } = renderPicker();
+    expect(link()).toBeNull();
+    unmount();
+    state.operator = true;
+    renderPicker('claude', vi.fn(), undefined, { managedLocked: true });
+    expect(link()).toBeNull();
+    expect(screen.getByLabelText('Provider')).toHaveProperty('disabled', true);
+  });
+
+  test('choosing a hub asks first, names what it clears, and Cancel changes nothing', () => {
+    state.providers = [provider('hub', 'Team hub', {}, ANTHROPIC)];
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { envConfigured: ['TOKEN'], configHome: '/x', defaultModel: 'm' },
+    });
+    const select = screen.getByLabelText('Provider') as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: 'hub' } });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('Route Claude Code through Team hub?');
+    expect(dialog.textContent).toContain(
+      "This affects every Claude Code chat on this Station, including ones already open. Claude Code's own sign-in stops being used. It also clears Claude Code's saved environment variables, config folder and default model.",
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(select.value).toBe('custom');
+
+    fireEvent.change(select, { target: { value: 'hub' } });
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code',
+      }),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('hub');
+  });
+
+  test('two hubs stay apart by name, and one that is turned off is not listed', () => {
+    state.providers = [
+      provider('home', 'Home hub', {}, ANTHROPIC),
+      provider('work', 'Work hub', {}, ANTHROPIC),
+      provider('old', 'Old hub', { enabled: false }, ANTHROPIC),
+    ];
+    renderPicker();
+    expect(
+      options('Through a proxy').map((option) => option.text?.split(' ·')[0]),
+    ).toEqual(['Home hub', 'Work hub']);
+    expect(screen.queryByText(/Old hub/)).toBeNull();
+  });
+
+  test('going back to the own sign-in asks, too', () => {
+    state.providers = [provider('hub', 'Team hub', {}, ANTHROPIC)];
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { proxyConnectionId: 'hub' },
+    });
+    fireEvent.change(screen.getByLabelText('Provider'), {
+      target: { value: '' },
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toMatch(/Use .+ for Claude Code\?/);
+    expect(dialog.textContent).not.toContain('stops being used');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Use / }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('');
+  });
 });
 
 test('an unknown active account stays distinct from the first choice, including after Cancel', () => {
@@ -439,7 +521,7 @@ describe('the route picker groups proxies by what the engine can use (customize-
     ]);
   });
 
-  test('Sol 4: on a host that cannot check formats, choosing a healthy keyed proxy requests a save immediately', async () => {
+  test('Sol 4: on a host that cannot check formats, choosing a healthy keyed proxy requests a save once confirmed', async () => {
     const { ProviderFormatsUnsupportedError } = await import(
       '@kontourai/station-sdk'
     );
@@ -459,6 +541,12 @@ describe('the route picker groups proxies by what the engine can use (customize-
     fireEvent.change(screen.getByLabelText('Provider'), {
       target: { value: 'legacy' },
     });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Route Claude Code',
+      }),
+    );
     expect(onChange).toHaveBeenCalledExactlyOnceWith('legacy');
   });
 

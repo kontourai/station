@@ -933,8 +933,8 @@ test.describe('Connections CRUD', () => {
     // an added service to its own page. A proxy is never "added" (each address
     // is its own), so its row always opens the new-provider form.
     const proxy = page
-      .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Proxy or gateway', exact: true });
+      .getByRole('region', { name: 'One address for many models' })
+      .getByRole('button', { name: 'Hub or proxy', exact: true });
     await expect(proxy).toBeVisible();
     await proxy.scrollIntoViewIfNeeded();
 
@@ -1503,8 +1503,8 @@ test.describe('Connections CRUD', () => {
     // Not Ollama: the fixture already holds one, and its row opens that
     // provider's page. A proxy is never "added", so its row opens the form.
     await page
-      .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Proxy or gateway', exact: true })
+      .getByRole('region', { name: 'One address for many models' })
+      .getByRole('button', { name: 'Hub or proxy', exact: true })
       .click();
     await page
       .getByRole('textbox', { name: 'Address', exact: true })

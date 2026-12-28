@@ -44,6 +44,7 @@ import { useCustomizeDetailHeader } from '../CustomizeSectionFrame';
 import { filterProviderChoices } from '../provider-settings/providerChoiceSearch';
 import type { ProviderConnection } from '../provider-settings/types';
 import { capabilitiesForType } from '../provider-settings/utils';
+import { HubIcon } from './HubIcon';
 import { ProxyEngineRows } from './ProxyEngines';
 import {
   type CatalogueGroup,
@@ -117,6 +118,20 @@ function Steps({ at, way }: { at: 0 | 1 | 2; way?: CatalogueWay }) {
   );
 }
 
+/** Added by its own address: a hub, a proxy or a custom endpoint. */
+function byAddress(way: CatalogueWay): boolean {
+  return way.setup.kind === 'connection' && way.setup.askAddress === true;
+}
+
+/** "Hub", or "Hub 2" when that name is taken, so a second one can be told apart. */
+function freeName(base: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((name) => name.trim().toLowerCase()));
+  let name = base;
+  for (let count = 2; used.has(name.toLowerCase()); count += 1)
+    name = `${base} ${count}`;
+  return name;
+}
+
 function SubscriptionStatus({ engineId }: { engineId: string }) {
   const scope = useHostRequestAuthorityScope();
   const accounts = useEngineAccountsQuery(
@@ -157,6 +172,7 @@ function ChooseStep({
       way.name,
       way.desc,
       group.service,
+      ...(way.finds ?? []),
     ]);
   }, [query]);
 
@@ -168,12 +184,16 @@ function ChooseStep({
       <PageRow
         key={way.id}
         icon={
-          <BrandIcon
-            name={way.name}
-            id={way.id}
-            icon={group.brand ? `brand:${group.brand}` : undefined}
-            size={24}
-          />
+          byAddress(way) ? (
+            <HubIcon name={way.name} />
+          ) : (
+            <BrandIcon
+              name={way.name}
+              id={way.id}
+              icon={group.brand ? `brand:${group.brand}` : undefined}
+              size={24}
+            />
+          )
         }
         title={way.name}
         tag={way.tag ? <Tag>{way.tag}</Tag> : undefined}
@@ -202,7 +222,7 @@ function ChooseStep({
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder='e.g. "Claude", "GLM", "Bedrock"'
+          placeholder='e.g. "Claude", "LiteLLM", "Bedrock"'
         />
       </Field>
       {matches ? (
@@ -317,10 +337,13 @@ interface Refusal {
 
 function KeyStep({
   way,
+  savedNames,
   onBack,
   onVerified,
 }: {
   way: CatalogueWay;
+  /** The names in use, for one nobody typed. */
+  savedNames: readonly string[];
   onBack: () => void;
   onVerified: (
     saved: ProviderConnection,
@@ -354,12 +377,9 @@ function KeyStep({
   // A proxy or custom endpoint is named by the person; the placeholder shows
   // how, and the name it would otherwise get is used when they leave it empty.
   const endpoint = Boolean(setup?.askAddress && setup.keyOptional);
-  const fallbackName =
-    way.id === 'proxy'
-      ? 'Proxy'
-      : way.id === 'custom'
-        ? 'Custom endpoint'
-        : way.name;
+  const fallbackName = endpoint
+    ? freeName(way.id === 'proxy' ? 'Hub' : 'Custom endpoint', savedNames)
+    : way.name;
   const [name, setName] = useState(endpoint ? '' : fallbackName);
   const [apiFormat, setApiFormat] = useState<ApiFormatChoice>('detect');
   const [addressTouched, setAddressTouched] = useState(false);
@@ -558,6 +578,11 @@ function KeyStep({
           label="Address"
           htmlFor={addressId}
           error={refusalNote('address', addressErrorId)}
+          hint={
+            endpoint
+              ? `The computer Station runs on opens this address, so localhost means that computer, not the device in front of you.${way.id === 'proxy' ? ' CLIProxyAPI usually answers at http://localhost:8317, LiteLLM at http://localhost:4000.' : ''}`
+              : undefined
+          }
         >
           <Input
             id={addressId}
@@ -633,7 +658,7 @@ function KeyStep({
           error={refusalNote('key', keyErrorId)}
           hint={
             endpoint
-              ? 'Only if the server needs one. Engines can only be routed through a proxy that has a key.'
+              ? 'Station can use an address without a key. Claude Code and Codex can only be routed through one that has a key.'
               : "The key stays on this Station. Agents can't read it, and it never appears in chats."
           }
         >
@@ -804,7 +829,7 @@ function KeyStep({
         {usesKey && (!endpoint || key.trim())
           ? 'Nothing is saved until the key works.'
           : 'Nothing is saved until Station reaches it.'}{' '}
-        {/* A category ("Proxy or gateway") is not a name, so it is not quoted. */}
+        {/* A category ("Hub or proxy") is not a name, so it is not quoted. */}
         {`${setup.askAddress ? 'If it' : `If ${way.name}`} lists no models, the check sends one short test message, which it may charge for.`}
       </p>
       <div className="add-provider__actions">
@@ -845,15 +870,17 @@ function VerifiedStep({
   saved: ProviderConnection;
   check: ConnectionPreSaveCheck;
   recheck: Recheck;
-  engines: readonly AgentConnectionView[];
+  /** `undefined` until they were read. */
+  engines: readonly AgentConnectionView[] | undefined;
 }) {
   const { navigate } = useNavigation();
+  const confirmed = recheck.state === 'passed';
   const listed = check.modelCount ?? check.models.length;
   const names = modelNames(check.models);
   // An address the person added is listed by format, with what its own check
   // just found: Claude Code, Codex and OpenCode, as on its page. A service
   // preset keeps its two plain rows.
-  const byAddress = way.setup.kind === 'connection' && way.setup.askAddress;
+  const listsFormats = byAddress(way);
   useCustomizeDetailHeader(
     useMemo(
       () => ({ title: saved.name, subtitle: way.desc }),
@@ -862,7 +889,7 @@ function VerifiedStep({
   );
   return (
     <div className="add-provider__verified page-measure">
-      {recheck.state === 'passed' ? (
+      {confirmed ? (
         <PageCallout
           calloutId="provider-verified"
           tone="positive"
@@ -903,16 +930,24 @@ function VerifiedStep({
         <PageGroupList>
           <PageRow
             title="Station's own engine"
+            status={
+              confirmed ? undefined : (
+                <StatusChip tone="caution">Not confirmed</StatusChip>
+              )
+            }
             description={
-              names
-                ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
-                : 'Its models appear in the model picker for Station chats.'
+              !confirmed
+                ? `Its models can be used once a check of ${saved.name} passes.`
+                : names
+                  ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
+                  : 'Its models appear in the model picker for Station chats.'
             }
           />
-          {byAddress ? (
+          {listsFormats ? (
             <ProxyEngineRows
               provider={saved}
               engines={engines}
+              unconfirmed={!confirmed}
               {...(check.formats ? { formats: check.formats } : {})}
             />
           ) : (
@@ -1016,6 +1051,7 @@ export function AddProviderPage({
           {step.name === 'key' ? (
             <KeyStep
               way={step.way}
+              savedNames={saved.map((provider) => provider.name ?? '')}
               onBack={() => setStep({ name: 'choose' })}
               onVerified={(savedProvider, check, recheck) =>
                 setStep({
@@ -1033,7 +1069,7 @@ export function AddProviderPage({
               saved={step.saved}
               check={step.check}
               recheck={step.recheck}
-              engines={engines.data ?? []}
+              engines={engines.data}
             />
           )}
         </>

@@ -1164,6 +1164,31 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     expect(input.isNew).toBe(false);
   });
 
+  test('an engine that is turned off, or an address that is, is not offered a route and says which', () => {
+    state.engines = [engine({ enabled: false })];
+    const { unmount } = renderPage(proxy(formats({})));
+    expect(row('Claude Code').textContent).toContain(
+      'Claude Code is turned off. Turn it on before it can use CLIProxy.',
+    );
+    expect(
+      within(row('Claude Code')).getByRole('link', {
+        name: 'Open Claude Code',
+      }),
+    ).toBeTruthy();
+    unmount();
+
+    state.engines = [claude()];
+    renderPage({ ...proxy(formats({})), enabled: false });
+    expect(row('Claude Code').textContent).toContain(
+      'CLIProxy is turned off. Turn it on before Claude Code can use it.',
+    );
+    // This is the page where that is done.
+    expect(within(row('Claude Code')).queryByRole('link')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
+  });
+
   test('a proxy confirmation cannot route another account’s chats', () => {
     state.engines = [claude()];
     renderPage(proxy(formats({})));

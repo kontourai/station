@@ -5043,7 +5043,13 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   fireEvent.change(screen.getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-home' },
   });
-  // The scope warning is in view before this change can be saved.
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', {
+      name: 'Route Codex',
+    }),
+  );
+  // The scope warning stays in view on the page, too.
   expect(
     within(runsThroughCard()).getByText(
       'Changing providers affects every Codex chat on this Station, including ones already open.',
@@ -5129,6 +5135,14 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   fireEvent.change(within(panel).getByRole('combobox', { name: 'Provider' }), {
     target: { value: 'proxy-work' },
   });
+  const question = screen.getByRole('dialog');
+  expect(question.textContent).toContain('Route Codex through work?');
+  expect(question.textContent).toContain(
+    "It also clears Codex's saved environment variables.",
+  );
+  fireEvent.click(
+    within(question).getByRole('button', { name: 'Route Codex' }),
+  );
   expect(within(panel).getByText(warning)).toBeTruthy();
   expect(await within(panel).findByText('Saved')).toBeTruthy();
   const sent = JSON.parse(JSON.stringify(save.mock.lastCall?.[0]));
