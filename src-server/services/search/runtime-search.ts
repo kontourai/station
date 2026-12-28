@@ -91,7 +91,7 @@ export function createRuntimeSearch(input: {
     void transcripts.whenReady();
   }
 
-  // Route setup synchronously protects the local-grant directory and file.
+  // Route setup synchronously protects the per-boot secret file and its directory.
   // On Windows a tsx worker can start esbuild while PowerShell's pipes are
   // inheritable, keeping spawnSync waiting for EOF after PowerShell exits.
   // Let that stack unwind first. Bundled readers start without tsx.

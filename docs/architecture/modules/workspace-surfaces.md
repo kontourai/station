@@ -504,8 +504,8 @@ crosses the port.
 Each reader executes one request at a time and has no queue. The runtime
 warms both readers during composition. When running from source on Windows,
 it schedules that work for the next event loop turn so route setup can finish
-protecting the local-grant directory and file before the TypeScript loaders
-start their helper processes. Each operation waits for the readers it needs
+protecting the per-boot secret file and its directory before the TypeScript
+loaders start their helper processes. Each operation waits for the readers it needs
 before starting its read deadlines. The worker's own deadline bounds this
 wait, so a cold or replacement worker can add time outside the read budget.
 Deadline/cancellation fences result acceptance and retains the
