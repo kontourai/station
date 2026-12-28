@@ -114,9 +114,7 @@ describe('host image destinations', () => {
         String.raw`![a](C:\dev\.work\_shots\a.png) ![b](C:/dev/.work/b.png)`,
         String.raw`![c](<C:\Users\Maya Lee\-new\c.png>)`,
         String.raw`![d](C:\\dev\\.work\\d.png)`,
-        '![e][shot]' +
-          '\n\n' +
-          String.raw`[shot]: C:\dev\.work\e.png`,
+        '![e][shot]' + '\n\n' + String.raw`[shot]: C:\dev\.work\e.png`,
         // Everywhere else a backslash stays an escape.
         String.raw`![f](/work/\_f.png)`,
       ]),

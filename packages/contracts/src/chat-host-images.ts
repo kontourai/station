@@ -133,9 +133,9 @@ export function windowsPathAsWritten(
     let read = '';
     let end = index;
     while (end < source.length && read.length < parsed.length) {
-      const escape = /^\\[!-/:-@[-`{-~]/.test(source.slice(end, end + 2));
-      read += source[escape ? end + 1 : end];
-      end += escape ? 2 : 1;
+      const escaped = /^\\[!-/:-@[-`{-~]/.test(source.slice(end, end + 2));
+      read += source[escaped ? end + 1 : end];
+      end += escaped ? 2 : 1;
     }
     if (read === parsed)
       return unescapeHostImageDestination(source.slice(index, end));
