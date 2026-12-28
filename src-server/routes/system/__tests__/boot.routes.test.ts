@@ -16,7 +16,6 @@ describe('boot routes', () => {
     branding: async () => ({ success: true, data: { name: 'Station' } }),
     agents: async () => ({ success: true, data: [] }),
     projects: async () => ({ success: true, data: [] }),
-    models: async () => ({ success: true, data: [] }),
   });
   test('returns a versioned complete envelope', async () => {
     const response = await createBootRoutes(providers()).request('/');
@@ -33,7 +32,6 @@ describe('boot routes', () => {
         branding: { data: { success: true, data: { name: 'Station' } } },
         agents: { data: { success: true, data: [] } },
         projects: { data: { success: true, data: [] } },
-        models: { data: { success: true, data: [] } },
       },
     });
   });

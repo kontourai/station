@@ -2316,20 +2316,26 @@ the minimum IAM policy.
 1. Choose a region and authentication mode. For the default credential chain,
    make credentials available to the Station server through its environment,
    configured AWS profile, or another supported AWS credential source.
-2. Station can suggest Bedrock when its bounded AWS credential-chain check
-   succeeds. The suggestion exposes readiness information rather than credential
-   values; the check can consult the configured credential sources.
+2. Station suggests Bedrock when it sees a trace of AWS credentials on this
+   computer: environment variables, a saved credentials file, or a sign-in with
+   the AWS tools. It only looks whether something is there. It opens none of it
+   and asks no other computer.
 3. Select **Add provider**, choose **Amazon Bedrock**, then choose the region and one of the supported authentication modes: default AWS credentials, a named AWS profile, or a Bedrock API key.
 4. Pick a Bedrock model when editing a Station agent.
 
 Bedrock-specific configuration (the AWS `region` and a Bedrock `defaultModel`) is documented in [docs/reference/config.md](../reference/config.md). These fields apply only when you run Bedrock.
 
-Startup has a separate legacy seeding path: if there is no saved LLM connection
-and the default AWS credential chain resolves within its bounded check, Station
-creates an enabled Bedrock connection. That check resolves credentials; it does
-not prove access to a Bedrock model. Ollama detection does not create a connection.
-See [startup seeding](../../src-server/runtime/bootstrap/runtime-startup.ts) and
-the [credential check](../../src-server/providers/llm/bedrock.ts).
+Station never adds Bedrock or Ollama by itself; it offers what it found. Without
+an enabled Bedrock connection it doesn't look for working AWS credentials and
+doesn't contact AWS. On an Amazon machine whose role gives the credentials there
+is no trace to see: add Amazon Bedrock and choose the default AWS credentials.
+The same goes for credentials that only the AWS config file describes, such as a
+helper program: Station doesn't read that file to find out.
+
+Missing credentials are remembered for five minutes, so the model lists don't look
+again on every page. After a sign-in with the AWS tools an open page finds the
+models by itself within ten minutes; checking or changing the connection looks
+again at once.
 
 ---
 
