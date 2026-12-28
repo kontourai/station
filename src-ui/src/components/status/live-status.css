@@ -152,8 +152,9 @@ button.chat-status-pill {
 
 /* An actionable pill is a tap target: at phone width or on a touch screen it
    meets the 44px floor the rest of the chrome keeps (the app-wide approval
-   trigger it stands in for was 44px). The read-only pill stays compact. */
-.chat-status-pill-host button.chat-status-pill {
+   trigger it stands in for was 44px). The read-only pill stays compact, and
+   so does one in the island, which sets its own height: hence `:where`. */
+.chat-status-pill-host :where(button).chat-status-pill {
   min-height: max(32px, var(--touch-target-min, 0px));
 }
 
