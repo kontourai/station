@@ -9,6 +9,11 @@
   width: 100%;
   min-width: 0;
 }
+/* It only has the focus after what had it is gone. Nobody can tab to it or
+   press it, so it shows no ring. */
+.start-composer[tabindex="-1"]:focus {
+  outline: none;
+}
 .start-composer__destination {
   display: flex;
   flex-wrap: wrap;
@@ -397,8 +402,23 @@
 .start-composer__box > .start-composer__start-reason {
   align-self: flex-end;
 }
-/* A failed read or start keeps its retry on the same line when one fits. */
-.start-composer__alert[role="alert"] {
+/* Keep the model wait on one line, including its reduced-motion label. */
+.start-composer__start-reason.skeleton-block {
+  flex-direction: row;
+  gap: var(--k-space-2);
+  padding: 0;
+  max-width: 100%;
+}
+.start-composer__start-reason .skeleton-status-label {
+  font: inherit;
+  white-space: nowrap;
+}
+.start-composer__start-reason .skeleton--block {
+  width: 14ch;
+  height: 1lh;
+}
+/* Keep the next action beside its message when both fit. */
+.start-composer__alert:is([role="alert"], [role="status"]) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -770,6 +790,19 @@
 .start-composer__run > .start-composer__chips > .composer-run-control {
   --composer-label-collapse: var(--composer-run-label-min);
   --composer-run-collapsed-pull: var(--k-space-3);
+}
+/* A required choice must stay readable. If only the marks would fit,
+   let the choice and Start take the next row together. */
+.start-composer__run > .start-composer__chips[data-needs-model] {
+  font-size: var(--k-text-sm);
+  min-width: calc(var(--composer-run-marks-min) + var(--k-space-3) + 8.5ch);
+}
+.start-composer__chips[data-needs-model] .composer-run-control__label {
+  max-height: 2lh;
+}
+.start-composer__chips[data-needs-model] .composer-run-control__model {
+  white-space: normal;
+  text-wrap: balance;
 }
 /* A 320px phone: the row's gaps tighten so two marks still share it. The
    gap steps from the wide value to the tight one where the composer's own

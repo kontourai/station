@@ -2,6 +2,7 @@
 import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -18,6 +19,22 @@ import {
 } from '../contexts/NavigationContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import { flushHistoryTraversals } from './fixtures/history-traversals';
+
+// Suspend at the row's real lazy boundary until the first gesture has ended.
+// A warm module in a preceding test must not make this test pass.
+const download = vi.hoisted(() => ({
+  pending: undefined as Promise<void> | undefined,
+}));
+vi.mock('../components/project-sidebar/ProjectRowMenu', async (load) => {
+  const menu =
+    await load<typeof import('../components/project-sidebar/ProjectRowMenu')>();
+  return {
+    ProjectRowMenu(props: React.ComponentProps<typeof menu.ProjectRowMenu>) {
+      if (download.pending) throw download.pending;
+      return <menu.ProjectRowMenu {...props} />;
+    },
+  };
+});
 
 const moveBy = vi.hoisted(() => vi.fn());
 const fixture = vi.hoisted(() => ({
@@ -107,6 +124,127 @@ function mount(member = false) {
     </QueryClientProvider>,
   );
 }
+
+test.each([
+  'right-click',
+  'menu key',
+  'Shift+F10',
+  'phone hold',
+  'tablet hold',
+  'platform hold',
+])(
+  'the first %s opens the project menu after a slow download',
+  async (gesture) => {
+    let release!: () => void;
+    download.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    fixture.phone = gesture === 'phone hold';
+    try {
+      mount();
+      const button = screen.getByRole('button', { name: 'Docs Site' });
+      button.focus();
+      if (gesture.endsWith('hold')) {
+        vi.useFakeTimers();
+        fireEvent.pointerDown(button, { pointerType: 'touch', button: 0 });
+        if (gesture === 'platform hold') {
+          expect(fireEvent.contextMenu(button)).toBe(false);
+          fireEvent.pointerCancel(button, { pointerType: 'touch' });
+        } else {
+          act(() => {
+            vi.advanceTimersByTime(500);
+          });
+          fireEvent.pointerUp(button, { pointerType: 'touch' });
+        }
+        expect(fireEvent.click(button)).toBe(false);
+        vi.useRealTimers();
+      } else if (gesture === 'right-click') {
+        expect(
+          fireEvent.contextMenu(button, {
+            button: 2,
+            clientX: 71,
+            clientY: 94,
+          }),
+        ).toBe(false);
+      } else {
+        expect(
+          fireEvent.keyDown(
+            button,
+            gesture === 'menu key'
+              ? { key: 'ContextMenu' }
+              : { key: 'F10', shiftKey: true },
+          ),
+        ).toBe(false);
+      }
+      expect(screen.queryByRole('menuitem')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Docs Site actions' }),
+      ).toHaveProperty('disabled', true);
+    } finally {
+      download.pending = undefined;
+      await act(async () => release());
+    }
+    expect(
+      await screen.findByRole('menuitem', { name: 'New task' }),
+    ).toBeTruthy();
+    if (gesture === 'right-click') {
+      const menu = screen.getByRole('menu');
+      expect([menu.style.left, menu.style.top]).toEqual(['71px', '94px']);
+    }
+  },
+);
+
+test.each(['Escape', 'outside press', 'second right-click'])(
+  '%s while downloading abandons the first opening',
+  async (action) => {
+    let release!: () => void;
+    download.pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      mount();
+      const button = screen.getByRole('button', { name: 'Docs Site' });
+      const actions = () =>
+        screen.getByRole('button', { name: 'Docs Site actions' });
+      fireEvent.contextMenu(button, { button: 2, clientX: 31, clientY: 49 });
+      expect(actions()).toHaveProperty('disabled', true);
+      if (action === 'Escape') {
+        expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
+      } else if (action === 'outside press') {
+        fireEvent.pointerDown(document.body);
+      } else {
+        fireEvent.pointerDown(button, { pointerType: 'mouse', button: 2 });
+        fireEvent.contextMenu(button, { button: 2, clientX: 152, clientY: 89 });
+      }
+      expect(actions()).toHaveProperty(
+        'disabled',
+        action === 'second right-click',
+      );
+    } finally {
+      download.pending = undefined;
+      await act(async () => release());
+    }
+    if (action === 'second right-click') {
+      const menu = await screen.findByRole('menu');
+      expect([menu.style.left, menu.style.top]).toEqual(['152px', '89px']);
+    } else {
+      expect(screen.queryByRole('menu')).toBeNull();
+    }
+  },
+);
+
+test('Shift+right-click and plain F10 stay with the platform', () => {
+  mount();
+  const button = screen.getByRole('button', { name: 'Docs Site' });
+  expect(fireEvent.contextMenu(button, { button: 2, shiftKey: true })).toBe(
+    true,
+  );
+  expect(fireEvent.keyDown(button, { key: 'F10' })).toBe(true);
+  expect(
+    screen.getByRole('button', { name: 'Docs Site actions' }),
+  ).toHaveProperty('disabled', false);
+  expect(screen.queryByRole('menu')).toBeNull();
+});
 
 test('the chevron answers a right-click too, but not a finger’s hold', async () => {
   mount();

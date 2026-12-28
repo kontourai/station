@@ -745,9 +745,11 @@ describe('Nightly caller', () => {
         if (reads && !needsSuccess) readers.push(`${id} <- ${need}`);
       }
     }
-    // Each publisher checks the security decision itself, and handles an empty
-    // one as STATION_NIGHTLY_SECURITY_GATE says.
+    // The Mac app's report says so itself when its outcome was lost. Each
+    // publisher checks the security decision itself, and handles an empty one
+    // as STATION_NIGHTLY_SECURITY_GATE says.
     expect(readers.sort()).toEqual([
+      'desktop-server-start <- native-stage',
       'native-cohort <- advisory',
       'native-cohort <- advisory-rerun',
       'nightly-cli <- advisory',

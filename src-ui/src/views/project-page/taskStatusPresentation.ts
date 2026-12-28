@@ -44,6 +44,8 @@ export interface TaskStatusPresentation {
   /** What happens on it now, for the status button: long, and short. */
   beside?: { text: string; short: string };
   detail?: string;
+  /** A known cause to keep visible alongside "Waiting on you". */
+  waitingDetail?: string;
   tone: TaskLaneTone;
   /** The longer form: why it failed, which PR, why nothing can answer. */
   reason?: string;
@@ -74,14 +76,39 @@ export function taskStatusPresentation(
   now: number,
   agentName?: string,
 ): TaskStatusPresentation {
-  const ladder =
-    session && SESSION_RUNGS.has(derivation.rung)
+  const { rung } = derivation;
+  const activityOnly = showsOnlyRunActivity(derivation);
+  if (activityOnly && !session) {
+    return derivation.evidence.sessionId
+      ? { word: 'Run status unavailable', tone: 'caution' }
+      : { word: '', tone: 'neutral' };
+  }
+  const run =
+    session &&
+    (activityOnly ||
+      SESSION_RUNGS.has(rung) ||
+      (rung === 'finished' &&
+        (session.nextWakeUpAt || session.engineStartWait)))
       ? sessionWorkStatus(session, agents, now)
       : undefined;
-  const runWord = TASK_RUN_WORDS[derivation.rung];
-  const running = derivation.rung === 'running';
+  // An open turn can still be waiting for its engine. A queued lifecycle
+  // alone can also mean a session that never sent a turn.
+  if (
+    session?.engineStartWait &&
+    (run?.rung === 'running' || run?.rung === 'idle' || run?.rung === 'done')
+  ) {
+    return {
+      word: 'Waiting for another engine to start',
+      beside: {
+        text: 'waiting for another engine to start',
+        short: 'waiting for an engine',
+      },
+      tone: 'neutral',
+    };
+  }
+  // Keep the Task's own outcome for a settled run with no scheduled wake.
+  const ladder = rung === 'finished' ? undefined : run;
   const reason = ladder?.reason ?? derivation.reason;
-  const activityOnly = showsOnlyRunActivity(derivation);
   const working = shownTaskWorkNow(derivation);
   if (working) {
     const words = taskWorkNowWords(working, agentName);
@@ -101,36 +128,23 @@ export function taskStatusPresentation(
       ...(reason ? { reason } : {}),
     };
   }
-  if (activityOnly && derivation.evidence.sessionId && !session) {
-    return { word: 'Run status unavailable', tone: 'caution' };
-  }
-  const agent =
-    activityOnly && session
-      ? sessionWorkStatus(session, agents, now)
-      : undefined;
-  const detail = ladder
-    ? ladder.detail
-    : activityOnly
-      ? agent?.detail
-      : derivation.detail;
+  if (run && (activityOnly || run.rung === 'scheduled')) return run;
+  const detail = ladder ? ladder.detail : derivation.detail;
+  const usageLimit =
+    rung === 'failed' &&
+    session?.lastEventMethod === 'runtime.error' &&
+    session.lastRuntimeErrorUsageLimit;
   const word =
     ladder?.word ??
-    agent?.word ??
-    runWord ??
-    (activityOnly || derivation.rung === 'notStarted' ? '' : derivation.word);
+    TASK_RUN_WORDS[rung] ??
+    (rung === 'notStarted' ? '' : derivation.word);
   return {
     word,
-    ...(BESIDE_STATUS.has(derivation.rung)
-      ? { beside: { text: word, short: word } }
-      : {}),
+    ...(BESIDE_STATUS.has(rung) ? { beside: { text: word, short: word } } : {}),
     ...(detail ? { detail } : {}),
+    ...(usageLimit ? { waitingDetail: 'Usage limit reached' } : {}),
     // A quiet run is the ladder's caution; the lane's own tone otherwise.
-    tone:
-      ladder && running
-        ? ladder.tone
-        : activityOnly
-          ? (agent?.tone ?? 'neutral')
-          : derivation.tone,
+    tone: ladder && rung === 'running' ? ladder.tone : derivation.tone,
     ...(reason ? { reason } : {}),
   };
 }

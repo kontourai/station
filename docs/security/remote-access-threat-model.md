@@ -2330,7 +2330,12 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
   holding `coding:exec` (one derivation, `src-server/security/coding-authority.ts`,
   read by both gates). Anyone else gets `403 working-directory-not-granted`
   and nothing is saved; an update that sends the folder the Project already
-  has is not a change, and every other Project edit keeps its operate tier.
+  has is not a change. Turning `copyEngineChats` back on (`false` to `true`) on
+  `PUT /api/projects/:slug` takes the same authority, because Station then
+  copies chats that other tools keep on this computer; without it the answer is
+  `403 copy-engine-chats-not-granted` and nothing is saved. Raising the
+  full-access default has its own check, described below. Every other Project
+  edit keeps its operate tier.
   The same rule is applied, as a separate check per route, to these routes and
   to no others
   ([`working-directory-authority.ts`](../../src-server/routes/working-directory-authority.ts),

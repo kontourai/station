@@ -1,0 +1,9 @@
+{
+  "revision": "4cbc61c16782bd9634ca7e69e150819f2ab91662",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Read the passage on the source inventory guard. A refused engine sign-in is now listed there as a request refusal; it is no provider failure, so the kinds, the table and the retry rules the page gives are unchanged.","inputs":["docs/reference/contracts.md","scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the passage on failure kinds a client knows. The guard's new exclusion for a refused engine sign-in adds no kind and changes no answer the page describes.","inputs":["docs/reference/sdk.md","scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

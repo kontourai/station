@@ -16,7 +16,10 @@ personal-home Starter route.
 New Project asks where the work lives: **Start empty**, **A folder** or **Clone
 from Git**. A folder that Station makes is shown before it is made, and can go
 elsewhere. The form offers no layout to choose, so a new Project is created without
-one. Add documents and connected tools after creation in **Files & connections**.
+one. For a folder or a clone, **Copy chats from other tools** decides whether
+Station copies the chats you have there with Claude Code, Codex and other tools;
+it is on until you turn it off. Add documents or connected tools after creation
+in **Files**.
 Saved creation requests retain their original destination, including earlier
 requests that open Sources or Tools. Opening the recovered Project completes
 the setup. Creating a Project or choosing a layout does not dispatch a Task.

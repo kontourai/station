@@ -666,6 +666,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  'scripts/__tests__/desktop-scenes-windows.test.ts':
+    'lists scripts/desktop-scenes/windows, to hold each script against the Nightly job that runs it',
+  // Lists the temporary folder its stand-in app was unpacked in.
+  'scripts/__tests__/packaged-server-start.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs folders it hands the runner as PATH and as the
   // probe directory, to prove what the run could reach.
   'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,

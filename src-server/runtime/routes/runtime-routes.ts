@@ -5227,17 +5227,22 @@ export function configureRuntimeRoutes(
     createModelsRoutes({
       getAppConfig: () => context.configLoader.loadAppConfig(),
       // station#3399: the catalogue is a single global answer, so it consults
-      // the FIRST enabled Bedrock connection's configured auth rather than the
-      // default chain. That is exactly right when a Station has one Bedrock
-      // connection (the common case, and the one where the old behaviour was
-      // simply wrong) and arbitrary when it has several — inference resolves
-      // auth per connection, and this route has no connection to resolve for.
-      getBedrockAuth: async () => {
-        const connections = await context.connectionService.listConnections();
-        const bedrock = connections.find(
-          (connection) => connection.type === 'bedrock' && connection.enabled,
+      // the FIRST enabled Bedrock connection's configured auth. That is exactly
+      // right when a Station has one Bedrock connection (the common case) and
+      // arbitrary when it has several: inference resolves auth per connection,
+      // and this route has no connection to resolve for.
+      // The saved record, never `connectionService.listConnections()`: that
+      // checks every provider first, on each read of these lists.
+      getBedrockConnection: () => {
+        const bedrock = context.providerService
+          .listProviderConnections()
+          .find(({ type, enabled }) => type === 'bedrock' && enabled);
+        return (
+          bedrock && {
+            auth: resolveBedrockConnectionAuth(bedrock),
+            testedAt: context.connectionService.testedAt(bedrock.id),
+          }
         );
-        return bedrock ? resolveBedrockConnectionAuth(bedrock) : {};
       },
     }),
   );
@@ -8055,6 +8060,7 @@ export function configureRuntimeRoutes(
         .map((project) => context.storageAdapter.getProject(project.slug)),
     sessions: context.orchestrationService,
     events: context.orchestrationEventStore,
+    warn: (message, details) => context.logger.warn(message, details),
     readAuthority: conversationReadAuthorityForRequest,
     current: (request) => {
       if (
@@ -18137,12 +18143,6 @@ export function configureRuntimeRoutes(
           throw new Error(`Project catalogue refused (${response.status})`);
         return response.json();
       },
-      models: async () =>
-        (
-          await createModelsRoutes({
-            getAppConfig: () => context.configLoader.loadAppConfig(),
-          }).request('/')
-        ).json(),
     }),
   );
   context.app.route(

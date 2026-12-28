@@ -15,7 +15,11 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
+import {
+  requestsContextMenu,
+  rowMenuPoint,
+} from '../../lib/native-context-menu';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -57,6 +61,33 @@ const loadProjectSidebarConversations = () =>
   import('./ProjectSidebarConversations').then((module) => ({
     default: module.ProjectSidebarConversations,
   }));
+
+// Dismiss only the pending request. Once loaded, the menu owns its layer.
+function PendingActions({
+  cancel,
+  label,
+  className,
+}: {
+  cancel: () => void;
+  label: string;
+  className: string;
+}) {
+  const ref = useMenuFocus<HTMLButtonElement>(true, cancel, undefined, {
+    focusOnOpen: false,
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={className}
+      aria-label={label}
+      disabled
+    >
+      ⋯
+    </button>
+  );
+}
 
 export function ProjectSidebarRow({
   project,
@@ -197,22 +228,49 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
-  // The page is this project's own when no view or Board inside it is the
-  // current one; then that chip carries `aria-current` instead, as it does for
-  // every other destination in the rail.
   const openActions = () => setMenuRequest({});
-  const holdActions = useLongPress({
-    onLongPress: openActions,
-    onClick: handleClick,
-  });
+  const hasActions = !member && !collapsed;
+  // The button owns the hold. The rest of the row also takes a right-click.
   const gesture = useContextMenuGesture({
-    enabled: !phone && !member && !collapsed,
-    touchHold: false,
-    onOpen: (_, point) => {
-      setMenuRequest({ point });
+    enabled: hasActions,
+    onOpen: (_, point, held) => {
+      setMenuRequest(held || phone ? {} : { point });
       return true;
     },
   });
+  // The app-wide Mac key listener may still be loading on the first press.
+  const bindMenu = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (!row || !hasActions) return;
+      const requestMenu = (event: MouseEvent | KeyboardEvent) => {
+        let point: ContextMenuPoint | null;
+        if ('key' in event) {
+          if (!requestsContextMenu(event)) return;
+          point = null;
+        } else {
+          if (
+            phone ||
+            (event.target instanceof Node &&
+              triggerRef.current?.contains(event.target))
+          )
+            return;
+          const at = rowMenuPoint(event, row);
+          if (at === undefined) return;
+          point = at;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuRequest({ point });
+      };
+      row.addEventListener('contextmenu', requestMenu);
+      row.addEventListener('keydown', requestMenu);
+      return () => {
+        row.removeEventListener('contextmenu', requestMenu);
+        row.removeEventListener('keydown', requestMenu);
+      };
+    },
+    [hasActions, phone],
+  );
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
 
@@ -289,7 +347,7 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      <div className="sidebar__project-row-main" {...gesture}>
+      <div className="sidebar__project-row-main" ref={bindMenu}>
         <button
           type="button"
           className={btnClass}
@@ -300,11 +358,12 @@ export function ProjectSidebarRow({
           }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
+          onClick={handleClick}
+          {...gesture}
           onPointerDown={(event) => {
             if (collapsed && menuOpen) event.preventDefault();
+            else gesture.onPointerDown(event);
           }}
-          onClick={handleClick}
-          {...(!member && !collapsed && phone ? holdActions : {})}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (
@@ -347,14 +406,11 @@ export function ProjectSidebarRow({
             <LazyBoundary
               load={loadProjectRowMenu}
               pending={
-                <button
-                  type="button"
+                <PendingActions
                   className={actionsClass}
-                  aria-label={actionsLabel}
-                  disabled
-                >
-                  ⋯
-                </button>
+                  label={actionsLabel}
+                  cancel={() => setMenuRequest(undefined)}
+                />
               }
               componentProps={{
                 project,

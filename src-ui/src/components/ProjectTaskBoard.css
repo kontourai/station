@@ -130,6 +130,10 @@
   width: 100%;
 }
 
+.task-card__footer:has(> .task-card__meta:only-child:empty) {
+  display: none;
+}
+
 .task-card__meta {
   margin: 0;
   color: var(--k-text-muted);

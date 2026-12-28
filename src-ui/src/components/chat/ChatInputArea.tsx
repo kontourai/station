@@ -655,7 +655,11 @@ function placeStatusRow(body: HTMLElement, composer: HTMLElement) {
   const room = floats;
   // A row that stays in the composer does not float, and the turn rail's
   // steps (keyed to `data-status-floats`) come down with it.
-  if (row?.querySelector(STATUS_ROW_STAYS)) floats = false;
+  if (
+    transcript?.hasAttribute('data-question-visible') ||
+    row?.querySelector(STATUS_ROW_STAYS)
+  )
+    floats = false;
   if (room !== body.hasAttribute('data-status-room'))
     body.toggleAttribute('data-status-room', room);
   if (floats !== body.hasAttribute('data-status-floats'))

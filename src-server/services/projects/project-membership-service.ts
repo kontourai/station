@@ -10,6 +10,7 @@ import type {
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
+  ProjectNotFoundError,
 } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
@@ -285,7 +286,12 @@ export class ProjectMembershipService {
         });
         admitted.push(scope);
       } catch (error) {
-        if (!(error instanceof ProjectMembershipRefusal)) throw error;
+        // A Project deleted just now can still have its members on record.
+        if (
+          !(error instanceof ProjectMembershipRefusal) &&
+          !(error instanceof ProjectNotFoundError)
+        )
+          throw error;
       }
     }
     const final = await this.currentActor(authority, actor.principal.id);

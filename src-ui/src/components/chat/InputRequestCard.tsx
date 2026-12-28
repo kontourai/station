@@ -4,9 +4,10 @@ import type {
   InputRequestForm,
 } from '@kontourai/station-contracts/input-request';
 import {
-  HARNESS_QUESTION_MESSAGE,
+  inputRequestAgentName,
   inputRequestContentProblems,
   inputRequestFieldLabel,
+  inputRequestQuestionContext,
 } from '@kontourai/station-shared/input-request';
 import {
   type ChangeEvent,
@@ -19,10 +20,10 @@ import {
 } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { DecisionChoices } from '../DecisionChoices';
+import { LastingState } from '../state/LastingState';
 import {
   CUSTOM_CHOICE,
   clearInputRequestDraft,
@@ -116,11 +117,6 @@ function inputType(field: InputRequestField): string {
   }
 }
 
-function sourceLabel(form: InputRequestForm, planReview: boolean): string {
-  if (form.source.startsWith('mcp:')) return 'Tool server request';
-  return planReview ? 'Plan review' : WORK_STATUS_WORDS.question;
-}
-
 /**
  * #3390: the one renderer for a `station.input-request/v1` form — a harness
  * question or a tool server's elicitation. It reads only the contract. Send,
@@ -166,6 +162,13 @@ export function InputRequestCard({
   );
   const [step, setStep] = useState(0);
   const fields = form.body.fields;
+  const question = form.source.startsWith('harness:') && !planReview;
+  const requester = inputRequestAgentName(form);
+  const round = question
+    ? fields.length > 1
+      ? 'multiple'
+      : 'single'
+    : undefined;
   const stepped = guided && fields.length > 1;
   // The final step is the full editable form. Only that step sends.
   const current = stepped ? fields[step] : undefined;
@@ -291,10 +294,10 @@ export function InputRequestCard({
     return (
       <section className="input-request-card" role="status">
         {done === 'accept'
-          ? `Sent to ${form.requester}`
+          ? `Sent to ${requester}`
           : done === 'decline'
-            ? `Declined ${form.requester}’s request`
-            : `Canceled ${form.requester}’s request`}
+            ? `Declined ${requester}’s request`
+            : `Canceled ${requester}’s request`}
       </section>
     );
 
@@ -318,16 +321,33 @@ export function InputRequestCard({
       if (node) controls.current.set(field.name, node);
       else controls.current.delete(field.name);
     };
-  // A field's short header (Claude's and Codex's question chip) sits above
-  // its label, inside it so it names the field too. No header, no slot.
+  // Short labels help distinguish questions in the same round.
+  const firstField = current ?? fields[0];
+  const showMessage = question
+    ? inputRequestQuestionContext(form)
+    : form.message;
+  const message =
+    showMessage &&
+    (form.source.startsWith('harness:') ? (
+      <div className="input-request-card__message input-request-card__message--markdown">
+        <LazyMarkdown skipHtml>{form.message}</LazyMarkdown>
+      </div>
+    ) : (
+      <p className="input-request-card__message">{form.message}</p>
+    ));
+  const context = (field: InputRequestField) =>
+    question && field === firstField && message;
   const label = (field: InputRequestField) => (
     <>
-      {field.header?.trim() ? (
+      {fields.length > 1 && field.header?.trim() ? (
         <span className="input-request-card__field-header">{field.header}</span>
       ) : null}
       {inputRequestFieldLabel(field)}
-      {field.required ? (
-        <span className="input-request-card__required"> (required)</span>
+      {!field.required ? (
+        <>
+          {' '}
+          <span className="input-request-card__optional">(optional)</span>
+        </>
       ) : null}
     </>
   );
@@ -421,6 +441,7 @@ export function InputRequestCard({
           aria-invalid={invalid(field)}
         >
           <legend>{label(field)}</legend>
+          {context(field)}
           {description(field)}
           {multiple && (
             <span className="input-request-card__hint">Select any</span>
@@ -457,6 +478,7 @@ export function InputRequestCard({
     return (
       <div key={field.name} className="input-request-card__field">
         <label htmlFor={fieldId(field)}>{label(field)}</label>
+        {context(field)}
         {description(field)}
         {guided && field.kind === 'string' && !field.secret && !field.format ? (
           <textarea {...control} rows={2} />
@@ -511,65 +533,76 @@ export function InputRequestCard({
     ? current
       ? `Question ${step + 1} of ${fields.length}`
       : 'Review answers'
-    : sourceLabel(form, planReview);
+    : question
+      ? undefined
+      : planReview
+        ? 'Plan review'
+        : 'Tool server request';
+  const progressLabel = progress && (
+    <LastingState>
+      <span aria-live="polite">{progress}</span>
+    </LastingState>
+  );
+  const errorCount = Object.keys(fieldErrors).length;
   const body = (
     <>
-      {form.message &&
-        (!guided ||
-          (form.message !== HARNESS_QUESTION_MESSAGE &&
-            form.message !== inputRequestFieldLabel(current ?? fields[0]))) &&
-        // An engine's own text renders as its chat answers do (Markdown, no
-        // raw HTML); a tool server's message stays plain text.
-        (form.source.startsWith('harness:') ? (
-          <div className="input-request-card__message input-request-card__message--markdown">
-            <LazyMarkdown skipHtml>{form.message}</LazyMarkdown>
-          </div>
-        ) : (
-          <p className="input-request-card__message">{form.message}</p>
-        ))}
-      {!guided && (
-        <p className="input-request-card__provenance">
-          Your answer goes to {form.requester}. Share only what you would give
-          it directly.
-        </p>
-      )}
+      {!question && message}
       <fieldset disabled={!!pending} className="input-request-card__fields">
-        <legend className="sr-only">{form.requester} form</legend>
+        <legend className="sr-only">{requester} form</legend>
         {current ? renderField(current) : fields.map(renderField)}
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      {Object.keys(fieldErrors).length > 0 && (
+      {errorCount > 0 && (
         <p className="sr-only" role="alert">
-          {`Check ${Object.keys(fieldErrors).length === 1 ? 'the marked answer' : 'the marked answers'} before sending.`}
+          {`Check ${errorCount === 1 ? 'the marked answer' : 'the marked answers'} before sending.`}
         </p>
       )}
     </>
   );
-  const draftStatus = draftKey ? (
-    <span
-      className="input-request-card__draft"
-      role="status"
-      title={
-        hasSecret
-          ? 'Private answers are not saved'
-          : 'Draft saved on this device'
-      }
-    >
-      {/* A private answer is never saved, so "Saved" would overclaim. */}
-      {hasSecret
-        ? 'Private'
-        : saved === true
-          ? 'Saved'
-          : saved === false
-            ? 'In this tab'
-            : ''}
-    </span>
-  ) : null;
+  const draftStatus =
+    draftKey && (hasSecret || (!error && !errorCount)) ? (
+      <span
+        className="input-request-card__draft"
+        role="status"
+        title={
+          hasSecret
+            ? 'Private answers are not saved'
+            : 'Draft saved on this device'
+        }
+      >
+        {/* A private answer is never saved, so "Saved" would overclaim. */}
+        {hasSecret
+          ? 'Private'
+          : saved === true
+            ? 'Saved'
+            : saved === false
+              ? 'In this tab'
+              : ''}
+      </span>
+    ) : null;
   const canGoBack = stepped && step > 0;
+  const freeText = (current ? [current] : fields).some((field) => {
+    if (field.kind === 'string') return true;
+    if (field.kind !== 'choice' && field.kind !== 'multi-choice') return false;
+    const value = draft.values[field.name];
+    return (
+      field.allowCustom &&
+      (Array.isArray(value)
+        ? value.includes(CUSTOM_CHOICE)
+        : value === CUSTOM_CHOICE)
+    );
+  });
   const actions = (
     <ActionRow
       className="input-request-card__actions"
       overflowLabel="More answer options"
+      status={
+        freeText || form.source.startsWith('mcp:') ? (
+          <span className="input-request-card__provenance">
+            Share only what you would give {requester} directly.
+          </span>
+        ) : undefined
+      }
       secondary={
         canGoBack ? (
           <Button
@@ -623,18 +656,24 @@ export function InputRequestCard({
       ]}
     />
   );
-  const title = `${form.requester} needs your input`;
+  const title = question ? requester : `${requester} needs your input`;
 
   if (needsSheet)
     return (
       <>
         <RequestCard
-          asker={title}
+          asker={
+            question ? (
+              <span className="input-request-card__agent">{title}</span>
+            ) : (
+              title
+            )
+          }
           question={
-            guided
+            question
               ? stepped && !current
                 ? progress
-                : inputRequestFieldLabel(current ?? fields[0])
+                : inputRequestFieldLabel(firstField)
               : form.message || inputRequestFieldLabel(fields[0])
           }
           state={done ? CARD_STATE[done] : 'pending'}
@@ -649,7 +688,7 @@ export function InputRequestCard({
         {sheet.open && (
           <RequestSheet
             title={title}
-            subtitle={<span aria-live="polite">{progress}</span>}
+            subtitle={progressLabel}
             onDismiss={sheet.dismiss}
             returnFocusTarget={sheet.triggerRef.current}
             actions={actions}
@@ -657,8 +696,9 @@ export function InputRequestCard({
             <form
               id={formId}
               className="input-request-card"
+              data-question={round}
               data-guided={guided || undefined}
-              aria-label={`Answer ${form.requester}`}
+              aria-label={`Answer ${requester}`}
               noValidate
               onSubmit={submit}
               onKeyDown={onKeyDown}
@@ -674,15 +714,16 @@ export function InputRequestCard({
   return (
     <form
       className="input-request-card"
+      data-question={round}
       data-guided={guided || undefined}
-      aria-label={`Answer ${form.requester}`}
+      aria-label={`Answer ${requester}`}
       noValidate
       onSubmit={submit}
       onKeyDown={onKeyDown}
     >
       <div className="input-request-card__heading">
-        <strong>{guided ? `Answer ${form.requester}` : title}</strong>
-        <span aria-live="polite">{progress}</span>
+        <strong>{title}</strong>
+        {progressLabel}
       </div>
       {body}
       <div className="input-request-card__footer">

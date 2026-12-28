@@ -66,7 +66,10 @@ describe('Models Routes', () => {
     config: Record<string, unknown> = { ...appConfig },
   ) => {
     const { createModelsRoutes } = await import('../models.js');
-    return createModelsRoutes({ getAppConfig: () => config as never });
+    return createModelsRoutes({
+      getAppConfig: () => config as never,
+      getBedrockConnection: () => ({ auth: {} }),
+    });
   };
 
   beforeEach(() => {
@@ -151,7 +154,9 @@ describe('Models Routes', () => {
     const { createModelsRoutes } = await import('../models.js');
     const app = createModelsRoutes({
       getAppConfig: () => ({ ...appConfig }) as never,
-      getBedrockAuth: () => ({ authMode: 'profile', profile: 'work' }),
+      getBedrockConnection: () => ({
+        auth: { authMode: 'profile', profile: 'work' },
+      }),
     });
 
     await json(await app.request('/capabilities'));
@@ -163,20 +168,75 @@ describe('Models Routes', () => {
     );
   });
 
-  test('falls back to the default chain when the auth source throws', async () => {
+  describe('without a Bedrock connection', () => {
+    test.each([
+      ['none is set up', () => undefined],
+      [
+        'the connections cannot be read',
+        () => {
+          throw new Error('connection store unavailable');
+        },
+      ],
+    ])('asks AWS for nothing when %s', async (_, getBedrockConnection) => {
+      const { createModelsRoutes } = await import('../models.js');
+      const app = createModelsRoutes({
+        getAppConfig: () => ({ ...appConfig }) as never,
+        getBedrockConnection,
+      });
+
+      expect(await json(await app.request('/'))).toEqual({
+        success: true,
+        data: [],
+        warning: 'Amazon Bedrock is not set up',
+      });
+      expect(await json(await app.request('/capabilities'))).toMatchObject({
+        data: [],
+        complete: false,
+      });
+      expect(
+        (await json(await app.request('/pricing/some-model'))).data,
+      ).toMatchObject({ modelId: 'some-model', inputTokenPrice: null });
+      expect(bedrockClientCtor).not.toHaveBeenCalled();
+    });
+  });
+
+  test('remembers missing credentials for five minutes, until the connection changes or is checked', async () => {
     const { createModelsRoutes } = await import('../models.js');
+    let now = 0;
+    let source: Record<string, unknown> = { auth: {} };
     const app = createModelsRoutes({
       getAppConfig: () => ({ ...appConfig }) as never,
-      getBedrockAuth: () => {
-        throw new Error('connection store unavailable');
-      },
+      getBedrockConnection: () => source as never,
+      now: () => now,
     });
+    bedrockClientMock.send.mockImplementation(async () => {
+      throw Object.assign(new Error('none'), {
+        name: 'CredentialsProviderError',
+      });
+    });
+    const looks = async () => {
+      bedrockClientMock.send.mockClear();
+      await Promise.all([app.request('/'), app.request('/capabilities')]);
+      return bedrockClientMock.send.mock.calls.length;
+    };
 
-    const body = await json(await app.request('/capabilities'));
+    // Both lists are one question.
+    expect(await looks()).toBe(1);
+    now = 4 * 60_000;
+    expect(await looks()).toBe(0);
+    source = { auth: {}, testedAt: '2026-12-27T20:00:00.000Z' };
+    expect(await looks()).toBe(1);
+    source = { ...source, auth: { authMode: 'profile', profile: 'work' } };
+    expect(await looks()).toBe(1);
+    now += 5 * 60_000;
+    expect(await looks()).toBe(1);
+  });
 
-    // A connection store that cannot answer must not take the catalogue down.
-    expect(body.success).toBe(true);
-    expect(body.complete).toBe(true);
+  test('does not remember an answer that failed for another reason', async () => {
+    const app = await buildApp();
+    bedrockClientMock.send.mockRejectedValueOnce(new Error('timed out'));
+    expect((await app.request('/')).status).toBe(500);
+    expect((await json(await app.request('/'))).data).toHaveLength(1);
   });
 
   test('GET /aws-profiles returns { success, data: { profiles, available } }', async () => {
@@ -259,7 +319,10 @@ describe('Models Routes', () => {
     // an hour after a change — the same disagreement, time-delayed.
     let config: Record<string, unknown> = { ...appConfig };
     const { createModelsRoutes } = await import('../models.js');
-    const app = createModelsRoutes({ getAppConfig: () => config as never });
+    const app = createModelsRoutes({
+      getAppConfig: () => config as never,
+      getBedrockConnection: () => ({ auth: {} }),
+    });
 
     await json(await app.request('/'));
     expect(bedrockClientCtor).toHaveBeenLastCalledWith(

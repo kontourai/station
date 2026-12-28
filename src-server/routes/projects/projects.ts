@@ -1162,6 +1162,13 @@ export function createProjectRoutes(
         );
   }
 
+  function mayChooseProjectFolder(c: Context): boolean {
+    return mayChooseWorkingDirectory(
+      c.req.raw,
+      grantedPairingScope(c as unknown as PairingScopeContextStore),
+    );
+  }
+
   /**
    * #2412 review: a Project's working directory is what every coding route
    * is confined to, so whoever may set it decides where the coding routes
@@ -1194,13 +1201,7 @@ export function createProjectRoutes(
     } else if (!requested) {
       return undefined;
     }
-    if (
-      mayChooseWorkingDirectory(
-        c.req.raw,
-        grantedPairingScope(c as unknown as PairingScopeContextStore),
-      )
-    )
-      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
     projectOps.add(1, { op: 'working_directory_denied' });
     return c.json(
       {
@@ -1209,6 +1210,34 @@ export function createProjectRoutes(
         persisted: false,
         error:
           "Only this Station's operator, or a device the operator allowed to run commands, can choose a Project's folder. Nothing was saved.",
+      },
+      403,
+    );
+  }
+
+  /**
+   * Turning on the copying of other tools' chats reads conversations of the
+   * person whose computer this is, so it takes the authority choosing the
+   * Project's folder takes. Turning it off, or sending the value the Project
+   * has, takes none. At create the folder itself is already guarded.
+   */
+  async function refuseUngrantedChatCopying(
+    c: Context,
+    slug: string,
+    body: Record<string, unknown>,
+  ): Promise<Response | undefined> {
+    if (body.copyEngineChats !== true) return undefined;
+    if ((await projectService.getProject(slug)).copyEngineChats !== false)
+      return undefined;
+    if (mayChooseProjectFolder(c)) return undefined;
+    projectOps.add(1, { op: 'copy_engine_chats_denied' });
+    return c.json(
+      {
+        success: false,
+        code: 'copy-engine-chats-not-granted',
+        persisted: false,
+        error:
+          "Only this Station's operator, or a device the operator allowed to run commands, can turn on copying chats from other tools. Nothing was saved.",
       },
       403,
     );
@@ -1802,6 +1831,12 @@ export function createProjectRoutes(
           async () => projectService.getProject(slug),
         );
         if (folderRefusal) return folderRefusal;
+        const chatCopyingRefusal = await refuseUngrantedChatCopying(
+          c,
+          slug,
+          body,
+        );
+        if (chatCopyingRefusal) return chatCopyingRefusal;
         const updated = await projectService.updateProject(slug, body, {
           mayRaiseFullAccessDefault: mayRaiseFullAccessDefault(c),
           rulesAdopted: rulesAdopted === true,
@@ -1966,6 +2001,7 @@ export function createProjectRoutes(
   // Stop work before removal. A failed revision check must leave schedules intact.
   app.delete('/:slug', async (c) => {
     let release: (() => void) | undefined;
+    let releaseHold: (() => Promise<void>) | undefined;
     try {
       const slug = param(c, 'slug');
       if (deps.mayDeleteProject && !(await deps.mayDeleteProject(c)))
@@ -2020,6 +2056,8 @@ export function createProjectRoutes(
       const held = deps.projectLifecycle
         ? await deps.projectLifecycle.hold(slug, 'paused')
         : undefined;
+      if (held)
+        releaseHold = () => deps.projectLifecycle!.releaseHold(project, held);
       const revision = storageAdapter.projectRevision(slug);
       if (held && !isDeepStrictEqual(revision.value, held))
         throw new FileStorageConflictError('Project changed while pausing');
@@ -2077,6 +2115,7 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
+      releaseHold = undefined;
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       // Its schedules go here too. Until then they hold: their Project is missing.
@@ -2091,6 +2130,12 @@ export function createProjectRoutes(
         );
       return c.json({ success: true, data: { cleaned } }, 200);
     } catch (error: unknown) {
+      // A Delete that failed leaves the Project as usable as it was.
+      await releaseHold?.().catch((failure: unknown) =>
+        logger.error('A Project stays on hold after a failed deletion', {
+          error: errorMessage(failure),
+        }),
+      );
       return c.json(
         { success: false, error: await mutationMessage(c, error) },
         projectMutationStatus(error),

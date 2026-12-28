@@ -41,8 +41,14 @@ import { resetStartChoicesForTests } from '../../../hooks/useStartSelection';
 import { resetEngineState } from './fakeSignInEngine';
 
 /** The fake engine, and what Station has read of it (shared with the dock's integration test). */
-const { engine, useEngineVersion, withOpenCode, connections, agents } =
-  await vi.hoisted(() => import('./fakeSignInEngine'));
+const {
+  engine,
+  useEngineVersion,
+  withCodex,
+  withOpenCode,
+  connections,
+  agents,
+} = await vi.hoisted(() => import('./fakeSignInEngine'));
 
 vi.mock('../../../contexts/AccountPreferencesContext', () => ({
   useAccountPreferences: () => ({
@@ -403,6 +409,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     useEngineVersion();
     return {
       data: agents(),
+      catalogState: withCodex.onlyAgent ? 'reconciling' : undefined,
       isFetching: false,
       isSuccess: true,
       isError: false,
@@ -727,6 +734,47 @@ describe('Sign in and start', () => {
     expect(engine.state.starts).toBe(0);
     expect(intents).toHaveLength(0);
   });
+
+  test.each([
+    ['nothing saved', {}],
+    [
+      'Claude Code saved',
+      { newChatDefault: { agent: 'claude', reason: 'chosen' } },
+    ],
+  ])(
+    'no engine is offered for sign-in before every Agent is back, then the right one (%s)',
+    async (_saved, config) => {
+      engine.state.config = config;
+      // Codex comes back first; Claude Code is the one to sign in to.
+      withCodex.on = true;
+      withCodex.onlyAgent = true;
+      renderHome();
+      fireEvent.change(message(), { target: { value: DRAFT } });
+      const form = screen.getByRole('form', { name: 'Start work' });
+      expect(
+        await within(form).findByRole('status', {
+          name: 'Checking which Agent will start',
+        }),
+      ).toBeTruthy();
+      expect(
+        within(form).queryByRole('button', { name: 'Sign in and start' }),
+      ).toBeNull();
+      expect(form.textContent).not.toContain('Codex');
+
+      withCodex.onlyAgent = false;
+      act(() => engine.emit());
+      await within(form).findByRole('button', { name: 'Sign in and start' });
+      expect(form.textContent).toContain('Claude Code');
+      expect(form.textContent).not.toContain('Codex');
+      expect(
+        within(form).queryByRole('status', {
+          name: 'Checking which Agent will start',
+        }),
+      ).toBeNull();
+      expect(engine.state.starts).toBe(0);
+      expect(intents).toHaveLength(0);
+    },
+  );
 
   test('with nothing typed there is nothing to sign in and start', async () => {
     renderHome();

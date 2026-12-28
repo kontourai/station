@@ -55,6 +55,9 @@ Everything else is one click further:
 - **Your own monitoring** has the collector's address and key, the choice for
   your own receiver with its address and key, and the delivery counts.
 
+A row of the overview says what the page behind it says: **Your own monitoring**
+is on as soon as the collector or an own receiver gets something, and names who.
+
 Each receiver has its own choice. A choice is a draft until **Save**. Picking
 **Detailed** shows what it adds; Save then confirms exactly what was shown. If
 that changed in the meantime, nothing is confirmed and Settings asks you to read
@@ -64,8 +67,8 @@ cannot be read, only **Send nothing** is offered.
 
 A confirmation for Kontour is bound to its build-provided address as well as to
 the displayed definitions. A new or changed address has to be confirmed again.
-Clients see only the host of an own receiver, never its path, credentials or
-query.
+Clients see only the host of an own receiver or collector whose address the
+operator set outside Settings, never its path, credentials or query.
 
 Clients of the app older than this can still save a choice and its receipts in
 one request (`telemetryConsent`), which is what the journal below is for.
@@ -643,8 +646,9 @@ and the delivery status carries the policy sentence as `managedDenial` on the
 product and OTel rows.
 
 Status reads require `orchestration:read`; connection checks require
-`access:manage`, including paired callers. Status responses contain presence
-and counters, not addresses, credentials, source IDs or receipt IDs. Requests
+`access:manage`, including paired callers. Status responses contain presence,
+counters and the collector's host (`otel.host`), never its path, credentials or
+query, and no source IDs or receipt IDs. Requests
 and caches remain bound to the selected Station authority.
 
 OTLP exporter callback acceptance and empty OTLP connection probes have their

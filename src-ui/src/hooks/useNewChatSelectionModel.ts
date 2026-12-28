@@ -15,6 +15,7 @@ import type { RefetchOptions } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { agentRunnability } from '../components/agent-runnability';
 import {
+  agentIsUpdating,
   buildNewChatModalViewModel,
   buildNewChatModelOverrideKey,
   GLOBAL_CONTEXT,
@@ -295,6 +296,12 @@ export function useNewChatSelectionModel({
   // Live, like the Model memory above: a choice remembered on one surface
   // re-derives the other surface's default Agent.
   const rememberedAgentSlug = useContextAgent(namespace, selectedContext);
+  // The Station's default for new chats (#5401), recorded once when a single
+  // engine is ready and read after every closer default below.
+  const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
+  const storedProjectDefaultSlug = selectedProjectSlug
+    ? selectedProjectConfig?.defaultAgent
+    : undefined;
   const viewModel = useMemo(
     () =>
       buildNewChatModalViewModel({
@@ -314,6 +321,7 @@ export function useNewChatSelectionModel({
           selectedContext,
           getRecentAgentSlugs(),
         ),
+        savedDefaults: [storedProjectDefaultSlug, storedNewChatDefaultSlug],
       }),
     [
       activeChatsSnapshot,
@@ -328,11 +336,10 @@ export function useNewChatSelectionModel({
       providerManagedAgentSlugs,
       selectedContext,
       selectedProjectConfig?.agents,
+      storedProjectDefaultSlug,
+      storedNewChatDefaultSlug,
     ],
   );
-  // The Station's default for new chats (#5401), recorded once when a single
-  // engine is ready and read after every closer default below.
-  const storedNewChatDefaultSlug = appConfig?.newChatDefault?.agent;
   const recordChosen = useRecordNewChatDefault({
     stored: !member && appConfig ? appConfig.newChatDefault : null,
     agents: modalAgents,
@@ -352,6 +359,37 @@ export function useNewChatSelectionModel({
     listedAgents,
     storedNewChatDefaultSlug,
   );
+  // What somebody saved as the default, for the Project or the Station. The
+  // chat starts on nothing else until a person picks it.
+  const projectDefaultSlug = newChatDefaultRow(
+    listedAgents,
+    storedProjectDefaultSlug,
+  );
+  const savedDefaults = [projectDefaultSlug, newChatDefaultSlug];
+  // The list may still lack some, or say of each that it is on its way.
+  const agentsUpdating =
+    agentCatalog.catalogState === 'reconciling' ||
+    modalAgents.some(agentIsUpdating);
+  const preferredAgentSlug = preferredStartAgentSlug(
+    listedAgents,
+    selectedProjectSlug
+      ? projectAgentOrder({
+          projectDefault: projectDefaultSlug,
+          lastUsedHere: projectChatDefaults?.lastAgent,
+          layoutDefault: layout?.defaultAgent,
+        })
+      : [
+          rememberedAgentSlug,
+          ...getRecentAgentSlugsForContext(
+            activeChatsSnapshot,
+            selectedContext,
+            [],
+          ),
+          layout?.defaultAgent,
+        ],
+    savedDefaults,
+    agentsUpdating,
+  );
   const defaultSelection = resolveNewChatDefaultSelection({
     flatList: viewModel.flatList,
     listedAgents,
@@ -360,26 +398,11 @@ export function useNewChatSelectionModel({
     acpConnections,
     projectDefaultModel: selectedProjectConfig?.defaultModel,
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
-    preferredAgentSlug: firstStartableAgentSlug(
-      listedAgents,
-      selectedProjectSlug
-        ? projectAgentOrder({
-            projectDefault: selectedProjectConfig?.defaultAgent,
-            lastUsedHere: projectChatDefaults?.lastAgent,
-            layoutDefault: layout?.defaultAgent,
-          })
-        : [
-            rememberedAgentSlug,
-            ...getRecentAgentSlugsForContext(
-              activeChatsSnapshot,
-              selectedContext,
-              [],
-            ),
-            layout?.defaultAgent,
-          ],
-      newChatDefaultSlug,
-    ),
-
+    preferredAgentSlug,
+    keepPreferred:
+      preferredAgentSlug !== undefined &&
+      savedDefaults.includes(preferredAgentSlug),
+    agentsUpdating,
     lastChosenModelByBinding,
   });
   const [modelChoices, setModelChoices] = useState<
@@ -509,6 +532,8 @@ export function useNewChatSelectionModel({
   return {
     viewModel,
     defaultSelection,
+    /** Station is updating its Agents; what nobody picked waits for them. */
+    agentsUpdating,
     /** The Agent the Station's default for new chats names, if one is recorded. */
     newChatDefaultSlug,
     /**
@@ -594,25 +619,32 @@ export function projectAgentOrder(choices: {
 
 /**
  * The new chat's preferred Agent: the first of the remembered, recent and
- * configured Agents that can start, then the Station's default for new chats
- * if it can start. One that needs setup is passed over, so a stale memory
- * never outranks a working default. When none can start, the first one named
- * is kept, so a missing Agent is still reported as missing; the Station's
- * default never is: a stale record is passed over everywhere, and the fixed
- * order (or quick-start preparation) takes it from there.
+ * configured Agents, then of the saved defaults, that can start. One that was
+ * only used last and needs setup is passed over, so a stale memory never
+ * outranks a working default. A saved default is not: it stays, says what it
+ * needs, and nothing goes to another Agent unless the person picks one.
+ *
+ * One that the list lacks while Station updates its Agents is kept, too.
+ *
+ * With none of these, the first one named is kept, so a missing Agent is still
+ * reported as missing. A saved default this Station no longer has never is:
+ * the fixed order (or quick-start preparation) takes it from there.
  */
-export function firstStartableAgentSlug(
+export function preferredStartAgentSlug(
   agents: readonly AgentData[],
   candidates: readonly (string | undefined)[],
-  stationDefault?: string,
+  savedDefaults: readonly (string | undefined)[] = [],
+  agentsUpdating = false,
 ): string | undefined {
   const named = candidates.filter((slug): slug is string => Boolean(slug));
-  const startable = (slug: string) => {
-    const agent = agents.find((candidate) => candidate.slug === slug);
-    return agent !== undefined && agentRunnability(agent).runnable;
-  };
   return (
-    named.find(startable) ??
-    (stationDefault && startable(stationDefault) ? stationDefault : named[0])
+    [...named, ...savedDefaults].find((slug) => {
+      if (!slug) return false;
+      const agent = agents.find((candidate) => candidate.slug === slug);
+      const saved = savedDefaults.includes(slug);
+      return agent
+        ? saved || agentRunnability(agent).runnable
+        : saved && agentsUpdating;
+    }) ?? named[0]
   );
 }

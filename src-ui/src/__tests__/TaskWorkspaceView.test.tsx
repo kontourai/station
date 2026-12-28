@@ -3504,7 +3504,7 @@ describe('TaskWorkspaceView', () => {
           return Response.json({ success: false }, { status: 404 });
         });
       try {
-        render(<TaskWorkspaceView taskId="task-alpha" />, {
+        const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
           openDetails: false,
         });
         expect(
@@ -3549,6 +3549,30 @@ describe('TaskWorkspaceView', () => {
       }
     },
   );
+
+  test('the Task header replaces an engine wait with Working when the start is admitted', () => {
+    queryResult.data = graph();
+    const running = {
+      ...completed,
+      lifecycleState: 'running' as const,
+      hasActiveTurn: true,
+      updatedAt: new Date().toISOString(),
+    };
+    taskSessionSummaries = [
+      { ...running, engineStartWait: { since: running.updatedAt } },
+    ];
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    const status = (words: string) =>
+      screen.getByRole('button', { name: `Status: ${words}. Change status` });
+    expect(
+      status('In progress · waiting for another engine to start'),
+    ).toBeTruthy();
+    taskSessionSummaries = [running];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(status('In progress · Claude Code is working')).toBeTruthy();
+  });
 
   test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
     queryResult.data = graph({ status: 'canceled' });

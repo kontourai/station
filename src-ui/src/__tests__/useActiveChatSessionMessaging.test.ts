@@ -3334,7 +3334,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice?.content).toContain(
       "**This engine doesn't offer that model**",
     );
-    expect(notice?.content).toContain("'gpt-6.1-sol'");
+    expect(notice?.content).toContain("'GPT 6.1 Sol'");
     expect(notice?.content).toContain('Nothing was sent.');
     expect(notice?.content).not.toContain('Retrying may help');
     expect(notice?.content).not.toContain('may already have started');

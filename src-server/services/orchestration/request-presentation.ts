@@ -6,7 +6,9 @@ import {
   truncateDisplay,
 } from '@kontourai/station-shared/display-text';
 import {
+  inputRequestFieldLabel,
   inputRequestFromRequestEvent,
+  inputRequestQuestionContext,
   inputRequestUrlFromRequestEvent,
   isInputRequestEvent,
 } from '@kontourai/station-shared/input-request';
@@ -77,15 +79,24 @@ export function presentOpenRequest(request: PresentableOpenRequest): {
         ? displayRequestText(rawTitle, MAX_RAW_TITLE_LENGTH)
         : `${inputRequest.requester} wants you to review a plan`,
     };
-  if (inputRequest?.source.startsWith('harness:'))
-    return presentAskRequest(
-      'The agent asked questions',
-      rawTitle,
-      inputRequest.body.fields[0]
-        ? (inputRequest.body.fields[0].title ??
-            inputRequest.body.fields[0].name)
-        : inputRequest.message,
-    );
+  if (inputRequest?.source.startsWith('harness:')) {
+    const fields = inputRequest.body.fields;
+    const first = fields[0]
+      ? inputRequestFieldLabel(fields[0])
+      : inputRequest.message;
+    const more = fields.length > 1 ? ` and ${fields.length - 1} more` : '';
+    const title =
+      displayRequestText(first, MAX_RAW_TITLE_LENGTH - more.length) + more;
+    const context = fields.length
+      ? inputRequestQuestionContext(inputRequest)
+      : undefined;
+    return {
+      title,
+      ...(context
+        ? { body: displayRequestMultilineText(context, MAX_DESCRIPTION_LENGTH) }
+        : {}),
+    };
+  }
   if (inputRequest)
     return presentAskRequest(
       'A tool server needs your input',

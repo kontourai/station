@@ -96,7 +96,7 @@ describe('ConversationStatsModal — measured figures', () => {
       'GPT 5.5 (gpt-5-5)',
       'zai/glm-5.3',
       'openrouter/glm-5.3',
-      'Opus 5',
+      'Claude Opus 5',
     ])
       expect(screen.getByText(name)).toBeTruthy();
   });

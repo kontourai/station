@@ -48,7 +48,12 @@ import {
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
-import { AttachedNotice, type AttachedNoticeMessage, Skeleton } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+  Skeleton,
+  SkeletonBlock,
+} from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import { useRestingLine } from './useRestingLine';
@@ -57,6 +62,7 @@ import './StartComposer.css';
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const loadStartDictation = () => import('./StartDictation');
+const loadRemoteStartModel = () => import('./RemoteStartModel');
 /** Between leaving the field and the press on Start that caused it. */
 const JUST_LEFT_MS = 700;
 /** A press on Start that begins something shows as pending well before. */
@@ -225,6 +231,7 @@ export type StartAgentChip =
       /** Catalog entry for the selected execution engine, including overrides. */
       executionAgent?: AgentData;
       environmentId?: string;
+      onChooseModel?: (agent: AgentData, model: SelectableModel) => void;
       /** The Agent shown needs setup before Start can use it. */
       needsSetup: boolean;
       /** Why this Model, when a `last-used` Project chose or could not use one. */
@@ -374,7 +381,7 @@ export function StartComposer({
   skill,
   contextItems,
   onToggleContextItem,
-  canStart,
+  canStart: startAllowed,
   pending,
   promptReadOnly,
   onStart,
@@ -599,20 +606,40 @@ export function StartComposer({
   }, [compact, fieldRef, nativeContentSizing]);
   const readyAgent = agent.status === 'ready' ? agent : undefined;
   const agentName = readyAgent?.agent?.name;
-  const agentModel =
-    readyAgent?.modelLabel === MODEL_NOT_REPORTED
+  const [choiceNeeded, setChoiceNeeded] = useState(false);
+  const remote =
+    readyAgent?.agent &&
+    readyAgent.environmentId &&
+    readyAgent.environmentId !== 'current' &&
+    !readyAgent.executionAgentId &&
+    readyAgent.onChooseModel
+      ? {
+          agent: readyAgent.agent,
+          environmentId: readyAgent.environmentId,
+          onChoose: readyAgent.onChooseModel,
+          onChoiceNeeded: setChoiceNeeded,
+          onOpenAgents,
+        }
+      : undefined;
+  const canStart = startAllowed && !remote;
+  const effort = remote ? undefined : readyAgent?.effortLabel;
+  const agentModel = remote
+    ? choiceNeeded
+      ? 'Choose a model'
+      : undefined
+    : readyAgent?.modelLabel === MODEL_NOT_REPORTED
       ? undefined
       : readyAgent?.modelLabel;
   const agentIdentity = useAgentModelLabel({
     agent: agentName,
     model: agentModel,
-    effort: readyAgent?.effortLabel,
+    effort,
     fallback: 'Choose agent',
   });
   const agentText = onOpenModel
     ? (agentName ?? 'Choose agent')
     : agentIdentity.label;
-  const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
+  const agentNote = onOpenModel || remote ? undefined : readyAgent?.modelNote;
   // Only a `route/model` label can be shortened, so only it reads the list.
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
@@ -679,22 +706,24 @@ export function StartComposer({
       )}
     </>
   );
-  const modelControl = onOpenModel && readyAgent && (
-    <ComposerChoice
-      className="start-composer__chip start-composer__chip--model"
-      aria-haspopup="dialog"
-      aria-label={
-        agentIdentity.accessibleName +
-        (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
-      }
-      title={readyAgent.modelNote}
-      disabled={!readyAgent.agent}
-      onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
-      caption={null}
-      valueClassName="chat-input__model-name"
-      value={agentIdentity.modelAndEffort || 'Not reported'}
-    />
-  );
+  const modelControl = onOpenModel &&
+    readyAgent &&
+    (!remote || choiceNeeded) && (
+      <ComposerChoice
+        className="start-composer__chip start-composer__chip--model"
+        aria-haspopup="dialog"
+        aria-label={
+          agentIdentity.accessibleName +
+          (agentModel ? '' : agentName ? ', Not reported' : ': Not reported')
+        }
+        title={remote ? undefined : readyAgent.modelNote}
+        disabled={!readyAgent.agent}
+        onClick={(event) => onOpenModel(pickerAnchor(event.currentTarget))}
+        caption={null}
+        valueClassName="chat-input__model-name"
+        value={agentIdentity.modelAndEffort || 'Not reported'}
+      />
+    );
   return (
     <form
       ref={rootRef}
@@ -713,6 +742,9 @@ export function StartComposer({
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
+        // A window opened from this box has forms of its own (the code of a
+        // sign-in), and React hands their submit on to here.
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!canStart || pending) return;
         setStarts((count) => count + 1);
@@ -893,6 +925,20 @@ export function StartComposer({
             {startUnavailableReason}
           </span>
         )}
+        {remote && (
+          <LazyBoundary
+            load={loadRemoteStartModel}
+            shareAcrossMounts
+            pending={
+              <SkeletonBlock
+                className="start-composer__start-reason"
+                count={1}
+                label="Checking models"
+              />
+            }
+            componentProps={remote}
+          />
+        )}
         <div className="start-composer__bar">
           <div className="start-composer__actions">
             <span className="start-composer__tools">
@@ -949,6 +995,7 @@ export function StartComposer({
               {agent.status !== 'failed' && !startBlockedReason && (
                 <fieldset
                   className="composer-choices start-composer__chips"
+                  data-needs-model={(remote && choiceNeeded) || undefined}
                   data-several-models={Boolean(modelChips) || undefined}
                   aria-label="Chat setup"
                   disabled={promptReadOnly}
@@ -973,7 +1020,7 @@ export function StartComposer({
                     )}
                     modelLabel={agentModel}
                     offeredModels={offeredModelLabels}
-                    effort={readyAgent?.effortLabel}
+                    effort={effort}
                     icon={
                       readyAgent?.agent ? (
                         <AgentIcon agent={readyAgent.agent} size="small" />
@@ -1169,7 +1216,11 @@ export function StartComposer({
           )}
         </AttachedNotice>
       </div>
-      {note && <p className="start-composer__note">{note}</p>}
+      {note && (
+        <p className="start-composer__note">
+          <span className="start-composer__note-text">{note}</span>
+        </p>
+      )}
       {children}
     </form>
   );

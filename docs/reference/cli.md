@@ -3201,7 +3201,10 @@ The unit keeps the ports it was installed with: an installer run that names
 another port explicitly refuses rather than ignoring it. A registered unit
 that is not running (stopped, or waiting to be restarted after a crash) is
 stopped for the switch and left stopped, and the installer starts no separate
-Station beside it; `service start` starts it on the new version. Every unit
+Station beside it; `service start` starts it on the new version. The installer
+looks for services in the data folder it recorded. If the service launcher runs
+from this install root for another data folder, `station upgrade`, the installer
+and its `uninstall` change nothing and say how to go on. Every unit
 sets `STATION_SERVICE_MANAGED=1`, and systemd waits 165 seconds
 (`TimeoutStopSec`) before it kills the unit: the launcher gives `service run`
 65 seconds to stop, then kills it and runs that version's own `station stop`.
@@ -3221,7 +3224,8 @@ restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
-directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
+directories at `repository-acquisitions/<request UUID>/checkout-N` with their
+separate copies in `checkout-N-worktrees`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
 Station state. Checkout edits and new attempts made during a trial remain in

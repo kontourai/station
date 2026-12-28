@@ -503,7 +503,7 @@ function renderBoth(
     starts.push(event as CustomEvent);
   };
   window.addEventListener('station:open-new-chat', listener);
-  const view = render(
+  const tree = () => (
     <AuthorityPersistenceContext.Provider
       value={{ status: 'verified', namespace: 'ns-1', observation: null }}
     >
@@ -544,10 +544,13 @@ function renderBoth(
           />
         </div>
       )}
-    </AuthorityPersistenceContext.Provider>,
+    </AuthorityPersistenceContext.Provider>
   );
+  const view = render(tree());
   return {
     view,
+    /** Reads `state` again, as a new answer from Station does. */
+    rerender: () => view.rerender(tree()),
     dockSelect,
     starts,
     home: () => within(screen.getByTestId('home')),
@@ -861,13 +864,128 @@ test('Home yields to a New chat draft opened in an empty dock, and returns when 
 test('a draft can choose an unavailable profile to configure another execution Station', async () => {
   state.agents = [{ ...CLAUDE, available: false }];
   const { dock, dockSelect } = renderBoth();
+  // It is the saved default, so both boxes name it and say what it needs.
+  expect(agentChip(dock()).getAttribute('aria-label')).toMatch(
+    /^Agent: Claude.*, needs setup/,
+  );
   fireEvent.click(agentChip(dock()));
-  const row = await screen.findByRole('button', { name: /Claude/ });
-  expect((row as HTMLButtonElement).disabled).toBe(false);
-  fireEvent.click(row);
+  await screen.findByRole('textbox', { name: 'Search agents' });
+  const row = document.querySelector<HTMLButtonElement>(
+    'button[data-agent-slug="claude"]',
+  );
+  expect(row?.disabled).toBe(false);
+  fireEvent.click(row!);
   expect(agentChip(dock()).textContent).toContain('Claude');
   expect(dockSelect).not.toHaveBeenCalled();
 });
+
+test.each(['home', 'dock'] as const)(
+  'on %s the remote model choice replaces local setup without starting the draft',
+  async (surface) => {
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        definitionFingerprint: 'profile-v1',
+        unavailableFix: { kind: 'model-connection' },
+      },
+    ];
+    state.environments = [
+      {
+        profile: {
+          id: 'ssh-1',
+          environmentId: 'lab',
+          name: 'Workshop',
+          verifiedProjectPath: true,
+        },
+        state: { phase: 'connected' },
+      },
+    ];
+    sdk.setClientCredentialResolver(() => ({
+      origin: state.requestScope.apiBase,
+      requestAuthority: state.requestScope,
+    }));
+    vi.stubGlobal('fetch', async (url: string) => {
+      expect(url).toBe(
+        'http://station.test/api/orchestration/delegations/options',
+      );
+      return Response.json({
+        success: true,
+        data: {
+          environment: { id: 'lab' },
+          targets: [
+            {
+              id: 'claude',
+              definitionFingerprint: 'profile-v1',
+              engineId: 'claude',
+              ready: true,
+              executionReady: true,
+              executionDefault: true,
+              models: [
+                { id: 'opus', name: 'Opus' },
+                { id: 'sonnet', name: 'Sonnet' },
+              ],
+            },
+          ],
+        },
+      });
+    });
+    try {
+      const ui = renderBoth(undefined, { only: surface });
+      const root = surface === 'home' ? screen.getByTestId('home') : ui.dock();
+      const field = within(formOf(root)).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Keep this draft' } });
+      fireEvent.click(agentChip(root));
+      // The menu also offers a separate Connect Claude action.
+      const agentRow = await waitFor(() => {
+        const rows = document.querySelectorAll<HTMLButtonElement>(
+          'button[data-agent-slug="claude"]',
+        );
+        expect(rows).toHaveLength(1);
+        return rows[0];
+      });
+      fireEvent.click(agentRow);
+      const close = screen.queryByRole('button', { name: 'Close settings' });
+      if (close) fireEvent.click(close);
+      const setup = await within(root).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15000 },
+      );
+      fireEvent.click(
+        await within(formOf(root)).findByRole('button', {
+          name: /Runs on .*Choose where/,
+        }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: /Workshop/ }));
+      await waitFor(() => expect(setup.isConnected).toBe(false));
+      await waitFor(() =>
+        expect(
+          within(formOf(root))
+            .getByTestId('run-setup-trigger')
+            .getAttribute('aria-label'),
+        ).toContain('Claude · Choose a model'),
+      );
+      expect(
+        within(root).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      expect(
+        within(formOf(root)).getByRole<HTMLButtonElement>('button', {
+          name: 'Start',
+        }).disabled,
+      ).toBe(true);
+      expect(field.value).toBe('Keep this draft');
+      expect(ui.starts).toHaveLength(0);
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      sdk.setClientCredentialResolver(undefined);
+    }
+  },
+);
 
 describe('an Agent that is not set up is never selected for you', () => {
   const MUSE = {
@@ -997,6 +1115,136 @@ describe('an Agent that is not set up is never selected for you', () => {
     expect(asked.at(-1)).toBe('choose');
     view.rerender(home(false));
     expect(asked.at(-1)).toBeUndefined();
+  });
+
+  test('a saved default that cannot start stays in both boxes with what it needs, and nothing goes to the Agent that can', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const { dock, home, starts, dockSelect, cleanupListener } = renderBoth();
+    try {
+      for (const box of [screen.getByTestId('home'), dock()]) {
+        expect(agentChip(box).textContent).toContain('Muse Code');
+        await within(box).findByRole(
+          'region',
+          { name: 'Set up an engine' },
+          { timeout: 15_000 },
+        );
+      }
+      const form = home().getByRole('form', { name: 'Start work' });
+      const field = within(form).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      expect(
+        within(form).getByRole<HTMLButtonElement>('button', { name: 'Start' })
+          .disabled,
+      ).toBe(true);
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(starts).toHaveLength(0);
+      expect(dockSelect).not.toHaveBeenCalled();
+    } finally {
+      cleanupListener();
+    }
+  }, 30_000);
+
+  const updating = {
+    ...CLAUDE,
+    available: false,
+    unavailableReason: 'Station is updating its agents.',
+    unavailableFix: { kind: 'none' },
+  } as unknown as AgentData;
+  const looking = (box: HTMLElement) =>
+    within(box).queryByRole('status', {
+      name: 'Checking which Agent will start',
+    });
+
+  test('while Station updates its Agents, both boxes look calmly and start nothing, until the default is back', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agents = [updating, MUSE];
+    const ui = renderBoth();
+    try {
+      const boxes = () => [screen.getByTestId('home'), ui.dock()];
+      const form = () => ui.home().getByRole('form', { name: 'Start work' });
+      const field = within(form()).getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Tidy the notes' } });
+      for (const box of boxes()) {
+        expect(looking(box)).toBeTruthy();
+        expect(box.textContent).not.toContain('Muse Code');
+        expect(
+          within(box).queryByRole('region', { name: 'Set up an engine' }),
+        ).toBeNull();
+      }
+      fireEvent.keyDown(field, { key: 'Enter' });
+      expect(ui.starts).toHaveLength(0);
+
+      state.agents = [CLAUDE, MUSE];
+      ui.rerender();
+      for (const box of boxes()) {
+        expect(looking(box)).toBeNull();
+        expect(agentChip(box).textContent).toContain('Claude');
+      }
+      const start = within(form()).getByRole<HTMLButtonElement>('button', {
+        name: 'Start',
+      });
+      expect(start.disabled).toBe(false);
+      fireEvent.click(start);
+      await waitFor(() => expect(ui.starts).toHaveLength(1));
+      expect(ui.starts[0].detail.selection.agentSlug).toBe('claude');
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      ui.cleanupListener();
+    }
+  });
+
+  test('an Agent that is ready can still be picked while the saved default is on its way, stays picked, and is never taken by itself', async () => {
+    state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
+    state.agents = [updating, CODEX];
+    const ui = renderBoth();
+    for (const box of [screen.getByTestId('home'), ui.dock()]) {
+      expect(looking(box)).toBeNull();
+      expect(agentChip(box).textContent).toContain('Choose agent');
+      expect(box.textContent).not.toContain('Codex');
+    }
+
+    fireEvent.click(agentChip(ui.dock()));
+    const search = await screen.findByRole('textbox', {
+      name: 'Search agents',
+    });
+    fireEvent.change(search, { target: { value: 'claude' } });
+    expect(looking(ui.dock())).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(
+      document.querySelector<HTMLButtonElement>(
+        'button[data-agent-slug="codex"]',
+      )!,
+    );
+    const boxes = () => [screen.getByTestId('home'), ui.dock()];
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
+
+    // The default is back: the person's pick stays.
+    state.agents = [CLAUDE, CODEX];
+    ui.rerender();
+    for (const box of boxes())
+      expect(agentChip(box).textContent).toContain('Codex');
+    ui.cleanupListener();
+  });
+
+  test('a start that would use the saved default by itself opens the draft instead, with the message kept', async () => {
+    state.config = { newChatDefault: { agent: 'muse', reason: 'chosen' } };
+    state.agents = [CLAUDE, MUSE];
+    const ui = renderBoth(undefined, { only: 'dock', automatic: true });
+    const field = await within(ui.dock()).findByRole<HTMLTextAreaElement>(
+      'textbox',
+      {
+        name: 'What would you like done?',
+      },
+    );
+    expect(field.value).toBe('Keep this message');
+    expect(agentChip(ui.dock()).textContent).toContain('Muse Code');
+    expect(ui.dockSelect).not.toHaveBeenCalled();
   });
 
   test('a stale default for new chats is passed over: no missing-Agent alert, and Start still prepares one', async () => {
@@ -1374,14 +1622,14 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         { id: 'sonnet', name: 'Sonnet' },
       ]),
     ];
-    state.chatDefaults = { station: lastUsed('last-used', 'retired-model') };
+    state.chatDefaults = { station: lastUsed('last-used', 'claude-opus-4-1') };
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
       name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
-      'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
+      'Your last model in this project (Claude Opus 4.1) is no longer offered, so this chat starts on the Agent default model.',
     );
     startInDock(dock);
     expect(ui.dockSelect.mock.calls[0][4]).toBe('opus');

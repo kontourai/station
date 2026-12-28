@@ -167,7 +167,9 @@ function ProjectLibrary({ slug, scope }: { slug: string; scope: Scope }) {
                 ? 'Over 25 MB'
                 : code === 'library-access-changed'
                   ? 'You no longer have access to this Library.'
-                  : 'Upload did not finish';
+                  : code === 'library-name-reserved'
+                    ? 'Windows doesn’t allow this name. Rename it and add it again.'
+                    : 'Upload did not finish';
         failed.push({ path: entry.relativePath, message });
         if (code === 'library-full' || code === 'library-access-changed') {
           for (const remaining of plan.accepted.slice(index + 1))

@@ -1,0 +1,15 @@
+{
+  "revision": "32da71175dc531bf70a4a41aab6520e0bcc996a0",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI reference gained one passage in the service section: the installer and its uninstall change nothing when the service launcher runs from the install root for another data folder. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The CLI reference gained one passage in the service section: the installer and its uninstall change nothing when the service launcher runs from the install root for another data folder. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"The CLI reference gained one passage in the service section: the installer and its uninstall change nothing when the service launcher runs from the install root for another data folder. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The CLI reference gained one passage in the service section: the installer and its uninstall change nothing when the service launcher runs from the install root for another data folder. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI reference gained one passage in the service section: the installer and its uninstall change nothing when the service launcher runs from the install root for another data folder. These pages link to other parts of it (setup, chat, home reset, local conversation server, triage), which did not change.","inputs":["docs/reference/cli.md"]}
+  ]
+}

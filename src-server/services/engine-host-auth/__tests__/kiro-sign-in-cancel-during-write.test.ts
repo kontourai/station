@@ -5,9 +5,8 @@
  * Both flows (device code, and Google/GitHub) against local stubs.
  */
 import { rmSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { freeTestPort } from '../../../__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { KIRO_CREDENTIAL_KIND, KiroSignIn } from '../kiro-oidc/kiro-sign-in.js';
 import { EngineHostAuthVault } from '../vault.js';
@@ -23,14 +22,6 @@ const cleanups: Array<() => unknown> = [];
 afterEach(async () => {
   while (cleanups.length > 0) await cleanups.pop()?.();
 });
-
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
 
 /** A real vault whose write waits until the test releases it. */
 function gatedVault() {
@@ -200,7 +191,7 @@ describe('a connection removed while its credential is being written', () => {
       vault,
       endpoints: oidc.endpoints,
       social: social.endpoints,
-      socialCallbackPorts: [await freePort()],
+      socialCallbackPorts: [await freeTestPort()],
     });
     const started = await signIn.start(SCOPE, { identity: 'social' });
     const link = new URL(started.authorizationUrl ?? '');

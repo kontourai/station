@@ -4,7 +4,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { Button } from '../Button';
 import { LazyBoundary } from '../LazyBoundary';
-import { signsInHere } from './account-sign-in-engine';
+import { SIGN_IN_QUERIES, signsInHere } from './account-sign-in-engine';
 import { useMayNotSignIn } from './useMayNotSignIn';
 
 const loadChatSignIn = () =>
@@ -19,7 +19,9 @@ export function EngineSignInButton({
   engineId,
   engineName = engineDisplayLabel(engineId) ?? engineId,
   fallback = null,
+  messageKept = false,
   variant,
+  tone,
   size,
   className,
 }: {
@@ -27,7 +29,12 @@ export function EngineSignInButton({
   engineName?: string;
   /** Shown to a person who may not sign the engine in on this device. */
   fallback?: ReactNode;
-} & Pick<ComponentProps<typeof Button>, 'variant' | 'size' | 'className'>) {
+  /** A message waits where this is pressed; the sign-in says that it stays. */
+  messageKept?: boolean;
+} & Pick<
+  ComponentProps<typeof Button>,
+  'variant' | 'tone' | 'size' | 'className'
+>) {
   const { navigate } = useNavigationActions();
   const queryClient = useQueryClient();
   const mayNot = useMayNotSignIn(engineId, true);
@@ -37,6 +44,7 @@ export function EngineSignInButton({
     <>
       <Button
         variant={variant}
+        tone={tone}
         size={size}
         className={className}
         aria-label={`Sign in to ${engineName}`}
@@ -54,14 +62,12 @@ export function EngineSignInButton({
           componentProps={{
             engineId,
             engineName,
-            messageKept: false,
+            messageKept,
             onClose: () => setOpen(false),
             onSignedIn: () => {
               setOpen(false);
-              void queryClient.invalidateQueries({
-                queryKey: ['engine-connections'],
-              });
-              void queryClient.invalidateQueries({ queryKey: ['attention'] });
+              for (const queryKey of SIGN_IN_QUERIES)
+                void queryClient.invalidateQueries({ queryKey });
             },
           }}
           pending={null}

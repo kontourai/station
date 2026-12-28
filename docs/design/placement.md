@@ -2429,7 +2429,9 @@ empty space resizes the dock, and the placement grab moves the whole region
 and its panes. More uses a menu on desktop and a sheet on phones.
 
 The composer’s activity pill shows the turn status, current tool and elapsed
-time above the draft. Stop sits with the status. Approvals and input requests
+time above the draft. Stop sits with the status unless an input request is
+waiting. Then Stop stays in the composer, so it remains available when the
+question is visible and its shortcut disappears. Approvals and input requests
 take priority over progress. The Agent and model control opens the chat’s
 setup choices. During a turn, the send-mode control switches between Queue
 and Steer when the engine supports both. The down arrow returns to the
