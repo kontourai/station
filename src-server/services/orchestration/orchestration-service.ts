@@ -63,6 +63,7 @@ import {
   type ConfinementNetworkPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
 } from '@kontourai/station-contracts/execution-confinement';
+import { ENGINE_NO_ANSWER_CODE } from '@kontourai/station-contracts/execution-target';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
   type HtmlReplyReference,
@@ -401,6 +402,10 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
+import {
+  EngineCannotStartError,
+  notAnsweredYet,
+} from '../execution-target/engine-cannot-start.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -17918,6 +17923,12 @@ export class OrchestrationService {
       prerequisites,
     });
     const missing = requiredMissingPrerequisites(prerequisites);
+    // Silent for its whole time is not the same as missing or broken.
+    if (missing.some(({ reason }) => reason === 'timed_out'))
+      throw new EngineCannotStartError(
+        ENGINE_NO_ANSWER_CODE,
+        notAnsweredYet(adapter.metadata.displayName),
+      );
 
     if (missing.length === 0) {
       if (readiness.state === 'configured') {
