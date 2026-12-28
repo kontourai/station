@@ -103,21 +103,26 @@ export function MobileInboxSelection({
   // device. A row already done (settled, or marked done here) has nothing
   // to do. The record decides, not the shelf: without the preview the
   // shelf id `settled` is Just finished, whose rows are not done.
-  const mayMarkDone = (entry: Entry) => {
+  const markDoneReason = (entry: Entry) => {
+    if (
+      work.taskInboxScope &&
+      entry.item.kind === 'task' &&
+      entry.item.lifecycleLabel === 'Needs attention'
+    )
+      return 'A selected Task still needs you.';
     const conversationId = settleId(entry);
-    return (
-      !(
-        work.taskInboxScope &&
-        entry.item.kind === 'task' &&
-        entry.item.lifecycleLabel === 'Needs attention'
-      ) &&
-      entry.group !== 'dismissed' &&
-      !(conversationId && Object.hasOwn(work.settled, conversationId)) &&
-      (!conversationId || !!work.change.mutateAsync)
-    );
+    if (
+      entry.group === 'dismissed' ||
+      (conversationId && Object.hasOwn(work.settled, conversationId))
+    )
+      return 'Some of these are already done.';
+    if (conversationId && !work.change.mutateAsync)
+      return 'Mark done is unavailable.';
+    return '';
   };
-  const canMarkDone =
-    !!entries.length && !work.change.isPending && entries.every(mayMarkDone);
+  const mayMarkDone = (entry: Entry) => !markDoneReason(entry);
+  const blocked = entries.find(markDoneReason);
+  const canMarkDone = !!entries.length && !work.change.isPending && !blocked;
   const canSnooze =
     !!entries.length &&
     entries.every(
@@ -301,8 +306,8 @@ export function MobileInboxSelection({
           {notice ||
             (!entries.length
               ? 'Select conversations to update.'
-              : !entries.every(mayMarkDone)
-                ? 'Some of these are already done.'
+              : blocked
+                ? markDoneReason(blocked)
                 : '')}
         </small>
       </div>

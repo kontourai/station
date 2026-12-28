@@ -738,6 +738,13 @@ test('while choosing, a question and an approval rest where they are; afterwards
       row('task-0').locator('button', { hasText: 'View question' }),
     );
     await expect.poll(() => pressed('task-0')).toBe('true');
+    const tray = page.locator('.mobile-inbox-selection');
+    expect(
+      await tray.getByRole('button', { name: 'Mark done' }).isDisabled(),
+    ).toBe(true);
+    expect(await tray.getByRole('status').textContent()).toBe(
+      'A selected Task still needs you.',
+    );
     await picture('both-chosen');
     // Chosen, both look the same: the whole row has the colour, as wide as the
     // other's, the box stands at one place, and no menu stands beside them.
