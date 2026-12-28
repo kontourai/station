@@ -1490,6 +1490,13 @@ restart. The notice offers no Continue or Retry because the work may already
 have taken effect. A matching terminal settles the original reply. A new turn
 also clears the current warning.
 
+When you press **Stop**, the button stays in place and is disabled while
+**Stopping…** shows. If Station acknowledges the stop and the final reply
+still hasn’t arrived ten seconds later, **Reply hasn’t updated** offers
+**Load again**. This refreshes the chat without sending another stop request.
+After a page reload, Station checks whether the turn is still open before
+offering **Stop** again.
+
 A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
