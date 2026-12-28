@@ -77,7 +77,7 @@ afterEach(() => installManagedAppSettings(null));
 describe('overlayManagedAppSettings', () => {
   const managed = managedAppSettingsOf(
     policy({
-      defaultMaxTurns: { value: 40, locked: true },
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
       workspaceCheckpoints: { value: true, locked: false },
       mobileDeviceHubUrl: { value: 'http://managed.example', locked: false },
       systemPrompt: { value: 'Managed prompt.', locked: false },
@@ -86,11 +86,11 @@ describe('overlayManagedAppSettings', () => {
 
   test('a lock replaces the stored value; a default fills only an undecided key', () => {
     const effective = overlayManagedAppSettings(
-      stored({ defaultMaxTurns: 7, workspaceCheckpoints: false }),
+      stored({ terminalHistoryMaxAgeDays: 7, workspaceCheckpoints: false }),
       managed,
       {},
     );
-    expect(effective.defaultMaxTurns).toBe(40);
+    expect(effective.terminalHistoryMaxAgeDays).toBe(40);
     // The user's own choice beats a managed default.
     expect(effective.workspaceCheckpoints).toBe(false);
     expect(effective.mobileDeviceHubUrl).toBe('http://managed.example');
@@ -114,9 +114,9 @@ describe('overlayManagedAppSettings', () => {
   });
 
   test('never mutates the stored config and is the identity with no policy', () => {
-    const input = stored({ defaultMaxTurns: 7 });
+    const input = stored({ terminalHistoryMaxAgeDays: 7 });
     overlayManagedAppSettings(input, managed, {});
-    expect(input).toEqual({ defaultMaxTurns: 7 });
+    expect(input).toEqual({ terminalHistoryMaxAgeDays: 7 });
     expect(overlayManagedAppSettings(input, null, {})).toBe(input);
   });
 });
@@ -125,7 +125,7 @@ describe('resolution and provenance report the managed source', () => {
   const managed = managedAppSettingsOf(
     policy({
       defaultModel: { value: 'managed-model', locked: true },
-      defaultMaxTurns: { value: 40, locked: false },
+      terminalHistoryMaxAgeDays: { value: 40, locked: false },
       workspaceCheckpoints: { value: true, locked: false },
     }),
   );
@@ -142,7 +142,9 @@ describe('resolution and provenance report the managed source', () => {
       source: 'managed',
       locked: true,
     });
-    expect(resolveEffectiveAppSetting('defaultMaxTurns', input)).toEqual({
+    expect(
+      resolveEffectiveAppSetting('terminalHistoryMaxAgeDays', input),
+    ).toEqual({
       value: 40,
       source: 'managed',
       locked: false,
@@ -172,7 +174,7 @@ describe('resolution and provenance report the managed source', () => {
       supportUrl: 'https://help.example/station',
     });
     expect(provenance.defaultModel).toEqual(managedEntry(true));
-    expect(provenance.defaultMaxTurns).toEqual(managedEntry(false));
+    expect(provenance.terminalHistoryMaxAgeDays).toEqual(managedEntry(false));
     // The user's stored choice outranks the managed default.
     expect(provenance.workspaceCheckpoints).toEqual({
       source: 'file',
@@ -204,74 +206,78 @@ describe('ConfigLoader applies the overlay and refuses locked writes', () => {
   }
 
   test('a raw AppConfig reader sees the managed values; the stored file keeps the user’s', async () => {
-    const { dir, loader } = await seeded({ defaultMaxTurns: 7 });
+    const { dir, loader } = await seeded({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
       policy({
-        defaultMaxTurns: { value: 40, locked: true },
+        terminalHistoryMaxAgeDays: { value: 40, locked: true },
         workspaceCheckpoints: { value: true, locked: false },
       }),
     );
     const config = await loader.loadAppConfig();
-    expect(config.defaultMaxTurns).toBe(40);
+    expect(config.terminalHistoryMaxAgeDays).toBe(40);
     expect(config.workspaceCheckpoints).toBe(true);
-    expect((await loader.loadStoredAppConfig()).defaultMaxTurns).toBe(7);
+    expect((await loader.loadStoredAppConfig()).terminalHistoryMaxAgeDays).toBe(
+      7,
+    );
     // Observers (registry trust, plugin admission) see it too.
-    expect((await observeAppConfigFile(dir))?.defaultMaxTurns).toBe(40);
-    expect(readStored(dir).defaultMaxTurns).toBe(7);
+    expect((await observeAppConfigFile(dir))?.terminalHistoryMaxAgeDays).toBe(
+      40,
+    );
+    expect(readStored(dir).terminalHistoryMaxAgeDays).toBe(7);
     expect(readStored(dir)).not.toHaveProperty('workspaceCheckpoints');
   });
 
   test('mutateAppConfig refuses a change to a locked key, writes nothing, and allows other keys', async () => {
-    const { dir, loader } = await seeded({ defaultMaxTurns: 7 });
+    const { dir, loader } = await seeded({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: true } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: true } }),
     );
     const before = readFileSync(join(dir, 'config', 'app.json'), 'utf8');
     await expect(
-      loader.updateAppConfig({ defaultMaxTurns: 9 }),
+      loader.updateAppConfig({ terminalHistoryMaxAgeDays: 9 }),
     ).rejects.toBeInstanceOf(ManagedSettingLockedError);
     await expect(
-      loader.updateAppConfig({ defaultMaxTurns: null as never }),
+      loader.updateAppConfig({ terminalHistoryMaxAgeDays: null as never }),
     ).rejects.toBeInstanceOf(ManagedSettingLockedError);
     await expect(
-      loader.updateAppConfig({ defaultMaxTurns: 9 }),
+      loader.updateAppConfig({ terminalHistoryMaxAgeDays: 9 }),
     ).rejects.toThrow(DENIAL);
     expect(readFileSync(join(dir, 'config', 'app.json'), 'utf8')).toBe(before);
 
     // A caller that spreads the stored config back changes nothing locked.
     const updated = await loader.mutateAppConfig((current) => ({
       ...current,
-      checkoutStaleAfterDays: 5,
+      terminalHistoryMaxTerminalMiB: 5,
     }));
-    expect(updated.defaultMaxTurns).toBe(40);
+    expect(updated.terminalHistoryMaxAgeDays).toBe(40);
     expect(readStored(dir)).toMatchObject({
-      defaultMaxTurns: 7,
-      checkoutStaleAfterDays: 5,
+      terminalHistoryMaxAgeDays: 7,
+      terminalHistoryMaxTerminalMiB: 5,
     });
   });
 
   test('removing the policy restores the user’s own values, which were never overwritten', async () => {
-    const { loader } = await seeded({ defaultMaxTurns: 7 });
+    const { loader } = await seeded({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
       policy({
-        defaultMaxTurns: { value: 40, locked: true },
+        terminalHistoryMaxAgeDays: { value: 40, locked: true },
         workspaceCheckpoints: { value: true, locked: false },
       }),
     );
-    expect((await loader.loadAppConfig()).defaultMaxTurns).toBe(40);
-    await loader.updateAppConfig({ checkoutStaleAfterDays: 4 });
+    expect((await loader.loadAppConfig()).terminalHistoryMaxAgeDays).toBe(40);
+    await loader.updateAppConfig({ terminalHistoryMaxTerminalMiB: 4 });
 
     installManagedAppSettings(null);
     const restored = await loader.loadAppConfig();
-    expect(restored.defaultMaxTurns).toBe(7);
+    expect(restored.terminalHistoryMaxAgeDays).toBe(7);
     expect(restored.workspaceCheckpoints).toBeUndefined();
-    expect(restored.checkoutStaleAfterDays).toBe(4);
+    expect(restored.terminalHistoryMaxTerminalMiB).toBe(4);
   });
 
   test('a whole-file save may not change a locked key either', async () => {
-    const { loader } = await seeded({ defaultMaxTurns: 7 });
+    const { loader } = await seeded({ terminalHistoryMaxAgeDays: 7 });
     installManagedAppSettings(
-      policy({ defaultMaxTurns: { value: 40, locked: true } }),
+      policy({ terminalHistoryMaxAgeDays: { value: 40, locked: true } }),
     );
     const effective = await loader.loadAppConfig();
     // Saving the EFFECTIVE config back would write the policy value.
@@ -284,17 +290,23 @@ describe('ConfigLoader applies the overlay and refuses locked writes', () => {
 describe('route and project helpers', () => {
   const managed = managedAppSettingsOf(
     policy({
-      defaultMaxTurns: { value: 40, locked: true },
+      terminalHistoryMaxAgeDays: { value: 40, locked: true },
       defaultWorkspaceIsolation: { value: 'shared', locked: true },
     }),
   );
 
   test('withoutLockedNoOps drops the locked value itself and refuses any other', () => {
     expect(
-      withoutLockedNoOps({ defaultMaxTurns: 40, logLevel: 'info' }, managed),
+      withoutLockedNoOps(
+        { terminalHistoryMaxAgeDays: 40, logLevel: 'info' },
+        managed,
+      ),
     ).toEqual({ updates: { logLevel: 'info' } });
-    const refused = withoutLockedNoOps({ defaultMaxTurns: 41 }, managed);
-    expect(refused.refused?.key).toBe('defaultMaxTurns');
+    const refused = withoutLockedNoOps(
+      { terminalHistoryMaxAgeDays: 41 },
+      managed,
+    );
+    expect(refused.refused?.key).toBe('terminalHistoryMaxAgeDays');
     expect(refused.refused?.message).toBe(DENIAL);
   });
 

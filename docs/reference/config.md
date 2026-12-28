@@ -105,14 +105,12 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 ### optional fields
 
+**Keep terminal history** controls recording. Set the directory, age and size limits with `station config set`, for example `station config set terminalHistoryMaxAgeDays 14`. Changing the switch preserves those limits.
+
 | field | type | default | description |
 |---|---|---|---|
 | `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → Advanced → System → Station name, or Rename on the Station page. |
-| `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
-| `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
-| `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
-| `defaultMaxOutputTokens` | positive integer | no Station-applied cap | Output-token cap passed by Station's framework adapters when an Agent has no `guardrails.maxTokens`. Provider/model limits still apply. |
-| `systemPrompt` | string | [seeded Station prompt](../../src-server/domain/app-config-seed.ts) | Prepended when Station builds an authored Agent’s prompt. It replaces the built-in Station instructions. External runtimes receive their own Agent’s authored prompt. An absent or empty value is reseeded on load. |
+| `systemPrompt` | string | Empty | Station adds this text before each Agent’s own instructions on its engine, including the Assistant. Empty adds nothing. Claude Code, Codex and other external engines receive only the Agent’s own instructions. On upgrade, Station clears an exact match for the former factory text and keeps edited text. |
 | `templateVariables` | array | `AGENT_NAME=Station`, written on a new home and whenever the field is missing | Named replacements used by Station's prompt processing; built-in date/time and user variables are separate. |
 | `defaultChatFontSize` | number | `14` | Chat UI font size in pixels (10–24) |
 | `promptSuggestions` | boolean | `false` | Station Owner setting for [suggested follow-ups](../user/settings.md) across engines. New Claude Code and Codex sessions can use extra provider quota. Other engines that accept Station context receive an optional follow-up instruction on personal turns. |
@@ -334,8 +332,7 @@ the [Connections Guide](../guides/connections.md) and
   "defaultLLMProvider": "ollama",
   "defaultModel": "llama3.1",
   "invokeModel": "llama3.1",
-  "structureModel": "llama3.1",
-  "defaultMaxOutputTokens": 16384
+  "structureModel": "llama3.1"
 }
 ```
 
@@ -351,8 +348,6 @@ connection and account. They do not assert current provider availability.
   "defaultModel": "selected-bedrock-model-id",
   "invokeModel": "selected-tool-model-id",
   "structureModel": "selected-structure-model-id",
-  "defaultMaxTurns": 15,
-  "defaultMaxOutputTokens": 16384,
   "systemPrompt": "You are working in the {{project}} project. Today is {{date}}.",
   "templateVariables": [
     { "key": "project", "type": "static", "value": "my-app" },
@@ -744,7 +739,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `icon` | string | no | Icon identifier for the UI |
 | `model` | string | no | Legacy model selection fallback. `execution.modelId` and the selected provider determine current routing; the ID is not necessarily a Bedrock model. |
 | `region` | string | no | AWS region override for this agent |
-| `maxSteps` | integer or null | no | VoltAgent model steps per turn, including a turn with a model override. Valid values are 1–100. Null or absent uses `defaultMaxTurns` or the finite fallback. Strands and external engines use their own limits. |
+| `maxSteps` | integer or null | no | VoltAgent model steps per turn, including a turn with a model override. Valid values are 1–100. Null or absent uses 200 for custom Agents. The built-in Assistant uses the framework default. Strands and external engines use their own limits. |
 | `tools` | object | no | Tool and MCP server configuration |
 | `guardrails` | object | no | Model inference constraints |
 | `commands` | object | no | Slash commands available in this agent's chat |
@@ -948,7 +943,7 @@ show where token and sampling values are passed.
 
 | field | type | description |
 |---|---|---|
-| `maxTokens` | number | Maximum output tokens (overrides `defaultMaxOutputTokens`) |
+| `maxTokens` | number | Maximum output tokens per model call. Without a cap, the model’s own limit applies. |
 | `temperature` | number | Sampling temperature; file schema accepts 0–2, while a provider may impose narrower limits. |
 | `topP` | number | Nucleus sampling probability. On VoltAgent it is ignored, with a warning, when `temperature` is also set: several providers reject both together, so `temperature` wins. Strands passes both through. |
 | `stopSequences` | string[] | Not currently applied. Typed and accepted, but no engine reads it today — do not rely on it to constrain output. |

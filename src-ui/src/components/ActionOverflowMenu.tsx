@@ -10,16 +10,25 @@ import {
   useState,
 } from 'react';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
+import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
+import {
+  isTouchContextMenu,
+  onInnerLink,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
 import {
   getFoldGeometry,
   subscribeFoldGeometry,
 } from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
+import { dangerLast } from './ContextMenu';
 import { Count } from './Count';
 import { useDialogHistoryHost } from './DialogHistoryHost';
 import { DisclosureToggle } from './DisclosureToggle';
 import { registerDialogHistory } from './dialog-history';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
+import { MenuLoad } from './MenuLoad';
+import { warmMenus } from './menu-loader';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -123,13 +132,21 @@ export interface OverflowAction {
 
 /**
  * Opens the menu from outside its trigger: the right-click or hold on the row
- * the `⋯` belongs to (`useContextMenuGesture`), so that gesture shows exactly
- * the rows the `⋯` does. `open` returns false when there is no menu to open (no
- * rows, or one row rendered as its own button), so the caller can leave the
- * gesture to the platform instead of running a command nobody chose.
+ * the `⋯` belongs to (`useContextMenuGesture`), so that gesture shows the rows
+ * the `⋯` does. `lead` goes above them: what the row itself does, which the `⋯`
+ * leaves out because the row shows it. `open` returns false when there is no
+ * menu to open (no rows, or one row rendered as its own button), so the caller
+ * can leave the gesture to the platform instead of running a command nobody
+ * chose.
+ *
+ * With `at` the menu opens at that point, else at the `⋯`. Either way focus
+ * goes back to the `⋯` on close.
  */
 export interface OverflowMenuHandle {
-  open: () => boolean;
+  open: (
+    at?: ContextMenuPoint | null,
+    lead?: readonly OverflowAction[] | { path: string },
+  ) => boolean;
 }
 
 /** "⌘G" → "Meta+G", the `aria-keyshortcuts` spelling; "Ctrl+G" stays. */
@@ -317,7 +334,15 @@ export function ActionOverflowMenu({
   const openRef = useRef(open);
   openRef.current = open;
   const coarse = useCoarsePointer();
-  const [position, setPosition] = useState<React.CSSProperties>({});
+  // `at` comes from the handle; a press on the ⋯ has none.
+  const [{ at, ...position }, setPosition] = useState<
+    React.CSSProperties & { at?: ContextMenuPoint }
+  >({});
+  // What the row itself does, above the `⋯` rows; none when the `⋯` opened it.
+  const [lead, setLead] = useState<
+    readonly OverflowAction[] | { buttons: Element } | { path: string }
+  >([]);
+  const ready = 'length' in lead;
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
   const sheet = presentation === 'sheet';
@@ -463,11 +488,11 @@ export function ActionOverflowMenu({
    */
   const rowCount = actions.reduce(
     (count, row) => count + (row.folded?.length ?? 1),
-    0,
+    ready ? lead.length : 0,
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: a changed row count invalidates the measured menu height.
   useLayoutEffect(() => {
-    if (!open || sheet) return;
+    if (!open || !ready || sheet || at) return;
     placeMenu();
     // One placement per frame however many scroll events arrive in it.
     let frame: number | null = null;
@@ -496,29 +521,74 @@ export function ActionOverflowMenu({
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, sheet, placeMenu, rowCount]);
+  }, [open, ready, sheet, at, placeMenu, rowCount]);
 
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      open: () => {
-        const trigger = ownRef.current;
-        // The same two branches the render below takes without a menu.
-        if (disabled || !trigger || actions.length === 0) return false;
-        if (inlineSingle && actions.length === 1) return false;
-        // An open, not a toggle: one hold can ask twice (the platform's own
-        // long-press `contextmenu` after the hold timer), and focusing the
-        // trigger again would take focus out of the open menu and close it.
-        if (openRef.current) return true;
-        // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
-        trigger.focus();
-        setPosition(pressPosition(trigger, actions.length));
-        setOpen(true);
-        return true;
-      },
-    }),
-    [actions.length, inlineSingle, disabled],
+  // The same two branches the render below takes without a menu.
+  const hasMenu =
+    !disabled && actions.length > 0 && !(inlineSingle && actions.length === 1);
+  const openMenu = useCallback(
+    (at?: ContextMenuPoint | null, first: typeof lead = []) => {
+      const trigger = ownRef.current;
+      if (!hasMenu || !trigger) return false;
+      // An open, not a toggle: one hold can ask twice (the platform's own
+      // long-press `contextmenu` after the hold timer), and focusing the
+      // trigger again would take focus out of the open menu and close it.
+      if (openRef.current) return true;
+      // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
+      trigger.focus();
+      setLead(first);
+      setPosition(
+        at
+          ? { at }
+          : pressPosition(
+              trigger,
+              actions.length + ('length' in first ? first.length : 0),
+            ),
+      );
+      setOpen(true);
+      return true;
+    },
+    [actions.length, hasMenu],
   );
+  useImperativeHandle(handleRef, () => ({ open: openMenu }), [openMenu]);
+
+  // A row or card marked `data-row-menu` opens this menu on a right-click and
+  // the menu key, under the buttons drawn beside the `⋯`. Mouse and keyboard
+  // only: a row that also answers a hold wires `useContextMenuGesture` to
+  // `handleRef` instead. On the row itself, because most of these rows are drawn
+  // in a list's own loop, with no hook of theirs.
+  useEffect(() => {
+    const row = hasMenu
+      ? ownRef.current?.closest<HTMLElement>('[data-row-menu]')
+      : null;
+    if (!row) return;
+    const onContextMenu = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        isTouchContextMenu(event) ||
+        wantsNativeContextMenu(event) ||
+        onInnerLink(event.target, row)
+      )
+        return;
+      const { clientX: x, clientY: y } = event;
+      const buttons = ownRef.current?.closest('[data-row-buttons]');
+      if (
+        !openMenu(
+          x === 0 && y === 0 ? null : { x, y },
+          buttons ? { buttons } : [],
+        )
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    row.addEventListener('contextmenu', onContextMenu);
+    row.addEventListener('mousemove', warmMenus, { once: true });
+    return () => {
+      row.removeEventListener('contextmenu', onContextMenu);
+      row.removeEventListener('mousemove', warmMenus);
+    };
+  }, [hasMenu, openMenu]);
 
   if (actions.length === 0) return null;
 
@@ -593,11 +663,7 @@ export function ActionOverflowMenu({
             )
           : [action],
       );
-  const safe = listed.filter((action) => action.tone !== 'danger');
-  const ordered = [
-    ...safe,
-    ...listed.filter((action) => action.tone === 'danger'),
-  ];
+  const ordered = [...(ready ? lead : []), ...listed].sort(dangerLast);
   const hasGlyphColumn =
     reserveGlyphColumn ||
     actions.some(
@@ -765,8 +831,7 @@ export function ActionOverflowMenu({
       action,
       index > 0 &&
         Boolean(
-          action.separatorBefore ||
-            (action.tone === 'danger' && index === safe.length),
+          action.separatorBefore || dangerLast(action, ordered[index - 1]!) > 0,
         ),
     ),
   );
@@ -789,7 +854,8 @@ export function ActionOverflowMenu({
         aria-expanded={open}
         onClick={(event) => {
           event.stopPropagation();
-          setPosition(pressPosition(event.currentTarget, ordered.length));
+          setLead([]);
+          setPosition(pressPosition(event.currentTarget, listed.length));
           setOpen((wasOpen) => !wasOpen);
         }}
       >
@@ -808,7 +874,16 @@ export function ActionOverflowMenu({
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}
       </button>
-      {open && sheet ? (
+      {open && !ready && ownRef.current && (
+        <MenuLoad
+          at={at}
+          origin={ownRef.current}
+          source={lead}
+          onReady={setLead}
+          onClose={() => setOpen(false)}
+        />
+      )}
+      {open && sheet && ready ? (
         <ResponsiveDialogSurface
           layer="popover"
           ariaLabel={menuLabel}
@@ -833,8 +908,9 @@ export function ActionOverflowMenu({
         </ResponsiveDialogSurface>
       ) : null}
       <AnchoredMenu
-        open={open && !sheet}
+        open={open && !sheet && ready}
         anchorRef={ownRef}
+        at={at}
         panelRef={menuRef}
         className="menu-surface dock-placement-menu chat-dock__more-menu"
         label={label}

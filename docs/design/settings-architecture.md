@@ -78,10 +78,7 @@ Storage scope remains separate from those topics.
 [Settings styles](../../src-ui/src/views/SettingsView.css) use the shared UI
 control and supporting-text tokens, consistent card insets, and wrapping controls
 on phones. Row summaries keep operational details under **Details**; account
-sync and approval precedence sit under **About these preferences**. Notification
-sound choices open under **Notification sounds** and still save and preview on
-this device. These presentation changes do not change settings persistence,
-permissions, or runtime defaults.
+sync and approval precedence sit under **About these preferences**. **Needs you sound** plays one tone on this device for foreground requests and failures. Completed and stopped turns stay quiet.
 
 Scope indicators use short **Account**, **This device**, and **Station** pills.
 Account and Station pills use quiet theme tints; the written label carries the
@@ -126,8 +123,9 @@ that every listed option has passed a live workflow.
 
 Personal display choices now belong to the authenticated person on this Station:
 theme, accent, named color theme (family, dark flavor and accent; see
-[user color themes](../decisions/user-color-themes.md)), chat font and
-reasoning/tool visibility, answer delivery and width, diff
+[user color themes](../decisions/user-color-themes.md)), chat font size,
+answer delivery and width, the fields under each
+answer (including the estimate choice shared with Usage), diff
 style/wrapping, auto-hide, model-picker preferences, the conversation-delete
 confirmation and Developer navigation. The account preference contract is
 [`account-preferences.ts`](../../packages/contracts/src/account-preferences.ts).
@@ -196,9 +194,11 @@ Storage partitions the exact principal by the trusted tenant boundary, uses
 bounded schema validation and serialized atomic field patches, and reads fresh
 on requests. Composite model-picker replacements require the revision returned by
 the latest read; conflicting changes return 409 rather than overwrite another
-device. The client projects pending actions locally and rolls them back on
-failure. A conflicting composite save names the other-device change and offers
-a reload. Offline mutations wait in memory and say they are not saved yet;
+device. The client projects pending actions locally. When an answer gets lost it
+finds out by itself how the save ended (`settleAccountPreference`), and sends a
+choice again only while the Station still holds the value from before it. A
+choice that was refused gives way to what the Station holds, and one that another
+device overtook says so. Offline mutations wait in memory and say they are not saved yet;
 closing the page can lose those pending changes. Errors belong to the authority
 that initiated the save. The client refreshes on activation, focus and reconnect.
 It reports loading and save failure separately from saved values. The row that
@@ -364,7 +364,7 @@ The revamped, focused "Station settings" the product needs. Everything here
 configures the running server, not the person looking at it:
 log level, update channel/check, build provenance, host runtime status, diagnostics
 bundle, distribution profile, registry URL, terminal shell, MCP UI host, approval
-guardian, `defaultMaxTurns` / `defaultMaxOutputTokens`, trust-surface flag,
+guardian, trust-surface flag,
 feature flags (env-derived ones shown **read-only with provenance**, e.g.
 `mcpUiFrameOrigin` → "set by operator: MCP_UI_FRAME_PORT").
 Storage: `<STATION_HOME>/config/app.json`, typed contract at the route
@@ -392,10 +392,10 @@ own these contracts and evidence limits.
 ### S2. Defaults — workspace-wide fallbacks that entities override
 The default model and region participate in the effective-value chain, from
 Station defaults through Project, Agent, and per-invocation model options.
-Station composes Default Agent Instructions ahead of an authored Agent’s
-prompt and uses them in place of the built-in Station prompt. It expands
-template variables when building those prompts. External engines use the
-authored Agent prompt through their own delivery channel.
+**Instructions for Station's own agents** starts empty. Station adds this text before
+each Agent’s own instructions on its engine, including the Assistant’s built-in
+prompt. Station expands template variables in the shared text. External engines
+receive only the Agent’s own prompt through their usual delivery channel.
 
 ### S3. Device — this browser/client
 Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
@@ -423,22 +423,9 @@ Already mostly right; the revamp names it as a rule rather than an accident:
 Entity screens keep their homes; the global page never absorbs them. Cross-links
 replace duplication (e.g. Defaults page links to "override per agent").
 
-#2144 slice 4 applied that last rule to the chat gear panel in both
-directions. The panel is a SHORTCUT, not an entity screen: every control on it
-is S3 device scope, so Settings now carries a `chat` section holding all of
-them — the two that used to sit under Appearance (`chat-font-size`,
-`smooth-answer-reveal`) plus the five that had a device-settings contract row
-and no Settings row at all (`chat-show-reasoning`, `chat-show-tool-details`,
-`chat-dock-auto-hide`, `diff-style`, `diff-wrap`). The panel was the only
-surface for `chat-show-reasoning`, `chat-show-tool-details` and
-`chat-dock-auto-hide`; `diff-style` and `diff-wrap` were never on it, and were
-reachable only from `DiffPanel`'s own style toggle and Wrap button, which write
-the same two device keys. (`chat-show-reasoning` and `chat-show-tool-details`
-were later retired: reasoning rows are headlined and expand inline, and every
-tool row expands.) The panel keeps the handful someone changes
-mid-conversation and links to the section for the rest; every one of these
-surfaces writes the same device-settings key through the same store, so none of
-them holds a copy of another's state.
+The chat gear panel links to Chat settings for more choices. Diff style and
+line wrapping live in the diff toolbar and menu. Settings search points to
+**Split view** and **Wrap lines**. Both choices still follow the account.
 
 The Settings rail now contains ten topics: General, Appearance, Chat, Voice,
 Notifications, Keyboard shortcuts, Devices, Privacy & sharing,

@@ -369,8 +369,40 @@ succeeds but shows no sign of the write (`absent`) is still **Couldn't confirm**
 **Check** reads again. **Check** never sends the write again unless the caller
 passes `replayable`, which is true only when the Station promised to answer a
 repeated request key with the first result (`capabilities` on
-`GET /scheduler/providers` includes `request-key-replay`). Name the words with
-the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets. The chip sits beside its
+`GET /scheduler/providers` includes `request-key-replay`).
+
+**Station finds out by itself** in new work and wherever a screen has moved: use
+`useSettledWrite` (`hooks/useSettledWrite`) with `SettledOutcome`
+(`components/SettledOutcome`), not `useConfirmedWrite`, which goes with its last
+caller. Nobody presses anything to learn how a change ended. When an answer gets
+lost (a timeout, a gateway error, a lost connection), `settleWrite`
+(`lib/confirmed-writes/settle-write`) reads with growing pauses, and at once when
+the connection, the page or the Station returns, until it knows. The chip reads
+**Saving…**, **Still saving…** once it takes longer than a moment, **Saved**, or
+**Not saved** with **Save again**.
+
+- **Saved** needs proof the write landed: its own answer, or a read that shows
+  this write's effect (`readBack` answers `applied`).
+- **Not saved** needs proof it did not: a refusal as above, or a read without the
+  effect from a Station that was started again since. A missing effect on the same
+  running Station proves nothing, because a save can wait behind a long change.
+- Station sends a write again by itself only when it recognizes the second request
+  for certain: its id is stored in the same step as the effect, survives a
+  restart, and is kept for longer than the page repeats it. Then the caller passes
+  `replayable`. A plain value qualifies too, while the Station still holds the old
+  one (`settleAccountPreference`). Everything else is only looked up: an id held in
+  memory, or an effect outside Station such as a run, an engine, GitHub, a payment
+  or a sign-in.
+- What none of these settles becomes the person's decision, never a check: **Not
+  saved yet** with **Save again**, or **No answer** when no read can show the
+  effect. Reading goes on, so it can still end **Saved**.
+- Leaving the screen does not stop it. Name the change with `what`; if it turns
+  out not to be saved, the person is told where they are. `keep` fills a form again
+  after a reload. Never use it for a form with a secret field.
+
+Name the words of `WriteOutcome` with
+the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets; `SettledOutcome` takes its
+own `words`. Either chip sits beside its
 control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
 `outcome`, a dialog footer or a card with `lead`), and its responsive rules live
 in the shared `@media` blocks only. `WriteOutcome` renders the chip as one

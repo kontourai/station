@@ -683,8 +683,6 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists src-server/runtime/bootstrap to pin every gate module to its impact edge; asserts nothing about their content',
   'packages/cli/src/__tests__/profile.test.ts':
     'lists the saved Station store directory under its temporary STATION_HOME',
-  'src-server/services/projects/__tests__/repository-acquisition-service.cancel.test.ts':
-    'its stand-in for Git looks whether the temporary folder it was given to clone into is empty',
   'packages/cli/src/__tests__/service-launcher-link.test.ts':
     'lists the versions directory of the temporary install root its harness creates',
   'scripts/__tests__/service-update-recovery.test.ts':

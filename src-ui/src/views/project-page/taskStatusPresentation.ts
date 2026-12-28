@@ -36,6 +36,18 @@ export interface TaskStatusPresentation {
   reason?: string;
 }
 
+// The column or PR chip already conveys the Task state on these rungs.
+export function showsOnlyRunActivity(derivation: TaskLaneDerivation) {
+  return (
+    derivation.rung === 'markedReview' ||
+    derivation.rung === 'backlog' ||
+    derivation.rung === 'done' ||
+    derivation.rung === 'canceled' ||
+    (derivation.statusGlyph.startsWith('pr-') &&
+      derivation.nextAction.kind !== 'open-task')
+  );
+}
+
 /**
  * The single place a Task's status words are chosen, for the board card and
  * the list badge alike. The lane is always the derivation's; on the run's
@@ -55,13 +67,7 @@ export function taskStatusPresentation(
   const runWord = TASK_RUN_WORDS[derivation.rung];
   const running = derivation.rung === 'running';
   const reason = ladder?.reason ?? derivation.reason;
-  const activityOnly =
-    derivation.rung === 'markedReview' ||
-    derivation.rung === 'backlog' ||
-    derivation.rung === 'done' ||
-    derivation.rung === 'canceled' ||
-    (derivation.statusGlyph.startsWith('pr-') &&
-      derivation.nextAction.kind !== 'open-task');
+  const activityOnly = showsOnlyRunActivity(derivation);
   if (activityOnly && derivation.evidence.sessionId && !session) {
     return { word: 'Run status unavailable', tone: 'caution' };
   }

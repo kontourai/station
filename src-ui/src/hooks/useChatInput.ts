@@ -106,6 +106,7 @@ type ComposerChatSlice = Pick<
   | 'providerId'
   | 'defaultProviderId'
   | 'orchestrationProvider'
+  | 'commandNotice'
 > & { turnInFlight: boolean };
 
 function selectComposerSlice(
@@ -131,6 +132,7 @@ function selectComposerSlice(
     providerId: state.providerId,
     defaultProviderId: state.defaultProviderId,
     orchestrationProvider: state.orchestrationProvider,
+    commandNotice: state.commandNotice,
   };
 }
 
@@ -332,6 +334,7 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
@@ -422,6 +425,11 @@ export function useChatInput({
 
   // Input value
   const input = activeChatState?.input || '';
+  /** Only while the box still holds the line it answers. */
+  const commandNotice =
+    activeChatState?.commandNotice?.line === input.trim()
+      ? activeChatState.commandNotice
+      : undefined;
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -1789,6 +1797,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,
@@ -1851,6 +1860,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,

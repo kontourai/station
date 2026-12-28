@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -25,6 +25,39 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 import { ChatDockHeader } from '../components/chat-dock/ChatDockHeader';
 import { ChildChatCoveredContext } from '../components/chat-dock/ChildChatNavigationContext';
 import { RegionChromeSlotsContext } from '../workspace-panes/RegionChromeSlots';
+
+test('only the dock title opens the existing More menu and Escape runs no command', () => {
+  const rename = vi.fn();
+  render(
+    <ChatDockHeader
+      regionVisible
+      chatIdentity={
+        <>
+          <span className="chat-dock__active-identity-title">Harbor notes</span>
+          <span>Project context</span>
+        </>
+      }
+      moreActions={[
+        { key: 'rename', label: 'Rename', onSelect: rename },
+        { key: 'copy', label: 'Copy link', onSelect: vi.fn() },
+      ]}
+    />,
+  );
+  expect(fireEvent.contextMenu(screen.getByText('Project context'))).toBe(true);
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.contextMenu(screen.getByText('Harbor notes'), {
+    button: 2,
+    clientX: 60,
+    clientY: 45,
+  });
+  const menu = screen.getByRole('menu', { name: 'More dock actions' });
+  expect(menu.style.left).toBe('60px');
+  fireEvent.keyDown(within(menu).getByRole('menuitem', { name: 'Rename' }), {
+    key: 'Escape',
+  });
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(rename).not.toHaveBeenCalled();
+});
 
 function workspaceControls(isInboxOpen = false) {
   return {

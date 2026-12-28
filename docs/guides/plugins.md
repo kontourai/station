@@ -88,6 +88,18 @@ background: the tab keeps showing **Couldn't load extensions** and **Retry**
 until a re-read succeeds, then shows the plugin. Pressing **Retry** during a
 background re-read shows the loading state at once and reads again after the
 running re-read ends, like any other reload.
+
+A window reads the inventory again when a plugin is installed, updated,
+removed, turned off or on, or gains or loses a permission. Only the plugins
+that changed start again. A plugin whose `installationGeneration` (its
+installation and exact content digest), version and granted permissions are the
+ones it runs with stays mounted, so what a person typed into it stays too. The
+plugin the event names stops at once, before the read. An event that names
+none stops every plugin at once, because only the window enforces
+`navigation.dock` and `ui.confirm`. Every plugin also stops when the inventory
+cannot be read or the window moves to another connection. A plugin that failed
+to load, or that the Station lists without an `installationGeneration`, starts
+again with each read.
 See the [registry](../../src-ui/src/core/PluginRegistry.ts).
 
 The capability is a per-launch 256-bit secret checked in constant time. It
@@ -2050,14 +2062,14 @@ their messages name installed plugins. A managed update the rollout applies on
 its own keeps the original installer, or records `service:plugin-rollouts`.
 
 Turning a plugin off or on emits `plugins:browser-admission-changed` with its
-name, and every open shell that may see the plugin rebuilds its plugin
-registry, which unloads code that is now off. Removing a plugin, hiding it
-from a viewer, or it no longer being ready withdraws it the same way; a row
-the server is still activating (`activationInFlight`) or could not read
+name. Every open shell that may see the plugin unloads its code at once and
+reads the inventory again; the other plugins keep running. Removing a plugin,
+hiding it from a viewer, or it no longer being ready withdraws it the same way;
+a row the server is still activating (`activationInFlight`) or could not read
 counts as neither. A shell
 whose event stream opens again (after a failure, a long sleep, or a rebuilt
-stream) compares admission and rebuilds if it changed, retrying a check that
-failed. Code that may have run in a window and ignores disposal cannot be
+stream) compares each plugin's admission and granted permissions, and stops
+the ones that changed, retrying a check that failed. Code that may have run in a window and ignores disposal cannot be
 unloaded without a reload: that window shows "{name} is no longer available"
 with Reload, and tries to reload each time it is hidden; an unsaved-work
 prompt can keep it open. Withdrawing the Home role, removing by

@@ -118,6 +118,7 @@
     "./engine-secret-storage": "./src/engine-secret-storage.ts",
     "./remote-task-engine": "./src/remote-task-engine.ts",
     "./engine-commands": "./src/engine-commands.ts",
+    "./engine-features": "./src/engine-features.ts",
     "./managed-engine-install": "./src/managed-engine-install.ts",
     "./conversation-context-boundary": "./src/conversation-context-boundary.ts",
     "./conversation-intent-summary": "./src/conversation-intent-summary.ts",

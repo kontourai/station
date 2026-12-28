@@ -360,6 +360,26 @@
   padding: 0 0 var(--k-space-2);
   border-bottom: 0;
 }
+.settings__profile-picture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-bottom: var(--k-space-4);
+}
+.settings__portrait {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--st-surface);
+  font-weight: 600;
+}
+.settings__portrait:not(:has(img)) {
+  border: 1px solid var(--k-line);
+}
 .settings__section-note {
   margin: 0;
   padding: var(--k-space-3) 0;
@@ -505,6 +525,7 @@
 .settings__toggle-row {
   display: flex;
   width: 100%;
+  min-height: var(--touch-target-min, var(--st-control-h));
   align-items: center;
   gap: 0.75rem;
   padding: 0.65rem 0.75rem;
@@ -884,19 +905,13 @@
   gap: var(--k-space-3);
   margin-bottom: var(--k-space-4);
 }
-.settings__notification-field,
-.settings__notification-sound {
+.settings__notification-field {
   display: grid;
   gap: var(--k-space-2);
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: var(--st-body);
 }
-.settings__notification-sound {
-  grid-template-columns: minmax(0, 1fr) minmax(7rem, 45%);
-  align-items: center;
-}
-
 /* ── Form help block ── */
 .settings__form-help-block {
   margin-top: 0.5rem;
@@ -1180,6 +1195,14 @@
 .settings__project-scope-label {
   color: var(--text-primary);
   font-weight: 600;
+}
+/* The editor's symmetric padding would put the last letters under the kit caret. */
+.settings .editor-select.control--select {
+  padding-inline-end: calc(
+    var(--k-space-3) +
+    var(--st-icon-sm) +
+    var(--k-space-1)
+  );
 }
 .settings__project-scope .settings__field-hint {
   flex-basis: 100%;

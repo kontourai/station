@@ -24,6 +24,13 @@ vi.mock('../contexts/ProjectsContext', () => ({
   }),
 }));
 
+vi.mock('@kontourai/station-sdk/workspace-pane', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk/workspace-pane')>()),
+  useProjectWorkspacePanesQuery: () => ({
+    data: { descriptors: [{ id: 'pane-1', name: 'Release board' }] },
+  }),
+}));
+
 let productName = 'Station';
 
 const phone = vi.hoisted(() => ({ value: false }));
@@ -35,6 +42,7 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 
 let breadcrumb: {
   projectSlug?: string;
+  paneDescriptorId?: string;
   section?: string;
   view?: unknown;
 } | null = null;
@@ -181,6 +189,16 @@ test('a Project that is not in the list has neither its slug nor an empty link i
   rerender(<Header onNavigate={onNavigate} />);
   expect(container.querySelector('.app-toolbar__breadcrumb')).toBeNull();
   expect(container.textContent).not.toContain('unknown-fixture');
+});
+
+test('a pane in a Project that is not in the list shows only its own name', async () => {
+  breadcrumb = { projectSlug: 'unknown-fixture', paneDescriptorId: 'pane-1' };
+  const { container } = render(<Header onNavigate={onNavigate} />);
+  await screen.findByText('Release board');
+  const trail = container.querySelector('.app-toolbar__breadcrumb');
+  // No slug, no empty link and no separator before it.
+  expect(trail?.textContent).toBe('Release board');
+  expect(trail?.querySelector('[role="link"]')).toBeNull();
 });
 
 test('until the list answers, the bar keeps the name’s place without showing the slug', async () => {

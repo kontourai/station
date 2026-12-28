@@ -5538,6 +5538,12 @@ function peerPendingRequestOf(
 }
 
 /**
+ * How long one status read of a task on a paired Station may take. Nobody waits
+ * for it, and a shorter one calls a Station behind a slow relay silent.
+ */
+const PEER_TASK_STATUS_TIMEOUT_MS = 5_000;
+
+/**
  * Reconcile compact delegator-side records from the peer's status endpoint.
  * This intentionally reads no peer events or output: Activity learns only the
  * lifecycle the existing delegation channel can prove.
@@ -5559,20 +5565,33 @@ export async function refreshPeerDelegationActivity(
         !isSessionLifecycleStateAtRest(session.lifecycleState ?? 'queued'),
     )
     .slice(-20);
-  await Promise.allSettled(
-    records.map((session) =>
-      observeDelegatedTask(
+  await Promise.all(
+    records.map(async (session) => {
+      const { taskId, environmentId } = session.delegation!;
+      if (!environmentId) return;
+      const askedAt = performance.now();
+      const answered = await observeDelegatedTask(
         {
-          taskId: session.delegation!.taskId,
-          environmentId: session.delegation!.environmentId,
+          taskId,
+          environmentId,
           userId: readAuthority.userId,
           readAuthority,
-          readTimeoutMs: 1_500,
+          readTimeoutMs: PEER_TASK_STATUS_TIMEOUT_MS,
         },
         orchestrationService,
         remote,
-      ),
-    ),
+      ).then(
+        () => true,
+        // What it said last stays, and is marked as that.
+        () => false,
+      );
+      orchestrationService.recordPeerDelegationRead({
+        taskId,
+        environmentId,
+        askedAt,
+        answered,
+      });
+    }),
   );
 }
 

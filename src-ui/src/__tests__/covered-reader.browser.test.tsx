@@ -16,12 +16,21 @@ import {registerDialogHistory} from './src-ui/src/components/dialog-history';
 import {navigationStore} from './src-ui/src/contexts/navigation-store';
 const probe = window.probe = {coverOnBack: false, landings: []};
 window.addEventListener('popstate', () => probe.landings.push(history.state?.__stationDialog ?? 'page'), true);
-const nativeBack = history.back.bind(history);
-history.back = () => {
-  nativeBack();
+const onBack = () => {
   if (!probe.coverOnBack) return;
   probe.coverOnBack = false;
   flushSync(() => probe.setPane(true));
+};
+const nativeBack = history.back.bind(history);
+history.back = () => {
+  nativeBack();
+  onBack();
+};
+const navigateBack = navigation.back.bind(navigation);
+navigation.back = options => {
+  const result = navigateBack(options);
+  onBack();
+  return result;
 };
 probe.close = () => navigationStore.setActiveChat(null, 'replace');
 probe.replace = (chat) => {probe.setPane(false); navigationStore.setActiveChat(chat, 'replace');};

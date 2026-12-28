@@ -11,6 +11,7 @@ import {
 const fields = [
   ['model', 'Model'],
   ['cost', 'Cost'],
+  ['estimates', 'Estimated costs'],
   ['duration', 'Duration'],
   ['tokens', 'Tokens'],
   ['time', 'Settled at'],
@@ -21,36 +22,46 @@ const fields = [
 export default function ReplySignatureCustomization({
   onClose,
   returnFocusTarget,
+  estimatesOnly = false,
 }: {
   onClose: () => void;
   returnFocusTarget?: HTMLElement;
+  estimatesOnly?: boolean;
 }) {
   const replySignature = useReplySignature();
   return (
     <Dialog
-      title="Reply signature"
-      closeLabel="Close reply signature"
+      title="Under each answer"
+      closeLabel="Close answer details"
       onClose={onClose}
       returnFocusTarget={returnFocusTarget}
     >
-      {fields.map(([field, label]) => (
-        <PageRow
-          key={field}
-          title={label}
-          control={
-            <Toggle
-              label={label}
-              checked={replySignature[field] ?? DEFAULT_REPLY_SIGNATURE[field]}
-              onChange={(checked) =>
-                deviceSettingsStore.update('replySignature', (current) => ({
-                  ...current,
-                  [field]: checked,
-                }))
-              }
-            />
-          }
-        />
-      ))}
+      {fields
+        .filter(([field]) => !estimatesOnly || field === 'estimates')
+        .map(([field, label]) => (
+          <PageRow
+            key={field}
+            className="page-row--control-inline"
+            title={label}
+            description={
+              field === 'estimates' ? 'Also applies to Usage.' : undefined
+            }
+            control={
+              <Toggle
+                label={label}
+                checked={
+                  replySignature[field] ?? DEFAULT_REPLY_SIGNATURE[field]
+                }
+                onChange={(checked) =>
+                  deviceSettingsStore.update('replySignature', (current) => ({
+                    ...current,
+                    [field]: checked,
+                  }))
+                }
+              />
+            }
+          />
+        ))}
     </Dialog>
   );
 }

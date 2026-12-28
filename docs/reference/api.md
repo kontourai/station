@@ -825,15 +825,13 @@ through a link anywhere below the git directory is ignored, and one whose path
 or file identity changes while it is read is discarded. A swap made and
 undone between those checks is not detected.
 
-`staleBecause` lists `commits` when `behind` reaches `checkoutStaleAfterCommits`
-(default 50), `age` when `behindSince` is at least `checkoutStaleAfterDays`
-(default 3) old, and `fetch-age` when `upstreamFetchedAt` is that old, even with
-nothing behind, because the local refs cannot show what a fetch would
-([config](config.md)). The whole read, file system included, is bounded at 15
-seconds; past that it answers `unreadable`. Facts are remembered per
-directory for ten seconds and concurrent reads join one read; a read that could not complete is not
-remembered, and thresholds apply on every request. The
-station-control `get_project` tool adds this answer as `checkoutFreshness`
+`staleBecause` lists `commits` when `behind` reaches 50, `age` when
+`behindSince` is at least three days old, and `fetch-age` when
+`upstreamFetchedAt` is that old, even with nothing behind. Local refs cannot
+show what a fetch would reveal. The whole read, including file access, has a
+15-second limit. After that it answers `unreadable`. Station remembers
+successful reads per directory for ten seconds. Concurrent requests share
+the same read. The station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
@@ -5079,7 +5077,7 @@ PUT /config/app
 ```
 
 ```json
-{ "defaultMaxOutputTokens": 8192 }
+{ "defaultChatFontSize": 18 }
 ```
 
 The [route](../../src-server/routes/system/config.ts) applies the settings
@@ -7211,8 +7209,9 @@ not SSE**. Its body uses `prompt`, optional `model`, `tools`, `maxSteps`, and
 ```
 
 For VoltAgent, an authored Agent cap bounds this invocation even when the
-request gives a higher `maxSteps`. An omitted request cap uses the Agent or
-Station fallback. Strands uses its own limits.
+request gives a higher `maxSteps`. If the request omits `maxSteps`, this route
+uses the Agent's cap or 200 steps when the Agent has no cap. Strands uses its
+own limits.
 
 With an explicit tools array, it builds a temporary Agent with the selected
 loaded tools. With a schema on that branch, it asks for JSON and parses the
@@ -8334,8 +8333,10 @@ successful proxy response previously shown here.
 projections, quiesces server modules/subscriptions, prepares and publishes the
 provider generation, and reconciles Agent state. A pending projection or runtime
 activation returns 202 with `success: false`. Completed responses include
-`loaded`; a failed quiescence/reload returns 500. It is not a raw unconditional
-"clear and reload everything" action.
+`loaded`; a failed quiescence/reload returns 500. Each app loads for itself: one
+whose code fails, or has not finished loading after 15 seconds, is named in
+`notLoaded` and keeps what it had, and the others load. It is not a raw
+unconditional "clear and reload everything" action.
 
 ### Get Plugin Providers
 
@@ -9931,8 +9932,10 @@ POST /invoke
 
 The [global owner](../../src-server/routes/agents/invoke-global.ts) builds a
 temporary Agent with selected tools from the runtime's global registry. The
-body also accepts `schema`, `model`, `structureModel`, and `system`. Model
-selection is `model` → configured `invokeModel` → `defaultModel`; structured
+body also accepts `schema`, `model`, `structureModel`, and `system`. Station
+prepends its shared instructions to `system` or, when that is empty or absent,
+to the Assistant's built-in prompt. An empty shared field adds nothing.
+Model selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 

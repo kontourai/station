@@ -575,7 +575,7 @@ describe('transcript: one work row per settled turn', () => {
       if (source === 'estimate') {
         fireEvent.click(screen.getByRole('menuitem', { name: 'Customize' }));
         const dialog = await screen.findByRole('dialog', {
-          name: 'Reply signature',
+          name: 'Under each answer',
         });
         try {
           for (const [label, value] of [

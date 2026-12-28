@@ -587,6 +587,13 @@ function openTaskForWorkItem(
   );
 }
 
+export class TaskProposalProjectConflictError extends Error {
+  constructor() {
+    super('This proposal was already accepted in another Project');
+    this.name = 'TaskProposalProjectConflictError';
+  }
+}
+
 /**
  * A create naming a work item that already has an open Task (review F5).
  * Carries only the open Task's id and Project: the caller may not be able
@@ -3113,9 +3120,7 @@ export class TaskGraphService {
         );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
-          throw new Error(
-            'This proposal was already accepted in another Project',
-          );
+          throw new TaskProposalProjectConflictError();
         return { data, result: { task: prior, existing: true } };
       }
       if (prior) {

@@ -11,10 +11,23 @@
   flex: 1 1 5rem;
   max-width: max-content;
 }
-/* A trailing action (Open room) sits on the name's row, not centered
-   against the name and topic together. */
+/* Who is here, the views and a trailing action (Open room) share the middle
+   line of the name's row, not of the name and topic together. The parts take
+   the row's height from the variable, not through `:has()`, which would restyle
+   the page on every insertion (has-invalidation-scope.test.ts). */
 .project-room__header:has(> .project-room__title .room-channel) {
+  --room-name-row: max(var(--touch-target-min, 0px), var(--st-control-h));
   align-items: flex-start;
+}
+.project-room__header
+  > :is(.project-room__waiting, .project-room__presence, .project-room__tabs) {
+  min-height: var(--room-name-row, 0px);
+}
+.project-room__header > .button {
+  margin-block: calc(
+    (var(--room-name-row, var(--st-control-h-sm)) - var(--st-control-h-sm)) /
+    2
+  );
 }
 .room-channel {
   display: flex;
@@ -51,8 +64,13 @@
   letter-spacing: inherit;
   color: var(--k-text);
 }
+.room-channel__static {
+  min-height: var(--room-name-row, 0px);
+}
 .room-channel__trigger {
-  min-height: 44px;
+  /* Its touch area stays 44px (control-recipes.css). */
+  position: relative;
+  min-height: var(--room-name-row, 44px);
   /* The hover wash extends past the text; the text stays on the content edge. */
   margin-inline-start: calc(-1 * var(--k-space-2));
   padding: 0 var(--k-space-2);

@@ -17,7 +17,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | Field | Description |
 |-------|-------------|
 | `name` | Display name |
-| `prompt` | Optional agent instructions. On its own engine, Station combines the default instructions with the authored instructions. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
+| `prompt` | Optional agent instructions. On its own engine, Station adds **Instructions for Station's own agents** before the Agent’s own instructions. The shared field starts empty. Station expands `{{key}}` when it builds the prompt. External engines receive authored text. Delivered as a system prompt where supported, or with the first message on Codex and other first-turn engines (and again with the next message when an ACP engine had to start a new session in place of the conversation; see [the ACP guide](acp.md#creation)) |
 | `model` | Station-engine model preference; see resolution order below |
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
@@ -559,9 +559,7 @@ protocol-version field, and there is no era selector to maintain.
 To restore a default, open the Agent’s **Advanced** page, clear **Region**,
 **Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
 Clearing one override keeps the others. **Steps per turn** is editable for
-custom Agents using Station’s VoltAgent runtime. For the built-in Station
-Agent, change the step limit under
-**Settings → General → Agent runs → Default max turns**.
+custom Agents using Station’s VoltAgent runtime. The built-in Assistant uses the framework’s own step limit.
 
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
@@ -577,8 +575,8 @@ Station guardrail declaration does not establish external enforcement:
 }
 ```
 
-- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset to inherit the Station fallback. Strands and external engines use their own limits.
-- `maxTokens` — maximum output tokens per model call (overrides `defaultMaxOutputTokens` from app.json)
+- `maxSteps` — top-level model-step cap per VoltAgent turn. Set 1–100 or leave it unset for a limit of 200 steps. Strands and external engines use their own limits.
+- `maxTokens` — maximum output tokens per model call (otherwise the model’s own limit applies)
 - `temperature` / `topP` — standard inference parameters. On VoltAgent, `topP` is ignored when `temperature` is also set (see the [config reference](../reference/config.md)).
 - `stopSequences` — accepted and typed, but not currently applied by any engine. Do not rely on it to constrain model output.
 

@@ -156,7 +156,11 @@ function AccountControls({
         <p>Invite someone from Project settings → People and access.</p>
       ) : (
         query.data.accounts.map((account) => (
-          <div className="local-accounts__row" key={account.accountId}>
+          <div
+            className="local-accounts__row"
+            key={account.accountId}
+            data-row-menu=""
+          >
             <div>
               <strong>{account.name}</strong>
               <p>

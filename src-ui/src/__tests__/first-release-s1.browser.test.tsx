@@ -718,7 +718,7 @@ test.each([1440, 390, 320])(
               page.getByRole('link', {
                 name:
                   section === 'skills'
-                    ? 'Write new skills in Customize › Skills'
+                    ? 'Turn it on, or write a new skill, in Customize › Skills'
                     : 'Add and sign in to servers in Customize › Tools',
               }),
             );

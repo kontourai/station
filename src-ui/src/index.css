@@ -4987,6 +4987,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        colour. The appearance's own sheet sets the share (visual-css.ts);
        with no scene there is none. */
     --station-page-veil: var(--station-page-veil-share, 0%);
+    --station-page-layer: none;
   }
 
   .app--with-sidebar {

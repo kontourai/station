@@ -245,7 +245,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         'shortcutOverrides',
         'modelPickerPreferences',
         // station#settings-revamp slice 4:
-        'showEstimatedCosts',
         'replySignature',
         'chatFontSize',
         'dockSlotPlacement',

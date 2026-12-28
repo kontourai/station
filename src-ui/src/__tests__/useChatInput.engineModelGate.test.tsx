@@ -50,7 +50,7 @@ vi.mock('@kontourai/station-sdk/client/session-engine-mode', () => ({
 vi.mock('@kontourai/station-sdk', () => ({
   useSkillsQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
-  useProviderCommandsQuery: () => ({ data: [] }),
+  useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
   useRunSkill: () => ({ mutateAsync: vi.fn() }),
   useSkillDetailReader: () => vi.fn(),
   agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],

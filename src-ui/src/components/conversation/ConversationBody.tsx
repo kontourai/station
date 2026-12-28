@@ -190,7 +190,7 @@ import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
-import { ErrorState, SkeletonList } from '../state';
+import { AttachedNotice, ErrorState, SkeletonList } from '../state';
 import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
 import {
@@ -3797,6 +3797,25 @@ function LiveConversationBody({
               }
             />
           )}
+          <div className="chat-command-notice">
+            <AttachedNotice
+              place="over"
+              side="top"
+              notice={
+                chatInput.commandNotice
+                  ? {
+                      tone: 'info',
+                      text: chatInput.commandNotice.text,
+                      attempt: chatInput.commandNotice.attempt,
+                      onDismiss: () =>
+                        updateChat(activeSession.id, {
+                          commandNotice: undefined,
+                        }),
+                    }
+                  : null
+              }
+            />
+          </div>
           <ConversationComposer
             activity={
               activeSession.conversationId &&

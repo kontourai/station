@@ -160,7 +160,8 @@
   padding-inline: calc(var(--k-space-3) + var(--k-border-thin));
 }
 
-/* The @ list floats above the frame so the conversation keeps its height. */
+/* The @ list lies over the conversation, from the frame upwards, at every
+   width: no message moves when it opens, narrows or closes. */
 .room-mention-picker {
   position: absolute;
   right: var(--k-space-4);
@@ -170,13 +171,30 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: calc(var(--k-space-6) * 9);
+  /* At most 40 % of what a phone’s keyboard leaves visible, so the room’s
+     header stays free. */
+  max-height: min(
+    calc(var(--k-space-6) * 9),
+    calc((100dvh - var(--visual-viewport-bottom-inset, 0px)) * 0.4)
+  );
   overflow-y: auto;
   padding: var(--k-space-1);
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--st-radius-card);
   background: var(--k-panel-raised);
   box-shadow: var(--st-elev-2);
+}
+
+/* Agents that are still being found: one row, where they will stand. */
+.room-mention-picker__finding {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .room-mention-picker__options {
@@ -248,12 +266,9 @@
   }
 }
 
-/* Phone layout: `useIsMobile` (MOBILE_MEDIA_QUERY) sets the class. */
 .room-composer--compact .room-mention-picker {
-  /* On a phone the list rides in the composer's flow, above the field, so it
-     never floats over a message's controls. */
-  position: static;
-  order: -1;
+  right: var(--k-space-3);
+  left: var(--k-space-3);
 }
 
 .room-composer.room-composer--compact {

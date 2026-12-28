@@ -744,29 +744,27 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
   );
 
   it.each([
-    ['/review', 'Enter a value for topic'],
-    ['/review ""', 'Enter a value for topic'],
-    ['/review " "', 'Enter a value for topic'],
+    ['/review', '/review needs: a value for “topic”.'],
+    ['/review ""', '/review needs: a value for “topic”.'],
+    ['/review " "', '/review needs: a value for “topic”.'],
     [
       '/review release notes prod extra',
-      'Use at most 3 arguments. Quote a value that contains spaces',
+      '/review takes at most 3 values; put quotes around one with spaces.',
     ],
-    ['/ping surplus', 'This command takes no arguments'],
-  ])(
-    'refuses %s without sending or counting a run',
-    async (input, diagnostic) => {
-      cachedAgentCatalog = [authoredAgent];
-      await sendSlashMessage(input);
-      expect(addEphemeralMessageMock).toHaveBeenCalledWith(sessionId, {
-        role: 'system',
-        // Command output answers what was typed: the next send clears it.
-        endsWhen: 'next-send',
-        content: expect.stringContaining(diagnostic),
-      });
-      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
-      expect(runSkillMock).not.toHaveBeenCalled();
-    },
-  );
+    ['/ping surplus', '/ping takes no values.'],
+  ])('refuses %s without sending or counting a run', async (input, reason) => {
+    cachedAgentCatalog = [authoredAgent];
+    await sendSlashMessage(input);
+    expect(updateChatMock).toHaveBeenCalledWith(sessionId, {
+      commandNotice: {
+        line: input,
+        text: `Nothing was sent. ${reason}`,
+        attempt: 1,
+      },
+    });
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    expect(runSkillMock).not.toHaveBeenCalled();
+  });
 
   it.each(['authored', 'skill'])(
     'preserves literal argument bytes through the %s send path',
@@ -805,17 +803,23 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     },
   );
 
-  it('forwards engine-owned ACP command text before authored argument validation', async () => {
-    const message = '/review "unterminated';
-    cachedAgentCatalog = [{ ...authoredAgent, engineConnectionType: 'acp' }];
-    await sendSlashMessage(message);
-    expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
-      'http://api.test',
-      expect.objectContaining({ message }),
-      expect.anything(),
-    );
-    expect(runSkillMock).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['/plan "unterminated', '/plan "unterminated'],
+    // The agent has a /review of its own; this names the engine's.
+    ['/engine:review "unterminated', '/review "unterminated'],
+  ])(
+    'forwards an ACP engine’s own command %s as typed, before any argument validation',
+    async (typed, message) => {
+      cachedAgentCatalog = [{ ...authoredAgent, engineConnectionType: 'acp' }];
+      await sendSlashMessage(typed);
+      expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+        'http://api.test',
+        expect.objectContaining({ message }),
+        expect.anything(),
+      );
+      expect(runSkillMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses the ordinary local send path for an invalid saved remote destination', async () => {
     activeChatsStore.updateChat(sessionId, { peerChatInvalid: true });

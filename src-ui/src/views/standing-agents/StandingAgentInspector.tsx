@@ -310,6 +310,7 @@ function StandingAgentRoutines({
             <div
               key={routine.id}
               className="standing-agent-routine content-stack"
+              data-row-menu=""
             >
               <strong>{routine.name}</strong>
               {routine.cron ? (

@@ -5,12 +5,13 @@ import { readProviderDurabilityProfile } from '@kontourai/station-contracts/prov
 import { resolveSkillCommandName } from '@kontourai/station-contracts/skill-command';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import {
+  type ProviderCommandDescriptor,
   useAgentMcpPromptsQuery,
   useFeaturePreviewsQuery,
   useProviderCommandsQuery,
   useSkillsQuery,
 } from '@kontourai/station-sdk';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
@@ -22,6 +23,7 @@ import {
 import {
   agentCommandSkills,
   declaredSkillCommandWord,
+  engineCommandAlias,
 } from '../utils/skill-command-catalog';
 
 export interface SlashCommand {
@@ -48,6 +50,8 @@ type CommandSourceGroup = {
   commands: SlashCommand[];
   gate?: { available: boolean; reason: string };
 };
+
+const NO_COMMANDS: ProviderCommandDescriptor[] = [];
 
 const CAPABILITY_LABELS = {
   mcp: 'MCP capability',
@@ -96,6 +100,8 @@ export function useSlashCommands(
    * one caller withheld an input.
    */
   availableModels: readonly SelectableModel[] = [],
+  /** The person is choosing a command right now. */
+  menuOpen = false,
 ) {
   const agents = useAgents();
   const { data: skills } = useSkillsQuery();
@@ -109,9 +115,14 @@ export function useSlashCommands(
     ? agents.find((a) => a.slug === agentSlug)
     : null;
   const isAcp = currentAgent?.engineConnectionType === 'acp';
-  const { data: acpCommandData = [] } = useProviderCommandsQuery('acp', {
-    enabled: isAcp,
-  });
+  const engineCommands = useProviderCommandsQuery('acp', { enabled: isAcp });
+  const { data: acpCommandData = NO_COMMANDS, refetch } = engineCommands;
+  // An engine lists its commands only once it runs, so what was read when the
+  // chat opened can be empty.
+  useEffect(() => {
+    if (menuOpen && isAcp) void refetch();
+  }, [menuOpen, isAcp, refetch]);
+  const engineConnectionId = currentAgent?.execution?.agentConnectionId;
 
   // #3284: prompts from the MCP servers in this agent's tool view. A Station
   // agent only — an ACP engine owns its own commands (above).
@@ -133,14 +144,22 @@ export function useSlashCommands(
 
   const acpCommands = useMemo(
     () =>
-      acpCommandData.map((command) => ({
-        cmd: command.name.startsWith('/') ? command.name : `/${command.name}`,
-        description:
-          command.description || command.argumentHint || 'Engine command',
-        isCustom: true,
-        source: 'acp' as const,
-      })),
-    [acpCommandData],
+      // Station lists the commands of every engine that runs.
+      acpCommandData
+        .filter(
+          ({ connectionIds }) =>
+            !engineConnectionId ||
+            !connectionIds ||
+            connectionIds.includes(engineConnectionId),
+        )
+        .map((command) => ({
+          cmd: command.name.startsWith('/') ? command.name : `/${command.name}`,
+          description:
+            command.description || command.argumentHint || 'Engine command',
+          isCustom: true,
+          source: 'acp' as const,
+        })),
+    [acpCommandData, engineConnectionId],
   );
 
   const catalog = useMemo(() => {
@@ -290,12 +309,28 @@ export function useSlashCommands(
       : [];
 
     if (isAcp) {
+      const own = new Set(
+        [...customCommands, ...skillCommands].map(({ cmd }) =>
+          cmd.toLowerCase(),
+        ),
+      );
       return mergeSlashCommandSources(
         [
           { source: 'builtin', commands: [usageSlashCommand] },
+          { source: 'custom', commands: customCommands },
+          { source: 'skill', commands: skillCommands },
+          ...disabledSkillGroups,
           {
             source: 'acp',
-            commands: acpCommands.filter(({ cmd }) => !isUsageCommand(cmd)),
+            // The person's command keeps the word; the engine's own stays in
+            // the menu under a name that always reaches the engine.
+            commands: acpCommands
+              .filter(({ cmd }) => !isUsageCommand(cmd))
+              .map((command) =>
+                own.has(command.cmd.toLowerCase())
+                  ? { ...command, cmd: engineCommandAlias(command.cmd) }
+                  : command,
+              ),
           },
         ],
         true,

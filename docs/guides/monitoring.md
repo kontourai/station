@@ -944,17 +944,15 @@ table to page through five groups at a time. On phones each value has its own
 label. **View receipts** opens individual records with separate reported costs
 and published-rate estimates. Open **Rate source** for tariff and route details.
 A reported amount comes from a usage record. An estimate needs token counts and
-matching rates. **Show estimates** controls visibility on this device. No engine
+matching rates. **Show estimates** controls whether estimates appear. No engine
 supplies a subscription fee allocation in this view. For actual charges, check
 the provider account.
 
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
-**Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, engine split, project filter and chart or
-table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them. While **Usage by agent** is off, saved
-Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+**Usage by agent** preview adds the Agent grouping. Choose a period, then use
+**Show**, **Over**, **Split by** and **Filter** to adjust the current view.
+Switching tabs keeps the period and resets the other filters.
 
 With **Station Fleet** enabled, open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
@@ -977,9 +975,11 @@ provider allowance read. Muse Code uses its native account read. The plan
 describes the account today. Recorded costs and estimates describe usage in
 the selected period.
 
-Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
-Settings → This device → Chat to hide estimated amounts on this device. Engine
-account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
+Use **Show estimates** in Monitoring → Usage or open **Settings → Chat →
+Under each answer**, choose **Customize** and change **Estimated costs**.
+This choice follows your account on this Station. Without a personal account,
+it stays on this device. Engine account activity, Profile insights and Project
+Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider
 allowance readings as Usage account meters.
@@ -1251,7 +1251,7 @@ for capture provenance, current-authority checks and measurement limits.
 **Breakdown** is closed. Expand it to see this chat, its subagents and
 delegated tasks, with each task’s figures and whether they count toward
 the total. A measured zero stays visible. If the only cost is an estimate
-and you turn off **Show estimated costs**, the total says **Estimates hidden**.
+and you turn off **Estimated costs**, the total says **Estimates hidden**.
 
 Station reads the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree)
 and applies [these counting rules](../../packages/shared/src/thread-usage-tree.ts).

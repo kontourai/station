@@ -483,6 +483,10 @@ function AmbientChatControllerStub() {
 // Chat reaches the dock two ways and both are stubbed to the same controller:
 // the model-less `ChatDock` mount, and — since #2045 — as a pane of the
 // region's host, which `RegionShells` renders through `renderAmbientChatPane`.
+// Reads the QueryClient, which this file renders App without.
+vi.mock('../components/StationEvidenceSource', () => ({
+  StationEvidenceSource: () => null,
+}));
 vi.mock('../components/chat-dock/ChatDock', () => ({
   ChatDock: () => <AmbientChatControllerStub />,
   renderAmbientChatPane: () => <AmbientChatControllerStub />,

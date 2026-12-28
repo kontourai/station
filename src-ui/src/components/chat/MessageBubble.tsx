@@ -92,7 +92,10 @@ import {
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
-import { TaskProposalDetails } from './TaskProposalDetails';
+import {
+  PendingTaskProposal,
+  TaskProposalDetails,
+} from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import {
   MarkerDisclosure,
@@ -1651,6 +1654,7 @@ function MessageBubbleComponent({
             answerSessionId &&
             (canExportContent ? (
               <LazyBoundary
+                key={JSON.stringify([answerSessionId, msg.turnId])}
                 load={loadTaskProposalCard}
                 shareAcrossMounts
                 componentProps={{
@@ -1660,7 +1664,13 @@ function MessageBubbleComponent({
                   turnId: msg.turnId,
                   projectId: activeSession.projectSlug,
                 }}
-                pending={<TaskProposalDetails proposal={taskProposal} />}
+                pending={
+                  <PendingTaskProposal
+                    proposal={taskProposal}
+                    sessionId={answerSessionId}
+                    turnId={msg.turnId}
+                  />
+                }
                 unavailable={(retry) => (
                   <>
                     <TaskProposalDetails proposal={taskProposal} />

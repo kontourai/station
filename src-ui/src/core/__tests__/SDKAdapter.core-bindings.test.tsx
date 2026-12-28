@@ -306,9 +306,11 @@ test('plugin command dispatch uses the core parse refusal and keeps the exact Do
   const state = activeChatsStore.getSnapshot()['sdk-core-test'];
   // The command did not run, so its line stays to be corrected (#5491).
   expect(state.input).toBe("/research 'unterminated");
-  expect(state.ephemeralMessages?.at(-1)?.content).toContain(
-    'Could not read /research',
-  );
+  expect(state.commandNotice).toEqual({
+    line: "/research 'unterminated",
+    text: "Nothing was sent. A quote (') is opened and never closed.",
+    attempt: 1,
+  });
   expect(closeCommands).toHaveBeenCalledOnce();
   expect(host.fetch).not.toHaveBeenCalled();
 });

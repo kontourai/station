@@ -35,3 +35,10 @@ export function deriveShareUiOrigin(origin: string): ShareUiOriginDecision {
     explanation: UNSHAREABLE_ORIGIN_EXPLANATION,
   };
 }
+
+/** Only canonical paths for items that can be reopened on this Station. */
+export function rowLinkUrl(path: string | null) {
+  if (!path || path.endsWith('/.') || path.endsWith('/..')) return null;
+  const ui = deriveShareUiOrigin(window.location.origin);
+  return ui.verified ? ui.origin + path : null;
+}

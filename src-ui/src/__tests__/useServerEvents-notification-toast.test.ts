@@ -84,7 +84,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       ...featureSettings,
       notificationSounds: {
         ...featureSettings.notificationSounds,
-        'job-failure': 'bell',
+        tone: 'pulse',
       },
     });
     handleNotificationDeliveredToast({
@@ -109,7 +109,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     await vi.waitFor(() =>
       expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
         'job-failure',
-        expect.objectContaining({ 'job-failure': 'bell' }),
+        expect.objectContaining({ tone: 'pulse' }),
       ),
     );
   });
@@ -129,7 +129,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
   // these: it toasts a background chat and stays quiet for the chat in front
   // of the user. The server record must not add a second toast.
   test.each(['turn-completed', 'turn-failed', 'turn-stopped'])(
-    'a turn-completion %s delivery is not toasted but still chimes',
+    'a turn-completion %s delivery skips the toast and delegates sound policy',
     async (category) => {
       handleNotificationDeliveredToast({
         source: 'turn-completion',

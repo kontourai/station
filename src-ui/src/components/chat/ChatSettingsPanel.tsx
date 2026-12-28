@@ -18,7 +18,7 @@ import {
   answerDeliveryModeOf,
   settingsForAnswerDelivery,
 } from '../../utils/answerDelivery';
-import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
+import { SETTINGS_DEEP_LINK_PATH } from '../../views/settings/settings-deep-link';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
@@ -318,22 +318,13 @@ export function ChatSettingsPanel({
         </fieldset>
       ) : null}
 
-      {/* #2144 decision 3: this panel STAYS a shortcut — the handful of
-          choices someone changes mid-conversation, where they are having it.
-          Chat's full set lives in Settings' own Chat section, and both
-          surfaces write the same device-settings keys through the same store,
-          so this is a link to the rest rather than a second copy of the
-          state. It lands on the first row this panel does not offer, so
-          "more" is literally where it takes you. */}
       <div className="chat-settings__section">
         <button
           type="button"
           className="chat-settings__link"
           onClick={() => {
             onClose();
-            navigate(
-              settingsDeepLinkUrl({ view: 'chat', highlight: 'diff-style' }),
-            );
+            navigate(`${SETTINGS_DEEP_LINK_PATH}?view=chat`);
           }}
         >
           More chat settings

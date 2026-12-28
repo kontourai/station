@@ -121,6 +121,8 @@ export interface WorkFacts {
   /** Recorded run root, resolved against this presentation's row identities. */
   runRootId?: string;
   station?: { id: string; label: string };
+  /** That Station didn't answer the last looks: the state is the last known. */
+  stationSilent?: true;
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
   activity?: WorkActivity;
@@ -365,6 +367,7 @@ export function buildWorkFacts({
         id: session.delegation.environmentId,
         label: pairedStationName(session.delegation.environmentName),
       };
+      if (session.delegation.statusUnavailable) entry.stationSilent = true;
     }
     if (
       session &&

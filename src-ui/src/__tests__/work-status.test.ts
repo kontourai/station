@@ -1190,3 +1190,29 @@ describe('blocking forms from server summaries across work surfaces', () => {
     },
   );
 });
+
+it('work on another Station that doesn’t answer is last known, without a clock that goes on', () => {
+  const elsewhere = (statusUnavailable?: true) => {
+    const { item, facts } = rowFor(
+      folded('runningTool', {
+        delegation: {
+          taskId: 'task:1',
+          environmentKind: 'peer',
+          environmentId: 'workshop',
+          environmentName: 'Workshop',
+          targetKind: 'agent',
+          targetId: 'codex',
+          ...(statusUnavailable ? { statusUnavailable } : {}),
+        },
+      }),
+    );
+    return workStatus(item, NOW, facts);
+  };
+  const known = elsewhere();
+  const silent = elsewhere(true);
+  expect(known.word).not.toContain('Last known');
+  expect(silent.word).toBe(`Last known: ${known.word}`);
+  expect(silent.tone).toBe('neutral');
+  expect(silent.since).toBeUndefined();
+  expect(silent.lane).toBe(known.lane);
+});

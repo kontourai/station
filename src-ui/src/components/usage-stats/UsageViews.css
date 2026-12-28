@@ -5,7 +5,6 @@
   gap: var(--k-space-4);
 }
 
-.usage-views__controls,
 .usage-views__header,
 .usage-views__tabs,
 .usage-views__legend {
@@ -95,14 +94,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: var(--k-space-3);
   align-items: center;
-}
-
-.usage-views__controls > .field {
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-}
-.usage-views__controls > .button {
-  margin-inline-start: auto;
 }
 
 .usage-chart__mark[data-active] {

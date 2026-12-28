@@ -284,6 +284,9 @@ Stations retain their own observations. Use **Resync** on the
 conversation, or **Retry** when the inbox says it could not refresh, to request
 fresh observations.
 
+Work you handed to another Station also says **Last known:** when that Station
+stops answering. Its next answer brings the current status back.
+
 The pending-message list above the composer also shows follow-ups Station
 holds in the open conversation's server inbox, marked **Held by Station**,
 including those submitted from another client. Its count covers every message

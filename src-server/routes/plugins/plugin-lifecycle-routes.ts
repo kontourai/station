@@ -1513,7 +1513,7 @@ export function registerPluginLifecycleRoutes(
               });
             }
 
-            const prepared = await preparePluginProviderGeneration(
+            const staged = await preparePluginProviderGeneration(
               pluginsDir,
               resolved.map((entry) => ({
                 pluginName: entry.pluginName,
@@ -1532,10 +1532,16 @@ export function registerPluginLifecycleRoutes(
             );
             const published = await publishPluginProviderGeneration(
               basis,
-              prepared,
+              staged.prepared,
+              undefined,
+              staged.failed,
             );
             await settleProviderAdapterRetirements?.();
-            return { success: true as const, loaded: published.length };
+            return {
+              success: true as const,
+              loaded: published.length,
+              ...(staged.failed.length ? { notLoaded: staged.failed } : {}),
+            };
           },
           { rediscoverSkills: true },
         );

@@ -325,6 +325,7 @@ function Harness({
     canModelSelect: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    commandNotice: undefined,
     modelNotice: undefined,
     modelQuery: null,
     commandQuery: null,
@@ -450,9 +451,9 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
   );
 }
 
-test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+function renderCommandChat(id: string) {
   const session: ChatSession = {
-    id: 'model-command',
+    id,
     title: 'Model choices',
     agentSlug: agent.slug,
     agentName: agent.name,
@@ -506,6 +507,36 @@ test('the Chats slash model picker excludes other engines and closes after a loc
       </PreviewProvider>
     </QueryClientProvider>,
   );
+  return session;
+}
+
+test('a command that was not sent says why on the box, once, until the line changes or it is dismissed', async () => {
+  const session = renderCommandChat('command-notice');
+  const user = userEvent.setup();
+  const box = await screen.findByRole('textbox');
+  const line = '/help "x';
+  const text = 'Nothing was sent. A quote (") is opened and never closed.';
+  const refused = (attempt: number) =>
+    act(() =>
+      activeChatsStore.updateChat(session.id, {
+        input: line,
+        commandNotice: { line, text, attempt },
+      }),
+    );
+  refused(1);
+  refused(2);
+  expect(screen.getAllByText(text)).toHaveLength(1);
+  expect(screen.queryByText(/Tried/)).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText(text)).toBeNull();
+  refused(1);
+  expect(screen.getByText(text)).toBeTruthy();
+  await user.type(box, '"');
+  expect(screen.queryByText(text)).toBeNull();
+});
+
+test('the Chats slash model picker excludes other engines and closes after a local choice', async () => {
+  const session = renderCommandChat('model-command');
   const user = userEvent.setup();
   await user.type(await screen.findByRole('textbox'), '/model ');
   await screen.findByRole('option', { name: /Large/ });

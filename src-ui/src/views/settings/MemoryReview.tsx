@@ -143,6 +143,7 @@ function QueueCard({
       className="memory-review__card"
       aria-label={item.question}
       tabIndex={-1}
+      data-row-menu=""
     >
       <div className="memory-review__card-head">
         {!open && !decided && (

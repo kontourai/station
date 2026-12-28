@@ -167,7 +167,7 @@ describe('RoomMentionPicker', () => {
   test.each([
     ['nobody matches', '@zzz', false, 'No people or agents match “zzz”'],
     ['nobody is here', '@', false, 'Nothing available'],
-    ['agents are still being found', '@', true, 'Finding people and agents'],
+    ['agents are still being found', '@', true, 'Finding agents…'],
   ])(
     'while %s there is no list, and the status says why',
     (_case, text, loading, said) => {
