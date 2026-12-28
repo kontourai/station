@@ -63,7 +63,7 @@ export function AccountWorkspace() {
 }
 
 function Identity() {
-  const { user, name, avatar, waiting } = useAccountIdentity();
+  const { user, name, avatar, waiting, fromApp } = useAccountIdentity();
   const { navigate } = useNavigationActions();
   const [lookup, setLookup] = useState(false);
   return (
@@ -73,18 +73,31 @@ function Identity() {
           <span className="account-avatar" aria-hidden="true">
             {avatar}
           </span>
-          <div>
-            <h2>{waiting ?? name}</h2>
-            {user?.alias && (
-              <Button variant="ghost" onClick={() => setLookup(true)}>
-                @{user.alias}
-              </Button>
+          <div className="account-person">
+            {fromApp && (
+              // An App can answer late: what it brings has its room already.
+              <div className="account-person__room" aria-hidden="true">
+                <h2>&nbsp;</h2>
+                <Button variant="ghost">@</Button>
+                <p>&nbsp;</p>
+                <p>&nbsp;</p>
+              </div>
             )}
-            {user?.title && <p>{user.title}</p>}
-            {user?.email && <p>{user.email}</p>}
+            <div className="account-person__shown">
+              <h2>{waiting ?? name}</h2>
+              {user?.alias && (
+                <Button variant="ghost" onClick={() => setLookup(true)}>
+                  @{user.alias}
+                </Button>
+              )}
+              {user?.title && <p>{user.title}</p>}
+              {user?.email && <p>{user.email}</p>}
+            </div>
           </div>
         </div>
-        <SignInBadge />
+        <div className={fromApp ? 'account-sign-in' : undefined}>
+          <SignInBadge />
+        </div>
       </section>
       <section className="profile-card account-links">
         <h2>Personal preferences</h2>
