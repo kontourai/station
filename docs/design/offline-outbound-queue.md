@@ -128,7 +128,7 @@ chat with nothing in the outbox, one on another Station, and one with a turn
 running keep their own status, and the notice clears at the next successful
 read of the queue.
 A first send with a private memory choice of `read-only` or `temporary`
-always needs an explicit **Retry** after confirmed non-delivery. The outbox
+always needs an explicit **Send now** after confirmed non-delivery. The outbox
 keeps its message key and choice together and uses the restricted chat
 route again. It never falls back to a Normal chat.
 
@@ -137,7 +137,7 @@ launch or reconnect: never received → sent again with the same key; started �
 done; received → asked again later; queued in Station’s inbox → retained for
 inspection (the outbox does not yet settle that answer); possibly started, or the conversation runs
 on another Station → kept as unconfirmed, with Check if it arrived, which asks Station once, reports the result,
-and never resends. A not-received answer enables an explicit Retry. More delivery actions → Copy message
+and never resends. A not-received answer enables an explicit Send now. More delivery actions → Copy message
 keeps the text available for recovery. The same menu offers Discard… that removes it only after the user confirms
 "I checked, discard it" with the risk stated (its key is retired, so it is never
 sent again).

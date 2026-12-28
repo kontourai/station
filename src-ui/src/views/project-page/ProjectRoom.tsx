@@ -1954,10 +1954,8 @@ function ProjectRoomSession({
         state === 'sending' ? (
           <span className="project-room__delivery">Sending…</span>
         ) : (
-          <span
-            className={`project-room__delivery${state === 'failed' ? ' project-room__delivery--failed' : ''}`}
-          >
-            <span>
+          <span className="project-room__delivery">
+            <span className="project-room__reason">
               {state === 'waiting'
                 ? 'Waiting for the connection. Goes by itself.'
                 : unsentReason(kept, mayWrite)}
@@ -1966,10 +1964,9 @@ function ProjectRoomSession({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Retry same message"
                 onClick={() => void send(message)}
               >
-                Retry
+                Send now
               </Button>
             )}
             {!mayWrite && !onlyHere && <CopyWords text={message.text} />}

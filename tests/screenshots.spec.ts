@@ -5568,14 +5568,14 @@ function roomConversationScreens(): Screen[] {
               await composer.fill('Can we move the review to 4pm?');
               await roomRegion.getByRole('button', { name: /^Send/ }).click();
               await expect(
-                roomRegion.getByRole('button', { name: /Retry/ }),
+                roomRegion.getByRole('button', { name: 'Send now' }),
               ).toBeVisible();
               if (viewport.width === MOBILE.width) {
                 await expectTouchTarget(
                   roomRegion.getByRole('button', {
-                    name: 'Retry same message',
+                    name: 'Send now',
                   }),
-                  'Retry',
+                  'Send now',
                 );
                 await expectTouchTarget(
                   roomRegion.getByRole('button', { name: 'Discard' }),

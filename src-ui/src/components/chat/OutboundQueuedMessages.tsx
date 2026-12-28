@@ -11,7 +11,6 @@ import type { FileAttachment } from '../../types';
 import { outboxTurnDeliveryState } from '../../utils/messageDeliveryState';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
-import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
@@ -29,7 +28,7 @@ interface OutboundQueuedTurn {
   mergedTurns?: readonly { content: string }[];
   /** Written for another Station (its address): waits for that Station. */
   waitingForStation?: string;
-  /** Held by another window or a closed one; sent only on Send. */
+  /** Held by another window or a closed one; sent only on Send now. */
   heldElsewhere?: true;
   /** The window holding this copy is proven closed. */
   heldByClosedWindow?: true;
@@ -169,8 +168,13 @@ export function OutboundQueuedMessages({
     canMergeWithNext: boolean,
   ): OverflowAction[] => {
     const movable = turn.status === 'pending' && !turn.heldElsewhere;
+    const editable =
+      movable ||
+      (turn.status === 'failed' &&
+        !isWorkspaceRefusedTurn(turn) &&
+        turn.refusalCode !== MODEL_PROVIDER_AMBIGUOUS_CODE);
     const actions: OverflowAction[] = [];
-    if (movable)
+    if (editable)
       actions.push({
         key: 'edit',
         label: 'Edit',
@@ -210,12 +214,14 @@ export function OutboundQueuedMessages({
               ),
             ),
       });
-    actions.push({
-      key: 'discard',
-      label: 'Discard',
-      tone: 'danger',
-      onSelect: () => discard(turn.clientTurnId),
-    });
+    // Beside "Send now" it is a button of its own.
+    if (movable)
+      actions.push({
+        key: 'discard',
+        label: 'Discard',
+        tone: 'danger',
+        onSelect: () => discard(turn.clientTurnId),
+      });
     return actions;
   };
 
@@ -321,9 +327,7 @@ export function OutboundQueuedMessages({
               turn={turn}
               onRetry={onRetry}
               onSendHeld={onSendHeld}
-              onEdit={() =>
-                setEditing({ id: turn.clientTurnId, value: turn.content })
-              }
+              onDiscard={() => discard(turn.clientTurnId)}
             />
             {workspaceRefused && (
               <span className="queued-messages__label">
@@ -362,19 +366,10 @@ export function OutboundQueuedMessages({
                 ) : null}
               </span>
             )}
-            {workspaceRefused ? (
-              // It can't be sent from here: New chat, or away with it.
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => discard(turn.clientTurnId)}
-              >
-                Dismiss
-              </Button>
-            ) : turn.status !== 'accepted' &&
-              turn.status !== 'invoking' &&
-              turn.status !== 'may-have-started' &&
-              editingId !== turn.clientTurnId ? (
+            {turn.status !== 'accepted' &&
+            turn.status !== 'invoking' &&
+            turn.status !== 'may-have-started' &&
+            editingId !== turn.clientTurnId ? (
               <ActionOverflowMenu
                 label="More message actions"
                 actions={rowActions(turn, index, canMergeWithNext)}
@@ -405,8 +400,8 @@ function HeldCopyNotice({ turn }: { turn: OutboundQueuedTurn }) {
       className="queued-messages__label queued-messages__label--held"
       title={
         turn.heldByClosedWindow
-          ? 'Queued in a window that closed. It is sent only when you press Send; messages after it still send.'
-          : 'Queued in another open window, which sends it when this turn ends. Send sends it from here instead.'
+          ? 'Queued in a window that closed. It is sent only when you press Send now; messages after it still send.'
+          : 'Queued in another open window, which sends it when this turn ends. Send now sends it from here instead.'
       }
     >
       {turn.heldByClosedWindow
@@ -421,13 +416,13 @@ function OutboundDeliveryNote({
   sessionId,
   turn,
   onRetry,
-  onEdit,
+  onDiscard,
   onSendHeld,
 }: {
   sessionId: string;
   turn: OutboundQueuedTurn;
   onRetry: (key: string) => Promise<void>;
-  onEdit: () => void;
+  onDiscard: () => void;
   onSendHeld?: (turn: OutboundQueuedTurn) => Promise<void>;
 }) {
   const target = useOptionalConversationConnection();
@@ -483,15 +478,14 @@ function OutboundDeliveryNote({
               : undefined,
           canRetry: !ambiguous && !isWorkspaceRefusedTurn(turn),
           retry: () => onRetry(turn.clientTurnId),
-          edit:
-            state === 'not-sent' && !ambiguous
-              ? async () => {
-                  onEdit();
-                  return null;
-                }
-              : uncertain
-                ? port.edit
-                : undefined,
+          // A message that was not sent is edited in its row, from its menu.
+          edit: uncertain ? port.edit : undefined,
+          discard: uncertain
+            ? port.discard
+            : async () => {
+                onDiscard();
+                return null;
+              },
           check:
             !turn.waitingForStation &&
             (uncertain || state === 'awaiting-confirmation')

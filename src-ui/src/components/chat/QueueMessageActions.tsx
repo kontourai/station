@@ -37,7 +37,7 @@ export function QueueMessageActions({
   }, [draftBusy]);
   const actions: MessageAction[] = [];
   if (signIn) actions.push({ label: 'Sign in', run: signIn });
-  if (sendAgain) actions.push({ label: 'Send again', run: sendAgain });
+  if (sendAgain) actions.push({ label: 'Send now', run: sendAgain });
   if (continueChat)
     actions.push({ label: 'Continue in a new chat', run: continueChat });
   const editMessage =
@@ -45,30 +45,30 @@ export function QueueMessageActions({
     (() => {
       if (!edit()) setAttempt((count) => count + 1);
     });
-  const editInMenu = continueChat || signIn;
-  if (editMessage && !editInMenu)
-    actions.push({ label: 'Edit', run: editMessage });
+  // In the menu, unless it is the only way out.
+  const editIsAll = editMessage && !actions.length;
+  if (editIsAll) actions.push({ label: 'Edit', run: editMessage });
   const [primary, secondary, ...remaining] = actions;
   const overflow: OverflowAction[] = remaining.map(({ label, run }) => ({
     key: label,
     label,
     onSelect: run,
   }));
-  if (editMessage && editInMenu)
+  if (editMessage && !editIsAll)
     overflow.push({ key: 'edit', label: 'Edit', onSelect: editMessage });
   if (openEngines)
     overflow.push({ key: 'engines', label: 'Engines', onSelect: openEngines });
-  if (remove)
+  if (remove && secondary)
     overflow.push({
-      key: 'delete',
-      label: 'Delete',
+      key: 'discard',
+      label: 'Discard',
       onSelect: remove,
       tone: 'danger',
     });
 
   function button(
     action: MessageAction | undefined,
-    variant: 'primary' | 'secondary',
+    variant: 'primary' | 'secondary' | 'ghost',
   ) {
     return (
       action && (
@@ -100,7 +100,11 @@ export function QueueMessageActions({
         label="Message actions"
         primaryFirst
         primary={button(primary, 'primary')}
-        secondary={button(secondary, 'secondary')}
+        secondary={
+          secondary
+            ? button(secondary, 'secondary')
+            : button(remove && { label: 'Discard', run: remove }, 'ghost')
+        }
         overflowLabel="More message actions"
         overflow={overflow}
       />

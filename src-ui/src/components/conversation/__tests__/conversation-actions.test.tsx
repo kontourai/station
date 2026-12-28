@@ -211,7 +211,7 @@ test.each(['host', 'direct', 'relay'] as const)(
     await user.click(
       screen.getByRole('button', { name: 'Check if it arrived' }),
     );
-    await user.click(await screen.findByRole('button', { name: 'Retry' }));
+    await user.click(await screen.findByRole('button', { name: 'Send now' }));
     expect(calls).toEqual([
       {
         url: `${connection.targetApiBase}/api/orchestration/commands`,

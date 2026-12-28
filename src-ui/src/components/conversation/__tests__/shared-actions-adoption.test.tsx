@@ -583,7 +583,7 @@ test.each(['queued', 'unconfirmed', 'refused'] as const)(
     );
     fireEvent.click(screen.getByRole('button', { name: /pending message/ }));
     expect(screen.getByText('An ordered follow-up')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
     if (status === 'queued')
       expect(screen.getByRole('img', { name: 'Received' })).toBeTruthy();
     if (status === 'refused')

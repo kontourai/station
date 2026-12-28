@@ -137,9 +137,22 @@
   font-size: var(--k-text-sm);
 }
 
-.project-room__delivery--failed {
-  color: var(--k-negative);
-  font-weight: 600;
+.project-room__reason {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-room__reason > b {
+  color: var(--st-danger-ink);
+  font-weight: 500;
+}
+
+.project-room--compact .project-room__reason {
+  flex-basis: 100%;
 }
 
 .project-room__delivery .button {
@@ -245,7 +258,7 @@
 .project-room--compact button,
 .project-room--compact .project-room__delivery .button {
   /* The delivery row's compact sizing is more specific; phones still get
-     44px Retry and Discard (#4810 review 6). */
+     44px Send now and Discard (#4810 review 6). */
   min-height: 44px;
   min-width: 44px;
 }

@@ -103,6 +103,14 @@ function renderBubble(message = bubbleMessage()) {
   return { bubble };
 }
 
+/** Edit sits in the bubble's own ⋯ menu, not a second overflow. */
+async function editUnsent(bubble: HTMLElement) {
+  fireEvent.click(
+    await within(bubble).findByRole('button', { name: 'More message actions' }),
+  );
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+}
+
 /** The delivery note's one status region (its fact, once past Sending). */
 function statusText(bubble: HTMLElement): string | null | undefined {
   const region = bubble.querySelector('.message-delivery__status');
@@ -262,10 +270,12 @@ describe('MessageBubble delivery state', () => {
     const { bubble } = renderBubble(message);
     expectLine(bubble, 'Not sent');
     expect(within(bubble).getByText(description)).toBeTruthy();
-    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      within(bubble).queryByRole('button', { name: 'Send now' }),
+    ).toBeNull();
   });
 
-  it('not-sent: Retry resends the same key; no Check', async () => {
+  it('not-sent: Send now resends the same key; no Check', async () => {
     setChat({
       outboundQueuedTurns: [
         { clientTurnId: KEY, content: TEXT, createdAt: 1, status: 'failed' },
@@ -277,7 +287,7 @@ describe('MessageBubble delivery state', () => {
     expect(
       within(bubble).queryByRole('button', { name: 'Check if it arrived' }),
     ).toBeNull();
-    fireEvent.click(within(bubble).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(bubble).getByRole('button', { name: 'Send now' }));
     await waitFor(() => expect(outbox.retry).toHaveBeenCalledWith(KEY));
     expect(outbox.enqueue).not.toHaveBeenCalled();
   });
@@ -285,7 +295,7 @@ describe('MessageBubble delivery state', () => {
   it.each([
     ['chat-part-somebody-elses', false],
     [undefined, true],
-  ])('not-sent with the code %s: Retry offered: %s', (code, offered) => {
+  ])('not-sent with the code %s: Send now offered: %s', (code, offered) => {
     const message = bubbleMessage({
       deliveryNotice: {
         clientTurnId: KEY,
@@ -300,9 +310,11 @@ describe('MessageBubble delivery state', () => {
     const { bubble } = renderBubble(message);
     expectLine(bubble, 'Not sent');
     expect(within(bubble).getByText('Why it was not sent.')).toBeTruthy();
-    expect(within(bubble).getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(
-      within(bubble).queryByRole('button', { name: 'Retry' }) !== null,
+      within(bubble).getByRole('button', { name: 'Discard' }),
+    ).toBeTruthy();
+    expect(
+      within(bubble).queryByRole('button', { name: 'Send now' }) !== null,
     ).toBe(offered);
     expect(within(bubble).queryByText('Details')).toBeNull();
   });
@@ -315,7 +327,7 @@ describe('MessageBubble delivery state', () => {
       ],
     });
     const { bubble } = renderBubble();
-    fireEvent.click(within(bubble).getByRole('button', { name: 'Edit' }));
+    await editUnsent(bubble);
     await waitFor(() => expect(outbox.discard).toHaveBeenCalledWith(KEY));
     const chat = activeChatsStore.getSnapshot()[CHAT];
     expect(chat?.input).toBe(TEXT);
@@ -332,7 +344,7 @@ describe('MessageBubble delivery state', () => {
       ],
     });
     const { bubble } = renderBubble();
-    fireEvent.click(within(bubble).getByRole('button', { name: 'Edit' }));
+    await editUnsent(bubble);
     await waitFor(() =>
       expect(activeChatsStore.getSnapshot()[CHAT]?.input).toBe(
         `something newer\n\n${TEXT}`,
@@ -347,15 +359,7 @@ describe('MessageBubble delivery state', () => {
       ],
     });
     const { bubble } = renderBubble();
-    // Discard sits in the bubble's own ⋯ menu, not a second overflow.
-    fireEvent.click(
-      await within(bubble).findByRole('button', {
-        name: 'More message actions',
-      }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Discard unsent message' }),
-    );
+    fireEvent.click(within(bubble).getByRole('button', { name: 'Discard' }));
     await waitFor(() =>
       expect(
         activeChatsStore
@@ -375,16 +379,7 @@ describe('MessageBubble delivery state', () => {
       ],
     });
     const { bubble } = renderBubble();
-    // Discard is the row's third action, behind its overflow menu.
-    // Discard sits in the bubble's own ⋯ menu, not a second overflow.
-    fireEvent.click(
-      await within(bubble).findByRole('button', {
-        name: 'More message actions',
-      }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Discard unsent message' }),
-    );
+    fireEvent.click(within(bubble).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(outbox.discard).toHaveBeenCalledWith(KEY));
     expect((await within(bubble).findByRole('alert')).textContent).toContain(
       'Try again in a moment.',
@@ -404,7 +399,9 @@ describe('MessageBubble delivery state', () => {
     const { bubble } = renderBubble();
     expectOutlined(bubble, 'unconfirmed');
     expectLine(bubble, 'May have reached the agent');
-    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      within(bubble).queryByRole('button', { name: 'Send now' }),
+    ).toBeNull();
     fireEvent.click(
       within(bubble).getByRole('button', { name: 'Check if it arrived' }),
     );

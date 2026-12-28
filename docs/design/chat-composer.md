@@ -1473,8 +1473,8 @@ announces the received fact. Exceptions keep one short line with their action,
 folded open in place (grid rows `0fr` to `1fr`, so neighbours do not jump):
 "Sends when connected", "No answer yet. Resends only if it never arrived.",
 "Waits for the unsent message above", "Waits for its own Station", "Queued.
-Sends after this reply.", "Not sent" with Retry and Edit (Discard is in the
-bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
+Sends after this reply.", "Not sent" with Send now and Discard (Edit is in
+the bubble's ⋯ menu), "May have reached the agent" with Check if it arrived, and
 "Not confirmed" for this window's send with no answer. While Station still
 tries or looks by itself, the line has no button: copy, edit and Discard… are in
 its ⋯ menu, and nothing else in the chat repeats the line. The outline stays solid

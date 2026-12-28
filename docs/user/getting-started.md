@@ -2035,11 +2035,11 @@ When something needs your attention instead, the bubble opens one short line:
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived. There is nothing to press
 - **Waits for the unsent message above**: messages in a chat go in order, so a
-  message waits until an earlier one that was not sent is retried or discarded
+  message waits until an earlier one that was not sent is sent or discarded
 - **Waits for its own Station**, for a message written for another Station
-- **Not sent**, with **Retry** (the same message again, never a second copy) and
-  **Edit** (the text goes back to the composer); **Discard unsent message** is in
-  the message's **⋯** menu (on a phone, listed in its sheet)
+- **Not sent**, with **Send now** (the same message again, never a second copy)
+  and **Discard**; **Edit** (the text goes back to the composer) is in the
+  message's **⋯** menu (on a phone, listed in its sheet)
 - **May have reached the agent**, with **Check if it arrived**, which asks
   Station again and never resends
 - **Not confirmed**, for a message this device sent with no answer from Station
