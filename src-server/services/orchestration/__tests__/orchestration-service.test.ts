@@ -1,3 +1,4 @@
+import { withStartDeadline } from '../../execution-target/start-deadline.js';
 import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
@@ -28972,6 +28973,30 @@ describe('OrchestrationService', () => {
     } finally {
       timeout.mockRestore();
     }
+  });
+
+  test('the last readiness check cannot start a second wait after the shared deadline', async () => {
+    const getPrerequisites = vi.fn(async () => []);
+    const adapter = Object.assign(new FakeAdapter('claude', []), {
+      getPrerequisites,
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = withStartDeadline(
+      () =>
+        service.dispatch({
+          type: 'startSession',
+          input: { threadId: 'spent-time', provider: 'claude' },
+        }),
+      '0',
+    );
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(adapter.startSession).not.toHaveBeenCalled();
   });
 
   test('rejects startSession when required prerequisites are missing', async () => {

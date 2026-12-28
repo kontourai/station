@@ -1013,16 +1013,17 @@ accepted, so it cannot carry an endpoint or credential.
 
 ### While the agents are being read again
 
-After a sign-in or a changed setting Station reads its agents again, which takes a
-moment. A message or a continuation that arrives meanwhile waits for them and then
-goes out once; nothing is reserved or sent before that, so a caller that goes away
-during the wait has sent nothing. After about 25 seconds the request is refused with
-`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+After a sign-in or a settings change, Station reads its Agents again. A message
+or continuation waits for that read before reserving a key or sending anything.
+If the caller leaves during this wait, nothing has been sent. The Agent read,
+engine checks and local relay share 25 seconds. If the Agent list is still
+refreshing when time runs out, Station returns `code: "agents_refreshing"`.
+The caller can retry with the same `clientTurnId`.
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
 
 A reload can also begin after Station reserves the message and before its own
-engine receives it. Station waits up to 20 seconds for that reload. If the
+engine receives it. Station gives that reload up to 20 seconds of the time left. If the
 Agent changed, disappeared or did not finish loading, the local relay can
 confirm a refusal with `code: "agent_configuration_changed"` and
 `failurePhase: "refused"`. Nothing was sent to the engine. Keep the text for
@@ -1034,8 +1035,7 @@ preparation. Its refusal carries `agent_start_cancelled` and the same
 ### While the Agent's engine is being asked
 
 Station checks the Agent's own engine at start, even if a list showed it as ready.
-It waits up to 25 seconds for an answer. Either of these refusals means nothing
-was sent.
+It waits only for the time left. Either refusal below means nothing was sent.
 
 - `engine_no_answer` means the engine has not answered. Station keeps checking,
   so the same request can succeed later. A held follow-up keeps its place.

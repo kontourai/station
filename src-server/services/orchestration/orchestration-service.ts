@@ -420,6 +420,7 @@ import {
   EngineCannotStartError,
   notAnsweredYet,
 } from '../execution-target/engine-cannot-start.js';
+import { remainingStartMs } from '../execution-target/start-deadline.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -1075,9 +1076,6 @@ export function classifyTurnDispatchOrigin(
   const actor = clientOrigin?.actor.kind;
   return actor === 'operator' || actor === 'device' ? 'interactive' : 'unknown';
 }
-
-/** Below the 30 seconds after which the web app's proxy gives a request up. */
-const START_CHECK_LIMIT_MS = 25_000;
 
 function chatStartGateReason(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown';
@@ -20161,8 +20159,10 @@ export class OrchestrationService {
     threadId?: string,
   ): Promise<Prerequisite[]> {
     if (!adapter.getPrerequisites) return [];
-    const limit = AbortSignal.timeout(START_CHECK_LIMIT_MS);
+    const left = remainingStartMs();
+    const limit = left ? AbortSignal.timeout(left) : AbortSignal.abort();
     try {
+      limit.throwIfAborted();
       const read = adapter.getPrerequisites({
         connectionId,
         // #5869: only an adapter that can answer from a saved model

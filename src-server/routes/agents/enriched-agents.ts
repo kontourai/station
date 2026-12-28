@@ -1,4 +1,9 @@
 import type { ManagedAvailabilityDiagnosis } from '../../runtime/plugins/runtime-provider-resolution.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 /** Registry-backed enriched Agent catalog routes. */
 
 import {
@@ -1170,12 +1175,23 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         isStationAgentIdentity(slug) &&
         deps.assistantEngineUndecided?.()
       ) {
-        const waited = new AbortController();
-        await Promise.race([
-          deps.settleAssistantEngine?.(),
-          sleep(ASSISTANT_ENGINE_WAIT_MS, waited.signal),
-        ]);
-        waited.abort();
+        const left = remainingStartMs(
+          startDeadline(c.req.header(START_REMAINING_HEADER)),
+        );
+        if (left) {
+          const waited = new AbortController();
+          try {
+            await Promise.race([
+              deps.settleAssistantEngine?.(),
+              sleep(
+                Math.min(ASSISTANT_ENGINE_WAIT_MS, left),
+                AbortSignal.any([waited.signal, c.req.raw.signal]),
+              ),
+            ]);
+          } finally {
+            waited.abort();
+          }
+        }
       }
       const { agents, stable, catalogAsOf } = await readCatalogWithRetry({
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,

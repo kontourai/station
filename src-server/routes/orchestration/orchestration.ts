@@ -1,6 +1,10 @@
 import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import { personStreamCarries } from '../../security/person-stream-audience.js';
 import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+import {
+  START_REMAINING_HEADER,
+  withStartDeadline,
+} from '../../services/execution-target/start-deadline.js';
 
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
@@ -2977,6 +2981,13 @@ export function createOrchestrationRoutes(
   },
 ): Hono {
   const app = new Hono();
+  for (const path of ['/chat/*', '/delegations']) {
+    app.use(path, (c, next) =>
+      c.req.method === 'POST'
+        ? withStartDeadline(next, c.req.header(START_REMAINING_HEADER))
+        : next(),
+    );
+  }
   /**
    * Readers held to Project roles: they get a chat without its folder. Asked
    * once per request; one that can't be told is held (fail closed).

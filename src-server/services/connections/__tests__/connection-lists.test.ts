@@ -1,5 +1,6 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { withStartDeadline } from '../../execution-target/start-deadline.js';
 import { ConnectionLists } from '../connection-lists.js';
 import type { ConnectionService } from '../connection-service.js';
 
@@ -74,6 +75,17 @@ test('one that never answers ends the start before the page gives up', async () 
   const started = start('codex');
   await pass(25_000);
   expect(await started).toMatchObject({ readiness: 'no-answer' });
+});
+
+test('a start that spent 23 seconds choosing an engine gives its check only two more', async () => {
+  engine = { status: 'ready', config: {} };
+  takesMs = 3_000;
+  await withStartDeadline(async () => {
+    await pass(23_000);
+    const started = start('codex');
+    await pass(2_000);
+    expect(await started).toMatchObject({ readiness: 'no-answer' });
+  });
 });
 
 test('one that answered "not ready" is refused at once, not waited for', async () => {

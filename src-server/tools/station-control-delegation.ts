@@ -166,6 +166,10 @@ import {
   matchVerifiedRemoteProjectPath,
   resolveExecutionTarget,
 } from '../services/execution-target/execution-target-resolver.js';
+import {
+  boundStart,
+  startWaitHeaders,
+} from '../services/execution-target/start-deadline.js';
 import { sameOwner } from '../services/identity/operator-owner.js';
 import {
   CreateRequestConflictError,
@@ -367,6 +371,7 @@ function readTargetAgent(
         headers: {
           ...access.requestOptions?.headers,
           [READ_FOR_START_HEADER]: '1',
+          ...startWaitHeaders(),
         },
       })) as ExecutionTargetAgentView,
   );
@@ -2282,6 +2287,9 @@ async function postCanonical<T>(
       headers: {
         'content-type': 'application/json',
         ...(target.requestOptions?.headers ?? {}),
+        ...(path === '/api/orchestration/delegations'
+          ? startWaitHeaders()
+          : {}),
       },
       body: JSON.stringify(body),
     },
@@ -2558,6 +2566,7 @@ async function postDelegationJson(
     headers: {
       'content-type': 'application/json',
       ...(target.requestOptions?.headers ?? {}),
+      ...(path === '/api/orchestration/delegations' ? startWaitHeaders() : {}),
     },
     body: JSON.stringify(body),
   });
@@ -2756,6 +2765,7 @@ async function postForegroundMessage(
       headers: {
         'content-type': 'application/json',
         ...(target.requestOptions?.headers ?? {}),
+        ...startWaitHeaders(),
       },
       body: JSON.stringify(body),
     });
@@ -3322,6 +3332,7 @@ async function readConnection(
       headers: {
         ...target.requestOptions?.headers,
         [READ_FOR_START_HEADER]: '1',
+        ...startWaitHeaders(),
       },
     },
     `Engine connection '${id}' is unavailable`,
@@ -6294,7 +6305,9 @@ function bindDelegationGrantCurrent(
   return () => read?.()?.id === id;
 }
 
-export async function delegateTask(
+export const delegateTask = boundStart(startDelegatedTask);
+
+async function startDelegatedTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,
@@ -8018,7 +8031,11 @@ function delegatedTargetOrigin(
   return facts.taskBound || facts.delegatedChild ? 'delegation' : 'unknown';
 }
 
-export async function executeExecutionTargetMessage(
+export const executeExecutionTargetMessage = boundStart(
+  startExecutionTargetMessage,
+);
+
+async function startExecutionTargetMessage(
   input: AuthorityBearingForegroundMessageInput,
   orchestrationService?: OrchestrationService,
   admission?: ForegroundInvocationAdmission,
@@ -9239,7 +9256,11 @@ export async function matchFollowUpTargetBinding(
   return undefined;
 }
 
-export async function continueExecutionTargetMessage(
+export const continueExecutionTargetMessage = boundStart(
+  continueWithinDeadline,
+);
+
+async function continueWithinDeadline(
   input: ContinueForegroundMessageInput,
   orchestrationService?: OrchestrationService,
   remote?: RemoteStationForwarder,

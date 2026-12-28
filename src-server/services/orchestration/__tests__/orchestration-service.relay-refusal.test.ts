@@ -451,6 +451,31 @@ test('Stop cancels only the waiting message before the local relay prepares it',
   expect(f.relayCalls()).toBe(1);
 });
 
+test('a reload in the local relay gets only the time left by the outer start', async () => {
+  let elapsed = 0;
+  const now = Date.now;
+  const f = await relay({
+    active: true,
+    agentConfigurationReload: () => new Promise<never>(() => {}),
+  });
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + elapsed);
+  f.beforeRelay(() => {
+    elapsed = 25_001;
+  });
+  try {
+    await expect(f.sdk.continue('spent-at-relay')).rejects.toMatchObject({
+      code: 'agent_configuration_changed',
+      failurePhase: 'refused',
+      retryable: false,
+    });
+    expect(f.claim).not.toHaveBeenCalled();
+    expect(f.streamText).not.toHaveBeenCalled();
+    expect(f.relayCalls()).toBe(1);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test('the local relay proves a configuration refusal before preparing a message and keeps the settled key closed', async () => {
   const f = await relay({ active: true, reloading: true });
   await expect(f.sdk.continue('during-reload')).rejects.toMatchObject({

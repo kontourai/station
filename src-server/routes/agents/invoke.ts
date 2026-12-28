@@ -21,6 +21,7 @@ import {
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import { startDeadline } from '../../services/execution-target/start-deadline.js';
 import {
   FeaturePreviewDisabledError,
   requireFeaturePreview,
@@ -160,11 +161,13 @@ export function createInvokeRoutes(
     try {
       const slug = param(c, 'slug');
       const toolName = param(c, 'toolName');
+      const deadline = startDeadline();
       const toolArgs = await c.req.json();
       await waitForAgentConfiguration(
         ctx,
         runtimeAgentKey(slug),
         c.req.raw.signal,
+        deadline,
       );
       return await invokeAgentTool(ctx, slug, toolName, toolArgs, startTime, {
         userId: getCachedUser().alias,
@@ -191,8 +194,14 @@ export function createInvokeRoutes(
           schema: schemaJson,
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
+        const deadline = startDeadline();
         await ctx.waitForAgentTools?.(runtimeSlug);
-        await waitForAgentConfiguration(ctx, runtimeSlug, c.req.raw.signal);
+        await waitForAgentConfiguration(
+          ctx,
+          runtimeSlug,
+          c.req.raw.signal,
+          deadline,
+        );
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         const appConfig = ctx.appConfig;

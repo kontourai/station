@@ -39,6 +39,7 @@ const turnCorrelations = new AsyncLocalStorage<{
 // In-process only. Once preparation can have effects, Stop must go through
 // normal turn cancellation and can no longer promise a pre-start refusal.
 export interface RelayAdmission {
+  readonly deadline?: number;
   signal: AbortSignal;
   closed: boolean;
 }

@@ -38,6 +38,12 @@ import {
   ForegroundMessageTurnIdentityUnavailableError,
 } from '../execution-target-execution.js';
 import { CATALOG_REFRESHING_REASON } from '../execution-target-resolver.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startWaitHeaders,
+  withStartDeadline,
+} from '../start-deadline.js';
 
 function createRepo() {
   const path = mkdtempSync(join(tmpdir(), 'station-execution-worktree-'));
@@ -213,11 +219,9 @@ describe('executeForegroundMessage', () => {
 
   test('the wait ends with the reason, before a proxy in between gives up', async () => {
     const { deps } = whileAgentsAreReadAgain();
-    const now = performance.now.bind(performance);
+    const now = Date.now;
     let later = 0;
-    const clock = vi
-      .spyOn(performance, 'now')
-      .mockImplementation(() => now() + later);
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + later);
     try {
       const sent = executeForegroundMessage(hello, deps);
       const refused = expect(sent).rejects.toMatchObject({
@@ -226,6 +230,36 @@ describe('executeForegroundMessage', () => {
       later = 29_000;
       await refused;
       expect(deps.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('resolving the Agent and starting the Session spend the same allowance as the turn', async () => {
+    const deps = dependencies();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const getAgent = deps.getAgent;
+    deps.getAgent = async (...args) => {
+      now += 16_000;
+      return getAgent(...args);
+    };
+    const waits: number[] = [];
+    deps.startSession = async () => {
+      waits.push(remainingStartMs());
+      now += 7_000;
+      return undefined;
+    };
+    deps.sendTurn = async () => {
+      waits.push(Number(startWaitHeaders()[START_REMAINING_HEADER]));
+      return { turnId: 'sent' };
+    };
+    try {
+      await expect(
+        withStartDeadline(() => executeForegroundMessage(hello, deps), '24000'),
+      ).resolves.toMatchObject({ providerTurnId: 'sent' });
+      expect(waits).toEqual([8_000, 1_000]);
+      expect(remainingStartMs()).toBe(25_000);
     } finally {
       clock.mockRestore();
     }

@@ -13,6 +13,10 @@ import {
 } from '../../runtime/plugins/agent-configuration-ready.js';
 import { ModelNotOfferedError } from '../../services/connections/model-not-offered-error.js';
 import { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
+import {
+  remainingStartMs,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import { NativeMemoryContinuityUnavailableError } from '../../services/orchestration/native-memory-continuity.js';
 import { projectToolContext } from './project-tool-context.js';
 /**
@@ -196,6 +200,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
 
   app.post('/:slug/chat', validate(chatSchema), async (c) => {
     const slug = param(c, 'slug');
+    const directDeadline = startDeadline();
     const plugin = c.req.header(STATION_PLUGIN_HEADER) || '';
     // Only Station's authenticated loopback relay may carry an orchestration
     // coordinate into the model-facing request. A direct caller's header is
@@ -348,11 +353,17 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
       const startSignal = admission
         ? AbortSignal.any([c.req.raw.signal, admission.signal])
         : c.req.raw.signal;
+      const deadline = admission?.deadline ?? directDeadline;
       let configurationLease: RuntimeConfigurationLease | null;
       try {
         const key = runtimeAgentKey(slug);
         await ctx.waitForAgentTools?.(key);
-        const waited = await waitForAgentConfiguration(ctx, key, startSignal);
+        const waited = await waitForAgentConfiguration(
+          ctx,
+          key,
+          startSignal,
+          deadline,
+        );
         if (waited) {
           const denied = await checkWriteAccess();
           if (denied) return denied;
@@ -362,7 +373,11 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         // #4515: the engine this turn would run on, refused before any path
         // (an active Station agent, a model-override agent, the unavailable
         // reasons) can start it.
-        const managedRefusal = await managedChatEngineRefusal(ctx, slug);
+        const managedRefusal = await managedChatEngineRefusal(
+          ctx,
+          slug,
+          deadline,
+        );
         if (managedRefusal) {
           nativeForeground?.refuse();
           return c.json(managedEngineRefusalBody(managedRefusal), 403);
@@ -571,6 +586,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
           const unavailableReason = await resolveUnavailablePersistedAgent(
             ctx,
             slug,
+            deadline,
           );
           if (unavailableReason) {
             if (unavailableReason.kind === 'managed') {
@@ -891,8 +907,9 @@ function namesModelOnly(options: Record<string, unknown>): boolean {
 }
 
 /** Whether this one engine can run; no other one is asked. */
-const onlyFor = (only: string) => ({
+const onlyFor = (only: string, deadline: number) => ({
   only,
+  checkTimeoutMs: remainingStartMs(deadline),
   includeModelCatalog: false,
   includeCommands: false,
 });
@@ -908,6 +925,7 @@ const onlyFor = (only: string) => ({
 async function managedChatEngineRefusal(
   ctx: ChatRuntimeContext,
   slug: string,
+  deadline: number,
 ): Promise<ReturnType<typeof managedEngineRefusalFor>> {
   if (!managedEngineAllowListActive()) return null;
   const connectionId = (await chatAgentSpec(ctx, slug))?.execution
@@ -917,7 +935,7 @@ async function managedChatEngineRefusal(
     try {
       bound = (
         await ctx.connectionService.listRuntimeConnections(
-          onlyFor(connectionId),
+          onlyFor(connectionId, deadline),
         )
       ).find((connection) => connection.id === connectionId);
     } catch {
@@ -935,6 +953,7 @@ async function managedChatEngineRefusal(
 async function resolveUnavailablePersistedAgent(
   ctx: ChatRuntimeContext,
   slug: string,
+  deadline: number,
 ): Promise<
   | { kind: 'redirect' }
   | {
@@ -963,7 +982,9 @@ async function resolveUnavailablePersistedAgent(
     try {
       const engineId = spec.execution?.agentConnectionId;
       const connections = engineId
-        ? await ctx.connectionService.listRuntimeConnections(onlyFor(engineId))
+        ? await ctx.connectionService.listRuntimeConnections(
+            onlyFor(engineId, deadline),
+          )
         : [];
       const runtimeConnectionsById = new Map<string, RuntimeConnectionSummary>(
         connections.map((connection) => [

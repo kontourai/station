@@ -30,6 +30,10 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
+import {
+  START_REMAINING_HEADER,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
@@ -374,7 +378,11 @@ export function createConnectionRoutes(
       const id = param(c, 'id');
       const read =
         c.req.header(READ_FOR_START_HEADER) !== undefined
-          ? await lists.readForStart(id, c.req.raw.signal)
+          ? await lists.readForStart(
+              id,
+              c.req.raw.signal,
+              startDeadline(c.req.header(START_REMAINING_HEADER)),
+            )
           : await connectionService.readConnection(id);
       if (read.status === 'unreadable') {
         // Saved but unreadable is not absent: a 404 would say it is gone

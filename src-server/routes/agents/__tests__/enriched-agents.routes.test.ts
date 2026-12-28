@@ -27,6 +27,7 @@ import { AgentService } from '../../../services/agents/agent-service.js';
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { deriveConnectionReadinessEvidence } from '../../../services/connections/connection-readiness-evidence.js';
 import type { StoredConnectionSmokeResult } from '../../../services/connections/connection-smoke-evidence-store.js';
+import { START_REMAINING_HEADER } from '../../../services/execution-target/start-deadline.js';
 import {
   CATALOG_REFRESHING_REASON,
   createEnrichedAgentRoutes,
@@ -171,6 +172,9 @@ describe('an engine that has not answered yet', () => {
 
     expect(await read('/station')).toMatchObject({ readiness: 'checking' });
     await read('/writer', forStart);
+    expect(
+      await read('/station', { ...forStart, [START_REMAINING_HEADER]: '0' }),
+    ).toMatchObject({ readiness: 'checking' });
     expect(settleAssistantEngine).not.toHaveBeenCalled();
 
     expect(await read('/station', forStart)).not.toHaveProperty('readiness');

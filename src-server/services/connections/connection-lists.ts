@@ -1,10 +1,13 @@
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { sleep } from '../../utils/sleep.js';
+import {
+  remainingStartMs,
+  startDeadline,
+} from '../execution-target/start-deadline.js';
 import type { ConnectionService } from './connection-service.js';
 import { EngineReadiness, handshakeEnded } from './engine-readiness.js';
 import { ProviderReadiness } from './provider-readiness.js';
 
-/** Below the 30 seconds after which the web app's proxy gives a request up. */
-const START_LIMIT_MS = 25_000;
 const START_LOOK_MS = 250;
 
 /** The engines and providers a page lists, as far as they are known now. */
@@ -34,10 +37,11 @@ export class ConnectionLists {
   async readForStart(
     id: string,
     signal?: AbortSignal,
+    giveUpAt = startDeadline(),
   ): Promise<Awaited<ReturnType<ConnectionService['readConnection']>>> {
-    const giveUpAt = performance.now() + START_LIMIT_MS;
     for (;;) {
-      const left = Math.max(1, Math.round(giveUpAt - performance.now()));
+      signal?.throwIfAborted();
+      const left = remainingStartMs(giveUpAt);
       const read = await this.connections.readConnection(id, {
         includeModelCatalog: false,
         includeCommands: false,
@@ -49,8 +53,11 @@ export class ConnectionLists {
       if (connection.kind !== 'agent' || connection.status === 'ready')
         return read;
       // A command's handshake runs by itself; any other was asked just now.
-      if (awaitsHandshake(connection) && left > START_LOOK_MS) {
-        await new Promise((later) => setTimeout(later, START_LOOK_MS));
+      if (
+        awaitsHandshake(connection) &&
+        remainingStartMs(giveUpAt) > START_LOOK_MS
+      ) {
+        await sleep(START_LOOK_MS, signal);
         continue;
       }
       // The lists may still say otherwise.
