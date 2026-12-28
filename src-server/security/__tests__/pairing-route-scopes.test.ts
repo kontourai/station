@@ -2479,6 +2479,41 @@ test('Task write-back log is a declared Task read', () => {
   );
 });
 
+test('who changed a Task is read like the Task, and a read-only device removes no text', () => {
+  const read = { method: 'GET', path: '/api/tasks/task-a/history' };
+  const remove = {
+    method: 'POST',
+    path: '/api/tasks/task-a/history/change-1/remove-texts',
+  };
+  expect(isLeafScopeDeclared('GET', '/api/tasks/:taskId/history')).toBe(true);
+  expect(
+    isLeafScopeDeclared(
+      'POST',
+      '/api/tasks/:taskId/history/:changeId/remove-texts',
+    ),
+  ).toBe(true);
+  expect(requiredPairingScope(read.method, read.path)).toBe(
+    requiredPairingScope('GET', '/api/tasks/task-a'),
+  );
+  expect(requiredPairingScope(remove.method, remove.path)).toBe(
+    'orchestration:operate',
+  );
+  const passes = (
+    preset: Parameters<typeof pairingScopePresetString>[0],
+    route: typeof read,
+  ) =>
+    pairingScopeSatisfiesHttpRoute(
+      pairingScopePresetString(preset),
+      requiredPairingScope(route.method, route.path)!,
+      route,
+    );
+  // Another Station that only borrows a model reads no Task's history.
+  expect(passes('inference', read)).toBe(false);
+  expect(passes('read-only', read)).toBe(true);
+  expect(passes('read-only', remove)).toBe(false);
+  expect(passes('standard', remove)).toBe(true);
+});
+
 test('Task capture and review comments require operate scope; capture reads use read scope', () => {
   expect(
     requiredPairingScope(

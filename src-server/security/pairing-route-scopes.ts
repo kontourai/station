@@ -4502,6 +4502,18 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/tasks/:taskId/work-chats' },
     { method: 'DELETE', path: '/api/tasks/:taskId/work-chats' },
     { method: 'GET', path: '/api/tasks/:taskId/kept-pull-requests' },
+    // Who changed a Task and when, for whoever may read that Task: the read
+    // tier, like the Task itself, and the handler checks the reader and the
+    // Plan's own reading rule again. Removing a text for good takes the
+    // operate tier, which a read-only device doesn't have. That is necessary,
+    // never sufficient: the handler also wants the right to change this Task,
+    // and a person in Station's own window (`personInStationClientRequest`),
+    // never an agent. No station-control tool names either leaf.
+    { method: 'GET', path: '/api/tasks/:taskId/history' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/history/:changeId/remove-texts',
+    },
     // Derived Task lanes: the same kept pull requests for a Project's live
     // Tasks, filtered by the same per-keep session read check, with each
     // read at its exact identity through the host's own forge login (as the

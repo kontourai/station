@@ -1,8 +1,11 @@
 import { DatabaseSync } from 'node:sqlite';
+import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
 import type { TaskHistory } from '@kontourai/station-contracts/task-graph';
 import { beforeEach, expect, test } from 'vitest';
 import { PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION } from '../../../domain/migrations/008-project-task-room-revision-publication.js';
 import { RECORDED_CHANGES_MIGRATION } from '../../../domain/migrations/035-recorded-changes.js';
+import { personInStationClientRequest } from '../../../security/person-authorship.js';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   createSqliteRecordedChangesStore,
   type RecordedChangesStore,
@@ -40,7 +43,8 @@ const TASKS = [
 let store: RecordedChangesStore;
 let may: { read: boolean; edit: boolean; plan: boolean };
 let reader: string;
-let person: boolean;
+/** Unset: Station's own rule decides from the request. */
+let person: boolean | undefined;
 const change = (
   author: ChangeAuthor,
   texts: { field: string; before?: string; after?: string }[],
@@ -87,7 +91,8 @@ const app = () =>
     readerId: () => reader,
     operatorId: 'human:local:operator',
     authorOf: () => ({ kind: 'person', person: { id: reader } }),
-    isPersonInClient: () => person,
+    isPersonInClient: (request) =>
+      person ?? personInStationClientRequest(request),
   });
 const read = async (query = '') => {
   const response = await app().request(
@@ -248,6 +253,38 @@ test('an agent that may edit the Task cannot remove a text, and is not offered i
   const refused = await removeTexts(before.data!.entries[0]!.id);
   expect(refused.status).toBe(403);
   expect((await read()).data?.entries).toEqual(before.data?.entries);
+});
+
+test("by Station's own rule, the same sign-in removes a text in the window and not as an agent", async () => {
+  person = undefined;
+  const { id } = (await read()).data!.entries[0]!;
+  const remove = async (headers: Record<string, string>) => {
+    const request = new Request(
+      `http://station.test/task-1/history/${id}/remove-texts`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ taskCreatedAt: task.createdAt }),
+      },
+    );
+    setRuntimeAuthenticatedRequestPrincipal(request, {
+      kind: 'credential',
+      credential: 'operator',
+      authority: 'operator-credential',
+      source: 'bearer',
+    });
+    return (await app().request(request)).status;
+  };
+  const web = { [CLIENT_ORIGIN_HEADER]: '1;web;9.9.9+abcdef0' };
+  expect(
+    await remove({ ...web, 'x-station-control-origin': 'agent-tool' }),
+  ).toBe(403);
+  expect(await remove({ [CLIENT_ORIGIN_HEADER]: '1;cli;9.9.9+abcdef0' })).toBe(
+    403,
+  );
+  expect((await read()).text).toContain('Boats');
+  expect(await remove(web)).toBe(200);
+  expect((await read()).text).not.toContain('Boats');
 });
 
 test('names a linked chat or Task only to a reader who may open it', async () => {
