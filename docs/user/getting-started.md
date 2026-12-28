@@ -953,7 +953,10 @@ channel name to switch, and people who can edit can add, rename or archive
 channels. React to a message with an emoji, and tap a reaction to add or take
 back yours. You can edit or delete your own messages (press ↑ in an empty
 composer to edit your last one); a deleted message leaves "Message deleted" so
-replies still make sense. Use **Bring an Agent** for an explicit request whose answer returns
+replies still make sense. When the connection breaks, your messages wait in the
+channel and go by themselves, in their order. One that Station didn't take, or
+that was waiting when you closed the window, stays there on this device until you
+retry or discard it. Only you see it. Use **Bring an Agent** for an explicit request whose answer returns
 to the channel. With the **Coordinator in #general** preview on, the Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
