@@ -110,6 +110,8 @@ const STORES_NOTHING: Record<string, string> = {
   'services/browser/browser-human-task-clip.ts': 'writes into the Task',
   'services/computer/computer-access-service.ts':
     'saves one switch; who has access is only in memory',
+  'services/engines/installations.ts':
+    "the record of one program's installation; the Project ID only finds its terminal",
   'services/evidence/git-review-workspace-source.ts':
     'closed reviews, by checkout',
   'services/projects/attention-projection.ts': 'only in memory',

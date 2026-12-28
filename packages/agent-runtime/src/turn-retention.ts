@@ -70,10 +70,18 @@ export function retainAgentTurns(
     'SELECT turn_id FROM agent_steps_retained_cleanup LIMIT 1',
   ).get();
   if (!pending) {
-    const expired = agentStatement(
-      database,
-      'SELECT t.id,t.record FROM agent_steps_reclaimable r JOIN agent_steps_turns t ON t.id=r.turn_id WHERE r.settled_at<=? OR t.conversation IN (SELECT value FROM json_each(?)) ORDER BY r.settled_at LIMIT 1',
-    ).get(now - 7 * 24 * 60 * 60 * 1000, JSON.stringify(forgotten));
+    const old = now - 7 * 24 * 60 * 60 * 1000;
+    // By age alone the index answers at once. That runs at every turn's end, so
+    // only a deletion pays for looking through the turns that are kept.
+    const expired = forgotten.length
+      ? agentStatement(
+          database,
+          'SELECT t.id,t.record FROM agent_steps_reclaimable r JOIN agent_steps_turns t ON t.id=r.turn_id WHERE r.settled_at<=? OR t.conversation IN (SELECT value FROM json_each(?)) ORDER BY r.settled_at LIMIT 1',
+        ).get(old, JSON.stringify(forgotten))
+      : agentStatement(
+          database,
+          'SELECT t.id,t.record FROM agent_steps_reclaimable r JOIN agent_steps_turns t ON t.id=r.turn_id WHERE r.settled_at<=? ORDER BY r.settled_at LIMIT 1',
+        ).get(old);
     if (expired) {
       const id = String(expired.id);
       const turn = JSON.parse(String(expired.record));
