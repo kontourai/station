@@ -209,7 +209,7 @@ describe('tests and their helpers', () => {
       found,
       `A test that means a real engine asks ${HELPER} for it; one with a made-up program is named in MADE_UP_PROGRAMS.`,
     ).toEqual([]);
-    // It reads every test there is, which takes a slow Windows disk longer.
+    // It reads every test there is, which took Windows 45 seconds.
   }, 120_000);
 
   test('that make up their programs still do so by these names', () => {
