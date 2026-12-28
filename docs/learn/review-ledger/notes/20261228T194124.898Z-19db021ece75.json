@@ -1,0 +1,7 @@
+{
+  "revision": "894271254d3a6f12ab1f8a20b9cf32bdffed776a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"tests/project-lifecycle.spec.ts now answers the list of extensions as a Station does. What it covers did not change, so its line in the matrix still holds.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]}
+  ]
+}
