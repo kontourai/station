@@ -20,8 +20,8 @@ interface PageRowProps {
   statusPlacement?: 'aside' | 'label';
   control?: ReactNode;
   /**
-   * How the last change to this row's control ended (a `WriteOutcome` chip):
-   * before the control, and on its own line on a phone.
+   * How the last change to this row's control ended (`SettledOutcome`): over
+   * the gap below the row, so that no row moves.
    */
   outcome?: ReactNode;
   /**
@@ -89,6 +89,7 @@ export function PageRow({
     'page-row',
     linked && 'page-row--linked',
     notice !== undefined && 'page-row--notice',
+    outcome && 'page-row--outcome',
     onSelect && control && 'page-row--separate-action',
     className,
   ]
@@ -163,10 +164,9 @@ export function PageRow({
           ))}
         {children}
       </div>
-      {(asideStatus || control || outcome || chevron) && (
+      {(asideStatus || control || chevron) && (
         <div className="page-row__aside">
           {asideStatus}
-          {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
             <span className="page-row__chevron" aria-hidden="true">
@@ -178,6 +178,7 @@ export function PageRow({
       {!description && notice !== undefined && (
         <AttachedNotice place="over" notice={notice} />
       )}
+      {outcome}
       {opened && <div className="page-row__opened">{opened}</div>}
     </Row>
   );

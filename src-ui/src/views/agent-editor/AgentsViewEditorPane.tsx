@@ -48,7 +48,6 @@ interface AgentsViewEditorPaneProps {
   dirty: boolean;
   unsavedCount: number;
   saveState: WriteState;
-  onRetrySave: () => void;
   onDiscard: () => void;
   isSaving: boolean;
   validationErrors: Record<string, string>;
@@ -103,7 +102,6 @@ export function AgentsViewEditorPane({
   dirty,
   unsavedCount,
   saveState,
-  onRetrySave,
   onDiscard,
   isSaving,
   validationErrors,
@@ -382,10 +380,8 @@ export function AgentsViewEditorPane({
                 locked={locked}
                 dirty={dirty}
                 outcome={
-                  <SettledOutcome state={saveState} onRetry={onRetrySave} />
-                }
-                saveRefusal={
-                  saveState.kind === 'refused' ? saveState.said : undefined
+                  // Save itself stands beside it, for another try.
+                  <SettledOutcome dismissible state={saveState} />
                 }
                 sectionAction={(active) =>
                   locked ? undefined : active === 'skills' ? (

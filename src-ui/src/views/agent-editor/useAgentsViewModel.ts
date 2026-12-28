@@ -971,7 +971,6 @@ export function useAgentsViewModel({
     discardDraft,
     unsavedCount,
     saveState: agentSave.state,
-    retrySave: () => void agentSave.retry(),
     editorId,
     draftInstructions,
     error:

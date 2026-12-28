@@ -1,7 +1,28 @@
 import { useEffect, useState } from 'react';
 import type { WriteState } from '../hooks/useSettledWrite';
-import { WRITE_NEWS, type WriteWords } from './SettledOutcome';
 import type { AttachedNoticeMessage } from './state/AttachedNotice';
+
+/** What Station does meanwhile, in a sentence. */
+const WRITE_NEWS = {
+  away: 'Station isn’t answering right now. This goes on when it does.',
+  looking: 'Station keeps looking and shows it here when it’s done.',
+};
+
+/** What a write is called, for the messages of a save, delete or install. */
+export interface WriteWords {
+  /** A finished write: Saved, Deleted, Installed. */
+  done: string;
+  /** While the write is on its way: Saving…, Deleting…. */
+  pending: string;
+  /** While Station finds out how it ended: Still saving…. */
+  still: string;
+  /** A write that did not happen: Not saved, Not deleted. */
+  notDone: string;
+  /** The person's decision to send it again: Save again. */
+  again: string;
+  /** What may have happened when nothing can tell: "It may have run." */
+  maybe: string;
+}
 
 /**
  * The same news as an `AttachedNotice`, for a place without a line of its own:

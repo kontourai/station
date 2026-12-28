@@ -1,27 +1,13 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { WriteState } from '../hooks/useSettledWrite';
-import { OutcomeChip } from './WriteOutcome';
-
-/** What Station does meanwhile, in a sentence. */
-export const WRITE_NEWS = {
-  away: 'Station isn’t answering right now. This goes on when it does.',
-  looking: 'Station keeps looking and shows it here when it’s done.',
-};
-
-/** What a write is called, for the chips of a save, delete, install or run. */
-export interface WriteWords {
-  /** The chip of a finished write: Saved, Deleted, Installed. */
-  done: string;
-  /** The chip while the write is on its way: Saving…, Deleting…. */
-  pending: string;
-  /** The chip while Station finds out how it ended: Still saving…. */
-  still: string;
-  /** The chip of a write that did not happen: Not saved, Not deleted. */
-  notDone: string;
-  /** The person's decision to send it again: Save again. */
-  again: string;
-  /** What may have happened when nothing can tell: "It may have run." */
-  maybe: string;
-}
+import { isPlainReason } from '../lib/plain-reason';
+import { Button } from './Button';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from './state/AttachedNotice';
+import { useWriteNotice, type WriteWords } from './writeNotice';
+import './SettledOutcome.css';
 
 export const SAVE_WORDS: WriteWords = {
   done: 'Saved',
@@ -32,22 +18,31 @@ export const SAVE_WORDS: WriteWords = {
   maybe: 'It may have been saved.',
 };
 
+/** The message as one sentence, so that two lines hold it on a phone. */
+function sentence({ text, detail }: AttachedNoticeMessage) {
+  return detail ? `${text}${text.endsWith('…') ? '' : '.'} ${detail}` : text;
+}
+
 /**
- * How a write ended, beside its control: Saving…, Still saving…, Saved, Not
- * saved · Save again, or the fix for a refusal a retry cannot change (Name
- * taken · Use Audit 2). Drive it with `useSettledWrite`.
+ * How a write ended, on the row, bar or card its control belongs to: Saving…,
+ * Still saving…, Saved, or "Not saved: Another device changed it." with Save
+ * again. Drive it with `useSettledWrite`.
+ *
+ * It lies over room that is there already, so nothing moves when it comes,
+ * changes or goes: a `PageRow` takes it as `outcome`; the other places are in
+ * SettledOutcome.css. Two lines at most; Details opens the rest, and a reason
+ * that only a developer can read is only there.
  *
  * There is no action to make Station look: it looks by itself until it knows.
- * The only actions here are the person's decisions.
+ * The only actions here are the person's decisions. Amber when trying again can
+ * help, red when it can't.
  */
 export function SettledOutcome({
   state,
   onRetry,
   onFix,
   words = SAVE_WORDS,
-  lead,
-  id,
-  className,
+  dismissible,
 }: {
   state: WriteState;
   /** Sends it again, when that is the person's to decide. */
@@ -55,69 +50,101 @@ export function SettledOutcome({
   /** The action a refusal's `fix` names (Use Audit 2, Rename). */
   onFix?: () => void;
   words?: WriteWords;
-  lead?: boolean;
-  /** The chip's own id: a field points to it with `aria-describedby`. */
-  id?: string;
-  className?: string;
+  /** Where it covers something: the person can put it away. */
+  dismissible?: boolean;
 }) {
-  const shared = { lead, className, id };
-  const chip = (() => {
-    switch (state.kind) {
-      case 'idle':
-        return null;
-      case 'saving':
-        return (
-          <OutcomeChip
-            tone="active"
-            running
-            chip={state.slow ? words.still : words.pending}
-            hover={state.stationAway ? WRITE_NEWS.away : undefined}
-            {...shared}
-          />
-        );
-      case 'saved':
-        return <OutcomeChip tone="positive" chip={words.done} {...shared} />;
-      case 'waited':
-        return (
-          <OutcomeChip
-            tone="caution"
-            chip={state.tellable ? `${words.notDone} yet` : 'No answer'}
-            hover={
-              state.tellable
-                ? WRITE_NEWS.looking
-                : `Station’s answer got lost. ${words.maybe}`
+  const [open, setOpen] = useState<WriteState>();
+  const [dismissed, setDismissed] = useState<WriteState>();
+  const news = useWriteNotice(state, words);
+  const refused = state.kind === 'refused';
+  const said = refused ? state.said.trim() : '';
+  const plain = isPlainReason(said);
+  const title = refused ? (state.fix?.chip ?? words.notDone) : '';
+  const text = refused
+    ? plain
+      ? `${title}: ${said}${/[.!?…]$/.test(said) ? '' : '.'}`
+      : `${title}.`
+    : news
+      ? sentence(news)
+      : words.done;
+  const ended = refused || state.kind === 'waited';
+  const expanded = open === state;
+  const action =
+    refused && state.fix
+      ? onFix && { label: state.fix.action, onClick: onFix }
+      : onRetry && ended && !(refused && !state.retryable)
+        ? { label: words.again, onClick: onRetry }
+        : undefined;
+  const shown =
+    dismissed !== state && (news !== null || state.kind === 'saved');
+  return (
+    <AttachedNotice
+      place="over"
+      className={`settled-outcome${expanded ? ' settled-outcome--open' : ''}`}
+      notice={
+        shown
+          ? {
+              tone: news?.tone ?? 'success',
+              text,
+              detail: refused && !plain && expanded ? said : undefined,
+              more: ended && (
+                <Details
+                  key={text}
+                  hidden={refused && !plain}
+                  expanded={expanded}
+                  onToggle={() => setOpen(expanded ? undefined : state)}
+                />
+              ),
+              action,
+              onDismiss:
+                dismissible && ended ? () => setDismissed(state) : undefined,
             }
-            action={onRetry && { label: words.again, onClick: onRetry }}
-            {...shared}
-          />
-        );
-      case 'refused':
-        return state.fix ? (
-          // A refusal the person fixes is blocking and fixable: danger.
-          <OutcomeChip
-            tone="negative"
-            chip={state.fix.chip}
-            hover={`It said: ${state.said}`}
-            action={onFix && { label: state.fix.action, onClick: onFix }}
-            {...shared}
-          />
-        ) : (
-          // Red only when trying again cannot change it.
-          <OutcomeChip
-            tone={state.retryable ? 'caution' : 'negative'}
-            chip={words.notDone}
-            hover={`It said: ${state.said}`}
-            action={
-              state.retryable && onRetry
-                ? { label: words.again, onClick: onRetry }
-                : undefined
-            }
-            {...shared}
-          />
-        );
-    }
-  })();
-  return chip;
+          : null
+      }
+    />
+  );
+}
+
+/** Only there when something is behind it: a cut text, or `hidden` words. */
+function Details({
+  hidden,
+  expanded,
+  onToggle,
+}: {
+  hidden: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const mark = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const text = mark.current
+      ?.closest('.attached-notice__strip')
+      ?.querySelector('.attached-notice__text > span');
+    if (!text || expanded) return;
+    const measure = () => setCut(text.scrollHeight > text.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(text);
+    return () => watch.disconnect();
+  }, [expanded]);
+  return (
+    <>
+      <span ref={mark} hidden />
+      {(hidden || cut) && (
+        <Button
+          variant="ghost"
+          tone="link"
+          size="sm"
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          {expanded ? 'Less' : 'Details'}
+        </Button>
+      )}
+    </>
+  );
 }
 
 export const SWITCH_WORDS: WriteWords = {

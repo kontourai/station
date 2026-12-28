@@ -377,9 +377,9 @@ repeated request key with the first result (`capabilities` on
 caller. Nobody presses anything to learn how a change ended. When an answer gets
 lost (a timeout, a gateway error, a lost connection), `settleWrite`
 (`lib/confirmed-writes/settle-write`) reads with growing pauses, and at once when
-the connection, the page or the Station returns, until it knows. The chip reads
-**Saving…**, **Still saving…** once it takes longer than a moment, **Saved**, or
-**Not saved** with **Save again**.
+the connection, the page or the Station returns, until it knows. It reads
+**Saving…** after a moment, **Still saving…** once it takes longer, **Saved**, or
+**Not saved: Another device changed it.** with **Save again**.
 
 - **Saved** needs proof the write landed: its own answer, or a read that shows
   this write's effect (`readBack` answers `applied`).
@@ -400,11 +400,20 @@ the connection, the page or the Station returns, until it knows. The chip reads
   out not to be saved, the person is told where they are. `keep` fills a form again
   after a reload. Never use it for a form with a secret field.
 
+- The reason Station gave stands in the sentence. Amber with a second try where one
+  can help; red without it where it can't, such as a missing permission. A reason
+  only a developer can read (`isPlainReason`), and what two lines can't hold, is
+  behind **Details**.
+- It lies over room that is there already, so nothing moves. A `PageRow` takes it as
+  `outcome` and shows it over the gap below the row. The other places (a page's
+  buttons, a phone's bar, a card) are in `SettledOutcome.css`; a new one needs its
+  own rule there. Pass `dismissible` where it covers something.
+
 Name the words of `WriteOutcome` with
 the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets; `SettledOutcome` takes its
-own `words`. Either chip sits beside its
-control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
-`outcome`, a dialog footer or a card with `lead`), and its responsive rules live
+own `words`. The chip of `WriteOutcome` sits beside its
+control, in the slot the layout gives it (`ActionRow` `status`, a dialog
+footer or a card with `lead`), and its responsive rules live
 in the shared `@media` blocks only. `WriteOutcome` renders the chip as one
 element and puts an `id` you pass on it, never on a wrapper, so `lead` makes it
 the footer's own child in every host. While the chip says **Saving…**,

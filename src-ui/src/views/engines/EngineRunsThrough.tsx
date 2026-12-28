@@ -241,6 +241,8 @@ export function EngineRunsThrough({
             </Select>
           </div>
         )}
+        {/* No action: trying again asks first, because it can cost money. */}
+        <SettledOutcome dismissible state={apply.state} words={SWITCH_WORDS} />
       </div>
       {mayCheck && unchecked.length > 0 && (
         <ul className="engine-runs-through__unchecked">
@@ -268,8 +270,6 @@ export function EngineRunsThrough({
         </ul>
       )}
       {feedback}
-      {/* No action: trying again asks first, because it can cost money. */}
-      <SettledOutcome state={apply.state} words={SWITCH_WORDS} />
       {showAccount && !canSwitch && known.length > 1 && (
         <p className="engine-runs-through__note">
           {engineName} can't switch accounts from here.

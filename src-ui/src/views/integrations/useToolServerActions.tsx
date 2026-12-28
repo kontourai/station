@@ -14,7 +14,7 @@ import {
 type ActionRequest = { action: Action; server: IntegrationViewModel };
 
 const PENDING: Record<Action, string> = {
-  check: 'Checking…',
+  check: 'Running a check…',
   enable: 'Turning on…',
   disable: 'Turning off…',
 };
@@ -56,6 +56,7 @@ export function useToolServerActions(
     outcome:
       write.state.kind !== 'idle' && write.state.kind !== 'saved' ? (
         <SettledOutcome
+          dismissible
           state={write.state}
           words={{
             pending: PENDING[action],

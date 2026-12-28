@@ -149,7 +149,7 @@ export function usePluginCatalogInstall({
       return null;
     return (
       <SettledOutcome
-        lead
+        dismissible
         state={install.state}
         words={operation.removing ? REMOVE_WORDS : INSTALL_WORDS}
       />

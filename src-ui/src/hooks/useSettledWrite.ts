@@ -267,7 +267,7 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
       const refusedAs = (error: unknown): WriteState | undefined => {
         const known =
           options().refusal?.(error, input) ??
-          (refusedBeforeWriting(error) ? { retryable: true } : undefined);
+          (refusedBeforeWriting(error) ? {} : undefined);
         return (
           known && {
             kind: 'refused',
@@ -278,7 +278,13 @@ export function useSettledWrite<I, R = unknown>(options: Options<I, R>) {
               (refusedBeforeWriting(error) && error.message
                 ? error.message
                 : errorText(error)),
-            retryable: known.retryable ?? !known.fix,
+            // Without permission, or against a policy, it stays refused.
+            retryable:
+              known.retryable ??
+              !(
+                known.fix ||
+                (error instanceof StationHttpError && error.status === 403)
+              ),
             ...(known.fix ? { fix: known.fix } : {}),
           }
         );

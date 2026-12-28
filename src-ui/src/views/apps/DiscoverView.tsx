@@ -702,9 +702,8 @@ function DiscoverCard({
         </p>
       )}
       <div className="discover__card-footer">
-        {outcome ? (
-          outcome
-        ) : item.showcase && !trust ? (
+        {outcome}
+        {item.showcase && !trust ? (
           <p className="discover__card-from">{from}</p>
         ) : trust === 'in-window' ? (
           <span className="discover__trust">Runs in Station's window</span>

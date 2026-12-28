@@ -574,7 +574,10 @@ test.each([1440, 390])(
           await button('Turn on').waitFor();
           await capture('tool-list-off');
           await button('Turn on').click();
-          await submitScreenshot('tool-list-write-outcome', 'Could not apply');
+          await submitScreenshot(
+            'tool-list-write-outcome',
+            'Could not apply: Fixture refused enable.',
+          );
           await scene('list-restart', toolList);
           await button('Turn on').click();
           await submitScreenshot(

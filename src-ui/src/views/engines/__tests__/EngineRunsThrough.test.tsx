@@ -211,7 +211,7 @@ test('an unknown active account stays distinct from the first choice, including 
 
 test.each([
   ['is the active one', { activeProfileRef: 'work' }, 'Switched'],
-  ['is still the old one', { activeProfileRef: 'gone' }, 'Not switched'],
+  ['is still the old one', { activeProfileRef: 'gone' }, /^Not switched:/],
 ])(
   'a switch whose answer got lost is looked up, never sent again: the account %s',
   async (_, application, says) => {

@@ -277,23 +277,25 @@ export function RegistryView({
     <div className="registry-view">
       {installTarget ? (
         <div>
-          <Button
-            variant="primary"
-            disabled={
-              previewMutation.isPending || mutationPending || !selectedItem
-            }
-            onClick={() => {
-              if (selectedItem)
-                runAction(
-                  selectedItem,
-                  getRegistryItemId(selectedItem),
-                  isInstalled(selectedItem, getRegistryItemId(selectedItem)),
-                );
-            }}
-          >
-            Review {selectedItem?.displayName || 'tool'} permissions
-          </Button>
-          {outcomeFor(selectedItemId)}
+          <div className="settled-outcome-host">
+            <Button
+              variant="primary"
+              disabled={
+                previewMutation.isPending || mutationPending || !selectedItem
+              }
+              onClick={() => {
+                if (selectedItem)
+                  runAction(
+                    selectedItem,
+                    getRegistryItemId(selectedItem),
+                    isInstalled(selectedItem, getRegistryItemId(selectedItem)),
+                  );
+              }}
+            >
+              Review {selectedItem?.displayName || 'tool'} permissions
+            </Button>
+            {outcomeFor(selectedItemId)}
+          </div>
           {message && <p role="status">{message}</p>}
         </div>
       ) : toolPicker ? (

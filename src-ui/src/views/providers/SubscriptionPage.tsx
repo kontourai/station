@@ -258,7 +258,13 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
               </ul>
             )}
             {/* No action: trying again asks first, because it can cost money. */}
-            <SettledOutcome state={apply.state} words={SWITCH_WORDS} />
+            <div className="settled-outcome-host">
+              <SettledOutcome
+                dismissible
+                state={apply.state}
+                words={SWITCH_WORDS}
+              />
+            </div>
             {failure && (
               <p className="subscription-page__failure" role="alert">
                 {describeStationFailure(failure).body}

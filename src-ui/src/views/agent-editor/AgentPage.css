@@ -30,14 +30,6 @@
   outline: none;
 }
 
-.agent-page__save-refusal {
-  /* It has a ground of its own, so its words keep off the edge. */
-  --empty-inset: var(--st-row-x);
-  border-radius: var(--st-radius-card);
-  background: var(--st-danger-soft);
-  color: var(--st-on-soft);
-}
-
 .agent-page__name {
   display: inline-flex;
   align-items: center;

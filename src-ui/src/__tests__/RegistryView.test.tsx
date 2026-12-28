@@ -1123,7 +1123,6 @@ describe('RegistryView', () => {
     renderPluginInstall();
     reviewPluginInstall();
     fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(screen.getByText('Installing…')).toBeTruthy();
     expect(
       screen.getByRole<HTMLButtonElement>('button', {
         name: 'Review Demo Layout permissions',

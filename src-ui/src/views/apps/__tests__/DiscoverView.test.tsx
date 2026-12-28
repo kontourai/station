@@ -727,8 +727,9 @@ describe('Apps › Discover', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
       fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-      expect(await screen.findByText('Not removed')).toBeTruthy();
-      expect(screen.getByTitle('It said: Removal refused')).toBeTruthy();
+      expect(
+        await screen.findByText('Not removed: Removal refused.'),
+      ).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Manage drops' })).toBeTruthy();
       expect(state.pluginCalls).toEqual([{ id: 'drops', action: 'uninstall' }]);
     });
@@ -1053,11 +1054,11 @@ describe('Apps › Discover', () => {
       state.pluginsReadable = false;
       install();
       expect(
-        await screen.findByText('Still installing…', undefined, {
+        await screen.findByText(/^Still installing…/, undefined, {
           timeout: 6000,
         }),
       ).toBeTruthy();
-      expect(screen.queryByText('Not installed')).toBeNull();
+      expect(screen.queryByText(/^Not installed/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
       expect(state.pluginCalls).toHaveLength(1);
 
@@ -1096,7 +1097,7 @@ describe('Apps › Discover', () => {
       state.installError = new StationHttpError(504, 'Gateway Timeout');
       state.pluginsReadable = false;
       review();
-      const chip = await screen.findByText('Still installing…', undefined, {
+      const chip = await screen.findByText(/^Still installing…/, undefined, {
         timeout: 6000,
       });
       const card = chip.closest('li.discover__card')!;
@@ -1106,7 +1107,7 @@ describe('Apps › Discover', () => {
       expect(card.querySelector('.discover__card-footer')?.contains(chip)).toBe(
         true,
       );
-      expect(screen.getAllByText('Still installing…')).toHaveLength(1);
+      expect(screen.getAllByText(/^Still installing…/)).toHaveLength(1);
       expect(document.querySelector('.discover__notice')).toBeNull();
       state.pluginsReadable = true;
       state.pluginRows = [{ name: 'knowledge-docs-starter' }];
@@ -1115,18 +1116,16 @@ describe('Apps › Discover', () => {
       });
     }, 15000);
 
-    test('a refusal Station marked reads Not installed once, with what it said in its hover and no second copy', async () => {
+    test('a refusal Station marked reads Not installed once, with the reason and no second copy', async () => {
       state.installError = new StationHttpError(409, 'Blocked by policy', {
         persisted: false,
       });
       review();
-      expect(await screen.findByText('Not installed')).toBeTruthy();
-      expect(screen.getByTitle('It said: Blocked by policy')).toBeTruthy();
+      const says = await screen.findByText('Not installed: Blocked by policy.');
       expect(document.querySelector('.discover__notice')).toBeNull();
-      expect(
-        screen.getByText('Not installed').closest('li')?.querySelector('h3')
-          ?.textContent,
-      ).toBe('Knowledge Docs Starter');
+      expect(says.closest('li')?.querySelector('h3')?.textContent).toBe(
+        'Knowledge Docs Starter',
+      );
     });
   });
 

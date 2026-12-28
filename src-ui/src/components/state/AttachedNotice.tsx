@@ -27,6 +27,8 @@ export interface AttachedNoticeMessage {
   /** What happened, in a few words. Lists of names belong behind the action. */
   text: string;
   detail?: ReactNode;
+  /** Beside the text, before the next step: opens the rest of a long text. */
+  more?: ReactNode;
   /** The next step. */
   action?: { label: string; onClick: () => void; pending?: boolean };
   onDismiss?: () => void;
@@ -148,6 +150,7 @@ export function AttachedNotice({
             </>
           )}
         </div>
+        {notice?.more}
         {notice?.action && (
           <Button
             variant="ghost"

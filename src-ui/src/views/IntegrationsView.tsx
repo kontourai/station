@@ -225,11 +225,8 @@ function ToolServerRow({
             ? status.reason.split('\n')[0].slice(0, 100)
             : server.description
         }
-        status={
-          actions.outcome ?? (
-            <StatusChip tone={status.tone}>{status.label}</StatusChip>
-          )
-        }
+        status={<StatusChip tone={status.tone}>{status.label}</StatusChip>}
+        outcome={actions.outcome}
         control={
           status.action && (
             <Button size="sm" onClick={action} disabled={actions.pending}>
