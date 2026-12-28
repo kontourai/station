@@ -1,0 +1,21 @@
+/* One quiet line above what can't be answered, on the edge of what is below. */
+.held-read-note.station-away {
+  align-items: flex-start;
+  margin: 0 0 var(--k-space-3);
+  padding: 0;
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+  text-wrap: balance;
+}
+
+/* Its sign stands at the first of two lines. */
+.station-away > .held-read-note__glyph {
+  display: inline-flex;
+  block-size: calc(1em * var(--k-leading-normal));
+  align-items: center;
+}
+
+/* The bell's list brings no inset of its own. */
+.notification-history__content > .held-read-note.station-away {
+  margin-inline: var(--k-space-4);
+}

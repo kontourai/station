@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect } from 'react';
 import { useStationOutage } from '../../hooks/useOwnFailure';
 import { OfflineGlyph } from '../icons/Glyph';
+import './station-away.css';
 
 /** One read of what is asked, as React Query reports it. */
 interface Read {
