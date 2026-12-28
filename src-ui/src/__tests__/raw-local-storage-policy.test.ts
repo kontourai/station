@@ -39,6 +39,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station-starter-work-operations-v1', // Exact Starter Work retry-operation evidence.
   'station-layout-tabs', // Per-layout navigation memory.
   'station:chat-drafts:v1', // Draft message content, not a setting.
+  'station:chats-list-hidden:v1', // ChatsSplit remembers only whether the wide list is hidden. Showing it removes the marker. No chat IDs or content.
   'station:unfinished-clean-up:v1', // What a page that was left too early leaves for the next one to finish (lib/clearAfterRefusal.ts): addresses and Station ids only, dropped once that is done. Not a setting, never sent.
   'station:pane-relations:v1', // Pane relationships side record (docs/design/pane-relationships.md): which pane opened which related pane, its target and Keep. Navigation/display state beside the arrangement, written only under an exclusive Web Lock; never a setting, a grant or a credential.
   'station:played-notification-sounds', // The last 20 notification ids whose sound this browser already played, so several open tabs do not play one twice (lib/notification-sounds.ts). Ids only, never sent, not a setting; the person's sound choices are saved elsewhere.

@@ -187,7 +187,7 @@
   color: var(--k-text);
 }
 
-.panel-header__all span {
+.panel-header__tab-count {
   min-inline-size: 16px;
   padding-inline: var(--k-space-1);
   border: 1.5px solid currentColor;

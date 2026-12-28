@@ -418,7 +418,10 @@ export function PanelHeader({
             })
           }
         >
-          <span data-mark={behindNeedsYou ? 'needs-you' : undefined}>
+          <span
+            className="panel-header__tab-count"
+            data-mark={behindNeedsYou ? 'needs-you' : undefined}
+          >
             {tabs.length}
           </span>
         </button>
