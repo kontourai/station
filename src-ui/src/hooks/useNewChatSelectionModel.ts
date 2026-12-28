@@ -84,6 +84,7 @@ export function resolveProviderManagedAgentConnectionId(
 }
 
 import { getRecentAgentSlugs, useContextAgent } from './useRecentAgents';
+import { useIsStationMember } from './useStationPolicyReadOnly';
 
 /**
  * Keep a surface that reads agents (the new-chat picker, a schedule, an
@@ -132,6 +133,7 @@ export function useNewChatSelectionModel({
     }));
   const appConfig = useConfig();
   const { namespace } = useAuthorityPersistence();
+  const member = useIsStationMember();
   const agentCatalog = useAgentsQuery();
   useReconcilingCatalogRefresh(
     agentCatalog.catalogState,
@@ -177,34 +179,23 @@ export function useNewChatSelectionModel({
   // Raw `connections` queries stay out of persistence because `config` can
   // hold credentials; using them here left New Chat empty on relaunch until
   // the network returned.
-  const {
-    data: pickerCatalog,
-    isLoading: catalogLoading,
-    isFetching: catalogFetching,
-    error: catalogError,
-    refetch: refetchPickerCatalog,
-  } = useModelPickerCatalogQuery();
-  const agentConnections = pickerCatalog?.agentConnections ?? EMPTY_CONNECTIONS;
-  const modelConnections = pickerCatalog?.modelConnections ?? EMPTY_CONNECTIONS;
-  const runtimeLoading = catalogLoading;
-  const modelsLoading = catalogLoading;
-  const runtimeFetching = catalogFetching;
-  const modelsFetching = catalogFetching;
-  const runtimeError = catalogError;
-  const modelsError = catalogError;
-  const refetchAgentConnections = refetchPickerCatalog;
-  const refetchModelConnections = refetchPickerCatalog;
-  const {
-    data: acpConnections = [],
-    refetch: refreshACPConnections,
-    isFetching: acpFetching,
-    error: acpError,
-  } = useACPConnectionsQuery() as {
+  const picker = useModelPickerCatalogQuery({ enabled: !member });
+  const acp = useACPConnectionsQuery({ enabled: !member }) as {
     data?: ACPSelectionConnection[];
     isFetching?: boolean;
     error?: unknown;
     refetch: (options?: { throwOnError?: boolean }) => Promise<unknown>;
   };
+  // A disabled observer still sees other readers' cached results and errors.
+  const pickerCatalog = member ? undefined : picker.data;
+  const agentConnections = pickerCatalog?.agentConnections ?? EMPTY_CONNECTIONS;
+  const modelConnections = pickerCatalog?.modelConnections ?? EMPTY_CONNECTIONS;
+  const acpConnections = member
+    ? EMPTY_CONNECTIONS
+    : (acp.data ?? EMPTY_CONNECTIONS);
+  const catalogLoading = !member && picker.isLoading;
+  const catalogFetching = !member && picker.isFetching;
+  const catalogError = member ? null : picker.error;
   const selectedProjectSlug =
     selectedContext !== GLOBAL_CONTEXT ? selectedContext : null;
   const selectedProjectQuery = useScopedProjectQuery(
@@ -350,7 +341,7 @@ export function useNewChatSelectionModel({
     ],
   );
   const recordChosen = useRecordNewChatDefault({
-    stored: appConfig ? appConfig.newChatDefault : null,
+    stored: !member && appConfig ? appConfig.newChatDefault : null,
     agents: modalAgents,
     agentConnections,
     settled:
@@ -481,16 +472,14 @@ export function useNewChatSelectionModel({
   };
 
   const setupError =
-    runtimeError ??
-    modelsError ??
-    acpError ??
+    catalogError ??
+    (member ? null : acp.error) ??
     agentCatalog.error ??
     projectCatalog.error ??
     selectedProjectQuery.error;
   const setupFetching = Boolean(
-    runtimeFetching ||
-      modelsFetching ||
-      acpFetching ||
+    catalogFetching ||
+      (!member && acp.isFetching) ||
       agentCatalog.isFetching ||
       projectCatalog.isFetching ||
       selectedProjectQuery.isFetching ||
@@ -511,9 +500,7 @@ export function useNewChatSelectionModel({
         : undefined;
     });
     const outcomes = await Promise.allSettled([
-      refetchAgentConnections(options),
-      refetchModelConnections(options),
-      refreshACPConnections(options),
+      ...(!member ? [picker.refetch(options), acp.refetch(options)] : []),
       agentCatalog.refetch(options),
       projectsRead,
       selectedProjectRead,
@@ -548,6 +535,7 @@ export function useNewChatSelectionModel({
      */
     recordAnswer: (agent: AgentData) => {
       if (
+        !member &&
         !selectedProjectSlug &&
         appConfig &&
         !appConfig.newChatDefault &&
@@ -558,7 +546,7 @@ export function useNewChatSelectionModel({
     agentConnections,
     modelConnections,
     acpConnections,
-    refreshACPConnections,
+    refreshACPConnections: member ? undefined : acp.refetch,
     selectedProjectConfig,
     /** The selected Project's new-chat defaults; absent for No project. */
     projectChatDefaults: selectedProjectSlug ? projectChatDefaults : undefined,
@@ -566,10 +554,10 @@ export function useNewChatSelectionModel({
     /** A Project is selected and its new-chat defaults could not be read. */
     projectChatDefaultsUnavailable:
       !!selectedProjectSlug && projectChatDefaultsQuery.data === undefined,
-    runtimeLoading,
-    modelsLoading,
-    runtimeFetching,
-    modelsFetching,
+    runtimeLoading: catalogLoading,
+    modelsLoading: catalogLoading,
+    runtimeFetching: catalogFetching,
+    modelsFetching: catalogFetching,
     setupFetching,
     projectCatalogResolved:
       projectCatalog.isSuccess && !projectCatalog.isFetching,
@@ -590,10 +578,10 @@ export function useNewChatSelectionModel({
     // `NewChatModal` that previously only checked `runtimeLoading ||
     // modelsLoading` — a settled error rendered as "Nothing to chat with
     // yet" (a fabricated negative fact), never as a read failure.
-    runtimeError,
-    modelsError,
-    refetchAgentConnections,
-    refetchModelConnections,
+    runtimeError: catalogError,
+    modelsError: catalogError,
+    refetchAgentConnections: member ? undefined : picker.refetch,
+    refetchModelConnections: member ? undefined : picker.refetch,
     lastChosenModelByBinding,
     modelChoices,
     setModelChoices,

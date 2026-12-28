@@ -17,6 +17,7 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   emit,
@@ -32,6 +33,8 @@ import { orchestrationSessionWorkspaceDirectory } from '../../../services/projec
 import { createWorkspacePanePreviewRoutes } from '../workspace-pane-previews.js';
 
 const OWNER = 'human:local:owner';
+// The person previewing their own sessions is the Station's owner.
+testUsesOwnerIds(OWNER);
 const tempDir = trackTempDirs();
 const services: OrchestrationService[] = [];
 afterEach(async () => {

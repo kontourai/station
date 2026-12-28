@@ -9,6 +9,7 @@ import type { RuntimeEventContentRef } from '@kontourai/station-contracts/runtim
 import type {
   CanonicalRuntimeEvent,
   EngineToolKind,
+  FullAccessRefusal,
 } from '@kontourai/station-contracts/runtime-events';
 import type { TurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import type {
@@ -233,6 +234,8 @@ export interface ConversationMessage {
     sender?: ClientOriginSender;
     /** That steer was delivered by cancelling the running step (see `TurnStartedEvent`). */
     steerInterruptedRun?: true;
+    /** Why the turn ran without its chat's full access (`TurnStartedEvent`). */
+    fullAccessRefused?: FullAccessRefusal;
     steer?: true;
     /**
      * A check-back Station sent (`isStationCheckBackTurn`): sent as the

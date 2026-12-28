@@ -171,6 +171,7 @@
     "./notification-preferences": "./src/notification-preferences.ts",
     "./operational-event": "./src/operational-event.ts",
     "./pairing-copy": "./src/pairing-copy.ts",
+    "./pairing-login-copy": "./src/pairing-login-copy.ts",
     "./portability": "./src/portability.ts",
     "./principal": "./src/principal.ts",
     "./proposed-change": "./src/proposed-change.ts",

@@ -44,6 +44,7 @@ import {
   pairingStateCopy,
   pairingUpgradeCopy,
 } from '@kontourai/station-contracts/pairing-copy';
+import { pairingLoginRefusal } from '@kontourai/station-contracts/pairing-login-copy';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import {
   activeLocalStationPath,
@@ -287,7 +288,7 @@ ${ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => `  ${usage}`).join('\n')}
   station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]
   station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]
-  station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--client-channel=<stable|nightly>] [--tailscale] [--tailscale-serve-port=<port>] [--payload-only] [--advertise-url=<url>]
+  station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--client-channel=<stable|nightly>] [--tailscale] [--tailscale-serve-port=<port>] [--payload-only] [--advertise-url=<url>]
   station environment hosts [--api-base=<url>]
   station environment list [--api-base=<url>]
   station environment show <id> [--api-base=<url>]
@@ -490,6 +491,7 @@ interface EnvironmentOfferInvocation {
   clientChannel: Exclude<PairingDeepLinkChannel, 'dev'>;
   scope?: string;
   requireApproval: boolean;
+  myDevice?: boolean;
   browserUrl?: string;
 }
 
@@ -526,8 +528,20 @@ function parseEnvironmentOfferInvocation(
       'client-channel',
       'scope',
       'require-approval',
+      'my-device',
+      'bind-person',
       'browser-url',
     ]) ||
+    (parsed.flags['my-device'] !== undefined &&
+      parsed.flags['my-device'] !== true) ||
+    (parsed.flags['bind-person'] !== undefined &&
+      parsed.flags['bind-person'] !== true) ||
+    [
+      parsed.flags['payload-only'],
+      parsed.flags['require-approval'],
+      parsed.flags['my-device'],
+      parsed.flags['bind-person'],
+    ].filter(Boolean).length > 1 ||
     (parsed.flags.tailscale !== undefined && parsed.flags.tailscale !== true) ||
     (parsed.flags['require-approval'] !== undefined &&
       parsed.flags['require-approval'] !== true) ||
@@ -587,6 +601,11 @@ function parseEnvironmentOfferInvocation(
   }
   return {
     requireApproval: parsed.flags['require-approval'] === true,
+    myDevice: parsed.flags['my-device']
+      ? true
+      : parsed.flags['bind-person']
+        ? false
+        : undefined,
     ...(typeof browserUrl === 'string' ? { browserUrl } : {}),
     ...(scope ? { scope } : {}),
     tailscale: parsed.flags.tailscale === true,
@@ -763,6 +782,30 @@ function formatEnvironmentOfferOutput(input: {
   ].join('\n');
 }
 
+async function askWhosePhone(
+  dependencies: EnvironmentCommandDependencies,
+  login?: string,
+): Promise<boolean> {
+  const who = login ? terminalSafeText(login) : undefined;
+  const hint =
+    'Choose --my-device for yours or --bind-person for somebody else’s.';
+  if (!dependencies.isInteractive)
+    throw new Error((who ? `Asking as ${who}. ` : '') + hint);
+  const context = who
+    ? `Asking as ${who}. Your answer applies to everything under this sign-in. Choose mine only if ${who} is your own. Everything under it will act as you, the Station owner, and can run commands on this computer.`
+    : 'Only your own device can connect in advance. Other sign-ins wait for approval.';
+  const answer = (
+    await (dependencies.readNumber ?? readTerminalAnswer)(
+      `${context}\nIs this phone yours, or somebody else’s? Type mine or theirs (Enter to cancel): `,
+    )
+  )
+    .trim()
+    .toLowerCase();
+  if (answer === 'mine') return true;
+  if (answer === 'theirs') return false;
+  throw new Error(`Cancelled. Nothing was changed. ${hint}`);
+}
+
 /**
  * Host-side pairing offer orchestrator. Discovery/proof, optional publication,
  * credential-bearing mint, and presentation remain separate phases so tests
@@ -774,6 +817,10 @@ async function runEnvironmentOfferCommand(
 ): Promise<boolean> {
   const invocation = parseEnvironmentOfferInvocation(args);
   if (!invocation) return false;
+  const preapproved =
+    !invocation.payloadOnly &&
+    !invocation.requireApproval &&
+    (invocation.myDevice ?? (await askWhosePhone(dependencies)));
   const host = await verifyLocalOfferHost(dependencies);
   const publication = await resolveEnvironmentOfferPublication(
     invocation,
@@ -791,7 +838,7 @@ async function runEnvironmentOfferCommand(
       ? undefined
       : (invocation.scope ??
           pairingScopePresetString(DEFAULT_PAIRING_SCOPE_PRESET)),
-    !invocation.payloadOnly && !invocation.requireApproval,
+    preapproved,
   );
   const payload = encodeDevicePairingPayload(offer);
   if (invocation.payloadOnly) {
@@ -955,6 +1002,7 @@ async function runPeerCredentialCommand(
 }
 
 interface PairingRequestView {
+  deviceOwner?: 'ask' | 'person' | 'operator' | 'operator-required';
   requestId: string;
   // Optional: older Station builds and existing test fixtures may omit it.
   // When present it lets `access approve`/`access deny` accept either id
@@ -969,6 +1017,7 @@ interface PairingRequestView {
     login: string;
     displayName?: string;
   };
+  requireAccountBinding?: true;
   accountCandidate?: {
     issuer: string;
     subject: string;
@@ -2394,6 +2443,7 @@ async function runLocalAccessCommand(
         ...(action === 'approve'
           ? [
               'bind-person',
+              'my-device',
               'bind-account',
               'personal-device',
               'scope',
@@ -2401,6 +2451,8 @@ async function runLocalAccessCommand(
             ]
           : []),
       ]) ||
+      (parsed.flags['my-device'] !== undefined &&
+        parsed.flags['my-device'] !== true) ||
       (parsed.flags['bind-person'] !== undefined &&
         parsed.flags['bind-person'] !== true) ||
       (parsed.flags['bind-account'] !== undefined &&
@@ -2429,12 +2481,16 @@ async function runLocalAccessCommand(
   if (explicitId && useLatest) {
     throw new Error('Provide a request id or --latest, not both.');
   }
-  const bindPerson = parsed.flags['bind-person'] === true;
+  let bindPerson = parsed.flags['bind-person'] === true;
+  let myDevice = parsed.flags['my-device'] === true;
   const bindAccount = parsed.flags['bind-account'] === true;
   const personalDevice = parsed.flags['personal-device'] === true;
-  if ([bindPerson, bindAccount, personalDevice].filter(Boolean).length > 1) {
+  if (
+    [bindPerson, bindAccount, personalDevice, myDevice].filter(Boolean).length >
+    1
+  ) {
     throw new Error(
-      'Choose --bind-person, --bind-account, or --personal-device; use only one.',
+      'Please use only one of --my-device, --bind-person, --bind-account, or --personal-device.',
     );
   }
   const { requestOperatorJson, resolved, apiBase } =
@@ -2508,6 +2564,10 @@ async function runLocalAccessCommand(
     );
   }
 
+  if (myDevice && (!selected.requester || selected.accountCandidate))
+    throw new Error(
+      '--my-device needs an ordinary request with a verified Tailscale sign-in.',
+    );
   if (bindPerson && (selected.source !== 'tailnet' || !selected.requester)) {
     throw new Error(
       'Person binding requires a request with server-verified Tailscale identity.',
@@ -2519,13 +2579,28 @@ async function runLocalAccessCommand(
     );
   }
   if (
+    action === 'approve' &&
+    selected.source === 'tailnet' &&
+    selected.accountCandidate &&
+    selected.requireAccountBinding !== true &&
+    !bindPerson &&
+    !personalDevice
+  )
+    throw new Error(
+      `Choose --bind-person for their verified Tailscale sign-in, or --personal-device only for your own device. To use ${terminalSafeText(selected.accountCandidate.displayName)}’s account instead, ask them to open the invitation without Tailscale.`,
+    );
+  if (
     selected.accountCandidate &&
     !bindPerson &&
     !bindAccount &&
     !personalDevice
   ) {
+    // Here --bind-person never works: the request is not from Tailscale, or it
+    // requires the account (as an invitation does).
     throw new Error(
-      'This request has a server-verified account candidate. Choose --bind-account to limit the Device to that account, --bind-person for its verified Tailscale identity, or --personal-device for ordinary Device access that remains until revocation and is not limited by account Project membership.',
+      selected.requireAccountBinding === true
+        ? 'Choose --bind-account for their account.'
+        : 'Choose --bind-account for their account, or --personal-device only for your own device. It acts as you, the Station owner, once they sign out.',
     );
   }
   if (personalDevice && !selected.accountCandidate) {
@@ -2544,6 +2619,25 @@ async function runLocalAccessCommand(
   const deviceLabel = `“${terminalSafeText(selected.deviceName)}”`;
   const force = parsed.flags.force === true;
   const write = dependencies.stdout ?? console.log;
+  if (
+    action === 'approve' &&
+    selected.requester &&
+    !selected.accountCandidate &&
+    !bindPerson &&
+    !myDevice
+  ) {
+    if (selected.deviceOwner === 'ask') {
+      myDevice = await askWhosePhone(dependencies, selected.requester.login);
+      bindPerson = !myDevice;
+    } else if (selected.deviceOwner === 'person') bindPerson = true;
+  }
+  const ownerNotice =
+    action === 'approve' &&
+    selected.deviceOwner === 'operator' &&
+    !selected.requester &&
+    !selected.accountCandidate
+      ? pairingApprovalCopy.operatorDevice
+      : '';
   if (action === 'approve' && !matchNumber) {
     if (!dependencies.isInteractive)
       throw new Error(
@@ -2552,6 +2646,7 @@ async function runLocalAccessCommand(
     write(
       `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
     );
+    if (ownerNotice) write(ownerNotice);
     const read = dependencies.readNumber ?? readTerminalAnswer;
     for (;;) {
       const entry = await read(
@@ -2583,7 +2678,7 @@ async function runLocalAccessCommand(
       throw new Error(
         `${action === 'approve' ? 'Approving' : 'Denying'} device access requires --force when stdin is non-interactive, ` +
           `so a script can never silently grant a stranger's device access to this Station without a human confirming ` +
-          `${accessRequestLabel(selected)}${action === 'approve' && asksFor ? ` (it would get ${asksFor.split(' ').join(', ')})` : ''} first. Rerun: station environment access ${action} ${selected.requestId}${action === 'approve' ? ' --number=<six digits>' : ''}${keptScope ? ` --scope=${keptScope.split(' ').join(',')}` : ''} --force${bindPerson ? ' --bind-person' : bindAccount ? ' --bind-account' : personalDevice ? ' --personal-device' : ''}${rerunTarget}`,
+          `${accessRequestLabel(selected)}${action === 'approve' && asksFor ? ` (it would get ${asksFor.split(' ').join(', ')})` : ''} first. Rerun: station environment access ${action} ${selected.requestId}${action === 'approve' ? ' --number=<six digits>' : ''}${keptScope ? ` --scope=${keptScope.split(' ').join(',')}` : ''} --force${myDevice ? ' --my-device' : bindPerson ? ' --bind-person' : bindAccount ? ' --bind-account' : personalDevice ? ' --personal-device' : ''}${rerunTarget}`,
       );
     }
     if (!dependencies.confirm) {
@@ -2591,10 +2686,24 @@ async function runLocalAccessCommand(
         'Device access approval requires an interactive confirmation handler.',
       );
     }
+    const account = selected.accountCandidate;
+    const explanation =
+      bindAccount && account
+        ? `${terminalSafeText(account.displayName)}’s device (provider ${terminalSafeText(account.issuer)}, account ID ${terminalSafeText(account.subject)}). They use Station as themselves, in the Projects they’re added to. `
+        : personalDevice && account
+          ? `Once ${terminalSafeText(account.displayName)} signs out there, it acts as you, the Station owner, with the access you approve here. That can include running commands on Station's computer. `
+          : '';
+    const loginQuestion =
+      personalDevice && selected.requester
+        ? `Station may also ask you whose ${terminalSafeText(selected.requester.login)} is. `
+        : '';
     const confirmed = await dependencies.confirm(
-      `${action === 'approve' ? 'Approve' : 'Deny'} device access for ${accessRequestLabel(selected)} ` +
+      (ownerNotice ? `${ownerNotice} ` : '') +
+        explanation +
+        loginQuestion +
+        `${action === 'approve' ? 'Approve' : 'Deny'} device access for ${accessRequestLabel(selected)} ` +
         `${action === 'approve' && asksFor ? `with ${asksFor.split(' ').join(', ')} ` : ''}` +
-        `on ${describeResolvedTargetForHuman(resolved)}${bindPerson ? ` and recognize this device as ${terminalSafeText(selected.requester!.login)} when it reconnects` : bindAccount ? ` and bind it to account ${terminalSafeText(selected.accountCandidate!.displayName)} from ${terminalSafeText(selected.accountCandidate!.issuer)} with subject ${terminalSafeText(selected.accountCandidate!.subject)}; this requires that account to sign in again, currently supports viewing permitted Projects only, and does not grant Project membership or personal access` : personalDevice ? '; approve it as an ordinary Personal Device whose selected scope remains until revocation and is not limited by account Project membership' : ''}?`,
+        `on ${describeResolvedTargetForHuman(resolved)}${bindPerson ? ` and recognize this device as ${terminalSafeText(selected.requester!.login)} when it reconnects` : ''}?`,
     );
     if (!confirmed) {
       (dependencies.stdout ?? console.log)('Cancelled.');
@@ -2608,8 +2717,8 @@ async function runLocalAccessCommand(
   const approveBody = {
     ...(bindAccount
       ? { bindAccountIdentity: true }
-      : bindPerson
-        ? { bindVerifiedIdentity: true }
+      : bindPerson || myDevice
+        ? { bindVerifiedIdentity: bindPerson }
         : {}),
     ...(keptScope !== undefined ? { scope: keptScope } : {}),
     ...(action === 'approve' ? { matchNumber } : {}),
@@ -2627,6 +2736,8 @@ async function runLocalAccessCommand(
     action === 'approve'
       ? await response.catch((error: unknown) => {
           const { code, status } = pairingErrorSignal(error);
+          const refusal = pairingLoginRefusal(code);
+          if (refusal) throw new Error(refusal);
           if (code === 'match_number_mismatch') {
             throw new Error(
               `${pairingApprovalCopy.mismatchTitle}. ${pairingApprovalCopy.mismatchMessage(deviceLabel)}`,

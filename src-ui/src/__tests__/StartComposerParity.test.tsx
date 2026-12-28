@@ -857,6 +857,114 @@ test('a draft can choose an unavailable profile to configure another execution S
   expect(dockSelect).not.toHaveBeenCalled();
 });
 
+test.each(['home', 'dock'] as const)(
+  'on %s the remote model choice replaces local setup without starting the draft',
+  async (surface) => {
+    state.agents = [
+      {
+        ...CLAUDE,
+        available: false,
+        definitionFingerprint: 'profile-v1',
+        unavailableFix: { kind: 'model-connection' },
+      },
+    ];
+    state.environments = [
+      {
+        profile: {
+          id: 'ssh-1',
+          environmentId: 'lab',
+          name: 'Workshop',
+          verifiedProjectPath: true,
+        },
+        state: { phase: 'connected' },
+      },
+    ];
+    sdk.setClientCredentialResolver(() => ({
+      origin: state.requestScope.apiBase,
+      requestAuthority: state.requestScope,
+    }));
+    vi.stubGlobal('fetch', async (url: string) => {
+      expect(url).toBe(
+        'http://station.test/api/orchestration/delegations/options',
+      );
+      return Response.json({
+        success: true,
+        data: {
+          environment: { id: 'lab' },
+          targets: [
+            {
+              id: 'claude',
+              definitionFingerprint: 'profile-v1',
+              engineId: 'claude',
+              ready: true,
+              executionReady: true,
+              executionDefault: true,
+              models: [
+                { id: 'opus', name: 'Opus' },
+                { id: 'sonnet', name: 'Sonnet' },
+              ],
+            },
+          ],
+        },
+      });
+    });
+    try {
+      const ui = renderBoth(undefined, { only: surface });
+      const root = surface === 'home' ? screen.getByTestId('home') : ui.dock();
+      const field = within(formOf(root)).getByRole<HTMLTextAreaElement>(
+        'textbox',
+        { name: 'What would you like done?' },
+      );
+      fireEvent.change(field, { target: { value: 'Keep this draft' } });
+      fireEvent.click(agentChip(root));
+      // The menu also offers a separate Connect Claude action.
+      const agentRow = await waitFor(() => {
+        const rows = document.querySelectorAll<HTMLButtonElement>(
+          'button[data-agent-slug="claude"]',
+        );
+        expect(rows).toHaveLength(1);
+        return rows[0];
+      });
+      fireEvent.click(agentRow);
+      const close = screen.queryByRole('button', { name: 'Close settings' });
+      if (close) fireEvent.click(close);
+      const setup = await within(root).findByRole(
+        'region',
+        { name: 'Set up an engine' },
+        { timeout: 15000 },
+      );
+      fireEvent.click(
+        await within(formOf(root)).findByRole('button', {
+          name: /Runs on .*Choose where/,
+        }),
+      );
+      fireEvent.click(await screen.findByRole('button', { name: /Workshop/ }));
+      await waitFor(() => expect(setup.isConnected).toBe(false));
+      await waitFor(() =>
+        expect(
+          within(formOf(root))
+            .getByTestId('run-setup-trigger')
+            .getAttribute('aria-label'),
+        ).toContain('Claude · Choose a model'),
+      );
+      expect(
+        within(root).queryByRole('region', { name: 'Set up an engine' }),
+      ).toBeNull();
+      expect(
+        within(formOf(root)).getByRole<HTMLButtonElement>('button', {
+          name: 'Start',
+        }).disabled,
+      ).toBe(true);
+      expect(field.value).toBe('Keep this draft');
+      expect(ui.starts).toHaveLength(0);
+      expect(ui.dockSelect).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      sdk.setClientCredentialResolver(undefined);
+    }
+  },
+);
+
 describe('an Agent that is not set up is never selected for you', () => {
   const MUSE = {
     slug: 'muse',

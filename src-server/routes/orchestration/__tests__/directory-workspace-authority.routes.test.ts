@@ -26,6 +26,10 @@ import { refusesWorkingDirectoryChoice } from '../../../security/coding-authorit
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../../services/orchestration/somebody-elses-part.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
@@ -45,7 +49,7 @@ const REFUSAL = {
 
 const HANDLE = { conversationId: 'c-1', providerTurnId: 'turn-1' };
 
-async function fixture() {
+async function fixture({ somebodyElses = false } = {}) {
   vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
   const root = makeTempDir('station-directory-authority-');
   const folder = join(root, 'a-folder');
@@ -137,7 +141,8 @@ async function fixture() {
   app.route(
     '/api/orchestration',
     createOrchestrationRoutes(
-      {} as never,
+      // The rule for a chat with somebody else's part is asked first.
+      { ownerWritesInSomebodyElses: () => somebodyElses } as never,
       {
         eventBus: { emit() {} },
         logger: { debug: vi.fn() },
@@ -306,6 +311,24 @@ describe.each(ROUTES)('$name', (route) => {
     );
     expect(local.status).toBeLessThan(300);
     expect(calls(f)).toBe(2);
+  });
+});
+
+describe('POST /conversations/:id/handoff in a chat with somebody else’s part', () => {
+  test('the operator hands off nothing there, and is told why', async () => {
+    const f = await fixture({ somebodyElses: true });
+    const route = ROUTES.find((r) => r.recorder === 'handoffConversation')!;
+    const res = await f.send(
+      f.operator.credential,
+      route.path,
+      route.body({ kind: 'directory', cwd: f.folder }),
+    );
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({
+      code: SOMEBODY_ELSES_PART_CODE,
+      error: SOMEBODY_ELSES_PART_COPY,
+    });
+    expect(f.recorders.handoffConversation).not.toHaveBeenCalled();
   });
 });
 

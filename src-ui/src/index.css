@@ -1179,6 +1179,17 @@ button:hover:where(:not(:disabled, .is-unavailable)) {
   border-top: 1px solid var(--border-primary);
 }
 
+.station-dialog__footer > .station-dialog__actions {
+  width: var(--st-narrow-width, auto);
+  flex-direction: var(--st-narrow-action-direction, row);
+  align-items: stretch;
+  gap: inherit;
+}
+
+.station-dialog__actions > :is(.button--primary, .button--danger) {
+  order: var(--st-narrow-primary-order, 0);
+}
+
 /* Suspense fallback for the lazily chunked SessionModelPicker component
    (station#1825 item 2): this renders exactly while that chunk — and its
    co-located CSS in SessionModelPicker.css — is still being fetched, so
@@ -5119,6 +5130,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 44px;
   }
 
+  .responsive-surface-actions > .station-dialog__actions > button,
   .responsive-surface-actions > :is(button, a, .button, [role="button"]) {
     min-width: 44px;
     min-height: 44px;

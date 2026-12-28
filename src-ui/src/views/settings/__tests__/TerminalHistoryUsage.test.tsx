@@ -55,9 +55,12 @@ afterEach(cleanup);
 
 test('shows usage per Project and clears one Project after confirming', () => {
   render(<TerminalHistoryUsage />);
+  expect(screen.getByText('3.0 MiB for 3 terminals.')).toBeTruthy();
+  // The folder stands behind Details.
   expect(
-    screen.getByText(/3\.0 MiB for 3 terminals in \/home\/station/),
-  ).toBeTruthy();
+    screen.getByText('/home/station/terminal-journals').closest('details')
+      ?.open,
+  ).toBe(false);
   const row = screen.getByRole('row', { name: /Alpha/ });
   expect(row.textContent).toContain('3 (1 running)');
   fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
@@ -106,11 +109,9 @@ test('loading shows a skeleton and an empty history disables clearing', () => {
     bytes: 0,
   };
   view.rerender(<TerminalHistoryUsage />);
+  expect(screen.getByText('No terminal history yet.')).toBeTruthy();
+  expect(screen.queryByText(/KiB|\/d/)).toBeNull();
   expect(
-    (
-      screen.getByRole('button', {
-        name: 'Clear all terminal history',
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
+    screen.queryByRole('button', { name: 'Clear all terminal history' }),
+  ).toBeNull();
 });

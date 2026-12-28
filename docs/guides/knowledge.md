@@ -334,9 +334,11 @@ Code) before writing the Project's first file into it. A scan with nothing to
 write registers nothing.
 
 Registering `code` makes indexed Project files retrievable, as indexing
-promises. In each chat turn of that Project, Station searches the Project's
-RAG namespaces for the user's message and adds the best-matching chunks
-(at most four, above a minimum score) to the turn's context. Unscoped and
+promises. In a private chat of the Station owner, Station searches the
+Project's RAG namespaces for the user's message and adds the best-matching chunks
+(at most four, above a minimum score) to the turn's context. Station leaves
+out Project rules and document matches in another person's chat or when
+others can read the answer. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
 adds files new to the namespace and reads again a file that changed since a
@@ -607,7 +609,8 @@ Known limits:
   more, still marked as background.
 - **Other people's sessions.** The brief follows the person a session belongs
   to. A session another person started on this Station gets no brief from your
-  memory, and Station does not yet brief them from theirs.
+  memory, and Station does not yet brief them from theirs. Station also
+  leaves out your private memory when others can read the answer.
 - **Surface accumulation.** Station does not run Surface's projection (it needs
   custody records Station does not hold), so a conflict is found by comparing
   claims in the same subject and property. The Kit reports these as

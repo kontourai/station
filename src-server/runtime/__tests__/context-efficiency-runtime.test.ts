@@ -9,6 +9,7 @@ import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-ha
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -38,7 +39,7 @@ test('the actual compaction route confirms only fresh launchable capacity for th
   cleanups.push(() => {
     store.close();
   });
-  const owner = 'human:local:owner',
+  const owner = LOCAL_OPERATOR_PRINCIPAL_ID,
     session = 'conversation',
     now = new Date().toISOString();
   store.upsertSession({
@@ -532,13 +533,13 @@ test('project supervision also needs the coordinator-session preview, and its ro
     inbox: {} as never,
     person: () =>
       ({
-        userId: 'human:local:owner',
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
         mayRead: () => true,
         mayMutate: () => true,
       }) as never,
     authority: () =>
       sessionReadAuthorityFromRequest(
-        'human:local:owner',
+        LOCAL_OPERATOR_PRINCIPAL_ID,
         undefined,
         undefined,
       ),
@@ -564,7 +565,7 @@ test('project supervision also needs the coordinator-session preview, and its ro
       projectId: 'project-1',
       taskId: 'task-1',
       taskCreatedAt: '1',
-      ownerUserId: 'human:local:owner',
+      ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
       coordinatorConversationId: 'chat-a',
       state: 'active',
       policy: {

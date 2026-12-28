@@ -32,6 +32,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { getLegacyPathRedirect } from '../app-shell/routing';
 import { inboxUpdates } from '../components/notifications/inbox-updates';
 import NotificationHistory from '../components/notifications/NotificationHistory';
@@ -39,6 +40,7 @@ import {
   resetUndoableActionsForTest,
   undoLatestAction,
 } from '../components/undo/undoable-actions';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { openNotificationTarget } from '../lib/notification-open-runtime';
@@ -265,6 +267,7 @@ function mount(withBell = false, withActivity = false) {
   const view = render(page());
   return {
     ...view,
+    query,
     refresh: () => view.rerender(page()),
     completeAttentionRead: (result: AttentionProjection) => {
       attention = result;
@@ -329,6 +332,116 @@ test('a filter matching only Updates uses the Inbox empty label in Needs you', (
   ).toBeTruthy();
   expect(needsYou.textContent).not.toContain('history filters');
   expect(screen.getByText('Finished the report')).toBeTruthy();
+});
+
+test('a member with no mentions sees where Project mentions will appear', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'member',
+          observation: phoneObservation(
+            'human:tailscale-serve:ada@example.com',
+          ),
+        }}
+      >
+        <NotificationsPage />
+      </AuthorityPersistenceContext.Provider>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText('No mentions yet')).toBeTruthy();
+  expect(
+    screen.getByText(
+      'When someone mentions you in one of your Projects, it shows here.',
+    ),
+  ).toBeTruthy();
+});
+
+test('both long token names are readable even when People is refused', async () => {
+  _setApiBase(base);
+  const tokenNames = [
+    'nightly-production-database-backup-us-west',
+    'nightly-production-database-backup-us-east',
+  ];
+  const item = {
+    id: 'access-tokens-waiting',
+    kind: 'access-tokens-waiting',
+    title: '2 access tokens stopped working',
+    body: 'Keep or revoke them under People in the Station app on its computer, or replace your own in Settings on your phone.',
+    tokenNames,
+    createdAt: time,
+    updatedAt: time,
+    openHref: '/station/people',
+    source: { tokenIds: ['west', 'east'] },
+  } satisfies AttentionItem;
+  attention = { items: [item], pendingCount: 1 };
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ error: 'insufficient_scope' }, { status: 403 }),
+      ),
+  );
+  const { query } = mount();
+  await waitFor(() =>
+    expect(
+      query.getQueryCache().find({ queryKey: ['station-people'], exact: false })
+        ?.state.status,
+    ).toBe('error'),
+  );
+  expect(screen.getByText(item.body)).toBeTruthy();
+  for (const name of tokenNames) expect(screen.getByText(name)).toBeTruthy();
+});
+
+test('a waiting token keeps the People link during a refresh and stays dismissible after a refusal', async () => {
+  _setApiBase(base);
+  const item = {
+    id: 'access-tokens-waiting',
+    kind: 'access-tokens-waiting',
+    title: 'An access token stopped working',
+    createdAt: time,
+    updatedAt: time,
+    openHref: '/station/people',
+    source: { tokenIds: ['old'] },
+  } satisfies AttentionItem;
+  attention = { items: [item], pendingCount: 1 };
+  let answer!: (response: Response) => void;
+  const refresh = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ people: [] }))
+    .mockReturnValueOnce(refresh)
+    .mockResolvedValueOnce(Response.json({ success: true }));
+  vi.stubGlobal('fetch', request);
+  const { query } = mount();
+  const people = { name: 'Open People' };
+  expect(screen.queryByRole('link', people)).toBeNull();
+  expect((await screen.findByRole('link', people)).getAttribute('href')).toBe(
+    item.openHref,
+  );
+  expect(request.mock.calls[0]?.[0]).toBe(base + '/api/pairing/people');
+  const recheck = query.invalidateQueries({ queryKey: ['station-people'] });
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(screen.getByRole('link', people).getAttribute('href')).toBe(
+    item.openHref,
+  );
+  await act(async () => {
+    answer(Response.json({ error: 'insufficient_scope' }, { status: 403 }));
+    await recheck;
+  });
+  await waitFor(() => expect(screen.queryByRole('link', people)).toBeNull());
+  expect(screen.getByText(item.title)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+  await waitFor(() =>
+    expect(request).toHaveBeenCalledWith(
+      base + '/api/attention/access-tokens-waiting/ack',
+      expect.objectContaining({ method: 'POST' }),
+    ),
+  );
 });
 
 test('an empty inbox says Nothing needs you', () => {

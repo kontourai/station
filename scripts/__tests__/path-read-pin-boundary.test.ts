@@ -710,6 +710,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/owner-after-update-startup.test.ts':
+    'lists only permissions and upload files in a temporary Station home',
   'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
     'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':

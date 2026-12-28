@@ -6,6 +6,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { registerOperatorOwnerSource } from '../../../services/identity/operator-owner.js';
 import type { CredentialProfileRecoveryAdapter } from '../../../services/orchestration/credential-recovery-module';
 import { EventBus } from '../../../services/orchestration/event-bus';
 import { EventStore } from '../../../services/orchestration/event-store';
@@ -112,6 +113,7 @@ async function fixture(
   return {
     store,
     service,
+    adapter,
     ledger,
     app,
     setUser: (value: string) => {
@@ -348,6 +350,124 @@ describe('usage-limit banner routes (#3157)', () => {
     expect(f.ledger.latestProjection('session-b')).toMatchObject({
       outcome: 'armed',
     });
+  });
+});
+
+describe('a message Station sends again by itself, in a chat somebody else began', () => {
+  const MIRA = 'human:tailscale-serve:mira@example.test';
+  async function theirChat() {
+    let anothers = false;
+    registerOperatorOwnerSource({
+      isOperatorOwned: (id) => id === 'owner',
+      isAnothers: (id) => id === MIRA && anothers,
+      operatorOwnedIds: () => ['owner'],
+    });
+    cleanups.push(async () => registerOperatorOwnerSource(undefined));
+    const f = await fixture();
+    f.store.appendEvent({
+      eventId: 'configured-first',
+      provider: 'claude',
+      threadId: 'first-part',
+      method: 'session.configured',
+      sessionId: 'first-part',
+      createdAt: NOW,
+      metadata: { userId: MIRA },
+    });
+    // The chat: their part, then the owner's Session with the waiting stop.
+    const link = (
+      f.store as unknown as {
+        db: { prepare(sql: string): { run(...a: unknown[]): void } };
+      }
+    ).db.prepare(
+      'INSERT OR REPLACE INTO orchestration_conversation_sessions (conversation_id, session_id, ordinal, predecessor_session_id, created_at) VALUES (?, ?, ?, ?, ?)',
+    );
+    link.run('first-part', 'first-part', 0, null, NOW);
+    link.run('first-part', THREAD, 1, 'first-part', NOW);
+    const sends = vi.spyOn(f.adapter, 'sendTurn');
+    return {
+      f,
+      sends,
+      answer: () => {
+        anothers = true;
+      },
+    };
+  }
+
+  test('after a usage limit it is sent until the owner says whose the other part is, and then not', async () => {
+    const before = await theirChat();
+    await before.f.service.actOnUsageLimitRecovery(THREAD, 'resume');
+    await vi.waitFor(() => expect(before.sends).toHaveBeenCalledOnce());
+
+    const after = await theirChat();
+    after.answer();
+    // As the timer does it: no route has asked.
+    await after.f.service.actOnUsageLimitRecovery(THREAD, 'resume');
+    await vi.waitFor(() =>
+      expect(
+        after.f.ledger.find(`${THREAD}:limited-turn:rate-limit:account`)
+          ?.outcome,
+      ).toBe('failed'),
+    );
+    // It ends there: nothing is left waiting, and nothing tries again.
+    expect(
+      (await after.f.service.actOnUsageLimitRecovery(THREAD, 'resume')).result,
+    ).toEqual({ kind: 'not-waiting' });
+    expect(after.sends).not.toHaveBeenCalled();
+  });
+
+  test('an account switch is not begun for it, nor finished when the answer comes meanwhile', async () => {
+    const { f, sends, answer } = await theirChat();
+    const inside = f.service as unknown as {
+      createRecoveryDispatchAdapter(): {
+        dispatch(input: unknown): Promise<unknown>;
+      };
+      restartCredentialProfileProviderSession(input: unknown): Promise<unknown>;
+      authorizedConversationWorkspace(threadId: string): Promise<unknown>;
+    };
+    vi.spyOn(inside, 'authorizedConversationWorkspace').mockResolvedValue(
+      undefined,
+    );
+    const restart = vi
+      .spyOn(inside, 'restartCredentialProfileProviderSession')
+      .mockImplementation(async () => {
+        answer();
+        return { adapter: f.adapter, armedInternalStopTurnId: undefined };
+      });
+    const again = () =>
+      inside.createRecoveryDispatchAdapter().dispatch({
+        intent: { provider: 'claude', threadId: THREAD },
+        credentialProfileRef: 'work',
+        replay: {
+          threadId: THREAD,
+          input: 'Finish the migration.',
+          recoveryCorrelationId: 'again-1',
+          signal: new AbortController().signal,
+        },
+      });
+    // The answer comes while the engine restarts under the other account.
+    expect(await again()).toEqual({ kind: 'rejected', sessionTouched: true });
+    expect(restart).toHaveBeenCalledOnce();
+    expect(await again()).toEqual({ kind: 'rejected' });
+    expect(restart).toHaveBeenCalledOnce();
+    expect(sends).not.toHaveBeenCalled();
+  });
+
+  test('the owner still calls the resume off, and does not start it', async () => {
+    const { f, sends, answer } = await theirChat();
+    answer();
+    for (const action of ['resume', 'resume-at-reset']) {
+      const refused = await post(f, action);
+      expect(refused.status, action).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        code: 'chat-part-somebody-elses',
+      });
+    }
+    expect((await post(f, 'hold')).status).toBe(200);
+    expect(await (await post(f, 'cancel')).json()).toMatchObject({
+      success: true,
+      data: { recovery: { outcome: 'canceled' } },
+    });
+    expect(sends).not.toHaveBeenCalled();
   });
 });
 

@@ -1,6 +1,7 @@
 # Share an answer
 
-You can send someone a link to one answer from a chat. Anyone who has the link
+You can send someone a link to one answer from a chat you can change.
+Read access alone doesn’t let you create a link. Anyone who has the link
 can read that answer, without signing in, until it expires or you revoke it.
 
 ## Create a link
@@ -21,8 +22,8 @@ replace them.
 **Share answer** appears on answers with provenance in a browser using
 `http` or `https`, and not in a chat an automation rule started
 ([automations](automations.md)). To share from the desktop or phone app,
-open Station in a browser first. Pair only your own trusted browser. Pairing
-gives it full access to your Station. The reader just needs the link.
+open Station in a browser first. Pair only your own trusted browser and
+check the access you grant it. The reader just needs the link.
 
 ## What the reader sees
 

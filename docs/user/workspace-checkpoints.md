@@ -10,6 +10,10 @@ They are not a backup of ignored configuration, build output, or data outside
 the repository. A turn without a captured checkpoint has nothing to restore;
 checkpoints can also become unavailable after retention or Git object cleanup.
 
+Both preview and restore require permission to change the chat. If someone
+else started all or part of the chat, even the Station owner cannot restore
+from it. Station leaves the files alone.
+
 In a turn's available changed-files details, choose **Restore workspace to
 here…**. This chat control selects the turn's `settle` snapshot; it does not
 offer a baseline/settle selector and is hidden during replay. Station shows a

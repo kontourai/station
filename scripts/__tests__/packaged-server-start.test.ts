@@ -135,18 +135,21 @@ describe('the Nightly reports it and holds nothing back', () => {
     parse(readFileSync(`.github/workflows/${name}`, 'utf8'));
 
   const macs = ['stage-macos', 'stage-macos-2', 'stage-macos-3'];
-  test.each(macs)('it is the last step of %s, after the upload, and cannot fail the build', (mac) => {
-    const { outputs, steps } = workflow('nightly-native-stage.yml').jobs[mac];
-    const last = steps.at(-1);
-    expect(last).toMatchObject({
-      id: 'server_start',
-      'continue-on-error': true,
-      'timeout-minutes': 2,
-    });
-    expect(last.run).toContain('scripts/packaged-server-start.mjs');
-    expect(steps.at(-2).uses).toMatch(/^actions\/upload-artifact@/);
-    expect(outputs.server_start).toBe('${{ steps.server_start.outcome }}');
-  });
+  test.each(macs)(
+    'it is the last step of %s, after the upload, and cannot fail the build',
+    (mac) => {
+      const { outputs, steps } = workflow('nightly-native-stage.yml').jobs[mac];
+      const last = steps.at(-1);
+      expect(last).toMatchObject({
+        id: 'server_start',
+        'continue-on-error': true,
+        'timeout-minutes': 2,
+      });
+      expect(last.run).toContain('scripts/packaged-server-start.mjs');
+      expect(steps.at(-2).uses).toMatch(/^actions\/upload-artifact@/);
+      expect(outputs.server_start).toBe('${{ steps.server_start.outcome }}');
+    },
+  );
 
   test('the stage reports whichever Mac built the app', () => {
     const { value } = workflow('nightly-native-stage.yml').on.workflow_call
@@ -168,7 +171,10 @@ describe('the Nightly reports it and holds nothing back', () => {
         needs: {
           'test-gate': { result: 'success', outputs: {} },
           'native-stage': { result, outputs: {} },
-          'native-reservation': { result: 'success', outputs: { stage, build } },
+          'native-reservation': {
+            result: 'success',
+            outputs: { stage, build },
+          },
         },
       });
     expect(runs('success', 'ready')).toBe(true);
@@ -198,9 +204,9 @@ describe('the Nightly reports it and holds nothing back', () => {
         for (const report of reports)
           expect([...waitsFor(id)], id).not.toContain(report);
     // Nothing waits for the retry decision either.
-    expect(
-      Object.keys(jobs).filter((id) => waitsFor(id).has('retry')),
-    ).toEqual([]);
+    expect(Object.keys(jobs).filter((id) => waitsFor(id).has('retry'))).toEqual(
+      [],
+    );
     expect(jobs['desktop-server-start'].permissions).toEqual({});
     expect(jobs['desktop-app-start'].permissions).toEqual({ contents: 'read' });
     for (const id of reports) {

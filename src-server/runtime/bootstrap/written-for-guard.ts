@@ -19,6 +19,7 @@ import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { Context, Hono } from 'hono';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import type { DeploymentAuthenticationService } from '../../services/identity/deployment-authentication-service.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -45,11 +46,14 @@ export function installWrittenForGuard(
       acting.authority === 'operator-session'
     )
       return next();
-    const isHere = (id: string) => encodeURIComponent(id) === writtenFor;
-    const account = deps.accounts?.current(c.req.raw);
-    if (account?.kind === 'authenticated' && isHere(account.principal.id))
-      return next();
     try {
+      // The owner's own login or device can become the owner while a page is
+      // open. That is still the same person.
+      const isHere = (id: string) =>
+        sameOwner(decodeURIComponent(writtenFor), id);
+      const account = deps.accounts?.current(c.req.raw);
+      if (account?.kind === 'authenticated' && isHere(account.principal.id))
+        return next();
       if (isHere(deps.resolveRequestPrincipal(c).id)) return next();
     } catch {
       // Two people at once, or none: not the one this was written for.

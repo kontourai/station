@@ -6,6 +6,7 @@ import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
@@ -108,6 +109,7 @@ export function HomeActionSection({
   showPrimary = true,
 }: HomeActionSectionProps) {
   const profile = usePlatformProfile();
+  const member = useIsStationMember();
   const canChooseFolder = hasLocalStationForProfile(profile);
   const projectSources = canChooseFolder
     ? 'Repository, folder, documents or tools'
@@ -133,13 +135,15 @@ export function HomeActionSection({
         title="Explore agents"
         onClick={() => onNavigate({ type: 'agents' })}
       />
-      <HomeActionCard
-        label="Project"
-        title="New Project"
-        detail={projectSources}
-        returnKey="home-new-project"
-        onClick={() => onNavigate({ type: 'project-new' })}
-      />
+      {!member && (
+        <HomeActionCard
+          label="Project"
+          title="New Project"
+          detail={projectSources}
+          returnKey="home-new-project"
+          onClick={() => onNavigate({ type: 'project-new' })}
+        />
+      )}
       {continuation && (
         <HomeActionCard
           className="home-view__action--quiet"

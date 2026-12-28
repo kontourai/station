@@ -916,6 +916,10 @@ The Chat workspace preview places the first pending tool approval in the
 transcript. **Review all** opens one approval sheet with each request's
 details and decision controls. Bulk actions cover eligible approvals.
 Questions and requests requiring individual review keep their own controls.
+If somebody else started all or part of the chat, nobody can approve a
+request in it. A refused **Allow** explains why
+(`chat-part-somebody-elses`) and leaves **Deny** available.
+
 With the preview off, new tool approvals open the sheet on a phone.
 Closing the sheet hides it without answering. Sending and failure state
 survive hiding the sheet. When Station

@@ -454,7 +454,11 @@ describe('useOutboundQueueFlush', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
-  it.each(['inbox_key_conflict', 'client_turn_input_conflict'])(
+  it.each([
+    'inbox_key_conflict',
+    'client_turn_input_conflict',
+    'chat-part-somebody-elses',
+  ])(
     'holds a definitive %s steer conflict as not sent instead of automatically retrying',
     async (code) => {
       let stored: unknown;

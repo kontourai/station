@@ -7,7 +7,8 @@ import {
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
-  principalHasOwnerAuthority,
+  isBoundRuntimeOwner,
+  requestAccountSignedIn,
 } from '../../security/runtime-request-security.js';
 import type { ConsentChannelService } from '../../services/consent/consent-channel.js';
 import {
@@ -74,6 +75,7 @@ export function createProjectSharingStepUp(deps: ProjectSharingStepUpDeps) {
       principal?.kind !== 'credential' ||
       principal.authority !== 'device-credential' ||
       requestMayBeAnAgent(request) ||
+      requestAccountSignedIn(request) ||
       !deps.isPrincipalCurrent(request)
     )
       return null;
@@ -117,7 +119,7 @@ export function createProjectSharingStepUp(deps: ProjectSharingStepUpDeps) {
       const principal = getRuntimeAuthenticatedRequestPrincipal(request);
       if (
         principal?.authority === 'operator-credential' ||
-        principalHasOwnerAuthority(principal)
+        isBoundRuntimeOwner(request)
       )
         return true;
       return channelReady() && !!boundSession(request);

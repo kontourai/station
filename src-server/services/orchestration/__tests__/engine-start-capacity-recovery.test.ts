@@ -24,6 +24,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { awaitSessionRecoveryCompleted } from '../../../__test-utils__/session-runtime-barriers.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterShape,
@@ -60,6 +61,9 @@ function deferred() {
   return { promise, release };
 }
 
+// 'owner' is the person at their own Station; a recovered start runs as
+// the owner its Session recorded. 'stranger' starts nothing.
+testUsesOwnerIds('owner');
 const makeTempDir = trackTempDirs();
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
@@ -595,7 +599,12 @@ describe('a credential-profile restart (#4568)', () => {
     const started = await h.service.startSessionInternal(
       {
         type: 'start-session',
-        input: { threadId: 'live', provider: 'claude' },
+        // A person's chat records its owner, as the dispatch routes stamp it.
+        input: {
+          threadId: 'live',
+          provider: 'claude',
+          metadata: { userId: 'owner' },
+        },
       },
       { userId: 'owner' },
       { resourceAdmissionIntent: 'interactive_user' },

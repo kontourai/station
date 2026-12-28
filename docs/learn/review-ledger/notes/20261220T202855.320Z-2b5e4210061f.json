@@ -1,0 +1,13 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Rechecked against the glossary edit (a member with edit may save the Project brief); this page's references remain accurate.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Rechecked against the glossary edit (a member with edit may save the Project brief); this page's references remain accurate.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Rechecked against the glossary edit (a member with edit may save the Project brief); this page's references remain accurate.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Rechecked against the glossary edit (a member with edit may save the Project brief); this page's references remain accurate.","inputs":["docs/glossary.md"]}
+  ]
+}

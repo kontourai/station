@@ -348,6 +348,7 @@ export function createProjectMembershipRoutes(
             revision: z.number().int().positive(),
             role: roleSchema,
             status: z.enum(['active', 'revoked']),
+            cancelInvitations: z.boolean().optional(),
           })
           .strict()
           .merge(intentSchema)
@@ -358,7 +359,13 @@ export function createProjectMembershipRoutes(
           scope,
           body.principalId,
           body.revision,
-          { role: body.role, status: body.status },
+          {
+            role: body.role,
+            status: body.status,
+            ...(body.cancelInvitations === undefined
+              ? {}
+              : { cancelInvitations: body.cancelInvitations }),
+          },
           access,
           { expectedActorId: body.expectedActor },
         );

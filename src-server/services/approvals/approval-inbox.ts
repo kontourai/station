@@ -71,6 +71,8 @@ interface ApprovalInboxLogger {
 
 interface ApprovalInboxDependencies {
   approvalRegistry: {
+    /** Throws the reason when nothing is approved in that chat. */
+    assertApproves?(approvalId: string): void;
     has(approvalId: string): boolean;
     resolve(
       approvalId: string,
@@ -333,6 +335,8 @@ export class ApprovalInboxNotificationProvider
         : this.deps.orchestrationService.dispatch(command));
     } else {
       const approved = mapRegistryApprovalDecision(actionId);
+      if (approved)
+        this.deps.approvalRegistry.assertApproves?.(target.approvalId);
       if (
         !this.deps.approvalRegistry.resolve(
           target.approvalId,

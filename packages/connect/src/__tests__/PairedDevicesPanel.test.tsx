@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PairedDevicesPanel } from '../react/connection-manager-modal/PairedDevicesPanel';
@@ -100,6 +101,136 @@ afterEach(() => {
 });
 
 describe('PairedDevicesPanel', () => {
+  test('a Station without Tailscale has no sign-in to check', async () => {
+    // The inventory omits stationLogin when learning it would settle nothing.
+    renderPanel({
+      request: vi.fn(async () =>
+        Response.json({ devices: [], loginAnswers: [] }),
+      ),
+    });
+    await screen.findByText('No devices are paired with this Station yet.');
+    expect(
+      screen.queryByRole('region', { name: 'Tailscale sign-ins' }),
+    ).toBeNull();
+  });
+
+  test('shows the result at Check again when Tailscale still has no answer', async () => {
+    const request = vi.fn(async () =>
+      Response.json({
+        devices: [],
+        stationLogin: null,
+        loginAnswers: [
+          {
+            login: 'sam@example.test',
+            decision: 'open',
+            preparedDeviceIds: [],
+          },
+        ],
+      }),
+    );
+    renderPanel({ request });
+    fireEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    expect(
+      await screen.findByRole('button', {
+        name: 'Check again',
+        description:
+          'Tailscale hasn’t answered yet. Check that it’s running and signed in on Station’s computer, then try again in a few seconds.',
+      }),
+    ).toBeTruthy();
+    expect(request).toHaveBeenCalledWith(
+      new URL(
+        'https://station.example.ts.net/api/pairing/devices?checkOwnLogin=1',
+      ),
+      expect.anything(),
+    );
+  });
+
+  test('removing a device under a sign-in needs confirmation and Cancel leaves it connected', async () => {
+    const phone = device({});
+    const removed: string[] = [];
+    renderPanel({
+      request: async (input, init) => {
+        if (init?.method === 'DELETE') {
+          removed.push(String(input));
+          return Response.json({});
+        }
+        return Response.json({
+          devices: [phone],
+          loginAnswers: [
+            {
+              login: 'sam@example.test',
+              decision: 'keep',
+              preparedDeviceIds: [phone.id],
+            },
+          ],
+        });
+      },
+    });
+    const section = within(
+      await screen.findByRole('region', { name: 'Tailscale sign-ins' }),
+    );
+    const remove = () =>
+      fireEvent.click(
+        section.getByRole('button', { name: PAIRING_LABELS.removeDevice }),
+      );
+    remove();
+    expect(removed).toEqual([]);
+    expect(section.getByText('Remove Pixel 9?')).toBeTruthy();
+    expect(
+      section.getByText(
+        'Pixel 9 loses access to this Station immediately. It can connect again later.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(section.getByRole('button', { name: 'Cancel' }));
+    expect(removed).toEqual([]);
+    remove();
+    remove();
+    await waitFor(() =>
+      expect(removed).toEqual([
+        'https://station.example.ts.net/api/pairing/devices/device-1',
+      ]),
+    );
+  });
+
+  test('the paired device panel keeps a sign-in after its device is gone and reports a refusal there', async () => {
+    const login = 'sam@example.test';
+    const request = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === 'POST'
+          ? new Response(null, { status: 403 })
+          : Response.json({
+              devices: [],
+              loginAnswers: [
+                {
+                  login,
+                  decision: 'keep',
+                  ownLogin: true,
+                  preparedDeviceIds: [],
+                },
+              ],
+            }),
+    );
+    renderPanel({ request });
+    const section = await screen.findByRole('region', {
+      name: 'Tailscale sign-ins',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'It’s me' }));
+    expect(
+      await within(section).findByRole('button', {
+        name: 'It’s me',
+        description:
+          'Your answer wasn’t saved. Try again, or answer on the computer Station runs on.',
+      }),
+    ).toBeTruthy();
+    expect(request).toHaveBeenCalledWith(
+      new URL('https://station.example.ts.net/api/pairing/logins/owner'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ login, decision: 'mine' }),
+      }),
+    );
+  });
+
   test('a device the managed policy suspends says so instead of "Has access", and can still be revoked (#4519)', async () => {
     stubHost({
       devices: [
@@ -297,6 +428,230 @@ describe('PairedDevicesPanel', () => {
         auth: 'Bearer secret-credential',
       });
     });
+  });
+
+  test('RD-2: asks the operator once whose an older device is, and records the answer', async () => {
+    const { calls } = stubHost({
+      devices: [
+        device({
+          id: 'tablet',
+          name: 'Shared tablet',
+          ownerConfirmation: 'unconfirmed',
+          viewerCanAnswerOwner: true,
+        }),
+        device({
+          id: 'own-phone',
+          name: 'Own phone',
+          ownerConfirmation: 'self-binding-review',
+          viewerCanAnswerOwner: true,
+          principalBinding: {
+            provider: 'tailscale-serve',
+            subject: 'owner@example.test',
+            approvedAt: 1,
+            approvalId: 'approval',
+            approvedBy: 'human:local:operator',
+          },
+        }),
+        device({ id: 'plain', name: 'Laptop' }),
+        device({
+          id: 'restricted',
+          name: 'Other phone',
+          ownerConfirmation: 'unconfirmed',
+          viewerCanAnswerOwner: false,
+        }),
+      ],
+    });
+    renderPanel();
+    const tablet = await screen.findByRole('region', {
+      name: 'Whose is Shared tablet?',
+    });
+    expect(tablet.textContent).toMatch(/can open none of your Projects/);
+    expect(
+      screen.queryByRole('region', { name: 'Whose is Other phone?' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Whose is Laptop?' }),
+    ).toBeNull();
+    const phone = screen.getByRole('region', { name: 'Whose is Own phone?' });
+    expect(
+      screen.getByRole('button', { name: 'Keep as owner@example.test' }),
+    ).toBeTruthy();
+    expect(phone.textContent).toMatch(/owner@example\.test/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'This is my device' }));
+    expect(tablet.textContent).toContain('Connected with a code, no sign-in.');
+    expect(tablet.textContent).toContain(
+      'Only if “Shared tablet” is your own device. It will act as you, the Station owner, with the access it has now.',
+    );
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    fireEvent.click(within(tablet).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      within(tablet).getByRole('button', { name: 'This is my device' }),
+    );
+    fireEvent.click(
+      within(tablet).getByRole('button', { name: 'Yes, this device is mine' }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.find(
+          (call) => call.method === 'POST' && call.url.endsWith('/owner'),
+        )?.url,
+      ).toBe('https://station.example.ts.net/api/pairing/devices/tablet/owner'),
+    );
+    const sent = vi
+      .mocked(globalThis.fetch)
+      .mock.calls.find(([input]) => String(input).endsWith('/tablet/owner'));
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ decision: 'mine' });
+  });
+
+  test('RD-2: a login this host did not prove is kept by default; making it mine takes an explicit confirmation', async () => {
+    const binding = {
+      provider: 'tailscale-serve' as const,
+      subject: 'bob@example.test',
+      approvedAt: 1,
+      approvalId: 'approval',
+      approvedBy: 'human:local:operator',
+    };
+    const { calls } = stubHost({
+      devices: [
+        device({
+          id: 'bob-phone',
+          name: 'Bob phone',
+          ownerConfirmation: 'self-binding-review',
+          viewerCanAnswerOwner: true,
+          principalBinding: binding,
+        }),
+        device({
+          id: 'own-phone',
+          name: 'Own phone',
+          ownerConfirmation: 'self-binding-review',
+          viewerCanAnswerOwner: true,
+          ownerHostLogin: true,
+          principalBinding: { ...binding, subject: 'owner@example.test' },
+        }),
+      ],
+    });
+    renderPanel();
+    const bob = await screen.findByRole('region', {
+      name: 'Whose is Bob phone?',
+    });
+    const actions = (region: HTMLElement) =>
+      [...region.querySelectorAll('button')].map((button) => ({
+        label: button.textContent,
+        primary: button.className.includes('--primary'),
+      }));
+    expect(bob.textContent).toContain(
+      'If this sign-in isn’t yours, choose “Keep as”. Its chats then leave your list.',
+    );
+    // Keeping it as that person is the primary answer.
+    expect(actions(bob)).toEqual([
+      { label: 'Keep as bob@example.test', primary: true },
+      { label: 'This is mine', primary: false },
+    ]);
+    const posted = () =>
+      calls.filter(
+        (call) => call.method === 'POST' && call.url.endsWith('/owner'),
+      );
+    fireEvent.click(
+      bob.querySelector('button:nth-of-type(2)') as HTMLButtonElement,
+    );
+    // Nothing is sent until the operator confirms it explicitly.
+    expect(posted()).toHaveLength(0);
+    expect(bob.textContent).toContain(
+      'Only if bob@example.test is your own. Everything under it will act as you, the Station owner, and can run commands on Station’s computer.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(posted()).toHaveLength(0);
+    fireEvent.click(
+      bob.querySelector('button:nth-of-type(2)') as HTMLButtonElement,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Yes, bob@example.test is mine' }),
+    );
+    await waitFor(() => expect(posted()).toHaveLength(1));
+    expect(posted()[0]?.url).toContain('/bob-phone/owner');
+    // The host's own proven login keeps "This is mine" first, unconfirmed.
+    const own = screen.getByRole('region', { name: 'Whose is Own phone?' });
+    expect(own.textContent).toContain('its chats leave your list');
+    expect(actions(own)).toEqual([
+      { label: 'This is mine', primary: true },
+      { label: 'Keep as owner@example.test', primary: false },
+    ]);
+  });
+
+  test('RD-2: an operator session answers whose a device is through a passkey review', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const request = vi.fn(
+      async (input: URL | RequestInfo, init?: RequestInit) =>
+        init?.method === 'POST' && String(input).endsWith('/owner')
+          ? new Response(
+              JSON.stringify({
+                status: 'step_up_required',
+                transaction: {
+                  id: 'owner-transaction',
+                  reviewUrl:
+                    'https://station.example.ts.net:8443/consent/owner-transaction',
+                  expiresAt: Date.now() + HOUR,
+                },
+              }),
+              { status: 202 },
+            )
+          : new Response(
+              JSON.stringify({
+                devices: [
+                  device({
+                    id: 'tablet',
+                    name: 'Shared tablet',
+                    ownerConfirmation: 'unconfirmed',
+                    viewerCanAnswerOwner: true,
+                  }),
+                ],
+                operatorSession: { expiresAt: Date.now() + HOUR },
+              }),
+            ),
+    );
+    await act(async () => {
+      renderPanel({ request, getCredential: () => undefined });
+    });
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'This is my device' }),
+      );
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Yes, this device is mine' }),
+    );
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Review access change' })
+      ).getAttribute('href'),
+    ).toContain(':8443/consent/owner-transaction');
+  });
+
+  test('Not mine asks before removing the code device', async () => {
+    const { calls } = stubHost({
+      devices: [
+        device({
+          id: 'tablet',
+          name: 'Shared tablet',
+          ownerConfirmation: 'unconfirmed',
+          viewerCanAnswerOwner: true,
+        }),
+      ],
+    });
+    renderPanel();
+    const card = within(
+      await screen.findByRole('region', { name: 'Whose is Shared tablet?' }),
+    );
+    fireEvent.click(card.getByRole('button', { name: 'Not mine' }));
+    expect(card.getByText('Remove Shared tablet?')).toBeTruthy();
+    expect(calls.some((call) => call.method !== 'GET')).toBe(false);
+    fireEvent.click(card.getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'DELETE')?.url).toBe(
+        'https://station.example.ts.net/api/pairing/devices/tablet',
+      ),
+    );
   });
 
   test('requires a confirmation before revoking, and sends the credential', async () => {

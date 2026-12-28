@@ -37,52 +37,17 @@ function stepUpOutcomeMessage(status: string): string {
   }
 }
 
-/**
- * Device access changes (rename, change access, remove) through the Station's
- * own routes. The routes decide who may: the operator, or a paired device
- * with device administration, and an operator session also needs a passkey
- * confirmation. When the Station answers 202 `step_up_required` this opens no
- * window itself: it hands back the confirmation address for the page to
- * offer ("Confirm it's you"), then waits for the Station to say approved. A
- * denied, expired or changed request applies nothing.
- */
-export function useDeviceAdmin(
-  scope: ApiRequestScope & { isCurrent(): boolean },
-) {
-  const { apiBase } = scope;
-  const queryClient = useQueryClient();
+export function useDeviceReview() {
   const [review, setReview] = useState<StepUpReview | null>(null);
 
-  const request = useCallback(
-    async (path: string, init: RequestInit = {}): Promise<Response> => {
-      const requestScope = { apiBase, authorityKey: scope.authorityKey };
-      const assertCurrent = () => {
-        if (!scope.isCurrent())
-          throw new DeviceAdminError(
-            'Your sign-in changed. Review access again.',
-          );
-      };
-      assertCurrent();
-      const response = await authenticatedFetch(`${apiBase}${path}`, {
-        ...init,
-        requestScope,
-        credentials: 'include',
-      });
-      if (response.status !== 202) return response;
-      const body: {
-        status?: string;
-        transaction?: { id?: unknown; reviewUrl?: unknown };
-      } = await response.json();
-      const id = body.transaction?.id;
-      const reviewUrl = body.transaction?.reviewUrl;
-      if (
-        body.status !== 'step_up_required' ||
-        typeof id !== 'string' ||
-        typeof reviewUrl !== 'string'
-      )
-        throw new DeviceAdminError(
-          'The Station sent an invalid confirmation request.',
-        );
+  const confirmWithPasskey = useCallback(
+    async (
+      scope: ApiRequestScope & { isCurrent(): boolean },
+      { id, reviewUrl }: { id: string; reviewUrl: string },
+    ) => {
+      assertCurrent(scope);
+      const { apiBase, authorityKey } = scope;
+      const requestScope = { apiBase, authorityKey };
       // The confirmation page must be the Station's own HTTPS consent origin,
       // never another host: this link is where a passkey is presented.
       const reviewHref = consentReviewUrl(apiBase, reviewUrl);
@@ -104,7 +69,7 @@ export function useDeviceAdmin(
       try {
         for (;;) {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-          assertCurrent();
+          assertCurrent(scope);
           const finalCheck = closed;
           const poll = await authenticatedFetch(
             `${apiBase}/api/pairing/device-access-transactions/${encodeURIComponent(id)}`,
@@ -120,6 +85,7 @@ export function useDeviceAdmin(
             );
           const transaction: { status?: string; effect?: unknown } =
             await poll.json();
+          assertCurrent(scope);
           if (transaction.status === 'approved')
             return new Response(JSON.stringify(transaction.effect ?? {}), {
               status: 200,
@@ -138,7 +104,59 @@ export function useDeviceAdmin(
         setReview((current) => (current === confirmation ? null : current));
       }
     },
-    [apiBase, scope],
+    [],
+  );
+  return { review, confirmWithPasskey };
+}
+
+function assertCurrent(scope: { isCurrent(): boolean }) {
+  if (!scope.isCurrent())
+    throw new DeviceAdminError('Your sign-in changed. Review access again.');
+}
+
+/**
+ * Device access changes (rename, change access, remove) through the Station's
+ * own routes. The routes decide who may: the operator, or a paired device
+ * with device administration, and an operator session also needs a passkey
+ * confirmation. When the Station answers 202 `step_up_required` this opens no
+ * window itself: it hands back the confirmation address for the page to
+ * offer ("Confirm it's you"), then waits for the Station to say approved. A
+ * denied, expired or changed request applies nothing.
+ */
+export function useDeviceAdmin(
+  scope: ApiRequestScope & { isCurrent(): boolean },
+) {
+  const { apiBase } = scope;
+  const queryClient = useQueryClient();
+  const { review, confirmWithPasskey } = useDeviceReview();
+
+  const request = useCallback(
+    async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const requestScope = { apiBase, authorityKey: scope.authorityKey };
+      assertCurrent(scope);
+      const response = await authenticatedFetch(`${apiBase}${path}`, {
+        ...init,
+        requestScope,
+        credentials: 'include',
+      });
+      if (response.status !== 202) return response;
+      const body: {
+        status?: string;
+        transaction?: { id?: unknown; reviewUrl?: unknown };
+      } = await response.json();
+      const id = body.transaction?.id;
+      const reviewUrl = body.transaction?.reviewUrl;
+      if (
+        body.status !== 'step_up_required' ||
+        typeof id !== 'string' ||
+        typeof reviewUrl !== 'string'
+      )
+        throw new DeviceAdminError(
+          'The Station sent an invalid confirmation request.',
+        );
+      return confirmWithPasskey(scope, { id, reviewUrl });
+    },
+    [apiBase, scope, confirmWithPasskey],
   );
 
   const refresh = useCallback(

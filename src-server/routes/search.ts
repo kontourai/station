@@ -126,6 +126,11 @@ export function createSearchRoutes(
     listProjects: () => readonly ReadableProject[];
     readableProjects: (request: Request) => Promise<readonly ReadableProject[]>;
     usesOperatorProjectRules: (request: Request) => Promise<boolean>;
+    /**
+     * The Tasks shared in the Projects this person may read. Being in a
+     * Project shows nobody a Task that wasn't shared, here as on its page.
+     */
+    sharedTaskIds: (request: Request) => Promise<readonly string[]>;
     linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
     /**
      * #5869: another chat's Agent gets no hit from a chat an automation rule
@@ -219,6 +224,9 @@ export function createSearchRoutes(
           project || !operator
             ? readableTaskRefs(catalogue, project ? [project] : projects)
             : undefined;
+        const taskRefs = operator
+          ? undefined
+          : await options.sharedTaskIds(raw);
         if (projectRefs && projectRefs.length > MAX_TASK_PROJECT_REFS)
           return searchUnavailable(c);
 
@@ -231,6 +239,7 @@ export function createSearchRoutes(
             : request,
           { ...context(raw), linkedPullRequests: options.linkedPullRequests },
           projectRefs,
+          taskRefs,
         );
         unifiedSearchReads.add(1, {
           operation: 'search',
@@ -268,17 +277,25 @@ export function createSearchRoutes(
             { success: false, error: 'Invalid search request' },
             400,
           );
-        if (options.automationChatHold && 'results' in result)
-          return c.json({
-            success: true,
-            data: {
-              ...result,
-              results: result.results.filter(
-                (hit) => !heldFrom(raw, hitSession(hit)),
-              ),
-            },
-          });
-        return c.json({ success: true, data: result });
+        // A Task that stopped being shared meanwhile is left out, like a hit
+        // from a held chat; the rest of the answer stands.
+        const stillShared =
+          taskRefs && new Set(await options.sharedTaskIds(raw));
+        if (!options.isRequestPrincipalCurrent(raw))
+          return searchUnavailable(c);
+        return c.json({
+          success: true,
+          data: {
+            ...result,
+            results: result.results.filter(
+              (hit) =>
+                !heldFrom(raw, hitSession(hit)) &&
+                (hit.kind !== 'task' ||
+                  !stillShared ||
+                  stillShared.has(hit.scope?.taskId ?? '')),
+            ),
+          },
+        });
       } catch {
         return searchUnavailable(c);
       }
@@ -302,7 +319,13 @@ export function createSearchRoutes(
                 locator.projectId,
               )
             : undefined;
-        if (locator.kind === 'task' && !project)
+        const mayOpenTask = async (taskId: string) =>
+          (await options.usesOperatorProjectRules(raw)) ||
+          (await options.sharedTaskIds(raw)).includes(taskId);
+        if (
+          locator.kind === 'task' &&
+          (!project || !(await mayOpenTask(locator.taskId)))
+        )
           return c.json({ success: true, data: missing });
         let result = await search.open(locator, context(raw));
         if (project && locator.kind === 'task') {
@@ -312,7 +335,12 @@ export function createSearchRoutes(
             current,
             locator.projectId,
           );
-          if (!match || match.id !== project.id || match.slug !== project.slug)
+          if (
+            !match ||
+            match.id !== project.id ||
+            match.slug !== project.slug ||
+            !(await mayOpenTask(locator.taskId))
+          )
             result = missing;
         }
         unifiedSearchReads.add(1, {

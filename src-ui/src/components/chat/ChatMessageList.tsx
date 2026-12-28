@@ -93,6 +93,7 @@ import {
   restoreChatScrollAnchor,
 } from './chatScrollAnchor';
 import { useCitationReveal } from './citation-navigation';
+import { repeatedFullAccessRefusals } from './FullAccessNote';
 import {
   type ForkTurnSource,
   type MessageResendRequest,
@@ -3343,6 +3344,11 @@ function ChatMessageListComponent({
   // #5869: a held chat has no resend handler, yet its menus list Regenerate
   // and Edit and resend disabled with the reason, so the source is still read.
   const automationChatHeld = useAutomationChatHeld();
+  // Several messages in a row without full access say so once.
+  const repeatedFullAccessNotes = useMemo(
+    () => repeatedFullAccessRefusals(messages),
+    [messages],
+  );
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
@@ -3362,6 +3368,7 @@ function ChatMessageListComponent({
       continuesTurn={
         msg.turnId !== undefined && messages[idx - 1]?.turnId === msg.turnId
       }
+      repeatsFullAccessNote={repeatedFullAccessNotes.has(idx)}
       userForkSource={actions.fork}
       onNewChatFromMessage={
         msg.role === 'user' ? onNewChatFromMessage : undefined

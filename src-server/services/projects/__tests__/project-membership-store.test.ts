@@ -44,6 +44,9 @@ function harness() {
     expire: () => {
       clock += 2 * 3600_000;
     },
+    move: (minutes: number) => {
+      clock += minutes * 60_000;
+    },
   };
 }
 const invitation = (role: 'viewer' | 'contributor' | 'admin' = 'viewer') => ({
@@ -165,6 +168,202 @@ describe('Project membership and invitation authority', () => {
     );
   });
 
+  describe('an invitation made before a removal', () => {
+    const link = (role: 'viewer' | 'admin' = 'viewer') => ({
+      ...invitation(role),
+      email: null,
+    });
+    /** A viewer who joined, with `old` still open when they are removed. */
+    function removed(
+      old: ReturnType<typeof link> | ReturnType<typeof invitation>,
+      between: (h: ReturnType<typeof harness>) => void = (h) => h.move(1),
+    ) {
+      const h = harness();
+      const first = h.store.invite(scope, owner, link());
+      const kept = h.store.invite(scope, owner, old);
+      h.store.accept(first.token, member, []);
+      between(h);
+      h.store.changeMember(scope, owner, member.id, 1, {
+        role: 'viewer',
+        status: 'revoked',
+      });
+      const enter = (token: string) =>
+        h.store.accept(token, member, ['member@example.test']);
+      const stillOut = () =>
+        expect(() => h.store.require(scope, member, 'view')).toThrow(
+          'forbidden',
+        );
+      stillOut();
+      return { ...h, kept, enter, stillOut };
+    }
+
+    test.each([
+      ['a link without an address', link()],
+      ['a link with a higher role', link('admin')],
+      ['an invitation to their own address', invitation()],
+    ])('%s no longer lets that person in', (_name, old) => {
+      const h = removed(old);
+      h.move(1);
+      expect(() => h.enter(h.kept.token)).toThrow('invitation_invalid');
+      h.stillOut();
+      // Only for them: somebody else may still use it.
+      h.store.accept(h.kept.token, outsider, ['member@example.test']);
+      expect(h.store.require(scope, outsider, 'view').status).toBe('active');
+    });
+
+    test('made in the same moment as the removal counts as before it', () => {
+      const h = removed(link(), () => {});
+      expect(() => h.enter(h.kept.token)).toThrow('invitation_invalid');
+      h.stillOut();
+    });
+
+    test('a clock set back before the removal opens nothing, and a new invitation still works', () => {
+      const h = removed(link('admin'), ({ move }) => move(-30));
+      expect(() => h.enter(h.kept.token)).toThrow('invitation_invalid');
+      h.stillOut();
+      h.move(-30);
+      const fresh = h.store.invite(scope, owner, link());
+      h.enter(fresh.token);
+      expect(h.store.require(scope, member, 'view').role).toBe('viewer');
+    });
+
+    test('an unreadable time lets nobody back in', () => {
+      const h = removed(link());
+      h.db
+        .prepare(
+          "UPDATE project_invitations SET record=json_set(record, '$.createdAt', 'later') WHERE id=?",
+        )
+        .run(h.kept.invitation.id);
+      expect(() => h.enter(h.kept.token)).toThrow('unavailable');
+      h.stillOut();
+    });
+
+    test('correcting the role of somebody who is out does not close a newer invitation', () => {
+      const h = removed(link());
+      h.move(1);
+      const fresh = h.store.invite(scope, owner, link());
+      h.move(1);
+      h.store.changeMember(scope, owner, member.id, 2, {
+        role: 'commenter',
+        status: 'revoked',
+      });
+      expect(() => h.enter(h.kept.token)).toThrow('invitation_invalid');
+      h.enter(fresh.token);
+      expect(h.store.require(scope, member, 'view').role).toBe('viewer');
+    });
+
+    test('restored access keeps its role, and a second removal closes what came between', () => {
+      const h = removed(link('admin'));
+      h.store.changeMember(scope, owner, member.id, 2, {
+        role: 'viewer',
+        status: 'active',
+      });
+      expect(() => h.enter(h.kept.token)).toThrow('conflict');
+      expect(h.store.require(scope, member, 'view').role).toBe('viewer');
+      h.move(1);
+      const between = h.store.invite(scope, owner, link('admin'));
+      h.move(1);
+      h.store.changeMember(scope, owner, member.id, 3, {
+        role: 'viewer',
+        status: 'revoked',
+      });
+      for (const { token } of [h.kept, between])
+        expect(() => h.enter(token)).toThrow('invitation_invalid');
+      h.stillOut();
+    });
+
+    test('entry and removal through two connections never leave the person in', () => {
+      const h = removed(link());
+      h.move(1);
+      const fresh = h.store.invite(scope, owner, link());
+      const other = h.open().store;
+      // The entry lands first: the owner's removal was asked of an older state.
+      other.accept(fresh.token, member, []);
+      expect(() =>
+        h.store.changeMember(scope, owner, member.id, 2, {
+          role: 'viewer',
+          status: 'revoked',
+        }),
+      ).toThrow('conflict');
+      h.store.changeMember(scope, owner, member.id, 3, {
+        role: 'viewer',
+        status: 'revoked',
+      });
+      // The removal lands first: no connection lets them in with what was out.
+      for (const store of [h.store, other])
+        expect(() => store.accept(h.kept.token, member, [])).toThrow(
+          'invitation_invalid',
+        );
+      h.stillOut();
+    });
+
+    test('a removal can cancel the open links and what that person sent, and nothing else', () => {
+      const h = harness();
+      const joined = h.store.invite(scope, owner, link('admin'));
+      h.store.accept(joined.token, member, []);
+      const offers = {
+        open: h.store.invite(scope, owner, link()),
+        sentByThem: h.store.invite(scope, member, {
+          ...invitation(),
+          email: 'friend@example.test',
+        }),
+        somebodyElse: h.store.invite(scope, owner, {
+          ...invitation(),
+          email: 'tom@example.test',
+        }),
+      };
+      const state = () => {
+        const all = h.store.administration(scope, owner).invitations;
+        return Object.fromEntries(
+          Object.entries(offers).map(([name, offer]) => [
+            name,
+            all.find(({ id }) => id === offer.invitation.id)?.status,
+          ]),
+        );
+      };
+      // Refused as a whole when the page was out of date.
+      expect(() =>
+        h.store.changeMember(scope, owner, member.id, 9, {
+          role: 'admin',
+          status: 'revoked',
+          cancelInvitations: true,
+        }),
+      ).toThrow('conflict');
+      expect(state()).toEqual({
+        open: 'pending',
+        sentByThem: 'pending',
+        somebodyElse: 'pending',
+      });
+      h.store.changeMember(scope, owner, member.id, 1, {
+        role: 'admin',
+        status: 'revoked',
+        cancelInvitations: true,
+      });
+      expect(state()).toEqual({
+        open: 'revoked',
+        sentByThem: 'revoked',
+        somebodyElse: 'pending',
+      });
+      expect(() => h.store.accept(offers.open.token, outsider, [])).toThrow(
+        'invitation_invalid',
+      );
+    });
+
+    test('what a removed person sent admits nobody, even when it was not cancelled', () => {
+      const h = harness();
+      const joined = h.store.invite(scope, owner, link('admin'));
+      h.store.accept(joined.token, member, []);
+      const sent = h.store.invite(scope, member, link());
+      h.store.changeMember(scope, owner, member.id, 1, {
+        role: 'admin',
+        status: 'revoked',
+      });
+      expect(() => h.store.accept(sent.token, outsider, [])).toThrow(
+        'forbidden',
+      );
+    });
+  });
+
   test('revocation and stale management revisions are enforced across separate store connections', () => {
     const { store, open } = harness();
     const offer = store.invite(scope, owner, invitation('contributor'));
@@ -202,6 +401,23 @@ describe('Project membership and invitation authority', () => {
     expect(() => new ProjectMembershipStore(db, 'another-station')).toThrow(
       'unavailable',
     );
+  });
+
+  test('sharing is remembered: an invitation, and a member who was removed', () => {
+    const isOwner = (id: string) => id === owner.id;
+    const { store, db } = harness();
+    // Turning sharing on makes the owner its one member.
+    expect(store.everShared(isOwner)).toBe(false);
+    const offered = store.invite(scope, owner, invitation());
+    expect(store.everShared(isOwner)).toBe(true);
+    store.accept(offered.token, member, ['member@example.test']);
+    // Also with the invitation gone and the member no longer active.
+    db.prepare('DELETE FROM project_invitations').run();
+    db.prepare(
+      "UPDATE project_members SET record = json_set(record, '$.status', 'revoked') WHERE principal_id = ?",
+    ).run(member.id);
+    expect(store.activeMemberPrincipalIds()).toEqual([owner.id]);
+    expect(store.everShared(isOwner)).toBe(true);
   });
 
   test('unreadable schema state is preserved instead of silently creating missing authority tables', () => {

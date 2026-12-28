@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
@@ -282,10 +283,15 @@ export function useExactRequestDecision(
         throw new Error('Check the chat for the request outcome.');
       return { ...result, publishDecision };
     },
-    onError: () => {
-      for (const mutation of queryClient
-        .getMutationCache()
-        .findAll({ mutationKey, exact: true })) {
+    onError: (error) => {
+      const cache = queryClient.getMutationCache();
+      for (const mutation of cache.findAll({ mutationKey, exact: true })) {
+        // Nothing was decided, so nothing is uncertain: Deny stays open.
+        if (somebodyElsesPart(error)) {
+          inFlight.current = false;
+          cache.remove(mutation);
+          continue;
+        }
         // Preserve only uncertain attempt identity, not this dialog's callbacks.
         mutation.setOptions({
           mutationKey,
@@ -310,6 +316,8 @@ export function useExactRequestDecision(
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });
+  /** Why nobody can approve here. Denying still works. */
+  const elses = somebodyElsesPart(response.error);
   /**
    * Send one of the choices this read published. The choice is matched again
    * against the latest inspection (id, decision and grant scope), and what is
@@ -342,7 +350,7 @@ export function useExactRequestDecision(
             mutation.state.status === 'error' ||
             mutation.state.status === 'pending',
         ).length >= 64 ||
-      response.isError ||
+      (response.isError && !elses) ||
       query.isError ||
       query.isFetching ||
       checking ||
@@ -401,7 +409,7 @@ export function useExactRequestDecision(
     !attempted &&
     !capacityReached &&
     !response.isPending &&
-    !response.isError &&
+    (!response.isError || !!elses) &&
     !query.isError &&
     !query.isFetching &&
     !checking &&
@@ -413,13 +421,14 @@ export function useExactRequestDecision(
   return {
     attempted,
     canDecide,
-    canApprove,
+    canApprove: canApprove && !elses,
     contentPreview,
     contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,
     checking,
     current,
     decide,
+    elses,
     query,
     receiptId,
     recheck,
@@ -536,6 +545,7 @@ export function RequestInspectionDialog({
     capacityReached,
     checking,
     current,
+    elses,
     query,
     receiptId,
     recheck,
@@ -592,7 +602,7 @@ export function RequestInspectionDialog({
               </p>
             ) : null}
           </div>
-        ) : response.isError ? null : result?.state === 'open' ? (
+        ) : response.isError && !elses ? null : result?.state === 'open' ? (
           <>
             <h3>{result.title}</h3>
             <GuardianApprovalReason reason={result.guardianReason} />
@@ -653,12 +663,14 @@ export function RequestInspectionDialog({
         {response.isError && current ? (
           <ErrorState
             variant="compact"
-            title="Couldn't confirm the decision"
-            description={userFacingErrorMessage(response.error)}
+            title={elses ? 'Not approved' : "Couldn't confirm the decision"}
+            description={elses ?? userFacingErrorMessage(response.error)}
             action={
-              <Button disabled={checking} onClick={recheck}>
-                Check request again
-              </Button>
+              elses ? undefined : (
+                <Button disabled={checking} onClick={recheck}>
+                  Check request again
+                </Button>
+              )
             }
           />
         ) : null}

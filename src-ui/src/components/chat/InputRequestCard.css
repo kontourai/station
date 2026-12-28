@@ -257,8 +257,7 @@
 .input-request-card__agent,
 .input-request-card[data-question] .input-request-card__heading strong,
 .request-sheet:has(.input-request-card[data-question])
-  .responsive-dialog-header
-  strong {
+  .responsive-dialog-header__title {
   font-size: var(--k-text-sm);
   font-weight: 500;
   color: var(--k-text-muted);

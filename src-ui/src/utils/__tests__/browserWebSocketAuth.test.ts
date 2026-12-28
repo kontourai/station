@@ -84,6 +84,9 @@ describe('browser WebSocket endpoint classification', () => {
       isRemoteEndpoint('https://kontour.example.ts.net', 'http://localhost'),
     ).toBe(true);
     expect(websocketCloseError(4401)).toMatch(/credential/i);
+    expect(websocketCloseError(4403)).toBe(
+      "Only this Station's owner can use voice here.",
+    );
     expect(websocketCloseError(4429)).toMatch(/attempts/i);
   });
 });

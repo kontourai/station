@@ -203,7 +203,7 @@ function cut(text: string, limit: number): { text: string; cut: boolean } {
  * its login without the `[bot]` suffix REST shows; the suffix is added so
  * both read the same. A login outside GitHub's alphabet is not shown.
  */
-function classifyGitHubAuthor(
+export function classifyGitHubAuthor(
   author: unknown,
   association: unknown,
 ): {

@@ -20,6 +20,7 @@ import {
   useRunJob,
   useScheduledConversationTargetCapability,
   useSchedulerJobs,
+  useSchedulerStatus,
   useToggleJob,
 } from '../../hooks/useScheduler';
 import { clockTime } from '../../utils/relativeTime';
@@ -72,6 +73,7 @@ export function SessionScheduledSection({
     useAgentSchedule(conversationId);
   const { navigate } = useNavigation();
   const authority = useHostRequestAuthorityScope();
+  const maySetUp = useSchedulerStatus().data?.maySetUp !== false;
   const targetsSupported =
     useScheduledConversationTargetCapability().data === true;
   const rows: ScheduledRow[] = [
@@ -131,7 +133,7 @@ export function SessionScheduledSection({
           Automations
         </h3>
         <span className="session-scheduled__links">
-          {targetsSupported && authority ? (
+          {targetsSupported && authority && maySetUp ? (
             <button
               type="button"
               className="session-context-card__link session-scheduled__all"
@@ -350,6 +352,7 @@ function JobRow({
       />
     );
   const actionable =
+    !job.wontRun &&
     jobId &&
     authority &&
     conversationId &&

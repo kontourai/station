@@ -10,6 +10,11 @@ import { EventBus } from '../../orchestration/event-bus.js';
  * accounts. Each one's turn reaches the server with their own token, and
  * neither can complete, list, or use the other's credential or binding.
  *
+ * On a personal Station these addresses are the owner's alone for now, so a
+ * member never gets this far: the first test below. What keeps two people
+ * apart behind that door is proven with the door open for exactly these
+ * addresses ({@link openAccountDoor}): same routes, same service, same stores.
+ *
  * Real stack: the secured runtime routes (pairing-scope gate, request
  * principal resolution), the MCP service, the credential stores, the Agent
  * tool loader, and the authorized-turn correlation seam the orchestration
@@ -24,6 +29,7 @@ import {
   PAIRING_SCOPE_ACCESS_MANAGE,
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
   PAIRING_SCOPE_ORCHESTRATION_READ,
+  PAIRING_SCOPE_TERMINAL_OPERATE,
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
@@ -58,6 +64,9 @@ const { ConfigLoader } = await import('../../../domain/config-loader.js');
 const { configureRuntimeRoutes } = await import(
   '../../../runtime/routes/runtime-routes.js'
 );
+const { PERSON_ADDRESSES } = await import(
+  '../../../runtime/bootstrap/account-bound-device-gate.js'
+);
 const { loadAgentTools } = await import('../../../runtime/mcp/mcp-manager.js');
 const { createAuthorizedTurnCorrelation, runWithAuthorizedTurnCorrelation } =
   await import('../../../runtime/conversation/authorized-turn-correlation.js');
@@ -82,8 +91,9 @@ const SERVER = 'mail';
 const PORT = 43142;
 const GRANTED_SCOPE = `${PAIRING_SCOPE_ORCHESTRATION_READ} ${PAIRING_SCOPE_ORCHESTRATION_OPERATE} ${PAIRING_SCOPE_ACCESS_MANAGE}`;
 
-/** Two people on paired devices bound to their tailnet identities, plus a
- * device paired without a person (per-device attribution, not a person). */
+/** People on paired devices bound to their tailnet identities, the owner's
+ * own phone, and a device the owner has not said whose it is (it acts as
+ * itself, not as a person). */
 const DEVICES = {
   'alice-credential': {
     id: 'device-alice',
@@ -119,7 +129,13 @@ const DEVICES = {
     },
   },
   'operator-credential': { id: 'device-operator', name: 'Operator' },
-  'kiosk-credential': { id: 'device-kiosk', name: 'Kiosk' },
+  'phone-credential': { id: 'device-phone', name: 'Phone', kind: 'device' },
+  'kiosk-credential': {
+    id: 'device-kiosk',
+    name: 'Kiosk',
+    kind: 'device',
+    ownerConfirmation: 'unconfirmed',
+  },
   // A device the operator allowed to run commands (coding:exec).
   'exec-credential': { id: 'device-exec', name: 'Exec' },
 } as const;
@@ -164,9 +180,11 @@ function runtimeContext(
       resolveGrantedScope: (credential: string) =>
         credential === 'exec-credential'
           ? `${GRANTED_SCOPE} coding:exec`
-          : credential in DEVICES
-            ? GRANTED_SCOPE
-            : undefined,
+          : credential === 'phone-credential'
+            ? `${GRANTED_SCOPE} ${PAIRING_SCOPE_TERMINAL_OPERATE}`
+            : credential in DEVICES
+              ? GRANTED_SCOPE
+              : undefined,
       identifyDevice,
       devicePairing,
       pseudonymizePairingAuditSource: () => 'connected-accounts-e2e',
@@ -264,6 +282,7 @@ async function startFixture() {
     'code-alice': 'token-alice',
     'code-bob': 'token-bob',
     'code-dave-sales': 'token-dave-sales',
+    'code-owner': 'token-owner',
   };
   const issued = new Set(Object.values(tokensByCode));
   const toolCalls: Array<{ authorization: string | undefined; value: string }> =
@@ -386,6 +405,25 @@ async function startFixture() {
   };
 }
 
+/**
+ * Lets members through the gate to the account and binding addresses, so a
+ * test reaches what stands behind it. Returns the way to close it again.
+ */
+function openAccountDoor(): () => void {
+  const addresses = PERSON_ADDRESSES as unknown as Array<
+    (typeof PERSON_ADDRESSES)[number]
+  >;
+  const opened = {
+    matches: (_method: string, path: string) =>
+      /^\/(?:integrations|api\/secret-bindings)(?:\/|$)/.test(path),
+    reason: 'Opened by this test only.',
+  };
+  addresses.push(opened);
+  return () => {
+    addresses.splice(addresses.indexOf(opened), 1);
+  };
+}
+
 async function post(
   app: Hono,
   path: string,
@@ -454,7 +492,173 @@ async function consentUrl(
   return `${authorizationUrl.searchParams.get('redirect_uri')}?code=${code}&state=${authorizationUrl.searchParams.get('state')}`;
 }
 
+test('a member reaches no connected account and changes nothing; the owner has theirs at the computer and on their own phone', async () => {
+  const fixture = await startFixture();
+  const home = makeTempDir('station-owner-accounts-');
+  const custody = new MCPLocalConnectionCustody();
+  try {
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn(), debug: vi.fn() },
+      undefined,
+      PORT,
+      undefined,
+      undefined,
+      custody,
+    );
+    const app = new Hono();
+    const context = runtimeContext(app, loader, service, home);
+    configureRuntimeRoutes(context);
+    // On, so the refusal below is the gate's and not the preview's.
+    await (
+      context as { featurePreviews: FeaturePreviewRegistry }
+    ).featurePreviews.setEnabled('connected-app-data', true);
+    const endpoint = `${fixture.origin}/mcp`;
+    const uri = `${fixture.origin}/data`;
+    const created = await post(app, '/integrations', 'operator-credential', {
+      id: SERVER,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint,
+      credentialOwnership: { owner: 'principal' },
+      appResourceUri: uri,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    await service.setEnabled(SERVER, true);
+
+    // Alice connected before the addresses were closed to members.
+    const started = await service.startOAuth(SERVER, 'remote', {
+      principalId: ALICE,
+    });
+    const consent = new URL(
+      (started as { authorizationUrl: string }).authorizationUrl,
+    ).searchParams;
+    const callbackUrl = `${consent.get('redirect_uri')}?code=code-alice&state=${consent.get('state')}`;
+    await service.finishOAuth(SERVER, callbackUrl, { principalId: ALICE });
+    const people = [ALICE, BOB, DAVE];
+    const state = async () => ({
+      integration: await loader.loadIntegration(SERVER),
+      accounts: await Promise.all(
+        people.map((principalId) =>
+          service.getAccountStatus(SERVER, { principalId }),
+        ),
+      ),
+    });
+    const before = await state();
+    expect(
+      before.accounts.map((account) => account.personal?.connected),
+    ).toEqual([true, false, false]);
+
+    const reached = (
+      [
+        'startOAuth',
+        'finishOAuth',
+        'getAccountStatus',
+        'disconnectAccount',
+        'readAppResource',
+      ] as const
+    ).map((method) => vi.spyOn(service, method));
+    const attempts: Array<['GET' | 'POST' | 'DELETE', string, unknown]> = [
+      ['GET', '/account', undefined],
+      ['DELETE', '/account', undefined],
+      ['POST', '/oauth/authorize', { mode: 'remote' }],
+      ['POST', '/oauth/callback', { callbackUrl }],
+      ['POST', '/app-resource', { endpoint, uri, action: 'read' }],
+    ];
+    for (const credential of [
+      'alice-credential',
+      'bob-credential',
+      'dave-credential',
+    ] as const)
+      for (const [method, leaf, body] of attempts) {
+        const refused = await app.request(
+          `/integrations/${SERVER}${leaf}`,
+          {
+            method,
+            headers: headers(credential),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          },
+          loopbackEnv(),
+        );
+        const label = `${credential} ${method} ${leaf}`;
+        expect(refused.status, label).toBe(403);
+        expect(await refused.json(), label).toMatchObject({
+          code: 'station_owner_only',
+        });
+      }
+    for (const method of reached) {
+      expect(method).not.toHaveBeenCalled();
+      method.mockRestore();
+    }
+    expect(await state()).toEqual(before);
+    expect(fixture.reads).toEqual([]);
+
+    // One account, whichever of the owner's devices is used.
+    const devices = ['operator-credential', 'phone-credential'] as const;
+    const account = (credential: Credential) =>
+      get(app, `/integrations/${SERVER}/account`, credential);
+    const answers: unknown[] = [];
+    for (const connectedOn of devices) {
+      const finished = await post(
+        app,
+        `/integrations/${SERVER}/oauth/callback`,
+        connectedOn,
+        { callbackUrl: await consentUrl(app, connectedOn, 'code-owner') },
+      );
+      expect(finished.status, JSON.stringify(finished.body)).toBe(200);
+      answers.push(finished.body);
+      for (const seenOn of devices) {
+        const seen = await account(seenOn);
+        expect(seen.status, seenOn).toBe(200);
+        expect(seen.body.data, seenOn).toMatchObject({
+          connectedAs: 'you',
+          personal: { connected: true },
+        });
+        answers.push(seen.body);
+      }
+      const read = await post(
+        app,
+        `/integrations/${SERVER}/app-resource`,
+        connectedOn,
+        { endpoint, uri, action: 'read' },
+      );
+      expect(read.body.data, connectedOn).toEqual({
+        state: 'ready',
+        text: '{"messages":3}',
+      });
+      const other = devices.find((device) => device !== connectedOn)!;
+      const disconnected = await post(
+        app,
+        `/integrations/${SERVER}/account`,
+        other,
+        undefined,
+        'DELETE',
+      );
+      expect(disconnected.status, other).toBe(200);
+      expect(disconnected.body.data).toMatchObject({ connectedAs: null });
+      expect((await account(connectedOn)).body.data).toMatchObject({
+        personal: { connected: false },
+      });
+    }
+    expect(JSON.stringify(answers)).not.toContain('token-');
+    expect(fixture.reads).toEqual(['Bearer token-owner', 'Bearer token-owner']);
+    // The owner's disconnecting never touched a member's own account.
+    expect((await state()).accounts).toEqual(before.accounts);
+  } finally {
+    expect((await custody.shutdown()).state).toBe('settled');
+    await fixture.close();
+    vi.unstubAllGlobals();
+  }
+});
+
 test('account status returns renewal facts only for the selected bound account without connecting', async () => {
+  const closeDoor = openAccountDoor();
   const home = makeTempDir('station-account-status-');
   const loader = new ConfigLoader({ projectHomeDir: home });
   const service = new MCPService(
@@ -576,11 +780,13 @@ test('account status returns renewal facts only for the selected bound account w
     }
     expect(request).not.toHaveBeenCalled();
   } finally {
+    closeDoor();
     vi.unstubAllGlobals();
   }
 });
 
 test('connected apps read only the configured JSON as the signed-in person, with no tool call', async () => {
+  const closeDoor = openAccountDoor();
   const fixture = await startFixture();
   const home = makeTempDir('station-app-resource-');
   const custody = new MCPLocalConnectionCustody();
@@ -680,6 +886,7 @@ test('connected apps read only the configured JSON as the signed-in person, with
     expect(fixture.reads).toEqual(['Bearer token-alice', 'Bearer token-bob']);
     expect(fixture.toolCalls).toEqual([]);
   } finally {
+    closeDoor();
     expect((await custody.shutdown()).state).toBe('settled');
     await fixture.close();
     vi.unstubAllGlobals();
@@ -687,6 +894,7 @@ test('connected apps read only the configured JSON as the signed-in person, with
 });
 
 test('two principals each reach the MCP server with their own token and cannot use each other’s credential or binding', async () => {
+  const closeDoor = openAccountDoor();
   const fixture = await startFixture();
   const home = makeTempDir('station-connected-accounts-');
   const custody = new MCPLocalConnectionCustody();
@@ -1332,6 +1540,7 @@ test('two principals each reach the MCP server with their own token and cannot u
     );
     expect(kioskBinding.status).toBe(400);
   } finally {
+    closeDoor();
     expect((await custody.shutdown()).state).toBe('settled');
     await fixture.close();
     vi.unstubAllGlobals();

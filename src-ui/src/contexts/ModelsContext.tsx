@@ -2,6 +2,7 @@ import { useModelsQuery } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { log } from '@/utils/logger';
 import { useReadRecently } from '../hooks/useReadRecently';
+import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 
 interface Model {
   id: string;
@@ -22,6 +23,7 @@ export function useModelsCatalog(): {
   modelsFetching: boolean;
   modelsFailed: boolean;
 } {
+  const member = useIsStationMember();
   const {
     data,
     dataUpdatedAt,
@@ -29,11 +31,11 @@ export function useModelsCatalog(): {
     isFetchedAfterMount,
     isFetching,
     isLoading,
-  } = useModelsQuery();
+  } = useModelsQuery({ enabled: !member });
   const readRecently = useReadRecently();
 
   const models = useMemo(() => {
-    if (!data) return [];
+    if (member || !data) return [];
 
     const processedModels = data
       .filter((m: any) => m.outputModalities.includes('TEXT'))
@@ -63,16 +65,16 @@ export function useModelsCatalog(): {
 
     processedModels.sort((a: any, b: any) => a.name.localeCompare(b.name));
     return processedModels;
-  }, [data]);
+  }, [data, member]);
 
-  if (error) log.api('Failed to load models:', error);
+  if (!member && error) log.api('Failed to load models:', error);
 
   return {
     models,
     isLiveConfirmed:
-      !error && (isFetchedAfterMount || readRecently(dataUpdatedAt)),
-    modelsLoading: isLoading,
-    modelsFetching: isFetching,
-    modelsFailed: Boolean(error),
+      !member && !error && (isFetchedAfterMount || readRecently(dataUpdatedAt)),
+    modelsLoading: !member && isLoading,
+    modelsFetching: !member && isFetching,
+    modelsFailed: !member && Boolean(error),
   };
 }

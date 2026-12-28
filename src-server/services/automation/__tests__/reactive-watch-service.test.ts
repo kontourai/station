@@ -570,6 +570,72 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
     expect(body.data.status).toBe('armed');
     expect(body.data.watch.conversationId).toBe('conv-verified');
 
+    // Station asks GitHub with its owner's sign-in: a chat that acts for
+    // somebody else registers nothing, nor does the owner's own turn when it
+    // was sent from a device with limited access. Each reads why.
+    const asked = (
+      sessionId: string,
+      principal: { id: string; elevationEligible: boolean; narrowed?: true },
+    ) => {
+      const req = new Request(
+        'http://station.test/station-control/watch-workflow-run',
+        {
+          method: 'POST',
+          headers: { 'x-internal': '1', 'content-type': 'application/json' },
+          body: JSON.stringify({ repository: 'kontourai/station' }),
+        },
+      );
+      bindStationControlRequestAuthority(req, {
+        kind: 'caller',
+        boundOperator: false,
+        caller: {
+          sessionId,
+          conversationId: sessionId,
+          assurance: 'bound',
+          principal: { source: 'session-owner', ...principal },
+        },
+      });
+      // The chat is the caller's own and in reach, so nothing but the owner
+      // check stands in the way.
+      return createReactiveWatchRoutes({
+        isInternalRequest: () => true,
+        scope: {
+          target: () => ({
+            ownerId: principal.id,
+            scope: { kind: 'global' },
+            host: false,
+            remote: false,
+            ownerHoldsAction: true,
+          }),
+          conversationExists: () => true,
+          ownProjectSlug: () => undefined,
+        },
+        watches: svc,
+        preview,
+      }).request(req);
+    };
+    for (const [sessionId, principal, says] of [
+      [
+        'conv-member',
+        { id: 'human:deployment:mira', elevationEligible: true },
+        /acting for the Station operator/,
+      ],
+      [
+        'conv-narrowed',
+        {
+          id: LOCAL_OPERATOR_PRINCIPAL_ID,
+          elevationEligible: false,
+          narrowed: true,
+        },
+        /device paired with limited access/,
+      ],
+    ] as const) {
+      const refused = await asked(sessionId, principal);
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).toMatch(says);
+      expect(svc.listWatches(sessionId)).toEqual([]);
+    }
+
     // Turning preview OFF again blocks handleEvent and placementRefusal
     await registry.setEnabled('github-automation-actions', false);
     expect(

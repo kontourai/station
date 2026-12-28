@@ -74,6 +74,7 @@ describe('createAnswerShareRoutes', () => {
       state: 'revoked' as const,
     }));
     const app = createAnswerShareRoutes(mockService({ list, revoke }), {
+      canChangeSession: () => true,
       readAuthorityForRequest: (request) =>
         sessionReadAuthorityFromRequest(
           'shared-user',
@@ -138,6 +139,7 @@ describe('createAnswerShareRoutes', () => {
         : undefined,
     );
     const app = createAnswerShareRoutes(mockService({ mint }), {
+      canChangeSession: () => true,
       automationChatHold: { forSession },
     });
     const refused = await post(app, { sessionId: 'held', turnId: 'turn-1' });
@@ -170,6 +172,7 @@ describe('createAnswerShareRoutes', () => {
       tenants: [{ id: 'alpha', authority: 'alpha.station.test' }],
     });
     const hosted = createAnswerShareRoutes(mockService({ mint }), {
+      canChangeSession: () => true,
       automationChatHold: { forSession },
       readAuthorityForRequest: () =>
         sessionReadAuthorityFromRequest(
@@ -189,6 +192,7 @@ describe('createAnswerShareRoutes', () => {
     });
     const mint = vi.fn(async () => ({ share: SUMMARY, token: 'the-token' }));
     const app = createAnswerShareRoutes(mockService({ mint }), {
+      canChangeSession: () => true,
       readAuthorityForRequest: () =>
         sessionReadAuthorityFromRequest(
           'account-user',
@@ -202,6 +206,32 @@ describe('createAnswerShareRoutes', () => {
     });
     expect(response.status).toBe(409);
     expect(mint).not.toHaveBeenCalled();
+  });
+
+  it('refuses to share a chat that the caller may read but not change', async () => {
+    const stored: string[] = [];
+    const mint = vi.fn(
+      async (
+        input: { sessionId: string },
+        _authority: unknown,
+        admit?: () => boolean,
+      ) => {
+        if (admit && !admit()) return { error: 'not-admitted' as const };
+        stored.push(input.sessionId);
+        return { share: SUMMARY, token: 'the-token' };
+      },
+    );
+    const app = createAnswerShareRoutes(
+      mockService({ mint } as Partial<AnswerShareService>),
+      { canChangeSession: (_request, sessionId) => sessionId === 'mine' },
+    );
+    const refused = await post(app, { sessionId: 'theirs', turnId: 'turn-1' });
+    expect(refused.status).toBe(404);
+    expect(stored).toEqual([]);
+    expect(
+      (await post(app, { sessionId: 'mine', turnId: 'turn-1' })).status,
+    ).toBe(201);
+    expect(stored).toEqual(['mine']);
   });
 
   it('mints and returns the one-time token', async () => {
@@ -222,7 +252,10 @@ describe('createAnswerShareRoutes', () => {
     const mint = vi.fn(async () => ({ share: SUMMARY, token: 'the-token' }));
     const app = createAnswerShareRoutes(
       mockService({ mint } as Partial<AnswerShareService>),
-      { readAuthorityForRequest: () => authority },
+      {
+        canChangeSession: () => true,
+        readAuthorityForRequest: () => authority,
+      },
     );
 
     await post(app, { sessionId: 'alpha-session', turnId: 'turn-1' });

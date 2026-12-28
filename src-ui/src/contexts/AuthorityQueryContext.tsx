@@ -148,6 +148,8 @@ import {
   useConnectionSwitchScope,
   useInvalidateCachesOnConnectionSwitch,
 } from '../hooks/useInvalidateCachesOnConnectionSwitch';
+import { useStationReachable } from '../hooks/useOwnFailure';
+import { deviceWaitsForOwner } from '../hooks/useStationPolicyReadOnly';
 import { confirmPerson } from '../lib/accessDoubt';
 import {
   authorityPersistenceKey,
@@ -303,8 +305,12 @@ export function AuthorityQueryProvider({
    */
   observationTimeoutMs?: number;
 }): ReactNode {
-  const readObservation =
-    fetchObservation ?? defaultFetchAuthorityObservation(observationTimeoutMs);
+  const readObservation = useMemo(
+    () =>
+      fetchObservation ??
+      defaultFetchAuthorityObservation(observationTimeoutMs),
+    [fetchObservation, observationTimeoutMs],
+  );
   const connections = useConnections();
   const { apiBase, activeConnection, credentialAuthorityGeneration } =
     connections;
@@ -395,7 +401,10 @@ export function AuthorityQueryProvider({
     // the previous shelf from cache.
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
+    // Returning to a waiting phone after confirmation changes the principal,
+    // so Projects load under the new namespace with the same credential.
+    refetchOnWindowFocus: (query) =>
+      deviceWaitsForOwner(query.state.data ?? null),
     // A reconnect without a switch keeps key and namespace (module header).
     // Re-reading a VERIFIED observation on the browser's `online` event would
     // unverify it for the length of the fetch and replace the whole protected
@@ -437,6 +446,37 @@ export function AuthorityQueryProvider({
     observationQuery.fetchStatus === 'idle'
       ? (observationQuery.data as AuthorityObservation)
       : null;
+  // A bootstrap refetch unmounts the verified tree for its duration. Probe
+  // separately while waiting, then let bootstrap verify a changed answer.
+  const waiting = deviceWaitsForOwner(liveObservation);
+  const reachable = useStationReachable();
+  useEffect(() => {
+    if (!waiting || !reachable || !boundScope || !liveObservation) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void import('./waitingDeviceProbe').then(
+      ({ startWaitingDeviceProbe }) =>
+        startWaitingDeviceProbe(
+          apiBase,
+          boundScope,
+          liveObservation.principal.id,
+          readObservation,
+          reobserve,
+          signal,
+        ),
+      // Home stays on the waiting notice. Focus and reconnect still recheck.
+      () => {},
+    );
+    return () => controller.abort();
+  }, [
+    waiting,
+    reachable,
+    boundScope,
+    liveObservation,
+    readObservation,
+    apiBase,
+    reobserve,
+  ]);
   const verifiedNamespace = liveObservation
     ? buildAuthorityNamespace(liveObservation)
     : null;
@@ -754,9 +794,10 @@ export function AuthorityQueryProvider({
       status: 'verified',
       namespace: verifiedNamespace ?? null,
       observation: liveObservation,
+      reobserve: waiting ? reobserve : undefined,
       firstConfirmed,
     }),
-    [verifiedNamespace, liveObservation, firstConfirmed],
+    [verifiedNamespace, liveObservation, firstConfirmed, waiting, reobserve],
   );
   const bootSettled =
     bootCapability !== null &&

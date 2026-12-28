@@ -61,6 +61,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { agentActivityRowsWithEntries } from '../../notifications/agent-activity-publisher.js';
 import { composeApnsAlertPlaintext } from '../../notifications/delivery/apns-alert-channel.js';
 import { deliveryEnvelopeFor } from '../../notifications/delivery/channel.js';
@@ -245,7 +246,7 @@ describe('oversized event content through the live adapter loop', () => {
     service.initialize();
     await service.dispatch(
       { type: 'startSession', input: { threadId, provider: 'claude' } },
-      { userId: 'default' },
+      { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
     );
     // The session's recorded owner: the HTTP routes below read as it.
     adapter.events.push({
@@ -255,7 +256,10 @@ describe('oversized event content through the live adapter loop', () => {
       createdAt: at(),
       method: 'session.configured',
       sessionId: threadId,
-      metadata: { userId: 'default', assignedAgentSlug: 'fixture-agent' },
+      metadata: {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        assignedAgentSlug: 'fixture-agent',
+      },
     } as CanonicalRuntimeEvent);
     adapter.events.push({
       eventId: 'turn-start',
@@ -283,7 +287,7 @@ describe('oversized event content through the live adapter loop', () => {
       threadId,
       sessionId: threadId,
       metadata: {
-        userId: 'default',
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
         environmentId: 'fixture-environment',
         taskId: threadId,
         targetKind: 'agent',
@@ -316,7 +320,7 @@ describe('oversized event content through the live adapter loop', () => {
       createOrchestrationRoutes(service, {
         eventBus: bus,
         logger: { debug: vi.fn() },
-        getUserId: () => 'default',
+        getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
         isRequestPrincipalCurrent: () => true,
         respondToDelegatedTaskRequest: (input) =>
           respondToDelegatedTaskRequest(input, service),
@@ -422,7 +426,7 @@ describe('oversized event content through the live adapter loop', () => {
     'approval producer $producer publishes only executable choices',
     async ({ producer, expected }) => {
       const authority = sessionReadAuthorityFromRequest(
-        'default',
+        LOCAL_OPERATOR_PRINCIPAL_ID,
         undefined,
         undefined,
       );
@@ -658,7 +662,7 @@ describe('oversized event content through the live adapter loop', () => {
               createOrchestrationRoutes(service, {
                 eventBus: bus,
                 logger,
-                getUserId: () => 'default',
+                getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
                 isRequestPrincipalCurrent: () => true,
               }),
             );
@@ -815,7 +819,7 @@ describe('oversized event content through the live adapter loop', () => {
               eventId: 'delegate-binding',
               sessionId: threadId,
               metadata: {
-                userId: 'default',
+                userId: LOCAL_OPERATOR_PRINCIPAL_ID,
                 environmentId: delegateEnvironment,
                 taskId: threadId,
                 targetKind: 'agent',
@@ -886,7 +890,7 @@ describe('oversized event content through the live adapter loop', () => {
                   taskId: threadId,
                   conversationId: threadId,
                   prompt: 'Review a fixture file',
-                  userId: 'default',
+                  userId: LOCAL_OPERATOR_PRINCIPAL_ID,
                   environment,
                   target: { kind: 'agent', id: 'fixture-agent' },
                 });
@@ -1586,7 +1590,11 @@ describe('oversized event content through the live adapter loop', () => {
     );
     const turn = await service.sessionQueries.readAssistantTurn(
       { type: 'assistant-turn', threadId, turnId: 'turn-1' },
-      sessionReadAuthorityFromRequest('default', undefined, undefined),
+      sessionReadAuthorityFromRequest(
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+        undefined,
+        undefined,
+      ),
     );
     expect(turn.status).toBe('found');
     const text = (
@@ -1654,7 +1662,7 @@ describe('oversized event content through the live adapter loop', () => {
         createOrchestrationRoutes(service, {
           eventBus: bus,
           logger: { debug: vi.fn() },
-          getUserId: () => 'default',
+          getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
           isRequestPrincipalCurrent: () => true,
         }),
       );
@@ -1743,7 +1751,7 @@ describe('oversized event content through the live adapter loop', () => {
     test('exact inspection identifies the full bound tool content required for an allow', async () => {
       const request = await openFileChange();
       const authority = sessionReadAuthorityFromRequest(
-        'default',
+        LOCAL_OPERATOR_PRINCIPAL_ID,
         undefined,
         undefined,
       );
@@ -1861,7 +1869,7 @@ describe('oversized event content through the live adapter loop', () => {
         createOrchestrationRoutes(service, {
           eventBus: bus,
           logger: { debug: vi.fn() },
-          getUserId: () => 'default',
+          getUserId: () => LOCAL_OPERATOR_PRINCIPAL_ID,
           isRequestPrincipalCurrent: () => true,
         }),
       );

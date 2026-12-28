@@ -195,9 +195,9 @@ cutover.
 Owner decision (2026-10-31): every one of the operator's own paired devices is
 the operator for terminals: a browser through a same-origin proxy, a tailnet
 name or the relay's HTTP route, and the Desktop, iOS and Android shells. A
-device tied to no person, not a delegation grant and not a personal token is
-the operator's own ([`isOperatorsOwnDevice`](../../src-server/security/coding-authority.ts));
-members stay refused. The [threat model](../security/remote-access-threat-model.md#terminal-socket-on-operator-devices-3994)
+device tied to no person counts as the operator's own unless it awaits
+ownership confirmation. The [device check](../../src-server/security/coding-authority.ts)
+excludes delegation grants, personal tokens and members. The [threat model](../security/remote-access-threat-model.md#terminal-socket-on-operator-devices-3994)
 records the admission and its residual risks.
 
 - **Through the UI server.** The CLI's [UI server](../../packages/cli/src/commands/lifecycle.ts)
@@ -209,7 +209,10 @@ records the admission and its residual risks.
   [single-use 30-second ticket](../../src-server/services/terminal/terminal-tickets.ts)
   through ordinary HTTP admission; the socket offers it as a subprotocol and
   the [gateway](../../src-server/services/terminal/terminal-gateway.ts)
-  redeems it before allocating anything. The first-frame path and its pending
+  redeems it before allocating anything. A change of user or loss of access
+  invalidates the ticket. The gateway also checks open sockets on heartbeat
+  and closes them with `1008 terminal_access_ended` when access ends. The
+  terminal process keeps running. The first-frame path and its pending
   budget are gone, closing the slot-holding gap the previous section described.
   Native shells mint through their host transport; no Rust WebSocket bridge.
 - **Fairness and liveness (#4077).** 64 sockets, eight per identity, eight

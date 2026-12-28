@@ -1,0 +1,11 @@
+{
+  "revision": "2b05c67d20b25c60b436ea5d0539be36e3a968ef",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Rechecked against the test change: adds a legacy-review harness option and the owner answer step-up case; this page's claims are unaffected.","inputs":["src-server/runtime/consent/__tests__/operator-sessions.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Rechecked against the test change: adds a legacy-review harness option and the owner answer step-up case; this page's claims are unaffected.","inputs":["src-server/runtime/consent/__tests__/operator-sessions.test.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"Rechecked against the test change: adds a legacy-review harness option and the owner answer step-up case; this page's claims are unaffected.","inputs":["src-server/runtime/consent/__tests__/operator-sessions.test.ts"]}
+  ]
+}

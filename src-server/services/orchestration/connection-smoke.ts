@@ -19,6 +19,7 @@ import {
 // Type-only import back into the service module: erased at runtime, so no
 // import cycle exists.
 import type { OrchestrationService } from './orchestration-service.js';
+import { StationItself } from './station-itself.js';
 
 /** What the engine said, for "Details": shortened, without known credentials. */
 function shownDetail(value: unknown): string {
@@ -147,6 +148,7 @@ export class ConnectionSmoke {
       input.timeoutMs,
     );
     const threadId = `station-smoke-${input.provider}-${crypto.randomUUID()}`;
+    const stationItself = StationItself.forOwner('connection-test');
     let sessionStarted = false;
     let turnStarted = false;
     let startOperationSettled = false;
@@ -182,6 +184,8 @@ export class ConnectionSmoke {
         {
           skipModelOptionSupportCheck: true,
           credentialProfileApplication: true,
+          // The owner's connection, and nobody's chat: it is erased below.
+          stationItself,
         },
       )
       .finally(() => {
@@ -192,15 +196,19 @@ export class ConnectionSmoke {
         await raceWithSignal(startOperation, controller.signal);
         sessionStarted = true;
         const turn = await raceWithSignal(
-          this.deps.dispatch({
-            type: 'sendTurn',
-            input: {
-              threadId,
-              input: ENGINE_CHECK_REQUEST,
-              ...(input.modelId ? { modelId: input.modelId } : {}),
-              signal: controller.signal,
+          this.deps.dispatch(
+            {
+              type: 'sendTurn',
+              input: {
+                threadId,
+                input: ENGINE_CHECK_REQUEST,
+                ...(input.modelId ? { modelId: input.modelId } : {}),
+                signal: controller.signal,
+              },
             },
-          }),
+            undefined,
+            { stationItself },
+          ),
           controller.signal,
         );
         if (!turn || !('turnId' in turn)) {

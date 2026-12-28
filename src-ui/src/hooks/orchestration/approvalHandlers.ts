@@ -28,7 +28,10 @@ import {
 } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  somebodyElsesPart,
+} from '../../utils/stationFailure';
 import { contentRefreshVersion } from './contentRefresh';
 import { isReplayThread } from './replay/replay-registry';
 import {
@@ -434,8 +437,11 @@ async function answerFromToast(
       showUnconfirmedAnswerToast(apiBase, event, view, reason, station);
       return;
     }
+    const elses = somebodyElsesPart(error);
     toastStore.show(
-      `Your decision on ${view.toolName} was not delivered: ${reason}`,
+      elses
+        ? `${view.toolName} was not approved. ${reason}`
+        : `Your decision on ${view.toolName} was not delivered: ${reason}`,
       event.threadId,
       9000,
       undefined,
@@ -446,7 +452,10 @@ async function answerFromToast(
     // landed meanwhile already removed it, and must not get a dead prompt.
     const chat = chatStore.getChatForExecutionSession(event.threadId);
     if (chat?.pendingApprovals?.includes(event.requestId)) {
-      showApprovalToast(apiBase, event, view, station);
+      const allowedDecisions = elses
+        ? event.allowedDecisions?.filter((d) => d.decision === 'decline')
+        : event.allowedDecisions;
+      showApprovalToast(apiBase, { ...event, allowedDecisions }, view, station);
     }
   }
 }

@@ -19,7 +19,10 @@ import {
   authenticatedFetch,
   type CoreUpdateStatus,
 } from '@kontourai/station-sdk';
-import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import {
+  listProjectViews,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -31,6 +34,10 @@ import {
 } from '@testing-library/react';
 import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  accountConflict,
+  signedInOwnerDevice,
+} from '../../../tests/helpers/account-replies';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -406,7 +413,11 @@ vi.mock('@kontourai/station-sdk', async () => {
     useConfigProvenanceQuery: (slug?: string) => ({
       data: slug ? projectProvenance : configProvenance,
     }),
-    useProjectsQuery: () => ({ data: projectList }),
+    useProjectsQuery: () => ({
+      data: projectList,
+      error: projectsError,
+      refetch: vi.fn(),
+    }),
     useProjectQuery: (slug: string) => ({
       data: slug ? projectRecord : undefined,
       dataUpdatedAt: projectReadAt,
@@ -639,6 +650,7 @@ let configProvenance: Record<string, { source: string }> = {};
 // selector offers. Mutable for the same reason `configProvenance` is — which
 // keys a project overrides is what every assertion below varies.
 let projectProvenance: Record<string, { source: string; scope?: string }> = {};
+let projectsError: unknown;
 let projectList: { slug: string; name?: string }[] = [];
 let projectRecord: Record<string, unknown> | undefined;
 let projectReadAt = 1;
@@ -988,6 +1000,7 @@ describe('settings catalog completeness', () => {
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     configProvenance = {};
     projectProvenance = {};
+    projectsError = undefined;
     projectList = [{ slug: 'atlas', name: 'Atlas' }];
     projectRecord = undefined;
     projectReadAt = 1;
@@ -1212,7 +1225,7 @@ describe('settings catalog completeness', () => {
   });
 
   test.each([true, false])(
-    'a Member can explore permission settings but cannot edit them with Overview %s',
+    'a Member sees only their own settings, not the Station’s permissions, with Overview %s',
     async (overviewEnabled) => {
       overviewPreviewEnabled = overviewEnabled;
       permissionsPreviewEnabled = true;
@@ -1236,48 +1249,19 @@ describe('settings catalog completeness', () => {
         dataUpdatedAt: 2,
       };
       window.history.replaceState({}, '', '/settings?view=permissions');
-      await renderSettings();
-      const approval = await screen.findByRole<HTMLSelectElement>('combobox', {
-        name: 'Default approval mode',
-      });
-      expect(approval.value).toBe('ask');
-      expect(approval.matches(':disabled')).toBe(true);
-      const info = screen.getByRole('button', { name: 'More about This chat' });
-      expect(info.matches(':disabled')).toBe(false);
-      fireEvent.click(info);
-      expect(screen.getByRole('tooltip').textContent).toContain(
-        'picked in the composer',
+      const { container } = await renderSettings();
+      // Their own sections stay; the Station's approval settings, and the
+      // preview that lists the owner's Projects and agents, are the owner's.
+      await waitFor(() =>
+        expect(screen.getAllByText('Appearance').length).toBeGreaterThan(0),
       );
+      expect(container.querySelector('#section-permissions')).toBeNull();
       expect(
-        screen
-          .getByRole('link', { name: 'Permissions and safety' })
-          .getAttribute('aria-current'),
-      ).toBe('location');
+        screen.queryByRole('combobox', { name: 'Default approval mode' }),
+      ).toBeNull();
       expect(
-        screen
-          .getByRole('combobox', { name: 'Preview engine' })
-          .matches(':disabled'),
-      ).toBe(false);
-      expect(
-        (
-          await screen.findByRole('combobox', { name: 'Guardian mode' })
-        ).matches(':disabled'),
-      ).toBe(true);
-      const guardianInfo = screen.getByRole('button', {
-        name: 'More about Approval guardian',
-      });
-      expect(guardianInfo.matches(':disabled')).toBe(false);
-      fireEvent.click(guardianInfo);
-      expect(
-        screen
-          .getAllByRole('tooltip')
-          .some((tip) => tip.textContent?.includes('Judges each call')),
-      ).toBe(true);
-      expect(
-        screen.getByText(
-          'Members can view Station settings. Owners can change them.',
-        ),
-      ).toBeTruthy();
+        screen.queryByRole('combobox', { name: 'Preview engine' }),
+      ).toBeNull();
       expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
       expect(updateConfig).not.toHaveBeenCalled();
     },
@@ -1493,6 +1477,128 @@ describe('settings catalog completeness', () => {
     },
   );
 
+  test.each([
+    { view: 'default', projectsRefused: true },
+    { view: 'default', projectsRefused: false },
+    { view: 'overview', projectsRefused: false },
+    { view: 'advanced', projectsRefused: false },
+    { view: 'chat', projectsRefused: false },
+  ])(
+    'Settings limits the paired phone account action to missing Station settings in $view (Project list refused $projectsRefused)',
+    async ({ view, projectsRefused }) => {
+      const sdk = await vi.importActual<
+        typeof import('@kontourai/station-sdk')
+      >('@kontourai/station-sdk');
+      const apiBase = 'http://station.test';
+      sdk._setApiBase(apiBase);
+      settingsObservation = {
+        schemaVersion: 'station.authority-observation/v1',
+        environmentId: 'local-station',
+        principal: { kind: 'human', id: 'human:account:member' },
+        grant: {
+          kind: 'device',
+          deviceId: 'phone',
+          grantedScopes: ['orchestration:read'],
+        },
+      };
+      configSnapshot = {
+        config: null,
+        dataUpdatedAt: 0,
+        error: new Error(signedInOwnerDevice.body.error),
+        retry: vi.fn(),
+      };
+      // Chat and Advanced can still be open before the member's access
+      // has been verified. Afterwards only the device sections are selectable.
+      if (view === 'chat' || view === 'advanced') settingsObservation = null;
+      overviewPreviewEnabled = view === 'overview';
+      window.history.replaceState(
+        {},
+        '',
+        view === 'default' ? '/settings' : `/settings?view=${view}`,
+      );
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: RequestInfo | URL) => {
+          const path = new URL(url instanceof Request ? url.url : url).pathname;
+          if (path === '/api/projects')
+            return Response.json(accountConflict.body, {
+              status: accountConflict.status,
+            });
+          if (path === '/api/plugins/visibility')
+            return Response.json(signedInOwnerDevice.body, {
+              status: signedInOwnerDevice.status,
+            });
+          return Response.json({}, { status: 404 });
+        }),
+      );
+      try {
+        if (projectsRefused)
+          projectsError = await listProjectViews(apiBase).catch(
+            (error: unknown) => error,
+          );
+        const refusal = await sdk
+          .fetchPluginVisibility()
+          .catch((error: unknown) => error);
+        if (
+          !sdk.isPluginVisibilityForbidden(refusal) ||
+          !(refusal instanceof Error)
+        )
+          throw new Error('Expected operator access to be refused');
+        pluginVisibilityStale = { error: refusal };
+        const { container } = await renderSettings();
+        expect(
+          await screen.findByText(
+            projectsRefused
+              ? 'Sign out to go on using Station here.'
+              : 'Only this Station’s owner can do this',
+          ),
+        ).toBeTruthy();
+        expect(
+          screen.getByRole('button', { name: 'Sign out on this device' }),
+        ).toBeTruthy();
+        expect(screen.queryByText('Unable to load settings')).toBeNull();
+
+        if (view === 'overview') {
+          expect(await screen.findByText('Connected')).toBeTruthy();
+          window.history.replaceState({}, '', '/settings?view=appearance');
+          fireEvent(window, new PopStateEvent('popstate'));
+          await waitFor(() =>
+            expect(container.querySelector('#section-appearance')).toBeTruthy(),
+          );
+          expect(
+            screen.queryByText('Only this Station’s owner can do this'),
+          ).toBeNull();
+          expect(
+            screen.queryByRole('button', { name: 'Sign out on this device' }),
+          ).toBeNull();
+        } else if (view === 'advanced') {
+          expect(
+            container.querySelector('#section-developer-tools'),
+          ).toBeTruthy();
+          expect(
+            container.querySelector('[aria-label="This Station settings"]'),
+          ).toBeNull();
+        } else if (view === 'chat') {
+          const chat = container.querySelector<HTMLElement>('#section-chat');
+          if (!chat) throw new Error('Chat settings missing');
+          const action = within(chat).getByRole('button', {
+            name: 'Sign out on this device',
+          });
+          expect(action.closest('.empty--compact')).toBeTruthy();
+          expect(
+            within(chat).queryByText("Couldn't load Station chat settings"),
+          ).toBeNull();
+          fireEvent.change(within(chat).getByRole('slider'), {
+            target: { value: '18' },
+          });
+          expect(setDeviceSetting).toHaveBeenCalledWith('chatFontSize', 18);
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+
   // `useConfigSnapshot` logged the config query's error and
   // returned `config: null` — the same shape an in-flight read has — so the
   // `if (!configData)` branch below drew the loading skeleton FOREVER on a
@@ -1704,7 +1810,10 @@ describe('settings catalog completeness', () => {
       try {
         window.history.replaceState({}, '', '/settings?view=host-runtime');
         const { container } = await renderSettings();
-        expect(container.querySelector('#section-host-runtime')).toBeTruthy();
+        // Host options are the Station owner's: a Member doesn't see them.
+        expect(Boolean(container.querySelector('#section-host-runtime'))).toBe(
+          role === 'owner',
+        );
         expect(
           Boolean(screen.queryByLabelText('Per-engine memory (MiB)')),
         ).toBe(visible);

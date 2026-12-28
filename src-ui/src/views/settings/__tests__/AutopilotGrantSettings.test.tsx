@@ -322,3 +322,32 @@ test('the all-chat confirmation describes the remaining limits before the operat
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(authenticatedFetch).not.toHaveBeenCalled();
 });
+
+test('a permission that ended with its device says so and can be removed', async () => {
+  vi.mocked(getJson).mockImplementation(async () =>
+    Response.json({
+      success: true,
+      data: [
+        {
+          id: 'ended',
+          scope: { kind: 'user' },
+          expiresAt: null,
+          madeByDevice: { deviceId: 'phone' },
+          endedWithMaker: true,
+        },
+      ],
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AutopilotGrantSettings />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByText(
+      'The device that turned it on may no longer skip approvals.',
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText('Ended')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
+});

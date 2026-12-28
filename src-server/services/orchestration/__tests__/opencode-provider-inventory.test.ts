@@ -18,6 +18,7 @@ import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import { OpenCodeAdapter } from '../../../providers/adapters/opencode-adapter.js';
 import type { IProviderAdapterRegistry } from '../../../providers/provider-interfaces.js';
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -156,14 +157,20 @@ describe('managed policy at an opencode engine start (R5′)', () => {
         logger: { debug: vi.fn(), warn: vi.fn() },
       });
       const outcome = await service
-        .dispatch({
-          type: 'startSession',
-          input: {
-            threadId: 'thread-opencode',
-            provider: 'opencode',
-            metadata: { connectionId: 'opencode' },
+        .dispatch(
+          {
+            type: 'startSession',
+            input: {
+              threadId: 'thread-opencode',
+              provider: 'opencode',
+              metadata: {
+                connectionId: 'opencode',
+                userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              },
+            },
           },
-        })
+          { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+        )
         .then(
           () => undefined,
           (error: unknown) => error,

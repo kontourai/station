@@ -160,7 +160,7 @@ function ExactRequestDecisionRow({
   const { query, response, result } = decision;
   useAttentionDraft(false, response.isPending);
   const reconcile = useBackgroundStatusReconciliation({
-    active: response.isError && decision.current,
+    active: response.isError && !decision.elses && decision.current,
     resetKey: JSON.stringify([
       authority.authorityKey,
       reference.threadId,
@@ -173,7 +173,15 @@ function ExactRequestDecisionRow({
   });
   const openLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
   let state: ReactNode;
-  if (response.isError) {
+  if (decision.elses) {
+    state = (
+      <ErrorState
+        variant="compact"
+        title="Not approved"
+        description={decision.elses}
+      />
+    );
+  } else if (response.isError) {
     state = (
       <ErrorState
         variant="compact"
@@ -479,7 +487,7 @@ function ExactDecisionControls({
           )}
           {openLink}
         </div>
-        {canShowDecision && !state && (
+        {canShowDecision && (!state || decision.elses) && (
           <div className="exact-request__actions">
             <DecisionActionRow
               body={body}
@@ -491,6 +499,7 @@ function ExactDecisionControls({
                   : 'once'
               }
               allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
+              allowDisabled={!!decision.elses}
               onChoose={(action) => {
                 const choice = choiceFor(action);
                 if (!choice) return;

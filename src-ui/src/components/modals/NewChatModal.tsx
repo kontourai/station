@@ -58,6 +58,7 @@ import {
   useBindStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
@@ -445,8 +446,9 @@ export function NewChatModal({
   const automaticMode = startWithDefault && !showChatOptions;
   const previewFlags = useSurfaceVisibilityFlags();
   const chatWorkspace = previewFlags.has('chat-workspace');
+  const member = useIsStationMember();
   const experienceInventory = useSkillExperienceInventoryQuery({
-    enabled: !automaticMode,
+    enabled: !automaticMode && !member,
     refetchOnMount: 'always',
   });
   const [skillsOpen, setSkillsOpen] = useState(false);
@@ -455,8 +457,9 @@ export function NewChatModal({
   // The visual-skill entry points appear once one is installed (or chosen),
   // so a Station without visual skills keeps its plain composer.
   const offersVisualSkills =
-    Boolean(experience) ||
-    (experienceInventory.data?.experiences.length ?? 0) > 0;
+    !member &&
+    (Boolean(experience) ||
+      (experienceInventory.data?.experiences.length ?? 0) > 0);
   const [experienceInputs, setExperienceInputs] = useState<
     Record<string, string>
   >({});
@@ -735,7 +738,7 @@ export function NewChatModal({
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
       // them whenever this is not a fork.
-      await experienceInventory.refetch();
+      if (!member) await experienceInventory.refetch();
       if (refreshSetup) await refreshSetup();
       else
         await Promise.all([
@@ -1848,6 +1851,11 @@ export function NewChatModal({
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel = draftModel && startModelLabel(draftModel);
+  const needsLocalSetup = Boolean(
+    draftAgent &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
+      !agentRunnability(draftAgent).runnable,
+  );
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
@@ -1874,9 +1882,8 @@ export function NewChatModal({
           environmentId: draftAgent
             ? start.modelChoiceFor(draftAgent)?.environmentId
             : undefined,
-          needsSetup: draftAgent
-            ? !agentRunnability(draftAgent).runnable
-            : false,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
           modelNote: draftAgent
             ? newChatProjectModelNote({
                 projectChatDefaults: selectionModel.projectChatDefaults,
@@ -2708,8 +2715,7 @@ export function NewChatModal({
               homeAsks ||
               choosingAgent ||
               // The line with its "Sign in" is all that is needed then.
-              signInLine ? null : !draftAgent ||
-              !agentRunnability(draftAgent).runnable ? (
+              signInLine ? null : !draftAgent || needsLocalSetup ? (
               <React.Suspense
                 fallback={
                   <SkeletonList count={1} label="Loading setup options" />

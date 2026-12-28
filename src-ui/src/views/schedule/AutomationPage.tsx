@@ -19,6 +19,7 @@ import {
   useScheduledConversationTargetCapability,
   useSchedulerEvents,
   useSchedulerJobs,
+  useSchedulerStatus,
 } from '../../hooks/useScheduler';
 import { useWaitingChats } from '../../hooks/useWaitingChats';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
@@ -46,6 +47,7 @@ import {
   useAutomationActions,
   useRunDestinations,
 } from './useAutomationActions';
+import { OwnerSince, WontRunNotice } from './WontRunNotice';
 import './automations-list.css';
 import './automation-page.css';
 
@@ -128,6 +130,8 @@ function AutomationDetail({
     return slug ? agents.find((entry) => entry.slug === slug) : undefined;
   }, [agents, job, chatId, chat.slug]);
   const actions = useAutomationActions(job, running);
+  const schedulerStatus = useSchedulerStatus().data;
+  const maySetUp = schedulerStatus?.maySetUp !== false;
   const destinations = useRunDestinations(actions.setNotice);
   const waitingChats = useWaitingChats(
     authority,
@@ -184,6 +188,7 @@ function AutomationDetail({
         finished={finished}
         running={running}
         actions={actions}
+        maySetUp={maySetUp}
         onAnswer={
           waitingChat
             ? () => void destinations.openChat(waitingChat)
@@ -205,6 +210,13 @@ function AutomationDetail({
         >
           {actions.notice}
         </PageCallout>
+      )}
+      {job.wontRun && !finished && (
+        <WontRunNotice
+          job={job}
+          owner={schedulerStatus?.maySetUp === true}
+          mayTakeOver={schedulerStatus?.mayTakeOver === true}
+        />
       )}
       {job.stoppedAtTool ? (
         <div ref={stoppedNotice}>
@@ -238,7 +250,8 @@ function AutomationDetail({
           }
         />
       ) : (
-        job.pausedItself && (
+        job.pausedItself &&
+        !job.wontRun && (
           <PausedNotice paused={job.pausedItself} condition={condition} />
         )
       )}
@@ -259,6 +272,7 @@ function AutomationDetail({
             runTarget={runTarget}
             linkArrival={linkArrival}
             destinations={destinations}
+            history={<OwnerSince job={job} mine={maySetUp} />}
             waitingChats={waitingChats}
           />
         </div>

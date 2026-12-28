@@ -486,10 +486,12 @@ result) or, with no tool first, its next `UserPromptSubmit`; Codex through a
 `turn/steer` into the running turn or, between turns or when refused, an extra
 input item of the next `turn/start`. Both adapters also publish a
 `runtime.warning` the transcript shows at once. Orchestration's first-turn composition adds the
-Project brief and memory index a Session's start recorded
+Project brief recorded at Session start
 ([`project-session-context-source.ts`](../../../src-server/services/projects/project-session-context-source.ts),
-read once at start, behind the `project-coordination` preview; its receipt
-rides `turn.started` for every engine), the
+with a receipt on `turn.started` for every engine). The `project-coordination`
+preview adds the memory index only when the chat belongs to the Station
+owner, nobody else sent the start and nobody else can read the answers.
+The first turn also includes the
 budget statement for adapters declaring `workloadScope: 'engine-process'`
 (omitted, with the chat-images line, when the Session's `session.started`
 records that its engine resumed an existing native transcript, which already

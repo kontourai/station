@@ -593,6 +593,11 @@ export function HomeStartComposer({
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
       ? `${effectiveChoice.label} · ${effectiveChoice.engineName}`
       : effectiveChoice?.label;
+  const needsLocalSetup = Boolean(
+    agent &&
+      stationFor(agent) === 'current' &&
+      !agentRunnability(agent).runnable,
+  );
   const agentChip: StartAgentChip =
     // One that is ready can still be picked meanwhile, whatever the menu's
     // search shows.
@@ -618,7 +623,8 @@ export function HomeStartComposer({
           environmentId: agent
             ? start.modelChoiceFor(agent)?.environmentId
             : undefined,
-          needsSetup: agent ? !agentRunnability(agent).runnable : false,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
           modelNote: agent
             ? newChatProjectModelNote({
                 projectChatDefaults: selection.projectChatDefaults,
@@ -697,10 +703,7 @@ export function HomeStartComposer({
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
   // guidance does not repeat it.
-  const cannotStart =
-    agent && !signInTarget && !agentRunnability(agent).runnable
-      ? agent
-      : undefined;
+  const cannotStart = needsLocalSetup && !signInTarget ? agent : undefined;
   // Its engine is signed in, so its Agent can start in a moment: that is a
   // wait Station ends by looking again, not a setup the person has to do.
   const settling = useSettlingEngine(

@@ -8,6 +8,7 @@ import type { ComponentType } from 'react';
 import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
 import {
   BellGlyph,
+  CalendarGlyph,
   CheckGlyph,
   DiffGlyph,
   LockGlyph,
@@ -66,6 +67,11 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
       return { Glyph: PlugGlyph, tone: 'caution' };
     case 'setup-incomplete':
       return { Glyph: SettingsGlyph, tone: 'caution' };
+    case 'automations-held':
+      return { Glyph: CalendarGlyph, tone: 'caution' };
+    case 'access-tokens-waiting':
+    case 'login-owner':
+      return { Glyph: LockGlyph, tone: 'caution' };
     case 'pull-request-feedback':
       return { Glyph: PullRequestGlyph, tone: 'caution' };
     case 'gate-route-back':

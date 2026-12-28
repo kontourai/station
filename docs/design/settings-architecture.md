@@ -186,8 +186,10 @@ and shared Station configuration retain their existing ownership. A stored
 preference never grants execution access.
 
 `GET/PATCH /api/me/preferences` resolves the person through the canonical request
-principal owner. A verified local operator has operator preferences; an unbound
-paired Device or a tenant without a person keeps device-local preferences.
+principal owner. The local operator and the operator's own paired devices
+share operator preferences. A paired device needs `orchestration:operate`
+to change them. A tenant without a person keeps device-local preferences.
+Members see only Appearance and Keyboard shortcuts in Settings.
 Storage partitions the exact principal by the trusted tenant boundary, uses
 bounded schema validation and serialized atomic field patches, and reads fresh
 on requests. Composite model-picker replacements require the revision returned by
@@ -435,8 +437,10 @@ including the desktop rail and narrow-screen selector. Search keeps its selected
 topic while suppressing the active-link highlight. Longer registry explanations
 remain in expandable Details beneath a concise consequence sentence; the full
 definition is retained by [SettingDescription](../../src-ui/src/views/settings/SettingDescription.tsx).
-Existing leaf-section URLs still work, and `?view=overview` retains the full
-inventory. Search spans all topics; clearing it returns to the selected topic.
+Existing leaf-section URLs still work. With the Settings overview preview off,
+`?view=overview` shows all sections available to the caller. With it on, the
+link opens the overview cards. Search spans all topics. Clearing it returns
+to the selected topic.
 The project selector appears only alongside model/workspace defaults and
 permissions. Device settings still save immediately; Station and Project drafts
 keep their existing Save and discard guard.
