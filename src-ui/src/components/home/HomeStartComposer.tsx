@@ -67,6 +67,7 @@ import {
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
+import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { storedProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import {
@@ -462,13 +463,18 @@ export function HomeStartComposer({
       target ? start.modelChoiceFor(target)?.environmentId : undefined,
       viewModel.selectedProject?.defaultEnvironment,
     );
+  // The list is not whole yet: what nobody picked, the Agent and the engine to
+  // sign in to alike, is settled once every Agent is back.
+  const agentsUpdating =
+    selection.agentsUpdating === true && start.agentSource !== 'picked';
   // Asking for an engine comes first: there is no engine here to sign in to.
-  const pickedAgentNeedsSetup =
-    start.agentSource === 'picked' &&
-    start.agent &&
-    !agentRunnability(start.agent).runnable;
+  const chosenAgentNeedsSetup =
+    start.agent && !agentRunnability(start.agent).runnable;
   const signInCandidate =
-    firstRun && !chooseEngineFirst && (firstSession || pickedAgentNeedsSetup)
+    firstRun &&
+    !chooseEngineFirst &&
+    !agentsUpdating &&
+    (firstSession || chosenAgentNeedsSetup)
       ? signInTargetFor({
           rows: firstRun.found.rows,
           agent: start.agent,
@@ -581,6 +587,7 @@ export function HomeStartComposer({
     modelsLoading ||
     contextPending ||
     !selectedContextResolved;
+  const choosingAgent = !agent && !needsChoice && agentsUpdating;
   const effectiveChoice = agent ? start.modelFor(agent) : undefined;
   const modelLabel =
     effectiveChoice?.engineName && effectiveChoice.executionAgentId
@@ -591,59 +598,66 @@ export function HomeStartComposer({
       stationFor(agent) === 'current' &&
       !agentRunnability(agent).runnable,
   );
-  const agentChip: StartAgentChip = loading
-    ? { status: 'loading' }
-    : {
-        status: 'ready',
-        agent,
-        modelLabel,
-        offeredModels: effectiveChoice?.offered,
-        effortLabel: effectiveChoice?.effortLabel,
-        executionAgent:
-          agents.find(
-            (entry) => entry.slug === effectiveChoice?.executionAgentId,
-          ) ?? agent,
-        executionAgentId: agent
-          ? start.modelChoiceFor(agent)?.executionAgentId
-          : undefined,
-        environmentId: agent
-          ? start.modelChoiceFor(agent)?.environmentId
-          : undefined,
-        onChooseModel: start.chooseOnlyModel,
-        needsSetup: needsLocalSetup,
-        modelNote: agent
-          ? newChatProjectModelNote({
-              projectChatDefaults: selection.projectChatDefaults,
-              agentSlug: agent.slug,
-              effectiveModel: selection.defaultEffectiveModelForAgent(agent),
-              chosen: !!start.modelChoiceFor(agent),
-            })
-          : undefined,
-        approvalProjectDefault:
-          selection.projectChatDefaults?.approvalMode.resolved,
-        approvalProjectDefaultUnavailable:
-          selection.projectChatDefaultsUnavailable,
-        approvalPick,
-        approvalConnections: acpConnections,
-        onApprovalPick: (mode) => {
-          setApprovalPick(mode);
-          setAutopilot(undefined);
-        },
-        autopilot:
-          currentStationKey && stationFor(agent) === 'current'
-            ? {
-                seconds: startAutopilot?.seconds,
-                onPick: (seconds) => {
-                  setApprovalPick(undefined);
-                  setAutopilot(
-                    seconds
-                      ? { stationKey: currentStationKey, seconds }
-                      : undefined,
-                  );
-                },
-              }
+  const agentChip: StartAgentChip =
+    // One that is ready can still be picked meanwhile, whatever the menu's
+    // search shows.
+    loading ||
+    (choosingAgent &&
+      !(viewModel.scopedAgents ?? []).some(
+        (entry) => agentRunnability(entry).runnable,
+      ))
+      ? { status: 'loading' }
+      : {
+          status: 'ready',
+          agent,
+          modelLabel,
+          offeredModels: effectiveChoice?.offered,
+          effortLabel: effectiveChoice?.effortLabel,
+          executionAgent:
+            agents.find(
+              (entry) => entry.slug === effectiveChoice?.executionAgentId,
+            ) ?? agent,
+          executionAgentId: agent
+            ? start.modelChoiceFor(agent)?.executionAgentId
             : undefined,
-      };
+          environmentId: agent
+            ? start.modelChoiceFor(agent)?.environmentId
+            : undefined,
+          onChooseModel: start.chooseOnlyModel,
+          needsSetup: needsLocalSetup,
+          modelNote: agent
+            ? newChatProjectModelNote({
+                projectChatDefaults: selection.projectChatDefaults,
+                agentSlug: agent.slug,
+                effectiveModel: selection.defaultEffectiveModelForAgent(agent),
+                chosen: !!start.modelChoiceFor(agent),
+              })
+            : undefined,
+          approvalProjectDefault:
+            selection.projectChatDefaults?.approvalMode.resolved,
+          approvalProjectDefaultUnavailable:
+            selection.projectChatDefaultsUnavailable,
+          approvalPick,
+          approvalConnections: acpConnections,
+          onApprovalPick: (mode) => {
+            setApprovalPick(mode);
+            setAutopilot(undefined);
+          },
+          autopilot:
+            currentStationKey && stationFor(agent) === 'current'
+              ? {
+                  seconds: startAutopilot?.seconds,
+                  onPick: (seconds) => {
+                    setApprovalPick(undefined);
+                    setAutopilot(
+                      seconds
+                        ? { stationKey: currentStationKey, seconds }
+                        : undefined,
+                    );
+                  },
+                }
+              : undefined,
+        };
   // The sidebar's colours, from the one project list it shows.
   const accents = useProjectAccents();
   const selectedProject = viewModel.selectedProject;
@@ -683,7 +697,8 @@ export function HomeStartComposer({
       };
   const canHandOffSetup =
     allowSetupHandoff && !defaultSelection?.missingPreferredAgentSlug;
-  // Setup shows only for an Agent picked from the menu that cannot start.
+  // Setup shows only for an Agent that was picked or saved as the default and
+  // cannot start.
   // With no Agent to offer, Start hands the dock its automatic start, which
   // prepares an engine; the dock's draft owns the setup card then.
   // The sign-in sheet is the fix for an engine that needs one, so the setup
@@ -705,6 +720,7 @@ export function HomeStartComposer({
   const addFirst =
     !agent &&
     !needsChoice &&
+    !choosingAgent &&
     firstRun?.found.rows.some(({ step }) => step === 'add') === true;
   // A dock over the whole page (a phone's, or full screen) hides the cards.
   const engineAsk =
@@ -719,7 +735,16 @@ export function HomeStartComposer({
     publishHomeEngineAsk(engineAsk);
     return () => publishHomeEngineAsk(undefined);
   }, [engineAsk]);
-  const setupAgent = preparing ? undefined : cannotStart;
+  const signInLine =
+    !onShapeTask && agent && stationFor(agent) === 'current'
+      ? engineSignInLine(
+          agentConnections,
+          agent.execution?.agentConnectionId,
+          Boolean(prompt.trim()),
+        )
+      : undefined;
+  // The line with its "Sign in" is all that is needed then.
+  const setupAgent = preparing || signInLine ? undefined : cannotStart;
   const worktreeBaseNoteFor = (target: typeof agent) =>
     worktreeBaseNoteForStation(
       selection.projectChatDefaults,
@@ -775,6 +800,7 @@ export function HomeStartComposer({
     !chooseEngineFirst &&
     !preparing &&
     !addFirst &&
+    !choosingAgent &&
     !loading &&
     !fixedProjectMissing &&
     !setupError &&
@@ -912,23 +938,26 @@ export function HomeStartComposer({
     setMessageKept?.(hasMessage);
   }, [hasMessage, setMessageKept]);
 
-  // The hint under Start says what signing in will decide: it names the default
-  // only when Station will record it (none is stored and it can be recorded).
+  // The hint under Start names the engine to sign in to, and says what that will
+  // decide: the default, only when Station will record it (none is stored and it
+  // can be recorded).
   const config = useConfig();
   const recordsDefault =
     useNewChatDefaultCapability(Boolean(signInTarget)).data === true &&
     !config?.newChatDefault;
   const signInNote = signInTarget ? (
-    <>
-      Your message is kept while you sign in.
-      {recordsDefault && (
-        <>
-          {' '}
-          <strong>{signInTarget.row.name}</strong> becomes the default for new
-          chats; you can change it any time.
-        </>
-      )}
-    </>
+    recordsDefault ? (
+      <>
+        Your message is kept while you sign in.{' '}
+        <strong>{signInTarget.row.name}</strong> becomes the default for new
+        chats; you can change it any time.
+      </>
+    ) : (
+      <>
+        Your message is kept while you sign in to{' '}
+        <strong>{signInTarget.row.name}</strong>.
+      </>
+    )
   ) : undefined;
 
   // A sign-in that Start opened has finished: the message goes on that
@@ -1168,7 +1197,7 @@ export function HomeStartComposer({
             : notice && { ...notice, onDismiss: () => setNotice(null) })
         }
         signInFirst={!onShapeTask && Boolean(signInTarget)}
-        note={signInNote}
+        note={signInNote ?? signInLine}
       >
         {fixedProjectMissing && (
           <p role="alert">

@@ -2645,8 +2645,8 @@ stay visible.
 
 Each prompt under **Ask Station** in the help menu, such as **Check my
 Station**, starts a new chat with the built-in **Station Assistant**. When the
-Station Assistant has no engine to run on, the prompt starts on the first agent
-that can.
+Station Assistant can't start, for example because its engine is signed out, the
+prompt opens as a draft that says what it needs. Nothing is sent to another agent.
 
 Open the help menu and choose **Troubleshoot with an agent**, or search the
 command palette for **Troubleshoot an issue**. It is also under Settings →
