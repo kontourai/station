@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const tempDir =
   process.env.STATION_HOME ||
@@ -21,6 +21,8 @@ beforeEach(() => {
   rmSync(join(tempDir, 'scheduler'), { recursive: true, force: true });
   ledger = createSchedulerLedger();
 });
+// Windows removes no folder with an open database in it.
+afterEach(() => ledger.close());
 
 function seed(job: Parameters<typeof ledger.create>[0]) {
   expect(ledger.create(job)).toEqual({ kind: 'created' });

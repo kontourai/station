@@ -17,6 +17,7 @@ import {
   captureOwnedProcessOutput,
   executeOwnedProcess,
 } from '../../../../scripts/lib/owned-process.mjs';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventStore } from '../event-store.js';
 import {
   plannedHomeAdmissionIdentifier,
@@ -256,8 +257,7 @@ function rewriteCommittedRecord(
   db.close();
 }
 afterEach(() => {
-  for (const directory of directories.splice(0))
-    rmSync(directory, { recursive: true, force: true });
+  removeTempDirs(directories.splice(0));
 });
 
 describe('ProjectTaskRoomHistory v2', () => {
