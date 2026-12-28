@@ -7,6 +7,12 @@ import {
   reportChecks,
 } from '../focused-tests-by-hand.mjs';
 
+const spawn = vi.hoisted(() => vi.fn());
+vi.mock('../lib/bounded-capture.mjs', () => ({
+  spawnSyncBounded: spawn,
+  execFileSyncBounded: vi.fn(),
+}));
+
 const sha = 'a'.repeat(40);
 const files = [
   'scripts/a.test.ts',
@@ -93,6 +99,38 @@ it('reports every file and fails on a failed or killed command or missing setup'
   expect(reportChecks(['typecheck:ui'], sha, true, run).passed).toBe(true);
   expect(run).toHaveBeenCalledWith(['typecheck:ui']);
   expect(() => reportChecks([], sha, true, run)).toThrow();
+});
+
+it('shows only the failed command tail as plain job output and keeps it out of the summary', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    spawn
+      .mockReturnValueOnce({
+        status: 1,
+        stdout:
+          'discarded\n'.repeat(5) +
+          'context\n'.repeat(198) +
+          'FAIL saves a draft\n',
+        stderr: '::error::expected one draft\n',
+      })
+      .mockReturnValueOnce({ status: 0, stdout: 'quiet success' });
+    const result = reportChecks(files.slice(0, 2), sha, true);
+    expect(spawn).toHaveBeenCalledWith(
+      'npm',
+      ['run', 'test:focused', '--', files[0]],
+      { cwd: 'code', encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    expect(result.passed).toBe(false);
+    expect(result.summary).not.toMatch(/draft|context|stop-commands/);
+    const output = log.mock.calls.flat().join('\n');
+    expect(output).toContain(`Failed ${files[0]}`);
+    expect(output).not.toMatch(/discarded|quiet success/);
+    expect(output).toMatch(
+      /::stop-commands::([\da-f-]+)\n(context\n){198}FAIL saves a draft\n::error::expected one draft\n::\1::$/,
+    );
+  } finally {
+    log.mockRestore();
+  }
 });
 
 it('shares the manual queue, waits before candidate execution and gives the branch no publication step', () => {

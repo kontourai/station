@@ -1,4 +1,5 @@
 // Only main's copy chooses commands. The requested branch lives under code/.
+import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 import {
   execFileSyncBounded,
@@ -88,10 +89,25 @@ export function planChecks(files, typecheck, tree) {
 }
 
 function npm(args) {
-  return spawnSyncBounded('npm', ['run', ...args], {
+  const result = spawnSyncBounded('npm', ['run', ...args], {
     cwd: 'code',
-    stdio: 'ignore',
-  }).status;
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0) {
+    const tail = [result.stdout, result.stderr, result.error?.message]
+      .filter(Boolean)
+      .map((output) => output.slice(-65536).trimEnd())
+      .join('\n')
+      .split(/\r?\n/)
+      .slice(-200)
+      .join('\n');
+    // Treat branch output as text, even if it contains workflow commands.
+    const marker = randomUUID();
+    console.error(`Failed ${args.at(-1)} (${result.signal ?? result.status})`);
+    console.error(`::stop-commands::${marker}\n${tail}\n::${marker}::`);
+  }
+  return result.status;
 }
 
 export function reportChecks(checks, revision, ready, run = npm) {

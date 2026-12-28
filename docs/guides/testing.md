@@ -1586,12 +1586,13 @@ gh workflow run focused-tests.yml --ref main -f branch=feature/example -f typech
 ```
 
 Separate files with spaces or commas. The planner pins the branch commit
-and accepts only regular test files in that tree. Keep sensitive work off
-the public runners. Each group lists the commit and a result per file in
-the run summary. A failure leaves the group red and the other files still
-run. No artifacts are uploaded. The two manual tools share one queue and
+and accepts only regular test files in that tree. Never name a branch whose
+contents must stay private. Each group lists the commit and a result per
+file in the run summary. A failure leaves the group red, prints up to 200
+lines of diagnostic output in the job log and lets the other files run.
+No artifacts are uploaded. The two manual tools share one queue and
 at most three hosted Ubuntu runners. Both give priority to required checks.
-A manual result is diagnostic and cannot qualify a merge.
+A passing manual run does not replace the required merge checks.
 
 **Tool: Browser specs** runs browser specs of a branch on GitHub's free machines,
 started by hand. Use it before one of our own machines when the branch is on
