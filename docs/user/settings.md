@@ -48,9 +48,10 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **Everything a report can hold**, **Skill shortcuts**, or **Model picker preferences**.
 That row lists everything a daily report can hold.
 
-In **Settings → Chat → Under each answer**, choose **Customize** to show the
-model, cost, duration, tokens or time when available. **Estimated costs** also
-applies to Usage. Estimates are marked **est.** Reported amounts keep their
+In **Settings → Chat → Under each answer**, choose **Customize** to turn
+**Estimated costs** on or off for answers and Usage. With **Chat workspace**
+enabled, you can also choose whether to show the model, cost, duration, tokens
+and time when available. Estimates are marked **est.** Reported amounts keep their
 original currency or unit. The first device with a saved choice supplies it
 to your account. When account preferences are unavailable on a device without
 a personal account, changes stay on that device.
@@ -781,7 +782,7 @@ removed, or kept for a stated reason
 | `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks or existing chats (`post-to-thread`) under retained budgets, and enables durable reactive PR/workflow watches (`watch_pull_request`, `watch_workflow_run`). | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. Turning it off pauses reactive watch wakes and refuses new watches without losing persisted subscriptions. |
 | `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
 | `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
-| `usage-views` | Usage views | Adds preset and custom views with bars and tables to Monitoring → Usage. | Saved views stay on this device. Splitting a view by provider reads one rollup per recorded provider. |
+| `usage-views` | Usage views | Adds preset charts and tables by day, model, provider or project to Monitoring → Usage. | Splitting a view by engine reads one rollup per recorded provider. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. It keeps short notes about that work on Home. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Notes can contain work details; access to each source is rechecked, and finished notes expire after seven days. Turning it off keeps your choice of chat and its notes; nothing is woken and queued updates are not sent. |
