@@ -107,6 +107,7 @@ exec node fixture-engine.cjs
       home: !!env.HOME && fs.existsSync(env.HOME) && env.HOME !== host,
       identity: env.USER === 'station-e2e' && env.LOGNAME === 'station-e2e',
       lookup: env.STATION_DISABLE_LOGIN_PATH_RESOLVE,
+      reports: [env.STATION_UI_JOURNEY_RESULTS, env.BROWSER_SPECS_RESULTS, env.STATION_CRITICAL_BROWSER_REPORT],
       executable: env.PATH.split(path.delimiter).some(dir => fs.existsSync(path.join(dir, 'codex'))),
       inherited: Object.keys(env).filter(k => env[k] === host || env[k] === 'fake-sign-in' || k === 'STATION_E2E_HOST_SPEC'),
     }));
@@ -125,6 +126,9 @@ exec node fixture-engine.cjs
           delimiter,
         ),
         PLAYWRIGHT_BROWSERS_PATH: root,
+        STATION_UI_JOURNEY_RESULTS: 'journeys.json',
+        BROWSER_SPECS_RESULTS: 'specs.json',
+        STATION_CRITICAL_BROWSER_REPORT: 'critical.json',
         STATION_CI_ACCOUNTS: 'present',
         STATION_E2E_HOST_SPEC: LOCAL_MODEL,
         HOME: home,
@@ -181,6 +185,7 @@ describe('E2E declarations', () => {
         home: true,
         identity: true,
         lookup: '1',
+        reports: ['journeys.json', 'specs.json', 'critical.json'],
         executable: false,
         inherited: [],
       });
