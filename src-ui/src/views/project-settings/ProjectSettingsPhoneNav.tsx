@@ -4,6 +4,7 @@ import { SectionNavigation } from '../../components/SectionNavigation';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useResolvedProjectChatDefault } from '../../hooks/useResolvedProjectChatDefault';
 import { approvalModeLabel } from '../../utils/approvalMode';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { ProjectForm } from './types';
 
 export function ProjectSettingsPhoneNav({
@@ -31,7 +32,9 @@ export function ProjectSettingsPhoneNav({
       defaults.engineLabel ?? defaults.agent?.name,
       form.defaultModelSelection === 'last-used'
         ? 'Last model picked'
-        : form.defaultModel || defaults.modelLabel,
+        : form.defaultModel
+          ? modelIdentityLabel(form.defaultModel, defaults.models)
+          : defaults.modelLabel,
       form.defaultApprovalModeSelection === 'last-used'
         ? 'Last approval mode picked'
         : form.defaultApprovalMode === 'inherit'

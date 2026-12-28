@@ -1492,14 +1492,14 @@ describe('a Project’s new-chat defaults preselect the composer', () => {
         { id: 'sonnet', name: 'Sonnet' },
       ]),
     ];
-    state.chatDefaults = { station: lastUsed('last-used', 'retired-model') };
+    state.chatDefaults = { station: lastUsed('last-used', 'claude-opus-4-1') };
     const ui = renderBoth();
     const dock = ui.dock();
     const model = await within(setupOf(dock)).findByRole('button', {
       name: 'Agent & model: Claude, Opus',
     });
     expect(model.getAttribute('title')).toBe(
-      'Your last model in this project (retired-model) is no longer offered, so this chat starts on the Agent default model.',
+      'Your last model in this project (Claude Opus 4.1) is no longer offered, so this chat starts on the Agent default model.',
     );
     startInDock(dock);
     expect(ui.dockSelect.mock.calls[0][4]).toBe('opus');

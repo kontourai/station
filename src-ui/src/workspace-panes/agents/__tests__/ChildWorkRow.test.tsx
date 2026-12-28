@@ -802,7 +802,7 @@ test('#3163: an engine subagent shows its own reported model, with where it came
   );
   const meta = container.querySelector('.child-work-row__meta');
   // The model in the composer's words, then the kind — never the raw id.
-  expect(meta?.textContent).toBe('Sonnet 4.5 20250929 · Subagent');
+  expect(meta?.textContent).toBe('Claude Sonnet 4.5 20250929 · Subagent');
   expect(meta?.getAttribute('title')).toBe(
     "Reported on the subagent's own reply",
   );

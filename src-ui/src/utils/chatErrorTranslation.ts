@@ -38,6 +38,7 @@ import {
   WORKTREE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
+import { modelInMessage } from '@kontourai/station-shared/model-label';
 
 /**
  * Client-side translation layer for chat/provider-connection failures — archive#191
@@ -674,9 +675,16 @@ export function translateChatError(
   // working from a stale snapshot looks like once the engine behind an Agent
   // changed; the client re-reads those snapshots.
   if (code === MODEL_NOT_ADVERTISED_CODE) {
+    // Only the quoted selector belongs to the model. Other refusals carry
+    // the same code and may have no model in their message.
+    const reason = text.replace(
+      /did not advertise '([^']+)' for this session\.$/,
+      (_, id: string) =>
+        `did not advertise '${modelInMessage(id)}' for this session.`,
+    );
     return {
       title: "This engine doesn't offer that model",
-      body: `${text || 'The engine did not offer the selected model.'} Nothing was sent.`,
+      body: `${reason || 'The engine did not offer the selected model.'} Nothing was sent.`,
       hint: 'Choose a model this engine offers and send again.',
       retryable: false,
     };
