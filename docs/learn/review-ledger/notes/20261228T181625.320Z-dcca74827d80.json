@@ -1,0 +1,27 @@
+{
+  "revision": "2f4691db7be7c2d93f4e467538fd9dda669244da",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"RelatedPaneStrip.tsx, the host of a related pane, now supplies the command that closes a linked file preview and checks first that the pane is still in front. Read the passages on closing, Up and Back: they still hold.","inputs":["docs/design/pane-relationships.md","src-ui/src/workspace-panes/RelatedPaneStrip.tsx","src-ui/src/workspace-panes/__tests__/RelatedPaneStrip.up.test.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"path-read-pin-boundary.test.ts and test-impact-manifest.mjs list the suites that read folders, five more of them; one scans every test file and joins the repository scans. Read the passages on repository scans and on tests that read files: the rules are unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"builtinWorkspacePaneRegistry.tsx only hands the file preview its close command from the pane's host. No pane, owner, package or path moved. Searched this page for claims about it; there are none.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"RelatedPaneStrip.tsx only supplies a close command to the pane it hosts. Nothing in the SDK or in this page's examples changes.","inputs":["docs/reference/sdk.md","src-ui/src/workspace-panes/RelatedPaneStrip.tsx"]}
+  ]
+}

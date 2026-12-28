@@ -3,11 +3,13 @@ import { type MouseEvent, useId, useState } from 'react';
 import { buildInfo, verifiedBuildLabel } from '../../build-info';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { InlineLink } from '../../components/InlineLink';
 import { InfoGlyph } from '../../components/icons/Glyph';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { InstalledAppBuildProvenance } from './BuildProvenance';
+import { CopyValue, SettingDetails } from './SettingDetails';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
@@ -184,20 +186,30 @@ export function AboutSection({
         {...settingsRow('app-version')}
         description={
           verifiedBuildLabel
-            ? `${platform.productName ?? 'Station'} ${buildInfo.version}${channel ? ` · ${channel}` : ''} · commit ${buildInfo.commit}`
+            ? `${platform.productName ?? 'Station'} ${buildInfo.version}${channel ? ` · ${channel}` : ''}`
             : 'Development build'
         }
       >
-        {platform.isTauri && (
-          <InstalledAppBuildProvenance
-            build={platform.clientBuild}
-            development={platform.isDevBuild}
-          />
-        )}
+        <SettingDetails summary="Build details">
+          {verifiedBuildLabel && (
+            <>
+              <p>Commit of this app:</p>
+              <CopyValue label="commit" value={buildInfo.commit} />
+            </>
+          )}
+          {platform.isTauri && (
+            <InstalledAppBuildProvenance
+              build={platform.clientBuild}
+              development={platform.isDevBuild}
+            />
+          )}
+          <p>
+            <InlineLink to="/settings?view=advanced&highlight=deployed-build">
+              Build of the connected Station
+            </InlineLink>
+          </p>
+        </SettingDetails>
         <div className="about__links">
-          <Button variant="secondary" onClick={() => onOpenSection('system')}>
-            Build details
-          </Button>
           <Button
             variant="secondary"
             onClick={() => onOpenSection('diagnostics')}

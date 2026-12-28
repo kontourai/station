@@ -12,9 +12,9 @@ import {
   GLOBAL_CONTEXT,
   type NewChatModalContextOption,
   type NewChatWorkspaceHint,
-  splitCwdBreadcrumb,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
+import { splitCwdBreadcrumb } from './startPickerPresentation';
 
 /**
  * Filter input + selectable option list shared by the desktop anchored

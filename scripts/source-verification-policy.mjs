@@ -83,12 +83,17 @@ function proofJob(jobs, name) {
   return matches[0];
 }
 
+// A skipped matrix can be reported before its display name expands.
+const SKIPPED_STATICS = `fast-checks \${{ matrix.part }}`;
+
 function proofRows(jobs) {
   return jobs
     .filter((job) =>
       [
         'fast-checks plan',
         'fast-checks statics',
+        SKIPPED_STATICS,
+        'fast-checks journeys',
         'fast-checks',
         'Fast checks execution',
         'Fork pull-request smoke',
@@ -276,7 +281,12 @@ function selectVerdict(proofs) {
 
 function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
   const plan = jobState(proofJob(jobs, 'fast-checks plan'));
-  const statics = jobState(proofJob(jobs, 'fast-checks statics'));
+  const unexpanded = proofJob(jobs, SKIPPED_STATICS);
+  const journeys = proofJob(jobs, 'fast-checks journeys');
+  const statics = jobState(
+    proofJob(jobs, 'fast-checks statics') ??
+      (unexpanded?.conclusion === 'skipped' ? unexpanded : undefined),
+  );
   const forkSmoke = jobState(proofJob(jobs, 'Fork pull-request smoke'));
   // Skipped check names may be literal GitHub expressions. Discriminate by
   // the actual producer jobs, never the aggregate's display-name expression.
@@ -315,6 +325,9 @@ function sourceVerdict(jobs, fork, run, trustedCancelledMetadata = false) {
     : [
         plan,
         statics,
+        // Pre-split runs have only statics. The aggregate requires the entire
+        // matrix, and a visible failed or pending leg must agree with it.
+        ...(journeys ? [jobState(journeys)] : []),
         jobState(proofJob(jobs, ['fast-checks', 'Fast checks execution'])),
       ];
   if (required.includes('failure'))

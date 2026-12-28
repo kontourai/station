@@ -165,7 +165,12 @@ and optional `unrecordedLimited`. For a member, `path` in both `kept` and
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
   `canDiscard`. `cleanupPreservedReason` can be `submodules`, `unsafe-config`,
-  or `status-unavailable` when cleanup preserved the worktree.
+  `status-unavailable`, `unsaved-work`, `unfinished-operation`,
+  `other-branch`, or `agent-failed` when cleanup preserved the worktree. With `unsaved-work`,
+  `cleanupUnsaved` counts the `files` and `commits` that are saved nowhere
+  else. `ignored` says how many of the files Git ignores, and `names` has one
+  file. `buildFolders` names folders such as `dist` that hold only what a build
+  made; they aren't in `files`.
   `canDiscard` reflects the caller's authority to end work in that Session
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -174,7 +179,7 @@ and optional `unrecordedLimited`. For a member, `path` in both `kept` and
   folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. The 1,024-chat limit uses the Project recorded when the worktree first
-  started. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+  started. Task-owned and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
@@ -226,6 +231,15 @@ read authority and the orchestration read scope. The response data contains
 a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
 or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
 `createdAt`, or `null` if the conversation has no worktree of its own.
+After a Session's end removed the worktree, `evidence.branchesLeft` lists each
+`branch` that stayed, how many `commits` it has over the base branch, and when
+its newest one was made (`at`).
+A person can request `?changes=<branch>` for one of them. The response data is
+then `baseBranch` and `diff`, the patch against the point where the branch left
+the base. It is a 404 for any other branch and when Station can't compare, and a
+413 when the patch is over 4 MiB. Submodules aren't in it.
+When the Session's end left an undecided worktree in place, `preserved` gives
+the same `reason` and, for `unsaved-work`, the same numbers (`unsaved`).
 
 A person can request `?inspect=1` while the worktree is open to a decision.
 This adds `data.inspection` (`WorktreeDiscardInspection`). The state
@@ -235,6 +249,8 @@ discard likely left it there. Older hosts can return `left-behind` or
 `different-checkout`. Other states are `missing`, `unreadable`, and `present`.
 
 A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+Its `unsaved` says what a discard loses for good, with up to 50 file `names`.
+It is absent when Station can't tell.
 It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
 `branchCheckedOutElsewhere`. A branch with new commits and no comparable base
 has `commitsNotOnBase: null`. The plain read uses only Station's records.
@@ -560,6 +576,24 @@ is separate work.
 - Readiness, health, catalog discovery, and a completed model turn are distinct
   observations. Response fields and receipts state which one was observed.
 
+## Copying chats from other tools
+
+`copyEngineChats` (boolean) on `POST /api/projects` and
+`PUT /api/projects/:slug` decides whether Station copies the conversations
+Claude Code, Codex, Grok, OpenCode and listed ACP engines have in the Project's
+folder, or in any worktree of its repository. Only `false` keeps them out and is
+stored; `true` is the absent value.
+
+- `false` is decided before a transcript is read, and applies from the next
+  poll. A poll already copying stops within about a second, once it is done with
+  the transcript in hand.
+- While a Project has `false`, a transcript whose repository cannot be told is
+  not read either; the next poll asks again.
+- What was copied stays. An explicit import from third-party history still works.
+- Changing `false` to `true` needs the authority that choosing
+  `workingDirectory` needs; without it the write is 403
+  (`copy-engine-chats-not-granted`) and nothing is saved.
+
 ## Project new-chat defaults
 
 A Project chooses how a person's new chat in it starts. `PUT /api/projects/:slug`
@@ -724,7 +758,9 @@ read is `null`, never 0. The Task count includes records saved with the Project'
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
-Project and schedules on hold. Retry once the chat stops. Station reads the
+Project and schedules on hold. Retry once the chat stops. If Delete fails with
+an error before the Project is removed, it takes back the hold it set; a Project
+that was paused or archived before stays so. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
 deleting jobs or Library uploads. If the Project's Library folder changes while
@@ -1147,7 +1183,8 @@ carry their own codes.
 The response is `{success:true,data}` where `data.phase` is `acquiring`, `ready`,
 `failed` or `cancelled`. A ready receipt includes `checkoutPath`, `canonicalRemote` and
 `resolvedCommit`. Failed acquisition is a recorded domain result, returned with
-HTTP 200 and a fixed safe explanation. Invalid input is 400 and records nothing;
+HTTP 200 and a fixed safe explanation; `cause: "git-missing"` says the Station
+computer has no Git, so the source is not at fault. Invalid input is 400 and records nothing;
 `details` carries the validation reasons. For a refused source, `error` names
 the rule it broke; a body that fails the request schema answers
 `Validation failed`. Reuse of an ID for
@@ -2933,8 +2970,9 @@ attribution, accepted quality or feedback. Exact-version review is described bel
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
 declared file for a person who may read the Session. The file must be the one the
 agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`; a file
-Station cannot read now is `503` without a code. Neither names the path or the
+digest. Otherwise it answers `503` with code `session-output-changed`, or
+`session-output-folder-gone` when the chat's folder isn't there any more; a file
+Station cannot read now is `503` without a code. None names the path or the
 cause, which goes to Station's log. Lost authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
@@ -5146,8 +5184,8 @@ person picks it, in settings or because Station asked. A
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body
 answers 400. The Agent is not looked up, so a default whose Agent was later
-deleted stays recorded; the composer passes over an Agent that cannot start and
-keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
+deleted stays recorded; the composer passes over an Agent that is gone, keeps one
+that only cannot start selected, and keeps the record either way. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
 ### Use this network for the Wi-Fi listener
@@ -5371,8 +5409,9 @@ for draft, evidence and qualification limits.
 
 `GET /api/usage-telemetry/delivery-status` requires `orchestration:read` and
 returns the current process's product queue, exact-receipt acknowledgements,
-loss/failure counters and OTel callback/probe state. It carries presence flags
-and counters rather than addresses, keys, installation IDs or receipt IDs.
+loss/failure counters and OTel callback/probe state. It carries presence flags,
+counters and the collector's host rather than addresses, keys, installation IDs or
+receipt IDs.
 A refused batch's optional `lastFailure.detail` is the receiver's stated reason,
 at most 200 characters with those identifiers masked; older servers omit it.
 `failingSince` on `product`, `otel.metrics` and `otel.traces` says since when nothing
@@ -5382,6 +5421,8 @@ defaults or cached success. Under a managed policy with `limits.telemetry:
 false`, `product.managedDenial` and `otel.managedDenial` carry the policy
 sentence, so a client can disable both connection checks; older servers omit
 them.
+`otel.host` names the host in use, never its path, credentials or query; it is
+absent without an address.
 
 `POST /api/usage-telemetry/connection-checks/product` and
 `POST /api/usage-telemetry/connection-checks/otel` require `access:manage`.
@@ -7719,9 +7760,14 @@ GET /api/models/capabilities
 
 The handler calls Bedrock `ListFoundationModels`, keeps ACTIVE/LEGACY rows, and
 maps input/output modalities to `supportsImages`, `supportsVideo`,
-`supportsAudio`, and streaming/lifecycle fields. Its one-hour cache is keyed by
-the effective region. Region uses current app config before `AWS_REGION` and the
+`supportsAudio`, and streaming/lifecycle fields. `GET /api/models` returns the
+same rows as Bedrock sent them; both read one answer, kept for an hour for this
+region and connection. Region uses current app config before `AWS_REGION` and the
 default; the runtime supplies Bedrock auth separately.
+
+Without an enabled Bedrock connection these routes don't contact AWS or look for
+credentials. They answer 200 with `data: []`, a `warning`, and here
+`complete: false`.
 
 ```json
 { "success": true, "source": "bedrock", "complete": true, "data": [] }
@@ -7730,7 +7776,8 @@ default; the runtime supplies Bedrock auth separately.
 `complete: true` means this Bedrock catalog fetch succeeded, including a cached
 successful fetch. It is not a cross-provider catalog or proof of live model
 execution. Credential-classified failures return 200 with `data: []`,
-`complete: false`, and an AWS-credentials warning. Other failures return 500.
+`complete: false`, and an AWS-credentials warning, remembered for five minutes or
+until the connection is changed or checked. Other failures return 500.
 Never interpret a missing row as unsupported merely because `complete` is true.
 
 The current image-support UI helper matches IDs directly or by suffix and
@@ -7746,8 +7793,9 @@ all attachment media.
 `{success: true, data: {modelId, region, inputTokenPrice, outputTokenPrice, currency}}`.
 The region defaults through current app config, environment, and `us-east-1`.
 
-This handler makes one AWS Pricing `GetProducts` request with `MaxResults: 100`,
-then matches model-name text and reads the first price dimension in each
+Without an enabled Bedrock connection this handler doesn't contact AWS: it
+answers 200 with both prices `null` and a `warning`. Otherwise it makes one AWS
+Pricing `GetProducts` request with `MaxResults: 100`, then matches model-name text and reads the first price dimension in each
 matching item. It does not follow pagination or normalize the unit; unmatched
 input/output values remain null. It is not an exhaustive price quote or the
 same implementation as `/bedrock/pricing`.
@@ -11887,7 +11935,10 @@ Station that predates the field omits it.
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
 (not a delegation, relay or account binding). Omitted, it keeps everything
-requested. Every approver but the operator in person and a Device with
+requested except `coding:exec` and `approval:full-access`. Those two then stay
+only if the operator put them in the pairing code. Such an approval is still
+judged by everything requested, and a request for only those two needs a
+`scope`, otherwise it gets 400 `invalid_request`. Every approver but the operator in person and a Device with
 owner-device standing is capped at its own effective scope (its group
 ceiling applied): a Device can't hand out what it doesn't hold, so a request
 that keeps more is refused with 403 `approval_requires_operator` and may be
@@ -11904,7 +11955,12 @@ pairing **Needs attention** item carries `requestKind` (`device` or
 `delegation`) for a non-account-bound request, to a reader who can decide it,
 and the scope in one of two fields: `requestedScope` for an ordinary device
 request, which a client may let the approver trim, and `delegationScope` for a
-delegation, which is approved as asked and only described. A delegation never
+delegation, which is approved as asked and only described. Beside
+`requestedScope`, `unchosenScope` names what `confirm` keeps when it carries no
+`scope`. `ownDeviceActsAsOwner: true` says that this Device, approved as the
+operator's own with the work and terminal access it asks for, has owner-device
+standing, so the two change nothing on it. A hosted Station never sends it. An older Station omits `unchosenScope` and keeps everything requested, so send the
+kept `scope` whenever a request names one of the two. A delegation never
 carries `requestedScope`, so a client built before `delegationScope` offers no
 list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind

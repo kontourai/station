@@ -283,6 +283,7 @@ import { ChatHostImagesSetting } from '../../services/orchestration/chat-host-im
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
+import { filesNamedInChats } from '../../services/orchestration/files-named-in-chats.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import { settleOutsideConversationsChoice } from '../../services/orchestration/outside-conversations-choice.js';
@@ -1570,7 +1571,14 @@ export class StationRuntime {
    * orchestration store; Session-exit cleanup then records nothing.
    */
   private worktreeOutputSettlements?: WorktreeOutputSettlementService;
-  private readonly worktreeProvisioning = new WorktreeProvisioningService();
+  private readonly worktreeProvisioning = new WorktreeProvisioningService(
+    undefined,
+    undefined,
+    {
+      namedFiles: (folder) =>
+        filesNamedInChats(this.orchestrationEventStore, folder),
+    },
+  );
   private ptyAdapter!: IPtyAdapter;
   private readonly scopedTerminals: { sessions?: TerminalSessions<Request> } =
     {};
@@ -6051,12 +6059,6 @@ export class StationRuntime {
           agentLeftOut: (slug, error) => this.agentLeftOut(slug, error),
           replaceTemplateVariables: (text, agentName) =>
             this.replaceTemplateVariables(text, agentName),
-          checkBedrockCredentials: async () => {
-            const { checkBedrockCredentials } = await import(
-              '../../providers/llm/bedrock.js'
-            );
-            return checkBedrockCredentials();
-          },
           createDefaultSkillRegistryProvider: async () => {
             const { FilesystemSkillRegistryProvider } = await import(
               '../../providers/registries/filesystem-skill-registry.js'

@@ -22,10 +22,11 @@
 
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import type { HostAuthLoginRequest } from '@kontourai/station-contracts/engine-credential-provider';
-import type {
-  EngineHostAuthView,
-  EngineSignInView,
-  ManagedInstallStateView,
+import {
+  ENGINE_SIGN_IN_REFUSED_CODE,
+  type EngineHostAuthView,
+  type EngineSignInView,
+  type ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
 import {
   PAIRING_SCOPE_ORCHESTRATION_OPERATE,
@@ -277,11 +278,39 @@ async function viewFor(
   };
 }
 
+/** The page shows this sentence as it stands, so write it for the person. */
+function refusedAnswer(
+  c: Context,
+  error: string,
+  status: EngineSignInError['status'],
+) {
+  return c.json(
+    { success: false as const, code: ENGINE_SIGN_IN_REFUSED_CODE, error },
+    status,
+  );
+}
+
 function failure(c: Context, error: unknown) {
+  // Answered here, not through `refusedAnswer`, so that the route error egress
+  // gate keeps seeing both caught messages leave the server.
   if (error instanceof EngineSignInError)
-    return c.json({ success: false, error: error.message }, error.status);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      error.status,
+    );
   if (error instanceof EngineCredentialRefusedError)
-    return c.json({ success: false, error: error.message }, 400);
+    return c.json(
+      {
+        success: false,
+        code: ENGINE_SIGN_IN_REFUSED_CODE,
+        error: error.message,
+      },
+      400,
+    );
   return c.json(
     { success: false, error: 'The sign-in request could not be completed.' },
     500,
@@ -382,8 +411,7 @@ export function createACPSignInRoutes(input: {
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
     const input = await readStart(c);
-    if (!input)
-      return c.json({ success: false, error: 'Choose a way to sign in.' }, 400);
+    if (!input) return refusedAnswer(c, 'Choose a way to sign in.', 400);
     const { methodId, confirmedSignOut } = input;
     const signOut =
       registryAuthFor(config)?.auth.terminalAccount?.signOut.id === methodId;
@@ -394,10 +422,7 @@ export function createACPSignInRoutes(input: {
     )
       return c.json(SIGN_IN_NOT_GRANTED, 403);
     if (signOut !== confirmedSignOut)
-      return c.json(
-        { success: false, error: 'Confirm the sign-out first.' },
-        400,
-      );
+      return refusedAnswer(c, 'Confirm the sign-out first.', 400);
     if (!service.methodsView(config).methods)
       await service.refreshMethods(config);
     const method = service
@@ -456,18 +481,14 @@ export function createACPSignInRoutes(input: {
     const refused = managedRefusal(config);
     if (refused) return c.json(managedEngineRefusalBody(refused), 403);
     const store = engineCredentials();
-    if (!store)
-      return c.json(
-        { success: false, error: 'Keys cannot be stored here.' },
-        503,
-      );
+    if (!store) return refusedAnswer(c, 'Keys cannot be stored here.', 503);
     const body: unknown = await c.req.json().catch(() => null);
     const value =
       body && typeof body === 'object' && 'value' in body
         ? (body as { value: unknown }).value
         : undefined;
     if (typeof value !== 'string')
-      return c.json({ success: false, error: 'Enter the key.' }, 400);
+      return refusedAnswer(c, 'Enter the key.', 400);
     try {
       await store.set(
         config.id,
@@ -515,11 +536,9 @@ export function createACPSignInRoutes(input: {
     const hostAuth = engineHostAuth();
     if (!stationOwnsEngineSignIn(config) || !hostAuth)
       return {
-        response: c.json(
-          {
-            success: false,
-            error: `${config.name} keeps its own sign-in; Station does not sign it in.`,
-          },
+        response: refusedAnswer(
+          c,
+          `${config.name} keeps its own sign-in; Station does not sign it in.`,
           409,
         ),
       };
@@ -532,12 +551,9 @@ export function createACPSignInRoutes(input: {
     if ('response' in target) return target.response;
     const request = await readHostAuthLoginRequest(c);
     if (!request)
-      return c.json(
-        {
-          success: false,
-          error:
-            'Choose AWS Builder ID, IAM Identity Center with a start URL and region, or Google or GitHub.',
-        },
+      return refusedAnswer(
+        c,
+        'Choose AWS Builder ID, IAM Identity Center with a start URL and region, or Google or GitHub.',
         400,
       );
     // The sign-in page returns to a loopback port here: from a browser
@@ -561,10 +577,7 @@ export function createACPSignInRoutes(input: {
       });
     } catch (error) {
       if (error instanceof HostAuthLoginRefusedError)
-        return c.json(
-          { success: false, error: HOST_AUTH_LOGIN_REFUSAL_TEXT[error.code] },
-          400,
-        );
+        return refusedAnswer(c, HOST_AUTH_LOGIN_REFUSAL_TEXT[error.code], 400);
       return failure(c, error);
     }
   });
@@ -616,11 +629,9 @@ export function createACPSignInRoutes(input: {
     const managed = managedRuntimeEntryFor(config)?.managedRuntime;
     const installer = managedInstaller();
     if (!managed || !installer?.definition(managed.installId))
-      return c.json(
-        {
-          success: false,
-          error: `${config.name} is not an engine Station installs.`,
-        },
+      return refusedAnswer(
+        c,
+        `${config.name} is not an engine Station installs.`,
         409,
       );
     const body: unknown = await c.req.json().catch(() => null);
@@ -636,11 +647,9 @@ export function createACPSignInRoutes(input: {
       return c.json({ success: true, data: installStateView(state) });
     } catch (error) {
       if (error instanceof ManagedInstallConsentRequiredError)
-        return c.json(
-          {
-            success: false,
-            error: 'Installing an engine needs your explicit go-ahead.',
-          },
+        return refusedAnswer(
+          c,
+          'Installing an engine needs your explicit go-ahead.',
           400,
         );
       return failure(c, error);

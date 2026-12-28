@@ -90,12 +90,16 @@ import {
 } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
+  appErrorSummary,
   captureScreens,
   failedScreenFields,
+  type LostFileRecord,
+  MAX_LOST_FILE_CAPTURES,
   MAX_SECOND_CAPTURES,
   readSettleWindow,
   requireEveryScreen,
   type SecondCaptureRecord,
+  withLostFiles,
 } from './helpers/gallery-screen-attempt';
 import {
   assertScreenTheme,
@@ -2664,6 +2668,117 @@ function inventoryDrilldownScreens(): Screen[] {
         };
       }),
     ),
+  );
+}
+
+/**
+ * Browsers have no native relay profiles. Mount the real confirmation component
+ * beside BrowserRelayRoutes on the Computers page, with its shipped styles.
+ * The two native reads belong to this isolated bundle and never write a key.
+ */
+function stationKeyScreens(): Screen[] {
+  const keyId = 'sha256:gallery-station-key';
+  const script = '/__gallery__/station-key.js';
+  let bundle: string | undefined;
+  async function source() {
+    if (bundle) return bundle;
+    const { build } = await import('esbuild');
+    const result = await build({
+      stdin: {
+        resolveDir: process.cwd(),
+        loader: 'tsx',
+        contents: `
+          import { createRoot } from 'react-dom/client';
+          import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+          import { PageRow } from './src-ui/src/components/PageRow';
+          import { nativeRelayKeyApproval } from './src-ui/src/platform/native/relayKeyApproval';
+          import { RelayRouteKeyApproval } from './src-ui/src/views/connections-hub/RelayRouteKeyApproval';
+
+          const route = {
+            profileName: 'Studio', brokerOrigin: 'https://relay.example',
+            stationId: 'studio', enrollmentId: 'gallery-enrollment',
+          };
+          nativeRelayKeyApproval.status = async () => ({
+            ...route, status: 'approved', keyId: ${JSON.stringify(keyId)},
+            generation: 1, trustRevision: 1,
+          });
+          nativeRelayKeyApproval.pending = async () => null;
+          const host = document.createElement('section');
+          host.className = 'relay-route-profiles native-relay-setup';
+          host.setAttribute('aria-label', 'Saved broker routes');
+          document.querySelector('[aria-label="Browser broker routes"]').before(host);
+          createRoot(host).render(
+            <QueryClientProvider client={new QueryClient()}>
+              <h2 className="relay-route-profiles__heading">Your Stations</h2>
+              <PageRow className="connections-computers__row" label={route.profileName}>
+                <RelayRouteKeyApproval {...route} />
+              </PageRow>
+            </QueryClientProvider>
+          );
+        `,
+      },
+      bundle: true,
+      write: false,
+      jsx: 'automatic',
+      loader: { '.css': 'empty' },
+      define: { 'process.env.NODE_ENV': '"production"' },
+    });
+    bundle = result.outputFiles[0].text;
+    return bundle;
+  }
+  return [DESKTOP, MOBILE].flatMap((viewport) =>
+    (['dark', 'light'] as const).map((theme): Screen => {
+      const device = viewport === MOBILE ? 'mobile' : 'desktop';
+      return {
+        name: `station-key-revoke-${theme}-${device}`,
+        title: `Revoke Station key trust, disabled (${theme}, ${device})`,
+        path: '/connections/computers',
+        viewport,
+        expectedTheme: theme,
+        async afterGoto(page) {
+          await applyScreenTheme(page, theme);
+          await expect(
+            page.getByRole('region', { name: 'Browser broker routes' }),
+          ).toBeAttached();
+          const body = await source();
+          const release = await withRoute(page, script, (route) =>
+            route.fulfill({ contentType: 'application/javascript', body }),
+          );
+          try {
+            await page.addScriptTag({ url: script });
+          } finally {
+            await release();
+          }
+          const trust = page.getByRole('region', {
+            name: 'Station signing-key trust',
+          });
+          await trust
+            .getByText('Confirmation details', { exact: true })
+            .click();
+          const form = trust.getByRole('region', {
+            name: 'Remove Station confirmation',
+          });
+          const button = form.getByRole('button', {
+            name: 'Revoke Station key trust',
+          });
+          await expect(form.getByRole('textbox')).toHaveValue('');
+          await expect(button).toBeDisabled();
+          await button.scrollIntoViewIfNeeded();
+          await expect(button).toBeInViewport({ ratio: 1 });
+          // Detect the old white-on-white override before disabled opacity.
+          expect(await contrastRatio(button)).toBeGreaterThanOrEqual(4.5);
+        },
+        async afterAudit(page) {
+          const form = page.getByRole('region', {
+            name: 'Remove Station confirmation',
+          });
+          await form.getByRole('textbox').fill(keyId);
+          await expect(
+            form.getByRole('button', { name: 'Revoke Station key trust' }),
+          ).toBeEnabled();
+        },
+      };
+    }),
   );
 }
 
@@ -8960,6 +9075,8 @@ function pairingReviewScreens(): Screen[] {
     'access-request-review-multiple',
     'access-request-review-invalid-address',
     'access-request-review-operator-required',
+    'access-request-review-extras-off',
+    'access-request-review-own-device',
     'access-request-link-decided',
   ] as const;
   return [DESKTOP, MOBILE].flatMap((viewport) =>
@@ -8979,6 +9096,23 @@ function pairingReviewScreens(): Screen[] {
           body: `${deviceName} is waiting for approval on this Station.`,
           requestedScope:
             'orchestration:read orchestration:operate terminal:operate',
+          // The Station app asks for the two elevated permissions too.
+          ...(state === 'access-request-review-extras-off' ||
+          state === 'access-request-review-own-device'
+            ? {
+                requestedScope:
+                  'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
+                unchosenScope:
+                  'orchestration:read orchestration:operate terminal:operate',
+                ownDeviceActsAsOwner: true as const,
+                ...(state === 'access-request-review-own-device'
+                  ? { deviceOwner: 'operator' as const }
+                  : {
+                      deviceOwner: 'person' as const,
+                      requesterLogin: 'maya@example.test',
+                    }),
+              }
+            : {}),
           viewerCanDecide: true,
           viewerCanApprove: true,
           viewerCanDeny: true,
@@ -9100,6 +9234,23 @@ function pairingReviewScreens(): Screen[] {
               name: 'Number shown on the device',
             });
             await expect(entry).toBeFocused();
+            const extras = [/^Run commands/, /^Skip approval prompts/].map(
+              (name) => dialog.getByRole('checkbox', { name }),
+            );
+            if (state === 'access-request-review-own-device') {
+              await expect(
+                dialog.getByText('everything you can do here'),
+              ).toBeVisible();
+              for (const extra of extras) await expect(extra).toHaveCount(0);
+            }
+            if (state === 'access-request-review-extras-off') {
+              await dialog.getByText('Change', { exact: true }).click();
+              for (const extra of extras) {
+                await expect(extra).toBeVisible();
+                await expect(extra).not.toBeChecked();
+              }
+              await extras[1].scrollIntoViewIfNeeded();
+            }
             if (state === 'access-request-review-typed')
               await entry.fill('482913');
             if (state === 'access-request-review-invalid') {
@@ -12157,6 +12308,7 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...stationKeyScreens(),
   ...taskBenchmarkScreens(false),
   ...taskBenchmarkScreens(),
   ...taskBenchmarkScreens(true, true),
@@ -12486,7 +12638,8 @@ test('build gallery — capture key screens', async ({ page }) => {
       90_000,
       selectedScreens.length *
         ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
-        MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
+        (MAX_SECOND_CAPTURES + MAX_LOST_FILE_CAPTURES) *
+          (7_000 + settleWindowMs),
     ),
   );
 
@@ -12527,6 +12680,7 @@ test('build gallery — capture key screens', async ({ page }) => {
     assets,
   });
   const secondCaptures: SecondCaptureRecord[] = [];
+  const lostFileCaptures: LostFileRecord[] = [];
   // The attempt the fault injection acts on, and the photo it may wait for.
   let faultAttempt: {
     screen: string;
@@ -13096,6 +13250,7 @@ test('build gallery — capture key screens', async ({ page }) => {
             return {
               failedRequests: records,
               omitted,
+              lostOwnFiles: failedRequests.lostOwnFiles(),
               consoleErrors: [...browserErrors],
             };
           },
@@ -13118,6 +13273,7 @@ test('build gallery — capture key screens', async ({ page }) => {
       screenCaptured: (screen, result) => {
         const file = `${screen.name}.png`;
         if (result.record) secondCaptures.push(result.record);
+        if (result.lostFiles) lostFileCaptures.push(result.lostFiles);
         const { final } = result;
         const shot: Shot = final.ok
           ? {
@@ -13133,7 +13289,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               })),
               layout,
               rasterDiagnostic,
-              uiAudit: final.audit,
+              uiAudit: withLostFiles(final.audit, result),
               controlsAfterPhoto: final.controlsAfterPhoto,
               controlMovement: final.controlMovement,
               sha256: createHash('sha256')
@@ -13225,6 +13381,9 @@ test('build gallery — capture key screens', async ({ page }) => {
           // and how its single second capture went; `second: "passed"` is a
           // transient. Counted, never hidden.
           secondCaptures,
+          // Every screen that came up without one of Station's own files, and
+          // whether a second capture got them all. Counted, never hidden.
+          lostFileCaptures,
           // Only when an investigation widened the control record's window.
           ...(settleWindowMs > 0 ? { settleWindowMs } : {}),
           faultInjection:
@@ -13279,13 +13438,8 @@ test('build gallery — capture key screens', async ({ page }) => {
       settleWindowMs,
     ))
       console.log(line);
-    if (secondCaptures.length > 0) {
-      const count = (second: SecondCaptureRecord['second']) =>
-        secondCaptures.filter((record) => record.second === second).length;
-      console.log(
-        `Gallery app error surfaces with a failed chunk request: ${secondCaptures.length} screen(s); ${count('passed')} passed a second capture (transient), ${secondCaptures.length - count('passed') - count('budget-exhausted')} failed it, ${count('budget-exhausted')} not captured again (budget of ${MAX_SECOND_CAPTURES}).`,
-      );
-    }
+    const appErrors = appErrorSummary(secondCaptures, lostFileCaptures);
+    if (appErrors) console.log(appErrors);
   }
 
   requireEveryScreen(shots, selectedScreens.length, (line) =>

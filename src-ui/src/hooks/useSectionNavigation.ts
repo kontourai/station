@@ -23,9 +23,9 @@ interface SectionNavigationOptions {
   focusIdForSection?: (section: string) => string;
 }
 
-function currentSection(
+/** The section the address names, or null when it names none or a retired one. */
+function namedSection(
   allowed: readonly string[],
-  fallback: string,
   queryKey: string,
   legacyQueryKey?: string,
   aliases: Readonly<Record<string, string>> = {},
@@ -35,7 +35,7 @@ function currentSection(
     params.get(queryKey) ??
     (legacyQueryKey ? params.get(legacyQueryKey) : null);
   const section = value ? (aliases[value] ?? value) : null;
-  return section && allowed.includes(section) ? section : fallback;
+  return section && allowed.includes(section) ? section : null;
 }
 
 function defaultFocusId(section: string) {
@@ -118,11 +118,15 @@ export function useSectionNavigation(
     () => allowedKey.split('\u0000').filter(Boolean),
     [allowedKey],
   );
-  const [activeSection, setActiveSection] = useState(() =>
-    currentSection(allowed, fallbackSection, queryKey, legacyQueryKey, aliases),
+  const [activeSection, setActiveSection] = useState(
+    () =>
+      namedSection(allowed, queryKey, legacyQueryKey, aliases) ??
+      fallbackSection,
   );
-  const [hasSection, setHasSection] = useState(() =>
-    new URLSearchParams(window.location.search).has(queryKey),
+  // A retired section counts as none from the first render on. Taken for one,
+  // it showed for a moment, and leaving it moved the focus.
+  const [hasSection, setHasSection] = useState(
+    () => namedSection(allowed, queryKey, legacyQueryKey, aliases) !== null,
   );
   const cancelFocusRef = useRef<(() => void) | undefined>(undefined);
 
@@ -145,16 +149,11 @@ export function useSectionNavigation(
       const requested =
         params.get(queryKey) ??
         (legacyQueryKey ? params.get(legacyQueryKey) : null);
-      const next = currentSection(
-        allowed,
-        fallbackSection,
-        queryKey,
-        legacyQueryKey,
-        aliases,
-      );
+      const named = namedSection(allowed, queryKey, legacyQueryKey, aliases);
+      const next = named ?? fallbackSection;
 
       const hasHighlight = params.has('highlight');
-      if (requested && !allowed.includes(aliases[requested] ?? requested)) {
+      if (requested && !named) {
         const url = new URL(window.location.href);
         url.searchParams.delete(queryKey);
         if (legacyQueryKey) url.searchParams.delete(legacyQueryKey);
@@ -172,19 +171,14 @@ export function useSectionNavigation(
       }
 
       setActiveSection(next);
-      setHasSection(
-        Boolean(requested && allowed.includes(aliases[requested] ?? requested)),
-      );
+      setHasSection(named !== null);
       const sameDestination =
         event?.type === 'popstate' && focusedSectionRef.current === next;
       if (sameDestination) return;
       cancelFocusRef.current?.();
       // A catalog leaf owns focus for `highlight`; section focus must never
       // race it and steal the final destination.
-      const moveFocus =
-        requested &&
-        allowed.includes(aliases[requested] ?? requested) &&
-        !hasHighlight;
+      const moveFocus = named && !hasHighlight;
       cancelFocusRef.current = moveFocus
         ? focusSection(focusIdForSection(next), scrollOnNavigate)
         : undefined;

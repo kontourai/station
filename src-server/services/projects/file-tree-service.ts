@@ -268,7 +268,7 @@ export class FileTreeService {
       const isDir = stat.isDirectory();
       return {
         name: basename(resolvedPath),
-        path: relative(base, resolvedPath),
+        path: relative(base, resolvedPath).split(sep).join('/'),
         type: isDir ? 'directory' : 'file',
         size: isDir ? undefined : stat.size,
         modified: stat.mtime.toISOString(),
@@ -503,7 +503,7 @@ export class FileTreeService {
     const isDir = stat.isDirectory();
     return {
       name: basename(abs),
-      path: relative(realRoot, abs),
+      path: relative(realRoot, abs).split(sep).join('/'),
       type: isDir ? 'directory' : 'file',
       size: isDir ? undefined : stat.size,
       modified: stat.mtime.toISOString(),

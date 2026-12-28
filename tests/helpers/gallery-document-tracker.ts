@@ -70,6 +70,12 @@ export function createDocumentTracker() {
         ? 'current'
         : 'previous';
     },
+    /** The number of the document a request belongs to, if it was seen. */
+    documentOf(request: object): number | null {
+      return tags.get(request)?.document ?? null;
+    },
+    /** The number of the document that is showing. */
+    showing: () => commits,
     /** A request finished or failed; a failed navigation is no longer pending. */
     settled(request: object, failed: boolean) {
       if (failed && request === pending) {
@@ -91,7 +97,11 @@ export function observeGalleryRequests(
   page: Pick<Page, 'on' | 'off' | 'mainFrame'>,
   sinks: {
     documents: DocumentTracker;
-    failedRequests: { failed(request: Request): void };
+    failedRequests: {
+      failed(request: Request): void;
+      responded?(request: Request, status: number): void;
+      finished?(request: Request): void;
+    };
     assets?: {
       request(request: Request): void;
       response(response: Response): void;
@@ -114,9 +124,11 @@ export function observeGalleryRequests(
   };
   const onResponse = (response: Response) => {
     documents.responded(response.request(), response.status());
+    failedRequests.responded?.(response.request(), response.status());
     assets?.response(response);
   };
   const onFinished = (request: Request) => {
+    failedRequests.finished?.(request);
     assets?.finished(request);
     documents.settled(request, false);
   };

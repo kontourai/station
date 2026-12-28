@@ -736,7 +736,7 @@ This source addition requires a published version that exports `/agent`.
 | Durable delegation | `discoverDelegationOptions`, `delegateTask`, `observeDelegatedTask`, `observeDelegatedTaskEvents`, `continueDelegatedTask`, `listDelegatedTasks`, `lookupDelegationAttempt` |
 | Decisions and interruption | `respondToDelegatedTaskRequest`, `interruptDelegatedTask`, `respondToRequest`, `interruptTurn` |
 | Session observation | `getOrchestrationSession`, `getOrchestrationSessionDetailWindow`, `getOrchestrationSessionEventPage`, `getOrchestrationSessionEventWindow`, `getOrchestrationConversationEventWindow`, `getConversationUsageTree` |
-| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it |
+| Outputs | `listSessionOutputs`, `inspectSessionOutput` and their contract types. A `SessionOutputsRequestError` with status 503 means that Station could not read the file; its `code` is `session-output-changed` when the file was changed, moved or deleted since the agent delivered it, and `session-output-folder-gone` when the chat's folder is gone |
 | Failure handling | Canonical HTTP/authority errors, `ChatHttpError`, `ForegroundMessageIndeterminateError`, `DelegationApiError`, `SessionOutputsRequestError` |
 
 When the receiver reports the initial provider turn, `delegateTask` exposes
@@ -2922,7 +2922,8 @@ it settles.
 ### `usePluginPaneAppsCapability()` and `useAddPluginPaneAppMutation(options?)`
 
 `usePluginPaneAppsCapability()` reads whether the host advertises
-`pluginPaneApps`; `null` means its handshake could not be read, and an older
+`pluginPaneApps`. An error means its handshake could not be read, which is not a
+"no"; the hook asks again every five seconds until it has an answer. An older
 host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
@@ -2945,7 +2946,7 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 ### `usePluginLayoutAppsCapability(enabled?)` and `useAddPluginLayoutAppMutation(options?)`
 
 `usePluginLayoutAppsCapability()` reads whether the host advertises
-`pluginLayoutApps`, with the same `null` meaning as above.
+`pluginLayoutApps`, with the same errors and repeats as above.
 `useAddPluginLayoutAppMutation()` posts `{ plugin, layoutSlug? }` to
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
@@ -8312,7 +8313,13 @@ read back). Engines with reviewed CLI account actions can return
 `operation: 'sign-out'` on a method and its attempt. Only the local owner
 sees the sign-out method. Ask once, naming its `accountName` and the other
 programs affected, then pass `{ kind: 'sign-out', methodId }` to
-`useEngineSignInMutation`. A successful sign-out must not resume a chat. For an engine Station
+`useEngineSignInMutation`. A successful sign-out must not resume a chat.
+When a start succeeds immediately or a running attempt succeeds, the SDK updates
+the cached sign-in status for that connection and authority. Earlier reads and
+checks return the updated view. An attempt already complete on the first read
+does not replace the current status.
+
+For an engine Station
 signs in itself, the view carries
 `hostAuth`, and `useEngineHostAuthLoginQuery` (polls every 2 seconds while the
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`

@@ -1,4 +1,11 @@
-import { type KeyboardEvent, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../Button';
 import { Empty, FilteredEmpty } from '../state';
 import { RoomAvatar } from './RoomAvatar';
@@ -37,8 +44,9 @@ export function findRoomMention(
 /**
  * Picker state for a room composer: which `@` query is open, the filtered
  * people and agents, and the keyboard rules (arrows move, Enter or Tab picks,
- * Escape closes). Whoever can answer comes first, so Enter picks somebody;
- * on one who can't, it says why. The room decides what picking does.
+ * Escape closes, and so does a press outside the composer). Whoever can answer
+ * comes first, so Enter picks somebody; on one who can't, it says why. The room
+ * decides what picking does.
  */
 export function useRoomMention({
   candidates,
@@ -126,6 +134,66 @@ export function useRoomMention({
   };
 }
 
+/** The conversation this composer writes to: the nearest one on screen. */
+function conversationOf(list: HTMLElement) {
+  for (
+    let node = list.closest('.room-composer')?.parentElement;
+    node;
+    node = node.parentElement
+  ) {
+    const found = [...node.querySelectorAll<HTMLElement>('.room-conversation')]
+      .filter((room) => room.getClientRects().length > 0)
+      .at(-1);
+    if (found) return found;
+  }
+}
+
+/**
+ * Room under the newest message for as long as the list lies over the
+ * conversation. A reader at the end sees the messages move up once and come
+ * back when it closes; for one reading further up nothing moves
+ * (`RoomConversation` follows its end only then). While the list is open the
+ * room never shrinks, so that typing a name moves nothing, and while agents are
+ * still being found it is as high as the list can get.
+ */
+function useMessagesAbove(
+  list: RefObject<HTMLElement | null>,
+  open: boolean,
+  loading: boolean,
+) {
+  const waiting = useRef(loading);
+  waiting.current = loading;
+  useLayoutEffect(() => {
+    const element = list.current;
+    const room = open && element ? conversationOf(element) : undefined;
+    const messages = room?.querySelector('.room-conversation__scroller');
+    if (!element || !room || !messages) return;
+    let covered = 0;
+    const measure = () => {
+      const box = element.getBoundingClientRect();
+      const most = Number.parseFloat(getComputedStyle(element).maxHeight);
+      const top =
+        waiting.current && most
+          ? Math.min(box.top, box.bottom - most)
+          : box.top;
+      const next = Math.ceil(messages.getBoundingClientRect().bottom - top);
+      if (next <= covered) return;
+      covered = next;
+      room.style.setProperty('--room-covered', `${next}px`);
+    };
+    measure();
+    const size =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(measure);
+    size?.observe(element);
+    return () => {
+      size?.disconnect();
+      room.style.removeProperty('--room-covered');
+    };
+  }, [list, open]);
+}
+
 const FINDING = 'Finding agents…';
 
 const reasonOf = (candidate: RoomMentionCandidate) =>
@@ -148,15 +216,37 @@ export function RoomMentionPicker({
   agents?: boolean;
   onClearQuery(): void;
 }) {
-  if (!state.open || !state.mention) return null;
+  const list = useRef<HTMLDivElement>(null);
+  const { open, close } = state;
+  // The list lies over the newest messages, and a phone has no Escape: a press
+  // anywhere outside the composer closes it. What is typed stays.
+  useEffect(() => {
+    if (!open) return;
+    const onPress = (event: PointerEvent) => {
+      const composer = list.current?.closest('.room-composer');
+      if (event.target instanceof Node && !composer?.contains(event.target))
+        close();
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [open, close]);
+  useMessagesAbove(list, open, loading);
   const { filtered, selected, mention } = state;
+  // The arrows reach rows below the fourth.
+  useEffect(() => {
+    if (open)
+      document
+        .getElementById(`${id}-option-${selected}`)
+        ?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, id, selected]);
+  if (!open || !mention) return null;
   const refused = state.refused ? filtered[selected] : undefined;
   const none = !loading && !filtered.length;
   const nothing = mention.query
     ? `No ${agents ? 'people or agents' : 'people'} match “${mention.query}”`
     : 'Nothing available';
   return (
-    <div className="room-mention-picker">
+    <div ref={list} className="room-mention-picker">
       {/* One region says what the list can't: the list itself may hold only
           its options, and is there only while it has some. */}
       <span className="sr-only" role="status">
@@ -209,7 +299,9 @@ export function RoomMentionPicker({
               <RoomAvatar name={candidate.name} agent={candidate.agent} />
               <span className="room-mention-picker__text">
                 <span className="room-mention-picker__name">
-                  {candidate.name}
+                  <span className="room-mention-picker__label">
+                    {candidate.name}
+                  </span>
                   {/* Whitespace keeps the accessible name readable; flex
                   layout does not draw it. */}
                   {candidate.agent && ' '}

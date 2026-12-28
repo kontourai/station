@@ -45,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH } from '@kontourai/station-contracts/environment-security';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { isStationPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { findListeningPidsForPorts } from '../commands/lifecycle.js';
 
@@ -227,7 +228,7 @@ async function freePorts(): Promise<{ server: number; ui: number }> {
     const server = 16_000 + Math.floor(Math.random() * 12_000);
     const ui = server + 10;
     const ports = [server, server + 1, server + 2, server + 3, ui];
-    if (ports.includes(3141) || ports.includes(3000)) continue;
+    if (ports.some(isStationPort)) continue;
     const free = await Promise.all(ports.map(portFree));
     if (free.every(Boolean)) return { server, ui };
   }

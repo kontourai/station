@@ -363,6 +363,54 @@ describe('Delete', () => {
     );
   });
 
+  test.each([
+    ['usable before', undefined],
+    ['paused before', 'paused'],
+    ['archived before', 'archived'],
+  ] as const)(
+    'a Delete that fails leaves a Project %s as it was',
+    async (_, before) => {
+      let broken = true;
+      const { app, projects, lifecycle, jobs, running } = await harness({
+        duringScheduleRead: async () => {
+          if (broken) throw new Error('The schedules could not be read');
+        },
+      });
+      if (before) await lifecycle.hold('atlas', before);
+      const stored = projects.getProject('atlas').lifecycle;
+      expect(stored?.state).toBe(before);
+
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(400);
+      expect((await json(response)).error).toContain('schedules');
+      expect(projects.getProject('atlas').lifecycle).toEqual(stored);
+      expect(lifecycle.heldProjectIds().has('id-atlas')).toBe(
+        before !== undefined,
+      );
+      expect(jobs.size).toBe(3);
+
+      broken = false;
+      expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+        200,
+      );
+      expect(running.size).toBe(0);
+    },
+  );
+
+  test('a hold somebody else set meanwhile outlives a failed Delete', async () => {
+    const { app, projects, lifecycle } = await harness({
+      duringScheduleRead: async () => {
+        await lifecycle.apply('atlas', 'resume');
+        await lifecycle.hold('atlas', 'archived');
+        throw new Error('The schedules could not be read');
+      },
+    });
+    expect((await app.request('/atlas', { method: 'DELETE' })).status).toBe(
+      400,
+    );
+    expect(projects.getProject('atlas').lifecycle?.state).toBe('archived');
+  });
+
   test('says when a failed update left a copy, without its place', async () => {
     const { app, home } = await harness();
     const olderCopies = async () =>

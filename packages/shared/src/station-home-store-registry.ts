@@ -235,8 +235,9 @@ export function isLiveStationHomeRoot(name: string): boolean {
  *   `Singleton*` symbolic links and can grow to gigabytes.
  *
  * Acquisition working copies under `repository-acquisitions/<uuid>/checkout-N`
- * follow the same policy dynamically; their receipts remain state. Only real
- * checkout directories qualify at the walk, never a file or a symbolic link.
+ * follow the same policy dynamically, and so do their separate copies, which
+ * lie beside them in `checkout-N-worktrees`; their receipts remain state. Only
+ * real directories qualify at the walk, never a file or a symbolic link.
  *
  * The rest of `browser/` (sessions.json, local-targets.json,
  * project-settings.json) is Station's and stays `state`.
@@ -286,7 +287,7 @@ export function isExternalStationHomePath(
     ) ||
     (segments.length >= 3 &&
       acquisitionCheckoutParent(segments) &&
-      /^checkout-[1-9][0-9]*$/.test(segments[2]) &&
+      /^checkout-[1-9][0-9]*(?:-worktrees)?$/.test(segments[2]) &&
       (segments.length > 3 || isDirectory))
   );
 }

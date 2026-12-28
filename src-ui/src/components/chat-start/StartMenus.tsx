@@ -42,8 +42,6 @@ import {
   type NewChatModalContextOption,
   type NewChatWorkspaceHint,
   resolveNewChatAgentEnable,
-  resolveNewChatAgentUnavailability,
-  scheduleSelectedAgentVisibility,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
 import {
@@ -61,6 +59,10 @@ import {
 } from '../state';
 import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
+import {
+  resolveNewChatAgentUnavailability,
+  scheduleSelectedAgentVisibility,
+} from './startPickerPresentation';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
 import '../control-surfaces.css';
@@ -104,10 +106,12 @@ export function StartAgentMenu({
   onClose,
   newChatDefaultSlug,
   asking,
+  forStation,
 }: {
   anchor: HTMLElement | null;
   /** Several are ready and nothing says which: Start opened this to ask. */
   asking?: boolean;
+  forStation?: boolean;
   layer: MenuLayer;
   /** The Agent the Station's default for new chats names, if one is recorded. */
   newChatDefaultSlug?: string;
@@ -186,7 +190,7 @@ export function StartAgentMenu({
             const row = flatList[activeIndex];
             // The row's own button is disabled when it cannot start; Enter
             // does what that row offers instead: Enable, or nothing.
-            if (agentRunnability(row).runnable) onChoose(row);
+            if (forStation || agentRunnability(row).runnable) onChoose(row);
             else if (
               resolveNewChatAgentEnable(row) &&
               agentFixRoute(row) === 'enable'

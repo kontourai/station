@@ -77,3 +77,14 @@ test('an accepted empty request does not hide that a real one was refused', asyn
   ).toBeNull();
   stop();
 });
+
+test('the status names the host in use, never its credentials, path or query', async () => {
+  const delivery = await import('../telemetry-delivery-state.js');
+  expect(delivery.getOtelTelemetryDeliveryStatus()).not.toHaveProperty('host');
+  delivery.beginOtelTelemetryDelivery(
+    'https://someone:secret@otel.internal:4318/private?token=hidden',
+  );
+  const status = delivery.getOtelTelemetryDeliveryStatus();
+  expect(status.host).toBe('otel.internal:4318');
+  expect(JSON.stringify(status)).not.toMatch(/someone|secret|private|hidden/);
+});

@@ -667,10 +667,12 @@ describe('FileTreePanel', () => {
     test('the next tap outside closes file actions', () => {
       renderPanel();
       holdFile();
+      expect(file().hasAttribute('data-context-menu-open')).toBe(true);
       const outside = backdrop();
       fireEvent.pointerDown(outside, finger);
       fireEvent.pointerUp(outside, finger);
       expect(screen.queryByRole('menu')).toBeNull();
+      expect(file().hasAttribute('data-context-menu-open')).toBe(false);
     });
 
     test('a second hold reopens file actions', () => {

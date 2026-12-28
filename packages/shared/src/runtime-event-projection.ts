@@ -45,6 +45,7 @@ import {
   sessionRewoundMarker,
 } from './extension-transcript-markers.js';
 import {
+  inputRequestFormRecord,
   inputRequestFromRequestEvent,
   inputRequestOutcome,
   inputRequestSummary,
@@ -1916,6 +1917,7 @@ function createRuntimeMessageProjection(
           kind: 'form' | 'decision' | 'url',
           requester: string,
           message: string,
+          questions?: string[],
         ) => {
           turnSessionId ??= ev.threadId;
           turnOpen = true;
@@ -1930,6 +1932,7 @@ function createRuntimeMessageProjection(
               kind,
               requester,
               message: standingUnresolved ? '' : message,
+              ...(!standingUnresolved && questions ? { questions } : {}),
               outcome: 'pending',
             },
           };
@@ -1946,7 +1949,13 @@ function createRuntimeMessageProjection(
         // tool's Allow/Deny.
         const form = inputRequestFromRequestEvent(ev);
         if (form) {
-          openRecord('form', form.requester, inputRequestSummary(form.message));
+          const summary = inputRequestFormRecord(form, ev.payload);
+          openRecord(
+            'form',
+            summary.requester,
+            summary.message,
+            summary.questions,
+          );
           break;
         }
         // A link is opened from its own card too, never allowed in a click.

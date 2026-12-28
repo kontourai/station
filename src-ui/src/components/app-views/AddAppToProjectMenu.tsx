@@ -2,14 +2,13 @@ import {
   useAvailableProjectLayoutsQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
-import { useQuery } from '@tanstack/react-query';
 import type { RefObject } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
   useScopedProjectQuery,
   useScopedProjectsQuery,
 } from '../../contexts/ProjectsContext';
+import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
@@ -110,11 +109,10 @@ export default function AddAppToProjectMenu({
 }) {
   const projects = useScopedProjectsQuery();
   const scope = useHostRequestAuthorityScope();
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', scope?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(scope!.apiBase),
-    enabled: !!scope?.isCurrent(),
-  });
+  const capability = useProjectSettingsCapabilities(
+    scope?.apiBase,
+    !!scope?.isCurrent(),
+  );
   return (
     <AppViewPickerSurface
       anchorRef={presentation === 'menu' ? anchorRef : undefined}

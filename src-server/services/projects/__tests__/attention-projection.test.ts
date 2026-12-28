@@ -3196,6 +3196,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         deviceName: 'Test Phone',
         // What it asks for, so the review dialog can show and limit it.
         requestedScope: 'orchestration:read',
+        unchosenScope: 'orchestration:read',
         requestKind: 'device',
         viewerCanDecide: true,
         viewerCanApprove: true,
@@ -3703,7 +3704,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     return {
       id: 'change-1',
       sessionId: 'thread-1',
-      projectId: 'campfit',
+      projectId: 'orchard',
       path: 'src/index.ts',
       changeType: 'modify',
       contentKind: 'code',
@@ -3723,7 +3724,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
   ): PausedGateReviewSource {
     return {
       reviewSessionRef: 'review-session-1',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       workflowSubjectRef: 'flow:build#7',
       sessionName: 'Survey gate review',
       updatedAt: now,
@@ -3741,11 +3742,11 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       id: 'proposed-change:change-1',
       requestInstanceId: 'proposed-change:change-1',
       title: 'src/index.ts',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       path: 'src/index.ts',
       contentKind: 'code',
       sourceRuntime: 'claude',
-      source: { proposedChangeId: 'change-1', projectSlug: 'campfit' },
+      source: { proposedChangeId: 'change-1', projectSlug: 'orchard' },
     });
   });
 
@@ -3770,12 +3771,12 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       requestInstanceId: 'gate-review:review-session-1',
       kind: 'gate-review',
       title: 'Survey gate review',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       pendingDecisions: 2,
-      openHref: '/projects/campfit/layouts/review?review=review-session-1',
+      openHref: '/projects/orchard/layouts/review?review=review-session-1',
       source: {
         reviewSessionRef: 'review-session-1',
-        projectSlug: 'campfit',
+        projectSlug: 'orchard',
         workflowSubjectRef: 'flow:build#7',
       },
     });
@@ -3860,7 +3861,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
       gateReviews: async () => ({
         items: [],
         unavailableProjects: [
-          { projectSlug: 'campfit', reason: 'workspace-unreadable' },
+          { projectSlug: 'orchard', reason: 'workspace-unreadable' },
         ],
       }),
     });
@@ -3869,7 +3870,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     expect(unavailableSources).toEqual([
       {
         source: 'gate-reviews',
-        projectSlug: 'campfit',
+        projectSlug: 'orchard',
         reason: 'workspace-unreadable',
       },
     ]);

@@ -3,13 +3,12 @@
  * when Station launches OpenCode under one of its approval modes.
  *
  * Drives the real `AcpAdapter` start against the real `opencode` binary
- * (whatever this host resolves), with fresh XDG directories, in a nested
+ * named by STATION_TEST_OPENCODE_1_BINARY, with fresh XDG directories, in a nested
  * directory of a git project whose `.opencode/plugin/` holds a plugin that
  * writes a marker when imported. The control runs `opencode debug agent`
  * there directly and sees the marker, which proves the plugin is one
  * OpenCode loads; a governed start must refuse without it appearing. A clean
- * project still starts governed. Hosts without an OpenCode 1.x `opencode`
- * skip loudly.
+ * project still starts governed. Skips without the setting.
  */
 import { execFile } from 'node:child_process';
 import {
@@ -23,13 +22,16 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import {
+  realOpenCode1,
+  warnSkipped,
+} from '../../__test-utils__/real-engine-program.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { AcpAdapter } from '../adapters/acp-adapter.js';
-import { realOpenCode1, warnSkipped } from './opencode-real-binary.js';
 
 // OpenCode 1.x only: 2.x has neither the ACP launch overlay nor `debug
 // agent` this probe relies on (its native transport has its own process
-// test), so a 2.x on PATH skips it, loudly, as a missing binary does.
+// test). A configured 2.x fails the version check.
 const real = await realOpenCode1();
 warnSkipped('#3924', real);
 const opencodeBinary = real.binary;

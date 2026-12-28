@@ -28,6 +28,7 @@ import {
   ProjectLibraryNotFoundError,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
+  ProjectLibraryReservedNameError,
   ProjectLibraryTooLargeError,
   ProjectLibraryUnavailableError,
   type ProjectLibraryUploads,
@@ -219,6 +220,17 @@ function respondError(c: Context, error: unknown) {
           "Somebody is using this Project's files right now. Try again in a moment.",
       },
       503,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryReservedNameError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-name-reserved',
+        persisted: false,
+        error: 'Windows doesn’t allow this name. Rename it and add it again.',
+      },
+      400,
       NO_STORE,
     );
   if (error instanceof ProjectLibraryPathError)

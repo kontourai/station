@@ -8,6 +8,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { CopyValue, SettingDetails } from './SettingDetails';
 import { settingsRow } from './settings-catalog';
 
 const PROVIDER_NAMES: Record<ExternalSessionHistoryProvider, string> = {
@@ -24,9 +25,9 @@ const PROVIDERS = Object.keys(
   PROVIDER_NAMES,
 ) as ExternalSessionHistoryProvider[];
 
-/** Shown under an engine whose sessions also need a startup opt-in. */
+/** What Station has to be started with before an engine's sessions are read. */
 const STARTUP_OPT_IN: Partial<Record<ExternalSessionHistoryProvider, string>> =
-  { acp: 'Also needs STATION_EXTERNAL_ACP_SESSIONS=1 when Station starts.' };
+  { acp: 'STATION_EXTERNAL_ACP_SESSIONS=1' };
 
 /**
  * Third-party history: one switch for the feature, then one per engine.
@@ -90,7 +91,10 @@ export function ExternalSessionHistorySettings() {
             Station reads an engine’s local history only when you turn that
             engine on.
           </p>
-          <ul className="content-stack" aria-label="Engines">
+          <ul
+            className="content-stack settings__engine-list"
+            aria-label="Engines"
+          >
             {PROVIDERS.map((provider) => {
               const name = PROVIDER_NAMES[provider];
               const optIn = data.acpListing
@@ -101,8 +105,10 @@ export function ExternalSessionHistorySettings() {
                   <div className="settings__toggle-row">
                     <Toggle
                       size="sm"
-                      checked={data.providers[provider]}
-                      disabled={update.isPending || !data.enabled}
+                      checked={!optIn && data.providers[provider]}
+                      disabled={
+                        update.isPending || !data.enabled || Boolean(optIn)
+                      }
                       onChange={() =>
                         update.mutate({
                           providers: { [provider]: !data.providers[provider] },
@@ -118,11 +124,19 @@ export function ExternalSessionHistorySettings() {
                     <div>
                       <div className="settings__toggle-label">{name}</div>
                       {optIn && (
-                        <div
-                          className="settings__toggle-desc"
-                          id={`external-session-history-${provider}-desc`}
-                        >
-                          {optIn}
+                        <div className="settings__toggle-desc">
+                          <span
+                            id={`external-session-history-${provider}-desc`}
+                          >
+                            Off: Station was started without it.
+                          </span>
+                          <SettingDetails>
+                            <p>
+                              Start Station with this environment variable to
+                              find their conversations:
+                            </p>
+                            <CopyValue label="variable" value={optIn} />
+                          </SettingDetails>
                         </div>
                       )}
                     </div>

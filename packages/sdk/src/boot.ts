@@ -18,7 +18,6 @@ const serverCapabilitiesQueryKey = () => ['system-capabilities'] as const;
 const brandingQueryKey = () => ['branding'] as const;
 const agentsQueryKey = () => ['agents'] as const;
 const projectsQueryKey = () => ['projects'] as const;
-const modelsQueryKey = () => ['model-catalog'] as const;
 
 /** Test seam: the exact keys seedBootPayloadGuarded writes, for the runtime
  * binding test that proves each equals its hook's registered key. */
@@ -29,7 +28,6 @@ export const BOOT_SEED_KEYS = {
   branding: brandingQueryKey(),
   agents: agentsQueryKey(),
   projects: projectsQueryKey(),
-  models: modelsQueryKey(),
 } as const;
 
 export interface BootPayload {
@@ -102,6 +100,4 @@ export async function seedBootPayloadGuarded(
   if (agents?.success) seed(agentsQueryKey(), toAgentCatalogProjection(agents));
   const projects = section('projects');
   if (projects?.success) seed(projectsQueryKey(), projects.data);
-  const models = section('models');
-  if (models?.success) seed(modelsQueryKey(), models.data);
 }

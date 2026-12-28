@@ -29,6 +29,8 @@ export { ProjectLibraryUnavailableError };
 
 /** A path the Library refuses: invalid, hidden, `node_modules`, or a link. */
 export class ProjectLibraryPathError extends Error {}
+/** A name Windows keeps for itself, on a Station that runs there. */
+export class ProjectLibraryReservedNameError extends ProjectLibraryPathError {}
 export class ProjectLibraryNotFoundError extends Error {}
 export class ProjectLibraryTooLargeError extends Error {}
 export class ProjectLibraryFullError extends Error {}
@@ -100,6 +102,19 @@ function singlyNamed(info: LibraryStat) {
     (info.nlink === 2n && PUBLISHING.has(identityKey(info)))
   );
 }
+
+const WINDOWS_DEVICE =
+  /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9\u00b9\u00b2\u00b3]) *(?:\.|$)/i;
+
+/**
+ * Whether a file or folder of this path has a name Windows takes for a device,
+ * also with an ending (`con.txt`). Station could store it there, but Explorer
+ * can neither open nor delete it. Elsewhere it is a name like any other.
+ */
+export function namesWindowsDevice(path: string): boolean {
+  return path.split('/').some((segment) => WINDOWS_DEVICE.test(segment));
+}
+
 /** Deepest folder nesting a deleted Project's removal descends. */
 const REMOVAL_MAX_DEPTH = 128;
 const SWEEP_PERIOD_MS = 5 * 60_000;
@@ -432,6 +447,9 @@ export class ProjectLibraryUploads {
     isCurrent?: () => boolean | Promise<boolean>,
   ): Promise<ProjectLibraryUpload | undefined> {
     const path = this.parse(relativePath);
+    // Only here: one that is there already can still be read and removed.
+    if (process.platform === 'win32' && namesWindowsDevice(path))
+      throw new ProjectLibraryReservedNameError('Windows keeps this name');
     if (bytes.byteLength > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
       throw new ProjectLibraryTooLargeError('Upload is too large');
     const folder = this.folderFor(projectId);

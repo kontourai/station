@@ -6,8 +6,14 @@ import type {
   EngineSignInView,
   ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { z } from 'zod';
+import { envelopeError } from './client/api-error-message';
 import { type ApiRequestScope, getJson, mutateJson } from './client/http';
 import { unlessDeadline } from './client/request-deadline';
 import { invalidateEngineReadiness } from './server-events';
@@ -206,13 +212,10 @@ async function readBody(response: Response): Promise<unknown> {
     !('success' in body) ||
     body.success !== true
   )
-    throw new Error(
-      body &&
-        typeof body === 'object' &&
-        'error' in body &&
-        typeof body.error === 'string'
-        ? body.error
-        : 'This Station could not complete the sign-in request.',
+    throw envelopeError(
+      response,
+      body,
+      'This Station could not complete the sign-in request.',
     );
   return 'data' in body ? body.data : null;
 }
@@ -236,22 +239,59 @@ function attemptKey(scope: ApiRequestScope, connectionId: string) {
   ];
 }
 
+// An attempt can finish while an earlier read or manual check is in flight.
+// Give both the waiting caller and the cache the replacement in that case.
+function keepNewerAnswer<T>(client: QueryClient, key: string[]) {
+  const before = client.getQueryData<T>(key);
+  return (answer: T) => {
+    const current = client.getQueryData<T>(key);
+    return current !== undefined && current !== before ? current : answer;
+  };
+}
+
+function publishCompletion(
+  client: QueryClient,
+  scope: ApiRequestScope,
+  connectionId: string,
+  attempt: z.infer<typeof attemptSchema>,
+) {
+  const signedOut = attempt.operation === 'sign-out';
+  client.setQueryData<EngineSignInView>(
+    viewKey(scope, connectionId),
+    (view) =>
+      view && {
+        ...view,
+        status: {
+          state: signedOut ? 'unauthenticated' : 'authenticated',
+          source: signedOut ? 'status-command' : 'sign-in',
+          checkable: view.status.checkable,
+        },
+      },
+  );
+}
+
 export function useEngineSignInQuery(
   connectionId: string,
   scope: ApiRequestScope,
   enabled: boolean,
 ) {
+  const client = useQueryClient();
+  const key = viewKey(scope, connectionId);
   return useQuery({
-    queryKey: viewKey(scope, connectionId),
-    queryFn: async ({ signal }) =>
-      signInViewSchema.parse(
-        await readBody(
-          await getJson(`${base(scope, connectionId)}/sign-in`, {
-            requestScope: scope,
-            signal,
-          }),
-        ),
-      ) as EngineSignInView,
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const latest = keepNewerAnswer<EngineSignInView>(client, key);
+      return latest(
+        signInViewSchema.parse(
+          await readBody(
+            await getJson(`${base(scope, connectionId)}/sign-in`, {
+              requestScope: scope,
+              signal,
+            }),
+          ),
+        ) as EngineSignInView,
+      );
+    },
     enabled,
     staleTime: 15000,
     gcTime: 0,
@@ -272,19 +312,25 @@ export function useEngineSignInCheckMutation(
 ) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
-      signInViewSchema.parse(
-        await readBody(
-          await mutateJson(
-            `${base(scope, connectionId)}/sign-in/check`,
-            'POST',
-            { requestScope: scope },
-            {},
+    mutationFn: async () => {
+      const key = viewKey(scope, connectionId);
+      const latest = keepNewerAnswer<EngineSignInView>(client, key);
+      const view = latest(
+        signInViewSchema.parse(
+          await readBody(
+            await mutateJson(
+              `${base(scope, connectionId)}/sign-in/check`,
+              'POST',
+              { requestScope: scope },
+              {},
+            ),
           ),
-        ),
-      ) as EngineSignInView,
+        ) as EngineSignInView,
+      );
+      client.setQueryData(key, view);
+      return view;
+    },
     onSuccess: (view) => {
-      client.setQueryData(viewKey(scope, connectionId), view);
       if (view.status.state === 'authenticated')
         invalidateEngineReadiness(client);
     },
@@ -307,16 +353,30 @@ export function useEngineSignInAttemptQuery(
   return useQuery({
     queryKey: attemptKey(scope, connectionId),
     queryFn: async ({ signal }) => {
+      const key = attemptKey(scope, connectionId);
+      const latest = keepNewerAnswer<z.infer<typeof attemptSchema> | null>(
+        client,
+        key,
+      );
       const data = await readBody(
         await getJson(`${base(scope, connectionId)}/sign-in/attempt`, {
           requestScope: scope,
           signal,
         }),
       );
-      const attempt = data === null ? null : attemptSchema.parse(data);
-      const before = client.getQueryData<{ state?: string } | null>(
-        attemptKey(scope, connectionId),
+      const attempt = latest(data === null ? null : attemptSchema.parse(data));
+      const before = client.getQueryData<z.infer<typeof attemptSchema> | null>(
+        key,
       );
+      // A finished attempt first seen on mount is history. Only a transition
+      // we observed can replace the engine's current status.
+      if (
+        !signal.aborted &&
+        attempt?.state === 'succeeded' &&
+        before?.state === 'running' &&
+        before.id === attempt.id
+      )
+        publishCompletion(client, scope, connectionId, attempt);
       // A sign-in that finished here emits no engine status event, so this
       // client re-reads readiness itself; the default for new chats waits on
       // it (#5401).
@@ -361,8 +421,11 @@ export function useEngineSignInMutation(
       );
       return data === null ? null : attemptSchema.parse(data);
     },
-    onSuccess: (attempt) =>
-      client.setQueryData(attemptKey(scope, connectionId), attempt),
+    onSuccess: (attempt, action) => {
+      if (action.kind !== 'cancel' && attempt?.state === 'succeeded')
+        publishCompletion(client, scope, connectionId, attempt);
+      client.setQueryData(attemptKey(scope, connectionId), attempt);
+    },
     retry: false,
     gcTime: 0,
   });

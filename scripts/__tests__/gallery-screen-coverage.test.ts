@@ -196,6 +196,26 @@ describe('gallery screen sources', () => {
     );
   });
 
+  it('covers Station key revocation and its button styles at both widths in each theme', () => {
+    const graph = createUiModuleGraph(process.cwd());
+    for (const theme of ['light', 'dark']) {
+      for (const device of ['desktop', 'mobile']) {
+        const name = `station-key-revoke-${theme}-${device}`;
+        const loaded = graph.closure(GALLERY_SCREEN_ENTRIES[name] ?? [], {
+          followDynamic: true,
+        });
+        for (const file of [
+          'RelayRouteKeyApproval.tsx',
+          'ComputersSection.css',
+        ]) {
+          expect(loaded, name).toContain(
+            `src-ui/src/views/connections-hub/${file}`,
+          );
+        }
+      }
+    }
+  });
+
   it('keeps every room conversation scene, each loading the shared room list and composer', () => {
     // Pinned independently of the map (#4791): 21 scenes at 390 and
     // 1440 in both themes; `room-channels` is the channel switcher (#4792);

@@ -1998,7 +1998,51 @@ describe('device pairing panels', () => {
     ]);
   });
 
-  test('says what a request asks for; Limit access narrows it, and Approve sends only what is kept', async () => {
+  test('offers no elevated choice on the owner’s own device while it may open a terminal', async () => {
+    const request = {
+      requestId: 'request-own',
+      offerId: 'offer-own',
+      deviceName: 'Casey phone',
+      scope:
+        'orchestration:read orchestration:operate terminal:operate coding:exec approval:full-access',
+      createdAt: Date.now(),
+      expiresAt: Date.now() + 60_000,
+      source: 'same-origin',
+      status: 'pending',
+      deviceOwner: 'operator',
+      ownDeviceActsAsOwner: true,
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path === '/api/pairing/requests')
+        return response({ requests: [request] });
+      if (path === '/api/pairing/devices') return response({ devices: [] });
+      return response({ error: 'unexpected' }, 500);
+    });
+    render(
+      <HostDevicePairingPanel
+        apiBase="https://station.example.test"
+        publicEndpoint="https://station.public.test"
+        getCredential={() => 'operator-credential'}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('everything you can do here')).toBeTruthy();
+    expect(screen.queryByText(/Approving grants only/)).toBeNull();
+    fireEvent.click(screen.getByText('Change'));
+    expect(screen.queryByRole('checkbox', { name: /Run commands/ })).toBeNull();
+    // Without a terminal the two are a real choice, and start off.
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Terminal/ }));
+    expect(screen.queryByText('everything you can do here')).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: /Run commands/ }),
+    ).toHaveProperty('checked', false);
+    expect(
+      screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+    ).toHaveProperty('checked', false);
+  });
+
+  test('says what a request asks for, leaves the elevated grant unticked, and Approve sends what is kept', async () => {
     const request = {
       requestId: 'request-trim',
       offerId: 'offer-trim',
@@ -2036,13 +2080,12 @@ describe('device pairing panels', () => {
     expect(
       screen.getByText('Read, Operate, Terminal, Skip approval prompts'),
     ).toBeTruthy();
-    fireEvent.click(screen.getByText('Limit access'));
+    fireEvent.click(screen.getByText('Change'));
     const skipPrompts = screen.getByRole('checkbox', {
       name: /Skip approval prompts/,
     }) as HTMLInputElement;
-    // Approving keeps what was asked unless it is limited.
-    expect(skipPrompts.checked).toBe(true);
-    fireEvent.click(skipPrompts);
+    // Off until somebody ticks it.
+    expect(skipPrompts.checked).toBe(false);
     expect(screen.getByText('Read, Operate, Terminal')).toBeTruthy();
     enterMatchNumber();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -2064,7 +2107,7 @@ describe('device pairing panels', () => {
     ],
     [
       'approval_requires_operator',
-      "Only this Station's operator can grant Skip approval prompts. Use Limit access to leave it out of “Casey phone”'s access, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept. It asks for the number the device shows.",
+      "Only this Station's operator can grant Skip approval prompts. Untick it under Change, or run this on the Station: npx @kontourai/station-cli@nightly environment access approve request-kept --scope=orchestration:read,orchestration:operate,terminal:operate,approval:full-access. It asks for the number the device shows.",
     ],
   ])(
     'shows the remedy for %s even with an elevated grant',
@@ -2104,6 +2147,10 @@ describe('device pairing panels', () => {
         />,
       );
       expect(await screen.findByText(/Casey phone asks for/)).toBeTruthy();
+      fireEvent.click(screen.getByText('Change'));
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: /Skip approval prompts/ }),
+      );
       enterMatchNumber();
       fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
       expect(await screen.findByText(remedy)).toBeTruthy();
@@ -2270,7 +2317,7 @@ describe('device pairing panels', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     expect(
       await screen.findByText(
-        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --bind-person. It asks for the number the device shows.',
+        'Approving “Laptop browser” needs a trusted Station session. Run this on the Station: station environment access approve request-person --scope=orchestration:read,orchestration:operate,terminal:operate --bind-person. It asks for the number the device shows.',
       ),
     ).toBeTruthy();
   });
@@ -5016,7 +5063,7 @@ describe('explicit verified-person pairing consent', () => {
     fireEvent.click(
       await screen.findByRole('radio', { name: /Member’s device/ }),
     );
-    expect(screen.queryByText('Limit access')).toBeNull();
+    expect(screen.queryByText('Change')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(/needs an owner passkey/)).toBeTruthy();
     expect(

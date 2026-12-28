@@ -19,6 +19,7 @@ import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   buildWindowsArchive,
@@ -97,16 +98,10 @@ function fixture(channel: Fixture['channel'] = 'nightly'): Fixture {
 
 /** Two loopback ports nothing listens on (the nightly port probe needs that). */
 async function freePorts(): Promise<[number, number]> {
-  const ports: number[] = [];
-  for (let index = 0; index < 2; index += 1) {
-    const server = createServer();
-    await new Promise<void>((ready) =>
-      server.listen(0, '127.0.0.1', () => ready()),
-    );
-    ports.push((server.address() as { port: number }).port);
-    await new Promise((done) => server.close(done));
-  }
-  return [ports[0], ports[1]];
+  const first = await freeTestPort();
+  let second = await freeTestPort();
+  while (second === first) second = await freeTestPort();
+  return [first, second];
 }
 
 function core(
@@ -1053,6 +1048,43 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
       expect(takeCliRuns(f)).toEqual([]);
     },
   );
+
+  it('changes nothing while a launcher runs from the installation that no service here belongs to', () => {
+    const f = serviceInstalled();
+    rmSync(join(f.home, 'service'), { recursive: true });
+    const lock = join(f.installRoot, 'runtime', 'service-state.lock');
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+    const upgraded = install(f, next);
+    expect(upgraded.status).toBe(1);
+    expect(upgraded.stderr).toContain(
+      `another Station launcher runs from this installation, and no service in ${real(f.home)} belongs to it. Nothing was changed.`,
+    );
+    expect(upgraded.stderr).toContain(
+      'choose Check for server updates in Settings > Advanced > System',
+    );
+    const removed = core(f, {}, ['uninstall']);
+    expect(removed.status).toBe(1);
+    expect(removed.stderr).toContain('--base=<its data folder>');
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Damaged, as after a crash: not the same as nobody running.
+    for (const text of ['', '{"pid":', '{"pid":0}']) {
+      writeFileSync(lock, text);
+      for (const stopped of [install(f, next), core(f, {}, ['uninstall'])]) {
+        expect(stopped.status).toBe(1);
+        expect(stopped.stderr).toContain(`${real(lock)} can't be read`);
+        expect(stopped.stderr).toContain('delete that file and try again');
+      }
+    }
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+    expect(takeCliRuns(f)).toEqual([]);
+    // Left by a computer that was switched off: that id is somebody else's now.
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(install(f, next).status).toBe(0);
+    expect(versionDirs(f)).toContain('0.7.0-nightly.13');
+  });
 
   it('leaves an update alone that a launcher is still finishing, but not one whose process id was reused', () => {
     const f = serviceInstalled();

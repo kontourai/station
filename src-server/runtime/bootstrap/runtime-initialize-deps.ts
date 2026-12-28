@@ -201,7 +201,6 @@ interface RuntimeInitializationContext {
   guardDefaultAgentTools?: (tools: any[]) => any[];
   agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
-  checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
   runStartupMigrations: (projectHomeDir: string) => Promise<void>;
   startHealthChecks: () => Promise<void>;
@@ -305,7 +304,6 @@ export function createRuntimeInitializationDeps(
     guardDefaultAgentTools: context.guardDefaultAgentTools,
     agentLeftOut: context.agentLeftOut,
     replaceTemplateVariables: context.replaceTemplateVariables,
-    checkBedrockCredentials: context.checkBedrockCredentials,
     createDefaultSkillRegistryProvider:
       context.createDefaultSkillRegistryProvider,
     runStartupMigrations: context.runStartupMigrations,

@@ -130,7 +130,7 @@ export function useChatStatusPill({
   catchingUp?: boolean;
   streamStatus: ChatStreamStatus | undefined;
   turnLive: boolean;
-  stopping?: boolean;
+  stopping?: ChatStatusInput['stopping'];
   enabled: boolean;
   windowRequests?: readonly (RevealApprovalDetail & {
     requestKind?: 'input' | 'approval';
@@ -335,7 +335,8 @@ export function useChatStatusPill({
     statusInPill: view !== 'unavailable',
     resyncInPill:
       showingConversationStatus && observationUnavailable && !!onResync,
-    stopInPill: !!stopControl && view === 'mounted',
+    // A question can hide its own status. Keep Stop in the composer.
+    stopInPill: !!stopControl && inputCount === 0 && view === 'mounted',
     pill: (
       <LazyBoundary
         key={activeSession.id}
@@ -346,7 +347,7 @@ export function useChatStatusPill({
         componentProps={{
           input,
           sessionSummary,
-          stopControl,
+          stopControl: inputCount === 0 ? stopControl : undefined,
           onRevealApproval,
           onRepair: () => openConnectionsModal({ mode: 'request-access' }),
           onResync,

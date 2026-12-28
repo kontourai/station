@@ -9,6 +9,10 @@ import {
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/engine-sign-in.ts:ENGINE_SIGN_IN_REFUSED_CODE': [
+    'engine-sign-in-refused',
+    'Request refusal: the engine sign-in routes answer with this code when Station turns down a sign-in, a sign-out or a key, with the reason for the person in the same answer; no turn, start or engine failure.',
+  ],
   'src-server/tools/instance-registry-bridge.ts:OthersFilesChangedError.code': [
     'STATION_OTHERS_FILES_CHANGED',
     "Desktop helper answer: the app hears once, before its server starts, that closing the data folder changed another account's files; no turn, start or engine failure.",

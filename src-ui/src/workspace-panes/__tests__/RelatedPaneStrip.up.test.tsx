@@ -8,8 +8,15 @@
  * region model — not as spies on the strip.
  */
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const layouts = vi.hoisted(() => ({
@@ -46,7 +53,10 @@ import {
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { PaneRelationsProvider } from '../../contexts/PaneRelationsContext';
+import {
+  PaneRelationsProvider,
+  usePaneRelations,
+} from '../../contexts/PaneRelationsContext';
 import {
   RegionModelProvider,
   useRegionModel,
@@ -61,7 +71,7 @@ import {
   serializePaneRelations,
 } from '../../regions/pane-relations';
 import { writeFilePreviewPaneState } from '../filePreviewPaneStateStorage';
-import { RelatedPaneStrip } from '../RelatedPaneStrip';
+import { RelatedPaneStrip, useChatFilePreview } from '../RelatedPaneStrip';
 
 const ID = 'file-preview:0123456789abcdef0123456789abcdef';
 
@@ -102,20 +112,26 @@ function seedRelation(
   );
 }
 
-function mount() {
-  render(
+function Providers({ children }: { children: ReactNode }) {
+  return (
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <AuthorityHarness initial={{ station: 'station-a' }}>
           <RegionModelProvider>
-            <PaneRelationsProvider>
-              <ModelProbe />
-              <RelatedPaneStrip instanceId={ID} />
-            </PaneRelationsProvider>
+            <PaneRelationsProvider>{children}</PaneRelationsProvider>
           </RegionModelProvider>
         </AuthorityHarness>
       </NavigationProvider>
-    </KeyboardShortcutsProvider>,
+    </KeyboardShortcutsProvider>
+  );
+}
+
+function mount() {
+  render(
+    <Providers>
+      <ModelProbe />
+      <RelatedPaneStrip instanceId={ID} />
+    </Providers>,
   );
 }
 
@@ -143,6 +159,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState({}, '', '/');
 });
+
+test.each(['close', 'switch tabs'])(
+  'a late dismissal cannot bring a linked file back after %s',
+  (action) => {
+    const { result } = renderHook(
+      () => ({
+        region: useRegionModel(),
+        remember: usePaneRelations().rememberChatFile,
+        preview: useChatFilePreview(ID),
+      }),
+      { wrapper: Providers },
+    );
+    act(() => {
+      result.current.region.placeSurface(ID, 'right');
+      result.current.remember?.({
+        stationId: 'station-a',
+        surfaceId: ID,
+        projectFor: () => 'alpha-id',
+        returnFocus: () => {},
+      });
+    });
+    const close = result.current.preview?.close;
+    if (!close) throw new Error('The linked preview must have a close action');
+    const next = 'file-preview:fedcba9876543210fedcba9876543210';
+    act(() => {
+      if (action === 'close') close();
+      else result.current.region.placeSurface(next, 'right');
+      // Both commands reach the host before React has rendered the first change.
+      close();
+    });
+    expect(result.current.region.regions.right).toMatchObject(
+      action === 'close'
+        ? { visible: false }
+        : { visible: true, occupant: next },
+    );
+  },
+);
 
 describe('Up to a conversation opener', () => {
   test('a conversation-only opener is navigable after the source moved on', async () => {
@@ -697,6 +750,36 @@ describe('Up from a pane shown over Chat on a phone', () => {
     window.history.replaceState({}, '', '/?dock=open');
     navigationStore.navigate('/', { dock: 'open', maximize: null });
   });
+
+  test.each([
+    { label: 'Home', pathname: '/' },
+    { label: 'Inbox', pathname: '/inbox' },
+  ])(
+    'a phone preview opened from $label keeps its own Up control',
+    async ({ label, pathname }) => {
+      seedRelation({
+        occurrenceId: 'route',
+        label,
+        source: { kind: 'route', pathname, search: '' },
+      });
+      writeFilePreviewPaneState(localStorage, ID, {
+        version: '1.0',
+        projectSlug: 'alpha',
+        path: 'src/a.ts',
+        wrap: true,
+      });
+      mount();
+      await waitFor(() => expect(model).not.toBeNull());
+      act(() => {
+        model?.openSurfaceInRegion(ID);
+      });
+      await waitFor(() => expect(model?.phoneLayer?.surfaceId).toBe(ID));
+      act(() => screen.getByRole('button', { name: `Up to ${label}` }).click());
+      await waitFor(() => expect(window.location.pathname).toBe(pathname));
+      if (pathname === '/')
+        await waitFor(() => expect(model?.phoneLayer).toBeNull());
+    },
+  );
 
   test('the layer’s own guard is asked once; Cancel keeps the layer and the conversation, continue returns to the opener', async () => {
     seedRelation({

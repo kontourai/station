@@ -14,6 +14,7 @@ import {
   refuseDriveWithoutRights,
 } from '@kontourai/station-shared/station-home-folder';
 import { closeMarkedStationHomeSync } from '@kontourai/station-shared/station-home-schema';
+import { assertStationHomeUpdateSettled } from '@kontourai/station-shared/station-home-update-hold';
 import {
   type HomeLock,
   homeInUse,
@@ -27,6 +28,16 @@ import { resolveHomeDir } from '../../utils/paths.js';
 import { assertHostedPersistenceBeforeSchemaSync } from './hosted-persistence-boundary.js';
 
 const LOOK_AGAIN_MS = 5_000;
+
+/** No unfinished update keeps this start out; when unsure, `main` decides. */
+function updateSettled(home: string): boolean {
+  try {
+    assertStationHomeUpdateSettled(home, { supervised: false });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function hold(): (() => void) | undefined {
   // For the log, also when the folder is closed later (`main`).
@@ -66,7 +77,9 @@ function hold(): (() => void) | undefined {
   look();
   // This Station has the home to itself now, and has written nothing yet. A
   // folder without Station's mark is judged by the schema gate, and closed then.
-  closeMarkedStationHomeSync(home);
+  // While an update is unfinished, `main` refuses this start before anything
+  // is written, closing included: that is left to the start that may open it.
+  if (updateSettled(home)) closeMarkedStationHomeSync(home);
   setInterval(look, LOOK_AGAIN_MS).unref();
   return look;
 }

@@ -151,6 +151,7 @@ describe('cold-launch presentation in the browser', () => {
     dark = false,
     stationReduced = false,
     missingDisplayFont = false,
+    refuseDisplayFont = false,
   } = {}) {
     const page = await browser.newPage({
       colorScheme: dark ? 'dark' : 'light',
@@ -201,6 +202,8 @@ describe('cold-launch presentation in the browser', () => {
             : css + appStyles,
         });
       if (path.endsWith('.woff2')) {
+        if (refuseDisplayFont && basename(path).startsWith('fraunces-'))
+          return route.abort('failed');
         const fontPath = path.startsWith('/fonts/')
           ? resolve(ROOT, 'src-ui/public', path.slice(1))
           : resolve(
@@ -246,18 +249,34 @@ describe('cold-launch presentation in the browser', () => {
     expect(presentation.initialStartupIsActive()).toBe(false);
   });
 
-  test('paints the wordmark without a font error before the display token is available', async () => {
-    const page = await open({ missingDisplayFont: true });
-    try {
-      await page.clock.runFor(1200);
-      expect(
-        await page.evaluate(() => window.startupFixture.glyphs.length),
-      ).toBeGreaterThan(0);
-      expect(await page.pageErrors()).toEqual([]);
-    } finally {
-      await page.close();
-    }
-  });
+  test.each(['missing display token', 'refused font download'])(
+    'paints the wordmark despite a %s',
+    async (reason) => {
+      const refuseDisplayFont = reason === 'refused font download';
+      const page = await open({
+        missingDisplayFont: !refuseDisplayFont,
+        refuseDisplayFont,
+      });
+      try {
+        await page.clock.runFor(1200);
+        if (refuseDisplayFont) {
+          expect(
+            await page.evaluate(() =>
+              Array.from(document.fonts).some(
+                (face) => face.status === 'error',
+              ),
+            ),
+          ).toBe(true);
+        }
+        expect(
+          await page.evaluate(() => window.startupFixture.glyphs.length),
+        ).toBeGreaterThan(0);
+        expect(await page.pageErrors()).toEqual([]);
+      } finally {
+        await page.close();
+      }
+    },
+  );
 
   test.each([
     [390, 844, false],

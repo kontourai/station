@@ -495,8 +495,12 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
     const link = (name: string) =>
       sections.getByRole('link', { name: new RegExp(`^${name}( |$)`) });
     const back = page.getByRole('link', { name: /^‹?\s*Settings$/ });
+    // The frame around it is for the keyboard: a tap shows none.
+    const framed = (control: Locator) =>
+      control.evaluate((element) => element.matches(':focus-visible'));
     await back.tap();
     await expect.poll(() => isFocused(link('Workspace'))).toBe(true);
+    expect(await framed(link('Workspace')), run).toBe(false);
     await page.keyboard.press('Tab');
     expect(await isFocused(link('Chat defaults')), run).toBe(true);
 
@@ -509,6 +513,7 @@ test('phone workspace choices are full targets by touch and keyboard, clear of t
       await expect.poll(() => isFocused(heading)).toBe(true);
       await leave();
       await expect.poll(() => isFocused(link('Memory'))).toBe(true);
+      expect(await framed(link('Memory')), run).toBe(true);
       expect(
         await sections.evaluate(
           (element) => element.closest('.section-navigation')!.scrollTop,

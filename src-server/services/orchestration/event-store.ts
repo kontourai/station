@@ -7,7 +7,7 @@ import {
 } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import type { SQLOutputValue, StatementSync } from 'node:sqlite';
 import { getCallSites, isDeepStrictEqual } from 'node:util';
 import {
@@ -1162,6 +1162,14 @@ export interface SessionNamingParent {
   parentId: string;
   binding: 'delegation-context' | 'parent-task-id';
   stationDerived: boolean;
+}
+
+/** One thing a Session said about its Project; without a name: that it has none, or can't tell. */
+export interface SessionProjectStatement {
+  projectSlug?: string;
+  localProjectId?: string;
+  /** When it first said so. */
+  firstSaidAt: string;
 }
 
 /**
@@ -14772,14 +14780,67 @@ export class EventStore extends SessionListingReader {
     return rows.map((row) => row.thread_id);
   }
 
-  /** Internal workspace-mutation barrier inventory; never exposed to callers. */
-  listSessionIdsByCwd(cwd: string): string[] {
-    const rows = this.db
+  /**
+   * What the agents of the chats in a folder wrote and handed over, for the
+   * clean-up of that folder (`files-named-in-chats.ts`). A stored event that
+   * can't be read throws: it could name a file.
+   */
+  readAnswersAndOutputsIn(
+    folder: string,
+  ): Array<{ cwd: string; delivered: string[]; answers: string[] }> {
+    const inside = `${folder}${sep}`;
+    const chats = this.db
       .prepare(
-        `SELECT thread_id FROM provider_session_state WHERE cwd = ? ORDER BY created_at ASC`,
+        `SELECT thread_id, cwd FROM provider_session_state
+          WHERE cwd = ? OR substr(cwd, 1, ?) = ?`,
       )
-      .all(cwd) as Array<{ thread_id: string }>;
-    return rows.map((row) => row.thread_id);
+      .all(folder, inside.length, inside) as Array<{
+      thread_id: string;
+      cwd: string;
+    }>;
+    return chats.map(({ thread_id, cwd }) =>
+      this.retention.read(thread_id, (db) => {
+        const outputs = db
+          .prepare(
+            `SELECT json_extract(descriptor, '$.relativePath') AS path
+               FROM orchestration_declared_outputs
+              WHERE thread_id = ?
+                AND json_extract(descriptor, '$.kind') = 'workspace-file'`,
+          )
+          .all(thread_id) as Array<{ path: string }>;
+        const parts = db
+          .prepare(
+            `SELECT turn_id, json_extract(payload, '$.itemId') AS item,
+                    CASE method WHEN 'content.text-delta'
+                      THEN json_extract(payload, '$.delta')
+                      ELSE ${spilledTextSql('$.outputText', 'orchestration_events.thread_id')}
+                    END AS text
+               FROM orchestration_events
+              WHERE thread_id = ?
+                AND method IN ('content.text-delta', 'turn.completed')
+              ORDER BY +sequence`,
+          )
+          .all(thread_id) as Array<{
+          turn_id: string | null;
+          item: string | null;
+          text: string | null;
+        }>;
+        // A name can be split over the parts of one answer.
+        const answers = new Map<string, string[]>();
+        for (const { turn_id, item, text } of parts) {
+          if (typeof text !== 'string') continue;
+          const answer = JSON.stringify([turn_id, item]);
+          const known = answers.get(answer);
+          if (known) known.push(text);
+          else answers.set(answer, [text]);
+        }
+        return {
+          cwd,
+          delivered: outputs.map(({ path }) => path),
+          answers: [...answers.values()].map((texts) => texts.join('')),
+        };
+      }),
+    );
   }
 
   /**
@@ -15355,6 +15416,90 @@ export class EventStore extends SessionListingReader {
         (typeof row.project_slug === 'string' && row.project_slug.length > 0))
     )
       return { projectSlug: row.project_slug };
+  }
+
+  /**
+   * What a Session has said about its Project, in its start or in any later
+   * settings event, the newest statement last. Engines publish settings without
+   * a Project at each turn; those say nothing about it and are not in here.
+   * `readConversationProjectScope` keeps only the first name, so it can't tell
+   * whether another one followed. `undefined`: an event could not be read.
+   *
+   * A long chat has one such event per turn, so the answer is kept until the
+   * Session publishes another one.
+   */
+  readSessionProjectNames(
+    threadId: string,
+  ): readonly SessionProjectStatement[] | undefined {
+    const newest = this.cachedStatement(
+      `SELECT (SELECT id FROM orchestration_events
+                WHERE thread_id = ?1 AND method = 'session.started'
+                ORDER BY sequence DESC LIMIT 1) AS started,
+              (SELECT id FROM orchestration_events
+                WHERE thread_id = ?1 AND method = 'session.configured'
+                ORDER BY sequence DESC LIMIT 1) AS configured`,
+    ).get(threadId) as { started: string | null; configured: string | null };
+    const through = JSON.stringify([newest.started, newest.configured]);
+    const kept = this.sessionProjectNames.get(threadId);
+    if (kept?.through === through) return kept.names;
+    const names = this.selectSessionProjectNames(threadId);
+    if (!this.cachesDisabled) {
+      if (this.sessionProjectNames.size >= 2_000)
+        this.sessionProjectNames.delete(
+          this.sessionProjectNames.keys().next().value!,
+        );
+      this.sessionProjectNames.set(threadId, { through, names });
+    }
+    return names;
+  }
+
+  private readonly sessionProjectNames = new Map<
+    string,
+    {
+      through: string;
+      names: readonly SessionProjectStatement[] | undefined;
+    }
+  >();
+
+  private selectSessionProjectNames(
+    threadId: string,
+  ): readonly SessionProjectStatement[] | undefined {
+    const rows = this.cachedStatement(
+      `SELECT NULLIF(json_type(body, '$.metadata.projectSlug'), 'null') AS slug_type,
+              json_extract(body, '$.metadata.projectSlug') AS slug,
+              NULLIF(json_type(body, '$.metadata.localProjectId'), 'null') AS id_type,
+              json_extract(body, '$.metadata.localProjectId') AS id,
+              json_type(body, '$.metadata.projectAttribution') IS NOT NULL AS unproven,
+              body IS NULL AS broken,
+              MIN(created_at) AS first_said_at, MAX(sequence) AS last_said
+         FROM (SELECT created_at, sequence,
+                      CASE WHEN json_valid(payload) THEN payload END AS body
+                 FROM orchestration_events
+                WHERE thread_id = ?
+                  AND method IN ('session.started', 'session.configured'))
+        WHERE body IS NULL OR slug_type IS NOT NULL OR id_type IS NOT NULL OR unproven
+        GROUP BY slug_type, slug, id_type, id, unproven, broken
+        ORDER BY last_said`,
+    ).all(threadId) as {
+      slug_type: string | null;
+      slug: unknown;
+      id_type: string | null;
+      id: unknown;
+      broken: number;
+      first_said_at: string;
+    }[];
+    const text = (type: string | null) => type === null || type === 'text';
+    if (
+      rows.some(
+        (row) => row.broken || !text(row.slug_type) || !text(row.id_type),
+      )
+    )
+      return undefined;
+    return rows.map((row) => ({
+      ...(row.slug_type ? { projectSlug: String(row.slug) } : {}),
+      ...(row.id_type ? { localProjectId: String(row.id) } : {}),
+      firstSaidAt: row.first_said_at,
+    }));
   }
 
   /** Deliberate composition seam; callers receive conversation intent, never SQLite. */

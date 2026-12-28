@@ -184,6 +184,12 @@ export interface ProjectConfig {
   /** Reasoning effort for a Task this Project dispatches. */
   taskEffort?: ProjectEffort;
   workingDirectory?: string;
+  /**
+   * Whether Station copies the chats you have in this Project's folder with
+   * Claude Code, Codex and other tools into its own history. Only `false`
+   * keeps them out; absent copies them. Chats already copied stay.
+   */
+  copyEngineChats?: boolean;
   repositorySource?: ProjectRepositorySource;
   /** Default workspace mode for newly started project threads. */
   defaultWorkspaceIsolation?: WorkspaceIsolationMode;
@@ -282,6 +288,8 @@ export interface ProjectMetadata {
   description?: string;
   hasWorkingDirectory: boolean;
   workingDirectory?: string;
+  /** See {@link ProjectConfig.copyEngineChats}. */
+  copyEngineChats?: boolean;
   layoutCount: number;
   /** A local document metadata file exists in the current or legacy layout. */
   hasKnowledge: boolean;
@@ -656,6 +664,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  /** Set when the Station computer has no git: the source is not at fault. */
+  cause?: 'git-missing';
   interrupted?: true;
   cleanup?: 'pending';
   updatedAt: string;

@@ -92,7 +92,7 @@ describe('Task worktree removal races (#4507)', () => {
     const other = join(parent, 'late-task-checkout');
     const service = new WorktreeProvisioningService(
       racingRunner(
-        (args) => args.includes('update-ref') && args.includes('-d'),
+        (args) => args.includes('update-ref') && args.includes('--stdin'),
         () => git(repo, 'worktree', 'add', '--force', other, metadata.branch),
       ),
     );
@@ -221,8 +221,8 @@ describe('Task worktree removal races (#4507)', () => {
         const result = await real.run(args, options);
         if (
           args.includes('update-ref') &&
-          args.includes('-d') &&
-          args.includes(ref)
+          args.includes('--stdin') &&
+          options?.input?.includes(ref)
         )
           git(repo, 'update-ref', ref, tip);
         return result;
@@ -463,4 +463,29 @@ describe('Task worktree removal races (#4507)', () => {
 
     expect(outcome).toMatchObject({ outcome: 'kept', reason: 'failed' });
   });
+});
+
+test('a finished Task keeps its copy for a build file that its chat named', async () => {
+  const { repo, metadata } = await taskWorktree();
+  writeFileSync(join(repo, '.git', 'info', 'exclude'), '/out/\n');
+  writeFileSync(join(metadata.path, 'package.json'), '{}\n');
+  git(metadata.path, 'add', '.');
+  git(metadata.path, 'commit', '--quiet', '-m', 'site');
+  git(repo, 'merge', '--quiet', '--ff-only', metadata.branch);
+  mkdirSync(join(metadata.path, 'out'));
+  writeFileSync(join(metadata.path, 'out', 'report.html'), '<p>report</p>');
+  const finish = (named: string[]) =>
+    new WorktreeProvisioningService(undefined, undefined, {
+      namedFiles: (folder) => (folder === metadata.path ? named : []),
+    }).finalizeForTask({
+      metadata,
+      taskId: 'task-race',
+      terminalState: 'completed',
+    });
+  expect(await finish(['out/report.html'])).toMatchObject({
+    outcome: 'kept',
+    reason: 'uncommitted',
+    detail: expect.stringContaining('out/report.html'),
+  });
+  expect(await finish([])).toMatchObject({ outcome: 'removed' });
 });

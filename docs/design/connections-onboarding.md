@@ -70,8 +70,15 @@ On a personal Station, the following setup steps are for the Station owner.
 Project members don't load the owner's engine connections or skill experiences.
 
 New chat opens the start composer (Agent & model, Project and Start) as a draft
-in the chat dock. A setup card appears when no Agent can respond (or the
-Agent picked in the menu cannot). Under each Agent's **Details** it shows the
+in the chat dock. Once the list of Agents has loaded, a person without a
+ready local engine can [choose a connected Station](chat-composer.md#paired-station-foreground-chats)
+if the **Paired Station chats** preview is on and a suitable Station is
+available. They can also set up an engine here.
+
+Without that choice, a setup card appears after the list loads if no Agent
+can respond or the selected Agent needs setup. If the local engine only
+needs a sign-in, a single **Sign in** line appears under the message field
+in place of the card. On the card, each Agent's **Details** shows the
 server's reason, server-supplied prerequisites and links
 to engine installation instructions, existing account sign-in, or **Add a
 model connection**. For Station's own agent, **Choose AI for Station** opens the
@@ -85,15 +92,18 @@ See the [ACP setup guide](../guides/acp.md#set-up-an-engine-from-chat) for
 permissions, retained attempts and evidence limits. The
 existing setup-return owner retains the draft and revalidates the same Station
 access before returning. Choosing a ready replacement in the draft still waits
-for Send; Home’s automatic goal path continues to use a runnable recommendation.
+for Send. Home’s automatic goal path starts only on an Agent that can run; when
+the saved default cannot start, it opens the draft on that default with what it
+needs and starts no other Agent.
 
 ## 1. The detection principle: observe infrastructure, never read secrets
 
 Detection exists to shorten onboarding, not to configure on the user's behalf. The line:
 
 - **Detect freely (no secret handling):** an installed CLI binary on PATH (`opencode`,
-  `kiro-cli`, `cursor-agent`), a reachable local server (Ollama), the *presence* of an AWS
-  credential chain, or the *names* of AWS profiles. These are suggestion data only; they can
+  `kiro-cli`, `cursor-agent`), a reachable local server (Ollama), a local trace of
+  AWS credentials (environment variables, a saved credentials file or a sign-in with
+  the AWS tools; Station opens none of it), or the *names* of AWS profiles. These are suggestion data only; they can
   prefill or annotate an explicit Add choice, but do not create or change a Connection.
 - **Never auto-read:** API keys from environment variables (`ANTHROPIC_API_KEY`,
   `OPENAI_API_KEY`, …) or any other secret material. We don't know whose key it is, which
@@ -106,7 +116,7 @@ Consequences:
   add** — the assist is a good prefilled form (see §3), never a pre-created connection.
 - Detected entries are *suggestions*, not state: nothing is written to configuration until the
   user explicitly adds the Connection.
-- Detected providers may appear in the overview as **Found, not connected** or **Setup required**. Detection means Station observed a provider-specific setup signal on this computer: an executable, a reachable local service, or a credential chain. It does not prove that credentials are authorized for that provider; a connection is separate Station configuration.
+- Detected providers may appear in the overview as **Found, not connected** or **Setup required**. Detection means Station observed a provider-specific setup signal on this computer: an executable, a reachable local service, or a local trace of AWS credentials. It does not prove that credentials are authorized for that provider; a connection is separate Station configuration.
   A detected row is still only a suggestion: it creates no Station connection until the
   user takes its explicit action.
 

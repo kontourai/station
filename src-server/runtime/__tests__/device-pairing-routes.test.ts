@@ -4405,12 +4405,19 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
         harness: ReturnType<typeof createHarness>,
         login: string,
         name: string,
+        scope?: string,
       ) =>
-        accessRequest(harness, nextLoopbackPeer(), name, {
-          [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
-          [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
-          [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
-        });
+        accessRequest(
+          harness,
+          nextLoopbackPeer(),
+          name,
+          {
+            [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
+            [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
+          },
+          scope ? { scope } : {},
+        );
       const exchangeReceipt = async (
         harness: ReturnType<typeof createHarness>,
         receipt: { offerId: string; proof: string; requestId: string },
@@ -4887,12 +4894,20 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
             LOOPBACK_PEER,
           );
-          const replies = pairingReplies(login, name, expected, 'operator', {
-            requestId: request.requestId,
-            offerId: request.offerId,
-            createdAt: expect.any(Number),
-            expiresAt: expect.any(Number),
-          });
+          const replies = pairingReplies(
+            login,
+            name,
+            expected,
+            'operator',
+            {
+              requestId: request.requestId,
+              offerId: request.offerId,
+              createdAt: expect.any(Number),
+              expiresAt: expect.any(Number),
+            },
+            // This Station gives the owner's devices their standing.
+            { ownDeviceActsAsOwner: true },
+          );
           expect({
             status: response.status,
             body: await response.json(),
@@ -4956,6 +4971,33 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
         await choice('owner@work.example.test', 'Tablet', 'operator');
         expect(harness.pairing.openLogins()).toEqual([]);
       });
+
+      test.each([
+        ['gives its owner’s devices no standing', false, undefined],
+        ['is asked for reading only', true, 'orchestration:read'],
+      ])(
+        'a request does not say it would act as the owner where the Station %s',
+        async (_case, ownerDeviceStanding, scope) => {
+          const harness = createHarness({ ownerDeviceStanding });
+          const request = await serveRequest(
+            harness,
+            'owner@example.test',
+            'Owner phone',
+            scope,
+          );
+          const response = await harness.request(
+            '/api/pairing/requests',
+            { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
+            LOOPBACK_PEER,
+          );
+          const { requests } = (await response.json()) as {
+            requests: Record<string, unknown>[];
+          };
+          expect(requests).toHaveLength(1);
+          expect(requests[0]).toMatchObject({ requestId: request.requestId });
+          expect(requests[0]).not.toHaveProperty('ownDeviceActsAsOwner');
+        },
+      );
 
       const answerRequest = (
         harness: ReturnType<typeof createHarness>,

@@ -1,0 +1,7 @@
+{
+  "revision": "32da71175dc531bf70a4a41aab6520e0bcc996a0",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"One case was added: nothing changes while a service with another data folder runs from the installation, or while the launcher's lock is damaged.","inputs":["scripts/__tests__/install-ps1-full.test.ts"]}
+  ]
+}

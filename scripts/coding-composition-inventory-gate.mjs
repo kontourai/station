@@ -128,6 +128,7 @@ const expectedDependencies = new Map(
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
     'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
+    'src-ui/src/components/chat-dock/BranchesLeftDialog.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
       'presentation',
@@ -213,6 +214,7 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/FileComparison.tsx': 'git-review',
     'src-ui/src/components/review/ProposedChangeDetail.tsx': 'git-review',
     'src-ui/src/components/coding-layout/diff-files.ts': 'git-review',
+    'src-ui/src/components/coding-layout/kept-text.ts': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.
     'src-ui/src/components/coding-layout/diffGlyphs.tsx': 'presentation',

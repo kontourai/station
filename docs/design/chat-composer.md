@@ -317,8 +317,9 @@ Where a list offers two routes of one connection to one model, each also shows
 its route (**GLM 5.3 · zai**); two that differ in more than the route show their
 whole id (`modelListLabels`). A name
 that still does not fit ends in an ellipsis, never narrower than seven digit
-widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
-fits whole. Where less than that is left, the control is its marks
+widths in the current font (about the width of "GLM-5.4"); a shorter name shows
+wherever it fits whole. In a narrow slot the control's own two gaps shrink first,
+with a mouse as with a finger. Where less than that is left, the control is its marks
 and caret alone, as the reply composer's is on a phone; the Agent and engine
 marks, the Full access warning and the changed dot stay in every step. The
 control measures the room it is left (a container query on its own slot, not
@@ -341,10 +342,10 @@ folder. It opens on the Project's effective default.
 The location line is one row of compact pickers: the Station and the workspace
 choice are the same bare picker (`.choice-trigger` and its caret) and the
 folder is plain words, in one size, weight, ink and baseline, each line
-starting on the box's own text edge. The workspace choice is a select named
-**Workspace** that fills its picker and is see-through, so the picker shows
-the compact words while the select keeps a phone's 16px field size and
-focusing it does not zoom the page. A 390px phone keeps the two choices on one
+starting on the box's own text edge. The **Workspace** button names the current choice.
+Its menu marks the selected option and explains why a separate copy is
+unavailable when the Project cannot support one. Enter, Space or an arrow key
+opens the menu. A 390px phone keeps the two choices on one
 line; at 360px the Station takes a line and the workspace choice shares the
 next with the folder.
 
@@ -450,6 +451,16 @@ The dock's New chat, open beside those cards, does not ask a second time: it
 leaves out its setup card and says "Choose an engine on Home to start". Where the
 dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
 the card.
+
+With **Paired Station chats** on and no engine ready here, an eligible
+connected Station gives the draft another way to start. **Choose an engine**
+opens local setup. **Use** names the other Station, or offers a list when
+several are connected. Choosing it checks the connection, then asks for an
+Agent if none was chosen. The draft keeps its text and names the destination.
+Home and the dock wait for a matching Agent and model there. **Use this Station**
+returns to local setup. The dock still asks for a Project on the receiver or
+an explicit choice to start without one.
+
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
@@ -544,7 +555,8 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   text, files, chips and setup return survive and it never restarts itself.
   A plain New chat while a draft is open focuses it; a request carrying a
   prompt, files, choices, a hand-off or a Task replaces it, except one that asks
-  to fill only an empty draft (Customize's Ask Station to set something up, and
+  to fill only an empty draft (Customize's Ask Station to set something up, a
+  help menu prompt while the Assistant can't start, and
   a [prompt link](../user/settings.md#feature-previews)): the
   pane that takes it looks at its own draft, text and attachments both, fills an
   empty one and otherwise focuses the draft, keeps it and tells the sender, so
@@ -1151,14 +1163,17 @@ layer replaces the personal default in **Permissions**
 message to the dock’s existing sender once; Home's Start hands the dock its
 exact chip selection, which the dock starts through the same path. Setup actions retain the draft
 through the authority-fenced return journey. A removed preference requires an
-explicit replacement. Only an Agent that can start is remembered or chosen by
-default: a remembered, recent or configured Agent that cannot start yields to
+explicit replacement. Only an Agent that can start is remembered: a remembered,
+recent or view-configured Agent that cannot start yields to
 the next one that can, then to the Station's
 [default for new chats](../reference/api.md#default-for-new-chats), then to the
 only engine that is ready; with several ready, none is chosen and **Start** opens
 the Agent menu instead, keeping the message. In a Project the remembered Agent is the
 one Station recorded for that person there, after the Project's default, so it is the
-same on every device. A default that cannot start or is not offered
+same on every device. A saved default, the Project's or the Station's, stays
+selected while it cannot start: the box shows it with what it needs and the button
+that helps, and no message goes to another Agent unless the person picks one. While
+Station updates its Agents, a start waits for the default. One that is not offered
 here is passed over. The menu tags that default's row **Default for new chats**.
 An engine's own row is folded away only when another of that engine's own
 Agents stands in for it, or when it cannot start beside an Agent someone wrote
@@ -1267,9 +1282,10 @@ is brought back into view only if the shorter view lost it, moved no further
 than that, unless the reader has scrolled away. That is measured on the tool
 batch or details they opened, wherever it sits in a long answer, not on the
 answer's first line. Their rows stay where they are as it
-appears. Content that finishes rendering while a finger rests on the transcript
-is not moved under it; once the touch is over the transcript returns to its
-end, unless a control the reader pressed grew its own row. A reader away from the end (scrolled up, or holding a row with the
+appears. While the reader holds a finger or mouse button down, streamed text
+stays still. On release, a reader at the end catches up to the last line even
+if no more text arrives. Scrolling away, selecting text or expanding a row
+keeps the reader in place. A reader away from the end (scrolled up, or holding a row with the
 end out of view) keeps the rows they are reading through whatever arrives: the
 transcript's window, which otherwise returns to its newest turns on each
 reload, keeps everything it holds while they are away, so a delivery, a turn
@@ -1289,10 +1305,14 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed **Needs approval · Review**; questions and
-forms feed **Needs you**. Permission takes priority when both wait. The action opens the
-chat's request sheet. The Chat workspace preview also shows decisions on the
-first approval card and offers **Review all** when several approvals are waiting.
+Pending tool permissions feed **Needs approval · Review**. Questions and
+forms feed **Needs you**. Permission takes priority when both wait. With a
+single question in view, the dock hides its **Needs you** shortcut. Scrolling
+away brings it back. Several waiting questions keep a counted shortcut.
+Opening a short dock brings the first prompt into view. While the reader
+types an answer, new text above it leaves the field in place. The shortcut
+opens the chat's request sheet. The Chat workspace preview also shows
+decisions on the first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each
 request it lists and drops any already settled, from the sheet and the pill
 alike; a failed check keeps the request. While a reconnect replays missed
@@ -1481,6 +1501,13 @@ the result before sending more work.** The Session stays **Blocked** across
 restart. The notice offers no Continue or Retry because the work may already
 have taken effect. A matching terminal settles the original reply. A new turn
 also clears the current warning.
+
+When you press **Stop**, the button stays in place and is disabled while
+**Stopping…** shows. If Station acknowledges the stop and the final reply
+still hasn’t arrived ten seconds later, **Reply hasn’t updated** offers
+**Load again**. This refreshes the chat without sending another stop request.
+After a page reload, Station checks whether the turn is still open before
+offering **Stop** again.
 
 A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
@@ -2913,4 +2940,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. The badge counts permissions when any wait. With only input requests, **Needs you** shows a count when several wait. Opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.

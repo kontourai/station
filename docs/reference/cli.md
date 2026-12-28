@@ -3200,7 +3200,10 @@ The unit keeps the ports it was installed with: an installer run that names
 another port explicitly refuses rather than ignoring it. A registered unit
 that is not running (stopped, or waiting to be restarted after a crash) is
 stopped for the switch and left stopped, and the installer starts no separate
-Station beside it; `service start` starts it on the new version. Every unit
+Station beside it; `service start` starts it on the new version. The installer
+looks for services in the data folder it recorded. If the service launcher runs
+from this install root for another data folder, `station upgrade`, the installer
+and its `uninstall` change nothing and say how to go on. Every unit
 sets `STATION_SERVICE_MANAGED=1`, and systemd waits 165 seconds
 (`TimeoutStopSec`) before it kills the unit: the launcher gives `service run`
 65 seconds to stop, then kills it and runs that version's own `station stop`.
@@ -3220,7 +3223,8 @@ restore marker `update-restore.json` (which the service and its updates own),
 versioned re-acquirable `media-tools/` and `engines/` (pinned engine installs),
 the project directories an earlier Station made under
 `workspaces/`, its acquired working-copy
-directories at `repository-acquisitions/<request UUID>/checkout-N`, and the
+directories at `repository-acquisitions/<request UUID>/checkout-N` with their
+separate copies in `checkout-N-worktrees`, and the
 browser's `browser/chromium` and `browser/profiles`: an update neither copies
 nor rolls them back. Acquisition receipts and mutation files remain backed-up
 Station state. Checkout edits and new attempts made during a trial remain in
@@ -4140,8 +4144,11 @@ station environment peers remove <environment-id>
   each request asks for (`asksFor`), and `approve` names it before confirming.
   `approve --scope=<scope,…>` keeps only those of the requested scopes; it can
   only narrow the request, and cannot be combined with `--bind-account`.
-  Without `--scope`, the device gets what it asked for. For the sign-in
-  choices, see [Recognize a verified person across devices](#recognize-a-verified-person-across-devices).
+  Without `--scope`, the device gets what it asked for without **Run commands**
+  and **Skip approval prompts**, and the command says what it left out. A
+  permission the operator put in a pairing code stays. A request for only those
+  two needs `--scope`. Your own device that may open a terminal can do both
+  either way. For the sign-in choices, see [Recognize a verified person across devices](#recognize-a-verified-person-across-devices).
 - `access devices`/`scope` manage what each paired device may do. A local
   operator uses the proved host channel; a saved paired Station uses its own
   device credential, including at a loopback endpoint. Remote administration

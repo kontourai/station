@@ -42,6 +42,7 @@ import {
 } from '@kontourai/station-contracts/deployment-authentication';
 import { STATION_CONNECTION_REFUSED_CODE } from '@kontourai/station-contracts/environment-security';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
+import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
@@ -70,6 +71,7 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
   __resetStationControlStdioEntryForTests,
   api,
@@ -432,6 +434,14 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     const tasks = new TaskGraphService(home, {
       projectService: { getProject: () => bProject },
     });
+    const runtimeSearch = createRuntimeSearch({
+      stationId: 'environment-local',
+      tasks,
+      transcripts: orchestration,
+    });
+    closers.unshift(async () => {
+      await runtimeSearch.close();
+    });
     const context = deepStub({
       approvalRegistry,
       featurePreviews,
@@ -501,6 +511,7 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       orchestrationService: orchestration,
       storageAdapter: storage,
       taskGraphService: tasks,
+      runtimeSearch,
       projectService: projects,
       environmentSecurityService: deepStub({
         verifyCredential: knownCredential,
@@ -548,6 +559,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       featurePreviews,
       context,
       tasks,
+      membership,
+      projects,
+      asOperatorAuthority,
+      asBAuthority,
     };
   }
 
@@ -1690,6 +1705,106 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(
       operatorProjects.every((project) => project.workingDirectory === home),
     ).toBe(true);
+  });
+
+  // Deleting a Project takes several steps, its members last. When one before
+  // that has to be tried again, they stay on record for as long as that takes.
+  test('a deleted Project hides nothing else from its members while it is cleaned up', async () => {
+    const { base, tasks, membership, projects, ...as } = await setup();
+    const harbor = await projects.createProject({
+      name: 'Harbor',
+      slug: 'harbor',
+    });
+    const { scope } = await membership.service.enable(
+      'harbor',
+      harbor.id,
+      as.asOperatorAuthority,
+    );
+    const { token } = await membership.service.invite(
+      scope,
+      {
+        email: null,
+        role: 'contributor',
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      },
+      as.asOperatorAuthority,
+    );
+    await membership.service.accept(token, as.asBAuthority);
+    const task = await tasks.createTask({
+      projectId: harbor.id,
+      title: 'Paint the winter buoys',
+    });
+    membership.sharedTasks.share({
+      scope,
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+      sharedBy: A_REF.id,
+    });
+    // Closed at the gate for a member; this is what is behind it.
+    const behindTheGate = async (path: string) => {
+      personGate.open = true;
+      try {
+        return await asAccount(base, path);
+      } finally {
+        personGate.open = false;
+      }
+    };
+    const pages = async () => {
+      const answers = {
+        projects: await asAccount(base, '/api/projects'),
+        boot: await behindTheGate('/api/boot'),
+        inbox: await behindTheGate('/api/attention'),
+        project: await asAccount(base, '/api/projects/harbor'),
+        search: await asAccount(base, '/api/search', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            version: UNIFIED_SEARCH_V1,
+            query: 'winter',
+            filters: { kinds: ['task'] },
+          }),
+        }),
+      };
+      expect(
+        Object.entries(answers).map(([page, { status }]) => [page, status]),
+      ).toEqual(Object.keys(answers).map((page) => [page, 200]));
+      return Object.fromEntries(
+        Object.entries(answers).map(([page, { body }]) => [
+          page,
+          JSON.stringify(body),
+        ]),
+      );
+    };
+    const before = await pages();
+    expect(before.projects).toContain('B shared');
+    expect(before.boot).toContain('B shared');
+
+    // The step that forgets the members doesn't run: one before it hangs.
+    vi.spyOn(membership.service, 'deleteProject').mockReturnValue(false);
+    const deleted = await asOperator(base, '/api/projects/b-project', {
+      method: 'DELETE',
+    });
+    // A refusal says why.
+    expect(deleted.status, JSON.stringify(deleted.body)).toBe(200);
+    expect(deleted.body.success).toBe(true);
+    expect(
+      membership.service
+        .admissionsForResolvedPrincipal(B_REF.id)
+        .map(({ scope: { localProjectSlug } }) => localProjectSlug)
+        .sort(),
+    ).toEqual(['b-project', 'harbor']);
+
+    const after = await pages();
+    // Agents are a list of their own: one of that Project still names it.
+    const { agents: _agents, ...sections } = JSON.parse(after.boot!).sections;
+    for (const [page, text] of Object.entries({
+      ...after,
+      boot: JSON.stringify(sections),
+    }))
+      expect(text, page).not.toMatch(/b-project|B shared/);
+    for (const page of ['projects', 'boot', 'project'])
+      expect(after[page], page).toContain('Harbor');
+    expect(after.search).toContain('Paint the winter buoys');
   });
 
   test('no board outside Projects is a member’s to read or change, their own chat’s included; the operator’s calls pass', async () => {

@@ -12,6 +12,7 @@ import {
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/Skeleton';
+import { useChatFileOrigin } from '../contexts/ChatFileOrigin';
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { availablePlacements, useDockSlotDevice } from '../hooks/useIsMobile';
@@ -190,33 +191,50 @@ function DockRegionHost({ regionId }: { regionId: DockRegionId }) {
  * `main-provider-order.test.ts` pins the provider's tag order, and the
  * no-provider branch keeps App-level tests on the legacy mount.
  */
-export function RegionShells() {
+export function RegionShells({
+  chatFilesOnly = false,
+}: {
+  chatFilesOnly?: boolean;
+} = {}) {
+  const origin = useChatFileOrigin();
   // The Coding layout's centre renders Chat itself; the region shells then
   // render every OTHER pane where the user put it, and Chat nowhere. App
   // derives the placement at render time from the layout it renders, so the
   // same frame that mounts the centre's Chat drops the dock's. Previews a
   // source change hid are suspended by the same owner
   // (`ShellSurfaceSuspension`).
-  const centerOwnsChat = useLayoutChatPlacement() === 'center';
+  const centerOwnsChat = useLayoutChatPlacement() !== 'none';
+  if (chatFilesOnly && !origin) return null;
   return (
     <ShellSurfaceSuspension>
-      <RegionShellHosts centerOwnsChat={centerOwnsChat} />
+      <RegionShellHosts
+        centerOwnsChat={centerOwnsChat}
+        onlyFile={chatFilesOnly ? origin?.surfaceId : undefined}
+      />
     </ShellSurfaceSuspension>
   );
 }
 
-function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
+function RegionShellHosts({
+  centerOwnsChat,
+  onlyFile,
+}: {
+  centerOwnsChat: boolean;
+  onlyFile?: string;
+}) {
   const model = useRegionModelOptional();
   const bottomOnly = availablePlacements(useDockSlotDevice()).length === 1;
-  // This component IS "a region surface can render right now": App mounts it
-  // only while `showAmbientChatDock` holds, and a Chat workspace layout owns
-  // the whole view instead. Registering from here — rather than handing the
+  // A chat-only preview cannot accept general surface commands. Register
+  // only the ambient hosts. Registering from here — rather than handing the
   // model a copy of App's predicate — is what keeps the two from drifting;
   // the deleted navigation fallback this restores was guarded on a condition
   // that could never fire (#928). `useShowSurface` navigates while nothing is
   // registered, so a commanded reveal is never dropped on the floor.
   const registerRegionSurfaceHost = model?.registerRegionSurfaceHost;
-  useEffect(() => registerRegionSurfaceHost?.(), [registerRegionSurfaceHost]);
+  useEffect(
+    () => (onlyFile ? undefined : registerRegionSurfaceHost?.()),
+    [registerRegionSurfaceHost, onlyFile],
+  );
   // The model-less mount IS Chat's dock, so it has nothing to show while the
   // centre owns Chat.
   if (!model)
@@ -230,6 +248,7 @@ function RegionShellHosts({ centerOwnsChat }: { centerOwnsChat: boolean }) {
   return (
     <>
       {DOCK_REGION_IDS.filter((id) => {
+        if (onlyFile && model.regions[id].occupant !== onlyFile) return false;
         if (!bottomOnly) return true;
         return id === foldedDockRegion(model.regions, model.lastShownRegion);
       }).map((id) => {

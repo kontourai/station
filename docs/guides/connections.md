@@ -121,7 +121,7 @@ with a request written in the composer for you to send; nothing is sent until yo
 draft with text or an attachment is already open, pressing it again shows that draft and keeps it; an
 empty draft is filled. The chat pane that takes the request decides from its own draft. Station's Assistant reads what is set up and does what its tools allow, and opens the page where you finish a
 provider, a key or a tool server, which it cannot add for you. When the Assistant cannot start a chat, the
-draft opens on the Agent new chats start on (the one the line above names), or on the first Agent that can start one.
+draft stays on it and says what it needs; no other Agent answers in its place.
 Station also starts when an Agent's provider can't be reached, refuses the sign-in or no longer offers the model: every chat and
 the other Agents are there. The Agents left out, the Assistant included, say what is the matter; the Assistant's chat has
 **Open provider settings** beside it. Station tries them again after a second, then less often, at least every 5 minutes, until they are back.
@@ -772,8 +772,9 @@ account session. A refreshed card does not select a Station, approve a Device
 or grant account or Project access.
 
 The saved Station card shows that the connection invitation is stored on this
-device. Its collapsed expiry details describe the local credential; they do not
-show whether the Station is online or the connection will work.
+device. Its collapsed **Access** section gives the local credential's expiry.
+While the credential is valid, it can also name the relay and offer **Remove**.
+It does not show whether the Station is online or the connection will work.
 
 These links use separate iOS schemes for each installed channel. Android
 secret-link intake is unsupported. The d956 development simulator observed
@@ -799,12 +800,13 @@ account submission or renew the old Device request. Staged delivery or an
 uncertain activation needs its own status recovery; keep that setup open.
 
 
-Configured routes are not selected automatically. A configured row says
-**Not in use** until you choose **Use this Station**. A selected configured row
-distinguishes **In use · sign in needed** from **In use** using the current native account scope; neither
-status says the workspace is connected. Sign in with the Station account only
-after selecting its route. Account sign-in does not approve a Device or create
-Project membership.
+Station never chooses a saved relay route for you. A configured route shows
+**Not in use** until you select it. If no Station is active, choose
+**Use this Station** or **Other ways to connect**. The app remembers your
+choice across updates if you reopen the last Station on launch.
+**In use · sign in needed** asks you to sign in with your Station account.
+**In use** means you’re signed in. Neither status confirms a live workspace
+connection. Signing in does not approve a Device or create Project membership.
 
 Before account sign-in, the native member shell shows Station setup on the
 page. After sign-in, shared Projects come first and **Stations** opens the
@@ -857,16 +859,17 @@ acceptance. The mounted journey checks live in the
 and [Project/member view tests](../../src-ui/src/__tests__/ProjectPage.test.tsx)
 and [member reader tests](../../src-ui/src/views/project-page/__tests__/MemberProjectPage.test.tsx).
 
-Already redeemed native routing grants have a separate foreground maintenance
-path. While the native renderer is visible, it observes every saved broker
-route and renews an existing unambiguous grant when at most 12 hours remain.
-It rechecks host status before renewal and after wake/online events, with
-bounded retries. More than 64 saved routes pauses maintenance for all routes
-and displays a limit notice. Saving a route or approving a Station key does
-not redeem a grant. This maintenance does not select an application route,
-sign in, pair a Device, or grant Project access. Mobile shells now mount this
-same supervisor; actual iOS background/foreground qualification remains
-separate from the mounted frontend checks.
+After you redeem an invitation, the app keeps access at that relay valid
+while the window is visible, even when the route says **Not in use**.
+Open **Access** to see the relay’s name or choose **Remove** to stop
+renewals. Removing a route also tells the relay that this app’s access has
+ended. If you’re offline, that happens later. Saving a route or approving a
+Station key alone does not start renewal. The app rechecks saved grants when
+it wakes or comes online and before renewing a single matching grant with
+12 hours or less left. Retries are bounded. More than 64 saved routes pauses
+renewal for all routes and displays a notice. Renewal does not select a
+Station, sign you in, pair a Device, or grant Project access. The same code
+runs on mobile. Physical iOS wake behavior still needs verification.
 The [host renewal and supervisor](self-hosted-broker.md#native-routing-grant-foundation-v2)
 keep credentials and durable retry identity out of the renderer.
 
@@ -1580,7 +1583,7 @@ Station runs on. Its engine page has a **Sign-in** panel, and a chat the engine
 refused because it needs a sign-in offers **Sign in**, which opens that page.
 
 **Status.** The panel reads **Signed in**, **Signed out**, **Not signed in** or **Not checked**
-and says where that came from:
+depending on what Station knows about the engine:
 
 - The engine's own status command, for the engines whose vendor documents what
   it prints, including Kiro CLI (`kiro-cli whoami`), Grok Build (`grok models`) and Cursor
@@ -1625,7 +1628,10 @@ the program named in the question before confirming. This signs out every
 program on that computer that uses the same login. Both Kiro CLI connections
 share one login. Kiro (KAS, no CLI) keeps its own.
 
-Station checks the login before and after the command. Once the panel says
+Station checks the login before and after the command. While the action runs,
+the panel says **Checking…** and hides the sign-in and sign-out buttons.
+As soon as the engine confirms the change, the panel shows the result.
+Once the panel says
 **Signed out**, choose a sign-in method. If Kiro CLI supports social sign-in
 with a device code, choose **Sign in with Google** or **Sign in with GitHub**
 and follow the instructions in the terminal.
@@ -2322,20 +2328,26 @@ the minimum IAM policy.
 1. Choose a region and authentication mode. For the default credential chain,
    make credentials available to the Station server through its environment,
    configured AWS profile, or another supported AWS credential source.
-2. Station can suggest Bedrock when its bounded AWS credential-chain check
-   succeeds. The suggestion exposes readiness information rather than credential
-   values; the check can consult the configured credential sources.
+2. Station suggests Bedrock when it sees a trace of AWS credentials on this
+   computer: environment variables, a saved credentials file, or a sign-in with
+   the AWS tools. It only looks whether something is there. It opens none of it
+   and asks no other computer.
 3. Select **Add provider**, choose **Amazon Bedrock**, then choose the region and one of the supported authentication modes: default AWS credentials, a named AWS profile, or a Bedrock API key.
 4. Pick a Bedrock model when editing a Station agent.
 
 Bedrock-specific configuration (the AWS `region` and a Bedrock `defaultModel`) is documented in [docs/reference/config.md](../reference/config.md). These fields apply only when you run Bedrock.
 
-Startup has a separate legacy seeding path: if there is no saved LLM connection
-and the default AWS credential chain resolves within its bounded check, Station
-creates an enabled Bedrock connection. That check resolves credentials; it does
-not prove access to a Bedrock model. Ollama detection does not create a connection.
-See [startup seeding](../../src-server/runtime/bootstrap/runtime-startup.ts) and
-the [credential check](../../src-server/providers/llm/bedrock.ts).
+Station never adds Bedrock or Ollama by itself; it offers what it found. Without
+an enabled Bedrock connection it doesn't look for working AWS credentials and
+doesn't contact AWS. On an Amazon machine whose role gives the credentials there
+is no trace to see: add Amazon Bedrock and choose the default AWS credentials.
+The same goes for credentials that only the AWS config file describes, such as a
+helper program: Station doesn't read that file to find out.
+
+Missing credentials are remembered for five minutes, so the model lists don't look
+again on every page. After a sign-in with the AWS tools an open page finds the
+models by itself within ten minutes; checking or changing the connection looks
+again at once.
 
 ---
 
@@ -2422,13 +2434,22 @@ operator. URLs containing HTTPS user information, passwords, query strings or
 fragments are refused. An absolute local mirror path is also supported, except
 for a repository added to an existing Project: the Project names it by an
 address other Stations can reach, so a path is refused before it is copied.
-If Station refuses the source or the clone fails, the form stays open beside
-the URL with **Try again**, **Use a folder instead** (only where a folder can be
-chosen) and **Details** (the operation id and the server's record), and the
-footer says nothing was created once the Station has confirmed it. A refusal
-(HTTP 400) carries its own plain sentence. A clone that failed is recorded with
-one fixed sentence that cannot say why, so the form reads "Station couldn't clone
-this repository." and does not guess. A request the Station never answered is
+Without Git on the Station computer, choosing **Clone from Git** says "Git isn't
+installed on" that Station, with **Use a folder** where a folder can be chosen,
+and **Add a repository** says the same. The form asks again by itself, and
+Station checks its computer again after at most a minute, so the form comes back
+about a minute after Git is installed. On a Mac without Apple's developer tools
+Station never starts `/usr/bin/git`, which would open Apple's install window.
+
+If Station refuses the source or the clone fails, the form stays open and the
+reason stands beside the URL, with **Use a folder instead** (only where a folder
+can be chosen) and **Details** (the operation id and the server's record).
+**Try again** is the form's own button, and the footer says nothing was created
+once the Station has confirmed it. A refusal (HTTP 400) carries its own plain
+sentence. A clone that failed is recorded with one fixed sentence, so the form
+reads "Station couldn't clone this repository." and asks to check the address
+and whether the Station's computer can open it. Only a clone that failed because
+Git is missing is recorded with that cause. A request the Station never answered is
 not called nothing-created: Try again asks the same operation again, and an
 operation the Station has no record of starts a fresh attempt.
 Two git operations keep the account's own configuration, because they are the only
@@ -3259,9 +3280,10 @@ scope in place with **Devices with access** → the Device → **Change access**
 the Station host with `station environment access scope`; `access:manage` is
 never granted this way. A phone or browser that uses Station's **Request
 access** screen asks for full device access: Standard plus **Run commands**
-and **Skip approval prompts**. Whoever approves sees "asks for full device
-access" and enters the six digits from the device. **Limit access** lets them
-untick permissions before approving; only the operator (including one of the owner's own devices
+and **Skip approval prompts**. Whoever approves enters the six digits from the
+device. The two elevated permissions stay off unless somebody ticks them under
+**Change**, where any other permission can be unticked too. Your own device
+that may open a terminal can do both either way, and the approval says so. Only the operator (including one of the owner's own devices
 with [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02))
 can approve the two elevated ones, or approve a host shell as the operator's
 own device, which would give it owner standing; any other approver gives at

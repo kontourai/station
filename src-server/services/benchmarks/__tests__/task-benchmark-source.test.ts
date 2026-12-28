@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test } from 'vitest';
+import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   hostedRepositoryFromRemote,

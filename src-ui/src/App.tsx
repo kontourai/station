@@ -962,7 +962,12 @@ function App({
                 the outlet when the full-screen dock hides it. */}
                   <DetailFooterSlot hidden={isAmbientMobileDockFullscreen} />
 
-                  {showAmbientChatDock && <RegionShells />}
+                  {/* Full-page Chat owns its conversation. Only a file the reader
+                      opened there can bring up a region beside or over it. */}
+                  {!isPanePopOut &&
+                    (showAmbientChatDock || layoutChatPlacement !== 'none') && (
+                      <RegionShells chatFilesOnly={!showAmbientChatDock} />
+                    )}
                   {!isPanePopOut && (
                     <>
                       <CommandPaletteHost />

@@ -805,7 +805,12 @@ describe('a request that asks for an elevated grant', () => {
       '203.0.113.51',
     );
     expect(items).toEqual([
-      expect.objectContaining({ requestedScope: WITH_FULL_ACCESS }),
+      expect.objectContaining({
+        requestedScope: WITH_FULL_ACCESS,
+        unchosenScope:
+          'orchestration:read orchestration:operate terminal:operate',
+        ownDeviceActsAsOwner: true,
+      }),
     ]);
 
     // Keeping full access is the operator's call, not the promoted device's.
@@ -900,7 +905,7 @@ describe('a request that asks for an elevated grant', () => {
     expect(kept.status).toBe(403);
   });
 
-  test('the operator keeps it, or unticks part of it, and never adds to it', async () => {
+  test('the operator keeps it only by naming it, may keep less, and never adds to it', async () => {
     const harness = await createHarness();
     const confirm = (requestId: string, body: unknown) =>
       harness.request(
@@ -909,8 +914,18 @@ describe('a request that asks for an elevated grant', () => {
       );
 
     const asked = await harness.deviceAccessRequest('Phone', WITH_FULL_ACCESS);
-    const keptAll = await confirm(asked.requestId, {
+    const unchosen = await confirm(asked.requestId, {
       matchNumber: asked.matchNumber,
+    });
+    expect(unchosen.status).toBe(200);
+    expect(await unchosen.json()).toMatchObject({
+      scope: 'orchestration:read orchestration:operate terminal:operate',
+    });
+
+    const named = await harness.deviceAccessRequest('Laptop', WITH_FULL_ACCESS);
+    const keptAll = await confirm(named.requestId, {
+      matchNumber: named.matchNumber,
+      scope: WITH_FULL_ACCESS,
     });
     expect(keptAll.status).toBe(200);
     expect(await keptAll.json()).toMatchObject({ scope: WITH_FULL_ACCESS });
@@ -2868,7 +2883,8 @@ describe('access a removed or narrowed device prepared', () => {
   ) => {
     const response = await h.request(
       `/api/pairing/requests/${pending.proof.requestId}/confirm`,
-      h.json({ matchNumber: pending.matchNumber }, credential),
+      // The approver ticks everything the app asks for.
+      h.json({ matchNumber: pending.matchNumber, scope: APP }, credential),
     );
     expect(response.status, await response.clone().text()).toBe(200);
   };
@@ -2877,7 +2893,10 @@ describe('access a removed or narrowed device prepared', () => {
     await approve(h, pending, h.operatorCredential);
     const response = await exchange(h, pending.proof);
     expect(response.status).toBe(200);
-    return (await response.json()) as Paired;
+    const paired = (await response.json()) as Paired;
+    // Every case below starts from a phone that really holds all of it.
+    expect(paired.device.scope).toBe(APP);
+    return paired;
   };
   const makeCode = async (h: Harness, credential: string) => {
     const response = await h.request(

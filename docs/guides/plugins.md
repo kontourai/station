@@ -1564,6 +1564,13 @@ read), return it as an ordinary result, for example
 `{ "refused": true, "message": "…" }`, and let the pane turn that into an
 error.
 
+When the connection breaks or a time limit ends the wait, the server may still
+have acted. The text is then "Station can't tell whether this ran. Check before
+you try again." instead. A tool call from an Agent on Station's own engine may be
+silent for 65 minutes and may take twelve hours in all
+([`callAgentTool`](../../src-server/runtime/mcp/tool-call-deadline.ts)); each
+progress message the server sends starts the 65 minutes again.
+
 [kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
 plugin with an Agent, a bundled MCP server called from both the Agent and its
 pane, scheduler jobs and Station browser use, with tests for each part.

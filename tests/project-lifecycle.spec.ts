@@ -408,7 +408,12 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
-    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+    // Without the list of extensions Station warns for nine seconds, over the
+    // buttons of the page's heading.
+    if (
+      ['/api/attention', '/api/plugins'].includes(path) &&
+      (await fulfillStationShellRead(route))
+    )
       return;
     await route.fulfill(json({ success: true, data: [] }));
   });
@@ -865,6 +870,8 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   const modes = page.getByRole('radiogroup', {
     name: 'How chats use the folder',
   });
+  // Station's first opening; it takes over five seconds on a slow machine.
+  await expect(modes).toBeVisible({ timeout: 15_000 });
   await expect(modes.getByRole('radio')).toHaveCount(3);
   await expect(
     modes.getByRole('radio', { name: 'Station default (the folder)' }),
@@ -933,9 +940,10 @@ for (const width of [390, 1440]) {
       await back.click();
       await expect(general).toBeVisible();
     } else {
+      // Station's first opening, as above.
       await expect(
         navigation.getByRole('link', { name: 'General', exact: true }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 15_000 });
     }
 
     await page.goto('/projects/demo/settings?section=views');

@@ -15,7 +15,9 @@ import { DailyReportContents, KontourAddressNote } from './UsageSharingChoices';
 /** Who gets the report, in the words of the question. */
 function receivers(ids: readonly UsageReceiver[], host?: string): string[] {
   return ids.map((id) =>
-    id === 'kontour' ? 'Kontour' : (host ?? 'your own receiver'),
+    id === 'kontour'
+      ? 'Kontour'
+      : `your own receiver${host ? ` (${host})` : ''}`,
   );
 }
 

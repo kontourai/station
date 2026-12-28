@@ -1186,7 +1186,8 @@ export async function seedOrchestrationRoutes(
 /**
  * Started chats as Station lists them, with the folder they work in: the
  * sample Project's own unless a chat names another. Tools beside a chat wait
- * for this. Call it after `seedOrchestrationRoutes`.
+ * for this. Call it after `seedOrchestrationRoutes`. The Chats list folds a
+ * chat nobody has touched for a while under Earlier; `at` says when it was.
  */
 export async function seedListedChats(
   page: Page,
@@ -1195,6 +1196,7 @@ export async function seedListedChats(
     conversationId: string;
     title?: string;
     folder?: string;
+    at?: string;
   }>,
 ): Promise<void> {
   const data = chats.map(
@@ -1213,8 +1215,8 @@ export async function seedListedChats(
       isLoaded: true,
       isPersisted: true,
       eventCount: 0,
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
+      createdAt: chat.at ?? '2026-01-01T00:00:00.000Z',
+      updatedAt: chat.at ?? '2026-01-01T00:00:00.000Z',
       ...(chat.title ? { displayTitle: chat.title } : {}),
     }),
   );

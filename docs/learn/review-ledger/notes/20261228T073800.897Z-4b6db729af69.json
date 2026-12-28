@@ -1,0 +1,7 @@
+{
+  "revision": "f2bd765b48592984c2ab9d4a4fb2b37f364c0451",
+
+  "notes": [
+    {"path":"docs/user/native-recovery.md","note":"Reread the section about a failed update beside the new start messages: neither choice changes files in Projects' folders, and work that an earlier version reset is found in service/kept-data below checkout-1-worktrees.","inputs":["docs/user/native-recovery.md"]}
+  ]
+}

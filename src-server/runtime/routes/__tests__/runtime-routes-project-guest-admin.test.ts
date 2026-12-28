@@ -74,6 +74,7 @@ import {
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { readStreamUntil } from '../../../__test-utils__/sse-helpers.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { EXTERNAL_SURFACE_CAPABILITY_TABLE } from '../../../security/pairing-route-scopes.js';
@@ -366,8 +367,7 @@ describe('project guest administration over the production composition', () => {
     else process.env.ALLOWED_ORIGINS = ambientOrigins;
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   /** Makes a stream give up asking quickly; the schedule has its own tests. */
@@ -720,7 +720,8 @@ describe('project guest administration over the production composition', () => {
           ).id,
           kind: 'account',
         },
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return pairing.exchange({
         offerId: offer.offerId,
@@ -743,7 +744,8 @@ describe('project guest administration over the production composition', () => {
         pending.requestId,
         { ...operatorApproval },
         undefined,
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return pairing.exchange({
         offerId: offer.offerId,

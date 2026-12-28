@@ -282,6 +282,8 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   },
   [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: (qc) => {
     qc.invalidateQueries({ queryKey: ['connections'] });
+    // It says which engine waits for a sign-in, under the start boxes.
+    qc.invalidateQueries({ queryKey: ['model-picker-catalog'] });
     qc.invalidateQueries({ queryKey: ['agents'] });
   },
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: (qc) =>
@@ -434,7 +436,7 @@ export function useServerEventsListener(
   );
   const queryClient = useQueryClient();
   const bootstrap = useClientBootstrapReadiness();
-  const { reobserve } = useAuthorityPersistence();
+  const { askAgain } = useAuthorityPersistence();
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -463,7 +465,7 @@ export function useServerEventsListener(
         if (!subscriptionAuthority?.isCurrent()) return;
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
-          reobserve?.();
+          askAgain?.();
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
           return;
         }
@@ -563,7 +565,7 @@ export function useServerEventsListener(
     authorityKey,
     queryClient,
     subscriptionAuthority,
-    reobserve,
+    askAgain,
     bootstrap.status,
   ]);
 }

@@ -325,9 +325,9 @@ Check **Needs you** for a sign-in that needs your answer.
 A paired device holds scopes: `orchestration:read`, `orchestration:operate`,
 `terminal:operate`, and the elevated ones the operator adds to an
 already-paired device, or keeps when approving a request that asked for
-`coding:exec` or `approval:full-access`, as the Station app does (**Limit
-access** leaves them out; `station environment access scopes` lists them all
-with their meanings). The operator can change them per device on the Station's
+`coding:exec` or `approval:full-access`, as the Station app does (they stay off
+unless the operator ticks them under **Change**; `station environment access
+scopes` lists them all with their meanings). The operator can change them per device on the Station's
 own host, or explicitly grant `access:devices` to an already-paired administrator.
 One of the owner's own devices that already has a host shell can also change
 ordinary devices' access, with the host browser's limits

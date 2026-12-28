@@ -43,6 +43,7 @@ import {
   createRegistryAwareHasAgent,
   StationAgentAdapter,
 } from '../../providers/adapters/station-agent-adapter.js';
+import { hasBedrockConnection } from '../../providers/llm/bedrock-credentials.js';
 import { BedrockLLMProvider } from '../../providers/llm/bedrock-llm-provider.js';
 import {
   BedrockModelCatalog,
@@ -405,7 +406,6 @@ export interface InitializeRuntimeDeps {
   /** An Agent (`default` is the Assistant) could not be built. */
   agentLeftOut?: (slug: string, error: unknown) => void;
   replaceTemplateVariables: (text: string, agentName?: string) => string;
-  checkBedrockCredentials: () => Promise<boolean>;
   createDefaultSkillRegistryProvider: () => Promise<unknown>;
   runStartupMigrations: (projectHomeDir: string) => Promise<void>;
   startHealthChecks: () => Promise<void>;
@@ -522,7 +522,6 @@ export async function initializeRuntime(
     createVoltAgentInstance,
     configureRoutes,
     replaceTemplateVariables,
-    checkBedrockCredentials,
     createDefaultSkillRegistryProvider,
     runStartupMigrations,
     startHealthChecks,
@@ -1255,6 +1254,8 @@ export async function initializeRuntime(
   bedrockAdapter.configureLaunchability({
     modelCatalog,
     llm: new BedrockLLMProvider({ region: bedrockRegion }),
+    isSetUp: () =>
+      hasBedrockConnection(storageAdapter.listProviderConnections()),
   });
   logger.debug('Bedrock model catalog initialized');
 
@@ -1289,10 +1290,6 @@ export async function initializeRuntime(
     runStartupMigrations,
     repositoryAcquisitions: deps.repositoryAcquisitions,
     finishProjectCreations: deps.finishProjectCreations,
-    checkBedrockCredentials:
-      process.env.STATION_E2E_FIRST_RUN === '1'
-        ? async () => false
-        : checkBedrockCredentials,
     checkOllamaAvailability:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false

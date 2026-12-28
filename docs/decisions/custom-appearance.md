@@ -416,8 +416,9 @@ CSS anchors tie its lower edge to the end of the content, so no script
 follows the page. A color on the narrower content column alone read as a
 sheet lying on the picture; a browser without anchors still shows that. The
 color fades out below the content, never over it, over 24 to 160 px that grow
-with the window, and the scene shows
-from there on. The sky's stars draw only in the open
+with the window, and the scene shows from there on. In a narrow window only the
+room of a computer's scroll bar is drawn there, in the page's veil; a phone's
+scroll bar takes none. The sky's stars draw only in the open
 sky of the page's area, never behind the sidebar, the toolbar or a dock
 ([`WorkspaceLandscape.tsx`](../../src-ui/src/components/WorkspaceLandscape.tsx)),
 and not on a phone. The typed visual sheet

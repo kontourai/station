@@ -367,8 +367,6 @@ export function startStartupAnimation(
   document.addEventListener('visibilitychange', visibility);
   readTheme();
   loadMark();
-  void document.fonts.load(`500 52px ${displayFont}`).then(() => {
-    schedule();
-  });
+  void document.fonts.load(`500 52px ${displayFont}`).then(schedule, schedule);
   return dispose;
 }

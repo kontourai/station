@@ -5,6 +5,8 @@
 // push-style `elicitation/create` request; the default serves the 2026-07-28
 // era, which asks through an `input_required` result instead.
 
+import { appendFileSync, existsSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   inputRequired,
   inputResponse,
@@ -112,6 +114,27 @@ function createServer() {
         return report(result.action, result.content);
       }
       const view = inputResponse(ctx.mcpReq.inputResponses, 'details');
+      const record = process.argv[2] === '--record-form' && process.argv[3];
+      if (record) {
+        appendFileSync(
+          record,
+          'details ' +
+            (view.kind === 'elicit' ? view.action : view.kind) +
+            '\n',
+        );
+        if (
+          view.kind === 'elicit' &&
+          view.action === 'cancel' &&
+          existsSync(`${record}.hold`)
+        ) {
+          // Simulate a tool still working after cancellation. Its caller must
+          // settle before the test lets this server return the late result.
+          const deadline = Date.now() + 5000;
+          while (!existsSync(`${record}.release`) && Date.now() < deadline)
+            await delay(10);
+          appendFileSync(record, 'late result\n');
+        }
+      }
       if (view.kind === 'missing')
         return inputRequired({
           inputRequests: { details: inputRequired.elicit(DETAILS_REQUEST) },
