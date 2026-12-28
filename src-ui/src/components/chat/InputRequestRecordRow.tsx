@@ -2,6 +2,8 @@ import type {
   InputRequestOutcome,
   InputRequestRecord,
 } from '@kontourai/station-contracts/input-request';
+import { useContext } from 'react';
+import { QuestionCardsContext } from './approvalsHeld';
 import './InputRequestCard.css';
 
 const OUTCOME_LABEL: Record<InputRequestOutcome, string> = {
@@ -29,6 +31,18 @@ export function InputRequestRecordRow({
     record.kind === 'form' && record.questions?.length
       ? record.questions
       : undefined;
+  const cards = useContext(QuestionCardsContext);
+  if (
+    questions &&
+    record.outcome === 'pending' &&
+    cards.some(
+      (card) =>
+        card.inputRequest &&
+        card.approvalThreadId === record.threadId &&
+        card.approvalEventId === record.eventId,
+    )
+  )
+    return null;
   const outcome =
     questions && record.outcome === 'accepted'
       ? 'You answered'

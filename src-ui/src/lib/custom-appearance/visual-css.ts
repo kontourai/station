@@ -146,6 +146,8 @@ export function customAppearanceVisualCss(
       'background-color: var(--st-decoration-surface, transparent) !important; }',
       // A decision keeps the scene but never shows it through its own surface.
       `:is(${DECISION_SURFACE_SELECTOR}) { background-color: var(--k-panel) !important; }`,
+      // In a sheet the opaque surface already extends to the edges.
+      '.request-sheet__body > .input-request-card { background-color: var(--k-panel-raised) !important; }',
       // The approval card keeps its caution wash, laid over the opaque panel.
       '.tool-call:has(.approval-review-card) {',
       'background-image: linear-gradient(var(--st-warning-soft), var(--st-warning-soft)) !important; }',

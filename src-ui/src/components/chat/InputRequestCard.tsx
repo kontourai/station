@@ -4,10 +4,10 @@ import type {
   InputRequestForm,
 } from '@kontourai/station-contracts/input-request';
 import {
-  HARNESS_QUESTION_MESSAGE,
   inputRequestAgentName,
   inputRequestContentProblems,
   inputRequestFieldLabel,
+  inputRequestQuestionContext,
 } from '@kontourai/station-shared/input-request';
 import {
   type ChangeEvent,
@@ -323,13 +323,9 @@ export function InputRequestCard({
     };
   // Short labels help distinguish questions in the same round.
   const firstField = current ?? fields[0];
-  const showMessage =
-    form.message &&
-    (!question ||
-      (form.message !== HARNESS_QUESTION_MESSAGE &&
-        !fields.some(
-          (field) => inputRequestFieldLabel(field) === form.message,
-        )));
+  const showMessage = question
+    ? inputRequestQuestionContext(form)
+    : form.message;
   const message =
     showMessage &&
     (form.source.startsWith('harness:') ? (
@@ -547,6 +543,7 @@ export function InputRequestCard({
       <span aria-live="polite">{progress}</span>
     </LastingState>
   );
+  const errorCount = Object.keys(fieldErrors).length;
   const body = (
     <>
       {!question && message}
@@ -555,33 +552,34 @@ export function InputRequestCard({
         {current ? renderField(current) : fields.map(renderField)}
       </fieldset>
       {error && <p role="alert">{error}</p>}
-      {Object.keys(fieldErrors).length > 0 && (
+      {errorCount > 0 && (
         <p className="sr-only" role="alert">
-          {`Check ${Object.keys(fieldErrors).length === 1 ? 'the marked answer' : 'the marked answers'} before sending.`}
+          {`Check ${errorCount === 1 ? 'the marked answer' : 'the marked answers'} before sending.`}
         </p>
       )}
     </>
   );
-  const draftStatus = draftKey ? (
-    <span
-      className="input-request-card__draft"
-      role="status"
-      title={
-        hasSecret
-          ? 'Private answers are not saved'
-          : 'Draft saved on this device'
-      }
-    >
-      {/* A private answer is never saved, so "Saved" would overclaim. */}
-      {hasSecret
-        ? 'Private'
-        : saved === true
-          ? 'Saved'
-          : saved === false
-            ? 'In this tab'
-            : ''}
-    </span>
-  ) : null;
+  const draftStatus =
+    draftKey && (hasSecret || (!error && !errorCount)) ? (
+      <span
+        className="input-request-card__draft"
+        role="status"
+        title={
+          hasSecret
+            ? 'Private answers are not saved'
+            : 'Draft saved on this device'
+        }
+      >
+        {/* A private answer is never saved, so "Saved" would overclaim. */}
+        {hasSecret
+          ? 'Private'
+          : saved === true
+            ? 'Saved'
+            : saved === false
+              ? 'In this tab'
+              : ''}
+      </span>
+    ) : null;
   const canGoBack = stepped && step > 0;
   const freeText = (current ? [current] : fields).some((field) => {
     if (field.kind === 'string') return true;
