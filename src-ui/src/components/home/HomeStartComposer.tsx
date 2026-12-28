@@ -806,7 +806,7 @@ export function HomeStartComposer({
       ? engineSignInLine(
           agentConnections,
           agent.execution?.agentConnectionId,
-          Boolean(prompt.trim()),
+          hasMessage,
         )
       : undefined;
   // The line with its "Sign in" is all that is needed then.
