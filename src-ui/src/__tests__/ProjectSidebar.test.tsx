@@ -1062,11 +1062,11 @@ describe('ProjectSidebar panel order (#2059)', () => {
 describe('project row identity (#2150)', () => {
   test('an icon-less project has a decorative identity tile and its canonical accessible name', () => {
     resetState();
-    projects.push({ id: 'p1', slug: 'campfit', name: 'Campfit' });
+    projects.push({ id: 'p1', slug: 'orchard', name: 'Orchard' });
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.querySelector('.sidebar__project-name')?.textContent).toBe(
-      'Campfit',
+      'Orchard',
     );
     expect(row.querySelector('.project-icon--initials')).toBeTruthy();
     expect(
@@ -1080,12 +1080,12 @@ describe('project row identity (#2150)', () => {
     resetState();
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: '🏕️',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.textContent).toContain('🏕️');
   });
 
@@ -1094,12 +1094,12 @@ describe('project row identity (#2150)', () => {
     const image = 'data:image/png;base64,iVBORw0KGgo=';
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: image,
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     const icon = row.querySelector('.sidebar__project-icon');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(icon?.querySelector('img')?.getAttribute('src')).toBe(image);
@@ -1109,12 +1109,12 @@ describe('project row identity (#2150)', () => {
     resetState();
     projects.push({
       id: 'p1',
-      slug: 'campfit',
-      name: 'Campfit',
+      slug: 'orchard',
+      name: 'Orchard',
       icon: 'https://example.com/logo.png',
     } as (typeof projects)[number]);
     renderSidebar(<ProjectSidebar />);
-    const row = screen.getByRole('button', { name: 'Campfit' });
+    const row = screen.getByRole('button', { name: 'Orchard' });
     expect(row.querySelector('img')).toBeNull();
     expect(row.querySelector('.project-icon--initials')).toBeTruthy();
     expect(
@@ -1127,14 +1127,14 @@ describe('project row identity (#2150)', () => {
     projects.push(
       {
         id: 'p1',
-        slug: 'campfit',
-        name: 'Campfit',
+        slug: 'orchard',
+        name: 'Orchard',
         icon: '🏕️',
       } as (typeof projects)[number],
       { id: 'p2', slug: 'ferry', name: 'Ferry' },
     );
     renderSidebar(<ProjectSidebar />);
-    for (const name of ['Campfit', 'Ferry']) {
+    for (const name of ['Orchard', 'Ferry']) {
       const row = screen.getByRole('button', { name });
       const slot = row.querySelector('.sidebar__project-icon-slot');
       expect(slot, String(name)).toBeTruthy();

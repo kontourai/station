@@ -1,0 +1,7 @@
+{
+  "revision": "9e0b693c241b86203027877f40f522533b48bb8b",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Traced the extracted localNamesPass call before the whitespace check. A match still refuses the push without quoting the line, and a missing base or failed check still warns.","inputs":["docs/guides/code-quality.md","scripts/check-prepush-push-range.mjs"]}
+  ]
+}

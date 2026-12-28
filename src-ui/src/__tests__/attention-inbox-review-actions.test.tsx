@@ -136,12 +136,12 @@ function proposedChangeItem(): ProposedChangeAttentionItem {
     body: 'modify from claude',
     createdAt: now,
     updatedAt: now,
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     path: 'src/index.ts',
     contentKind: 'code',
     sourceRuntime: 'claude',
-    openHref: '/projects/campfit/layouts/review?change=change-1',
-    source: { proposedChangeId: 'change-1', projectSlug: 'campfit' },
+    openHref: '/projects/orchard/layouts/review?change=change-1',
+    source: { proposedChangeId: 'change-1', projectSlug: 'orchard' },
   };
 }
 
@@ -153,12 +153,12 @@ function gateReviewItem(): GateReviewAttentionItem {
     body: '2 awaiting a decision · flow:build#7',
     createdAt: now,
     updatedAt: now,
-    projectSlug: 'campfit',
+    projectSlug: 'orchard',
     pendingDecisions: 2,
-    openHref: '/projects/campfit/layouts/review?review=review-session-1',
+    openHref: '/projects/orchard/layouts/review?review=review-session-1',
     source: {
       reviewSessionRef: 'review-session-1',
-      projectSlug: 'campfit',
+      projectSlug: 'orchard',
       workflowSubjectRef: 'flow:build#7',
     },
   };
@@ -232,7 +232,7 @@ describe('deciding review work from the attention inbox', () => {
       within(row)
         .getByRole('link', { name: 'Open review' })
         .getAttribute('href'),
-    ).toBe('/projects/campfit/layouts/review?review=review-session-1');
+    ).toBe('/projects/orchard/layouts/review?review=review-session-1');
     // The Review page makes no mutation for these sessions either; an
     // Approve-shaped button here would claim an authority this surface and
     // that one both lack.
@@ -275,7 +275,7 @@ describe('deciding review work from the attention inbox', () => {
       unavailableSources: [
         {
           source: 'gate-reviews',
-          projectSlug: 'campfit',
+          projectSlug: 'orchard',
           reason: 'workspace-unreadable',
         },
       ],
@@ -283,7 +283,7 @@ describe('deciding review work from the attention inbox', () => {
     renderPage();
 
     const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain('campfit (workspace-unreadable)');
+    expect(alert.textContent).toContain('orchard (workspace-unreadable)');
     expect(alert.textContent).toContain('may be incomplete');
     expect(screen.queryByText('Nothing needs you')).toBeNull();
   });
@@ -302,6 +302,6 @@ describe('deciding review work from the attention inbox', () => {
       within(attentionRow('src/index.ts'))
         .getByRole('link', { name: 'Open in review' })
         .getAttribute('href'),
-    ).toBe('/projects/campfit/layouts/review?change=change-1');
+    ).toBe('/projects/orchard/layouts/review?change=change-1');
   });
 });
