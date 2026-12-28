@@ -248,13 +248,45 @@ test('a line under the new-chat box comes and goes without moving the box', asyn
   }
 });
 
-test('the box shows no ring when it takes the focus itself, and its controls do', async () => {
+test('Tab never reaches the box itself, so only its controls show a ring', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(draftFixture);
   try {
     const box = page.locator('.start-composer');
     await box.waitFor();
+    // Tab never reaches the box itself, neither as it is drawn nor once it has
+    // had the focus, and every control it does reach shows a ring.
+    const tabThrough = async () => {
+      const reached: { box: boolean; name: string; ring: string }[] = [];
+      for (let step = 0; step < 24; step += 1) {
+        await page.keyboard.press('Tab');
+        const at = await page.evaluate(() => {
+          const element = document.activeElement as HTMLElement;
+          if (!element || element === document.body) return null;
+          // The text field's ring is drawn by its frame.
+          const drawn = element.matches('.start-composer__input')
+            ? element.closest('.start-composer__box')!
+            : element;
+          return {
+            box: element.matches('.start-composer'),
+            name:
+              element.getAttribute('aria-label') ?? element.textContent ?? '',
+            ring: getComputedStyle(drawn).outlineStyle,
+          };
+        });
+        if (!at) break;
+        reached.push(at);
+      }
+      return reached;
+    };
+    const isRinged = (reached: Awaited<ReturnType<typeof tabThrough>>) => {
+      expect(reached.length).toBeGreaterThanOrEqual(3);
+      expect(reached.filter(({ box }) => box)).toEqual([]);
+      expect(reached.filter(({ ring }) => ring !== 'solid')).toEqual([]);
+    };
+    expect(await box.getAttribute('tabindex')).toBeNull();
+    isRinged(await tabThrough());
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     // What `return-focus.ts` does once the pressed control is gone.
-    await page.keyboard.press('Tab');
     const ring = await box.evaluate((element: HTMLElement) => {
       element.tabIndex = -1;
       element.focus();
@@ -265,12 +297,12 @@ test('the box shows no ring when it takes the focus itself, and its controls do'
       };
     });
     expect(ring).toEqual({ focused: true, keyboard: true, style: 'none' });
-    await page.keyboard.press('Tab');
+    isRinged(await tabThrough());
+    await box.evaluate((element: HTMLElement) => element.focus());
+    await page.keyboard.press('Shift+Tab');
     expect(
-      await page.evaluate(
-        () => getComputedStyle(document.activeElement!).outlineStyle,
-      ),
-    ).toBe('solid');
+      await box.evaluate((element) => document.activeElement === element),
+    ).toBe(false);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
