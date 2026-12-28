@@ -39,6 +39,7 @@ export interface ChatStatus {
   /** Pending approvals, shown as a badge when more than one. */
   count?: number;
   pending?: boolean;
+  resyncLabel?: string;
   /**
    * Lines shown when the pill is expanded. A line with `since` is followed by
    * the time elapsed since then, kept current while the details are open.
@@ -58,7 +59,7 @@ export interface ChatStatusInput {
   stream?: ChatStreamStatus;
   turnLive: boolean;
   /** A person stopped the turn, and its end isn't on the record yet. */
-  stopping?: boolean;
+  stopping?: boolean | 'delayed';
   showRunningTool?: boolean;
   /** Paused for the user with no approval behind it (needs input). */
   waitingOnUser: boolean;
@@ -139,6 +140,16 @@ export function deriveChatStatus(
           text: 'Station could not verify this conversation. The remote turn may still be running.',
         },
       ],
+      action: 'resync',
+    };
+  if (input.stopping === 'delayed')
+    return {
+      kind: 'blocked',
+      tone: 'broken',
+      glyph: 'attention',
+      label: 'Reply hasn’t updated',
+      resyncLabel: 'Try again',
+      details: [],
       action: 'resync',
     };
   if (input.stopping)

@@ -31,6 +31,7 @@
  *   phone's Inbox covers its reader.
  * - `window.__redrawLast()` draws the newest answer again under a new id, its
  *   rows closed, as the settled copy replaces the streaming one.
+ * - `window.__hike()` opens a short reply whose Stop receipt beats the final row.
  * - `window.__beginTurn()`, `__setLive(on)`, `__queueFollowUp(text)`,
  *   `__serverCopy(clientId)` and `__deliver(text)` play a running turn of the
  *   reader's, a follow-up queued during it, the server's copy replacing their
@@ -171,6 +172,9 @@ export async function tailFixture(
     import {ConversationOpenRecoveryNotice} from './src-ui/src/components/chat-dock/ConversationOpenRecoveryNotice';
     import {useChatStatusPill} from './src-ui/src/components/chat-dock/useChatStatusPill';
     import {ConversationStopControl} from './src-ui/src/components/conversation/ConversationStopControl';
+    import {useComposerStop} from './src-ui/src/components/conversation/useComposerStop';
+    import {serverTurnLive} from './src-ui/src/utils/conversation-activity';
+    import {useIsMobile} from './src-ui/src/hooks/useIsMobile';
     import {ChatStatusPill} from './src-ui/src/components/status/ChatStatusPill';
     import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
     import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
@@ -244,10 +248,23 @@ export async function tailFixture(
       const [session,setSession]=useState(()=>({...base,messages:makeMessages()}));
       const [draft,setDraft]=useState('');
       const [questions,setQuestions]=useState(questionMode==='pair'?[meeting,day]:questionMode==='waiting'?[meeting]:[]);
-      const questionStatus=useChatStatusPill({
-        activeSession:session,apiBase:scope.apiBase,enabled:!!questionMode,turnLive:!!questionMode,
+      function cancel() {
+        window.__stops++;
+        setSession(current=>({...current,stopPending:true,stoppingTurnId:'hike'}));
+        // The receipt and closed activity reach the dock before its transcript reload.
+        setTimeout(()=>setSession(current=>({...current,stopPending:false,stopSettledTurnId:'hike',
+          conversationActivity:{conversationId:'trail',asOfSequence:5}})),500);
+        setTimeout(()=>setSession(current=>({...current,messages:current.messages.map(m=>
+          m.id==='west'?{...m,turnEnded:'aborted',contentParts:[...m.contentParts,{type:'text',content:'_Canceled_'}]}:m)})),1100);
+      }
+      const live=serverTurnLive(session)??!!questionMode;
+      const {stoppingTurnId,stopPending,stopping}=useComposerStop(session,session.messages,live);
+      const hasActivity=!!questionMode||!!session.conversationActivity;
+      const onCancel=session.conversationActivity?cancel:noop;
+      const dockStatus=useChatStatusPill({
+        activeSession:session,apiBase:scope.apiBase,enabled:hasActivity,turnLive:live,stopping,
         windowRequests:questions.map(({event})=>({requestId:event.requestId,threadId:event.threadId,requestKind:'input'})),
-        stopControl:${!touch} && <ConversationStopControl onCancel={noop}/>
+        stopControl:!useIsMobile() && (live || stopPending) && <ConversationStopControl onCancel={onCancel} stopPending={stopPending}/>
       });
       const [status,setStatus]=useState(undefined);
       const [notice,setNotice]=useState(undefined);
@@ -307,6 +324,15 @@ export async function tailFixture(
           {id:'a-live',role:'assistant',turnId:'turn-a',timestamp:7001,content:'Looking at the deploy script now.',
             contentParts:[{type:'tool-invocation',toolCallId:'call-live',toolName:'shell_exec',args:{command:'ls'},result:output,state:'completed'},
               {type:'text',content:'Looking at the deploy script now.'}]}]}));
+        window.__hike=()=>{
+          window.__stops=0;
+          const text='The west trail is open. Start at the lake and follow the blue markers.';
+          setSession(current=>({...current,
+            conversationActivity:{conversationId:'trail',asOfSequence:4,openTurn:{threadId:base.id,turnId:'hike',startedAt:new Date().toISOString()}},
+            messages:[...current.messages,
+              {id:'trail',role:'user',turnId:'hike',content:'Long hike four — can you describe the route?',timestamp:7000},
+              {id:'west',role:'assistant',turnId:'hike',timestamp:7001,content:text,contentParts:[{type:'text',content:text}]}]}));
+        };
         window.__setLive=on=>setSession(current=>({...current,orchestrationSessionStarted:true,orchestrationTurnOpen:on}));
         // A follow-up sent while a turn runs: the send path shows its bubble
         // (as the app builds it: its id is its client id), Station answers
@@ -362,17 +388,17 @@ export async function tailFixture(
       },[]);
       return <QueryClientProvider client={client}><ChatWorkspacePreviewContext.Provider value={workspace}>
         <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:covered?'none':'flex',flexDirection:'column'}}>
-          <Reader><ChatMessageList activeSession={session} fontSize={14} showReasoning={false} composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
+          <Reader><ChatMessageList activeSession={session} stoppingTurnId={stoppingTurnId} suppressStreamingRow={!!session.conversationActivity} suppressActivity={!!session.conversationActivity} fontSize={14} showReasoning={false} composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
             layoutHeight={layoutHeight} readerPositionKey={${readerPositions}?'reader:'+session.id:undefined} readerHistory={${readerPositions}?'ready':undefined}
             approvalEvents={questionMode?questions:request?requestEvents(request):[]} approvalEventsSettled/></Reader>
           <Notice kind={notice}/>
-          <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input={draft} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!questionMode} stopInActivity={questionStatus.stopInPill} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}
+          <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input={draft} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={live} stopPending={stopPending} stopInActivity={dockStatus.stopInPill} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}
             availableModels={[{id:'mini',name:'Mini'}]} agentDefaultModel="mini" modelQuery={null} commandQuery={null} slashCommands={[]}
             agentLabel="Dev Agent" agentIcon={<svg width="24" height="24"/>}
             agentEngineMove={nextTurn?{to:'Codex',nextTurn:true}:undefined}
             layoutReservationRef={reservation}
-            activity={questionMode?questionStatus.pill:<ChatStatusPill status={status} onResync={noop}/>}
-            onInputChange={questionMode?setDraft:noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
+            activity={hasActivity?dockStatus.pill:<ChatStatusPill status={status} onResync={noop}/>}
+            onInputChange={questionMode?setDraft:noop} onSend={noop} onCancel={onCancel} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
       </ChatWorkspacePreviewContext.Provider></QueryClientProvider>;
     }

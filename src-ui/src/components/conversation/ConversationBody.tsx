@@ -95,7 +95,6 @@ import {
   translateChatError,
 } from '../../utils/chatErrorTranslation';
 import type { CitationSource, SavedCitation } from '../../utils/citations';
-import { stoppingReply } from '../../utils/conversation-activity';
 import {
   elidedHistoryNoticeText,
   summarizeElidedReasons,
@@ -213,6 +212,7 @@ import {
   SettledConversationFooter,
   useSettledConversation,
 } from './SettledConversationNotes';
+import { useComposerStop } from './useComposerStop';
 import { useConversationController } from './useConversationController';
 
 function EmptyTranscriptStatus({
@@ -1029,33 +1029,36 @@ function LiveConversationBody({
   const resyncPending = resyncs.has(resyncKey);
   // One replacement per conversation, including same-tick activations and
   // switching away and back while its reads are still pending.
-  const resyncConversation = useCallback(async () => {
-    if (pendingResyncs.current.has(resyncKey)) return;
-    pendingResyncs.current.add(resyncKey);
-    setResyncs(new Set(pendingResyncs.current));
-    try {
-      resyncOrchestrationEventStream(apiBase);
-      await Promise.allSettled([
-        ...(transcriptReadFailed ? [reloadTranscript()] : []),
-        ...(activeOrchestrationSessionRead === 'error'
-          ? [onRetryOrchestrationSessions?.()]
-          : []),
-        ...(unverifiedOpen ? [onRetryConversationOpen?.()] : []),
-      ]);
-    } finally {
-      pendingResyncs.current.delete(resyncKey);
+  const resyncConversation = useCallback(
+    async (refreshReply: boolean) => {
+      if (pendingResyncs.current.has(resyncKey)) return;
+      pendingResyncs.current.add(resyncKey);
       setResyncs(new Set(pendingResyncs.current));
-    }
-  }, [
-    apiBase,
-    resyncKey,
-    transcriptReadFailed,
-    reloadTranscript,
-    activeOrchestrationSessionRead,
-    onRetryOrchestrationSessions,
-    unverifiedOpen,
-    onRetryConversationOpen,
-  ]);
+      try {
+        resyncOrchestrationEventStream(apiBase);
+        await Promise.allSettled([
+          ...(transcriptReadFailed || refreshReply ? [reloadTranscript()] : []),
+          ...(activeOrchestrationSessionRead === 'error'
+            ? [onRetryOrchestrationSessions?.()]
+            : []),
+          ...(unverifiedOpen ? [onRetryConversationOpen?.()] : []),
+        ]);
+      } finally {
+        pendingResyncs.current.delete(resyncKey);
+        setResyncs(new Set(pendingResyncs.current));
+      }
+    },
+    [
+      apiBase,
+      resyncKey,
+      transcriptReadFailed,
+      reloadTranscript,
+      activeOrchestrationSessionRead,
+      onRetryOrchestrationSessions,
+      unverifiedOpen,
+      onRetryConversationOpen,
+    ],
+  );
   const focusRecoveredComposer = useCallback(() => {
     const textarea = chatInput.textareaRef.current;
     const target = textarea?.disabled ? textarea.closest('fieldset') : textarea;
@@ -1065,48 +1068,6 @@ function LiveConversationBody({
   const streamCatchingUp = useStreamCatchingUp(apiBase);
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
-  // Live chat status shares the composer rail; replay keeps its recorded rows.
-  // On phones, Stop lives in the compact composer bar (when empty) or its
-  // whisper strip (when typing) so the status row stays slim.
-  const stoppingTurnId = stoppingReply(
-    activeSession,
-    transcript.enabled ? transcript.messages : activeSession.messages,
-  );
-  const {
-    pill: statusPill,
-    statusInPill,
-    resyncInPill,
-    stopInPill,
-  } = useChatStatusPill({
-    activeSession,
-    sessionSummary:
-      activeOrchestrationSessionRead === 'error'
-        ? null
-        : activeOrchestrationSession,
-    streamStatus,
-    turnLive: isTurnStreamLive(activeSession),
-    stopping:
-      !!stoppingTurnId ||
-      (!!activeSession.stopPending &&
-        !activeSession.conversationActivity?.openTurn &&
-        !activeSession.openTurnId &&
-        isTurnStreamLive(activeSession)),
-    enabled: !activeSession.replay,
-    stopControl: !isMobile && turnInFlight && (
-      <ConversationStopControl
-        onCancel={chatInput.handleCancel}
-        stopPending={!!activeSession.stopPending}
-      />
-    ),
-    windowRequests,
-    observationUnavailable: observationUnavailable || resyncPending,
-    resyncPending,
-    onResync: resyncConversation,
-    onRecoveryFocus: focusRecoveredComposer,
-    catchingUp: streamCatchingUp,
-    apiBase,
-    onOpenAgents: onOpenBackgroundTasks,
-  });
   /*
    * One transitional state for the whole conversation, from the two things
    * that are actually still in flight after a reload: the conversation-open
@@ -1161,6 +1122,44 @@ function LiveConversationBody({
       : transcriptPending
         ? stickyTranscriptRef.current.messages
         : transcript.messages;
+  // Live chat status shares the composer rail; replay keeps its recorded rows.
+  // On phones, Stop lives in the compact composer bar (when empty) or its
+  // whisper strip (when typing) so the status row stays slim.
+  const { stoppingTurnId, stopPending, stopping } = useComposerStop(
+    activeSession,
+    transcript.enabled ? displayedTranscriptMessages : activeSession.messages,
+    turnInFlight,
+  );
+  const {
+    pill: statusPill,
+    statusInPill,
+    resyncInPill,
+    stopInPill,
+  } = useChatStatusPill({
+    activeSession,
+    sessionSummary:
+      activeOrchestrationSessionRead === 'error'
+        ? null
+        : activeOrchestrationSession,
+    streamStatus,
+    turnLive: isTurnStreamLive(activeSession),
+    stopping,
+    enabled: !activeSession.replay,
+    stopControl: !isMobile && (turnInFlight || stopPending) && (
+      <ConversationStopControl
+        onCancel={chatInput.handleCancel}
+        stopPending={stopPending}
+      />
+    ),
+    windowRequests,
+    observationUnavailable: observationUnavailable || resyncPending,
+    resyncPending,
+    onResync: () => resyncConversation(stopping === 'delayed'),
+    onRecoveryFocus: focusRecoveredComposer,
+    catchingUp: streamCatchingUp,
+    apiBase,
+    onOpenAgents: onOpenBackgroundTasks,
+  });
   /*
    * Loading is the FIRST read of this session's transcript, not every refetch
    * after it. A turn ending bumps the history revision (and can re-key the
@@ -3965,7 +3964,7 @@ function LiveConversationBody({
             }}
             busySteeringKind={nativeSteering ? 'native' : 'safe-stop'}
             onQueueFollowUp={handleSendWithContext}
-            stopPending={!!activeSession.stopPending}
+            stopPending={stopPending}
             modelSupportsAttachments={modelSupportsAttachments}
             fileAttachmentsSupported={fileAttachmentsSupported}
             modelProviderLabel={
