@@ -869,13 +869,20 @@ There are four ways to connect a menu.
   `data-row-menu` and the `⋯` inside it answers a right-click and the menu key.
   It adds no touch hold. `PageRow` is marked already; Task outputs, Library
   files, saved themes and notification toasts mark theirs.
-- **The item has no `⋯` to open.** `useItemContextMenu` in
-  [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) takes the item's
-  actions and returns the gesture and the menu: Task cards, agents, Inbox
-  messages. The keyboard opens it under what is focused, and focus returns there.
-  Pass no actions when the item only opens; the platform then keeps the gesture.
+- **The item has no `⋯` to open.** Task cards, agents and Inbox messages pass
+  their actions to [`useItemContextMenu`](../../src-ui/src/components/ItemContextMenu.tsx).
+  The hook returns the gesture and the menu. The keyboard opens it under the
+  focused control and focus returns there. Pass no actions when the item only
+  opens so the platform keeps the gesture.
 - **The item places its own menu**, such as an inbox row or a file in the tree:
   render `ContextMenu` at the point.
+
+On desktop, moving the mouse over an Inbox chat or Task row starts loading
+[`InboxContextMenu`](../../src-ui/src/components/chat-dock/InboxContextMenu.tsx).
+If the user opens the menu first, [`MenuLoad`](../../src-ui/src/components/MenuLoad.tsx)
+keeps the original pointer or keyboard position while the commands load.
+Escape cancels that opening. If loading fails, Retry appears in the same place.
+The row's `⋯` button works immediately, even when the download fails.
 
 A right-click menu starts with what people most often do with the item, even
 when the item has a button for it, and ends with what removes it. It never holds
