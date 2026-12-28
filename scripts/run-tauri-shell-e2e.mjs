@@ -106,6 +106,13 @@ export const SHELL_E2E_LANES = [
     name: 'native-nearby-discovery',
     spec: 'tests/tauri-shell/native-nearby-discovery.e2e.ts',
     manual: true,
+    inputs: [
+      'STATION_NEARBY_INTERFACE',
+      'STATION_NEARBY_REMOTE_ORIGIN',
+      'STATION_NEARBY_REMOTE_PROJECT',
+      'STATION_NEARBY_REMOTE_SSH',
+      'STATION_NEARBY_REMOTE_TRAFFIC',
+    ],
   },
   {
     name: 'native-chat-dispatch',
@@ -190,6 +197,15 @@ function resolveShellBinary(requested, build) {
   return binary;
 }
 
+export function tauriShellLaneEnv(lane) {
+  return isolatedRunnerEnv([
+    ...(lane.inputs ?? []),
+    'STATION_TAURI_E2E_SITE_ORIGIN',
+    'STATION_TAURI_E2E_INJECT_ECHO_CLEANUP_FAILURE',
+    'STATION_TAURI_E2E_INJECT_ECHO_JOURNEY_FAILURE',
+  ]);
+}
+
 function main() {
   const requested = process.argv
     .slice(2)
@@ -228,15 +244,7 @@ function main() {
   for (const lane of lanes) {
     run(process.execPath, ['--import', 'tsx', lane.spec], {
       env: {
-        ...isolatedRunnerEnv([
-          'STATION_NEARBY_INTERFACE',
-          'STATION_NEARBY_REMOTE_ORIGIN',
-          'STATION_NEARBY_REMOTE_PROJECT',
-          'STATION_NEARBY_REMOTE_TRAFFIC',
-          'STATION_TAURI_E2E_SITE_ORIGIN',
-          'STATION_TAURI_E2E_INJECT_ECHO_CLEANUP_FAILURE',
-          'STATION_TAURI_E2E_INJECT_ECHO_JOURNEY_FAILURE',
-        ]),
+        ...tauriShellLaneEnv(lane),
         MISE_DATA_DIR:
           process.env.MISE_DATA_DIR ?? join(homedir(), '.local/share/mise'),
         ...lane.env,
