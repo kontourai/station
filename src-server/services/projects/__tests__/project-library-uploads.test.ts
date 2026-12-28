@@ -14,6 +14,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import * as pinned from '../project-library-directory.js';
 import {
+  namesWindowsDevice,
   ProjectLibraryPathError,
   ProjectLibraryPermissionError,
   ProjectLibraryUnavailableError,
@@ -391,21 +392,73 @@ test('a read refuses an outside file whose Library name is unlinked after it is 
   expect(await readFile(outside, 'utf8')).toBe('Outside bytes');
 });
 
-test('a read refuses bytes whose Library name now names another file', async () => {
-  const homeDir = makeTempDir('library-replaced-name-');
+// Windows never lets this happen: see the next test.
+test.skipIf(process.platform === 'win32')(
+  'a read refuses bytes whose Library name now names another file',
+  async () => {
+    const homeDir = makeTempDir('library-replaced-name-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+    afterFirstRead = async () => {
+      await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
+      await rename(
+        join(folder, 'notes', 'other.txt'),
+        join(folder, 'notes', 'report.txt'),
+      );
+    };
+    await expect(
+      library.read('project', 'notes/report.txt'),
+    ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+    afterFirstRead = undefined;
+    expect(
+      (await library.read('project', 'notes/report.txt')).bytes.toString(
+        'utf8',
+      ),
+    ).toBe('Replacement');
+  },
+);
+
+test.runIf(process.platform === 'win32')(
+  'Windows keeps another file from replacing one while it is read',
+  async () => {
+    const homeDir = makeTempDir('library-replace-refused-');
+    const library = new ProjectLibraryUploads({ homeDir });
+    const folder = library.folderFor('project');
+    await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+    const other = join(folder, 'notes', 'other.txt');
+    await writeFile(other, 'Replacement');
+    let refusal: unknown;
+    afterFirstRead = async () => {
+      refusal = await rename(other, join(folder, 'notes', 'report.txt')).then(
+        () => 'replaced',
+        (error: NodeJS.ErrnoException) => error.code,
+      );
+    };
+    const { bytes } = await library.read('project', 'notes/report.txt');
+    expect(refusal).toBe('EPERM');
+    expect(bytes.toString('utf8')).toBe('Original');
+  },
+);
+
+test('a read refuses bytes whose file was moved aside for another one', async () => {
+  const homeDir = makeTempDir('library-moved-aside-');
   const library = new ProjectLibraryUploads({ homeDir });
   const folder = library.folderFor('project');
   await library.write('project', 'notes/report.txt', Buffer.from('Original'));
+  const report = join(folder, 'notes', 'report.txt');
+  await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
+  let swapped = false;
   afterFirstRead = async () => {
-    await writeFile(join(folder, 'notes', 'other.txt'), 'Replacement');
-    await rename(
-      join(folder, 'notes', 'other.txt'),
-      join(folder, 'notes', 'report.txt'),
-    );
+    await rename(report, join(folder, 'notes', 'old.txt'));
+    await rename(join(folder, 'notes', 'other.txt'), report);
+    swapped = true;
   };
   await expect(
     library.read('project', 'notes/report.txt'),
   ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+  // The refusal is Station's, not one of the two moves failing.
+  expect(swapped).toBe(true);
   afterFirstRead = undefined;
   expect(
     (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
@@ -510,4 +563,21 @@ test('on a volume whose timestamps are too coarse to bind names, reads and listi
   expect(
     (await library.read('project', 'notes/report.txt')).bytes.toString('utf8'),
   ).toBe('Report');
+});
+
+test.each([
+  ['CON', true],
+  ['con.txt', true],
+  ['nul .txt', true],
+  ['notes/Aux.md', true],
+  ['com1/note.txt', true],
+  ['LPT\u00b2', true],
+  ['CONIN$', true],
+  ['console.txt', false],
+  ['com10.txt', false],
+  ['com.txt', false],
+  ['notes/my con.txt', false],
+  ['null.txt', false],
+])('%s is a Windows device: %s', (path, device) => {
+  expect(namesWindowsDevice(path)).toBe(device);
 });
