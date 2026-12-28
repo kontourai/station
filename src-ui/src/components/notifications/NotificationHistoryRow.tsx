@@ -6,9 +6,8 @@ import { formatNotificationTime } from '../../utils/notifications';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
-  contextMenuActions,
 } from '../AnchoredMenuActions';
-import { useItemContextMenu } from '../ContextMenu';
+import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
 import { SNOOZE_ACTION_LABEL } from '../inbox-row/snooze-presets';
 import { type InboxMark, InboxMarkTile } from './inboxPresentation';
 import { NoticeAction } from './NoticeAction';

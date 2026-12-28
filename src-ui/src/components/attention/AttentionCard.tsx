@@ -74,12 +74,11 @@ import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibrary
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
-  contextMenuActions,
 } from '../AnchoredMenuActions';
-import { useItemContextMenu } from '../ContextMenu';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
+import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
 import {

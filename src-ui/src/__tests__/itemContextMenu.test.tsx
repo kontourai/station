@@ -20,10 +20,8 @@ import {
   type OverflowMenuHandle,
 } from '../components/ActionOverflowMenu';
 import { ActionRow } from '../components/ActionRow';
-import {
-  type ContextMenuAction,
-  useItemContextMenu,
-} from '../components/ContextMenu';
+import { type ContextMenuAction } from '../components/ContextMenu';
+import { useItemContextMenu } from '../components/ItemContextMenu';
 import { useContextMenuGesture } from '../hooks/useContextMenuGesture';
 import { selectTextAt } from './selection-stub';
 

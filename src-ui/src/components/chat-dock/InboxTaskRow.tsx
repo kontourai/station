@@ -10,25 +10,27 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
+import { rowLinkUrl } from '../../hooks/useRowLinkActions';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import { AnchoredMenuActions } from '../AnchoredMenuActions';
 import { Button } from '../Button';
-import { ContextMenu, contextMenuAnchor } from '../ContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 import { CheckGlyph } from '../icons/Glyph';
 import { inboxRowActions } from '../inbox-row/inbox-row-actions';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { LazyBoundary } from '../LazyBoundary';
+import { MenuLoad } from '../MenuLoad';
+import { warmMenus } from '../menu-loader';
 import { Tag } from '../Tag';
 import {
   InboxRowProjectLine,
   type InboxRowProps,
   InboxRowSummary,
-  inboxContextActions,
   inboxRowMenuItems,
   isContextMenuKey,
   loadChatInboxDetailsSheet,
-  useWorkItemLinks,
+  workItemPath,
 } from './ChatDockInboxRows';
 
 // Home's open chats share the row primitives. Only the Inbox and its
@@ -86,7 +88,6 @@ export function InboxTaskRow({
     pinAction,
     copyActions,
   } = useInboxRowIdentityActions(item, facts);
-  const links = useWorkItemLinks(item, facts);
   const openContext = (
     element: HTMLElement,
     point: ContextMenuPoint | null,
@@ -94,7 +95,9 @@ export function InboxTaskRow({
     if (
       detailsOpen ||
       !rowButtonRef.current ||
-      (!rowActionsEnabled && (!menu || attention) && !links().length)
+      (!rowActionsEnabled &&
+        (!menu || attention) &&
+        !rowLinkUrl(workItemPath(item, facts)))
     )
       return false;
     rowButtonRef.current.focus();
@@ -135,6 +138,10 @@ export function InboxTaskRow({
       className={`chat-dock-inbox__row inbox-row inbox-row--card inbox-row--${chrome}${menu && !attention ? ' inbox-row--has-actions' : ''}${preview || attention ? ' inbox-row--task-preview' : ''}${attention ? ' inbox-row--task-attention' : ''}`}
       data-row-key={item.id}
       {...gesture}
+      onPointerMove={(event) => {
+        if (chrome === 'hover' && event.pointerType === 'mouse') warmMenus();
+        gesture.onPointerMove(event);
+      }}
     >
       {/* The visible row supplies its name in reading order after "Open task",
           as a chat row's does; only the attention reason outside it is a
@@ -189,20 +196,17 @@ export function InboxTaskRow({
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>
       {chrome === 'hover' && context && rowButtonRef.current && (
-        <ContextMenu
+        <MenuLoad
           at={context}
           origin={rowButtonRef.current}
-          label={`Actions for task ${item.title}`}
-          actions={inboxContextActions(
+          item={item}
+          path={workItemPath(item, facts)}
+          items={inboxRowMenuItems(
             attention
               ? actions.filter((action) => action.id === 'open')
               : actions,
-            rowButtonRef.current,
-            [
-              ...links(),
-              ...(rowActionsEnabled ? [pinAction, ...copyActions] : []),
-            ],
           )}
+          identity={rowActionsEnabled ? [pinAction, ...copyActions] : []}
           onClose={closeContext}
         />
       )}

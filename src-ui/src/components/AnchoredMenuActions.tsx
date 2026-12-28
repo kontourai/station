@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 import { AnchoredMenu } from './AnchoredMenu';
-import type { ContextMenuAction } from './ContextMenu';
 import { MoreGlyph } from './icons/Glyph';
 import './notifications/RowMenu.css';
 
@@ -32,26 +31,6 @@ export interface AnchoredMenuAction {
   hint?: string;
   /** A mark before the label. Decorative: the label names the item. */
   icon?: ReactNode;
-}
-
-/** The items of a row's `⋯` (`AnchoredMenuActions`), as rows of its right-click `ContextMenu`. */
-export function contextMenuActions(
-  items: readonly AnchoredMenuAction[],
-  trigger: () => HTMLButtonElement | null | undefined,
-): ContextMenuAction[] {
-  return items.map((item) => ({
-    key: item.id,
-    label: item.label,
-    group: item.group,
-    hint: item.hint,
-    disabled: item.disabled,
-    unavailable: item.unavailable,
-    tone: item.danger ? 'danger' : undefined,
-    onSelect: () => {
-      const button = trigger();
-      if (button) item.onSelect(button);
-    },
-  }));
 }
 
 export function AnchoredMenuActions({

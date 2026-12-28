@@ -119,6 +119,7 @@ describe('an automation row', () => {
         projectName={() => undefined}
         onOpen={vi.fn()}
         isRunning={() => false}
+        isWaiting={() => false}
         getMissedCount={() => 0}
         actions={{} as never}
         now={NOW}

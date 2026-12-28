@@ -35,6 +35,7 @@ import {
 import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
+import { loadMenus } from '../components/menu-loader';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -201,7 +202,7 @@ function expectSharedRowAnatomy(root: ParentNode) {
 // (`home-task-status-loader.test.tsx` covers that wait); these tests read
 // the loaded wording.
 beforeAll(async () => {
-  await loadHomeTaskStatus();
+  await Promise.all([loadHomeTaskStatus(), loadMenus()]);
 });
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {

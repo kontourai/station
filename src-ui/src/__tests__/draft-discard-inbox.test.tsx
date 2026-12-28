@@ -18,7 +18,8 @@ import {
   within,
 } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadMenus } from '../components/menu-loader';
 
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -164,6 +165,10 @@ async function discardAfterUndoWindow(
 }
 
 describe('#2312 discarding Drafts from the inbox', () => {
+  beforeAll(async () => {
+    await loadMenus();
+  });
+
   beforeEach(() => {
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();

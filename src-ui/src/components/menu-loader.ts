@@ -1,16 +1,16 @@
-type Panels = typeof import('./MenuPanels');
+type InboxMenuModule = typeof import('./chat-dock/InboxContextMenu');
 
-let panels: Panels | undefined;
-let pending: Promise<Panels> | undefined;
+let loaded: InboxMenuModule | undefined;
+let pending: Promise<InboxMenuModule> | undefined;
 
 export function loadedMenus() {
-  return panels;
+  return loaded;
 }
 
 export function loadMenus() {
-  pending ??= import('./MenuPanels').then(
+  pending ??= import('./chat-dock/InboxContextMenu').then(
     (module) => {
-      panels = module;
+      loaded = module;
       return module;
     },
     (error: unknown) => {

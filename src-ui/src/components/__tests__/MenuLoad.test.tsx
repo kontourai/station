@@ -8,13 +8,13 @@ import {
   screen,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { ActionOverflowMenu } from '../ActionOverflowMenu';
-import { useItemContextMenu } from '../ContextMenu';
-import * as realPanels from '../MenuPanels';
+import { InboxRow } from '../chat-dock/ChatDockInboxRows';
+import * as realPanels from '../chat-dock/InboxContextMenu';
 import * as loader from '../menu-loader';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -42,16 +42,29 @@ function rightClick() {
   expect(press.defaultPrevented).toBe(true);
 }
 
-function Row({ select }: { select: () => void }) {
-  const { gesture, menu } = useItemContextMenu({
-    label: 'Chat actions',
-    actions: [{ key: 'open', label: 'Open chat', onSelect: select }],
-  });
+function Row({ select, hold }: { select: () => void; hold?: () => void }) {
   return (
-    <div {...gesture}>
-      <button type="button">Harbor notes</button>
-      {menu}
-    </div>
+    <InboxRow
+      item={{
+        id: 'harbor',
+        kind: 'chat',
+        kindLabel: 'Direct chat',
+        title: 'Harbor notes',
+        projectLabel: 'Sketchbook',
+        agentLabel: 'Editor',
+        modelLabel: 'Default',
+        updatedAt: 1000,
+        lifecycleLabel: 'Recent',
+      }}
+      isCurrent={false}
+      isSnoozed={false}
+      now={2000}
+      chrome={hold ? 'touch' : 'hover'}
+      hoverCard={false}
+      onHoldRow={hold}
+      onActivate={select}
+      done={{ done: false, onSelect: vi.fn() }}
+    />
   );
 }
 
@@ -60,10 +73,10 @@ test('the first right-click claims the gesture immediately and keeps its point o
   const select = vi.fn();
   render(<Row select={select} />);
   rightClick();
-  expect(screen.getByRole('status').textContent).toMatch(/Loading actions/);
+  expect(screen.getByRole('menu').textContent).toContain('Loading actions…');
   expect(screen.queryByRole('menuitem')).toBeNull();
   await act(async () => request.resolve(realPanels));
-  const menu = screen.getByRole('menu', { name: 'Chat actions' });
+  const menu = screen.getByRole('menu', { name: 'Actions for Harbor notes' });
   expect(menu.style.left).toBe('104px');
   expect(menu.style.top).toBe('92px');
   const open = screen.getByRole('menuitem', { name: 'Open chat' });
@@ -88,15 +101,7 @@ test('Escape during a slow load prevents the late menu from opening', async () =
 test('a failed load offers Retry at the same row without executing the command', async () => {
   const request = coldStart();
   const select = vi.fn();
-  render(
-    <div data-row-menu="">
-      <span>Harbor notes</span>
-      <ActionOverflowMenu
-        label="Chat actions"
-        actions={[{ key: 'rename', label: 'Rename', onSelect: select }]}
-      />
-    </div>,
-  );
+  render(<Row select={select} />);
   rightClick();
   await act(async () => request.reject(new Error('Offline')));
   const retry = screen.getByRole('menuitem', { name: /load actions.*Retry/ });
@@ -106,11 +111,74 @@ test('a failed load offers Retry at the same row without executing the command',
     fireEvent.click(retry);
   });
   expect(request.load).toHaveBeenCalledTimes(2);
-  const rename = screen.getByRole('menuitem', { name: 'Rename' });
-  expect(document.activeElement).toBe(rename);
+  const open = screen.getByRole('menuitem', { name: 'Open chat' });
+  expect(document.activeElement).toBe(open);
   expect(screen.getByRole('menu').style.top).toBe('92px');
   expect(select).not.toHaveBeenCalled();
-  fireEvent.keyDown(rename, { key: 'Escape' });
+  fireEvent.keyDown(open, { key: 'Escape' });
   expect(screen.queryByRole('menu')).toBeNull();
   expect(select).not.toHaveBeenCalled();
+});
+
+test('the first Shift+F10 opens under the focused row and returns focus on Escape', async () => {
+  const request = coldStart();
+  const select = vi.fn();
+  render(<Row select={select} />);
+  const row = screen.getByRole('button', { name: /^Harbor notes/ });
+  row.focus();
+  vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(52, 76, 240, 48),
+  );
+  expect(fireEvent.keyDown(row, { key: 'F10', shiftKey: true })).toBe(false);
+  await act(async () => request.resolve(realPanels));
+  const menu = screen.getByRole('menu');
+  expect(menu.style.left).toBe('52px');
+  expect(menu.style.top).toBe('124px');
+  fireEvent.keyDown(screen.getByRole('menuitem', { name: 'Open chat' }), {
+    key: 'Escape',
+  });
+  expect(document.activeElement).toBe(row);
+  expect(select).not.toHaveBeenCalled();
+});
+
+test('moving a mouse over a row preloads commands without opening anything', () => {
+  coldStart();
+  render(<Row select={vi.fn()} />);
+  fireEvent.pointerMove(screen.getByText('Harbor notes'), {
+    pointerType: 'mouse',
+  });
+  expect(loader.warmMenus).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
+test('the ordinary More button opens immediately without the right-click module', () => {
+  const request = coldStart();
+  render(<Row select={vi.fn()} />);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Actions for Harbor notes' }),
+  );
+  expect(screen.getByRole('menuitem', { name: 'Mark done' })).toBeTruthy();
+  expect(request.load).not.toHaveBeenCalled();
+});
+
+test('a touch hold still selects the row without loading desktop commands', () => {
+  vi.useFakeTimers();
+  const request = coldStart();
+  const hold = vi.fn();
+  const select = vi.fn();
+  render(<Row select={select} hold={hold} />);
+  const row = screen.getByRole('button', { name: /^Harbor notes/ });
+  fireEvent.pointerDown(row, {
+    pointerType: 'touch',
+    button: 0,
+    isPrimary: true,
+  });
+  act(() => {
+    vi.advanceTimersByTime(500);
+  });
+  expect(hold).toHaveBeenCalledTimes(1);
+  expect(select).not.toHaveBeenCalled();
+  expect(request.load).not.toHaveBeenCalled();
+  expect(loader.warmMenus).not.toHaveBeenCalled();
+  expect(screen.queryByRole('menu')).toBeNull();
 });

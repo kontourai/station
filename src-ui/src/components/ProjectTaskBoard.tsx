@@ -38,9 +38,10 @@ import {
   useTaskStatusMove,
 } from '../views/task-workspace/useTaskStatusMove';
 import { Button } from './Button';
-import { type ContextMenuAction, useItemContextMenu } from './ContextMenu';
+import { type ContextMenuAction } from './ContextMenu';
 import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
+import { useItemContextMenu } from './ItemContextMenu';
 import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
 import './InlineLink.css';
 import { Empty } from './state';

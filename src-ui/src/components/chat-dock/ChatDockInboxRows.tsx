@@ -22,7 +22,7 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
-import { useRowLinkActions } from '../../hooks/useRowLinkActions';
+import { rowLinkUrl } from '../../hooks/useRowLinkActions';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { wantsNativeContextMenu } from '../../lib/native-context-menu';
@@ -45,14 +45,9 @@ import { type WorkStatus, workStatusText } from '../../views/home/work-status';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
-  contextMenuActions,
 } from '../AnchoredMenuActions';
 import { Button } from '../Button';
-import {
-  ContextMenu,
-  type ContextMenuAction,
-  contextMenuAnchor,
-} from '../ContextMenu';
+import { contextMenuAnchor } from '../ContextMenu';
 import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
@@ -89,6 +84,8 @@ import { useRowArrival } from '../inbox-row/RowArrival';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
+import { MenuLoad } from '../MenuLoad';
+import { warmMenus } from '../menu-loader';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import {
   ResponsiveDialogHeader,
@@ -411,41 +408,26 @@ export function inboxRowMenuItems(
 
 // Resolve the route only when a menu is requested. A tab key, a peer's
 // conversation and an Activity fallback are not local conversation URLs.
-export function useWorkItemLinks(item: HomeWorkItem, facts?: WorkFacts) {
-  const links = useRowLinkActions();
-  return () => {
-    if (
-      item.kind === 'remote-session' ||
-      item.environmentId ||
-      item.delegationEnvironmentKind === 'peer' ||
-      facts?.station ||
-      facts?.hostDetails === false
-    )
-      return [];
-    if (item.kind === 'task') {
-      return item.id
-        ? links(getPathForView({ type: 'task', taskId: item.id }))
-        : [];
-    }
-    const action = resolveWorkItemOpenAction(item);
-    const chatId =
-      action.kind === 'rehydrate'
-        ? action.conversationId
-        : action.kind === 'focus'
-          ? item.conversationId
-          : undefined;
-    return chatId ? links(getPathForView({ type: 'chats', chatId })) : [];
-  };
-}
-
-export function inboxContextActions(
-  actions: readonly InboxRowAction[],
-  trigger: HTMLButtonElement,
-  afterOpen: ContextMenuAction[],
-): ContextMenuAction[] {
-  const items = contextMenuActions(inboxRowMenuItems(actions), () => trigger);
-  items.splice(items[0]?.key === 'open' ? 1 : 0, 0, ...afterOpen);
-  return items;
+export function workItemPath(item: HomeWorkItem, facts?: WorkFacts) {
+  if (
+    item.kind === 'remote-session' ||
+    item.environmentId ||
+    item.delegationEnvironmentKind === 'peer' ||
+    facts?.station ||
+    facts?.hostDetails === false
+  )
+    return null;
+  if (item.kind === 'task') {
+    return item.id ? getPathForView({ type: 'task', taskId: item.id }) : null;
+  }
+  const action = resolveWorkItemOpenAction(item);
+  const chatId =
+    action.kind === 'rehydrate'
+      ? action.conversationId
+      : action.kind === 'focus'
+        ? item.conversationId
+        : undefined;
+  return chatId ? getPathForView({ type: 'chats', chatId }) : null;
 }
 
 export function isContextMenuKey(event: React.KeyboardEvent) {
@@ -459,29 +441,6 @@ export function isContextMenuKey(event: React.KeyboardEvent) {
       clientY: 0,
     })
   );
-}
-
-// The draft button owns the wait and Undo. Never let a menu opened
-// during that wait turn an expired Undo into a new discard.
-function draftContextAction(button: HTMLButtonElement): ContextMenuAction {
-  const action = button.dataset.draftAction;
-  const undo = action === 'undo';
-  const disabled = button.matches(':disabled, [aria-disabled="true"]');
-  return {
-    key: 'discard-draft',
-    label: undo ? 'Undo draft discard' : 'Discard draft',
-    disabled,
-    disabledReason: disabled ? button.dataset.disabledReason : undefined,
-    tone: undo ? undefined : 'danger',
-    onSelect: () => {
-      if (
-        button.isConnected &&
-        button.dataset.draftAction === action &&
-        !button.matches(':disabled, [aria-disabled="true"]')
-      )
-        button.click();
-    },
-  };
 }
 
 function InboxPinIndicator() {
@@ -1011,7 +970,6 @@ export function InboxRow({
   useEffect(() => {
     if (detailsOpen) closeHover();
   }, [detailsOpen, closeHover]);
-  const links = useWorkItemLinks(item, facts);
   const identityMenu = rowActionsEnabled && !chatList;
   const openContext = (
     element: HTMLElement,
@@ -1021,7 +979,7 @@ export function InboxRow({
       chatList?.option ||
       detailsOpen ||
       !rowButtonRef.current ||
-      (!identityMenu && !hasActions && !links().length)
+      (!identityMenu && !hasActions && !rowLinkUrl(workItemPath(item, facts)))
     )
       return false;
     rowButtonRef.current.focus();
@@ -1246,6 +1204,12 @@ export function InboxRow({
         swipe.onPointerDown(event);
       }}
       onPointerMove={(event) => {
+        if (
+          chrome === 'hover' &&
+          !chatList?.option &&
+          event.pointerType === 'mouse'
+        )
+          warmMenus();
         gesture.onPointerMove(event);
         swipe.onPointerMove(event);
       }}
@@ -1650,44 +1614,20 @@ export function InboxRow({
           />
         )}
       {chrome === 'hover' && context && rowButtonRef.current && (
-        <ContextMenu
+        <MenuLoad
           at={context}
           origin={rowButtonRef.current}
-          label={`Actions for ${item.title}`}
-          actions={inboxContextActions(
+          item={item}
+          path={workItemPath(item, facts)}
+          items={inboxRowMenuItems(
             chatList
               ? actions.filter((action) => action.id === 'open')
               : actions,
-            rowButtonRef.current,
-            [
-              ...links(),
-              ...(identityMenu ? [pinAction, ...copyActions] : []),
-              ...(identityMenu && hoverCard
-                ? [
-                    {
-                      key: 'details',
-                      label: 'View details',
-                      onSelect: openDetails,
-                    },
-                  ]
-                : []),
-              ...(identityMenu && onCloseChat
-                ? [
-                    {
-                      key: 'close-chat',
-                      label: 'Close chat',
-                      onSelect: () => {
-                        if (rowButtonRef.current)
-                          onCloseChat(item, rowButtonRef.current);
-                      },
-                    },
-                  ]
-                : []),
-              ...(serverDiscard && !chatList && discardButtonRef.current
-                ? [draftContextAction(discardButtonRef.current)]
-                : []),
-            ],
           )}
+          identity={identityMenu ? [pinAction, ...copyActions] : []}
+          openDetails={identityMenu && hoverCard ? openDetails : undefined}
+          closeChat={identityMenu ? onCloseChat : undefined}
+          discard={serverDiscard && !chatList ? discardButtonRef.current : null}
           onClose={closeContext}
         />
       )}

@@ -20,11 +20,9 @@ import {
 } from '../../components/agent-provenance';
 import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
-import {
-  type ContextMenuAction,
-  useItemContextMenu,
-} from '../../components/ContextMenu';
+import { type ContextMenuAction } from '../../components/ContextMenu';
 import { InlineLink } from '../../components/InlineLink';
+import { useItemContextMenu } from '../../components/ItemContextMenu';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';

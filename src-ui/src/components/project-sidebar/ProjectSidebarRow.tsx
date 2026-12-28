@@ -108,7 +108,7 @@ export function ProjectSidebarRow({
   useEffect(() => {
     setMenuOpen(false);
     setExpanded(undefined);
-    setMenuRequest(0);
+    setMenuRequest(undefined);
   }, [collapsed, pathname]);
   const viewsExpanded = expanded ?? isActive;
   const showProjectViews = !collapsed && viewsExpanded;
