@@ -72,7 +72,9 @@
   margin-block-start: auto;
   min-block-size: var(--attached-notice-line);
   border-width: 0;
-  box-shadow: inset 0 0 0 var(--k-border-thin) var(--tone-line);
+  outline: var(--k-border-thin) solid var(--tone-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
+  box-shadow: none;
   line-height: 1.1;
 }
 /* After the last row there is room for all of it. */
