@@ -242,29 +242,35 @@ export function ProjectSidebarRow({
   const endTouch = () => {
     touchDown.current = false;
   };
-  const requestMenu = (event: React.MouseEvent | React.KeyboardEvent) => {
-    if (!hasActions) return;
-    let point: ContextMenuPoint | null;
-    if ('key' in event) {
-      if (
-        !(
-          event.target instanceof Node &&
-          event.currentTarget.contains(event.target)
-        ) ||
-        !requestsContextMenu(event.nativeEvent)
-      )
-        return;
-      point = null;
-    } else {
-      if (phone || touchDown.current) return;
-      const at = rowMenuPoint(event.nativeEvent, event.currentTarget);
-      if (at === undefined) return;
-      point = at;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    setMenuRequest({ point });
-  };
+  // Delegate to the row's buttons, including the lazy actions trigger.
+  // Native events from a portalled menu never pass through this row.
+  const bindMenu = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (!row || !hasActions) return;
+      const requestMenu = (event: MouseEvent | KeyboardEvent) => {
+        let point: ContextMenuPoint | null;
+        if ('key' in event) {
+          if (!requestsContextMenu(event)) return;
+          point = null;
+        } else {
+          if (phone || touchDown.current) return;
+          const at = rowMenuPoint(event, row);
+          if (at === undefined) return;
+          point = at;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        setMenuRequest({ point });
+      };
+      row.addEventListener('contextmenu', requestMenu);
+      row.addEventListener('keydown', requestMenu);
+      return () => {
+        row.removeEventListener('contextmenu', requestMenu);
+        row.removeEventListener('keydown', requestMenu);
+      };
+    },
+    [hasActions, phone],
+  );
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
 
@@ -343,8 +349,7 @@ export function ProjectSidebarRow({
     >
       <div
         className="sidebar__project-row-main"
-        onContextMenu={requestMenu}
-        onKeyDown={requestMenu}
+        ref={bindMenu}
         onPointerDown={(event) => {
           touchDown.current = event.pointerType === 'touch';
         }}
