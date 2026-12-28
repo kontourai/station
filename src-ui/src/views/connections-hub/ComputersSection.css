@@ -56,7 +56,7 @@
 .connections-computers__note > p + .editor-field,
 .connections-computers__note > section > p + .editor-field,
 .station-dialog__body > .connections-computers__note + .editor-field {
-  margin-block-start: var(--space-8);
+  margin-block-start: var(--k-space-4);
 }
 
 .connections-computers__alert {
