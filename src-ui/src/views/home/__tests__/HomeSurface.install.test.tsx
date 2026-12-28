@@ -295,11 +295,12 @@ function model(overrides: Record<string, unknown> = {}) {
 
 /** The card's Install, once the host has said this person may use it. */
 async function installButton(name: string) {
-  const button = (await screen.findByRole('button', {
-    name,
-  })) as HTMLButtonElement;
-  await waitFor(() => expect(button.disabled).toBe(false));
-  return button;
+  // Looked up each time: the card is another one once the host is asked.
+  return waitFor(() => {
+    const button = screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(button.disabled).toBe(false);
+    return button;
+  });
 }
 
 function renderHome(overrides: Record<string, unknown> = {}) {
