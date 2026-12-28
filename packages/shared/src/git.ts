@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, posix, resolve } from 'node:path';
 import { outputDespiteHolder } from './windows-system-utility.mjs';
 
 /**
@@ -62,13 +62,13 @@ export function gitCommand(
 ): string {
   if (host.platform !== 'darwin') return 'git';
   const holdsGit = (directory: string) =>
-    host.exists(join(directory, 'usr/bin/git')) ||
-    host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
+    host.exists(posix.join(directory, 'usr/bin/git')) ||
+    host.exists(posix.join(directory, 'Contents/Developer/usr/bin/git'));
   const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
   if (holdsGit(chosen)) return 'git';
   const first = (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    .map((directory) => join(directory || '.', 'git'))
+    .split(posix.delimiter)
+    .map((directory) => posix.join(directory || '.', 'git'))
     .find(host.exists);
   if (first !== APPLE_GIT) return 'git';
   const selected = host.developerDir(env);
