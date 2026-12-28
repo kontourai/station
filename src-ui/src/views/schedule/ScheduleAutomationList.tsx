@@ -54,12 +54,16 @@ function whoAndWhere(
   const slug = automationAgentSlug(job);
   const agent = slug ? agents.find((entry) => entry.slug === slug) : undefined;
   const where = automationDestination(job, projectName);
-  const who = [agent?.name ?? slug, agent?.engineDisplayName]
-    .filter(Boolean)
+  const parts = [agent?.name ?? slug, agent?.engineDisplayName]
+    .map((part) => part?.trim())
+    .filter(Boolean);
+  if (!parts.length) return where;
+  parts.push(where.charAt(0).toLowerCase() + where.slice(1));
+  return parts
+    .filter(
+      (part, index) => part?.toLowerCase() !== parts[index - 1]?.toLowerCase(),
+    )
     .join(' · ');
-  return who
-    ? `${who} · ${where.charAt(0).toLowerCase()}${where.slice(1)}`
-    : where;
 }
 
 /** The strip's squares: shape as well as colour, one per run, oldest first. */
