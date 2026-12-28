@@ -151,7 +151,10 @@ async function mockFirstRunStation(
       await route.fulfill(
         json({
           ...UNCONFIGURED_STATUS,
-          devicePresentation: { deviceClass: 'paired', hostName: 'Studio Mac' },
+          devicePresentation: {
+            deviceClass: 'paired',
+            hostName: 'the Station computer',
+          },
         }),
       );
       return;
@@ -283,6 +286,12 @@ test.describe('First launch of an unconfigured Station', () => {
       await expect.poll(() => asked).toBe(true);
       const before = await places();
       expect(before).toHaveLength(3);
+      await expect(
+        choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeDisabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
+      ).toBeDisabled();
       await capture('at-once');
       // Longer than a moment: Install says what it waits for.
       await expect(choice.getByText('Checking…')).toHaveCount(2);
@@ -291,6 +300,9 @@ test.describe('First launch of an unconfigured Station', () => {
       release();
       await expect(
         choice.getByRole('button', { name: 'Install Claude Code' }),
+      ).toBeEnabled();
+      await expect(
+        choice.getByRole('button', { name: 'Install Codex' }),
       ).toBeEnabled();
       await expect(choice.getByText('Checking…')).toHaveCount(0);
       expect(await places()).toEqual(before);
@@ -308,10 +320,13 @@ test.describe('First launch of an unconfigured Station', () => {
       const choice = page.getByTestId('home-engine-choice');
       for (const { id, install } of NATIVE_ENGINE_INSTALLS.slice(0, 2)) {
         const card = choice.locator(`[data-engine="${id}"]`);
-        await expect(card).toContainText('Studio Mac');
+        await expect(card).toContainText('the Station computer');
         await expect(
           card.getByText(install.linux?.command ?? '', { exact: true }),
         ).toBeVisible();
+        await expect(
+          card.getByRole('button', { name: 'Copy command' }),
+        ).toBeEnabled();
         await expect(
           card.getByRole('button', { name: /^Install / }),
         ).toHaveCount(0);

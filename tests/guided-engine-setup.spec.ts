@@ -19,6 +19,28 @@ const json = (data: unknown) => ({
   body: JSON.stringify({ success: true, data }),
 });
 
+// Keep the real device class and status, with a neutral label in every picture.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/system/status', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const status = await response.json();
+    expect(status.devicePresentation).toBeTruthy();
+    await route.fulfill({
+      response,
+      json: {
+        ...status,
+        devicePresentation: {
+          ...status.devicePresentation,
+          hostName: 'the Station computer',
+          stationName: 'the Station computer',
+        },
+      },
+    });
+  });
+});
+
 /** Kept with the run, and beside it where somebody asked for the pictures. */
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await page.screenshot({
@@ -710,7 +732,7 @@ const TOOL_STATES = [
   { name: 'refused', tool: { failure: 'not-as-published' }, login: null },
   { name: 'unreachable', tool: { failure: 'unreachable' }, login: null },
   { name: 'signed-out', tool: { found: 'station' }, login: null },
-  { name: 'signed-in', tool: { found: 'station' }, login: 'maya' },
+  { name: 'signed-in', tool: { found: 'station' }, login: 'example-account' },
 ] as const;
 for (const width of [390, 1440]) {
   for (const theme of ['light', 'dark'] as const) {
@@ -765,7 +787,9 @@ for (const width of [390, 1440]) {
         .getByRole('main')
         .getByText('Claude Code', { exact: true })
         .first();
-      const tools = page.getByRole('region', { name: /^Tools on / });
+      const tools = page.getByRole('region', {
+        name: /^Tools on the Station computer/,
+      });
       for (state of TOOL_STATES) {
         await page.goto('/customize/engines');
         await expect(tools).toBeVisible({ timeout: 30_000 });
@@ -773,12 +797,35 @@ for (const width of [390, 1440]) {
         expect((await engine.boundingBox())?.y).toBeLessThan(
           (await tools.boundingBox())?.y ?? 0,
         );
-        await expect(tools.getByText('GitHub', { exact: true })).toBeVisible();
+        // The account and installation can arrive after the tool names.
+        const expected = {
+          'nothing-there': 'Install Git',
+          'installing-git': 'Installing Git…',
+          fetching: 'Getting it…',
+          refused: 'The download wasn’t what GitHub published',
+          unreachable: 'Couldn’t reach GitHub',
+          'signed-out': 'Signed out',
+          'signed-in': 'Signed in as example-account',
+        };
+        await expect(
+          tools.getByText(expected[state.name], { exact: true }),
+        ).toBeVisible();
+        if (state.name === 'fetching')
+          await expect(tools.getByRole('progressbar')).toHaveAttribute(
+            'value',
+            String(state.tool.received),
+          );
         // One button each, beside the name and not under it.
-        for (const row of await tools.locator('.page-row').all()) {
+        const rows = tools.locator('.page-row');
+        await expect(rows).toHaveCount(2);
+        for (const [index, row] of (await rows.all()).entries()) {
+          await expect(
+            row.getByText(index === 0 ? 'Git' : 'GitHub', { exact: true }),
+          ).toBeVisible();
           const button = row.locator('.page-row__control button');
-          if ((await button.count()) === 0) continue;
-          await expect(button).toHaveCount(1);
+          const installedGit = index === 0 && !('git' in state);
+          await expect(button).toHaveCount(installedGit ? 0 : 1);
+          if (installedGit) continue;
           const name = await row.locator('.page-row__title').boundingBox();
           const place = await button.boundingBox();
           expect(place?.x).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
@@ -795,7 +842,6 @@ for (const width of [390, 1440]) {
           `tools-${state.name}-${width}-${theme}.png`,
         );
       }
-      await expect(tools.getByText('Signed in as maya')).toBeVisible();
       // Everything is fine: two calm rows, one of them without a button.
       await expect(tools.getByRole('button')).toHaveCount(1);
     });
