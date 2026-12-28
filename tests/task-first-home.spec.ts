@@ -901,7 +901,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     page,
   }) => {
     const commands: Array<Record<string, unknown>> = [];
-    await mockTaskFirstHome(page, { commands });
+    await mockTaskFirstHome(page, { commands, assistant: true });
     await page.goto('/');
     // No chrome banner belongs in this fixture: `BannerHost` renders nothing
     // when its stack is empty, so a regressed fixture (or an unrouted endpoint
@@ -1001,7 +1001,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     expect(commands[0]?.input).toMatchObject({
       message: prompt,
       target: {
-        agent: 'codex-agent',
+        agent: 'station',
         workspace: { kind: 'project', projectSlug: 'station' },
       },
     });
@@ -1023,7 +1023,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
           await page.setViewportSize({ width, height: 900 });
           await page.emulateMedia({ colorScheme });
           const commands: Array<Record<string, unknown>> = [];
-          await mockTaskFirstHome(page, { commands });
+          await mockTaskFirstHome(page, { commands, assistant: true });
           let unavailable = true;
           let blockedRequests = 0;
           await page.route('**/*HelpMenuController*', async (route) => {
@@ -1079,7 +1079,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
             .toEqual(['sendExecutionMessage']);
           expect(commands[0]?.input).toMatchObject({
             target: {
-              agent: 'codex-agent',
+              agent: 'station',
               workspace: { kind: 'project', projectSlug: 'station' },
             },
           });
