@@ -322,8 +322,9 @@ async function pick(picked: { id: string } = conversation) {
 }
 
 async function conversationRecovery() {
-  await screen.findByText("Couldn't check this chat.");
-  return within(screen.getByRole('status'));
+  // The list beside it has a status line of its own.
+  const words = await screen.findByText("Couldn't check this chat.");
+  return within(words.closest<HTMLElement>('[role="status"]')!);
 }
 
 describe('ChatDock picker recovery follows the server on Start new chat', () => {
