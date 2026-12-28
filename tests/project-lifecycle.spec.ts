@@ -408,7 +408,12 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
-    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+    // Without the list of extensions Station warns for nine seconds, over the
+    // buttons of the page's heading.
+    if (
+      ['/api/attention', '/api/plugins'].includes(path) &&
+      (await fulfillStationShellRead(route))
+    )
       return;
     await route.fulfill(json({ success: true, data: [] }));
   });
