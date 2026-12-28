@@ -301,6 +301,12 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   /** Overrides `CONNECTION_CHECK_TIMEOUT_MS` for a read with less time. */
   checkTimeoutMs?: number;
+  /**
+   * `true` ends the engines' models and commands with the checks too, for a
+   * read that has to be over in time. An engine that was still busy with them
+   * is listed without its own list.
+   */
+  discoveryEndsWithChecks?: boolean;
   /** Engines checked at once; one that never answers holds its place. */
   concurrency?: number;
   /** Only this engine connection, so that it waits for no other one. */
@@ -2036,6 +2042,7 @@ export class ConnectionService {
       appConfig?: AppConfig;
       signal?: AbortSignal;
       checkSignal?: AbortSignal;
+      discoveryEndsWithChecks?: boolean;
       concurrency?: number;
       only?: string;
       includeCommands?: boolean;
@@ -2107,6 +2114,7 @@ export class ConnectionService {
       kind: 'runtime-capability-inventory',
       signal: options.signal,
       checkSignal: options.checkSignal ?? connectionCheckSignal(),
+      discoveryEndsWithChecks: options.discoveryEndsWithChecks,
       concurrency: options.concurrency,
       ...(options.only === undefined ? {} : { only: options.only }),
       includeCommands: options.includeCommands,

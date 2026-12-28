@@ -356,6 +356,28 @@ describe('starting while an engine or model server is silent', () => {
     },
   );
 
+  test.each(['/', '/agents/catalog'])(
+    'the Connections list at %s still answers when a ready engine never lists its models',
+    async (path) => {
+      const codex = engine('codex', async () => READY);
+      const never = vi.fn(() => new Promise<never>(() => undefined));
+      codex.listModelCatalog = never;
+      codex.getCommands = never;
+      const { runtime } = createRuntime({ adapters: [codex] });
+      const app = createConnectionRoutes(runtime.connectionService);
+
+      const response = await within(Promise.resolve(app.request(path)));
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: Array<{ id: string; status: string }>;
+      };
+      expect(data.find(({ id }) => id === 'codex')?.status).toBe('ready');
+      expect(never).toHaveBeenCalled();
+      // Its lists end before the route's own five seconds do, too.
+      expect(Math.max(...requested)).toBeLessThan(5_000);
+    },
+  );
+
   test('turning a silent provider off does not wait for it to answer', async () => {
     const silent = await silentServer();
     const saved = {

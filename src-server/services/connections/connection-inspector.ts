@@ -85,6 +85,8 @@ type ConnectionInspectionRequest = {
    * engines that did keep their result. `signal` ends the whole read instead.
    */
   checkSignal?: AbortSignal;
+  /** Models and commands end with `checkSignal` too, not at their own limit. */
+  discoveryEndsWithChecks?: boolean;
   concurrency?: number;
   /** Only this connection, so that it waits for no other one. */
   only?: string;
@@ -509,7 +511,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       try {
         const listCatalog = adapter.listModelCatalog?.bind(adapter);
         const listModels = adapter.listModels?.bind(adapter);
-        const discoverySignal = discoveryLimit(request.signal);
+        const discoverySignal = discoveryLimit(request);
         const discoveryOptions = {
           signal: discoverySignal,
           maxEntries: MODEL_OPTION_MAX_ENTRIES,
@@ -578,7 +580,7 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
       request.includeCommands !== false
     ) {
       try {
-        const commandsSignal = discoveryLimit(request.signal);
+        const commandsSignal = discoveryLimit(request);
         commands = await raceWithSignal(
           this.observeAdapter(
             adapter,
@@ -770,8 +772,14 @@ class ConnectionInspectorImplementation implements ConnectionInspector {
   }
 }
 
-function discoveryLimit(signal: AbortSignal | undefined): AbortSignal {
-  const limit = AbortSignal.timeout(ENGINE_DISCOVERY_LIMIT_MS);
+function discoveryLimit({
+  signal,
+  checkSignal,
+  discoveryEndsWithChecks,
+}: ConnectionInspectionRequest): AbortSignal {
+  const limit =
+    (discoveryEndsWithChecks ? checkSignal : undefined) ??
+    AbortSignal.timeout(ENGINE_DISCOVERY_LIMIT_MS);
   return signal ? AbortSignal.any([signal, limit]) : limit;
 }
 

@@ -59,6 +59,7 @@ const CONNECTION_INVENTORY_DEADLINE_MS = 5_000;
 /**
  * Less than the whole read has, so a connection that does not answer is listed
  * as not checked, where a person can turn it off, instead of ending the list.
+ * The same goes for an engine that is ready but slow to list its models.
  */
 const CONNECTION_INVENTORY_CHECK_TIMEOUT_MS = 3_500;
 
@@ -268,6 +269,7 @@ export function createConnectionRoutes(
         await connectionService.listConnections({
           signal,
           checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+          discoveryEndsWithChecks: true,
         })
       ).map(redactConnectionSecrets),
     })),
@@ -312,6 +314,7 @@ export function createConnectionRoutes(
         await connectionService.listRuntimeConnectionCatalog({
           signal,
           checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+          discoveryEndsWithChecks: true,
         })
       ).map(redactConnectionSecrets),
     })),
