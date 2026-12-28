@@ -42,8 +42,6 @@ import {
   type NewChatModalContextOption,
   type NewChatWorkspaceHint,
   resolveNewChatAgentEnable,
-  resolveNewChatAgentUnavailability,
-  scheduleSelectedAgentVisibility,
   workspaceHintText,
 } from '../modals/new-chat-modal-utils';
 import {
@@ -61,6 +59,10 @@ import {
 } from '../state';
 import { AgentPickerGroups, NO_AGENT_SETUP_HINT } from './AgentPickerRow';
 import { ContextPickerOptions, CwdBreadcrumb } from './ContextPickerOptions';
+import {
+  resolveNewChatAgentUnavailability,
+  scheduleSelectedAgentVisibility,
+} from './startPickerPresentation';
 // The menus reuse the composer popover shell (`.composer-popover-*`).
 import '../chat/chat.css';
 import '../control-surfaces.css';

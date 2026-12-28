@@ -19,9 +19,9 @@ import { agentRunnability } from '../agent-runnability';
 import { engineChipLabel } from '../badges/EngineChip';
 import { normalizedDisplayLabel } from '../chat/message-bubble/MessageAttribution';
 import { AgentIcon } from '../icons/AgentIcon';
-import { resolveNewChatAgentUnavailability } from '../modals/new-chat-modal-utils';
 import { Tag } from '../Tag';
 import { contextGlyph } from './ContextPickerOptions';
+import { resolveNewChatAgentUnavailability } from './startPickerPresentation';
 import './AgentPickerRow.css';
 
 /**

@@ -153,6 +153,12 @@ import {
 import { engineSignInLine } from '../engine-sign-in/engine-sign-in-line';
 import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
+import {
+  modelPickerProviders,
+  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+  resolveNewChatAgentUnavailability,
+  scheduleSelectedAgentVisibility,
+} from '../chat-start/startPickerPresentation';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
 import { HomeFolderLabel } from '../HomeFolderLabel';
@@ -165,15 +171,11 @@ import { describeReadFailure, Empty, ErrorState, SkeletonList } from '../state';
 import { AutomaticEnginePreparation } from './AutomaticEnginePreparation';
 import {
   GLOBAL_CONTEXT,
-  modelPickerProviders,
-  NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
-  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
-  scheduleSelectedAgentVisibility,
   withProjectRunLocations,
   workspaceHintText,
 } from './new-chat-modal-utils';
