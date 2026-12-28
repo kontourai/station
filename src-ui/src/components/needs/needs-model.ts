@@ -180,8 +180,9 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   needs_input: attentionWord('answer'),
   'task-question': attentionWord('answer'),
   'follow-up-due': 'Follow-up due',
-  'automations-held': "Automations won't run",
-  'access-tokens-waiting': 'Access tokens stopped working',
+  // Their titles say what happened, so these say what is asked.
+  'automations-held': 'Take over what you want to keep',
+  'access-tokens-waiting': 'Keep or revoke under People',
   'login-owner': 'A sign-in that may be yours',
 };
 

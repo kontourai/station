@@ -51,10 +51,15 @@ import {
 } from '../../components/notifications/inbox-lists';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import { useInboxContext } from '../../components/notifications/inboxContext';
+import { MENTIONS_EMPTY } from '../../components/notifications/person-mentions';
 import {
   snoozeMenuItems,
   useInboxSnooze,
 } from '../../components/notifications/snooze';
+import {
+  needsYouHere,
+  useUnsentHere,
+} from '../../components/notifications/unsent-here';
 import { unsentMessages } from '../../components/notifications/unsent-messages';
 import {
   useMarkChatOpened,
@@ -129,7 +134,7 @@ export function InboxPage({
         />
       </div>
     );
-  if (inbox.member) return <MemberInbox />;
+  if (inbox.member) return <MemberInbox authority={authority} />;
   return (
     <Inbox
       // Another Station, or another person on it, starts with an empty page.
@@ -144,9 +149,20 @@ export function InboxPage({
 /**
  * RD-7: a Project member's Inbox is what is for them. Requests and the
  * Station's activity go to its owner, so the page says so rather than showing
- * lists it cannot read.
+ * lists it cannot read. What this device could not send is theirs, and the
+ * bell counts it.
  */
-function MemberInbox() {
+function MemberInbox({ authority }: { authority: Authority }) {
+  const unsent = useUnsentHere();
+  const { namespace, observation } = useAuthorityPersistence();
+  const station =
+    namespace && observation
+      ? {
+          authorityNamespace: namespace,
+          environmentId: observation.environmentId,
+          apiBase: authority.apiBase,
+        }
+      : undefined;
   return (
     <div className="inbox-page" data-columns="1">
       <div className="inbox-page__column">
@@ -154,15 +170,30 @@ function MemberInbox() {
           Requests and Station activity go to this Station's owner. Mentions of
           you in your Projects are here.
         </p>
-        <ForYou
-          empty={
-            <Empty
-              variant="prominent"
-              label="No mentions yet"
-              description="When someone mentions you in one of your Projects, it shows here."
-            />
-          }
-        />
+        {unsent.length > 0 && (
+          <section
+            className="inbox-page__section"
+            aria-labelledby="inbox-needs"
+          >
+            <div className="inbox-page__heading">
+              <h2 id="inbox-needs">
+                Needs you <span>{needsYouHere(undefined, unsent)}</span>
+              </h2>
+            </div>
+            <div className="inbox-page__card inbox-page__card--needs">
+              <ul className="needs-list">
+                {unsent.map((message) => (
+                  <UnsentRow
+                    key={message.id}
+                    message={message}
+                    station={station}
+                  />
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+        <ForYou empty={<Empty variant="prominent" {...MENTIONS_EMPTY} />} />
       </div>
     </div>
   );

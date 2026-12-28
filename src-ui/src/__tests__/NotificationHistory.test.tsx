@@ -214,6 +214,15 @@ function updates(n = 1): Notification[] {
   }));
 }
 
+test("a member's bell is never blank: it says where mentions will appear", () => {
+  // A member reads neither the requests nor the activity, and waits for none.
+  attention = undefined as never;
+  notifications = undefined as never;
+  mount(true, true);
+  expect(screen.getByText('No mentions yet')).toBeTruthy();
+  expect(screen.queryByText('Nothing needs you')).toBeNull();
+});
+
 test('the bell folds earlier failed sessions and keeps other chats visible', () => {
   attention.items = [
     {
@@ -275,7 +284,7 @@ function HeaderAttentionRead() {
   return null;
 }
 
-function mount(initiallyOpen = true) {
+function mount(initiallyOpen = true, member = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -288,8 +297,15 @@ function mount(initiallyOpen = true) {
           observation: {
             schemaVersion: 'station.authority-observation/v1',
             environmentId: 'a',
-            principal: { kind: 'human', id: 'operator' },
-            grant: { kind: 'operator' },
+            ...(member
+              ? {
+                  principal: { kind: 'human', id: 'human:tailscale-serve:ada' },
+                  grant: { kind: 'device', deviceId: 'phone' },
+                }
+              : {
+                  principal: { kind: 'human', id: 'operator' },
+                  grant: { kind: 'operator' },
+                }),
           },
         }}
       >

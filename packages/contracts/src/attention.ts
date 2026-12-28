@@ -12,7 +12,7 @@ import type {
   SessionFailureClassification,
 } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
-import { automationNeedsPerson } from './scheduler.js';
+import { automationNeedsPerson, type SchedulerJob } from './scheduler.js';
 import type { TaskStatus } from './task-graph.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
@@ -1163,19 +1163,25 @@ const countEntries = (items: readonly AttentionItem[]): number =>
 
 /**
  * The automations that need the person and have no entry of their own. One
- * that stopped at a tool has: that entry says why and leads to the run. It
- * stands for the automation while it is snoozed, too.
+ * that stopped at a tool has: that entry says why and leads to the run. So do
+ * those that won't run, all in one entry for the owner. An entry stands for its
+ * automations while it is snoozed, too.
  */
 export function automationsNeedingPerson<
-  Job extends Parameters<typeof automationNeedsPerson>[0] & { name: string },
+  Job extends Parameters<typeof automationNeedsPerson>[0] &
+    Pick<SchedulerJob, 'name' | 'wontRun'>,
 >(jobs: readonly Job[], items: readonly AttentionItem[]): Job[] {
   const listed = new Set(
     items.flatMap((item) =>
       item.kind === 'automation-stopped' ? [item.source.jobName] : [],
     ),
   );
+  const held = items.some(({ kind }) => kind === 'automations-held');
   return jobs.filter(
-    (job) => automationNeedsPerson(job) && !listed.has(job.name),
+    (job) =>
+      automationNeedsPerson(job) &&
+      !listed.has(job.name) &&
+      !(held && job.enabled && job.wontRun),
   );
 }
 

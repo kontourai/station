@@ -375,7 +375,7 @@ afterEach(async () => {
   _setApiBase('');
 });
 
-test('a member with no mentions sees where Project mentions will appear', () => {
+const renderMember = () =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <AuthorityPersistenceContext.Provider
@@ -391,12 +391,37 @@ test('a member with no mentions sees where Project mentions will appear', () => 
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
+
+test('a member with no mentions sees where Project mentions will appear', () => {
+  renderMember();
   expect(screen.getByText('No mentions yet')).toBeTruthy();
   expect(
     screen.getByText(
       'When someone mentions you in one of your Projects, it shows here.',
     ),
   ).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /^Needs you/ })).toBeNull();
+});
+
+test('a member finds the message their bell counts', () => {
+  unsentHere.set([
+    {
+      id: 'm1',
+      sessionId: 'bread',
+      text: 'Forty rolls please',
+      why: 'Not sent · only on this device',
+      at: Date.parse(time),
+    },
+  ]);
+  try {
+    renderMember();
+    expect(screen.getByRole('heading', { name: 'Needs you 1' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat: Forty rolls please' }),
+    ).toBeTruthy();
+  } finally {
+    unsentHere.set([]);
+  }
 });
 
 test('both long token names are readable even when People is refused', async () => {

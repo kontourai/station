@@ -3,6 +3,7 @@ import {
   type AttentionItem,
   attentionCountForProject,
   attentionProjectCounts,
+  automationsNeedingPerson,
   canMarkAttentionItemDone,
   isAttentionRequest,
   isNeedsYouAttentionItem,
@@ -376,4 +377,17 @@ test('automations that failed are in the one number, beside no other', () => {
   expect(
     needsYou({ items, needsYouCount: 9, automationsNeedingYou: 2 }).requests,
   ).toBe(11);
+});
+
+test("an automation that won't run counts in its own entry, never again as a failed one", () => {
+  const job = { enabled: true, consecutiveFailures: 2 };
+  const jobs = [
+    { ...job, name: 'held', wontRun: 'no-creator' as const },
+    { ...job, name: 'failed' },
+  ];
+  const names = (items: AttentionItem[]) =>
+    automationsNeedingPerson(jobs, items).map(({ name }) => name);
+  expect(names([item('automations-held')])).toEqual(['failed']);
+  // Without that entry, which only the owner has, nothing else counts it.
+  expect(names([])).toEqual(['held', 'failed']);
 });
