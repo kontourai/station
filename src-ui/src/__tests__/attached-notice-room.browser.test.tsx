@@ -114,6 +114,41 @@ const covered = (page: View['page']) =>
     return found;
   });
 
+test('with no room at all it keeps every line that its own height holds', async () => {
+  const { page, browser } = await scrollBrowserFixture(
+    `
+    import {createRoot} from 'react-dom/client';
+    import {AttachedNotice} from './src-ui/src/components/state/AttachedNotice';
+    const notice = {tone: 'warning', text: 'Not moved', detail: 'Another device moved it first.'};
+    window.show = () => createRoot(document.getElementById('root')).render(<main style={{padding: 16}}>
+      <div style={{position: 'relative'}}><button className="button">Mark done</button>
+        <AttachedNotice place="over" notice={notice} /></div>
+      <button className="button" style={{marginTop: 8}}>Next card</button>
+    </main>);`,
+    [],
+    { viewport: { width: 390, height: 844 }, hasTouch: true },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await page.evaluate(() => (window as unknown as { show(): void }).show());
+    const strip = page.locator('.attached-notice__strip[data-tone]');
+    await strip.waitFor();
+    expect((await strip.boundingBox())?.height).toBe(44);
+    expect(
+      await strip
+        .getByRole('status')
+        .evaluate((words) => words.scrollHeight <= words.clientHeight + 1),
+    ).toBe(true);
+    expect(await strip.getByRole('button', { name: 'Details' }).count()).toBe(
+      0,
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
 for (const width of [320, 390, 1440]) {
   test(`at ${width}px the Station name’s own answer leaves Save name free`, async () => {
     const { page, browser, errors } = await open(width);

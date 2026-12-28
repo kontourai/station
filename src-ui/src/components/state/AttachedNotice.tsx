@@ -82,7 +82,7 @@ function frame(element: Element) {
 
 /**
  * Keeps the strip off the next control: as many lines as there is room for
- * before it, at least one. Returns whether that cut the text.
+ * before it, or as its lowest height holds. Returns whether that cut the text.
  */
 function useRoom(
   strip: RefObject<HTMLDivElement | null>,
@@ -140,9 +140,15 @@ function useRoom(
       );
       if (next.length) {
         element.setAttribute('data-tight', '');
-        for (let most = lines ?? MOST_LINES; most > 0; most--) {
+        show(1);
+        const least = element.offsetHeight;
+        for (let most = 2; most <= (lines ?? MOST_LINES); most++) {
           show(most);
-          if (!next.some(covers)) break;
+          // Fewer lines help only where they make it lower.
+          if (element.offsetHeight > least && next.some(covers)) {
+            show(most - 1);
+            break;
+          }
         }
       }
       setCut(words.scrollHeight > words.clientHeight + 1);
