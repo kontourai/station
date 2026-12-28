@@ -115,7 +115,11 @@ function node(args: string[]) {
       output += chunk;
     });
     child.once('error', reject);
-    child.once('close', (code, signal) => resolve({ code, signal, output }));
+    child.once('close', (code, signal) => {
+      if (child.killed)
+        reject(new Error(`Retention child timed out: ${output}`));
+      else resolve({ code, signal, output });
+    });
   });
 }
 
@@ -619,8 +623,21 @@ describe('conversation database retention', () => {
   test('a process killed before hot commit leaves a complete hot or archived transcript per session', async () => {
     const { path, store, db } = fixture();
     try {
-      seed(store, 'a-before-crash', { large: true });
-      const { output } = seed(store, 'b-crashed', { large: true });
+      const sessions = ['a-before-crash', 'b-crashed'].map((id) => ({
+        id,
+        ...seed(store, id, { large: true }),
+      }));
+      const expectTranscripts = () => {
+        for (const { id, title, output } of sessions) {
+          expect(store.resolveEventContent(store.listEvents(id))).toMatchObject(
+            [
+              { payload: { method: 'session.started' } },
+              { payload: { method: 'turn.started', prompt: title } },
+              { payload: { method: 'turn.completed', outputText: output } },
+            ],
+          );
+        }
+      };
       const source = new URL('../event-store.ts', import.meta.url).href;
       const result = await node([
         '--input-type=module',
@@ -637,6 +654,7 @@ describe('conversation database retention', () => {
             "SELECT 1 FROM orchestration_retention WHERE thread_id = 'b-crashed' AND archived_at IS NOT NULL"
           ).get()) {
             writeSync(2, 'cold copy committed; killing before hot commit\\n');
+            process.once('exit', () => writeSync(2, 'unexpected orderly exit\\n'));
             process.kill(process.pid, 'SIGKILL');
           }
           return exec.call(this, sql);
@@ -646,27 +664,25 @@ describe('conversation database retention', () => {
         path,
         String(future()),
       ]);
-      expect(result.signal, result.output).toBe('SIGKILL');
       expect(result.output).toContain(
         'cold copy committed; killing before hot commit',
       );
+      expect(result.output).not.toContain('unexpected orderly exit');
+      // A Windows self-kill uses TerminateProcess(handle, 1). Only a kill
+      // issued by the parent sets the signal on its libuv process handle.
+      expect(result, result.output).toMatchObject(
+        process.platform === 'win32'
+          ? { code: 1, signal: null }
+          : { code: null, signal: 'SIGKILL' },
+      );
       expect(hotCount(db, 'a-before-crash')).toBe(0);
       expect(hotCount(db, 'b-crashed')).toBe(3);
-      expect(store.listEvents('a-before-crash')).toHaveLength(3);
-      expect(
-        JSON.stringify(
-          store.resolveEventContent(store.listEvents('b-crashed')),
-        ),
-      ).toContain(output);
+      expectTranscripts();
       expect(
         run(store).moved.map(({ conversationId }) => conversationId),
       ).toEqual(['b-crashed']);
       expect(hotCount(db, 'b-crashed')).toBe(0);
-      expect(
-        JSON.stringify(
-          store.resolveEventContent(store.listEvents('b-crashed')),
-        ),
-      ).toContain(output);
+      expectTranscripts();
     } finally {
       db.close();
       store.close();
