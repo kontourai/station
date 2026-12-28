@@ -18,6 +18,7 @@ import {
 } from '../../utils/attentionOpen';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { useToolLibraryClient } from '../../views/agent-editor/ToolLibraryContext';
+import { useAway } from '../attention/station-away';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -127,6 +128,7 @@ function ToolRequest({
   const client = useToolLibraryClient();
   const library = useToolLibrary(client, request.projectSlug);
   const change = useToolLibraryChange(client);
+  const away = useAway();
   const [details, setDetails] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const source = library.data?.sources.find(
@@ -199,7 +201,7 @@ function ToolRequest({
           </a>
         ) : (
           <Button
-            disabled={change.isPending}
+            disabled={away || change.isPending}
             onClick={() => void act('decline').catch(() => {})}
           >
             Decline
@@ -209,6 +211,7 @@ function ToolRequest({
           <Button
             variant="primary"
             data-allows=""
+            disabled={away}
             pending={change.isPending}
             onClick={() => void act('complete').catch(() => {})}
           >

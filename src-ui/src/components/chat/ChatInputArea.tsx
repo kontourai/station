@@ -543,7 +543,12 @@ interface ChatInputAreaProps {
    */
   sendRefused?: boolean;
   /** A record may continue into a new owned chat instead of replying here. */
-  submitAction?: { label: string; placeholder: string };
+  submitAction?: {
+    label: string;
+    placeholder: string;
+    /** It can be written, not sent. The host says why. */
+    locked?: boolean;
+  };
   /**
    * The conversation's open read is still in flight: Send is disabled and
    * the placeholder names the wait. With `allowDraftWhileDisabled` the draft
@@ -1361,7 +1366,7 @@ function ChatInputAreaContent({
       ? attachmentError
       : null;
   const submit = async (suggestedText?: string) => {
-    if (editingQueue || sendQueuedForUploads) return;
+    if (editingQueue || sendQueuedForUploads || submitAction?.locked) return;
     // The box is empty once its message was taken, so text in it is the next
     // message; without any, this is a second press of the same Enter.
     if (submitsPending.current && !textareaRef.current?.value.trim()) return;
@@ -1635,6 +1640,7 @@ function ChatInputAreaContent({
   // so the pair reads as one split button.
   const sendReady =
     !isOverLimit &&
+    !submitAction?.locked &&
     !sendBlockedReason &&
     !waitingForUploads &&
     (workspaceRefused || hasSendableDraft);
@@ -3615,6 +3621,7 @@ function ChatInputAreaContent({
                   (!!submission && !input.trim()) ||
                   waitingForUploads ||
                   isOverLimit ||
+                  !!submitAction?.locked ||
                   !!sendBlockedReason ||
                   (workspaceRefused
                     ? !onStartNewChat

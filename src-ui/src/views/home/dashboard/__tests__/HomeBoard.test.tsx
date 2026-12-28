@@ -522,7 +522,7 @@ describe('Finished', () => {
         .map((row) => row.querySelector('.need-row__text')?.textContent),
     ).toEqual([
       'New: oneWeb · 3 files changed',
-      'New: twoWeb · answered',
+      'New: twoWeb · Answered',
       'New: threeWeb',
     ]);
     fireEvent.click(list.getByText('one'));
@@ -558,7 +558,7 @@ describe('Finished', () => {
     expect(row.textContent).toContain('broke');
     expect(row.textContent).toContain('The engine is signed out');
     expect(within(row).getByRole('button', { name: /^See why/ })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(part('Finished').getByText('Nothing new')).toBeTruthy();
   });
 
   test('chats an ended sign-in stopped are one request to sign in, and nowhere else', async () => {
@@ -604,7 +604,7 @@ describe('Finished', () => {
     expect(part('Needs you 1').getByRole('listitem').textContent).toContain(
       "Codex isn't signed in",
     );
-    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(part('Finished').getByText('Nothing new')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Sign in/ })).toBeNull();
   });
 

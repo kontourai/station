@@ -2089,11 +2089,12 @@ describe('AttentionProjectionService', () => {
         earlierFailureThreadIds: ['chat', 'first-run'],
       });
 
-      // It needs the person who runs the Station, once for each engine.
+      // It needs the person who runs the Station, once for each engine; the chat
+      // that failed for another cause needs whoever it belongs to.
       const needing = async (isOperator: boolean) =>
         (await service.list(undefined, { isOperator })).needsYouCount;
-      expect(await needing(true)).toBe(2);
-      expect(await needing(false)).toBe(0);
+      expect(await needing(true)).toBe(3);
+      expect(await needing(false)).toBe(3);
       // Anybody else still has the row that says why their chat stopped: its
       // failed-turn notice is not shown beside it.
       const theirs = await service.list(undefined, { isOperator: false });
@@ -2128,7 +2129,11 @@ describe('AttentionProjectionService', () => {
         isOperator: true,
       });
       expect(items).toHaveLength(3);
-      expect(needsYouCount).toBe(1);
+      // Each chat that failed counts; only one of them for a sign-in.
+      expect(needsYouCount).toBe(3);
+      expect(
+        items.filter((item) => 'signInNeeded' in item && item.signInNeeded),
+      ).toHaveLength(1);
       expect(
         items.find(({ id }) => id === 'session-failed:on-cursor'),
       ).toMatchObject({
@@ -4661,6 +4666,10 @@ describe('versioned attention snooze', () => {
       lifecycleChangedAt: now,
       failureCode: 'engine-sign-in-required',
     });
+    // A later session of the same chat asks something.
+    f.sessions.push(
+      baseSession({ threadId: 'asks', conversationId: 'snooze' }),
+    );
     const service = makeService({
       ...f,
       notifications: [
@@ -4671,7 +4680,7 @@ describe('versioned attention snooze', () => {
           metadata: {
             requestKind: 'registry',
             approvalId: 'approval',
-            sessionId: 'snooze',
+            sessionId: 'asks',
           },
         }),
       ],

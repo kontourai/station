@@ -80,6 +80,12 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
+// A failed chat's row leads somewhere, which the app always provides.
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ supervisesBundledServer: false }),
 }));
@@ -143,7 +149,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
 /** The panel arrives across a dynamic import, so its first paint is async. */
 async function openPanel() {
   const handle = renderHeader(true);
-  await screen.findByText('Inbox', {
+  await screen.findByText(/^(Inbox|Needs you · 1)$/, {
     selector: '.notification-history__title',
   });
   return handle;
@@ -230,11 +236,15 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       metadata: { threadId: 'nightly' },
     });
     await openPanel();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark updates done' }));
-    const offers = toastStore.getSnapshot().filter((notice) => notice.undo);
-    expect(offers.map((notice) => notice.message)).toEqual([
-      'Marking 2 updates done…',
-    ]);
+    // The failed chat needs the person, the other one is finished.
+    chooseRowAction('Mark done', {
+      trigger: 'Actions for Nightly build',
+      within:
+        document.querySelector<HTMLElement>('.notification-history') ??
+        undefined,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark these done' }));
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2);
     expect(dismiss).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -250,9 +260,6 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
           keepalive: true,
         });
     });
-    expect(toastStore.getSnapshot().map((notice) => notice.message)).toContain(
-      '2 updates marked done',
-    );
   });
 
   test('a dismissal left pending still commits once its window elapses', async () => {

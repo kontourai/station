@@ -1777,7 +1777,8 @@ screen the entry you choose opens between the two lists.
 
 A chat stands here once, however many things are open in it. Its card names each
 of them, and every request keeps its own text and buttons. Choose the chat's name
-to open it.
+to open it. While Station can't be reached, you can go on writing an answer; you
+can send it, or allow and deny requests, once it is back.
 
 If a message could not be sent, its text is kept on this device. **Open chat**
 leads to where you can send it. **Send again** and **Discard message** are in the

@@ -104,6 +104,7 @@ import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
 import { InboxOpenChat } from './InboxOpenChat';
 import type { ExactRequestDecision } from './RequestInspectionDialog';
+import { useAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
@@ -831,6 +832,7 @@ function ProposedChangeActions({
 }) {
   useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
+  const away = useAway();
   useAttentionDraft(false, decision.pending);
   return (
     <>
@@ -839,7 +841,7 @@ function ProposedChangeActions({
           type="button"
           className="notice-action--primary"
           data-allows=""
-          disabled={decision.pending}
+          disabled={away || decision.pending}
           onClick={() =>
             decision.decide(item.source.proposedChangeId, 'approve')
           }
@@ -849,7 +851,7 @@ function ProposedChangeActions({
         <NoticeAction
           type="button"
           className="notice-action--danger"
-          disabled={decision.pending}
+          disabled={away || decision.pending}
           onClick={() =>
             decision.decide(item.source.proposedChangeId, 'reject')
           }
@@ -898,6 +900,7 @@ function ApprovalActions({
   dismissInMenu?: boolean;
 }) {
   const recordDecision = useRecordInboxDecision();
+  const away = useAway();
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
   useAttentionDraft(false, mutation.isPending);
@@ -943,7 +946,7 @@ function ApprovalActions({
             type="button"
             className={`notice-action--${action.variant ?? 'secondary'}`}
             data-allows={action.id === 'decline' ? undefined : ''}
-            disabled={mutation.isPending}
+            disabled={away || mutation.isPending}
             onClick={() => decide(action.id)}
           >
             {action.label}
@@ -1049,6 +1052,7 @@ function PeerRequestDecisionActions({
   useDecisionSurface('peer-request-decision');
   const scope = useHostRequestAuthorityScope();
   const answer = useApprovalAnswering(scope?.apiBase ?? '');
+  const away = useAway();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (decision: 'accept' | 'decline') => {
@@ -1081,7 +1085,10 @@ function PeerRequestDecisionActions({
                   : 'notice-action--danger'
               }
               disabled={
-                !scope?.isCurrent() || mutation.isPending || mutation.isSuccess
+                away ||
+                !scope?.isCurrent() ||
+                mutation.isPending ||
+                mutation.isSuccess
               }
               onClick={() => mutation.mutate(decision)}
             >
@@ -1118,6 +1125,7 @@ function PeerInputAnswer({
   const answering = useApprovalAnswering(scope?.apiBase ?? '');
   const queryClient = useQueryClient();
   const [answer, setAnswer] = useState('');
+  const away = useAway();
   const mutation = useMutation({
     mutationFn: (message: string) => {
       if (!scope?.isCurrent())
@@ -1139,7 +1147,7 @@ function PeerInputAnswer({
         className="attention-answer"
         onSubmit={(event) => {
           event.preventDefault();
-          if (answer.trim()) mutation.mutate(answer);
+          if (answer.trim() && !away) mutation.mutate(answer);
         }}
       >
         {/* Same scale as the item's own detail line, and the same compact
@@ -1160,7 +1168,7 @@ function PeerInputAnswer({
             type="submit"
             className="notice-action--primary"
             disabled={
-              !answer.trim() || mutation.isPending || mutation.isSuccess
+              away || !answer.trim() || mutation.isPending || mutation.isSuccess
             }
           >
             Send answer

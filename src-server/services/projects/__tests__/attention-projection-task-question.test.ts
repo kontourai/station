@@ -173,7 +173,10 @@ test.each([
         record: { ...next.record, createdAt: '2026-12-26T09:45:00.000Z' },
       },
     ];
-    expect((await read()).needsYouCount).toBe(2);
+    // Both are open again. They stand under one Task, so it counts once.
+    const again = await read();
+    expect(again.items.filter((item) => !item.snoozedUntil)).toHaveLength(2);
+    expect(again.needsYouCount).toBe(1);
   },
 );
 

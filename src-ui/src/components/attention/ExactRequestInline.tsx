@@ -35,6 +35,7 @@ import {
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useWaitsForOthers } from './requests-together';
+import { StationAway } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 
@@ -319,6 +320,7 @@ function ExactRequestDecisionRow({
     <div
       className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ' exact-request--card'}`}
       data-testid="exact-request-inline"
+      data-own-link={chatLinked ? undefined : ''}
       data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
       ref={rowRef}
@@ -350,6 +352,7 @@ function ExactRequestDecisionRow({
           </div>
           {reviewing ? (
             <div id={reviewId} className="exact-request__review-panel">
+              <StationAway />
               {controls}
             </div>
           ) : null}

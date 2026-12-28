@@ -19,7 +19,8 @@ while that is so. A failure that is over stands under **Finished** with its time
 A chat counts once, however many things are open in it, and is one card that names
 each of them. Every request in it keeps its own text and buttons, and the chat's
 name opens it. A button that allows something takes no press while the list is
-still moving.
+still moving. While Station can't be reached, requests can't be answered, and the
+Inbox says so.
 
 When somebody joins a Project with an invitation, its owner and the person who sent
 the invitation see it under **For you**. It never interrupts.

@@ -404,7 +404,15 @@ describe('Inbox: a paired-Station input question (bound answers)', () => {
       .mockReturnValue(1800);
     try {
       attention = {
-        items: [peerQuestion(), peerApproval()],
+        // Another chat's: two requests of one chat are one card.
+        items: [
+          peerQuestion(),
+          peerApproval({
+            id: 'review_pending:other',
+            sessionId: 'peer-delegation:other',
+            source: { threadId: 'peer-delegation:other' },
+          }),
+        ],
         pendingCount: 2,
       };
       renderPage();

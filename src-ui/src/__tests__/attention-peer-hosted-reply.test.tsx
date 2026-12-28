@@ -115,6 +115,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigationOptional: () => null,
 }));
 

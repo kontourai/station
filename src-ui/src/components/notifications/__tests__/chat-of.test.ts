@@ -40,5 +40,5 @@ test('what an entry asks is never taken for the name of its chat', () => {
       forAttention: () => [],
       chatName: () => undefined,
     }),
-  ).toEqual({ name: undefined, context: [] });
+  ).toEqual({ name: undefined, href: '/', context: [] });
 });

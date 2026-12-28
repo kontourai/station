@@ -129,6 +129,15 @@
   margin-block-start: auto;
 }
 
+/* With its own way to the chat it needs a second row sooner. */
+.exact-request--card[data-own-link] > .exact-request__bar {
+  min-block-size: calc(
+    var(--exact-request-button) +
+    clamp(0px, (21rem - 100cqi) * 999, var(--exact-request-button))
+  );
+  row-gap: 0;
+}
+
 /* Why "Allow" is locked, below the buttons: they stay where they are when it
    goes. */
 .exact-request__reason {

@@ -122,7 +122,11 @@ and the lists alike. The chat's name stands on top and opens it. Each request in
 a card keeps its own text and buttons. What the requests of a list ask appears at
 once, and a button that allows something takes no press for half a second after it
 moved or appeared (`useStillBeforeAllow`), so a press meant for one card can't
-reach another. The chat dock's list does the same. Refusing stays open. An entry
+reach another. The chat dock's list does the same. Refusing stays open.
+While the Station can't be reached, as the top bar says it, nothing can be allowed,
+refused or sent (`useStationOutage`). One line above the cards says so, and an
+answer can go on being written. Nothing is sent later by itself: once the Station
+is back, each request is read again before it can be answered. An entry
 leaves when it is answered, opened, continued or marked done; the Station keeps
 that per person, so it holds on every device. A snoozed entry is out of the
 number until its time, or until something new needs the person. Chats that one

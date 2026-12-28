@@ -4,6 +4,11 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
 import { RequestsTogether } from '../../components/attention/requests-together';
+import {
+  AwayContext,
+  StationAway,
+  useAwayFor,
+} from '../../components/attention/station-away';
 import { useStillBeforeAllow } from '../../components/attention/still-before-allow';
 import { unavailableSourcesNotice } from '../../components/attention/UnavailableAttentionSources';
 import {
@@ -74,6 +79,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
+import { useStationOutage } from '../../hooks/useOwnFailure';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
 import type { NavigationView } from '../../types';
@@ -158,6 +164,8 @@ function Inbox({
   const finishedColumn = useRef<HTMLDivElement>(null);
   const middle = useRef<HTMLDivElement>(null);
   useStillBeforeAllow(ref);
+  const away = useAwayFor(inbox.attentionQuery);
+  const { offline } = useStationOutage();
   const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
   useEffect(() => toastStore.settleTurns(() => true), []);
@@ -477,7 +485,12 @@ function Inbox({
         </>
       }
     >
-      <ReadProblem inbox={inbox} />
+      {/* The one line says it for the list too. */}
+      {offline && cards.length > 0 ? (
+        <StationAway />
+      ) : (
+        <ReadProblem inbox={inbox} />
+      )}
       {link.missing && (
         <p className="inbox-page__missing" role="status">
           {link.missing}
@@ -525,7 +538,8 @@ function Inbox({
         </div>
       ) : inbox.attentionQuery.isLoading ? (
         <SkeletonList label="Loading requests" count={3} />
-      ) : !inbox.attentionComplete ? null : project &&
+      ) : !inbox.attentionComplete ||
+        inbox.unavailableSources.length > 0 ? null : project &&
         lists.needsYou.length > 0 ? (
         <FilteredEmpty
           title="Nothing in this project needs you"
@@ -595,57 +609,61 @@ function Inbox({
   );
 
   return (
-    <RequestsTogether>
-      <div className="inbox-page" ref={ref} data-columns={columns}>
-        <div className="inbox-page__column" ref={needsColumn}>
-          {needsYou}
-          <WorkingNow
-            authority={authority}
-            folded={columns === 1}
-            model={work}
-          />
-          <ForYou />
-        </div>
-        {selected && chosen && (
-          <div className="inbox-page__middle" ref={middle}>
-            <AttentionDraftContext.Provider value={setEdit}>
-              <InboxDetail
-                entryKey={selected}
-                entry={chosen}
-                authority={authority}
-                completion={completion}
-                context={
-                  chosen.kind === 'finished'
-                    ? contextFor.forNotification(chosen.item)
-                    : chosen.kind === 'update'
-                      ? contextFor.forAttention(chosen.update.item)
-                      : []
-                }
-                card={cards.filter(({ key }) => key === selected).map(chatCard)}
-                unsentRow={
-                  chosen.kind === 'unsent' && station ? (
-                    <UnsentRow message={chosen.message} station={station} />
-                  ) : null
-                }
-                ownStepRow={
-                  chosen.kind === 'update' ? (
-                    <InboxUpdateRows
-                      rows={[chosen.update]}
-                      inbox={inbox}
-                      completion={completion}
-                    />
-                  ) : null
-                }
-              />
-            </AttentionDraftContext.Provider>
+    <AwayContext.Provider value={away}>
+      <RequestsTogether>
+        <div className="inbox-page" ref={ref} data-columns={columns}>
+          <div className="inbox-page__column" ref={needsColumn}>
+            {needsYou}
+            <WorkingNow
+              authority={authority}
+              folded={columns === 1}
+              model={work}
+            />
+            <ForYou />
           </div>
-        )}
-        <DiscardModal />
-        <div className="inbox-page__column" ref={finishedColumn}>
-          {finished}
+          {selected && chosen && (
+            <div className="inbox-page__middle" ref={middle}>
+              <AttentionDraftContext.Provider value={setEdit}>
+                <InboxDetail
+                  entryKey={selected}
+                  entry={chosen}
+                  authority={authority}
+                  completion={completion}
+                  context={
+                    chosen.kind === 'finished'
+                      ? contextFor.forNotification(chosen.item)
+                      : chosen.kind === 'update'
+                        ? contextFor.forAttention(chosen.update.item)
+                        : []
+                  }
+                  card={cards
+                    .filter(({ key }) => key === selected)
+                    .map(chatCard)}
+                  unsentRow={
+                    chosen.kind === 'unsent' && station ? (
+                      <UnsentRow message={chosen.message} station={station} />
+                    ) : null
+                  }
+                  ownStepRow={
+                    chosen.kind === 'update' ? (
+                      <InboxUpdateRows
+                        rows={[chosen.update]}
+                        inbox={inbox}
+                        completion={completion}
+                      />
+                    ) : null
+                  }
+                />
+              </AttentionDraftContext.Provider>
+            </div>
+          )}
+          <DiscardModal />
+          <div className="inbox-page__column" ref={finishedColumn}>
+            {finished}
+          </div>
         </div>
-      </div>
-    </RequestsTogether>
+      </RequestsTogether>
+    </AwayContext.Provider>
   );
 }
 

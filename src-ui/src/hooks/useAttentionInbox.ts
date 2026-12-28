@@ -87,6 +87,7 @@ export function useAttentionInbox() {
   return {
     items,
     attentionQuery: {
+      dataUpdatedAt: query.dataUpdatedAt,
       error: query.error,
       isLoading: query.isLoading,
       isFetching: query.isFetching,

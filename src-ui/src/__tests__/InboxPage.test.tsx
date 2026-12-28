@@ -44,6 +44,7 @@ import {
 } from '../components/undo/undoable-actions';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 import { openNotificationTarget } from '../lib/notification-open-runtime';
 import {
   getNotificationOpenNotice,
@@ -477,7 +478,11 @@ test('two approvals of one chat are one card, and each keeps its own words and b
     ...approval(id),
     title,
     sessionId: 'menu-chat',
-    requestReference: { ...lifecycleReference, requestId: id },
+    requestReference: {
+      ...lifecycleReference,
+      requestId: id,
+      requestEventId: `open-${id}`,
+    },
   });
   attention = {
     items: [ask('one', 'Run the tests'), ask('two', 'Write the menu')],
@@ -579,6 +584,43 @@ test('the bell names a message that was not sent in the card of its chat, and co
     expect(window.location.href).toContain('bread');
   } finally {
     unsentHere.set([]);
+  }
+});
+
+test('an outage is said once above the cards, on the page and in the bell', async () => {
+  matrixServer();
+  attention = {
+    items: ['one', 'two'].map((id) => ({
+      ...approval(id),
+      sessionId: id,
+      requestReference: {
+        ...lifecycleReference,
+        requestId: id,
+        requestEventId: `open-${id}`,
+      },
+    })),
+    pendingCount: 2,
+    needsYouCount: 2,
+  };
+  mount(true);
+  const said = 'Station can’t be reached. You can answer when it’s back.';
+  try {
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Approve once' }),
+      ).toHaveLength(4),
+    );
+    expect(screen.queryByText(said)).toBeNull();
+    act(() => publishStationReachability(false, undefined, true));
+    expect(page().getAllByText(said)).toHaveLength(1);
+    expect(bellPanel().getAllByText(said)).toHaveLength(1);
+    for (const name of ['Approve once', 'Deny'])
+      for (const button of screen.getAllByRole('button', { name }))
+        expect((button as HTMLButtonElement).disabled).toBe(true);
+    act(() => publishStationReachability(true));
+    expect(screen.queryByText(said)).toBeNull();
+  } finally {
+    act(() => publishStationReachability(true));
   }
 });
 
@@ -974,9 +1016,11 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
   const row = { ...approval('paused'), requestReference: lifecycleReference };
   attention.items = [row];
   const view = mount(true);
-  expect(
-    await screen.findAllByRole('button', { name: 'Approve once' }),
-  ).toHaveLength(2);
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('button', { name: 'Approve once' }),
+    ).toHaveLength(2),
+  );
   const legacy = {
     ...lifecycleMirror,
     id: 'paused',
@@ -1310,6 +1354,9 @@ function matrixServer(
             reference: {
               ...requestReference,
               requestId: path.split('/requests/')[1]?.split('/')[0],
+              requestEventId:
+                new URL(input).searchParams.get('eventId') ??
+                requestReference.requestEventId,
             },
             requestType: 'approval',
             allowedDecisions: approvalDecisions({ onceLabel: 'Approve once' }),
@@ -1429,7 +1476,11 @@ test.each(invariantCases)(
       view.refresh();
       fireEvent.click(page.getByRole('button', { name: '1 snoozed' }));
       expect(page.getByRole('button', { name: 'Wake now' })).toBeTruthy();
-      expect(bell().queryByTestId('attention-item')).toBeNull();
+      // The bell is open and in use: its row stays in place, with nothing to press.
+      expect(bell().getByText('This no longer waits for you.')).toBeTruthy();
+      expect(
+        bell().queryByRole('button', { name: decision?.button ?? /^Allow/ }),
+      ).toBeNull();
       snapshot();
       attention = { items: [live], pendingCount: 1, needsYouCount: 1 };
       view.refresh();
@@ -1692,6 +1743,8 @@ test.each([true, false])(
       ],
       pendingCount: 2,
     });
+    // The bell is in use, so what is new waits there until it is asked for.
+    fireEvent.click(bellPanel().getByRole('button', { name: 'Show 1 new' }));
     const fresh = screen
       .getAllByTestId('attention-item')
       .filter((element) =>
@@ -2539,7 +2592,7 @@ test('work a restart cut off is named, and offers Continue and Mark done', async
       source: { threadId: 'cut-off' },
       interrupted: { conversationId: 'cut-off' },
     },
-    approval('one'),
+    { ...approval('one'), requestReference: lifecycleReference },
   ];
   mount();
   const row = screen

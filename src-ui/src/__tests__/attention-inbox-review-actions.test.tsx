@@ -132,6 +132,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 import { ACKNOWLEDGE_ATTENTION_ACTION } from '../components/attention/notificationRowActions';

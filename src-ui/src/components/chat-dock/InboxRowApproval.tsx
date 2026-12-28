@@ -2,6 +2,7 @@ import { fetchAttention } from '@kontourai/station-sdk';
 import { StationRequestAuthorityError } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ExactRequestInline } from '../attention/ExactRequestInline';
 
 /** The inbox row can address only an exact approval for its own execution. */
@@ -20,7 +21,11 @@ export default function InboxRowApproval({ threadId }: { threadId: string }) {
     enabled: scope?.isCurrent() === true,
     refetchInterval: 10_000,
   });
-  if (!scope?.isCurrent() || attention.isError) return null;
+  // A read that only got no answer keeps the request it had.
+  const lost =
+    attention.isError &&
+    describeStationFailure(attention.error).delivery === 'refused';
+  if (!scope?.isCurrent() || lost) return null;
   const approvals = attention.data?.items.filter(
     (item) =>
       item.kind === 'approval' && item.requestReference?.threadId === threadId,

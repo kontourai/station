@@ -35,6 +35,7 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { useAwayFor } from './station-away';
 import { useAttentionDraft } from './useAttentionDraft';
 
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -84,14 +85,16 @@ export function NeedsInputReply({
     gcTime: 0,
     staleTime: 0,
   });
+  const away = useAwayFor(query);
+  /** What can be written for; sending also needs a fresh answer. */
   const context =
     scope.isCurrent() &&
     !changed &&
-    !query.isError &&
-    !query.isFetching &&
+    (!query.isError || query.isFetching || away) &&
     query.data?.state === 'open'
       ? query.data
       : undefined;
+  const fresh = Boolean(context) && !query.isFetching && !away;
   const modelSupport = useModelImageSupport(context?.modelId);
   const matrix =
     Object.values(ENGINE_CAPABILITY_MATRICES).find(
@@ -164,6 +167,7 @@ export function NeedsInputReply({
   const submit = () => {
     if (
       !context ||
+      !fresh ||
       !scope.isCurrent() ||
       changed ||
       submitting.current ||
@@ -321,6 +325,7 @@ export function NeedsInputReply({
           submitAction={{
             label: mutation.isPending ? 'Sending…' : 'Send answer',
             placeholder: 'Answer this request',
+            locked: !fresh,
           }}
         />
       </ConversationConnectionProvider>
@@ -333,7 +338,7 @@ export function NeedsInputReply({
         </p>
       )}
       {attempt && mutation.isError && (
-        <Button onClick={submit} disabled={!context || changed}>
+        <Button onClick={submit} disabled={!fresh || changed}>
           Retry same answer
         </Button>
       )}

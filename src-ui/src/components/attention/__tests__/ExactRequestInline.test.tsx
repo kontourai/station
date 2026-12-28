@@ -36,6 +36,7 @@ vi.mock('../../../lib/openApprovalConversation', () => ({
   openApprovalConversation: (href: string) => openConversation(href),
 }));
 
+import { publishStationReachability } from '../../../hooks/useOwnFailure';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { AttentionCard } from '../AttentionCard';
 import { ExactRequestInline } from '../ExactRequestInline';
@@ -113,6 +114,93 @@ test('Allow once answers the exact request once, through the guarded path', asyn
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
     expectedRequestEventId: 'event-a',
     decision: 'accept',
+  });
+});
+
+describe('while the Station can’t be reached', () => {
+  afterEach(() => act(() => publishStationReachability(true)));
+
+  const button = (name: string) =>
+    screen.getByRole('button', { name }) as HTMLButtonElement;
+  /** Answers reads with `states`, one after another, and counts what is sent. */
+  function station(...states: unknown[]) {
+    const sent: unknown[] = [];
+    let answer = () => {};
+    const reads = vi.fn();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: unknown, init?: RequestInit) => {
+        if (init?.method === 'POST') {
+          sent.push(init.body);
+          return ok(null);
+        }
+        reads();
+        const state =
+          states[Math.min(reads.mock.calls.length, states.length) - 1];
+        if (reads.mock.calls.length > 1)
+          await new Promise<void>((resolve) => {
+            answer = resolve;
+          });
+        return ok(state);
+      }),
+    );
+    return { sent, reads, answer: () => act(async () => answer()) };
+  }
+  const outage = (offline: boolean) =>
+    act(() => publishStationReachability(!offline, undefined, offline));
+
+  test('nothing can be allowed or denied, and the request stays in sight', async () => {
+    const { sent } = station(open);
+    wrap(<ExactRequestInline reference={reference} />);
+    await waitFor(() => expect(button('Approve once').disabled).toBe(false));
+    outage(true);
+    expect(screen.getByText(open.decisionBody)).toBeTruthy();
+    expect(button('Approve once').disabled).toBe(true);
+    expect(button('Deny').disabled).toBe(true);
+    fireEvent.click(button('Approve once'));
+    expect(sent).toHaveLength(0);
+  });
+
+  test('a gap the top bar does not call offline locks nothing', async () => {
+    station(open);
+    wrap(<ExactRequestInline reference={reference} />);
+    await waitFor(() => expect(button('Approve once').disabled).toBe(false));
+    act(() => publishStationReachability(false));
+    expect(button('Approve once').disabled).toBe(false);
+  });
+
+  test('back again, the request is read first and its buttons open only then', async () => {
+    const { reads, answer, sent } = station(open);
+    wrap(<ExactRequestInline reference={reference} />);
+    await waitFor(() => expect(button('Approve once').disabled).toBe(false));
+    outage(true);
+    expect(reads).toHaveBeenCalledTimes(1);
+    outage(false);
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    expect(button('Approve once').disabled).toBe(true);
+    await answer();
+    await waitFor(() => expect(button('Approve once').disabled).toBe(false));
+    // Nothing pressed or kept during the outage is sent by itself.
+    expect(sent).toHaveLength(0);
+  });
+
+  test('settled elsewhere meanwhile, it says so and offers no decision', async () => {
+    const { answer, reads } = station(open, {
+      state: 'resolved',
+      reference,
+      message: 'This request was already answered.',
+    });
+    wrap(<ExactRequestInline reference={reference} />);
+    await waitFor(() => expect(button('Approve once').disabled).toBe(false));
+    outage(true);
+    outage(false);
+    await waitFor(() => expect(reads).toHaveBeenCalledTimes(2));
+    await answer();
+    expect(
+      await screen.findByText(/This request was already answered\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
   });
 });
 

@@ -16,12 +16,18 @@ import {
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
+import { useStationOutage } from '../../hooks/useOwnFailure';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { PluginProposalAttentionActions } from '../attention/PluginProposalAttentionActions';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
 import { RequestsTogether } from '../attention/requests-together';
+import {
+  AwayContext,
+  StationAway,
+  useAwayFor,
+} from '../attention/station-away';
 import { useStillBeforeAllow } from '../attention/still-before-allow';
 import { UnavailableAttentionSources } from '../attention/UnavailableAttentionSources';
 import { ChatNeeds } from '../needs/ChatNeeds';
@@ -118,6 +124,8 @@ function NotificationHistoryPanel({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useStillBeforeAllow(contentRef);
+  const away = useAwayFor(inbox.attentionQuery);
+  const { offline } = useStationOutage();
   const slots = useRef(
     new Map<string, { item: AttentionItem; receipt?: string }>(),
   );
@@ -290,7 +298,7 @@ function NotificationHistoryPanel({
           </div>
         ) : (
           <>
-            {(!current || error) && (
+            {(!current || (error && !(offline && chatCards.length > 0))) && (
               <div className="notification-history__content--state">
                 <ErrorState
                   variant="compact"
@@ -309,91 +317,94 @@ function NotificationHistoryPanel({
               </div>
             )}
             <UnavailableAttentionSources sources={inbox.unavailableSources} />
-            <RequestsTogether>
-              {chatCards.map(({ key: chat, rows }) => {
-                const several = rows.length > 1;
-                const {
-                  name = several ? 'Chat' : undefined,
-                  href,
-                  context,
-                } = chatOf(rows, contextFor);
-                return (
-                  <ChatNeeds
-                    key={chat}
-                    title={name}
-                    href={href}
-                    onOpen={onClose}
-                    context={context}
-                    compactContext={severalStations ? 'with-station' : true}
-                    several={several}
-                  >
-                    {rows.map(({ key, item: entry }) => {
-                      if (entry.kind === 'update')
+            {chatCards.length > 0 && <StationAway />}
+            <AwayContext.Provider value={away}>
+              <RequestsTogether>
+                {chatCards.map(({ key: chat, rows }) => {
+                  const several = rows.length > 1;
+                  const {
+                    name = several ? 'Chat' : undefined,
+                    href,
+                    context,
+                  } = chatOf(rows, contextFor);
+                  return (
+                    <ChatNeeds
+                      key={chat}
+                      title={name}
+                      href={href}
+                      onOpen={onClose}
+                      context={context}
+                      compactContext={severalStations ? 'with-station' : true}
+                      several={several}
+                    >
+                      {rows.map(({ key, item: entry }) => {
+                        if (entry.kind === 'update')
+                          return (
+                            <TroubleEntries
+                              key={key}
+                              rows={[entry.update]}
+                              jobs={[]}
+                              now={now}
+                              inbox={inbox}
+                              completion={completion}
+                              snooze={snooze}
+                              projectNames={projectNames}
+                              onOpen={onClose}
+                              inlineUndo
+                              within={several}
+                            />
+                          );
+                        if (entry.kind === 'unsent')
+                          return (
+                            <ul key={key} className="needs-list">
+                              <UnsentRow
+                                message={entry.message}
+                                onOpen={onClose}
+                              />
+                            </ul>
+                          );
+                        if (entry.kind !== 'request') return null;
+                        const { item } = entry;
+                        const receipt = receipts.get(key);
                         return (
-                          <TroubleEntries
+                          <AttentionCard
                             key={key}
-                            rows={[entry.update]}
-                            jobs={[]}
-                            now={now}
-                            inbox={inbox}
-                            completion={completion}
-                            snooze={snooze}
-                            projectNames={projectNames}
+                            item={item}
+                            within={name}
+                            chatLinked={Boolean(name && href)}
+                            pendingPairingCount={pendingPairingCount}
+                            proposalActions={PluginProposalAttentionActions}
+                            context={contextFor.forAttention(item)}
+                            compactContext={
+                              severalStations ? 'with-station' : true
+                            }
                             onOpen={onClose}
-                            inlineUndo
-                            within={several}
+                            confirmedDecision={receipt}
+                            onDecisionConfirmed={(decision, hadFocus) => {
+                              const slot = slots.current.get(key);
+                              if (slot)
+                                slot.receipt =
+                                  decision === 'answered'
+                                    ? 'Answer sent.'
+                                    : exactDecisionReceipt(decision);
+                              if (hadFocus) holdFocus();
+                            }}
+                            menuItems={
+                              snooze.enabled && !receipt
+                                ? snoozeMenuItems(
+                                    (until) => snooze.attention(item, until),
+                                    snooze.pending,
+                                  )
+                                : []
+                            }
                           />
                         );
-                      if (entry.kind === 'unsent')
-                        return (
-                          <ul key={key} className="needs-list">
-                            <UnsentRow
-                              message={entry.message}
-                              onOpen={onClose}
-                            />
-                          </ul>
-                        );
-                      if (entry.kind !== 'request') return null;
-                      const { item } = entry;
-                      const receipt = receipts.get(key);
-                      return (
-                        <AttentionCard
-                          key={key}
-                          item={item}
-                          within={name}
-                          chatLinked={Boolean(name && href)}
-                          pendingPairingCount={pendingPairingCount}
-                          proposalActions={PluginProposalAttentionActions}
-                          context={contextFor.forAttention(item)}
-                          compactContext={
-                            severalStations ? 'with-station' : true
-                          }
-                          onOpen={onClose}
-                          confirmedDecision={receipt}
-                          onDecisionConfirmed={(decision, hadFocus) => {
-                            const slot = slots.current.get(key);
-                            if (slot)
-                              slot.receipt =
-                                decision === 'answered'
-                                  ? 'Answer sent.'
-                                  : exactDecisionReceipt(decision);
-                            if (hadFocus) holdFocus();
-                          }}
-                          menuItems={
-                            snooze.enabled && !receipt
-                              ? snoozeMenuItems(
-                                  (until) => snooze.attention(item, until),
-                                  snooze.pending,
-                                )
-                              : []
-                          }
-                        />
-                      );
-                    })}
-                  </ChatNeeds>
-                );
-              })}
-            </RequestsTogether>
+                      })}
+                    </ChatNeeds>
+                  );
+                })}
+              </RequestsTogether>
+            </AwayContext.Provider>
             {trouble.length + failingJobs.length > 0 && (
               <TroubleEntries
                 rows={trouble}
