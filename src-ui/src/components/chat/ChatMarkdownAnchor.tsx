@@ -179,12 +179,19 @@ function activate(
   if (target.kind === 'pull-request') {
     // A refused open falls through to the browser below rather than being a
     // click that does nothing.
-    if (
-      dockHoldsConversation(model, link) &&
-      openPullRequestInRegion(model, target.key, link.projectId).ok
-    ) {
-      event.preventDefault();
-      return;
+    if (dockHoldsConversation(model, link)) {
+      const opened = openPullRequestInRegion(model, target.key, link.projectId);
+      if (opened.ok) {
+        event.preventDefault();
+        // On the full Chats page only what its links opened has a panel.
+        chatFileReturn(
+          remember,
+          link,
+          relations,
+          event.currentTarget,
+        )?.(opened.surfaceId);
+        return;
+      }
     }
     // No pane for it here. A review still has a home — the host's browser —
     // and on the web that is the anchor's own default.

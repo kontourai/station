@@ -42,6 +42,7 @@ function Chat() {
             <p className="message">See the <ChatMarkdownAnchor href="trail-notes.md">relative link</ChatMarkdownAnchor>.</p>
             <p className="message"><ChatMarkdownAnchor href="junction.md">junction</ChatMarkdownAnchor></p>
             <p className="message"><ChatMarkdownAnchor href="gone.md">old map</ChatMarkdownAnchor></p>
+            <p className="message">Reviewed in <ChatMarkdownAnchor href="https://github.com/example/camp/pull/12">the bridge change</ChatMarkdownAnchor>.</p>
           </MarkdownLinkContext.Provider>
         </div>
       </div></main>
@@ -67,6 +68,7 @@ const data: Plugin = {
       ApiBaseContext: `export const useApiBase=()=>({apiBase:'https://station.test'});export const useHostRequestAuthorityScope=()=>null;`,
       useDockProject: `export const useDockProject=()=>({projectSlug:window.dock,projectId:window.dock?window.dock+'-id':null,pending:false});`,
       resolvedWorkspacePaneCatalog: `export const useResolvedWorkspacePaneCatalog=()=>({entries:[]});`,
+      PullRequestReviewPanel: `export const PullRequestReviewPanel=({target})=>'Review '+target.ref+' in '+target.project;`,
       'workspace-file-preview': `
        export function useProjectWorkspaceFilePreviewQuery(slug,{path}) {
          return {data:path==='gone.md'?{status:'missing',path}:
@@ -78,7 +80,7 @@ const data: Plugin = {
     builder.onResolve(
       {
         filter:
-          /(?:\/ProjectsContext|\/ApiBaseContext|\/useDockProject|\/resolvedWorkspacePaneCatalog|^@kontourai\/station-sdk\/workspace-file-preview)$/,
+          /(?:\/ProjectsContext|\/ApiBaseContext|\/useDockProject|\/resolvedWorkspacePaneCatalog|\/PullRequestReviewPanel|^@kontourai\/station-sdk\/workspace-file-preview)$/,
       },
       async (args) => {
         if (args.pluginData?.original) return;
@@ -104,6 +106,70 @@ const data: Plugin = {
     }));
   },
 };
+
+/** Full Chats, pressed as a person does: at the size and with the touch of one. */
+const openChats = (width: number) =>
+  scrollBrowserFixture(
+    fixture,
+    [data],
+    {
+      baseURL: 'https://station.test',
+      viewport: { width, height: width === 390 ? 844 : 900 },
+      isMobile: width === 390,
+      hasTouch: width === 390,
+    },
+    async (page) => {
+      await page.addInitScript(() => {
+        window.history.replaceState({}, '', '/chats/repair');
+      });
+    },
+  );
+
+test.each([390, 1440])(
+  'a pull request link in full Chats opens where a person sees it at %i',
+  async (width) => {
+    const phone = width === 390;
+    const { page, browser, errors } = await openChats(width);
+    try {
+      page.setDefaultTimeout(6000);
+      await page.addStyleTag({
+        content: resolveCssImports(resolve('src-ui/src/index.css')),
+      });
+      const chip = page.getByRole('link', { name: /example\/camp|bridge/ });
+      const review = page.getByText('Review 12 in camp', { exact: true });
+      const press = () => (phone ? chip.tap() : chip.click());
+      await press();
+      await review.waitFor({ state: 'visible' });
+      // Nothing lies over it: a press there reaches the review.
+      await review.click({ trial: true });
+      if (phone) {
+        const back = page.getByRole('button', { name: /^Back/ });
+        expect(await back.count()).toBe(1);
+        await back.click();
+        await review.waitFor({ state: 'hidden' });
+        await chip.click({ trial: true });
+        // The phone's own Back is the same way.
+        await press();
+        await review.waitFor({ state: 'visible' });
+        await page.goBack();
+      } else {
+        const linkBox = (await chip.boundingBox())!;
+        const reviewBox = (await review.boundingBox())!;
+        expect(reviewBox.x).toBeGreaterThan(linkBox.x + linkBox.width);
+        await page
+          .getByRole('button', { name: /^(Hide|Close|Collapse)/ })
+          .first()
+          .click();
+      }
+      await review.waitFor({ state: 'hidden' });
+      await chip.click({ trial: true });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  90000,
+);
 
 test.each([
   { width: 1440, first: 'camp' },

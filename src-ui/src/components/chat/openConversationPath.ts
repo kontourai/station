@@ -57,13 +57,16 @@ function isRegionRefusal(reason: string): boolean {
   );
 }
 
-/** Capture the reader and the exact file before the unsaved-work guard can yield. */
+/**
+ * Capture the reader and what the link opens, for a file its exact path, before
+ * the unsaved-work guard can yield.
+ */
 export function chatFileReturn(
   remember: ReturnType<typeof useRememberChatFileOrigin>,
   link: MarkdownLinkContextValue,
   { stationId }: PaneRelationsValue,
   trigger: HTMLElement,
-  path: string,
+  path?: string,
   thread?: string,
   refuse?: (reason: string) => void,
 ) {

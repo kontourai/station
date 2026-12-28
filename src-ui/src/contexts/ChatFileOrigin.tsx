@@ -12,7 +12,8 @@ interface FileOrigin {
   stationId: string;
   projectId: string;
   projectSlug: string;
-  path: string;
+  /** The file, where the link opened one; a pull request names itself. */
+  path?: string;
   thread?: string;
   trigger: HTMLElement;
   selection?: string | null;

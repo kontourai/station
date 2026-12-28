@@ -146,7 +146,7 @@ export interface RegionPaneContext {
     surfaceId: string;
     projectId: string;
     projectSlug: string;
-    path: string;
+    path?: string;
     thread?: string;
   } | null;
   /** The active project's id, or null when the dock has none. */
