@@ -90,7 +90,10 @@ export const COMPLETION_WORDS: Record<CompletionPhase, string> = {
 };
 
 export function useInboxUpdateCompletion(
-  inbox: AttentionInboxController,
+  inbox: Pick<
+    AttentionInboxController,
+    'authority' | 'items' | 'notifications' | 'retry'
+  >,
   /**
    * What else marking a row done does, noted when it is pressed and run only
    * once Undo is gone. `undefined` for a row with nothing more to do.

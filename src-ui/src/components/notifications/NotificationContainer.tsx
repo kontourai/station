@@ -32,13 +32,18 @@ import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { CheckGlyph, CloseGlyph, WarningGlyph } from '../icons/Glyph';
+import {
+  CheckGlyph,
+  CloseGlyph,
+  InfoGlyph,
+  WarningGlyph,
+} from '../icons/Glyph';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
-import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
 import notificationStyles from './NotificationContainer.css?inline';
 import { useStackClearance, useToastActivity } from './ToastActivity';
 import stackStyles from './ToastStack.css?inline';
 import { ToastSummary } from './ToastSummary';
+import { splitHeadline } from './toast-headline';
 import { planToasts, type ToastPreferences, toastTarget } from './toast-plan';
 import { useTurnNoticesHeld } from './useTurnNoticesHeld';
 
@@ -264,22 +269,38 @@ function ToastCard({
         ]
       : [],
   );
-  // Severity is the icon, in the tone's colour; there is no word before the
-  // message. The icon is named for assistive technology.
-  const toneIcon =
-    notification.type === 'success' ? (
-      <span className="toast-card__icon" role="img" aria-label="Success">
-        <CheckGlyph />
-      </span>
-    ) : notification.type === 'warning' || notification.type === 'error' ? (
-      <span
-        className="toast-card__icon"
-        role="img"
-        aria-label={notification.type === 'error' ? 'Error' : 'Warning'}
-      >
-        <WarningGlyph />
-      </span>
-    ) : null;
+  // One look for every kind: the edge and the icon carry the tone. A failed
+  // turn or tool call has no tone of its own, only `needsAttention`. The icon
+  // is named for assistive technology where the message may not say the kind.
+  const tone =
+    notification.type === 'success' ||
+    notification.type === 'warning' ||
+    notification.type === 'error'
+      ? notification.type
+      : notification.needsAttention
+        ? 'error'
+        : 'info';
+  const ToneGlyph =
+    tone === 'success'
+      ? CheckGlyph
+      : tone === 'info'
+        ? InfoGlyph
+        : WarningGlyph;
+  // Only a kind the sender named: a failed turn's message says so itself.
+  const toneName =
+    tone !== 'info' && tone === notification.type
+      ? { success: 'Success', warning: 'Warning', error: 'Error' }[tone]
+      : undefined;
+  const toneIcon = (
+    <span
+      className="toast-card__icon"
+      {...(toneName
+        ? { role: 'img', 'aria-label': toneName }
+        : { 'aria-hidden': true })}
+    >
+      <ToneGlyph />
+    </span>
+  );
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
   const providerRefusal =
@@ -303,6 +324,12 @@ function ToastCard({
     .filter(Boolean)
     .join('\n\n');
 
+  // The first sentence is the headline once anything follows it.
+  const [lead, rest] = splitHeadline(headline);
+  const leads = Boolean(
+    rest || details || attribution || notification.conversationTitle,
+  );
+
   const hasDestination =
     ((onReview || reviewing) && destination >= 0) ||
     Boolean(notification.onNavigate) ||
@@ -315,9 +342,7 @@ function ToastCard({
       className={[
         'toast-card',
         compact ? 'toast-card--compact' : '',
-        ['success', 'warning', 'error'].includes(notification.type ?? '')
-          ? `toast-card--${notification.type}`
-          : '',
+        `toast-card--${tone}`,
         isTurn ? 'toast-card--turn' : '',
         providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
@@ -378,12 +403,14 @@ function ToastCard({
           )}
           <div className="toast-card__message">
             {toneIcon}
-            {isTurn && notification.needsAttention && (
-              <span className="toast-card__failed" aria-hidden="true">
-                <LiveStatusGlyph kind="failed" />
-              </span>
-            )}
-            {headline}
+            <span className="toast-card__text">
+              {leads ? (
+                <strong className="toast-card__lead">{lead}</strong>
+              ) : (
+                lead
+              )}
+              {rest}
+            </span>
             {(notification.occurrences ?? 1) > 1 && (
               <span
                 key={notification.occurrences}

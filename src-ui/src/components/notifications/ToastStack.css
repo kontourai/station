@@ -210,7 +210,7 @@
 }
 /* The outcome follows the Agent and engine. A nowrap flex row clips
    mid-letter, so give the outcome another line before truncating. */
-.toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message {
+.toast-card--turn:not(.toast-card--provider-refusal) .toast-card__text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -226,10 +226,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.toast-card--turn .toast-card__actions {
+.toast-card.toast-card--turn:has(.toast-card__icon) .toast-card__actions {
   order: 1;
   flex: 0 0 auto;
-  margin-top: 0;
+  margin: 0;
 }
 .toast-card--turn .toast-card__action {
   flex: 0 0 auto;
@@ -237,12 +237,6 @@
 .toast-card.toast-card--turn .toast-card__dismiss {
   order: 2;
   margin: 0 calc(-1 * var(--k-space-1)) 0 0;
-}
-.toast-card__failed {
-  display: inline-flex;
-  margin-inline-end: var(--k-space-1);
-  color: var(--st-danger-ink);
-  vertical-align: -0.125em;
 }
 
 /* Two short lines never scroll, so nothing has to cut off their shadow. */

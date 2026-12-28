@@ -145,7 +145,9 @@ export function CheckpointRestoreButton({
     if (!current()) return;
     setPreview(undefined);
     void refreshFolderReads(queryClient, preview.repoRoot);
-    showToast(undoTurn ? 'Turn changes undone.' : 'Workspace restored.');
+    showToast(undoTurn ? 'Turn changes undone.' : 'Workspace restored.', {
+      tone: 'success',
+    });
   };
   const closePreview = () => {
     if (busy) return;

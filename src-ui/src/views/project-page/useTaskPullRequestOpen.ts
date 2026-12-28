@@ -20,6 +20,9 @@ export function useTaskPullRequestOpen(projectId?: string) {
     if (opened?.ok) return;
     if (url && URL.canParse(url) && new URL(url).protocol === 'https:')
       window.open(url, '_blank', 'noopener,noreferrer');
-    else toastStore.show('This pull request can’t be opened here.');
+    else
+      toastStore.show('This pull request can’t be opened here.', {
+        tone: 'warning',
+      });
   };
 }

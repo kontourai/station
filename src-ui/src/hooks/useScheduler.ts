@@ -188,6 +188,7 @@ export function useSchedulerEvents(enabled = true) {
                   variant: 'primary',
                 },
               ],
+              'success',
             );
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.failed') {
@@ -210,6 +211,7 @@ export function useSchedulerEvents(enabled = true) {
                     variant: 'secondary',
                   },
                 ],
+                'error',
               );
             }
             recentErrorRef.current.delete(evt.job);

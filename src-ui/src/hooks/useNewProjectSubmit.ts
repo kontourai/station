@@ -348,7 +348,7 @@ export function useNewProjectSubmit({
       // The Overview's ready card is its confirmation; a toast there, or on a
       // phone, would sit on the cards' actions.
       if (announce && !phone)
-        toastStore.show('Project created', undefined, 6000);
+        toastStore.show('Project created', { tone: 'success', duration: 6000 });
       if (project.creationRequestId) recovery.clear(project.creationRequestId);
       setCreatedProject(null);
       return true;

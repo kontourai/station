@@ -427,8 +427,7 @@ export function ProjectTasksSection({
       } else {
         toastStore.show(
           'The Task was created, but this device could not clear its retry state. Reopening Starter Work may return to the same Task.',
-          undefined,
-          12_000,
+          { tone: 'warning', duration: 12_000 },
         );
       }
       selectLocalTask(launched.task.id);
@@ -539,6 +538,7 @@ export function ProjectTasksSection({
         } catch (error) {
           toastStore.show(
             taskDispatchErrorMessage(error, taskWorktreeDispatchFailure(error)),
+            { tone: 'error' },
           );
         } finally {
           setPendingTaskIds((ids) => {
@@ -594,12 +594,13 @@ export function ProjectTasksSection({
       return;
     }
     if (result.existing)
-      toastStore.show('This item already has an open Task. Opening it.');
+      toastStore.show('This item already has an open Task. Opening it.', {
+        tone: 'info',
+      });
     else if (!result.briefSaved)
       toastStore.show(
         'The Task was created, but the item’s description could not be copied into it. Open the item to read it.',
-        undefined,
-        12_000,
+        { tone: 'warning', duration: 12_000 },
       );
     if (githubIssueImport) setImportProject(undefined);
     await invalidateTasks(result.task.id);

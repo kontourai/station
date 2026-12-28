@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { toastStore } from '../../contexts/ToastContext';
+import { CloseGlyph } from '../icons/Glyph';
 import type { Notice } from './toast-plan';
 
 export function ToastSummary({
@@ -71,7 +72,7 @@ export function ToastSummary({
         aria-label="Dismiss updates"
         onClick={hide}
       >
-        ×
+        <CloseGlyph />
       </button>
     </fieldset>
   );

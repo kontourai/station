@@ -392,7 +392,7 @@ export function SkillsView({
     }
     uninstallMutation.mutate(name, {
       onSuccess: () => {
-        showToast('Skill removed');
+        showToast('Skill removed', { tone: 'success' });
         if (
           removalAttemptRef.current !== attempt ||
           removalScopeRef.current !== scope ||
@@ -433,7 +433,7 @@ export function SkillsView({
             refusal,
           });
         }
-        showToast('The skill could not be removed.');
+        showToast('The skill could not be removed.', { tone: 'error' });
       },
     });
   }
@@ -531,7 +531,7 @@ export function SkillsView({
       return;
     }
     if (!form.name.trim() || !form.body.trim()) {
-      showToast('Name and body are required');
+      showToast('Name and body are required', { tone: 'warning' });
       return;
     }
     // archive#3737: the same rule the field shows and the HTTP schema
@@ -543,7 +543,7 @@ export function SkillsView({
         ? skillCommandNameError(commandWord)
         : null;
     if (commandWordError) {
-      showToast(commandWordError, 'warning');
+      showToast(commandWordError, { tone: 'warning' });
       return;
     }
     const payload = buildSkillPayload(form);
@@ -561,7 +561,7 @@ export function SkillsView({
           expectedRevision: selectedSkillDetail?.revision,
         });
       }
-      showToast('Skill saved');
+      showToast('Skill saved', { tone: 'success' });
       if (
         formRef.current !== submittedForm ||
         selectionRef.current !== submittedSelection
@@ -604,6 +604,7 @@ export function SkillsView({
             error.details !== undefined)
           ? userFacingErrorMessage(error)
           : 'The changes could not be saved.',
+        { tone: 'error' },
       );
     }
   }
@@ -620,12 +621,13 @@ export function SkillsView({
         command: { enabled: false },
       });
       select(copy);
-      showToast('Skill duplicated');
+      showToast('Skill duplicated', { tone: 'success' });
     } catch (error) {
       showToast(
         error instanceof Error
           ? userFacingErrorMessage(error)
           : 'Failed to duplicate skill',
+        { tone: 'error' },
       );
     }
   }
@@ -688,6 +690,7 @@ export function SkillsView({
         failed > 0
           ? `Imported ${result.imported} of ${result.results.length} — see the per-file results`
           : `Imported ${result.imported} skill${result.imported === 1 ? '' : 's'}`,
+        { tone: failed > 0 ? 'warning' : 'success' },
       );
     } catch (error) {
       setImportError(userFacingErrorMessage(error));

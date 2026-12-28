@@ -65,6 +65,22 @@ type Presentation = 'grouped' | 'compact';
 
 type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
+/** Everything about a notice but its words. */
+interface ToastCall {
+  tone?: ToastTone;
+  sessionId?: string;
+  duration?: number;
+  actions?: ToastAction[];
+}
+
+/**
+ * Refuses `showToast(message, 'error')`. It read as a failure and was filed as
+ * plain information, under a chat called "error".
+ */
+type NotAKind<Session extends string> = Session extends ToastTone
+  ? never
+  : unknown;
+
 type Toast = {
   id: string;
   stationScope?: string;
@@ -494,14 +510,27 @@ class ToastStore {
     this.historyListeners.forEach((listener) => listener());
   };
 
-  show(
+  show<Session extends string = string>(
     message: string,
-    sessionId?: string,
-    duration = 5000,
-    actions?: ToastAction[],
+    sessionOrOptions?: (Session & NotAKind<Session>) | ToastCall,
+    ownDuration?: number,
+    ownActions?: ToastAction[],
     metadata?: Record<string, unknown>,
-    tone: ToastTone = 'info',
+    ownTone?: ToastTone,
   ) {
+    const {
+      sessionId,
+      duration = 5000,
+      actions,
+      tone = 'info',
+    }: ToastCall = typeof sessionOrOptions === 'object'
+      ? sessionOrOptions
+      : {
+          sessionId: sessionOrOptions,
+          duration: ownDuration,
+          actions: ownActions,
+          tone: ownTone,
+        };
     const clean = stripAnsi(message);
     const existing =
       actions?.length || metadata
@@ -850,9 +879,13 @@ export const toastStore = new ToastStore();
 const ToastContext = createContext<{
   upsertToast: (options: ToastOptions) => string;
   updateToast: (id: string, patch: Partial<Omit<ToastOptions, 'id'>>) => void;
-  showToast: (
+  /**
+   * Say what kind it is: `showToast('Saved', { tone: 'success' })`. The second
+   * place is a chat's ID or that object, and never a kind on its own.
+   */
+  showToast: <Session extends string = string>(
     message: string,
-    sessionId?: string,
+    sessionOrOptions?: (Session & NotAKind<Session>) | ToastCall,
     duration?: number,
     actions?: ToastAction[],
     tone?: ToastTone,
@@ -914,15 +947,15 @@ export function ToastProvider({
   const showToast = useCallback(
     (
       message: string,
-      sessionId?: string,
+      sessionOrOptions?: string | ToastCall,
       duration?: number,
       actions?: ToastAction[],
-      tone: ToastTone = 'info',
+      tone?: ToastTone,
     ) => {
       if (!toastStore.isCurrentScope(stationScope)) return '';
       return toastStore.show(
         message,
-        sessionId,
+        sessionOrOptions,
         duration,
         actions,
         undefined,

@@ -84,8 +84,14 @@
 }
 
 /* A toast is an overlay: the one overlay surface (raised panel in dark, the
-   line, the card radius, elevation 2). Its tone is the icon and nothing else. */
+   line, the card radius, elevation 2), tinted and edged in its kind's tone
+   below. */
 .toast-card {
+  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  --toast-line: calc(var(--st-body) * var(--st-leading));
+  /* What stands under the message starts where its words do. */
+  --toast-indent: calc(var(--st-icon) + var(--k-space-2));
+  position: relative;
   width: 100%;
   min-width: 0;
   padding: var(--k-space-3);
@@ -150,7 +156,7 @@
 
 .toast-card__time {
   margin-left: auto;
-  color: var(--st-text-faint);
+  color: var(--st-text-muted);
   font-size: var(--st-meta);
 }
 
@@ -161,6 +167,13 @@
   overflow-wrap: anywhere;
   font-size: var(--st-body);
   line-height: var(--st-leading);
+}
+
+.toast-card__text {
+  min-width: 0;
+}
+.toast-card__lead {
+  font-weight: var(--st-w-strong);
 }
 
 .toast-card .provider-ambiguity-link {
@@ -231,25 +244,36 @@
   /* The control height on a desktop, the 44px touch floor on a touch screen
      (--touch-target-min is set only there), reaching into the card's padding
      instead of growing the card below a one-line message. */
+  position: relative;
+  isolation: isolate;
   width: max(var(--st-control-h), var(--touch-target-min, 0px));
   height: max(var(--st-control-h), var(--touch-target-min, 0px));
   flex: 0 0 auto;
   place-items: center;
-  margin-block: calc(-1 * var(--k-space-3));
+  /* Level with the card's first line. */
+  margin-block: calc((var(--toast-line) - var(--toast-dismiss-size)) / 2);
   margin-inline-end: calc(-1 * var(--k-space-2));
   padding: 0;
   border: 0;
   border-radius: var(--st-radius-control);
   background: none;
-  color: var(--st-text-muted);
+  color: var(--st-text);
   cursor: pointer;
-  font-size: var(--st-icon-lg);
+  font-size: var(--st-body);
   line-height: 1;
 }
 
-.toast-card__dismiss:hover {
-  background: var(--st-hover);
-  color: var(--st-text);
+/* The plate a person sees; the press area around it is the button. */
+.toast-card__dismiss::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc((100% - var(--st-control-h-sm)) / 2);
+  border-radius: var(--st-radius-control);
+  background: color-mix(in srgb, var(--st-text) 9%, transparent);
+}
+.toast-card__dismiss:hover::before {
+  background: color-mix(in srgb, var(--st-text) 18%, transparent);
 }
 
 .toast-card__actions {
@@ -261,13 +285,15 @@
 }
 
 /* A plain toast is one line when it fits: icon, message, ×n, the link, ⋯ and
-   ×. Its header dissolves so the message, the actions and × are one flex row,
+   ×. Its header dissolves so the message and the actions are one flex row,
    and the row wraps only when the message is too long to leave the actions
-   room: they then drop under it, still ending at ×.
+   room: they then drop under it. × has its own column and stays level with
+   the first line, at the top right, however long the message is.
 
    A toast with an eyebrow, a detail, a chat title or diagnostics is several
    lines of its own and keeps the stacked card. */
 .toast-card:not(
+  .toast-card--turn,
   :has(
     .toast-card__meta,
     .toast-card__detail,
@@ -275,7 +301,6 @@
     .toast-card__diagnostics
   )
 ) {
-  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -284,6 +309,7 @@
 }
 
 .toast-card:not(
+    .toast-card--turn,
     :has(
       .toast-card__meta,
       .toast-card__detail,
@@ -296,6 +322,7 @@
 }
 
 .toast-card:not(
+    .toast-card--turn,
     :has(
       .toast-card__meta,
       .toast-card__detail,
@@ -310,6 +337,7 @@
 }
 
 .toast-card:not(
+    .toast-card--turn,
     :has(
       .toast-card__meta,
       .toast-card__detail,
@@ -320,13 +348,17 @@
   > .toast-card__actions {
   order: 2;
   flex: 0 0 auto;
-  margin-top: 0;
-  /* The × that follows is part of this unit: it reserves the × box here so
-     the actions wrap only if the ×, too, cannot sit on their line. */
-  margin-inline-end: var(--toast-dismiss-size);
+  /* As tall as a line of text, whatever the press area needs, so a one-line
+     toast is as tall with an action as without. */
+  --toast-action-size: max(
+    var(--st-control-h-sm),
+    var(--touch-target-min, 0px)
+  );
+  margin-block: calc((var(--toast-line) - var(--toast-action-size)) / 2);
 }
 
 .toast-card:not(
+    .toast-card--turn,
     :has(
       .toast-card__meta,
       .toast-card__detail,
@@ -334,23 +366,43 @@
       .toast-card__diagnostics
     )
   )
-  .toast-card__dismiss {
+  > .toast-card__action-error {
   order: 3;
-  margin-block: calc(-1 * var(--k-space-3));
-  margin-inline-start: auto;
+  flex: 1 0 100%;
+  margin-block: 0;
 }
 
-/* With actions, × takes back the room the actions reserved for it. */
 .toast-card:not(
+  .toast-card--turn,
+  :has(
+    .toast-card__meta,
+    .toast-card__detail,
+    .toast-card__conversation,
+    .toast-card__diagnostics
+  )
+):has(.toast-card__dismiss) {
+  padding-inline-end: calc(var(--toast-dismiss-size) + var(--k-space-3));
+}
+
+.toast-card:not(
+    .toast-card--turn,
     :has(
       .toast-card__meta,
       .toast-card__detail,
       .toast-card__conversation,
       .toast-card__diagnostics
     )
-  ):has(> .toast-card__actions)
-  .toast-card__dismiss {
-  margin-inline-start: calc(-1 * var(--toast-dismiss-size));
+  )
+  > .toast-card__header
+  > .toast-card__dismiss {
+  position: absolute;
+  inset-block-start: calc(
+    var(--k-space-3) +
+    (var(--toast-line) - var(--toast-dismiss-size)) /
+    2
+  );
+  inset-inline-end: var(--k-space-1);
+  margin: 0;
 }
 
 .toast-card__action {
@@ -435,18 +487,25 @@
 
 .toast-stack {
   display: flex;
-  width: 100%;
+  /* It scrolls, so it clips: room around the cards for their shadow, taken
+     back by the margin, or a pale square shows behind their round corners.
+     The room itself takes no press. */
+  --toast-shadow-room: var(--k-space-5);
+  width: calc(100% + 2 * var(--toast-shadow-room));
+  margin: calc(-1 * var(--toast-shadow-room));
+  padding: var(--toast-shadow-room);
   min-height: 0;
   flex-direction: column;
   gap: var(--k-space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .toast-stack__item {
   width: 100%;
   flex: 0 0 auto;
+  pointer-events: auto;
 }
 
 .toast-stack[data-exit-only],
@@ -502,16 +561,58 @@
   opacity: 0.7;
 }
 
-/* Severity is the icon: the tone's dot colour on a 16px glyph, with no
-   fill, border or word. */
-.toast-card--success {
+/* The kind is an edge, a tint and an icon, the same recipe as a notice on a
+   control (AttachedNotice). A plain message is neutral, not blue: many that
+   say something failed are sent without a kind. */
+.toast-card:is(
+  .toast-card--info,
+  .toast-card--success,
+  .toast-card--warning,
+  .toast-card--error
+) {
+  --toast-tone: var(--st-neutral);
+  --toast-tone-line: var(--st-neutral-line);
+  border-color: var(--toast-tone-line);
+  border-inline-start: 3px solid var(--toast-tone);
+  /* Mixed with the surface, not transparent, so nothing shows through. */
+  background: color-mix(in oklab, var(--toast-tone) 12%, var(--st-overlay));
+}
+.toast-card__icon ~ .toast-card__text {
+  flex: 1 1 auto;
+}
+.toast-card:has(.toast-card__icon)
+  :is(
+    .toast-card__detail,
+    .toast-card__conversation,
+    .toast-card__diagnostics,
+    .toast-card__actions,
+    .toast-card__action-error
+  ) {
+  margin-inline-start: var(--toast-indent);
+}
+.toast-card:has(.toast-card__icon)
+  .toast-card__diagnostics
+  .toast-card__detail {
+  margin-inline-start: 0;
+}
+/* The tint's own ink: the link colour is made for the page. */
+.toast-card:has(.toast-card__icon)
+  .toast-card__action.toast-card__action--link {
+  color: var(--st-on-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.toast-card.toast-card--success {
   --toast-tone: var(--st-success);
+  --toast-tone-line: var(--st-success-line);
 }
-.toast-card--warning {
+.toast-card.toast-card--warning {
   --toast-tone: var(--st-warning);
+  --toast-tone-line: var(--st-warning-line);
 }
-.toast-card--error {
+.toast-card.toast-card--error {
   --toast-tone: var(--st-danger);
+  --toast-tone-line: var(--st-danger-line);
 }
 
 .toast-card__icon {
@@ -580,6 +681,11 @@
     max-height: min(45dvh, var(--notification-dock-cap));
   }
 
+  /* The gutter is all the room there is. */
+  .toast-stack {
+    --toast-shadow-room: var(--k-space-2);
+  }
+
   .toast-card {
     padding: 12px;
   }
@@ -590,6 +696,20 @@
      card's border, so the card never scrolls sideways. */
   .toast-card .toast-card__dismiss {
     margin-inline-end: calc(-1 * var(--k-space-3));
+  }
+
+  .toast-card:not(
+      .toast-card--turn,
+      :has(
+        .toast-card__meta,
+        .toast-card__detail,
+        .toast-card__conversation,
+        .toast-card__diagnostics
+      )
+    )
+    > .toast-card__header
+    > .toast-card__dismiss {
+    inset-inline-end: 0;
   }
 }
 

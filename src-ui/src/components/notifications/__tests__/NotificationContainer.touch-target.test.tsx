@@ -439,7 +439,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
     });
 
     for (const theme of ['dark', 'light'] as const) {
-      test(`a warning toast carries its tone on the icon alone and is tight at 390px (${theme})`, async () => {
+      test(`a warning toast has its tone's edge, tint and icon, and is tight at 390px (${theme})`, async () => {
         const page = await browser.newPage({
           viewport: { width: 390, height: 844 },
           hasTouch: true,
@@ -480,10 +480,12 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
               ).color,
             };
           });
-          // Tone is the icon only: the card is the overlay surface, the same
-          // fill and border as a plain toast's, with no tone stripe.
-          expect(measured.warning.background).toBe(measured.info.background);
-          expect(measured.warning.border).toBe(measured.info.border);
+          // The kind is an edge and a tint, in the same place and size as a
+          // plain toast's neutral ones.
+          expect(measured.warning.background).not.toBe(
+            measured.info.background,
+          );
+          expect(measured.warning.border).not.toBe(measured.info.border);
           expect(measured.warning.borderStart).toBe(measured.info.borderStart);
           // No word before the message; the icon is named and carries the tone.
           expect(measured.message).toBe('Project config was not loaded.');
