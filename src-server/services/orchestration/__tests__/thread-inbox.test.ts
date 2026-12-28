@@ -3634,6 +3634,7 @@ describe('thread inbox (#3568)', () => {
         path(),
         ports({
           steerFidelity: () => 'native',
+          inspectSteer: () => undefined,
           steer: async ({ payload: input }) => {
             steered.push(input.message);
             return { outcome: 'indeterminate' };
