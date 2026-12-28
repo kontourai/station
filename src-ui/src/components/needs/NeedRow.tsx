@@ -96,6 +96,8 @@ export function NeedRow({
   // Without a place either is the first word, and parts itself from the reason.
   const aside = (words: string) =>
     need.place ? `${DOT}${words}` : what ? `${words}${DOT}` : words;
+  const draft = 'work' in target && <WorkDraft item={target.work} />;
+  const from = [need.place, need.by].filter((name) => name);
   const text = (
     <>
       <span className="need-row__title">{need.title}</span>{' '}
@@ -104,16 +106,31 @@ export function NeedRow({
           className="need-row__detail"
           data-sentence={need.interrupted && need.what ? '' : undefined}
         >
-          {need.place && <span>{need.place}</span>}
-          {since && <span className="need-row__since">{aside(since)}</span>}
-          {'work' in target && <WorkDraft item={target.work} />}
-          {need.by && <span className="need-row__by">{aside(need.by)}</span>}
-          {what && need.place && <span className="need-row__dot">{DOT}</span>}
-          {what && (
-            <span className="need-row__what">
-              {happened}
-              {then && <span className="need-row__then">{then}</span>}
-            </span>
+          {need.interrupted && what ? (
+            <>
+              <span className="need-row__from">
+                {from.join(DOT)}
+                {draft}
+              </span>
+              <span className="need-row__what">
+                {from.length > 0 && (
+                  <span className="need-row__dot">{DOT}</span>
+                )}
+                {happened}
+                {then && <span className="need-row__then">{then}</span>}
+              </span>
+            </>
+          ) : (
+            <>
+              {need.place && <span>{need.place}</span>}
+              {since && <span className="need-row__since">{aside(since)}</span>}
+              {draft}
+              {need.by && (
+                <span className="need-row__by">{aside(need.by)}</span>
+              )}
+              {what && need.place && DOT}
+              {what}
+            </>
           )}
         </span>
       )}

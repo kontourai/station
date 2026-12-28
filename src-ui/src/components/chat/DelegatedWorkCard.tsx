@@ -31,8 +31,8 @@ import {
   ArrowDownGlyph,
   ArrowRightGlyph,
   CheckGlyph,
+  InfoGlyph,
   TerminalGlyph,
-  WarningGlyph,
 } from '../icons/Glyph';
 import { StationRunLabel } from '../StationRunLabel';
 import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
@@ -166,7 +166,7 @@ export function DelegatedWorkCard({
                 ) : status === 'completed' ? (
                   <CheckGlyph />
                 ) : status === 'interrupted' ? (
-                  <WarningGlyph />
+                  <InfoGlyph />
                 ) : (
                   <span className="subagent-card__hollow" aria-hidden="true" />
                 )}

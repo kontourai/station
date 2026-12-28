@@ -101,13 +101,14 @@ export type WorkStatus =
 
 /**
  * One tone per status, regardless of row. An unconfirmed stop and a missing result are neutral: neither is
- * an outcome anyone observed. So is a cut-off reply: its agent reads it, and nobody has to act.
+ * an outcome anyone observed. So are a cut-off reply and an
+ * interrupted child: the agent that started them goes on, and a child that asks the person says 'needs-you'.
  */
 const WORK_STATUS_TONE: Record<WorkStatus, SemanticTone> = {
   running: 'active',
   completed: 'neutral',
   failed: 'negative',
-  interrupted: 'caution',
+  interrupted: 'neutral',
   'cut-off': 'neutral',
   'needs-you': 'caution',
   stopped: 'neutral',

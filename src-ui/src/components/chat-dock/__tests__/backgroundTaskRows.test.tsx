@@ -31,7 +31,7 @@ import { useElapsedClock } from '../../../hooks/useElapsedClock';
 import { formatDateTime } from '../../../utils/relativeTime';
 import type { SessionIconAgent } from '../../../utils/sessionDisplay';
 import { conversationConnection } from '../../conversation/__tests__/fixtures';
-import { WarningGlyph } from '../../icons/Glyph';
+import { InfoGlyph } from '../../icons/Glyph';
 
 const useOrchestrationSessionQuery = vi.fn();
 const useOrchestrationSessionActivityQuery = vi.fn();
@@ -209,8 +209,8 @@ describe('TaskRow', () => {
   });
 
   // The dock's chip for a delegate whose latest reply stopped at the output
-  // limit: the word and the warning mark every other surface gives it.
-  test('a settled agent card whose reply was cut off is chipped "Cut off" with the warning mark', () => {
+  // limit: the word and the neutral mark every other surface gives it.
+  test('a settled agent card whose reply was cut off is chipped "Cut off" with a neutral mark', () => {
     const { container } = renderRows({
       finished: [
         finishedEntry({ id: 'call-cut', cutOff: true }),
@@ -228,7 +228,7 @@ describe('TaskRow', () => {
     );
     expect(marks).toHaveLength(1);
     expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(
-      renderToStaticMarkup(<WarningGlyph />),
+      renderToStaticMarkup(<InfoGlyph />),
     );
   });
 

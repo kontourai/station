@@ -2,6 +2,7 @@ import {
   CheckGlyph,
   CloseGlyph,
   glyph,
+  InfoGlyph,
   RefreshGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
@@ -53,7 +54,8 @@ const ICONS = {
   canceled: CanceledGlyph,
   reconnecting: RefreshGlyph,
   attention: WarningGlyph,
-  'cut-off': WarningGlyph,
+  // Over, and nobody has to act: the triangle asks for that.
+  'cut-off': InfoGlyph,
   done: CheckGlyph,
   failed: CloseGlyph,
 };

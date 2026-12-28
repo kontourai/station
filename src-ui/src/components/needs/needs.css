@@ -58,23 +58,31 @@
   display: inline-flex;
   flex: none;
 }
-/* What cut work off is one sentence: never cut itself, and beside the place
-   only where all of it fits, else on the line below. A long name before it is
-   shortened, so together they never take that line. */
-.need-row__detail[data-sentence] > :not(.need-row__since, .need-row__dot) {
+/* What cut work off is one sentence: never cut itself, and beside the names
+   only where all of it fits, else on the line below. The names are shortened
+   together, so they never take that line. */
+.need-row__detail[data-sentence] > span {
   display: inline-block;
-  max-inline-size: 100%;
 }
-.need-row__detail[data-sentence] > :not(.need-row__what, .need-row__dot) {
+.need-row__from {
   overflow: hidden;
-  max-inline-size: 54%;
+  max-inline-size: 100%;
+  margin-inline-end: 0.75em;
   text-overflow: ellipsis;
   vertical-align: bottom;
-  /* On one line, with the space after its dot. */
-  white-space: pre;
+  white-space: nowrap;
 }
-.need-row__detail[data-sentence] > .need-row__by:not(:first-child) {
-  max-inline-size: 40%;
+.need-row__detail[data-sentence] > .need-row__from:empty {
+  display: none;
+}
+.need-row__what {
+  position: relative;
+}
+/* In the gap after the names. At the start of a line it is out of sight. */
+.need-row__dot {
+  position: absolute;
+  inset-inline-end: 100%;
+  white-space: pre;
 }
 .need-row > .need-row__text .need-row__detail[data-sentence] {
   display: -webkit-box;
@@ -129,7 +137,7 @@
 
 .need-row[data-selected] {
   position: relative;
-  background: var(--k-active-soft);
+  background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
 }
 /* The row above says what they wait for; these are its parts. */
 .need-row[data-member] > .need-row__mark {
