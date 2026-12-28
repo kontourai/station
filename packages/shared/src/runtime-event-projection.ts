@@ -51,7 +51,7 @@ import {
 import {
   inputRequestFormRecord,
   inputRequestFromRequestEvent,
-  inputRequestOutcome,
+  inputRequestSettlement,
   inputRequestSummary,
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
@@ -2081,9 +2081,9 @@ function createRuntimeMessageProjection(
           openApprovalParts.get(key)?.part ?? approvalTargets.get(ev.requestId);
         openApprovalParts.delete(key);
         if (target?.inputRequestRecord) {
-          target.inputRequestRecord.outcome = inputRequestOutcome(
-            target.inputRequestRecord.kind,
-            ev.status,
+          Object.assign(
+            target.inputRequestRecord,
+            inputRequestSettlement(target.inputRequestRecord.kind, ev),
           );
         } else if (target) {
           target.needsApproval = false;

@@ -816,3 +816,29 @@ test.each([
     );
   },
 );
+
+test('only the one-hour form timeout explains the missing answer and offers no replay', () => {
+  const record = {
+    requestId: 'q',
+    threadId: 't',
+    eventId: 'e',
+    kind: 'form',
+    requester: 'Tool',
+    message: 'Who?',
+    outcome: 'expired',
+  } as const;
+  const { container, rerender } = render(
+    <InputRequestRecordRow record={record} />,
+  );
+  expect(container.textContent).toContain('Expired');
+  expect(container.textContent).not.toContain('after an hour');
+  rerender(
+    <InputRequestRecordRow
+      record={{ ...record, formExpiredAfterHour: true }}
+    />,
+  );
+  expect(container.textContent).toContain(
+    'This form expired after an hour. No answer was sent.',
+  );
+  expect(container.querySelector('button')).toBeNull();
+});

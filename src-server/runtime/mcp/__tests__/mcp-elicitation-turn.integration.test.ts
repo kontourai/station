@@ -69,6 +69,7 @@ describe('#3284 MCP elicitation through a Station turn', () => {
   let eventStore: EventStore;
   let service: OrchestrationService;
   let adapter: StationAgentAdapter;
+  let approvalRegistry: ApprovalRegistry;
   let askDetails: (options: Record<string, unknown>) => Promise<unknown>;
   let callback: ReturnType<typeof createElicitationCallback>;
   let endStream: () => void;
@@ -122,7 +123,7 @@ describe('#3284 MCP elicitation through a Station turn', () => {
     askDetails = (options) => tool.execute({}, options);
 
     const eventBus = new EventBus();
-    const approvalRegistry = new ApprovalRegistry(logger, { eventBus });
+    approvalRegistry = new ApprovalRegistry(logger, { eventBus });
     const injectable = new InjectableStream();
     callback = createElicitationCallback(
       spec,
@@ -339,6 +340,40 @@ describe('#3284 MCP elicitation through a Station turn', () => {
       action: 'cancel',
       content: null,
     });
+  });
+
+  test('a Station form expiry records its cause and sends cancel to the server', async () => {
+    const register = approvalRegistry.registerForAnswer.bind(approvalRegistry);
+    const registration = vi
+      .spyOn(approvalRegistry, 'registerForAnswer')
+      .mockImplementationOnce((id, options) => {
+        if (typeof options !== 'object' || options.timeoutMs !== 3_600_000)
+          throw new Error('Expected the one-hour form timeout');
+        return register(id, { ...options, timeoutMs: 150 });
+      });
+    try {
+      const { result, opened } = await openForm(turn);
+      expect(received(await result)).toEqual({
+        action: 'cancel',
+        content: null,
+      });
+      const resolution = await eventually(() =>
+        eventStore
+          .listEvents(THREAD)
+          .map(({ payload }) => payload)
+          .find(
+            (event) =>
+              event.method === 'request.resolved' &&
+              event.requestId === opened.requestId,
+          ),
+      );
+      expect(resolution).toMatchObject({
+        status: 'expired',
+        response: { reason: 'mcp-form-hour-elapsed' },
+      });
+    } finally {
+      registration.mockRestore();
+    }
   });
 
   test('stopping the turn cancels the open form', async () => {

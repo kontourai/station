@@ -195,9 +195,11 @@ presentation without a one-click toast. Answer validation remains on the
 server and bridge paths described above.
 
 Truthfulness rules: `accept` only with content the person entered; `decline`
-only when they declined; a timeout (10 minutes, or the server's own request
+only when they declined. A timeout (one hour, or the server's own request
 timeout), a stopped turn, a server cancellation or a stopped session all
-return `cancel`. A form that cannot be rendered, or a hosted turn with no
+return `cancel`. Only Station's one-hour timeout records
+`mcp-form-hour-elapsed` on the resolution. The transcript says the form
+expired and no answer was sent. A form that cannot be rendered, or a hosted turn with no
 bound session, is an error to the server, never a fabricated answer. The
 [Agent audience gate](../../src-server/runtime/bootstrap/agent-audience-gate.ts)
 now refuses Project member callers' Agent turns and pending-approval answers

@@ -1187,14 +1187,16 @@ function callToolWithRoute(
   route: MCPElicitationRoute | undefined,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  const run = (wire?: AbortSignal) =>
-    callAgentTool(connection.client, name, args ?? {}, wire);
-  if (!route || !connection.withElicitationRoute) return run(signal);
-  return signal
-    ? callAgentToolWithForm(route, signal, (answer, wire) =>
-        connection.withElicitationRoute!(answer, () => run(wire)),
-      )
-    : connection.withElicitationRoute(route, () => run());
+  const withElicitationRoute =
+    connection.withElicitationRoute?.bind(connection);
+  if (!route || !withElicitationRoute)
+    return callAgentTool(connection.client, name, args ?? {}, signal);
+  const run = (answer: MCPElicitationRoute, wire?: AbortSignal) =>
+    callAgentTool(connection.client, name, args ?? {}, wire, {
+      route: answer,
+      withElicitationRoute,
+    });
+  return signal ? callAgentToolWithForm(route, signal, run) : run(route);
 }
 
 interface ToolTurnOptions {

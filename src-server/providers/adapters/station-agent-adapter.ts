@@ -2398,6 +2398,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         resolvedStatus,
         turnId,
         origin,
+        approval.elicitation,
       );
       return;
     }
@@ -2449,6 +2450,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         effectiveStatus,
         pending.turnId,
         pending.origin,
+        pending.elicitation,
       );
       return;
     }
@@ -2467,6 +2469,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     status: ApprovalStatus,
     turnId: string,
     origin: TurnOrigin,
+    elicitation?: true,
   ): void {
     this.publish({
       eventId: crypto.randomUUID(),
@@ -2478,6 +2481,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       method: 'request.resolved',
       requestId,
       status,
+      ...(elicitation && status === 'expired'
+        ? { response: { reason: 'mcp-form-hour-elapsed' } }
+        : {}),
       acknowledgement: this.metadata.approvalAcknowledgement,
     });
   }

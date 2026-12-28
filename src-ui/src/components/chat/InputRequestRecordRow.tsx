@@ -44,11 +44,15 @@ export function InputRequestRecordRow({
         card.approvalEventId === record.eventId,
     );
   const outcome =
-    questions && record.outcome === 'accepted'
-      ? 'You answered'
-      : questions && record.outcome === 'declined'
-        ? 'You declined'
-        : OUTCOME_LABEL[record.outcome];
+    record.kind === 'form' &&
+    record.outcome === 'expired' &&
+    record.formExpiredAfterHour
+      ? 'This form expired after an hour. No answer was sent.'
+      : questions && record.outcome === 'accepted'
+        ? 'You answered'
+        : questions && record.outcome === 'declined'
+          ? 'You declined'
+          : OUTCOME_LABEL[record.outcome];
   const row = (
     <div
       className="input-request-record"

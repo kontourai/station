@@ -1,3 +1,8 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { connectMCP } from '@kontourai/station-shared/mcp';
 import {
   Client,
   InMemoryTransport,
@@ -5,6 +10,7 @@ import {
 } from '@modelcontextprotocol/client';
 import { McpServer } from '@modelcontextprotocol/server';
 import { afterEach, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { callAgentTool, callAgentToolWithForm } from '../tool-call-deadline.js';
 
 const minute = 60_000;
@@ -13,7 +19,73 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function runningTool() {
+const makeTempDir = trackTempDirs();
+
+test.each(['legacy', 'modern'])(
+  '%s form gives the tool a fresh silence limit after the answer',
+  async (era) => {
+    const record = join(makeTempDir('form-time-'), 'form.log');
+    writeFileSync(`${record}.hold`, '');
+    const connection = await connectMCP({
+      id: 'fixture',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: process.execPath,
+      args: [
+        fileURLToPath(
+          new URL(
+            '../../../../packages/shared/src/__tests__/fixtures/mcp-elicitation-server.mjs',
+            import.meta.url,
+          ),
+        ),
+        '--record-form',
+        record,
+      ],
+      env: { STATION_MCP_FIXTURE_ERA: era },
+    });
+    try {
+      if (!connection.withElicitationRoute) throw new Error('No form route');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const settled = vi.fn();
+      const call = callAgentTool(
+        connection.client,
+        'ask_details',
+        {},
+        undefined,
+        {
+          withElicitationRoute: connection.withElicitationRoute,
+          route: async () => {
+            await vi.advanceTimersByTimeAsync(59 * minute);
+            return { action: 'accept', content: { name: 'Ada' } };
+          },
+        },
+      );
+      void call.then(settled, settled);
+      const until = Date.now() + 4000;
+      while (
+        !existsSync(record) ||
+        !readFileSync(record, 'utf8').includes('details accept')
+      ) {
+        if (Date.now() > until || settled.mock.calls.length)
+          throw new Error('Server did not receive the answer');
+        await delay(10);
+      }
+      await vi.advanceTimersByTimeAsync(65 * minute - 1);
+      expect(settled).not.toHaveBeenCalled();
+      writeFileSync(`${record}.release`, '');
+      await expect(call).resolves.toMatchObject({
+        content: [{ type: 'text', text: expect.stringContaining('Ada') }],
+      });
+    } finally {
+      vi.useRealTimers();
+      writeFileSync(`${record}.release`, '');
+      await connection.close();
+    }
+  },
+  15000,
+);
+
+async function runningTool(bridge = false) {
   const client = new Client({ name: 'test', version: '1' });
   const server = new McpServer({ name: 'local', version: '1' });
   const [caller, remote] = InMemoryTransport.createLinkedPair();
@@ -40,7 +112,20 @@ async function runningTool() {
   vi.useFakeTimers();
   const controller = new AbortController();
   const settled = vi.fn();
-  const outcome = callAgentTool(client, 'slow', {}, controller.signal);
+  const outcome = callAgentTool(
+    client,
+    'slow',
+    {},
+    controller.signal,
+    bridge
+      ? {
+          withElicitationRoute: (_answer, operation) => operation(),
+          route: async () => {
+            throw new Error('No form expected');
+          },
+        }
+      : undefined,
+  );
   void outcome.then(settled, settled);
   await ready;
   return {
@@ -99,14 +184,12 @@ test('progress renews the wait and the original answer comes back', async () => 
   }
 });
 
-test('progress cannot extend a call past twelve hours', async () => {
-  const tool = await runningTool();
+test('a call that can ask questions still times out after 65 quiet minutes from progress', async () => {
+  const tool = await runningTool(true);
   try {
-    for (let h = 1; h < 12; h++) {
-      await vi.advanceTimersByTimeAsync(60 * minute);
-      await tool.progress(h);
-    }
-    await vi.advanceTimersByTimeAsync(60 * minute - 1);
+    await vi.advanceTimersByTimeAsync(60 * minute);
+    await tool.progress(1);
+    await vi.advanceTimersByTimeAsync(65 * minute - 1);
     expect(tool.settled).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     await expect(tool.outcome).rejects.toMatchObject({
@@ -116,6 +199,27 @@ test('progress cannot extend a call past twelve hours', async () => {
     await tool.close();
   }
 });
+
+test.each([true, false])(
+  'progress cannot extend a call past twelve hours (form route %s)',
+  async (bridge) => {
+    const tool = await runningTool(bridge);
+    try {
+      for (let h = 1; h < 12; h++) {
+        await vi.advanceTimersByTimeAsync(60 * minute);
+        await tool.progress(h);
+      }
+      await vi.advanceTimersByTimeAsync(60 * minute - 1);
+      expect(tool.settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(tool.outcome).rejects.toMatchObject({
+        code: SdkErrorCode.RequestTimeout,
+      });
+    } finally {
+      await tool.close();
+    }
+  },
+);
 
 test.each(['stop', 'disconnect'])(
   '%s ends the wait immediately',
