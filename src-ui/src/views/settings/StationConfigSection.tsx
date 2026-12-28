@@ -179,6 +179,7 @@ export function StationConfigSection({
   embedded = false,
   readOnly = false,
   containerScope,
+  operatorAddresses,
   projectOverride,
 }: {
   /** Which section's keys to render; see `STATION_SETTING_KEYS_BY_SECTION`. */
@@ -204,6 +205,11 @@ export function StationConfigSection({
    * compiler can.
    */
   containerScope: 'station' | 'device';
+  /**
+   * The hosts in use where the operator set an address outside Settings. The
+   * field shows it and stays open: an address saved here takes its place.
+   */
+  operatorAddresses?: Partial<Record<keyof AppConfig, string>>;
   projectOverride?: StationConfigProjectOverride;
 }) {
   const developerFeatures = useDeveloperFeatures();
@@ -221,6 +227,10 @@ export function StationConfigSection({
     // draft even on a project-scoped view — a project has no opinion to
     // record about them, and silently routing the edit somewhere the
     // resolver never reads is the failure this closed list prevents.
+    const operatorAddress =
+      provenance?.[key as string]?.source === 'env'
+        ? operatorAddresses?.[key]
+        : undefined;
     const overridable =
       projectOverride !== undefined && OVERRIDABLE.has(key as string);
     const overrideKey = key as ProjectOverridableAppSettingKey;
@@ -229,13 +239,20 @@ export function StationConfigSection({
       : undefined;
     return renderSettingRow({
       readOnly,
-      definition,
+      definition: operatorAddress
+        ? { ...definition, placeholder: operatorAddress }
+        : definition,
       value:
         overridable && overrideValue !== undefined
           ? overrideValue
           : config[key],
       provenance: provenance?.[key as string],
       runtimeDefault: hostDerivedDefault(config, key),
+      ...(operatorAddress
+        ? {
+            now: `Station uses the operator’s address. One saved here replaces it${key === 'otelTelemetryEndpoint' ? ' after a restart' : ''}`,
+          }
+        : {}),
       containerScope,
       ...(key === 'keepAwakeWhileAgentsWork' ? { now: <KeepAwakeNow /> } : {}),
       ...(overridable

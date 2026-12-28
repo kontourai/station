@@ -2,11 +2,8 @@ import type {
   AnswerShareState,
   AnswerShareSummary,
 } from '@kontourai/station-contracts/answer-share';
-import {
-  useAnswerSharesQuery,
-  useRevokeAnswerShareMutation,
-} from '@kontourai/station-sdk';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useRevokeAnswerShareMutation } from '@kontourai/station-sdk';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
@@ -16,6 +13,7 @@ import { formatDateTime } from '../../utils/relativeTime';
 import './AnswerSharesSection.css';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
+import { useLiveAnswerShares } from './useLiveAnswerShares';
 
 /**
  * Shared answers (archive#1423) — the operator's own list of the answer
@@ -152,29 +150,8 @@ function ShareRow({ share }: { share: AnswerShareSummary }) {
 }
 
 export function AnswerSharesSection() {
-  const shares = useAnswerSharesQuery({
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-  });
-  const { data, refetch, dataUpdatedAt, isError } = shares;
-  // Ask Station for the actual state at the next expiry. Allow for clock
-  // skew and cap long timers (the API accepts lifetimes up to 90 days).
-  useEffect(() => {
-    if (isError || !data || !dataUpdatedAt) return;
-    let next = Infinity;
-    for (const share of data) {
-      if (share.state !== 'active') continue;
-      const expiry = Date.parse(share.expiresAt);
-      if (Number.isFinite(expiry)) next = Math.min(next, expiry);
-    }
-    if (!Number.isFinite(next)) return;
-    const remaining = next - Date.now();
-    const timer = window.setTimeout(
-      () => void refetch({ cancelRefetch: false }),
-      remaining > 0 ? Math.min(remaining + 100, 2_147_483_647) : 30_000,
-    );
-    return () => window.clearTimeout(timer);
-  }, [data, refetch, dataUpdatedAt, isError]);
+  const shares = useLiveAnswerShares();
+  const { data, refetch, isError } = shares;
 
   return (
     <SettingsSection icon="⚯" title="Shared answers" id="section-answer-shares">

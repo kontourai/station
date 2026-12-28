@@ -19,7 +19,7 @@ const MARKS: Record<PrivacyMark, { glyph: ReactNode; words: string }> = {
   none: { glyph: '–', words: 'Nothing is sent' },
   depends: { glyph: <MessageGlyph />, words: 'Depends on what you use' },
   unread: { glyph: null, words: 'Not read yet' },
-  trouble: { glyph: <WarningGlyph />, words: 'It doesn’t arrive' },
+  trouble: { glyph: <WarningGlyph />, words: 'Something doesn’t arrive' },
 };
 
 /** One line of the Privacy page: who gets something, and what. */
