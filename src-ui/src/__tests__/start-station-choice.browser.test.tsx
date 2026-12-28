@@ -42,6 +42,7 @@ const fixture = `
   import {createRoot} from 'react-dom/client';
   import {useState} from 'react';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
   import './src-ui/src/components/editor-controls.css';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
@@ -89,7 +90,11 @@ const fixture = `
         selection={selection} start={start} onSearch={noop} search="" icons={new Map()} accents={new Map()} />}
     </div>;
   }
-  createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}><App/></QueryClientProvider>);
+  createRoot(document.getElementById('root')).render(
+    <ConnectionsProvider seedDefault={false}>
+      <QueryClientProvider client={client}><App/></QueryClientProvider>
+    </ConnectionsProvider>
+  );
 `;
 
 test('changing Station keeps the draft clear and asks for a model only when a choice exists', async () => {
@@ -167,8 +172,8 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
     await check(field).toHaveValue(draft);
     release();
     await check(trigger).toHaveAccessibleName(/Scout · Choose a model/);
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const width of [390, 320, 1440]) {
+      await page.setViewportSize({ width, height: width < 1440 ? 844 : 900 });
       const model = trigger.locator('.composer-run-control__model');
       await check(model).toHaveText('Choose a model');
       await check(model).toBeVisible();
@@ -214,7 +219,7 @@ test('changing Station keeps the draft clear and asks for a model only when a ch
     });
     await check(changeAgent).toBeVisible();
     await check(
-      page.getByText('OpenCode on Workshop has no models.', { exact: false }),
+      page.getByText('OpenCode on Workshop has no models.'),
     ).toBeVisible();
     await check(start).toBeDisabled();
     await changeAgent.click();

@@ -746,7 +746,12 @@
   --composer-label-collapse: var(--composer-run-label-min);
   --composer-run-collapsed-pull: var(--k-space-3);
 }
-/* Keep the invitation to choose a model whole inside the 44px target. */
+/* A required choice must stay readable. If only the marks would fit,
+   let the choice and Start take the next row together. */
+.start-composer__run > .start-composer__chips[data-needs-model] {
+  font-size: var(--k-text-sm);
+  min-width: calc(var(--composer-run-marks-min) + var(--k-space-3) + 8.5ch);
+}
 .start-composer__chips[data-needs-model] .composer-run-control__label {
   max-height: 2lh;
 }
