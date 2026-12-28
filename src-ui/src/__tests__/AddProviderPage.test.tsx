@@ -279,7 +279,9 @@ describe('Add provider: pick a service', () => {
       .getByRole('button', { name: 'Hub or proxy' })
       .closest('.page-row') as HTMLElement;
     expect(row.querySelector('.hub-icon svg')).toBeTruthy();
-    expect(row.textContent).toContain('CLIProxyAPI, LiteLLM');
+    expect(row.textContent).toContain(
+      'CLIProxy, LiteLLM or another gateway. Check which engines can use it.',
+    );
   });
 
   test('a link to the hub setup opens at its address', () => {

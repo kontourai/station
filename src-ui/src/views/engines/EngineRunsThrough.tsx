@@ -8,6 +8,7 @@ import { InlineLink } from '../../components/InlineLink';
 import { PlugGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useEngineAccountSwitch } from '../../hooks/useEngineAccountSwitch';
 import { accountSwitchWarning } from '../../hooks/useEngineRecovery';
 import {
@@ -153,15 +154,36 @@ export function EngineRunsThrough({
   const activeAccount = known.find((entry) => entry.ref === active);
   const showAccount = !selected && !custom && known.length > 0;
 
+  // What the select shows as saved: custom settings are not the own sign-in.
+  const current = selected || (custom ? 'custom' : '');
   // The provider that was picked and not confirmed yet; '' is the own sign-in.
-  const [picked, setPicked] = useState<string | null>(null);
+  // The question belongs to this Station, access and engine, and to a provider
+  // the engine can still use: when one of them changes, it closes unanswered.
+  const scope = useHostRequestAuthorityScope();
+  const owner = JSON.stringify([
+    scope?.apiBase,
+    scope?.authorityKey,
+    connection.id,
+  ]);
+  const [question, setQuestion] = useState<{
+    owner: string;
+    from: string;
+    to: string;
+  } | null>(null);
+  const picked =
+    question?.owner === owner &&
+    question.from === current &&
+    !managedLocked &&
+    (question.to === '' || usable.some(({ item }) => item.id === question.to))
+      ? question.to
+      : null;
   const pickedName =
     picked === ''
       ? own
       : (candidates.find((item) => item.id === picked)?.name ?? 'this proxy');
   function chooseProvider(value: string) {
-    if (value === 'custom' || value === selected) return;
-    setPicked(value);
+    if (value === 'custom' || value === current) return;
+    setQuestion({ owner, from: current, to: value });
   }
 
   return (
@@ -178,7 +200,7 @@ export function EngineRunsThrough({
           </label>
           <Select
             id={`${id}-provider`}
-            value={picked ?? (selected || (custom ? 'custom' : ''))}
+            value={picked ?? current}
             disabled={managedLocked || saving || apply.isPending}
             onChange={(event) => chooseProvider(event.target.value)}
           >
@@ -338,7 +360,7 @@ export function EngineRunsThrough({
         </p>
       )}
       <ConfirmModal
-        isOpen={picked !== null && !managedLocked}
+        isOpen={picked !== null}
         title={
           picked
             ? `Route ${engineName} through ${pickedName}?`
@@ -352,10 +374,10 @@ export function EngineRunsThrough({
         confirmLabel={picked ? `Route ${engineName}` : `Use ${pickedName}`}
         cancelLabel="Cancel"
         variant="warning"
-        onCancel={() => setPicked(null)}
+        onCancel={() => setQuestion(null)}
         onConfirm={() => {
-          setPicked(null);
-          if (picked !== null) onChange(picked);
+          setQuestion(null);
+          if (picked !== null && scope?.isCurrent()) onChange(picked);
         }}
       />
       <ConfirmModal

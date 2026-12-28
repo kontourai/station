@@ -202,7 +202,7 @@ export function routeImpactWords(
     : Boolean(env && Object.keys(env).length > 0);
   const cleared = [
     ...(hasEnv ? ['saved environment variables'] : []),
-    ...(config.configHome ? ['config folder'] : []),
+    ...(config.configHome ? ['config folder setting'] : []),
     ...(config.defaultModel ? ['default model'] : []),
   ];
   return [

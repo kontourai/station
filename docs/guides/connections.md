@@ -1787,7 +1787,7 @@ many models at one address. To run Claude Code or Codex through one:
    by itself which formats the hub answers.
 3. Under **What can use it**, choose **Route Claude Code here** or **Route Codex
    here** and confirm. The question names what changes: every chat on that engine,
-   including ones already open, and the environment variables, config folder and
+   including ones already open, and the environment variables, config folder setting and
    default model saved for the engine, which are cleared. **Cancel** changes nothing.
    The row then says **In use**, and **Back to Claude Code** (or Codex) returns to the
    engine you came from, whose row comes first. The hub is named there with its address,

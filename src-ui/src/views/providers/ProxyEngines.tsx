@@ -219,7 +219,6 @@ export function ProxyEngineRows({
     type: ProxyEngine;
     name: string;
   } | null>(null);
-  const confirming = pending?.owner === owner ? pending : null;
   /** The engine routed from here a moment ago, for the word beside its row. */
   const [routed, setRouted] = useState<{ owner: string; engine: string }>();
   const stored = formats ?? formatsOf(provider);
@@ -252,6 +251,8 @@ export function ProxyEngineRows({
   );
   const engineById = (id: string, type: ProxyEngine) =>
     engines?.find((entry) => entry.id === id && entry.type === type);
+  const usableBy = (type: ProxyEngine, name: string) =>
+    proxyRouteFor(provider, type, name, { failing }, stored).state === 'usable';
   const blockOf = (
     type: ProxyEngine,
     name: string,
@@ -264,25 +265,27 @@ export function ProxyEngineRows({
       name,
       managed: managedEngineState(managedEngines, type),
       unconfirmed: unconfirmed || failing,
-      answers:
-        proxyRouteFor(provider, type, name, { failing }, stored).state ===
-        'usable',
+      answers: usableBy(type, name),
     });
+  // The question closes unanswered when its engine is gone or can't use this
+  // address any more.
+  const asked =
+    pending?.owner === owner ? engineById(pending.id, pending.type) : undefined;
+  const confirming =
+    pending &&
+    asked &&
+    usableBy(pending.type, pending.name) &&
+    !blockOf(pending.type, pending.name, asked)
+      ? pending
+      : null;
 
   function route() {
     if (!confirming) return;
-    const { id, type, name } = confirming;
+    const { type, name } = confirming;
+    const engine = asked;
     setConfirming(null);
     setRefusal(undefined);
-    if (!requestScope?.isCurrent()) return;
-    const engine = engineById(id, type);
-    if (
-      !engine ||
-      blockOf(type, name, engine) ||
-      proxyRouteFor(provider, type, name, { failing }, stored).state !==
-        'usable'
-    )
-      return;
+    if (!engine || !requestScope?.isCurrent()) return;
     save.mutate(
       {
         connection: {
@@ -405,8 +408,7 @@ export function ProxyEngineRows({
         isOpen={confirming !== null}
         title={`Route ${confirming?.name ?? 'this engine'} through ${provider.name}?`}
         message={routeImpactWords(
-          (confirming && engineById(confirming.id, confirming.type)?.config) ??
-            {},
+          (confirming && asked?.config) ?? {},
           confirming?.name ?? 'engine',
           'hub',
         )}

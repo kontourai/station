@@ -189,7 +189,11 @@ function engine(overrides: Record<string, unknown> = {}) {
 function renderPage(
   saved: ReturnType<typeof provider> | undefined = provider(),
 ) {
-  return render(
+  return render(page(saved));
+}
+
+function page(saved: ReturnType<typeof provider> | undefined) {
+  return (
     <ProviderDetail
       provider={saved as never}
       loading={false}
@@ -205,7 +209,7 @@ function renderPage(
       onDelete={vi.fn()}
       deleting={false}
       deleteError={null}
-    />,
+    />
   );
 }
 
@@ -1202,6 +1206,19 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     );
     expect(routeMutate).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('the question closes unanswered when the engine is turned off under it', () => {
+    state.engines = [claude()];
+    const { rerender } = renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    state.engines = [engine({ config: {}, enabled: false })];
+    rerender(page(proxy(formats({}))));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(routeMutate).not.toHaveBeenCalled();
   });
 
   test('D3: cancelling the question saves nothing', () => {

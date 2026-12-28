@@ -48,10 +48,11 @@ vi.mock('@kontourai/station-sdk', () => ({
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({ data: accounts, refetch: vi.fn() }),
 }));
+let authorityKey = 'test';
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'test',
+    authorityKey,
     isCurrent: () => true,
   }),
 }));
@@ -123,8 +124,17 @@ function renderPicker(
   showEnvironment?: boolean,
   given: { config?: Record<string, unknown>; managedLocked?: boolean } = {},
 ) {
+  return render(picker(engine, onChange, showEnvironment, given));
+}
+
+function picker(
+  engine: 'claude' | 'codex',
+  onChange: (proxyId: string) => void,
+  showEnvironment?: boolean,
+  given: { config?: Record<string, unknown>; managedLocked?: boolean } = {},
+) {
   const name = engine === 'claude' ? 'Claude Code' : 'Codex';
-  return render(
+  return (
     <EngineRunsThrough
       connection={
         {
@@ -147,7 +157,7 @@ function renderPicker(
       managedLocked={given.managedLocked}
       saving={false}
       feedback={null}
-    />,
+    />
   );
 }
 
@@ -165,6 +175,7 @@ function options(group: string) {
 
 beforeEach(() => {
   state.providers = [];
+  authorityKey = 'test';
   accounts = undefined;
   apply.mockClear();
   state.operator = true;
@@ -207,7 +218,7 @@ describe('a hub, from the engine', () => {
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Route Claude Code through Team hub?');
     expect(dialog.textContent).toContain(
-      "This affects every Claude Code chat on this Station, including ones already open. Claude Code's own sign-in stops being used. It also clears Claude Code's saved environment variables, config folder and default model.",
+      "This affects every Claude Code chat on this Station, including ones already open. Claude Code's own sign-in stops being used. It also clears Claude Code's saved environment variables, config folder setting and default model.",
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(onChange).not.toHaveBeenCalled();
@@ -247,6 +258,63 @@ describe('a hub, from the engine', () => {
     ).toEqual(['Home hub', 'Work hub']);
     expect(screen.queryByText(/Old hub/)).toBeNull();
   });
+
+  test('custom settings can be left for the own sign-in, with what that clears', () => {
+    const onChange = vi.fn();
+    renderPicker('claude', onChange, undefined, {
+      config: { envConfigured: ['TOKEN'] },
+    });
+    const select = screen.getByLabelText('Provider') as HTMLSelectElement;
+    expect(select.value).toBe('custom');
+    fireEvent.change(select, { target: { value: '' } });
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      "It also clears Claude Code's saved environment variables.",
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Use / }));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('');
+  });
+
+  test.each<{
+    what: string;
+    change?: () => void;
+    engine?: 'codex';
+    given?: { config?: Record<string, unknown>; managedLocked?: boolean };
+  }>([
+    {
+      what: 'the access',
+      change: () => {
+        authorityKey = 'other';
+      },
+    },
+    { what: 'the engine', engine: 'codex' },
+    {
+      what: 'the hub',
+      change: () => {
+        state.providers = [
+          provider('hub', 'Team hub', { enabled: false }, ANTHROPIC),
+        ];
+      },
+    },
+    { what: 'the saved route', given: { config: { proxyConnectionId: 'x' } } },
+    { what: 'the policy', given: { managedLocked: true } },
+  ])(
+    'the question closes unanswered when $what changes under it',
+    ({ change, engine = 'claude', given }) => {
+      const both = { ...ANTHROPIC, 'openai-responses': 'answers' };
+      state.providers = [provider('hub', 'Team hub', {}, both)];
+      const onChange = vi.fn();
+      const { rerender } = renderPicker('claude', onChange);
+      fireEvent.change(screen.getByLabelText('Provider'), {
+        target: { value: 'hub' },
+      });
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      change?.();
+      rerender(picker(engine, onChange, undefined, given));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 
   test('going back to the own sign-in asks, too', () => {
     state.providers = [provider('hub', 'Team hub', {}, ANTHROPIC)];

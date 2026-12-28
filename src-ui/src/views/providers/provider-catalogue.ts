@@ -139,7 +139,7 @@ export const PROVIDER_CATALOGUE: CatalogueGroup[] = [
       {
         id: 'proxy',
         name: 'Hub or proxy',
-        desc: 'CLIProxyAPI, LiteLLM or another gateway you run · for Station, Claude Code and Codex',
+        desc: 'CLIProxy, LiteLLM or another gateway. Check which engines can use it.',
         finds: [
           'Hub',
           'Proxy',
