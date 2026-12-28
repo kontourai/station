@@ -37,6 +37,7 @@ import {
 } from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
+  confirmedTreeGone,
   releaseOwnedChildAfterGroupExit,
   spawnOwnedChild,
 } from '../../services/infra/process-utils.js';
@@ -208,7 +209,7 @@ export class CodexAdapterTransport {
     private readonly now: () => Date,
     private readonly terminateProcess: (
       process: CodexProcessLike,
-    ) => Promise<void> = terminateCodexProcess,
+    ) => Promise<unknown> = terminateCodexProcess,
     private readonly onQuotaUpdate?: (
       record: CodexSessionRecord,
       payload: unknown,
@@ -945,7 +946,15 @@ export class CodexAdapterTransport {
     this.settlePendingApprovals(record, nowIso);
   }
 
-  async stopSession(threadId: string, nowIso: () => string): Promise<void> {
+  /**
+   * `unannounced`: a failed start, whose `session.started` was never
+   * published. Ending it in the log would record a session that never was.
+   */
+  async stopSession(
+    threadId: string,
+    nowIso: () => string,
+    options: { unannounced?: boolean } = {},
+  ): Promise<void> {
     const record = this.sessions.get(threadId);
     if (!record) {
       return;
@@ -1007,6 +1016,7 @@ export class CodexAdapterTransport {
       'Codex session was stopped before the turn finished.',
       { skipSynthesis: interruptWasInFlightForActiveTurn },
     );
+    if (options.unannounced) return;
     this.publish({
       eventId: crypto.randomUUID(),
       provider: 'codex',
@@ -1373,13 +1383,23 @@ export class CodexAdapterTransport {
     this.drainQueuedNotifications(record);
   }
 
+  /**
+   * After a stop: whether everything this record launched is known to be
+   * gone, its children included. Rejects when a process is still there.
+   */
+  async confirmTreeGone(record: CodexSessionRecord): Promise<boolean> {
+    return confirmedTreeGone(await this.terminateProcess(record.process));
+  }
+
   private terminateRecord(record: CodexSessionRecord): Promise<void> {
     if (record.terminationPromise) return record.terminationPromise;
-    const operation = this.terminateProcess(record.process).finally(() => {
-      if (record.terminationPromise === operation) {
-        record.terminationPromise = undefined;
-      }
-    });
+    const operation = this.terminateProcess(record.process)
+      .then(() => undefined)
+      .finally(() => {
+        if (record.terminationPromise === operation) {
+          record.terminationPromise = undefined;
+        }
+      });
     record.terminationPromise = operation;
     return operation;
   }

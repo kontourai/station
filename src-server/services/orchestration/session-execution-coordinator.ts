@@ -282,7 +282,7 @@ export class SessionExecutionCoordinator {
 
   async runLifecycleTransition<T>(
     threadId: string,
-    operation: () => Promise<T>,
+    operation: (held: { readonly boundaryId: string }) => Promise<T>,
   ): Promise<T> {
     await this.acquireLifecycle(threadId);
     let owned:
@@ -315,7 +315,7 @@ export class SessionExecutionCoordinator {
         );
       }
       owned = claimed;
-      return await operation();
+      return await operation({ boundaryId: claimed.boundaryId });
     } finally {
       if (owned) {
         const lifecycleOwner = owned;

@@ -2417,6 +2417,25 @@ describe('StationAgentAdapter', () => {
     ).rejects.toThrow('Unknown Station agent: removed-agent');
   });
 
+  test('a start for an Agent that is gone is settled: this engine launches nothing', async () => {
+    const adapter = new StationAgentAdapter({
+      apiBase: 'http://127.0.0.1:3141',
+      hasAgent: () => false,
+      ...approvalDeps(),
+    });
+    await expect(
+      adapter.startSession({
+        threadId: 'task-missing',
+        provider: 'station-agent',
+        metadata: { agentId: 'removed-agent' },
+      }),
+    ).rejects.toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+      message: 'Unknown Station agent: removed-agent',
+    });
+  });
+
   // archive#1071: /api/agents/:slug/chat rejections carry a specific, actionable
   // reason in their JSON error body (e.g. which config to fix); swallowing it
   // leaves the user with only a generic string.

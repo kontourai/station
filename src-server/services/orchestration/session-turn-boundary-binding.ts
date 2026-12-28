@@ -15,6 +15,7 @@ import {
   SHUTDOWN_RETAINED_BOUNDARIES,
 } from '@kontourai/monument/session-boundary';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { SESSION_START_HELD_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailure,
@@ -112,6 +113,12 @@ function sentence(message: string): string {
   return /[.!?]$/.test(trimmed) ? `${trimmed} ` : `${trimmed}. `;
 }
 
+const SESSION_START_HELD =
+  "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.";
+
+const START_MAY_HAVE_COMPLETED =
+  'Provider session creation may have completed. Inspect the session before retrying.';
+
 export class SessionStartIndeterminateError
   extends Error
   implements ProviderFailure
@@ -125,10 +132,31 @@ export class SessionStartIndeterminateError
   constructor(cause?: unknown, reportedMessage?: string) {
     super(
       reportedMessage ??
-        `${cause instanceof Error ? sentence(cause.message) : ''}Provider session creation may have completed. Inspect the session before retrying.`,
+        `${cause instanceof Error ? sentence(cause.message) : ''}${START_MAY_HAVE_COMPLETED}`,
       { cause },
     );
     this.name = 'SessionStartIndeterminateError';
+  }
+}
+
+/** The held refusal, led by the engine's own failure when it is known. */
+export function sessionStartHeldMessage(failure: string): string {
+  const cause = failure
+    .replace(START_MAY_HAVE_COMPLETED, '')
+    .replace(SESSION_START_HELD, '')
+    .trim();
+  return `${sentence(cause)}${SESSION_START_HELD}`;
+}
+
+/**
+ * The refusal of a start because an earlier one of this Session failed and
+ * what it launched may still be running. Nothing was started or sent.
+ */
+export class SessionStartHeldError extends Error {
+  readonly code = SESSION_START_HELD_CODE;
+  constructor() {
+    super(SESSION_START_HELD);
+    this.name = 'SessionStartHeldError';
   }
 }
 
@@ -149,7 +177,12 @@ export async function runSessionStartWithBoundary<T>(
   const owned = admission
     ? { kind: 'owner' as const, claim: admission }
     : authority.claimSessionStart(threadId, new Date().toISOString());
-  if (owned.kind !== 'owner') throw new Error(SESSION_START_ADMISSION_REFUSED);
+  if (owned.kind !== 'owner') {
+    const start = authority.heldSessionStart?.(threadId);
+    if (start?.kind === 'available' && start.held)
+      throw new SessionStartHeldError();
+    throw new Error(SESSION_START_ADMISSION_REFUSED);
+  }
   if (
     owned.claim.beginInvocation(new Date().toISOString()).kind !== 'applied'
   ) {

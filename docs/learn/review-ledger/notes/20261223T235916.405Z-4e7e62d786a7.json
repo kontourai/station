@@ -1,0 +1,9 @@
+{
+  "revision": "c6aeab9b99b7bd4051191416eb587bf308209abe",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"Looked at the picture: one approval request open in the Inbox, with its details and answers. It shows no failed start and no Start again, the only behavior the source change touches.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Not replayed. It records the same Inbox approval as inspect-request.png, which I looked at; the source change touches only Start again on a chat without a record, which that flow does not reach.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

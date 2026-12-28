@@ -118,6 +118,7 @@ export interface SessionProjectActivityDeps {
     | 'conversationTitle'
     | 'listSessionsNamingParents'
     | 'listThreadIdsStartedIn'
+    | 'readSessionByThread'
     | 'readTurnDigestFacts'
     | 'readTurnDirectoryFacts'
   >;
@@ -402,7 +403,13 @@ function createSessionActivityCore(deps: SessionProjectActivityDeps) {
     );
     const currentId =
       deps.orchestrationService.currentConversationSessionId(conversationId);
-    const subjectId = lineage.includes(currentId) ? currentId : requestedId;
+    // A Session reserved for the next start is not one to read yet.
+    const subjectId =
+      currentId !== requestedId &&
+      lineage.includes(currentId) &&
+      deps.eventStore.readSessionByThread(currentId)
+        ? currentId
+        : requestedId;
     // A viewer reads the digest of its OWN conversation whatever its scope,
     // as `read_conversation` reads its own: a Session whose Project cannot be
     // confirmed is still its own.

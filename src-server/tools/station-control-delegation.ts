@@ -1547,6 +1547,9 @@ export function delegatedTaskReason(
   // turn's terminal (or a still-running turn) must not reuse the old code.
   const terminal = reversed.find((event) => {
     if (!isDelegationTerminalEvent(event)) return false;
+    // Closes a refused start; its cause is the error recorded just before.
+    if (event.method === 'session.exited' && event.reason === 'start-refused')
+      return false;
     if (session.lifecycleState !== 'failed') return true;
     if (event.method === 'turn.aborted') return false;
     return (
@@ -4192,6 +4195,16 @@ async function loadDelegatedTask(
       'The requested task does not match a delegated-task binding in the selected environment',
     );
   }
+  // The recorded start names its parent for Station; the summary names it only
+  // for a reader who may see it (`asking-chat.ts`).
+  const shownParent = safeIdentifier(
+    record(detail.session.delegation).parentTaskId,
+  );
+  const { parentTaskId: _recorded, ...binding } = metadata;
+  const shown = {
+    ...binding,
+    ...(shownParent ? { parentTaskId: shownParent } : {}),
+  };
   const conversationId = delegatedConversationId(metadata, resolvedTaskId);
   if (
     target.kind === 'current' &&
@@ -4213,10 +4226,10 @@ async function loadDelegatedTask(
       },
       // The binding belongs to the durable Conversation. A child Session is
       // intentionally not required to repeat legacy task metadata.
-      metadata,
+      metadata: shown,
     };
   }
-  return { target, detail, metadata };
+  return { target, detail, metadata: shown };
 }
 
 /** Whether this Conversation can accept a follow-up without competing work. */
@@ -5016,7 +5029,8 @@ async function verifyDelegatedTaskListItem(options: {
   const provider = safeIdentifier(session.provider);
   const model = safeIdentifier(session.model);
   const projectSlug = safeIdentifier(metadata.projectSlug);
-  const parentTaskId = safeIdentifier(metadata.parentTaskId);
+  // From the reader's own summary, like `loadDelegatedTask`.
+  const parentTaskId = safeIdentifier(record(session.delegation).parentTaskId);
 
   return {
     conversationId: taskId,
@@ -9174,6 +9188,12 @@ export async function matchFollowUpTargetBinding(
     (await orchestrationService.readPreparingContinuationPredecessor?.(
       conversationId,
       currentSessionId,
+      readAuthority,
+    )) ??
+    // A Session only reserved so far (a reset, a chat started again): with
+    // messages already waiting for it, this one waits behind them.
+    (await orchestrationService.readCurrentConversationSession?.(
+      conversationId,
       readAuthority,
     ));
   if (!currentDetail) return undefined;

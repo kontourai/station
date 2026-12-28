@@ -82,6 +82,7 @@ import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
+  SESSION_START_HELD_CODE,
   STAGED_CONVERSATION_HANDOFF_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
@@ -129,6 +130,7 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import {
   type HostedTenantRegistry,
+  type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { PARALLEL_WRITER_REFUSED_CODE } from '@kontourai/station-contracts/workspace-isolation';
@@ -190,6 +192,7 @@ import {
   approvalEventForViewer,
   approvalMessagesForViewer,
 } from '../../services/orchestration/approval-choices.js';
+import { namesAskingChat } from '../../services/orchestration/asking-chat.js';
 import {
   type CliSessionGroupDispatchAdmission,
   type CliSessionGroupHost,
@@ -206,6 +209,10 @@ import {
 } from '../../services/orchestration/create-request-claims.js';
 import { assertInheritedDelegationToolPolicy } from '../../services/orchestration/delegation-tool-policy.js';
 import { redactInputRequestLinksForReader } from '../../services/orchestration/input-request-link-redaction.js';
+import {
+  SESSION_START_INDETERMINATE_CODE,
+  sessionStartHeldMessage,
+} from '../../services/orchestration/session-turn-boundary-binding.js';
 import {
   eventWithoutFolder,
   frameWithoutFolder,
@@ -1433,6 +1440,10 @@ const composerMessageSchema = foregroundMessageObjectSchema.extend({
 export const foregroundMessageSchema = composerMessageSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
+    // A person's "Start again" after `session_start_held`: this send may
+    // continue the chat past the failed start. An older Station strips it and
+    // refuses the send as before.
+    startAgain: z.literal(true).optional(),
     clientObservation: z.unknown().optional(),
   })
   .superRefine(requireForegroundBody);
@@ -2926,6 +2937,11 @@ export function createOrchestrationRoutes(
     threadId?: string;
     isAuthorized?: () => boolean;
     nonOwnerData?: string;
+    /** Serialized for each reader instead of `data`; starts only. */
+    dataFor?: (
+      authority: SessionReadAuthority,
+      may: { answerInput: () => boolean; answerLog: () => boolean },
+    ) => string;
   };
   const canAnswerLogInChat = (c: Context) =>
     mayAnswerServerLogRequest(
@@ -2959,6 +2975,20 @@ export function createOrchestrationRoutes(
       event: SERVER_EVENTS.ORCHESTRATION_EVENT,
       ...serialize(event),
       ...(readerEvent !== event ? { reader: serialize(readerEvent) } : {}),
+      ...(namesAskingChat(event)
+        ? {
+            dataFor: (authority, may) => {
+              const own = orchestrationService.eventForReader(event, authority);
+              const input = redactInputRequestLinksForReader(own, false);
+              const seen = input === own || may.answerInput() ? own : input;
+              const log = approvalEventForViewer(seen, false);
+              return JSON.stringify({
+                ...payload,
+                event: log === seen || may.answerLog() ? seen : log,
+              });
+            },
+          }
+        : {}),
       threadId: event.threadId,
       ...(globalSequence !== undefined ? { id: String(globalSequence) } : {}),
     };
@@ -3172,7 +3202,10 @@ export function createOrchestrationRoutes(
     const held = heldReaders.has(c.req.raw);
     return (stored: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
       const cut = withoutStartContext(stored);
-      const event = held ? eventWithoutFolder(cut) : cut;
+      const shown = held ? eventWithoutFolder(cut) : cut;
+      const event = namesAskingChat(shown)
+        ? orchestrationService.eventForReader(shown, readAuthorityFor(c))
+        : shown;
       const nonOwnerEvent = approvalEventForViewer(event, false);
       if (nonOwnerEvent !== event) canAnswerLog ??= canAnswerLogInChat(c);
       const visible = canAnswerLog === false ? nonOwnerEvent : event;
@@ -3558,6 +3591,27 @@ export function createOrchestrationRoutes(
     );
   };
 
+  /** The refusal of a send to a chat that a failed engine start blocks. */
+  const startHeldRefusal = async (
+    c: Context,
+    conversationId: unknown,
+    failure = '',
+  ): Promise<Response | undefined> =>
+    typeof conversationId === 'string' &&
+    (await orchestrationService.chatStartIsHeld?.(
+      conversationId,
+      readAuthorityFor(c),
+    ))
+      ? c.json(
+          {
+            success: false,
+            code: SESSION_START_HELD_CODE,
+            error: sessionStartHeldMessage(failure),
+          },
+          409,
+        )
+      : undefined;
+
   /**
    * #3568: a key the inbox is starting in this process now, from before its
    * start begins until it answers, including past its deadline (`inFlight`).
@@ -3712,12 +3766,14 @@ export function createOrchestrationRoutes(
         delegationAttestation,
         clientObservation: rawObservation,
         startWorkspaceMode,
+        startAgain,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        startAgain?: true;
         startWorkspaceMode?: z.infer<
           typeof foregroundMessageSchema
         >['startWorkspaceMode'];
@@ -4239,6 +4295,29 @@ export function createOrchestrationRoutes(
         !mayChangeConversation(c, body.conversationId)
       )
         throw new Error('The requested conversation is unavailable.');
+      if (
+        body.conversationId &&
+        resolvedTarget.environment.kind === 'current'
+      ) {
+        if (
+          startAgain &&
+          personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+        )
+          await orchestrationService.startChatAgain(
+            body.conversationId,
+            readAuthorityFor(c),
+            {
+              actorId: principal?.id ?? userId,
+              clientOrigin: JSON.stringify(
+                resolveClientOriginForRequest(c.req.raw),
+              ),
+            },
+          );
+        // Before the inbox: behind waiting messages this one would wait too,
+        // and nobody would learn that the chat needs starting again.
+        const heldStart = await startHeldRefusal(c, body.conversationId);
+        if (heldStart) return heldStart;
+      }
       // #3568: a follow-up to a busy conversation waits in its inbox rather
       // than being refused. Only for a caller that may read the conversation,
       // whose body names exactly the binding the inbox will continue through,
@@ -4553,6 +4632,20 @@ export function createOrchestrationRoutes(
         );
       const settled = settledRefusal(error);
       if (settled) return settled;
+      const startCode = errorCode(error);
+      if (
+        startCode === SESSION_START_HELD_CODE ||
+        startCode === SESSION_START_INDETERMINATE_CODE
+      ) {
+        // Said at once, not only on the next send: the start that just failed
+        // now blocks this chat, and was never given the message.
+        const heldStart = await startHeldRefusal(
+          c,
+          getBody(c).conversationId,
+          errorMessage(error),
+        );
+        if (heldStart) return heldStart;
+      }
       const busyCode = errorCode(error);
       if (busyCode && INBOX_BUSY_REFUSAL_CODES.has(busyCode)) {
         try {
@@ -10616,6 +10709,7 @@ export function createOrchestrationRoutes(
               isAuthorized: _isAuthorized,
               reader,
               nonOwnerData,
+              dataFor,
               ...wire
             } = frame;
             const audience =
@@ -10623,8 +10717,13 @@ export function createOrchestrationRoutes(
               (!frameThreadId || !mayAnswerInputRequest(c, frameThreadId))
                 ? reader
                 : { data: wire.data, nonOwnerData };
-            const data =
-              audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
+            const data = dataFor
+              ? dataFor(authority, {
+                  answerInput: () =>
+                    !!frameThreadId && mayAnswerInputRequest(c, frameThreadId),
+                  answerLog: () => canAnswerLogInChat(c),
+                })
+              : audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
                 ? audience.nonOwnerData
                 : audience.data;
             await stream.writeSSE({

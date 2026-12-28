@@ -30,7 +30,7 @@ export function ConversationContextBoundary({
   const note = isSummaryContextBoundary(boundary.policy)
     ? `${engine} kept only a summary. You still see everything above.`
     : boundary.priorTranscriptInjected
-      ? `${engine} started over and read recent messages from this chat.`
+      ? `${engine} started fresh and read this chat’s recent messages.`
       : `${engine} forgot everything above. You still see it.`;
   return (
     <TranscriptChangeMarker

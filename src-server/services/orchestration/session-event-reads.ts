@@ -83,6 +83,11 @@ interface SessionEventReadsDeps {
    * undefined when none was ever recorded.
    */
   recordedSessionOwnerId?: (threadId: string) => string | undefined;
+  /** The summary as this reader may see it (`asking-chat.ts`). */
+  summaryForReader: (
+    summary: OrchestrationSessionSummary,
+    authority: SessionReadScope,
+  ) => OrchestrationSessionSummary;
   readTurnProgress: TurnProgressTracker['read'];
   /** #4568: a person's engine start queued behind another, by thread. */
   readEngineStartWait?: (
@@ -118,6 +123,15 @@ interface SessionEventReadsDeps {
  */
 export class SessionEventReads {
   constructor(private readonly deps: SessionEventReadsDeps) {}
+
+  private publicSummary(
+    authority: SessionReadScope,
+    summary: OrchestrationSessionSummary,
+  ): OrchestrationSessionSummary {
+    return eventWindowSessionSummary(
+      this.deps.summaryForReader(summary, authority),
+    );
+  }
 
   private conversationActivityOption(threadId: string): {
     conversationActivity?: ConversationTurnActivity;
@@ -228,7 +242,8 @@ export class SessionEventReads {
       highWaterSequence: 0,
     };
     return {
-      session: eventWindowSessionSummary(
+      session: this.publicSummary(
+        options.authority,
         buildOrchestrationSessionSummary({
           readDurabilityProfile: this.deps.readDurabilityProfile,
           persisted,
@@ -377,7 +392,7 @@ export class SessionEventReads {
     // Keep opaque provider state out of this bounded recovery response.
     return {
       protocolVersion: 1,
-      session: eventWindowSessionSummary(fullSession),
+      session: this.publicSummary(options.authority, fullSession),
       latestTool:
         this.deps.eventStore?.readCurrentTurnLatestTool(
           threadId,
@@ -595,6 +610,19 @@ export class SessionEventReads {
     )
       return true;
     const handoff = store.conversationHandoffForSession(successorSessionId);
+    // A plain continuation reserves its child with no marker of either kind,
+    // so a missing marker alone proves nothing. The child must also never have
+    // recorded a start or a turn: one that did has an owner and events of its
+    // own, which its predecessor's authorization does not cover.
+    if (!boundary && !handoff)
+      return (
+        store.listEventPayloads(
+          successorSessionId,
+          ['session.started', 'session.configured', 'turn.started'],
+          false,
+          true,
+        ).length === 0
+      );
     return Boolean(
       handoff &&
         handoff.conversationId === conversationId &&

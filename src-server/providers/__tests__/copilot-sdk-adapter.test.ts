@@ -110,6 +110,7 @@ function harness(
     env?: NodeJS.ProcessEnv;
     clientFactory?: (launch: CopilotSdkLaunch) => Promise<CopilotSdkClientPort>;
     binaryPath?: string;
+    cliPath?: null;
   } = {},
 ) {
   const preview = previewSwitch(options.enabled ?? true);
@@ -124,7 +125,8 @@ function harness(
         launches.push(launch);
         return client;
       }),
-    resolveCliPath: () => '/opt/copilot/bin/copilot',
+    resolveCliPath: () =>
+      options.cliPath === null ? null : '/opt/copilot/bin/copilot',
     getConnectionLaunch: async () => ({ binaryPath: options.binaryPath }),
     env: options.env ?? {
       COPILOT_HOME,
@@ -1953,5 +1955,31 @@ describe('Copilot SDK adapter: registration', () => {
     expect(registration![1].split(',').map((entry) => entry.trim())).toContain(
       'copilotSdkAdapter',
     );
+  });
+});
+
+describe('a Copilot start that fails', () => {
+  test('is settled when the CLI is missing: nothing was launched', async () => {
+    const h = harness({ cliPath: null });
+    await expect(start(h)).rejects.toMatchObject({
+      name: 'SessionStartRefusedError',
+      code: 'provider_session_start_failed',
+      message: expect.stringContaining('not installed'),
+    });
+    expect(h.launches).toEqual([]);
+  });
+
+  // The SDK confirms only the CLI's own process, never what that started.
+  test('is not settled once the CLI has run', async () => {
+    const h = harness();
+    h.client.createSession = async () => {
+      throw new Error('Not signed in to GitHub Copilot.');
+    };
+    const failure = await start(h).catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      message: 'Not signed in to GitHub Copilot.',
+    });
+    expect(failure).not.toBeInstanceOf(SessionStartRefusedError);
+    expect(h.client.stopped).toBe(1);
   });
 });

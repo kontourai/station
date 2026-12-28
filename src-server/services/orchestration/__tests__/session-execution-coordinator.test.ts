@@ -294,7 +294,7 @@ describe('SessionExecutionCoordinator', () => {
       .mockImplementationOnce(() => {
         throw new Error('sqlite unavailable');
       })
-      .mockReturnValue({ kind: 'owner', release });
+      .mockReturnValue({ kind: 'owner', boundaryId: 'lock', release });
     const boundaries = {
       claim: vi.fn(),
       claimLifecycle,

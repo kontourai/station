@@ -1,0 +1,7 @@
+{
+  "revision": "973f1ffc0f3543160af2a0f22e2e59db1ed9adcd",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Read the short-dock, touch-target and footer passages against control-surfaces.css and chat.css. The send-failure line now takes a row only while it shows, and the tighter field padding applies only beside attachments; measured old against new at 390 and 1440px. The queued-retry Discard and the 44px rules described here are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

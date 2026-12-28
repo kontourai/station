@@ -1,5 +1,6 @@
 import { WRITTEN_FOR_SOMEBODY_ELSE_CODE } from '@kontourai/station-contracts/application-session';
 import { CONTINUATION_WORKSPACE_REFUSAL_CODES } from '@kontourai/station-contracts/execution-target';
+import { SESSION_START_HELD_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CLIENT_TURN_IN_FLIGHT_CODE,
   MUSE_TURN_SLOT_RELEASING_CODE,
@@ -52,6 +53,8 @@ const PROVIDER_REJECTION_CODES: ReadonlySet<string> = new Set([
 ]);
 
 const RETRYABLE_REJECTION_CODES: ReadonlySet<string> = new Set([
+  // The chat waits for the person to start it again; its messages wait too.
+  SESSION_START_HELD_CODE,
   RESOURCE_ENGINE_START_CAPACITY_CODE,
   ADOPTION_CONTINUATION_IN_PROGRESS_CODE,
   // Somebody else is signed in: these words stay with who wrote them.

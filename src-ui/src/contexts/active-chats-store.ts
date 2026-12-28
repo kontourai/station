@@ -40,6 +40,7 @@ import {
   reorderQueuedMessageState,
   serializeActiveChats,
   settleEphemeralMessages,
+  withoutEditedResends,
 } from './active-chats-state';
 
 import { backgroundTasksStore } from './background-tasks-store';
@@ -696,7 +697,9 @@ export class ActiveChatsStore {
       updates,
     );
     // A turn-bound notice goes with the turn state it described.
-    const next = settleEphemeralMessages(this.withKnownActivity(chat));
+    const settled = settleEphemeralMessages(this.withKnownActivity(chat));
+    const next =
+      settled.input === current.input ? settled : withoutEditedResends(settled);
     this.chats[targetSessionId!] = next;
     if (
       next.conversationId !== current.conversationId ||
@@ -894,6 +897,8 @@ export class ActiveChatsStore {
       action?: {
         label: string;
         handler: () => void;
+        /** One short line under the button: what pressing it does. */
+        note?: string;
         /** Ask first with the shared unconfirmed-message discard. */
         confirm?: 'unconfirmed-discard';
       };

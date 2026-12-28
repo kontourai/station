@@ -1,6 +1,15 @@
 import { errorMessage } from '../../utils/error-message.js';
 import { ACPCommandNotFoundError } from './acp-process.js';
 
+/** `kiro-cli: not logged in` said by `kiro-cli` reads `not logged in`. */
+function withoutProgramName(line: string, command: string): string {
+  const program = command.split(/[\\/]/).at(-1);
+  const prefix = `${program}: `;
+  return program && line.toLowerCase().startsWith(prefix.toLowerCase())
+    ? line.slice(prefix.length)
+    : line;
+}
+
 /**
  * Why an engine check failed, as people read it: the setup dialog, the
  * engine card and Retry check show `lastError.message`. Names the engine,
@@ -38,7 +47,7 @@ export function engineFacingProbeMessage(
   const message = errorMessage(error);
   if (message === 'ACP connection closed') {
     return lastStderrLine
-      ? `${engine.name} stopped before it finished starting. It said: ${lastStderrLine}`
+      ? `${engine.name} stopped before it finished starting. It said: ${withoutProgramName(lastStderrLine, engine.command)}`
       : `${engine.name} closed the connection before it finished starting.`;
   }
   return /\bACP\b/.test(message)

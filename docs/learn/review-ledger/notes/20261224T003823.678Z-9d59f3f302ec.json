@@ -1,0 +1,113 @@
+{
+  "revision": "4b394b507703e9538e98b248de3383b6b766063b",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Read the status and context of the read-time decision. The asking chat is one more fact added at read time; answerability is unchanged.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Read the status, current implementation and context: resume by last event ID. A recorded start is now written per reader on that stream; IDs, order and replay are unchanged.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/architecture.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/architecture/abstraction-review.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the orchestration module list and added TaskLeadBinding before ConversationSessionLineage, as on the orchestration page.","inputs":["docs/architecture/module-map.md","packages/monument/src/session-boundary.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/session-execution-coordinator.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Read the lifecycle-lock and delegation passages. A chat can now be bound to a Task under that lock; when the lock is taken or refused is unchanged.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","packages/monument/src/session-boundary.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the lifecycle claim also returns its own row's ID.","inputs":["docs/design/channel-home-authority.md","packages/monument/src/session-boundary.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the passages on the This chat card. Its From row can now open the chat it names; nothing described here changes.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader; the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/design/event-content-spill.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead; the lifecycle claim also returns its own row's ID.","inputs":["docs/design/event-store-ledger-migration.md","packages/monument/src/session-boundary.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the passage on the Details and Changes controls. The new link opens a chat the way the side-chat link does; placement rules are unchanged.","inputs":["docs/design/placement.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Searched for the execution binding. The page describes the history read; the binding write gained a way to skip the caller's own lock row, which history does not read.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the module map lists one more module.","inputs":["docs/design/shared-task-channels.md","docs/architecture/module-map.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Read its three execution-binding passages. They describe bindings written before a Session starts; that path is unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/guides/acp.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/guides/agent-configuration.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Re-read the pre-push table and the Repository source scans paragraph. The static-gate row now names the quick source scans; the job still runs every scan and is still not required on a pull request.","inputs":["docs/guides/code-quality.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/guides/connections.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the SDK page describes the asking chat.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the event store gained reads for the asking chat and a Task's lead.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader; the input origin gained an optional asking chat.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/orchestration.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Searched every mention of the static gates and the Repository source scans job and read the pre-push passage. The gate list gained quick-repo-scans; what the page says about the job and pure merges is unchanged.","inputs":["docs/guides/testing.md","scripts/check-prepush-static-gates.mjs","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Read what the page says about atlas.json: it owns grouping and routes. One module, TaskLeadBinding, was added beside its neighbours; format and commands are unchanged.","inputs":["docs/learn/README.md","docs/learn/atlas.json"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the push also runs the quick source scans.","inputs":["docs/reference/agent-plugins.md","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader; the event store gained reads for the asking chat and a Task's lead; the dock's From row and Details link open the asking chat.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader; the event store gained reads for the asking chat and a Task's lead; the dock's From row and Details link open the asking chat.","inputs":["docs/reference/config.md","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Searched for inputOrigin, delegation parents and lifecycle claims. The page does not describe inputOrigin; the added optional field changes no entry here.","inputs":["docs/reference/contracts.md","packages/contracts/src/orchestration.ts","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-read the input-origin section against asking-chat.ts and added inputOrigin.askingChat: its two fields, where they come from and when they are absent.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Read how a child session is tied to its parent (delegation context, then parentTaskId) and who may read it. The change adds no new rule there: the asking chat is named only to a reader who may open it.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/reference/skill-experiences.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read how the page describes the shipped bundle. It was regenerated for the new module section and the edited pages; tools and existing IDs are unchanged.","inputs":["docs/reference/station-docs.md","docs/learn/atlas.json","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"The page cites the dock card's test as a source but says nothing about the card; two tests for its From row were added.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader; the dock's From row and Details link open the asking chat.","inputs":["docs/user/concepts.md","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Re-read the Details paragraph against the running app at 390 and 1440 px and added that Lineage links to the chat that started this one.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the dock's From row and Details link open the asking chat.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["docs/user/workspace-checkpoints.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the learning tree lists one more module.","inputs":["examples/repository-knowledge-graph/README.md","docs/learn/atlas.json"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the orchestration routes write a recorded start per reader.","inputs":["examples/self-configuring-agent/README.md","src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Searched for lifecycle claims. claimLifecycle now also returns its own row's ID; no rule described here changes.","inputs":["packages/monument/CONTEXT.md","packages/monument/src/session-boundary.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Read the lifecycle claim passage. claimLifecycle now also returns its own row's boundaryId; when claims are taken and settled is unchanged.","inputs":["packages/monument/README.md","packages/monument/src/session-boundary.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the SDK page describes the asking chat.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Searched the page for delegation parents, input origin, execution bindings, lifecycle claims, Details and source scans; nothing it says about them changes. Change behind it: the pre-push table names the quick source scans.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md"]}
+  ]
+}

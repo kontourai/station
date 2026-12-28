@@ -5,6 +5,7 @@ import type { ResolvedExecutionEngine } from '@kontourai/station-contracts/execu
 export interface ObservedAgentCatalog {
   agents?: ReadonlyArray<{
     slug: string;
+    name?: string;
     kind?: string;
     execution?: { agentConnectionId?: string | null; approvalMode?: string };
   }>;
