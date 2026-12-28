@@ -976,6 +976,8 @@ const COMPOSITION_EDGES = Object.freeze([
  * cannot see.
  */
 export const REPO_SCAN_SUITES = Object.freeze([
+  // Reads every tracked test file for a look for an installed engine.
+  'scripts/__tests__/no-installed-engines.test.ts',
   // Walks src-ui/src, packages/connect/src/react and packages/sdk/src/components
   // for hardcoded current-device nouns in UI copy (#6687).
   'scripts/__tests__/current-device-noun-copy.test.ts',
