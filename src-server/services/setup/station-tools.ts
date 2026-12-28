@@ -9,9 +9,15 @@ import { resolveHomeDir } from '../../utils/paths.js';
 export const githubToolFolder = (home: string) =>
   join(home, 'tools', 'gh', 'bin');
 
-export const stationToolFolders = (home = resolveHomeDir()): string[] => [
-  githubToolFolder(home),
-];
+export function stationToolFolders(home?: string): string[] {
+  // This is only a PATH supplement. If the home cannot be admitted, never
+  // search it, but keep the caller's existing programs available.
+  try {
+    return [githubToolFolder(home ?? resolveHomeDir())];
+  } catch {
+    return [];
+  }
+}
 
 /** Whether the `gh` Station found is the one it fetched itself. */
 export const isStationsGitHubTool = (

@@ -407,11 +407,11 @@
   overflow-wrap: anywhere;
 }
 
-/* ── Coarse pointers: 44px fields (the chips and push already carry it) ─── */
+/* ── A finger's 44px fields (the chips and push already carry it) ─── */
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .branch-toolbar__commit-input,
-  .branch-toolbar__commit-btn {
-    min-height: 44px;
-  }
+.branch-toolbar__commit-input {
+  min-height: max(30px, var(--touch-target-min, 0px));
+}
+.branch-toolbar__commit-btn {
+  min-height: var(--touch-target-min, auto);
 }

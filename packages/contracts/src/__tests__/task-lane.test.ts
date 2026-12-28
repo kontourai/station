@@ -1038,6 +1038,31 @@ describe('who is working on a Task now', () => {
     expect(
       line({ chatWork: { runs: [asked('chat-a', held)], complete } }, 'Scout'),
     ).toBe('Scout is waiting for another engine to start');
+    // Its own turn is over; what it started still ends, here or elsewhere.
+    for (const [state, words] of [
+      ['stopping', 'Stopping'],
+      ['waiting-on-peer', 'Waiting on another Station process'],
+      ['unknown', "Can't tell if Scout is working"],
+      ['running', 'Scout is working'],
+    ] as const) {
+      const owned = {
+        ...RUNNING,
+        ownedWork: {
+          state,
+          ownLifecycleState: 'canceled' as const,
+          runningChildCount: 0,
+          pendingStopCount: 1,
+          pendingStops: [],
+        },
+      };
+      expect(
+        line(
+          { chatWork: { runs: [asked('chat-a', owned)], complete } },
+          'Scout',
+        ),
+        state,
+      ).toBe(words);
+    }
     expect(
       line({ chatWork: { runs: [asked('b', ASKING)], complete } }, 'Scout'),
     ).toBe('Scout needs your answer');

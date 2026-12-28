@@ -7,9 +7,9 @@ const changes = new TrackChanges({
   stationHome,
   workIn: async () => 'nobody',
   onStep: async (step) => {
-    console.log(`at ${step}`);
-    // Ended here, unless the test wants the step itself to be cut short.
-    if (step === stopAt) await new Promise(() => setInterval(() => {}, 1_000));
+    if (step !== stopAt) return;
+    console.log(`held at ${step}`);
+    await new Promise(() => setInterval(() => {}, 1_000));
   },
 });
 const offer = await changes.offer(folder);
