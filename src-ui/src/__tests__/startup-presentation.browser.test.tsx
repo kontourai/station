@@ -229,6 +229,8 @@ describe('cold-launch presentation in the browser', () => {
   test.each([
     [390, 844, false],
     [320, 568, true],
+    [844, 390, true],
+    [844, 280, false],
     [1440, 900, false],
     [1440, 900, true],
   ] as const)(
@@ -251,16 +253,30 @@ describe('cold-launch presentation in the browser', () => {
             }
             return node.getBoundingClientRect().top;
           });
-          await page.clock.runFor(150);
+          // The track's top-right corner starts its downward edge. The
+          // label sits four track heights below it, even on short windows.
+          await canvas.evaluate((node) => {
+            const context = (node as HTMLCanvasElement).getContext('2d')!;
+            const arcTo = context.arcTo.bind(context);
+            context.arcTo = (x, y, endX, endY, radius) => {
+              if (endY > y)
+                node.setAttribute('data-label-y', String(y + 8 * radius));
+              arcTo(x, y, endX, endY, radius);
+            };
+          });
+          await page.clock.runFor(1300);
           expect(await canvas.getAttribute('data-ready')).toBe('true');
           const last = await message.evaluate((node) => {
             for (const animation of node.getAnimations()) animation.finish();
             return node.getBoundingClientRect().top;
           });
           expect.soft(last, selector).toBe(first);
+          const target = await canvas.getAttribute('data-label-y');
+          expect(target).not.toBeNull();
+          expect.soft(last, selector).toBeCloseTo(Number(target), 1);
           if (selector === '.station-startup__message') {
             await page.evaluate(() => window.startupFixture.ready());
-            await page.clock.runFor(1100);
+            await page.clock.runFor(170);
             await page.evaluate(() => window.startupFixture.wait());
           }
         }
