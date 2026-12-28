@@ -344,6 +344,10 @@ test.each([
   mount();
   await tick();
   expect(screen.getByText(text)).toBeTruthy();
+  if (failed === 'not-private')
+    expect(
+      screen.getByText(/on the Station computer.*another disk/),
+    ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Track changes' })).toBeTruthy();
 });
 

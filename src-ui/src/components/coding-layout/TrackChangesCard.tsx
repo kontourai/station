@@ -42,7 +42,7 @@ const FAILED: Record<TrackChangesFailure, { text: string; detail: string }> = {
   'not-private': {
     text: 'This disk can’t keep a history private',
     detail:
-      'Others who use this computer could read it. Choose a folder on another disk.',
+      'Others on the Station computer could read it. Choose a folder on another disk.',
   },
   'not-allowed': {
     text: 'The Project or your access changed meanwhile',
