@@ -8,7 +8,12 @@ import type {
 } from '@kontourai/station-contracts/engine-sign-in';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
-import { type ApiRequestScope, getJson, mutateJson } from './client/http';
+import {
+  type ApiRequestScope,
+  getJson,
+  mutateJson,
+  readEnvelopeOrThrow,
+} from './client/http';
 import { unlessDeadline } from './client/request-deadline';
 import { invalidateEngineReadiness } from './server-events';
 
@@ -507,7 +512,8 @@ export function useManagedEngineInstallMutation(
   return useMutation({
     mutationFn: async (input: { consent: true; number: string | undefined }) =>
       installStateSchema.parse(
-        await readBody(
+        // With the status and code, so the page can say why it was refused.
+        await readEnvelopeOrThrow(
           await mutateJson(
             `${base(scope, connectionId)}/managed-install`,
             'POST',
