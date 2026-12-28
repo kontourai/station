@@ -334,6 +334,7 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
   );
   const handleSlashCommand = useSlashCommandHandler();
 

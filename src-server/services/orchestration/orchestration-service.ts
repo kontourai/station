@@ -6039,6 +6039,7 @@ export class OrchestrationService {
       description: string;
       argumentHint?: string;
       passthrough: boolean;
+      connectionIds?: string[];
     }>
   > {
     const adapter = this.options.adapterRegistry.get(provider);
