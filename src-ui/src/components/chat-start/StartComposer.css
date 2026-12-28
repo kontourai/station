@@ -142,6 +142,9 @@
 .start-composer__station-mark {
   flex: none;
 }
+.start-composer__global {
+  display: none;
+}
 .start-composer__project:disabled {
   opacity: 1;
   cursor: default;
@@ -778,11 +781,11 @@
   justify-content: flex-end;
   min-width: var(--composer-run-marks-min);
   overflow: visible;
-  container-type: inline-size;
+  container: start-run / inline-size;
 }
 .start-composer__run > .start-composer__chips > .composer-run-control {
   --composer-label-collapse: var(--composer-run-label-min);
-  --composer-run-collapsed-pull: var(--k-space-3);
+  --composer-run-collapsed-pull: var(--k-space-1);
 }
 /* A required choice must stay readable. If only the marks would fit,
    let the choice and Start take the next row together. */
@@ -797,13 +800,14 @@
   white-space: normal;
   text-wrap: balance;
 }
-/* A 320px phone: the row's gaps tighten so two marks still share it. The
-   gap steps from the wide value to the tight one where the composer's own
-   width passes 300px (a step written as a clamp on its container width, so
-   the file needs no query of its own). */
+/* Make room for the Agent's name beside three 44px tools. */
 .start-composer__actions:has(> .start-composer__run),
 .start-composer__run {
-  gap: clamp(var(--k-space-1), calc((100cqi - 300px) * 1000), var(--k-space-2));
+  gap: clamp(var(--k-space-1), calc((100cqi - 360px) * 1000), var(--k-space-2));
+}
+.start-composer[data-coarse-pointer]
+  .start-composer__actions:has(> .start-composer__run) {
+  gap: var(--k-space-2);
 }
 /* A removable chip keeps its words and its 44px target whole. A memory
    chip sits beside the control's slot: the unit may take a row more rather
@@ -982,6 +986,11 @@
     flex: none;
   }
 }
+.start-composer[data-open] > .chat-start__setup {
+  border-width: var(--k-border-thin) 0 0;
+  border-radius: 0;
+  background: none;
+}
 /* What the bar begins with starts where the message does: a picker and a tool
    have that much room of their own. Start is as far from the side as from the
    bottom. */
@@ -1027,6 +1036,11 @@
       flex: 1 1 0;
     }
   }
+  /* Leave room for the model and Start before flex wraps the row. */
+  .start-composer[data-rest] .start-composer__project {
+    max-inline-size: max(44px, 100% - 13rem);
+    padding-inline: var(--k-space-1);
+  }
   /* The tools come under that row, so Start stays under the finger. */
   .start-composer[data-open] .start-composer__actions {
     flex-wrap: wrap;
@@ -1034,5 +1048,18 @@
   .start-composer[data-open] .start-composer__tools {
     flex-basis: 100%;
     order: 1;
+  }
+}
+/* Keep the Project picker recognizable when only its icon fits. */
+@container start-line (inline-size < 20rem) {
+  .start-composer[data-rest] .start-composer__project {
+    min-inline-size: 44px;
+    gap: var(--k-space-1);
+  }
+  .start-composer__project-name {
+    display: none;
+  }
+  .start-composer__global {
+    display: block;
   }
 }

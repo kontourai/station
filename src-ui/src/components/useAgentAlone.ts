@@ -24,7 +24,11 @@ export function useAgentAlone(
       return;
     const measure = () => {
       line.style.maxWidth = '';
-      if (model.offsetTop > agent.offsetTop)
+      // A second line inside the button still needs the model’s full width.
+      if (
+        model.offsetTop > agent.offsetTop &&
+        line.scrollHeight > line.clientHeight
+      )
         line.style.maxWidth = `${Math.ceil(agent.getBoundingClientRect().width)}px`;
     };
     measure();

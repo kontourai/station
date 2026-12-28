@@ -25,7 +25,10 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  scrollBrowserFixture,
+  serveStationFonts,
+} from './scroll-browser-fixture';
 
 const OUT = resolve('.kontourai/start-composer-phone-row');
 mkdirSync(OUT, { recursive: true });
@@ -240,16 +243,7 @@ test('the Claude mark leaves room for the model version when the full name does 
     fixture,
     [],
     {},
-    async (page) => {
-      for (const path of [
-        'src-ui/public/fonts/dm-sans-latin.woff2',
-        'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
-      ]) {
-        await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
-          route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
-        );
-      }
-    },
+    serveStationFonts,
   );
   try {
     await page.getByRole('button', { name: 'Dictate message' }).waitFor();
@@ -263,49 +257,75 @@ test('the Claude mark leaves room for the model version when the full name does 
     await page.evaluate(async () => {
       await document.fonts.ready;
     });
-    for (const width of [390, 360, 1440]) {
-      await page.setViewportSize({ width, height: 844 });
-      let caret: number | undefined;
-      for (const name of [
-        'Opus 4.1',
-        'Sonnet 5.6',
-        'Sonnet 5.6 Extended',
-        'Opus 4.1',
-      ]) {
-        const model = `Claude ${name}`;
-        await page.evaluate((model) => {
-          Reflect.get(window, 'setStart')({ model, claude: true });
-        }, model);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      for (const width of [390, 360, 320, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        let caret: number | undefined;
+        for (const name of [
+          'Opus 4.1',
+          'Sonnet 5.6',
+          'Sonnet 5.6 Extended',
+          'Opus 4.1',
+        ]) {
+          const model = `Claude ${name}`;
+          await page.evaluate((model) => {
+            Reflect.get(window, 'setStart')({ model, claude: true });
+          }, model);
+          await settled(page);
+          const bar = await readBar(page);
+          if (name === 'Sonnet 5.6' || name === 'Opus 4.1')
+            await page.screenshot({
+              path: `${OUT}/claude-${width}-${theme}-${name}.png`,
+            });
+          expect(bar.name).toBe(`Claude Code · ${model}`);
+          expect(bar.title).toBe(bar.name);
+          expect(bar.overlap).toBe(false);
+          const at = `${name}, ${width}px: ${JSON.stringify(bar)}`;
+          // With three tools the narrowest bars keep the mark and caret.
+          expect(bar.agent.shown, at).toBe(width >= 390);
+          if (width < 390) {
+            expect(bar.marks.width, at).toBe(24);
+            expect(bar.caret.width, at).toBe(14);
+            expect(bar.model.shown, at).toBe(false);
+            continue;
+          }
+          expect(bar.agent.cut, at).toBe(false);
+          expect(bar.model.shown, at).toBe(true);
+          caret ??= bar.caret.left;
+          expect(bar.caret.left, at).toBeCloseTo(caret, 0);
+          const label = page.locator('.composer-run-control__model');
+          expect(await label.allInnerTexts(), at).toEqual([
+            width === 1440 ? ` · ${model}` : name,
+          ]);
+          const cut = width === 390 && name === 'Sonnet 5.6 Extended';
+          expect(bar.model.cut, at).toBe(cut);
+          if (!cut) {
+            const ink = await label.evaluate((label) => {
+              const words = document.createRange();
+              words.selectNodeContents(label);
+              return words.getBoundingClientRect().width;
+            });
+            expect(bar.model.width, at).toBeCloseTo(ink, 0);
+          }
+        }
+        await page.evaluate(() =>
+          Reflect.get(window, 'setStart')({ claude: true }),
+        );
         await settled(page);
-        const bar = await readBar(page);
-        expect(bar.name).toBe(`Claude Code · ${model}`);
-        expect(bar.title).toBe(bar.name);
-        expect(bar.overlap).toBe(false);
-        const at = `${name}, ${width}px: ${JSON.stringify(bar)}`;
-        // The Agent leads, and its name is never given up for the model's.
-        expect(bar.agent.shown, at).toBe(true);
-        expect(bar.agent.cut, at).toBe(false);
-        if (width === 360) {
-          expect(bar.model.shown, at).toBe(false);
-          continue;
-        }
-        expect(bar.model.shown, at).toBe(true);
-        caret ??= bar.caret.left;
-        expect(bar.caret.left, at).toBeCloseTo(caret, 0);
-        const label = page.locator('.composer-run-control__model');
-        expect(await label.allInnerTexts(), at).toEqual([
-          ` · ${width === 1440 ? model : name}`,
-        ]);
-        const cut = width === 390 && name === 'Sonnet 5.6 Extended';
-        expect(bar.model.cut, at).toBe(cut);
-        if (!cut) {
-          const ink = await label.evaluate((label) => {
-            const words = document.createRange();
-            words.selectNodeContents(label);
-            return words.getBoundingClientRect().width;
-          });
-          expect(bar.model.width, at).toBeCloseTo(ink, 0);
-        }
+        const trigger = page.getByTestId('run-setup-trigger');
+        expect(await trigger.getAttribute('aria-label')).toBe('Claude Code');
+        await page.screenshot({ path: `${OUT}/agent-${width}-${theme}.png` });
+        const label = trigger.locator('.composer-choice__value');
+        const size = await label.evaluate((el) => ({
+          width: el.clientWidth,
+          content: el.scrollWidth,
+        }));
+        if (width >= 390)
+          expect(size.width).toBeGreaterThanOrEqual(size.content);
+        else expect(size.width).toBe(0);
       }
     }
     expect(errors).toEqual([]);
@@ -355,9 +375,9 @@ for (const theme of ['dark', 'light'] as const)
           expect(bar.start.middle, at).toBeCloseTo(bar.tools.middle, 0);
           expect(bar.tools.left, at).toBeCloseTo(bar.inner.left, 0);
           expect(bar.tools.right, at).toBeLessThanOrEqual(bar.setup.left);
-          // The row's gap is 8px; a 320px phone tightens it to 4px.
+          // Narrow bars keep four pixels between targets.
           expect(bar.start.left - bar.setup.right, at).toBeCloseTo(
-            width === 320 ? 4 : 8,
+            width <= 390 ? 4 : 8,
             0,
           );
           expect(bar.start.right, at).toBeCloseTo(bar.inner.right, 0);
@@ -515,7 +535,10 @@ for (const theme of ['dark', 'light'] as const)
         expect(found.tools.x, at).toBeCloseTo(found.actions.x, 0);
         expect(middle(found.start), at).toBeCloseTo(middle(found.setup), 0);
         expect(right(found.start), at).toBeCloseTo(right(found.actions), 0);
-        expect(found.start.x - right(found.setup), at).toBeCloseTo(8, 0);
+        expect(found.start.x - right(found.setup), at).toBeCloseTo(
+          width <= 390 ? 4 : 8,
+          0,
+        );
         expect(found.actions.height, at).toBe(44);
         expect(middle(found.setup), at).toBeCloseTo(middle(found.tools), 0);
         expect(right(found.tools), at).toBeLessThanOrEqual(found.setup.x);
@@ -801,6 +824,13 @@ test('Home says where a chat runs on one line, and a phone gives the names more 
           station: rect('.start-composer__location .start-composer__station'),
           tip: rect('.start-composer__location .info-tip'),
           room: rect('.start-composer__chips').width,
+          separation:
+            document
+              .querySelector('[data-testid="run-setup-trigger"]')!
+              .getBoundingClientRect().left -
+            document
+              .querySelector('.start-composer__tools')!
+              .getBoundingClientRect().right,
           tool: rect('.start-composer__tools button').width,
           inside:
             document
@@ -830,9 +860,11 @@ test('Home says where a chat runs on one line, and a phone gives the names more 
         expect(lines, at).not.toContain('Default (recommended)');
         expect(inside, at).toBe(true);
       }
-      // The names take the gaps' room; every icon keeps its touch target.
+      // The mouse bar already uses the tighter gaps. Touch keeps the
+      // extra room up to the tools, without covering their targets.
+      expect(row.touch.separation, at).toBeGreaterThanOrEqual(0);
       if (width === 390)
-        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(16);
+        expect(row.touch.room - row.mouse.room, at).toBeGreaterThanOrEqual(12);
       expect(row.touch.tool, at).toBeGreaterThanOrEqual(44);
     }
     expect(errors).toEqual([]);
@@ -884,16 +916,19 @@ test("the model leaves the agent's name together with its effort, and the contro
                 box.top < line.bottom - 2,
             );
           };
-          const left = (part: string) =>
+          const position = (part: string) =>
             label
               .querySelector(`.composer-run-control__${part}`)!
-              .getBoundingClientRect().left;
+              .getBoundingClientRect();
+          const agent = position('agent');
+          const model = position('model');
           return {
             agent: shows('agent'),
             model: shows('model'),
             effort: shows('effort'),
             inOrder:
-              left('agent') < left('model') && left('model') < left('effort'),
+              (agent.bottom <= model.top || agent.left < model.left) &&
+              model.left < position('effort').left,
             name: document
               .querySelector('[data-testid="run-setup-trigger"]')!
               .getAttribute('aria-label'),
