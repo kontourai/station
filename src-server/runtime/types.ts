@@ -1104,6 +1104,8 @@ export interface RuntimeContext {
   getNormalizedToolName(originalName: string): string;
   getOriginalToolName(normalizedName: string): string;
   getAgentConfigurationRevision(): number | null;
+  /** Only an active Agent writer. A failed or closed runtime remains unavailable. */
+  agentConfigurationReload?(): Promise<void> | undefined;
   /** Wait briefly for tool servers of this Agent that are still connecting. */
   waitForAgentTools?(slug: string): Promise<void>;
   /**

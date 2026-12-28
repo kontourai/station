@@ -1717,6 +1717,10 @@ function LiveConversationBody({
     stopInPill,
   } = useChatStatusPill({
     activeSession,
+    agentsRefreshing:
+      !approvalModeIsNewSession &&
+      station?.isCurrent() === true &&
+      targetAgents.catalogState === 'reconciling',
     sessionSummary:
       activeOrchestrationSessionRead === 'error'
         ? null

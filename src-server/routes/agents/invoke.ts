@@ -4,6 +4,7 @@ import { jsonSchema } from 'ai';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { resolveMaxSteps } from '../../constants.js';
 import { createAgentHooks } from '../../runtime/agents/agent-hooks.js';
+import { waitForAgentConfiguration } from '../../runtime/plugins/agent-configuration-ready.js';
 import {
   captureRuntimeConfigurationLease,
   requireCurrentRuntimeConfiguration,
@@ -140,6 +141,7 @@ export function createInvokeRoutes(
           model,
           toolNames,
           schema,
+          c.req.raw.signal,
         );
         return response;
       } catch (error: unknown) {
@@ -159,6 +161,11 @@ export function createInvokeRoutes(
       const slug = param(c, 'slug');
       const toolName = param(c, 'toolName');
       const toolArgs = await c.req.json();
+      await waitForAgentConfiguration(
+        ctx,
+        runtimeAgentKey(slug),
+        c.req.raw.signal,
+      );
       return await invokeAgentTool(ctx, slug, toolName, toolArgs, startTime, {
         userId: getCachedUser().alias,
       });
@@ -185,6 +192,7 @@ export function createInvokeRoutes(
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
         await ctx.waitForAgentTools?.(runtimeSlug);
+        await waitForAgentConfiguration(ctx, runtimeSlug, c.req.raw.signal);
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         const appConfig = ctx.appConfig;
@@ -470,6 +478,7 @@ export function createInvokeRoutes(
             );
           chatRequests.add(1, { op: 'invoke_visual' });
           const response = await invokeGlobalPrompt(ctx, {
+            signal: c.req.raw.signal,
             prompt,
             schema: undefined,
             maxSteps: 1,
@@ -484,6 +493,7 @@ export function createInvokeRoutes(
         }
         chatRequests.add(1, { op: 'invoke_global' });
         const response = await invokeGlobalPrompt(ctx, {
+          signal: c.req.raw.signal,
           prompt,
           schema,
           tools: toolIds,

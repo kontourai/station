@@ -633,6 +633,79 @@ function deferred() {
   return { promise, resolve };
 }
 
+test('the first chat waits for a live default Agent reload while the catalog stays readable', async () => {
+  const { call, credential } = await start(await homeWith());
+  const inside = runtime as unknown as {
+    rebuildDefaultAgent(): Promise<void>;
+    pendingAgentReload(): Promise<void> | undefined;
+  };
+  const waiting = deferred();
+  const entered = deferred();
+  const release = deferred();
+  const pending = inside.pendingAgentReload.bind(inside);
+  const pendingSpy = vi
+    .spyOn(inside, 'pendingAgentReload')
+    .mockImplementation(() => {
+      const writer = pending();
+      if (writer) waiting.resolve();
+      return writer;
+    });
+  const stream = vi.fn(async () => ({
+    fullStream: (async function* () {
+      yield { type: 'text-delta', id: 'answer', text: 'Started once' } as const;
+      yield { type: 'finish', finishReason: 'stop' } as const;
+    })(),
+  }));
+  const rebuildSpy = vi
+    .spyOn(inside, 'rebuildDefaultAgent')
+    .mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      runtimeServices().activeAgents.set('default', {
+        id: 'default',
+        name: 'Station',
+        model: { modelId: 'fixture:latest' },
+        getMemory: () => null,
+        generateText: async () => ({ text: 'Title' }),
+        streamText: stream,
+      });
+    });
+  const reload = runtime!.reloadDefaultAgent();
+  try {
+    await Promise.race([
+      entered.promise,
+      reload.then(() => {
+        throw new Error('Expected the default Agent to be rebuilt');
+      }),
+    ]);
+    const result = call('/api/agents/station/chat', credential, {
+      input: 'Hello',
+    });
+    expect(
+      await Promise.race([
+        waiting.promise.then(() => 'waiting'),
+        result.then(({ status }) => status),
+      ]),
+    ).toBe('waiting');
+    const catalog = await call('/api/agents');
+    expect(catalog.status).toBe(200);
+    expect(catalog.body.catalogState).toBe('reconciling');
+    expect(catalog.body.data).toEqual(
+      expect.arrayContaining([expect.objectContaining({ slug: 'station' })]),
+    );
+    expect(stream).not.toHaveBeenCalled();
+    release.resolve();
+    await reload;
+    expect((await result).status).toBe(200);
+    expect(stream).toHaveBeenCalledOnce();
+  } finally {
+    release.resolve();
+    await reload;
+    pendingSpy.mockRestore();
+    rebuildSpy.mockRestore();
+  }
+}, 60_000);
+
 const replyCases = (['phone', 'limited', 'token'] as const).flatMap((reader) =>
   (
     ['unchanged', 'somebody else’s', 'removed', 'different host login'] as const
