@@ -1598,12 +1598,8 @@ export function NewChatModal({
   );
   // Home's chips chose an Agent this dock cannot start: say so and show the
   // composer, prompt and choices intact, rather than start another Agent.
-  const refusePinnedStart = useEffectEvent(() => {
-    setShowChatOptions(true);
-    setSelectFeedback(
-      'The Agent you chose is not ready here. Choose an Agent to continue; your message is kept.',
-    );
-  });
+  // The draft names it, and says in its own line that it can't start.
+  const refusePinnedStart = useEffectEvent(() => setShowChatOptions(true));
 
   // A start held for a sign-in goes ahead only on exactly what it was bound to.
   // Checked here, where the Agent list and Station choice are, at the moment
