@@ -1,8 +1,20 @@
-import { startProviderProxy } from '@kontourai/flow-agents/provider-broker';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PRETEND_MODEL, pretendProvider } from '../lib/pretend-provider.mjs';
 
-/** The real broker of a repair in front of the provider the qualifications pretend. */
+/**
+ * The real broker of a repair in front of the provider the qualifications
+ * pretend. The package ships no types for it; these are the parts used here.
+ */
+const { startProviderProxy } = await vi.importActual<{
+  startProviderProxy(options: {
+    apiKey: string;
+    model: string;
+    reasoningEffort: string;
+    maxRequests: number;
+    bindHost: string;
+    fetchImpl: typeof fetch;
+  }): Promise<{ baseUrl: string; capability: string; close(): Promise<void> }>;
+}>('@kontourai/flow-agents/provider-broker');
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of closes.splice(0)) await close();
