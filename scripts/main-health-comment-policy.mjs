@@ -769,6 +769,40 @@ export function unsuccessfulJobs(jobs = []) {
 }
 
 /**
+ * Require positive evidence for every missing job, including those beyond
+ * the annotation lookup limit. A failed step or a lost runner stays red.
+ *
+ * @param {{id: number, conclusion: string, runner_id?: number, runner_name?: string, steps?: unknown[]}[]} jobs
+ * @param {{jobId: number, annotation_level: string, message: string}[]} annotations
+ */
+export function onlyUnassignedJobs(jobs, annotations) {
+  const missing = jobs.filter(
+    (job) => job.conclusion !== 'success' && job.conclusion !== 'skipped',
+  );
+  return (
+    missing.length > 0 &&
+    missing.every((job) => {
+      const failures = annotations.filter(
+        (item) => item.jobId === job.id && item.annotation_level === 'failure',
+      );
+      return (
+        job.conclusion === 'cancelled' &&
+        job.runner_id === 0 &&
+        job.runner_name === '' &&
+        Array.isArray(job.steps) &&
+        job.steps.length === 0 &&
+        failures.length > 0 &&
+        failures.every(
+          (item) =>
+            item.message ===
+            'The job was not acquired by Runner of type hosted even after multiple attempts',
+        )
+      );
+    })
+  );
+}
+
+/**
  * Who cancelled a run, from its jobs' check-run annotations. GitHub records
  * the cause only there; the run and job objects say `cancelled` either way.
  * Every pattern below is a verbatim annotation from a real run (fixtures in

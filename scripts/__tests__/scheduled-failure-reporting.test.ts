@@ -298,6 +298,16 @@ function fakeGithub({
     rest: {
       actions: {
         listJobsForWorkflowRun: listJobs,
+        listJobsForWorkflowRunAttempt: async ({
+          run_id,
+          attempt_number,
+        }: {
+          run_id: number;
+          attempt_number: number;
+        }) => {
+          calls.push(`attempt ${run_id}/${attempt_number}`);
+          return listJobs();
+        },
         listWorkflowRuns: async ({
           workflow_id,
           event,
@@ -1147,9 +1157,115 @@ describe('scheduled workflow failure reporting', () => {
     expect(fake.issues[0].body).toContain('- smoke (cancelled)');
   });
 
+  const roomCopy = 'Main: Room copy across operating systems';
+  const roomEvent = (conclusion: string, run_attempt = 3) =>
+    workflowRunEvent(roomCopy, conclusion, {
+      event: 'push',
+      id: 52348346511,
+      run_attempt,
+    });
+  const mac = {
+    ...job(161954789624, 'Receive on macos-15', 'cancelled'),
+    runner_id: 0,
+    runner_name: '',
+    run_attempt: 3,
+  };
+  const unavailable = {
+    [mac.id]: [annotation(REAL_CANCELS.notAcquiredIos.message)],
+  };
+
+  it.each(['failure', 'cancelled'])(
+    'warns without touching the tracker when only the Room copy Mac was unassigned (%s)',
+    async (conclusion) => {
+      const fake = fakeGithub();
+      fake.setRun({
+        jobs: [
+          job(161947087686, 'Send from win32', 'success'),
+          job(161947088223, 'Send from linux', 'success'),
+          job(161947088269, 'Send from darwin', 'success'),
+          job(161954789536, 'Receive on ubuntu-22.04', 'success'),
+          job(161954789561, 'Receive on windows-latest', 'success'),
+          mac,
+        ],
+        annotations: unavailable,
+      });
+      const { core } = await runMainHealth(fake, roomEvent(conclusion), {
+        only: REPORT,
+      });
+      expect(fake.writes).toEqual([]);
+      expect(core.warning).toHaveBeenCalledWith(
+        expect.stringContaining('Room copy not checked'),
+      );
+      expect(fake.calls).toContain('attempt 52348346511/3');
+    },
+  );
+
+  it('keeps Room copy failures visible alongside an unassigned Mac', async () => {
+    const fake = fakeGithub();
+    fake.setRun({
+      jobs: [mac, job(32, 'Receive on windows-latest', 'failure')],
+      annotations: unavailable,
+    });
+    await runMainHealth(fake, roomEvent('failure'), { only: REPORT });
+    expect(fake.issues[0].body).toContain(
+      'Receive on windows-latest (failure)',
+    );
+  });
+
+  it.each([
+    { reason: 'missing annotation', receiver: mac, failures: [] },
+    { reason: 'assigned runner', receiver: { ...mac, runner_id: 7 } },
+    {
+      reason: 'started step',
+      receiver: {
+        ...mac,
+        steps: job(1, 'mac', 'cancelled', [['Setup', 'success']]).steps,
+      },
+    },
+    {
+      reason: 'lost runner',
+      receiver: mac,
+      failures: [annotation(REAL_CANCELS.runnerLost.message)],
+    },
+    {
+      reason: 'another error',
+      receiver: mac,
+      failures: [
+        ...unavailable[mac.id],
+        annotation(REAL_CANCELS.timeout.message),
+      ],
+    },
+  ])(
+    'reports incomplete Room copy evidence ($reason)',
+    async ({ receiver, failures }) => {
+      const fake = fakeGithub();
+      fake.setRun({
+        jobs: [receiver],
+        annotations: { [mac.id]: failures ?? unavailable[mac.id] },
+      });
+      await runMainHealth(fake, roomEvent('failure'), { only: REPORT });
+      expect(fake.issues).toHaveLength(1);
+    },
+  );
+
+  it('leaves a superseded Room copy run silent', async () => {
+    const fake = fakeGithub();
+    fake.setRun({
+      jobs: [mac],
+      annotations: {
+        [mac.id]: [annotation(REAL_CANCELS.supersededSmoke.message)],
+      },
+    });
+    const { core } = await runMainHealth(fake, roomEvent('cancelled'), {
+      only: REPORT,
+    });
+    expect(fake.writes).toEqual([]);
+    expect(core.warning).not.toHaveBeenCalled();
+  });
+
   it('reports a Room copy checkout that hit the job limit as a timeout', async () => {
     const fake = fakeGithub();
-    const name = 'Main: Room copy across operating systems';
+    const name = roomCopy;
     expect(mainHealth().on?.workflow_run?.workflows).toContain(name);
     const checkout =
       'Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
@@ -1167,13 +1283,9 @@ describe('scheduled workflow failure reporting', () => {
         ],
       },
     });
-    await runMainHealth(
-      fake,
-      workflowRunEvent(name, 'cancelled', { event: 'push' }),
-      {
-        only: REPORT,
-      },
-    );
+    await runMainHealth(fake, roomEvent('cancelled', 1), {
+      only: REPORT,
+    });
     expect(fake.issues).toHaveLength(1);
     const [issue] = fake.issues;
     expect(issue.title).toBe(`Main pipeline red: ${name}`);

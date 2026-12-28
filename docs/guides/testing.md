@@ -719,6 +719,12 @@ when a job timed out.
 Watched workflows also report pushes and manual runs on `main`. For example,
 `Main: Room copy across operating systems` checks whether separate runners can
 exchange a Room copy after a change to the transfer code or workflow.
+For Room copy, Main Health reads the jobs from the triggering attempt. If
+every unsuccessful job was cancelled before any step ran, has no assigned
+runner and carries only GitHub’s hosted runner acquisition failure, Main
+Health warns that Room copy was not checked. It leaves any existing tracker
+unchanged. A failed job alongside that cancellation still opens or updates
+the tracker.
 
 A schedule that stops firing is a failure as well. On every Main: Health run,
 its `overdue-schedules` job reads each watched scheduled workflow's cron from

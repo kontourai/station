@@ -116,7 +116,7 @@ jobs:
           RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         with:
           script: |
-            const { SILENT_CANCEL_CAUSES, classifyCancellation, closedRecently, supersededByNewerRun, decideMainHealthComment, failingLines, consolidateTracker, listTrackers, renderTrackerBody, summarizeRunFailure, trackerLabels, trackerTitle, unsuccessfulJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
+            const { SILENT_CANCEL_CAUSES, classifyCancellation, onlyUnassignedJobs, closedRecently, supersededByNewerRun, decideMainHealthComment, failingLines, consolidateTracker, listTrackers, renderTrackerBody, summarizeRunFailure, trackerLabels, trackerTitle, unsuccessfulJobs } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
@@ -130,13 +130,20 @@ jobs:
             let jobs = [];
             const annotations = [];
             let detailsError = null;
+            // Room copy retries can have different jobs and a different failure.
+            const attempt = workflowName === 'Main: Room copy across operating systems'
+              ? context.payload.workflow_run.run_attempt : null;
             try {
-              jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: context.payload.workflow_run.id,
-                per_page: 100,
-              });
+              jobs = await github.paginate(
+                attempt ? github.rest.actions.listJobsForWorkflowRunAttempt : github.rest.actions.listJobsForWorkflowRun,
+                {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: context.payload.workflow_run.id,
+                  ...(attempt ? { attempt_number: attempt } : {}),
+                  per_page: 100,
+                },
+              );
               for (const job of unsuccessfulJobs(jobs)) {
                 const { data } = await github.rest.checks.listAnnotations({
                   owner: context.repo.owner,
@@ -144,7 +151,7 @@ jobs:
                   check_run_id: job.id,
                   per_page: 50,
                 });
-                for (const annotation of data) annotations.push({ ...annotation, job: job.name });
+                for (const annotation of data) annotations.push({ ...annotation, job: job.name, jobId: job.id });
               }
             } catch (error) {
               // Reported regardless (an unreadable cancel is an unrecognised
@@ -171,6 +178,11 @@ jobs:
               }
               core.info(`main-health: cancelled run attributed to ${cancelCause}`);
               if (SILENT_CANCEL_CAUSES.includes(cancelCause)) return;
+            }
+            if (attempt && !detailsError && ['failure', 'cancelled'].includes(conclusion) &&
+                onlyUnassignedJobs(jobs, annotations)) {
+              core.warning(`Room copy not checked. GitHub could not assign a runner. See ${runUrl} (attempt ${attempt}).`);
+              return;
             }
             const { labels, note: labelNote } = await trackerLabels(github, context.repo, core);
             const body = renderTrackerBody({
