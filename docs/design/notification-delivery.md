@@ -1142,16 +1142,14 @@ the route answers 503. The gateway is deployed by hand
   stamped `sk` against the pinned Station key, plus Apple's notification
   filtering entitlement (`com.apple.developer.usernotifications.filtering`),
   without which an extension cannot suppress a push, only rewrite it.
-- **What rings.** The push rings, the card shows. Requests, questions and
-  finished or failed turns always go out as a notification, and the card of
-  such a phone is sent without an alert (`getsNotificationPushes` in
-  `native-push-registration-store.ts`): one event rings once. Station cannot
-  know whether a card can be seen: Live Activities can be off, the system can
-  refuse one, and on Android its channel can be blocked, and the phone reports
-  none of it. The card used to ring for these events, and where it was off
-  nobody heard them. The notification also follows the person's delivery
-  settings, which a card's alert never did. An iPhone that sent no
-  `alertToken` gets no notification pushes, so there the card still alerts.
+- **What rings.** On Android and on iPhones registered with an `alertToken`,
+  Station uses notification pushes for requests, questions and finished or
+  failed turns. The card stays silent even when delivery settings or focus
+  suppress the push (see `getsNotificationPushes` in
+  `native-push-registration-store.ts`). Station cannot tell whether the
+  phone displays the card. Live Activities can be off, the system can
+  refuse a card, or Android can block its channel. On an iPhone registered
+  only for Live Activities, the card can still alert.
   `metadata.onActivityCard`, set only by approval-inbox.ts and
   turn-completion-notifications.ts, says that the card shows an event; nothing
   decides by it whether a phone rings.
