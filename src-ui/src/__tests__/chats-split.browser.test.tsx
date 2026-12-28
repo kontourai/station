@@ -197,9 +197,10 @@ const activity =`,
       shown.items.find(({ id }) => id === 'review')!.lifecycleLabel = 'Running';
       shown.draw();
     });
-    await expectBrowser.poll(outside).toBeGreaterThan(1);
+    // More than a row: out of sight, not off by an edge.
+    await expectBrowser.poll(outside).toBeGreaterThan(100);
     await page.waitForTimeout(300);
-    expect(await outside()).toBeGreaterThan(1);
+    expect(await outside()).toBeGreaterThan(100);
     await page.getByRole('article').hover();
     await expectBrowser.poll(outside).toBeLessThanOrEqual(1);
 
