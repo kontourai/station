@@ -6,6 +6,7 @@ import {
   agentId,
   type EngineConnectionId,
   engineConnectionId,
+  isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
 import type { AcpApprovalControl } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
@@ -104,6 +105,8 @@ export interface ExecutionTargetAgentView extends Partial<AgentSpec> {
   engineDefault?: boolean;
   enable?: { engineConnectionId: string };
   available?: boolean;
+  /** Its engine has not answered yet; see `EnrichedAgentProjection`. */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   /** The catalog's repair kind; `policy` is a managed engine refusal (#4515). */
   unavailableFix?: { kind: string; target?: string; code?: string };
@@ -913,6 +916,13 @@ export async function resolveExecutionTarget(
     assertConnectionReady(connection);
     provider = connectionProvider(connection);
   } else {
+    // The Assistant while no engine is found for it: Station's own engine is
+    // only its stopgap, so nothing is started there.
+    if (isStationAgentIdentity(resolvedAgentId) && executionAgent.readiness)
+      throw new EngineCannotStartError(
+        ENGINE_NO_ANSWER_CODE,
+        'Station is still looking for an engine for its Assistant, so try again in a moment.',
+      );
     engine = { kind: 'station' };
     provider = 'station-agent';
   }

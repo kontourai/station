@@ -14,6 +14,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import {
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
@@ -198,6 +199,8 @@ export interface EnrichedAgentDeps {
   getRuntimeConnections: () => Promise<RuntimeConnectionSummary[]>;
   /** No engine is chosen for the Assistant yet, and one still may be. */
   assistantEngineUndecided?: () => boolean;
+  /** Looks for that engine now, or joins the look; it may end undecided. */
+  settleAssistantEngine?: () => Promise<void>;
   /**
    * #3355: each configured connection's engine, from its record and Adapter
    * alone (`ConnectionService.listEngineConnectionIdentities`). Engine
@@ -449,6 +452,9 @@ export function agentCatalogReadSeam(agentService: {
     listAgents: () => agentService.listAgents(),
   };
 }
+
+/** Below the 25 seconds a start waits for an engine; the look has 12. */
+const ASSISTANT_ENGINE_WAIT_MS = 20_000;
 
 export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   const app = new Hono();
@@ -1157,6 +1163,20 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   app.get('/:slug', async (c) => {
     const slug = param(c, 'slug');
     try {
+      // Until its engine is found the Assistant only stands on a stopgap, so a
+      // start on it waits for the look.
+      if (
+        c.req.header(READ_FOR_START_HEADER) !== undefined &&
+        isStationAgentIdentity(slug) &&
+        deps.assistantEngineUndecided?.()
+      ) {
+        const waited = new AbortController();
+        await Promise.race([
+          deps.settleAssistantEngine?.(),
+          sleep(ASSISTANT_ENGINE_WAIT_MS, waited.signal),
+        ]);
+        waited.abort();
+      }
       const { agents, stable, catalogAsOf } = await readCatalogWithRetry({
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,

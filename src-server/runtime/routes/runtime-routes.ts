@@ -1603,6 +1603,9 @@ export async function pullRequestSessionForReader<
 }
 
 export interface ConfigureRuntimeRoutesContext {
+  /** Nobody has chosen the Assistant's engine, and Station still finds one. */
+  builtinEngineUndecided?: () => boolean;
+  settleBuiltinEngine?: () => Promise<void>;
   /**
    * #5066: hand every agent's pre-tool policy the watching-Task refusals
    * once pull request feedback is composed. Absent in embedders without
@@ -10936,6 +10939,8 @@ export function configureRuntimeRoutes(
   context.connectionService.endWith(() => connectionLists.dispose());
 
   const enrichedAgentRoutes = createEnrichedAgentRoutes({
+    assistantEngineUndecided: () => context.builtinEngineUndecided?.() === true,
+    settleAssistantEngine: async () => context.settleBuiltinEngine?.(),
     agentMetadataMap: context.agentMetadataMap,
     activeAgents: context.activeAgents,
     // The service, not the loader: `getAgent`/`listAgents` are where the

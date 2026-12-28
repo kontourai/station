@@ -761,6 +761,31 @@ describe('resolveExecutionTarget', () => {
     });
   });
 
+  test('starts nothing on the Assistant while no engine is found for it', async () => {
+    const start = (agent: Record<string, unknown>) =>
+      resolveExecutionTarget(
+        {
+          environment: { kind: 'current' },
+          agent: agentId(String(agent.slug)),
+        },
+        dependencies({ getAgent: async () => agent as never }),
+      );
+    await expect(
+      start({ slug: 'station', readiness: 'checking' }),
+    ).rejects.toMatchObject({
+      code: 'engine_no_answer',
+      message:
+        'Station is still looking for an engine for its Assistant, so try again in a moment. Nothing was sent.',
+    });
+    // An Agent of one's own on Station's engine has nothing to wait for.
+    expect(
+      (await start({ slug: 'reviewer', readiness: 'checking' })).engine,
+    ).toEqual({ kind: 'station' });
+    expect((await start({ slug: 'station', available: true })).engine).toEqual({
+      kind: 'station',
+    });
+  });
+
   // #355: each refusal names its failed predicate and a remedy instead of
   // one reasonless "not ready" for every cause.
   test.each<{

@@ -7026,6 +7026,8 @@ export class StationRuntime {
         this.eventLog.queryEvents(start, end, userId, options ?? {}),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
+      builtinEngineUndecided: () => this.builtinEngineUndecided(),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
       getAgentActivationFailure: (slug: string) =>

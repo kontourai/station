@@ -173,7 +173,8 @@ export const AGENTS_REFRESHING_CODE = 'agents_refreshing';
 
 /**
  * On the read of one engine connection: a start needs it, so Station waits for
- * that engine and leaves out its models and commands.
+ * that engine and leaves out its models and commands. On the read of the
+ * Station Assistant: Station first waits for the engine it will run on.
  */
 export const READ_FOR_START_HEADER = 'x-station-read-for-start';
 

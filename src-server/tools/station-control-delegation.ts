@@ -360,11 +360,13 @@ function readTargetAgent(
   return readRelayingLocalRefusal(
     access,
     async () =>
-      (await getAgent(
-        access.apiBase,
-        id,
-        access.requestOptions,
-      )) as ExecutionTargetAgentView,
+      (await getAgent(access.apiBase, id, {
+        ...access.requestOptions,
+        headers: {
+          ...access.requestOptions?.headers,
+          [READ_FOR_START_HEADER]: '1',
+        },
+      })) as ExecutionTargetAgentView,
   );
 }
 

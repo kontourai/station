@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  isStationAgentIdentity,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -614,7 +617,12 @@ export async function readExecutionTargetAgent(
   context: ConfigureRuntimeRoutesContext,
   id: string,
 ) {
+  const assistant = isStationAgentIdentity(id);
+  if (assistant && context.builtinEngineUndecided?.())
+    await context.settleBuiltinEngine?.();
   const spec = await context.agentService.getAgent(id);
+  if (assistant && context.builtinEngineUndecided?.())
+    return { ...spec, readiness: 'checking' as const };
   const unavailable = spec.execution?.agentConnectionId
     ? null
     : createStationEngineAvailabilityReader(context)(spec);

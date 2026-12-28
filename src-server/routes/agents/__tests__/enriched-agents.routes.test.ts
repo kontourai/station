@@ -8,6 +8,7 @@ import {
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
+import { READ_FOR_START_HEADER } from '@kontourai/station-contracts/execution-target';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
@@ -152,6 +153,31 @@ describe('an engine that has not answered yet', () => {
     expect((await read()).station).toMatchObject({ readiness: 'checking' });
     undecided = false;
     expect((await read()).station).not.toHaveProperty('readiness');
+  });
+
+  test('only a start on the Assistant waits until its engine is found', async () => {
+    let undecided = true;
+    const settleAssistantEngine = vi.fn(async () => {
+      undecided = false;
+    });
+    const { app } = setup({
+      loadAgent: vi.fn(async (slug: string) => ({ name: slug, prompt: 'Go.' })),
+      assistantEngineUndecided: () => undecided,
+      settleAssistantEngine,
+    });
+    const read = async (path: string, headers?: Record<string, string>) =>
+      (await json(await app.request(path, { headers }))).data;
+    const forStart = { [READ_FOR_START_HEADER]: '1' };
+
+    expect(await read('/station')).toMatchObject({ readiness: 'checking' });
+    await read('/writer', forStart);
+    expect(settleAssistantEngine).not.toHaveBeenCalled();
+
+    expect(await read('/station', forStart)).not.toHaveProperty('readiness');
+    expect(settleAssistantEngine).toHaveBeenCalledOnce();
+    // Found: nothing to wait for any more.
+    await read('/station', forStart);
+    expect(settleAssistantEngine).toHaveBeenCalledOnce();
   });
 });
 

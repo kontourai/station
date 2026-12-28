@@ -2,6 +2,8 @@ import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/conne
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
@@ -288,6 +290,16 @@ function engineSignInTranslation(
   };
 }
 
+/** The refusal names every prerequisite with its id: "… (codex-auth) is missing". */
+function lacksOnlySignIn(refusal: string): boolean {
+  const lacks = [
+    ...refusal.matchAll(/\(([\w-]+)\) is (?:missing|failing)\b/g),
+  ].map(([, id]) => id);
+  return (
+    lacks.length > 0 && lacks.every((id) => /-auth(entication)?$/.test(id))
+  );
+}
+
 const BEDROCK_ACCESS_PATTERN =
   /AccessDeniedException|isn't authorized to invoke|don't have access to the model|ValidationException.*on-demand throughput/i;
 
@@ -538,6 +550,26 @@ export function translateChatError(
       body: 'Station has been reading them again for longer than usual, so this message was not sent.',
       hint: 'Retry sends it.',
     };
+  // The server's sentence names the engine and what is missing.
+  if (code === ENGINE_NO_ANSWER_CODE)
+    return {
+      title: 'The engine hasn’t answered yet',
+      body:
+        text || 'Station asked the engine and got no answer. Nothing was sent.',
+      hint: 'Retry sends it.',
+    };
+  if (code === ENGINE_NOT_READY_CODE)
+    return lacksOnlySignIn(text)
+      ? engineSignInTranslation(
+          text,
+          engineName ?? /^(.+?) is not ready\./.exec(text)?.[1],
+        )
+      : {
+          title: 'The engine can’t start yet',
+          body:
+            text || 'The engine answered that it can’t run. Nothing was sent.',
+          hint: 'Once that is put right, Retry sends it.',
+        };
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',
