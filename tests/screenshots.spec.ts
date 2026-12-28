@@ -12161,9 +12161,26 @@ const SCREENS: Screen[] = [
                 document.documentElement.setAttribute('data-theme', 'light'),
               );
             const trigger = draft.getByTestId('run-setup-trigger');
-            await expect(trigger).toContainText('Mini');
-            await expect(trigger).not.toContainText('Station');
             await expect(trigger).toHaveAccessibleName(/^Station · Mini/);
+            // The Agent leads the model, beside it or above it in one button.
+            const agent = trigger.locator('.composer-run-control__agent');
+            const model = trigger.locator('.composer-run-control__model');
+            await expect(agent).toHaveText('Station');
+            await expect(model).toHaveText(/Mini$/);
+            for (const label of [agent, model]) {
+              await expect(label).toBeInViewport({ ratio: 1 });
+              expect(
+                await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+              ).toBe(true);
+            }
+            const agentBox = (await agent.boundingBox())!;
+            const modelBox = (await model.boundingBox())!;
+            expect(
+              agentBox.y + agentBox.height <= modelBox.y + 1 ||
+                (Math.abs(agentBox.y - modelBox.y) <= 1 &&
+                  agentBox.x + agentBox.width <= modelBox.x + 1),
+              'Station must precede Mini in the closed picker',
+            ).toBe(true);
             const setupBox = (await trigger.boundingBox())!;
             const startBox = (await draft
               .getByRole('button', { name: 'Start', exact: true })
@@ -12185,7 +12202,7 @@ const SCREENS: Screen[] = [
 
             await expect(
               trigger.locator('[data-brand-key="station"]'),
-            ).toHaveCount(1);
+            ).toBeVisible();
             await expect(trigger).toBeInViewport();
             await expect(
               page.getByRole('dialog', {
