@@ -2332,6 +2332,29 @@ describe('settings catalog completeness', () => {
     );
   });
 
+  test('saving the address of an own receiver reads again who gets something', async () => {
+    window.history.replaceState({}, '', '/settings?view=own-monitoring');
+    updateConfig.mockResolvedValueOnce(undefined);
+    await renderSettings();
+    invalidateQuery.mockClear();
+    fireEvent.change(await screen.findByLabelText('Product receiver address'), {
+      target: { value: 'https://counts.example.com/events' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith({
+        productTelemetryEndpoint: 'https://counts.example.com/events',
+      }),
+    );
+    for (const read of [
+      'telemetry-status',
+      'usage-telemetry-disclosure',
+      'telemetry-delivery',
+      'telemetry-outbox',
+    ])
+      await waitFor(() => expect(invalidateQuery).toHaveBeenCalledWith([read]));
+  });
+
   describe('Past conversations in Knowledge (knowledgeStores)', () => {
     test('renders in the Your knowledge card, off by default, and saving writes knowledgeStores', async () => {
       window.history.replaceState(

@@ -163,7 +163,7 @@ export function renderSettingRow({
           key={key}
           {...row}
           label={catalogEntry?.title ?? definition.label}
-          description={<SettingDescription definition={definition} />}
+          description={now ?? <SettingDescription definition={definition} />}
           status={badge}
           control={
             <input

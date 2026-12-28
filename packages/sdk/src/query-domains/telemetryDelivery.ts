@@ -385,6 +385,11 @@ const delivery = z.object({
         'restart-required',
       ]),
       endpointConfigured: z.boolean(),
+      host: z
+        .string()
+        .min(1)
+        .max(253 + 6)
+        .optional(),
       identity: z.enum(['unconfigured', 'pending', 'ready', 'failed']),
       downstreamDelivery: z.literal('unverified'),
       metrics: exportStatus,
