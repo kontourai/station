@@ -350,6 +350,10 @@ function useSyncedSnoozes(
       },
       change,
       keeps: (item, facts) => Boolean(workKey(item, facts, tasks)),
+      wasSnoozed(item, facts) {
+        const id = workKey(item, facts, tasks);
+        return Boolean(id && (pending[id] || records[id]));
+      },
       takeOver(items, facts) {
         if (!active.current || !scope.isCurrent()) return;
         const now = Date.now();

@@ -332,3 +332,31 @@ test.each(['disabled', 'older', 'peer', 'task', 'third-party'])(
     );
   },
 );
+
+test('a chat asked in a channel comes back when its snooze is over, on Home and in the list', async () => {
+  const facts: WorkFactsById = new Map([
+    [
+      'row',
+      {
+        askedIn: {
+          kind: 'channel',
+          projectSlug: 'island',
+          channelId: 'general',
+          messageId: 'question',
+        },
+      },
+    ],
+  ]);
+  const never = mount('never', chat, facts);
+  await waitFor(() => expect(never.result.current.work.snoozes).toBeDefined());
+  expect(never.result.current.shelf).toBeUndefined();
+  expect(never.result.current.home.running).toEqual([]);
+
+  // Its time is over, or the person woke it early.
+  for (const until of [Date.now() - 1_000, null]) {
+    records = { conversation: { until, revision: 1 } };
+    const after = mount(`after-${until}`, chat, facts);
+    await waitFor(() => expect(after.result.current.shelf).toBe('running'));
+    expect(after.result.current.home.running).toHaveLength(1);
+  }
+});

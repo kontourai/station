@@ -16,6 +16,7 @@ import type {
 import type {
   ApprovalMode,
   AttachedSessionSourceMetadata,
+  ChatAskedIn,
   EngineApprovalReviewer,
   ModelLaunchPlan,
   ProviderDurabilityProfile,
@@ -1638,6 +1639,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * no Agent, or the host predates the field.
    */
   stationTools?: ChatStationTools;
+  /**
+   * Where its question was asked, when that was a channel or a Task: the
+   * answer shows there, so lists of chats leave it out. Gone as soon as the
+   * person writes in the chat itself.
+   */
+  askedIn?: ChatAskedIn;
   /** The latest engine-confirmed mode on this execution Session. */
   currentModeId?: string;
   /** Reviewer reported by the engine for this binding. Unknown if omitted or unrecognized. */

@@ -340,6 +340,7 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
+import { useListedChats } from './listed-chats';
 import { withOpenRequests } from './row-requests';
 import './ChatWorkspaceHeader.css';
 import { giveTypingTo } from '../../lib/typing-ahead';
@@ -2778,9 +2779,24 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // #3075: the header's unread count is the inbox rows' own server answer.
   const documentFocused = useDocumentFocused();
   const inboxActiveChatId = importedSessionId ?? activeSessionId;
+  const listedChats = useListedChats(taskItems, inboxClock, workFacts);
+  // The phone bar counts the open chats at work, of those the list has.
+  const openChatsAtWork = useMemo(() => {
+    const listed = new Set(listedChats);
+    const leftOut = new Set(
+      taskItems.filter((item) => !listed.has(item)).map(chatTaskSessionId),
+    );
+    return new Set(
+      sessions.flatMap((session) =>
+        isSessionWorkActive(session) && !leftOut.has(session.id)
+          ? [session.id]
+          : [],
+      ),
+    );
+  }, [listedChats, taskItems, sessions]);
   const unreadCount = useMemo(
     () =>
-      taskItems.filter((item) =>
+      listedChats.filter((item) =>
         rowReadsUnread(
           item,
           activeChatOnScreen &&
@@ -2788,7 +2804,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             isCurrentInboxItem(item, inboxActiveChatId),
         ),
       ).length,
-    [taskItems, activeChatOnScreen, documentFocused, inboxActiveChatId],
+    [listedChats, activeChatOnScreen, documentFocused, inboxActiveChatId],
   );
   const activeWorkStatus = useOptionalObservedWorkStatus(
     activeTaskItem,
@@ -7272,8 +7288,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? undefined
                         : visibleSessionProjectMismatchLabel
                     }
-                    activeCount={activeSessionCount}
-                    activeChatWorking={isSessionWorkActive(frontChat)}
+                    activeCount={openChatsAtWork.size}
+                    activeChatWorking={Boolean(
+                      frontChat && openChatsAtWork.has(frontChat.id),
+                    )}
                     othersNeedYou={othersNeedYou}
                     unreadCount={unreadCount}
                     inboxTriggerRef={inboxTriggerRef}

@@ -314,6 +314,66 @@ test('a chat marked done that still asks stays until it is answered', () => {
   expect(screen.queryByRole('button', { name: /^Ferry times/ })).toBeNull();
 });
 
+describe('a chat asked in a channel', () => {
+  const asked: WorkFactsById = new Map([
+    [
+      'ferry',
+      {
+        askedIn: {
+          kind: 'channel',
+          projectSlug: 'island',
+          channelId: 'general',
+          messageId: 'question',
+        },
+      },
+    ],
+  ]);
+  const list = (needs: NeedsYou, facts: WorkFactsById | undefined = asked) => (
+    <List items={[ferry, museum]} needs={needs} facts={facts} />
+  );
+  const ferryRow = () => screen.queryByRole('button', { name: /^Ferry times/ });
+
+  test('is not in the list, and is once the person has written in it', () => {
+    const view = render(list(asking()));
+    expect(ferryRow()).toBeNull();
+    expect(row(/^Museum hours/)).toBeTruthy();
+    view.rerender(list(asking(), new Map()));
+    expect(ferryRow()).toBeTruthy();
+  });
+
+  test('stands under Needs you while it asks, and leaves only after the finger', () => {
+    const view = render(list(asking('ferry')));
+    expect(sections()).toEqual(['Needs you · 1', 'Just finished · 1']);
+    finger('touchstart', 1);
+    view.rerender(list(asking()));
+    expect(sections()).toEqual(['Needs you', 'Just finished · 1']);
+    finger('touchend', 0);
+    expect(sections()).toEqual(['Just finished · 1']);
+    expect(ferryRow()).toBeNull();
+  });
+
+  test('stays where the person pinned or snoozed it', () => {
+    pinInboxItem(ferry);
+    const view = render(list(asking()));
+    expect(under(/^Pinned/).getByText('Ferry times')).toBeTruthy();
+    view.unmount();
+    act(() => unpinInboxItem(ferry));
+    writeSnooze('ferry', NOW + DAY, NOW);
+    render(list(asking()));
+    expect(sections()).toContain('Snoozed · 1');
+  });
+
+  test('is found by search', async () => {
+    render(list(asking()));
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'ferry' },
+    });
+    expect(
+      await screen.findByRole('button', { name: /^Ferry times/ }),
+    ).toBeTruthy();
+  });
+});
+
 test('a snoozed chat that asks says so on its row, with its time, and counts nowhere', () => {
   const waiting = { ...ferry, lifecycleLabel: 'Needs attention' as const };
   writeSnooze('ferry', NOW + DAY, NOW);

@@ -415,6 +415,47 @@ export function parseStationSessionToolsRecord(
 export const STATION_TOOLS_START_PARAMETER_METADATA_KEY = 'stationTools';
 
 /**
+ * Where a chat was asked, when its first question was written in a channel or
+ * a Task (`ChatAskedIn`). Stamped by `prepareStart` from a server-only option.
+ * Reserved: a caller-supplied value is stripped before Station writes its own.
+ */
+export const ASKED_IN_METADATA_KEY = 'stationAskedIn';
+/** The send key of a further question a person writes to an Agent in a Task. */
+export const TASK_REPLY_TURN_PREFIX = 'room-reply:';
+
+export type ChatAskedIn =
+  | {
+      kind: 'channel';
+      projectSlug: string;
+      /** The channel's own id, also for the Project's default channel. */
+      channelId: string;
+      messageId: string;
+    }
+  | { kind: 'task'; taskId: string; messageId: string };
+
+export function parseChatAskedIn(value: unknown): ChatAskedIn | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const v = value as Record<string, unknown>;
+  const texts = (...names: string[]) =>
+    names.every((name) => typeof v[name] === 'string' && v[name]);
+  if (v.kind === 'channel' && texts('projectSlug', 'channelId', 'messageId'))
+    return {
+      kind: 'channel',
+      projectSlug: v.projectSlug as string,
+      channelId: v.channelId as string,
+      messageId: v.messageId as string,
+    };
+  if (v.kind === 'task' && texts('taskId', 'messageId'))
+    return {
+      kind: 'task',
+      taskId: v.taskId as string,
+      messageId: v.messageId as string,
+    };
+  return undefined;
+}
+
+/**
  * Complete set of orchestration evidence fields a public caller may never
  * provide. Keep this list aligned with session-summary model projections:
  * launch plan, typed receipt, requested/effective selector and options, and
@@ -457,6 +498,7 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   PARALLEL_WRITER_DECISION_METADATA_KEY,
   STATION_SESSION_TOOLS_METADATA_KEY,
+  ASKED_IN_METADATA_KEY,
 ] as const;
 
 /**

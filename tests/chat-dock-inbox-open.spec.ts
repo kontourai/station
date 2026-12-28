@@ -523,6 +523,56 @@ test('a phone’s list keeps its chats and its place while the person goes in an
 
 // Its answer stands in the channel, so it is not one of the person's chats
 // until they write in it. Looking into it must not take it off the screen.
+test('a chat asked in a channel is found by search, stays open while it is read, and joins the list once the person writes in it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const id = 'inbox-refresh-1';
+  let written = false;
+  await mountInboxFixture(page, () =>
+    inboxSessions().map((session) =>
+      session.threadId === id && !written
+        ? {
+            ...session,
+            askedIn: {
+              kind: 'channel',
+              projectSlug: 'default',
+              channelId: 'general',
+              messageId: 'question',
+            },
+          }
+        : session,
+    ),
+  );
+  await mockOpenedInboxChat(page, 1);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/?dock=open&maximize=true');
+  const inbox = page.getByRole('region', { name: 'Chats', exact: true });
+  const row = inbox.getByText('Inbox chat 1', { exact: true });
+  await expect(inbox.getByText('Inbox chat 2', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  const header = page.getByTestId('chat-dock-mobile-header');
+  await header.getByRole('button', { name: 'Search chats' }).click();
+  await page
+    .getByRole('combobox', { name: 'Search chats' })
+    .fill('Inbox chat 1');
+  await page.getByRole('option', { name: /Inbox chat 1\b/ }).click();
+  await expect(inbox).toBeHidden();
+  await expect(header).toContainText('Inbox chat 1');
+  await expect(page.locator('.chat-input')).toBeVisible();
+
+  await header.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(inbox.getByText('Inbox chat 2', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+
+  written = true;
+  // The chat that was open is open again.
+  await page.reload();
+  await header.getByRole('button', { name: 'Back to chats' }).click();
+  await expect(row).toBeVisible();
+});
+
 // Station keeps a message it could not send, and only the open chat showed it.
 for (const width of [1440, 390])
   test(`a list without chats says so and offers a new one (${width})`, async ({

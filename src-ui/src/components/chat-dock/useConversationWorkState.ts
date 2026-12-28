@@ -37,6 +37,8 @@ export interface WorkState {
     ): boolean;
     /** Whether the Station keeps this row's snooze for all of their devices. */
     keeps(item: PersonalWork, facts?: WorkFacts): boolean;
+    /** Whether the person ever put this row off, also when that is over. */
+    wasSnoozed(item: PersonalWork, facts?: WorkFacts): boolean;
     /** Moves what this device kept for these rows to the Station. */
     takeOver(items: readonly PersonalWork[], facts?: WorkFactsById): void;
   };

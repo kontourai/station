@@ -6,6 +6,7 @@ import { workStatus } from '../../views/home/work-status';
 import { useInboxPins } from '../inbox-row/useInboxRowIdentityActions';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissals } from './inbox-dismissals';
+import { listedChats } from './listed-chats';
 import {
   groupMobileActivity,
   type MobileActivityGroup,
@@ -41,12 +42,19 @@ export function useInboxGroups(
     [state.supported, state.settled, items],
   );
   const snoozed = useWorkSnoozes(items, now, workFacts);
+  const shown = useMemo(
+    () =>
+      searching
+        ? visible
+        : listedChats(visible, now, workFacts, pins, snoozed, state.snoozes),
+    [searching, visible, now, workFacts, pins, snoozed, state.snoozes],
+  );
   const windowed = Boolean(resolution) && !searching;
   const settledAt = state.settled;
   return useMemo<MobileActivityGroup[]>(
     () => [
       ...groupMobileActivity(
-        visible,
+        shown,
         now,
         snoozed,
         workFacts,
@@ -71,7 +79,7 @@ export function useInboxGroups(
         : []),
     ],
     [
-      visible,
+      shown,
       now,
       snoozed,
       pins,

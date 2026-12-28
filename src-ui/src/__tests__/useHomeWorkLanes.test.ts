@@ -108,6 +108,33 @@ describe('useHomeWorkLanes', () => {
     expect(result.current.done).toBeUndefined();
   });
 
+  it('a chat asked in a channel is not in a lane, until it needs the person or they place it', () => {
+    const own = item({ id: 'own', lifecycleLabel: 'Running', updatedAt: NOW });
+    const asked = { ...own, id: 'asked' };
+    const askedIn = {
+      kind: 'channel',
+      projectSlug: 'island',
+      channelId: 'general',
+      messageId: 'question',
+    } as const;
+    const facts = new Map([['asked', { askedIn }]]);
+    const { result, rerender } = renderHook(
+      ({ items }: { items: HomeWorkItem[] }) => useHomeWorkLanes(items, facts),
+      { initialProps: { items: [own, asked] } },
+    );
+    expect(liveOf(result.current).map(({ id }) => id)).toEqual(['own']);
+
+    rerender({
+      items: [own, { ...asked, lifecycleLabel: 'Needs attention' }],
+    });
+    expect(result.current.needsYou.map(({ id }) => id)).toEqual(['asked']);
+
+    act(() => result.current.snooze('asked', NOW + 60 * 60_000));
+    rerender({ items: [own, asked] });
+    expect(result.current.snoozed.map(({ id }) => id)).toEqual(['asked']);
+    expect(result.current.running.map(({ id }) => id)).toEqual(['own']);
+  });
+
   it('older work that loads last goes under a chat that is waiting, whichever read answers first', () => {
     const approval = item({
       id: 'approval',

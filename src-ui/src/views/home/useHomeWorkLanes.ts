@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useListedChats } from '../../components/chat-dock/listed-chats';
 import { useWorkDone } from '../../components/chat-dock/useWorkDone';
 import {
   useChangeWorkSnooze,
@@ -75,6 +76,7 @@ export function useHomeWorkLanes(
   const { namespace } = useAuthorityPersistence();
   const now = useCoarseNow();
   const snoozeMap = useWorkSnoozes(items, now, workFacts);
+  const listed = useListedChats(items, now, workFacts);
   const isDone = useWorkDone(workFacts);
   const changeSnooze = useChangeWorkSnooze();
   const update = (id: string, until: number | null) => {
@@ -106,7 +108,7 @@ export function useHomeWorkLanes(
   // `.stableId` is what stays constant.
   // Rows held before this render: one that returns is not a late load.
   const seen = new Set(identityAliasRef.current.values());
-  const laneItems = withStableIds(items, identityAliasRef.current);
+  const laneItems = withStableIds(listed, identityAliasRef.current);
   const presentIds = new Set(laneItems.map((item) => item.id));
 
   const partition = partitionHomeWorkItems({

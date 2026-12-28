@@ -116,6 +116,8 @@ export interface WorkFacts {
   /** Recorded run root, resolved against this presentation's row identities. */
   runRootId?: string;
   station?: { id: string; label: string };
+  /** The channel or Task the chat was asked in, until the person writes in it. */
+  askedIn?: OrchestrationSessionSummary['askedIn'];
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
   /**
@@ -376,6 +378,7 @@ export function buildWorkFacts({
         : session.latestTurnTrigger === 'provider')
     )
       entry.engineOpenedTurn = true;
+    if (session?.askedIn) entry.askedIn = session.askedIn;
     if (unconfirmedByRow.size > 0 && item.kind !== 'remote-session') {
       const unconfirmed = [
         ...new Map(
