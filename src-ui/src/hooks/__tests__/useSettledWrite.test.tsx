@@ -271,7 +271,7 @@ describe('useSettledWrite', () => {
   });
 
   it('a write that only takes long is still saving, and nobody is asked', async () => {
-    let answer = (_result: unknown) => {};
+    let answer = (_result: string) => {};
     render(
       <Harness
         write={() =>

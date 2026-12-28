@@ -144,7 +144,6 @@ export function usePluginCatalogInstall({
   onReviewRemoval?: (item: RegistryItem, plugin: string) => void;
 }) {
   const { navigate } = useNavigation();
-  const scope = useHostRequestAuthorityScope();
   const { showToast } = useToast();
   const [pluginInstallPreview, setPluginInstallPreview] = useState<{
     tab: RegistryCatalogTab;
