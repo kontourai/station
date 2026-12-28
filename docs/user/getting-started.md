@@ -1995,10 +1995,13 @@ A chat can work in a separate copy of the Project's folder. **Files**,
 **Changes** and **Terminal** beside it then work in that copy too, also while
 the chat is folded away, and so do Commit, Push and pull requests. The line
 **In this chat's separate copy** says so. With no chat open they work in the
-Project's folder. A commit message you haven't finished stays with the folder
-you wrote it for. If the copy was deleted, the pane says that instead of
+Project's folder. A commit message or a comment on a line that you haven't
+finished stays with the folder you wrote it for. If the copy was deleted, the pane says that instead of
 showing another folder. Beside an old conversation that never ran in a copy they
-work in the Project's folder and say so.
+work in the Project's folder and say so. Before a new chat's first message they
+work in the Project's folder too and say so. If the chat then gets a copy, a
+terminal you had open keeps running under **Project (1)**. Beside a chat that runs on another computer they
+say so, because its files are there.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a

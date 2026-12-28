@@ -116,7 +116,7 @@ import {
   isCanonicalBuiltinCodingOccurrence,
   isCanonicalBuiltinWorkspacePaneDescriptor,
 } from './builtinWorkspacePaneCanonical';
-import { ChatFolderUnknown, GoneCopy } from './ChatFolderStates';
+import { ChatElsewhere, ChatFolderUnknown, GoneCopy } from './ChatFolderStates';
 import { CodingChatPane } from './CodingChatPane';
 import {
   createFilePreviewPaneInstance,
@@ -667,6 +667,7 @@ interface DockedToolProps {
  */
 function DockedTool(props: DockedToolProps) {
   const thread = usePanelThread();
+  if (thread?.elsewhere) return <ChatElsewhere />;
   if (thread?.pending)
     return <SkeletonBlock count={3} label="Finding this chat’s folder" />;
   if (thread?.unknown) return <ChatFolderUnknown {...thread.unknown} />;

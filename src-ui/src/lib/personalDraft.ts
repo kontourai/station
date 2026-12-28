@@ -26,6 +26,14 @@ function personKey({ environmentId, principal }: Observation): string {
   return `env=${environmentId}|person=${principal.id}`;
 }
 
+/** The person this Station confirmed, and the Station; else undefined. */
+export function useConfirmedPerson(): string | undefined {
+  const { status, observation } = useAuthorityPersistence();
+  return status === 'verified' && observation
+    ? personKey(observation)
+    : undefined;
+}
+
 /**
  * One draft's key. `partition` is the reload partition (`draftRecoveryKey`),
  * never an activation epoch: an epoch changes on every reload, which would
