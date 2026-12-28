@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { InfoTip } from '../../components/InfoTip';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { SkeletonBlock } from '../../components/state';
@@ -39,7 +40,7 @@ import {
   nativeProfileRepository,
   usePlatformProfile,
 } from '../../platform/PlatformProfileContext';
-import { formatDateTime } from '../../utils/relativeTime';
+import { shortDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { NativeRelayEnrollmentWizard } from './NativeRelayEnrollmentWizard';
 import { RelayRouteKeyApproval } from './RelayRouteKeyApproval';
@@ -739,7 +740,9 @@ function NativeRelayGrantSummary({
 }) {
   const grant = state.grants[0];
   if (!grant) return <p>Connection invitation needed.</p>;
-  const expired = grant.expired || grant.metadata.expiresAt <= Date.now();
+  const { expiresAt } = grant.metadata;
+  const now = Date.now();
+  const expired = grant.expired || expiresAt <= now;
   return (
     <section aria-label="Saved connection status">
       <p>
@@ -762,11 +765,15 @@ function NativeRelayGrantSummary({
           </>
         )}
         <p>
-          This saved credential expires{' '}
-          <time dateTime={new Date(grant.metadata.expiresAt).toISOString()}>
-            {formatDateTime(grant.metadata.expiresAt)}
+          {expired ? 'Saved access ended' : 'Saved access ends'}{' '}
+          <time dateTime={new Date(expiresAt).toISOString()}>
+            {shortDateTime(expiresAt, now)}
           </time>
-          . This is its local expiry, not a live check of Station availability.
+          .
+          <InfoTip label="saved access">
+            This device stores the end time. It doesn’t tell you whether the
+            Station is available now.
+          </InfoTip>
         </p>
       </details>
     </section>
