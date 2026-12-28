@@ -14,6 +14,7 @@ export function approvalCard(
     updatedAt: timestamp,
     deviceName,
     requestedScope: 'orchestration:read',
+    unchosenScope: 'orchestration:read',
     requestKind: 'device',
     deviceOwner: 'ask',
     requesterLogin: login,
