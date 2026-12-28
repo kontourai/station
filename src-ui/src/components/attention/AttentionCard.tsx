@@ -228,9 +228,10 @@ export function AttentionCard({
   // A receipt is shorter than what it replaces. The card keeps the height it
   // had, so nothing below moves under the next press.
   const footer = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<number>();
+  const [room, setRoom] = useState<string>();
   if (confirmedDecision && room === undefined && footer.current)
-    setRoom(footer.current.offsetHeight);
+    // To the fraction: rounded, it moves what stands below by half a pixel.
+    setRoom(getComputedStyle(footer.current).height);
   const cardRef = useRef<HTMLElement>(null);
   // While its review dialog is open, the row says nothing the dialog doesn't,
   // so it steps aside instead of showing the same request twice behind it.

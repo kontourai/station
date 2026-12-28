@@ -1870,10 +1870,10 @@ of them, and every request keeps its own text and buttons. Choose the chat's nam
 to open it. While Station can't be reached, you can go on writing an answer; you
 can send it, or allow and deny requests, once it is back.
 
-If a message could not be sent, its text is kept on this device. **Open chat**
-leads to where you can send it. **Send again** and **Discard message** are in the
-row's menu; sent again, it cannot arrive twice. While Station is still finding out whether a message arrived, you
-do not have to do anything.
+If a message could not be sent, its text is kept on this device, and the line
+under it says why. **Send now** sends it; it cannot arrive twice. **Discard**
+throws it away, and **Open chat** shows it in its chat. While Station is still
+finding out whether a message arrived, you do not have to do anything.
 
 ### Finish setup and return
 
