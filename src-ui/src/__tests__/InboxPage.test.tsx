@@ -52,6 +52,7 @@ import {
   installNotificationOpener,
   setNotificationOpenNotice,
 } from '../lib/notificationStationOpen';
+import { takeShowUnsent } from '../lib/showUnsent';
 import { InboxPage } from '../pages/inbox/InboxPage';
 import { flushHistoryTraversals } from './fixtures/history-traversals';
 
@@ -582,6 +583,8 @@ test('the bell names a message that was not sent in the card of its chat, and co
       }),
     );
     expect(window.location.href).toContain('bread');
+    // The chat shows that message, not only itself.
+    expect(takeShowUnsent('bread', undefined)).toBe(true);
   } finally {
     unsentHere.set([]);
   }

@@ -7,6 +7,7 @@ import { unsentChat } from '../notifications/unsent-here';
 import type { UnsentMessage } from '../notifications/unsent-messages';
 import './needs.css';
 import type { OutboundStationIdentity } from '../../lib/outboundQueue';
+import { showUnsent } from '../../lib/showUnsent';
 import { navigateToAttentionTarget } from '../../utils/attentionOpen';
 import { formatNotificationTime } from '../../utils/notifications';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -28,9 +29,9 @@ export function UnsentRow({
   const [failure, setFailure] = useState<string>();
   const { id, conversationId, send } = message;
   const openChat = () => {
-    navigateToAttentionTarget(
-      notificationSessionHref({ sessionId: unsentChat(message) }),
-    );
+    const chat = unsentChat(message);
+    showUnsent(chat);
+    navigateToAttentionTarget(notificationSessionHref({ sessionId: chat }));
     onOpen?.();
   };
   const run = async (action: 'send' | 'discard') => {
