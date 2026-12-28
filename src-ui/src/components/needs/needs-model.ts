@@ -24,7 +24,7 @@ import {
   type WorkStatusRung,
   workStatus,
 } from '../../views/home/work-status';
-import { unsentChat } from '../notifications/unsent-here';
+import { unsentChat, unsentOnlyHere } from '../notifications/unsent-here';
 import type { UnsentMessage } from '../notifications/unsent-messages';
 import { jobLabel } from '../scheduler/jobName';
 
@@ -54,7 +54,7 @@ export interface Need {
   engine?: { id: string; name: string };
   /** What the bell says of it, which is also what a snooze puts off. */
   attention?: AttentionItem;
-  /** The chat whose message this device could not send, as `showUnsent` names it. */
+  /** The chat with a message that was not sent, as `showUnsent` names it. */
   unsentIn?: string;
   target:
     | { work: HomeLaneItem }
@@ -180,6 +180,7 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   needs_input: attentionWord('answer'),
   'task-question': attentionWord('answer'),
   'follow-up-due': 'Follow-up due',
+  'message-delivery': WORK_STATUS_WORDS.notSent,
   // Their titles say what is wrong, so this says what to do.
   'automations-held': 'Take over what you want to keep',
   'access-tokens-waiting': 'Keep or revoke under People',
@@ -195,6 +196,7 @@ const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
   'automations-held': 'waiting',
   'access-tokens-waiting': 'waiting',
   'login-owner': 'answer',
+  'message-delivery': 'failed',
   notice: 'waiting',
 };
 
@@ -267,7 +269,14 @@ function attentionNeed(
     place: place || (cutOff ? '' : what),
     ...(place || cutOff ? { what } : {}),
     at: epoch(item.updatedAt),
-    action: cutOff ? 'Continue' : ACTIONS[kind],
+    action: cutOff
+      ? 'Continue'
+      : item.kind === 'message-delivery'
+        ? 'Open chat'
+        : ACTIONS[kind],
+    ...(item.kind === 'message-delivery'
+      ? { unsentIn: item.conversationId }
+      : {}),
     attention: item,
     target: { attention: item },
   };
@@ -334,6 +343,8 @@ function together(needs: readonly Need[]): Need {
   const reasons = needs.flatMap(({ kind }, index) => {
     const word = words[index];
     if (words.indexOf(word) < index) return [];
+    // "Not sent" says nothing beside why it was not.
+    if (words.some((other) => other?.startsWith(`${word} · `))) return [];
     const same = words.filter((one) => one === word).length;
     return same > 1 && SEVERAL[kind] ? `${same} ${SEVERAL[kind]}` : word;
   });
@@ -415,7 +426,7 @@ export function collectNeeds({
     return chat;
   };
   for (const item of asks) chatOf(needsYouKey(item)).items.push(item);
-  for (const message of unsent)
+  for (const message of unsentOnlyHere(unsent, attention))
     chatOf(unsentChat(message)).messages.push(message);
   // A chat a restart cut off that needs more than that has its own row.
   const restarts = new Map<string, AttentionItem[]>();

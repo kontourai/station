@@ -6,6 +6,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import type { NotSentMessages } from '../../services/orchestration/thread-inbox.js';
 import type {
   AttentionProjectionService,
   OpenTaskQuestion,
@@ -116,6 +117,8 @@ export function createAttentionRoutes(
     dueFollowUps?: (request: Request) => readonly DueFollowUp[];
     /** The automations this request may read, as the Automations page lists them. */
     visibleAutomations?: (c: Context) => Promise<SchedulerJob[]>;
+    /** The messages THIS request's person wrote that were not sent. */
+    viewerNotSentMessages?: (c: Context) => readonly NotSentMessages[];
   } = {},
 ) {
   const app = new Hono();
@@ -184,6 +187,9 @@ export function createAttentionRoutes(
       : {}),
     automationsStandStillSince: () =>
       options.viewerAutomationsStandStillSince?.(c),
+    ...(options.viewerNotSentMessages
+      ? { notSentMessages: () => options.viewerNotSentMessages!(c) }
+      : {}),
   });
   app.get('/', async (c) => {
     const [projection, automations] = await Promise.all([

@@ -314,6 +314,53 @@ test('a chat marked done that still asks stays until it is answered', () => {
   expect(screen.queryByRole('button', { name: /^Ferry times/ })).toBeNull();
 });
 
+describe('a chat with a message that was not sent', () => {
+  const unsent = (...clientTurnIds: string[]): AttentionItem => ({
+    id: 'message-delivery:ferry',
+    kind: 'message-delivery',
+    title: 'Ferry times',
+    createdAt: at,
+    updatedAt: at,
+    sessionId: 'ferry',
+    conversationId: 'ferry',
+    count: clientTurnIds.length,
+    notSent: clientTurnIds.length,
+    source: { threadId: 'ferry', clientTurnIds },
+    openHref: '/',
+  });
+  const list = (...items: AttentionItem[]) => (
+    <List items={[ferry, museum]} needs={needsYou({ items })} />
+  );
+
+  test('says so under Needs you, until the message is gone', () => {
+    const view = render(list(unsent('one', 'two')));
+    expect(sections()).toEqual(['Needs you · 1', 'Just finished · 1']);
+    const said = under(/^Needs you/).getByText('Not sent');
+    expect(said.className).not.toContain('sr-only');
+    expect(said.closest('.inbox-row__status')?.getAttribute('data-tone')).toBe(
+      'broken',
+    );
+    // Two messages are not two questions.
+    expect(screen.queryByText('2 questions')).toBeNull();
+    view.rerender(list());
+    expect(screen.queryByText('Not sent')).toBeNull();
+    expect(sections()).toEqual(['Just finished · 2']);
+  });
+
+  test('that also asks something says both', () => {
+    render(list(question('ferry'), unsent('one')));
+    const waiting = under(/^Needs you/).getByRole('button', {
+      name: /^Ferry times/,
+    });
+    expect(
+      within(waiting).getByText('Needs you', { selector: '.inbox-row__word' })
+        .className,
+    ).not.toContain('sr-only');
+    expect(under(/^Needs you/).getByText('Not sent')).toBeTruthy();
+    expect(screen.queryByText('2 questions')).toBeNull();
+  });
+});
+
 describe('a chat asked in a channel', () => {
   const asked: WorkFactsById = new Map([
     [

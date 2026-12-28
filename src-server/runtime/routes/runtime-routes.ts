@@ -19871,6 +19871,20 @@ export function configureRuntimeRoutes(
                 mayAnswerRun: await runQuestionsFor(c.req.raw),
               })
             : [],
+        ...(threadInbox
+          ? {
+              notSentMessages: (c) =>
+                threadInbox.notSent(
+                  resolveDispatchActor(
+                    {
+                      resolvePrincipal: resolveOrchestrationRequestPrincipal,
+                      resolveAgentDispatchActor,
+                    },
+                    c,
+                  ).userId,
+                ),
+            }
+          : {}),
         stoppedAutomations: async (c) => {
           const jobs = (await schedulerService.listJobs()).filter(
             (job) => job.stoppedAtTool,

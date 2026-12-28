@@ -872,8 +872,35 @@ export interface NoticeAttentionItem extends AttentionItemBase {
   openHref?: string;
 }
 
+/**
+ * Messages the reader wrote in one chat that did not get to its agent. One
+ * entry for the chat, however many there are, for their writer only and
+ * without their text. It is there until each was sent again, edited or
+ * removed; a message Station still sends by itself is not in it.
+ *
+ * `updatedAt` is when Station gave up the newest one, so a message that fails
+ * later ends an earlier snooze and nothing else does. `sessionId` and
+ * `conversationId` are always present.
+ */
+export interface MessageDeliveryAttentionItem extends AttentionItemBase {
+  kind: 'message-delivery';
+  sessionId: string;
+  conversationId: string;
+  /** All messages this entry stands for. */
+  count: number;
+  /**
+   * How many of them were not sent. A second count can join it here for
+   * messages Station cannot tell about, so read `count` for the total.
+   */
+  notSent: number;
+  /** `clientTurnIds`: the keys the reader's devices sent the messages with. */
+  source: { threadId: string; clientTurnIds: string[] };
+  openHref: string;
+}
+
 export type AttentionItem =
   | NoticeAttentionItem
+  | MessageDeliveryAttentionItem
   | TaskQuestionAttentionItem
   | FollowUpDueAttentionItem
   | ToolRequestAttentionItem
@@ -960,6 +987,8 @@ export const DECISION_RESOLVED_ATTENTION_KINDS: ReadonlySet<
   'task-question',
   'follow-up-due',
   'notice',
+  // Resolved by sending, editing or removing the message.
+  'message-delivery',
 ]);
 
 /**
@@ -1051,6 +1080,7 @@ const ASKS_BY_KIND = {
   'gate-route-back': false,
   'gate-blocked': false,
   'pull-request-feedback': false,
+  'message-delivery': false,
   'follow-up-due': false,
   notice: false,
 } satisfies Record<AttentionItem['kind'], boolean>;
@@ -1256,6 +1286,11 @@ export interface NeedsYou {
    * whether or not a list folds them into one row.
    */
   chatsOf(ids: Iterable<string | undefined>): number;
+  /**
+   * How many messages the reader wrote in one chat were not sent. The chat has
+   * one open request for all of them (`MessageDeliveryAttentionItem`).
+   */
+  notSentOf(ids: Iterable<string | undefined>): number;
 }
 
 /**
@@ -1309,6 +1344,12 @@ export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
     chats: countChats(open),
     requestsOf: (ids) => of(ids).length,
     chatsOf: (ids) => countChats(of(ids)),
+    notSentOf: (ids) =>
+      of(ids).reduce(
+        (sum, request) =>
+          sum + (request.kind === 'message-delivery' ? request.notSent : 0),
+        0,
+      ),
   };
 }
 

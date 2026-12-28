@@ -575,6 +575,112 @@ test('a chat asked in a channel is found by search, stays open while it is read,
 
 // Station keeps a message it could not send, and only the open chat showed it.
 for (const width of [1440, 390])
+  test(`a closed chat says that a message was not sent (${width})`, async ({
+    page,
+  }, testInfo) => {
+    const phone = width === 390;
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    const [unsent, both] = ['inbox-refresh-1', 'inbox-refresh-2'];
+    const titles: Record<string, string> = {
+      [THREAD_ID]: 'Plan the summer timetable',
+      [unsent!]: 'Why is the build slow on Mondays?',
+      [both!]: 'Compare the ferry times',
+      'inbox-refresh-3': 'Translate the boat rules',
+      'inbox-refresh-4': 'Order numbers with leading zeros',
+    };
+    await mountInboxFixture(page, () =>
+      inboxSessions()
+        .slice(0, 5)
+        .map((session) => ({
+          ...session,
+          displayTitle: titles[session.threadId]!,
+          ...(session.threadId === both
+            ? { lifecycleState: 'needs_input', hasActiveTurn: true }
+            : {}),
+        })),
+    );
+    await enableChatWorkspacePreview(page);
+    const base = { createdAt: UPDATED_AT, updatedAt: UPDATED_AT };
+    const notSent = (id: string) => ({
+      ...base,
+      id: `message-delivery:${id}`,
+      kind: 'message-delivery',
+      title: titles[id],
+      sessionId: id,
+      conversationId: id,
+      count: 1,
+      notSent: 1,
+      source: { threadId: id, clientTurnIds: [`${id}-turn`] },
+      openHref: '/',
+    });
+    await page.route('**/api/attention', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            items: [
+              notSent(unsent!),
+              notSent(both!),
+              {
+                ...base,
+                id: `needs_input:${both}`,
+                kind: 'needs_input',
+                title: 'Which pier?',
+                sessionId: both,
+                source: { threadId: both },
+                openHref: '/',
+              },
+            ],
+            pendingCount: 3,
+          },
+        }),
+      ),
+    );
+    await page.goto('/?dock=open&maximize=true');
+    const list = page.getByRole(phone ? 'region' : 'complementary', {
+      name: 'Chats',
+      exact: true,
+    });
+    const waiting = list.getByRole('region', { name: 'Needs you · 2' });
+    const rowOf = (id: string) =>
+      waiting.getByTestId('inbox-row').filter({ hasText: titles[id] });
+    await expect(waiting.getByTestId('inbox-row')).toHaveCount(2);
+    await expect(
+      rowOf(unsent!).getByTestId('inbox-row-status').getByText('Not sent'),
+    ).toBeVisible();
+    // It asks something too: that is its state, and "Not sent" stands below.
+    await expect(rowOf(both!).getByText('Not sent')).toBeVisible();
+    await expect(
+      rowOf(both!).getByTestId('inbox-row-status').getByText('Needs you'),
+    ).toBeVisible();
+    const picture = async (what: string) => {
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const name = `not-sent-${what}-${width}-${theme}`;
+        await testInfo.attach(name, {
+          body: await page.screenshot({
+            path: testInfo.outputPath(`${name}.png`),
+            animations: 'disabled',
+          }),
+          contentType: 'image/png',
+        });
+      }
+    };
+    await picture('list');
+    if (phone) {
+      await page.getByRole('button', { name: 'Toggle menu' }).click();
+      await expect(
+        page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Chats, 2 need you' }),
+      ).toBeVisible();
+      await picture('left-panel');
+      await page.keyboard.press('Escape');
+    }
+  });
+
+for (const width of [1440, 390])
   test(`a list without chats says so and offers a new one (${width})`, async ({
     page,
   }, testInfo) => {

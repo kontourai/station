@@ -86,6 +86,8 @@ export interface RuntimeAttentionRouteDependencies {
   automationsStandStillSince?: () => string | undefined;
   /** Absent on a hosted Station, which hides the scheduler. */
   visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
+  /** Read for the person asking. Absent on a hosted Station. */
+  notSentMessages?: AttentionRouteOptions['viewerNotSentMessages'];
 }
 
 /**
@@ -146,6 +148,13 @@ export function runtimeAttentionRouteOptions(
       ? {
           viewerTaskQuestions: async (c) =>
             isNonPersonCaller(c.req.raw) ? [] : deps.taskQuestions!(c),
+        }
+      : {}),
+    // A message is its writer's, never an agent's or another Station's.
+    ...(deps.notSentMessages
+      ? {
+          viewerNotSentMessages: (c) =>
+            isNonPersonCaller(c.req.raw) ? [] : deps.notSentMessages!(c),
         }
       : {}),
     // The operator reads every Project; anybody else the ones their membership

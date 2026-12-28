@@ -18,6 +18,7 @@ import {
   isPendingAttentionItem,
   isStandingAttentionKind,
   type LoginOwnerAttentionItem,
+  type MessageDeliveryAttentionItem,
   type NoticeAttentionItem,
   needsYou,
   type PluginLifecycleProposalAttentionItem,
@@ -124,6 +125,7 @@ import {
   presentQuestion,
   truncateRequestText as truncate,
 } from '../orchestration/request-presentation.js';
+import type { NotSentMessages } from '../orchestration/thread-inbox.js';
 import {
   type PluginLifecycleProposalService,
   resolvePluginProposalSource,
@@ -260,6 +262,19 @@ async function readableTaskQuestions(
   }
 }
 
+/** None while the messages can't be read, for the same reason. */
+function readableNotSentMessages(
+  read: (() => readonly NotSentMessages[]) | undefined,
+): readonly NotSentMessages[] {
+  if (!read) return [];
+  try {
+    return read();
+  } catch (error) {
+    logger.warn('Unsent messages could not be read for Needs you', { error });
+    return [];
+  }
+}
+
 function stoppedAutomationItem(
   stopped: StoppedAutomation,
 ): AutomationStoppedAttentionItem {
@@ -331,6 +346,43 @@ type PairingDecisionFor = (request: {
   deviceOwner?: DevicePairingRequest['deviceOwner'];
   ownerHostLogin?: true;
 };
+
+/** Null where this reader has no Session of that conversation to open. */
+function messageDeliveryItem(
+  messages: NotSentMessages,
+  sessions: readonly OrchestrationSessionSummary[],
+): MessageDeliveryAttentionItem | null {
+  const ofChat = sessions.filter(
+    (session) =>
+      (session.conversationId ?? session.threadId) === messages.conversationId,
+  );
+  const session =
+    ofChat.find(({ threadId, currentSessionId }) =>
+      currentSessionId ? threadId === currentSessionId : true,
+    ) ?? ofChat[0];
+  if (!session) return null;
+  const projectSlug = sessionProjectSlug(session);
+  const title = session.displayTitle?.trim();
+  return {
+    id: `message-delivery:${messages.conversationId}`,
+    kind: 'message-delivery',
+    title: title
+      ? truncate(title, MAX_SESSION_TITLE_LENGTH)
+      : UNTITLED_CHAT_TITLE,
+    createdAt: messages.firstAt,
+    updatedAt: messages.lastAt,
+    sessionId: session.threadId,
+    conversationId: messages.conversationId,
+    ...(projectSlug ? { projectSlug } : {}),
+    count: messages.clientTurnIds.length,
+    notSent: messages.clientTurnIds.length,
+    source: {
+      threadId: session.threadId,
+      clientTurnIds: messages.clientTurnIds,
+    },
+    openHref: sessionOpenHref(session),
+  };
+}
 
 export class AttentionProjectionService {
   private readonly flowRunCache = new Map<
@@ -731,6 +783,8 @@ export class AttentionProjectionService {
       mayCommandChat?: (threadId: string) => boolean;
       /** Whether the caller's request may POST to this path at all. */
       mayPost?: (path: string) => boolean;
+      /** What this person wrote that Station could not send. */
+      notSentMessages?: () => readonly NotSentMessages[];
     },
   ): Promise<AttentionProjection> {
     const readAuthority = authority ?? this.defaultReadAuthority();
@@ -921,6 +975,9 @@ export class AttentionProjectionService {
         taskQuestionItem,
       ),
       ...(standStillSince ? [automationsStandStillItem(standStillSince)] : []),
+      ...readableNotSentMessages(viewer?.notSentMessages).flatMap(
+        (messages) => messageDeliveryItem(messages, sessions) ?? [],
+      ),
       ...setupItems,
       ...this.projectDueFollowUps(viewer?.dueFollowUps),
     ];
