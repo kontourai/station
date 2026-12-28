@@ -735,9 +735,21 @@
   overflow: visible;
   container-type: inline-size;
 }
-.start-composer__run > .start-composer__chips > .composer-run-control {
-  --composer-label-collapse: var(--composer-run-label-min);
-  --composer-run-collapsed-pull: var(--k-space-3);
+/* Below 10rem, take up to 8px from the two gaps before hiding the name.
+   Count that space in both the label threshold and the marks-only width. */
+.start-composer__run
+  > .start-composer__chips
+  > .choice-trigger.composer-run-control {
+  --start-gap-saving: clamp(0px, 10rem - 100cqi, var(--k-space-2));
+  gap: calc(var(--k-space-2) - var(--start-gap-saving) / 2);
+  --composer-label-collapse: calc(
+    var(--composer-run-label-min) -
+    var(--start-gap-saving)
+  );
+  --composer-run-collapsed-pull: calc(
+    var(--k-space-3) -
+    var(--start-gap-saving)
+  );
 }
 /* A required choice must stay readable. If only the marks would fit,
    let the choice and Start take the next row together. */
