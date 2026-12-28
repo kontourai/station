@@ -219,6 +219,9 @@
   gap: var(--k-space-2);
   align-items: center;
 }
+.job-proposal-card__footer > .attached-notice {
+  flex: 1 1 12rem;
+}
 
 .job-proposal-card[data-compact]
   .job-proposal-card__action-row

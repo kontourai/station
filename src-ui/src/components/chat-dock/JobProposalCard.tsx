@@ -27,6 +27,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { ProposalCard } from '../chat/ProposalCard';
 import { browserTimeZone } from '../scheduler/scheduleValue';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { ErrorState } from '../state/ErrorState';
 import { WriteOutcome } from '../WriteOutcome';
 
@@ -122,6 +123,7 @@ export function JobProposalCard({
   useDecisionSurface('job-proposal');
   const [declining, setDeclining] = useState(false);
   const [declineFailed, setDeclineFailed] = useState(false);
+  const [declines, setDeclines] = useState(0);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const key = useRef<string | undefined>(undefined);
@@ -246,6 +248,7 @@ export function JobProposalCard({
     if (!scope.isCurrent()) return;
     setDeclining(true);
     setDeclineFailed(false);
+    setDeclines((count) => count + 1);
     try {
       if (await onDecline()) onOutcome({ kind: 'declined' });
       else setDeclineFailed(true);
@@ -384,21 +387,26 @@ export function JobProposalCard({
                   </Button>
                 }
               />
-              {declineFailed && (
-                <ErrorState
-                  variant="compact"
-                  mark="glyph"
-                  title="Couldn’t confirm that the proposal was closed."
-                />
-              )}
               <div className="job-proposal-card__footer">
-                {outcome?.kind === 'edited-copy' ? (
-                  <p role="status">
-                    You created an edited copy. The proposal is still open.
-                  </p>
-                ) : (
-                  <p>Nothing runs until you create it.</p>
-                )}
+                <AttachedNotice
+                  notice={
+                    declineFailed
+                      ? {
+                          tone: 'warning',
+                          text: 'Couldn’t confirm that the proposal was closed.',
+                          attempt: declines,
+                        }
+                      : null
+                  }
+                >
+                  {outcome?.kind === 'edited-copy' ? (
+                    <p role="status">
+                      You created an edited copy. The proposal is still open.
+                    </p>
+                  ) : (
+                    <p>Nothing runs until you create it.</p>
+                  )}
+                </AttachedNotice>
                 <Button
                   variant="ghost"
                   disabled={unavailable}
