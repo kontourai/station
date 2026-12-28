@@ -23,6 +23,13 @@ test.each([320, 390])(
         header:'Climbs', question:'Should climbs under 5 m count?',
         options:[{label:'Count them all'}, {label:'Only count climbs of 5 m or more'}],
       };
+      const longer = {
+        header:'Elevation', question:'When the trail dips briefly before it climbs again, how should the elevation chart group those two climbs?',
+        options:[
+          {label:'Combine them if the descent is less than 5 m and the trail starts climbing again within 100 m'},
+          {label:'Keep the climbs separate'},
+        ],
+      };
       const distance = {
         header:'Distance', question:'Which distance should the chart use?',
         options:[{label:'The full route'}, {label:'Uphill sections only'}],
@@ -31,7 +38,7 @@ test.each([320, 390])(
       window.answers=[];
       window.showRound = (scene) => root.render(
         <main style={{padding:'var(--k-space-3)'}}>
-          <InputRequestCard key={scene} form={scene==='server' ? server : claudeInputRequest({questions:scene==='multiple'?[climbs,distance]:[climbs]})}
+          <InputRequestCard key={scene} form={scene==='server' ? server : claudeInputRequest({questions:scene==='multiple'?[climbs,distance]:[scene==='long'?longer:climbs]})}
             onRespond={async action=>window.answers.push(action)}/>
         </main>
       );
@@ -82,19 +89,22 @@ test.each([320, 390])(
         }
       };
       await button('Answer').tap();
+      const chips = sheet.locator('.input-request-card__field-header');
+      await sheet.getByRole('radio', { name: 'Count them all' }).waitFor();
+      expect(await chips.count()).toBe(0);
       const prompt = sheet.getByRole('group', {
         name: 'Should climbs under 5 m count?',
         exact: true,
       });
       await prompt.waitFor();
-      expect(await sheet.getByText('Climbs').count()).toBe(0);
       expect(await sheet.getByText(/Share only/).count()).toBe(0);
       await capture('single');
       await button('Decline').tap();
       await page.getByText('Declined', { exact: true }).waitFor();
       await page.evaluate(() => Reflect.get(window, 'showRound')('multiple'));
       await button('Answer').tap();
-      await sheet.getByText('Distance', { exact: true }).waitFor();
+      await sheet.getByRole('radio', { name: 'The full route' }).waitFor();
+      expect(await chips.allTextContents()).toEqual(['Climbs', 'Distance']);
       await capture('multiple');
       const top = (await sheet.boundingBox())!.y;
       const sendTop = (await send.boundingBox())!.y;
@@ -107,8 +117,17 @@ test.each([320, 390])(
       await sheet.getByRole('radio', { name: 'The full route' }).tap();
       await send.tap();
       await page.getByText('Answered', { exact: true }).waitFor();
-      await page.evaluate(() => Reflect.get(window, 'showRound')('server'));
+      await page.evaluate(() => Reflect.get(window, 'showRound')('long'));
       await button('Answer').tap();
+      await sheet.getByRole('radio', { name: /Combine them/ }).waitFor();
+      await capture('long');
+      await page.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'hidden' });
+      await page.evaluate(() => Reflect.get(window, 'showRound')('server'));
+      await page
+        .getByRole('region', { name: 'Trail Maps needs your input' })
+        .getByRole('button', { name: 'Answer' })
+        .tap();
       await sheet.getByRole('radio', { name: 'Terrain' }).waitFor();
       await sheet
         .getByText(/Share only what you would give Trail Maps directly/)
