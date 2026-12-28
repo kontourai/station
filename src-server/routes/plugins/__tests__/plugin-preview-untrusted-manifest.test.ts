@@ -5,7 +5,7 @@
  * oversized file. Every case drives the real route, stages through the real
  * `fetchPluginSource`, and checks the staging tree is gone afterwards.
  */
-import { execFileSync } from 'node:child_process';
+
 import {
   chmodSync,
   existsSync,
@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { execFileSync } from '../../../../scripts/__tests__/helpers/test-process.js';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
@@ -177,10 +178,10 @@ describe('POST /preview reads the staged plugin.json through the bounded reader 
   test('returns promptly for a FIFO plugin.json and a symlink to a FIFO', async () => {
     const root = makeRoot();
     const fifo = join(root, 'fifo');
-    execFileSync('mkfifo', [fifo]);
+    execFileSync('mkfifo', [fifo], {});
     const inPlace = join(root, 'fifo-in-place');
     mkdirSync(inPlace);
-    execFileSync('mkfifo', [join(inPlace, 'plugin.json')]);
+    execFileSync('mkfifo', [join(inPlace, 'plugin.json')], {});
     const linked = join(root, 'fifo-linked');
     mkdirSync(linked);
     symlinkSync(fifo, join(linked, 'plugin.json'));

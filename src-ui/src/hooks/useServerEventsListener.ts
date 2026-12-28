@@ -282,6 +282,8 @@ const EVENT_HANDLERS: Record<string, (queryClient: any) => void> = {
   },
   [SERVER_EVENTS.RUNTIME_HEALTH_CHANGED]: (qc) => {
     qc.invalidateQueries({ queryKey: ['connections'] });
+    // It says which engine waits for a sign-in, under the start boxes.
+    qc.invalidateQueries({ queryKey: ['model-picker-catalog'] });
     qc.invalidateQueries({ queryKey: ['agents'] });
   },
   [SERVER_EVENTS.SYSTEM_STATUS_CHANGED]: (qc) =>

@@ -526,10 +526,10 @@ describe('transcript: one work row per settled turn', () => {
       const signature = await screen.findByRole('group', {
         name: 'Reply signature',
       });
-      expect(Boolean(within(signature).queryByText('Opus 4.5'))).toBe(
+      expect(Boolean(within(signature).queryByText('Claude Opus 4.5'))).toBe(
         previewEnabled || isMobile,
       );
-      expect(screen.getAllByText('Opus 4.5')).toHaveLength(1);
+      expect(screen.getAllByText('Claude Opus 4.5')).toHaveLength(1);
       expect(within(signature).getByText('Duration:')).toBeTruthy();
       expect(within(signature).queryByText('1,500 tokens')).toBeNull();
       expect(within(signature).queryByRole('time')).toBeNull();
@@ -579,7 +579,7 @@ describe('transcript: one work row per settled turn', () => {
         });
         try {
           for (const [label, value] of [
-            ['Model', 'Opus 4.5'],
+            ['Model', 'Claude Opus 4.5'],
             ['Cost', expectedCost],
             ['Duration', '1m 52s'],
             ['Tokens', '1,500 tokens'],

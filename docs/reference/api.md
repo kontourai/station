@@ -560,6 +560,24 @@ is separate work.
 - Readiness, health, catalog discovery, and a completed model turn are distinct
   observations. Response fields and receipts state which one was observed.
 
+## Copying chats from other tools
+
+`copyEngineChats` (boolean) on `POST /api/projects` and
+`PUT /api/projects/:slug` decides whether Station copies the conversations
+Claude Code, Codex, Grok, OpenCode and listed ACP engines have in the Project's
+folder, or in any worktree of its repository. Only `false` keeps them out and is
+stored; `true` is the absent value.
+
+- `false` is decided before a transcript is read, and applies from the next
+  poll. A poll already copying stops within about a second, once it is done with
+  the transcript in hand.
+- While a Project has `false`, a transcript whose repository cannot be told is
+  not read either; the next poll asks again.
+- What was copied stays. An explicit import from third-party history still works.
+- Changing `false` to `true` needs the authority that choosing
+  `workingDirectory` needs; without it the write is 403
+  (`copy-engine-chats-not-granted`) and nothing is saved.
+
 ## Project new-chat defaults
 
 A Project chooses how a person's new chat in it starts. `PUT /api/projects/:slug`
@@ -5140,8 +5158,8 @@ person picks it, in settings or because Station asked. A
 serialized config write: a later one answers 409 with the default that stands
 in `data`, and nothing changes. `chosen` always replaces it. A malformed body
 answers 400. The Agent is not looked up, so a default whose Agent was later
-deleted stays recorded; the composer passes over an Agent that cannot start and
-keeps the record. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
+deleted stays recorded; the composer passes over an Agent that is gone, keeps one
+that only cannot start selected, and keeps the record either way. `PUT /config/app` refuses `newChatDefault` with 400. Hosts
 that serve the route advertise the `newChatDefault` capability flag.
 
 ### Use this network for the Wi-Fi listener
@@ -5365,8 +5383,9 @@ for draft, evidence and qualification limits.
 
 `GET /api/usage-telemetry/delivery-status` requires `orchestration:read` and
 returns the current process's product queue, exact-receipt acknowledgements,
-loss/failure counters and OTel callback/probe state. It carries presence flags
-and counters rather than addresses, keys, installation IDs or receipt IDs.
+loss/failure counters and OTel callback/probe state. It carries presence flags,
+counters and the collector's host rather than addresses, keys, installation IDs or
+receipt IDs.
 A refused batch's optional `lastFailure.detail` is the receiver's stated reason,
 at most 200 characters with those identifiers masked; older servers omit it.
 `failingSince` on `product`, `otel.metrics` and `otel.traces` says since when nothing
@@ -5376,6 +5395,8 @@ defaults or cached success. Under a managed policy with `limits.telemetry:
 false`, `product.managedDenial` and `otel.managedDenial` carry the policy
 sentence, so a client can disable both connection checks; older servers omit
 them.
+`otel.host` names the host in use, never its path, credentials or query; it is
+absent without an address.
 
 `POST /api/usage-telemetry/connection-checks/product` and
 `POST /api/usage-telemetry/connection-checks/otel` require `access:manage`.
@@ -7713,9 +7734,14 @@ GET /api/models/capabilities
 
 The handler calls Bedrock `ListFoundationModels`, keeps ACTIVE/LEGACY rows, and
 maps input/output modalities to `supportsImages`, `supportsVideo`,
-`supportsAudio`, and streaming/lifecycle fields. Its one-hour cache is keyed by
-the effective region. Region uses current app config before `AWS_REGION` and the
+`supportsAudio`, and streaming/lifecycle fields. `GET /api/models` returns the
+same rows as Bedrock sent them; both read one answer, kept for an hour for this
+region and connection. Region uses current app config before `AWS_REGION` and the
 default; the runtime supplies Bedrock auth separately.
+
+Without an enabled Bedrock connection these routes don't contact AWS or look for
+credentials. They answer 200 with `data: []`, a `warning`, and here
+`complete: false`.
 
 ```json
 { "success": true, "source": "bedrock", "complete": true, "data": [] }
@@ -7724,7 +7750,8 @@ default; the runtime supplies Bedrock auth separately.
 `complete: true` means this Bedrock catalog fetch succeeded, including a cached
 successful fetch. It is not a cross-provider catalog or proof of live model
 execution. Credential-classified failures return 200 with `data: []`,
-`complete: false`, and an AWS-credentials warning. Other failures return 500.
+`complete: false`, and an AWS-credentials warning, remembered for five minutes or
+until the connection is changed or checked. Other failures return 500.
 Never interpret a missing row as unsupported merely because `complete` is true.
 
 The current image-support UI helper matches IDs directly or by suffix and

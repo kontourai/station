@@ -32,6 +32,8 @@ interface TranscriptVirtualizerProps<Row extends VirtualTranscriptRow> {
   readonly onProgrammaticScroll?: (element: HTMLElement) => void;
   /** The surface has elected to keep the transcript at its newest row. */
   readonly followTail?: boolean;
+  /** Recheck active input just before a measured tail scroll. */
+  readonly canFollowTail?: () => boolean;
   /**
    * Tail-growth signal that re-requests the end while following. Row count
    * alone cannot move it: a projected live turn grows its tail row's content
@@ -104,6 +106,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   onProgrammaticScroll,
   onRangeChange,
   followTail = false,
+  canFollowTail,
   followTick,
   anchorVersion = 0,
   preserveAnchor = true,
@@ -213,9 +216,14 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       );
     return element.scrollTop;
   };
-  // Where this list last put the scroll position. Anywhere else is the
-  // reader's doing, even before the browser has reported their scroll.
-  const ownScrollTopRef = useRef<number | undefined>(undefined);
+  // A measurement can arrive after the reader moves but before the scroll
+  // event updates the anchor. Only compensate at the position we captured
+  // or last wrote for that anchor.
+  const anchorScrollTopRef = useRef<number | undefined>(undefined);
+  const readerMoved = useCallback((element: HTMLElement) => {
+    const top = anchorScrollTopRef.current;
+    return top !== undefined && Math.abs(element.scrollTop - top) > 1;
+  }, []);
   const scrollTo = useCallback(
     (
       offset: number,
@@ -224,7 +232,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     ) => {
       elementScroll(offset, options, instance);
       if (!instance.scrollElement) return;
-      ownScrollTopRef.current = instance.scrollElement.scrollTop;
+      anchorScrollTopRef.current = instance.scrollElement.scrollTop;
       onProgrammaticScroll?.(instance.scrollElement);
     },
     [onProgrammaticScroll],
@@ -300,7 +308,8 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
             instance.scrollDirection !== 'backward'
         : item.start < fold;
     }
-    return anchor ? item.index < anchor.index : false;
+    if (!anchor || item.index >= anchor.index) return false;
+    return !instance.scrollElement || !readerMoved(instance.scrollElement);
   };
 
   const virtualizerRef = useRef(virtualizer);
@@ -324,6 +333,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   const captureVirtualAnchor = useCallback(() => {
     const element = scrollElement.current;
     if (element) {
+      anchorScrollTopRef.current = element.scrollTop;
       const elementTop = element.getBoundingClientRect().top;
       const visibleNode = [
         ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
@@ -435,6 +445,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     let resizeObserver: ResizeObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
     const reconcile = () => {
+      if (readerMoved(element)) return;
       const node = [
         ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
       ].find(
@@ -485,6 +496,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   }, [
     onProgrammaticScroll,
     preserveAnchor,
+    readerMoved,
     restoreAnchorIndex,
     restoreAnchorKey,
     restoreAnchorOffset,
@@ -572,6 +584,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
           held = { key: anchor.id, offset: anchor.offset };
           heldRowRef.current = held;
           const reconcileMeasuredAnchor = (): boolean => {
+            if (readerMoved(element)) return true;
             const anchorNode = [
               ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
             ].find((node) => node.dataset.transcriptRow === anchor.id);
@@ -639,6 +652,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     rows,
     indexOf,
     anchorVersion,
+    readerMoved,
     scrollElement,
     onProgrammaticScroll,
     preserveAnchor,
@@ -650,13 +664,19 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   // before a reader examines earlier content.
   useLayoutEffect(() => {
     void followTick;
-    if (!scrollReady || !followTail || rows.length === 0) return;
+    if (
+      !scrollReady ||
+      !followTail ||
+      rows.length === 0 ||
+      canFollowTail?.() === false
+    )
+      return;
     virtualizerRef.current.scrollToIndex(rows.length - 1, { align: 'end' });
     markTranscriptPhase('virtualizer-scroll-to-index', {
       reason: 'follow-tail',
       index: rows.length - 1,
     });
-  }, [followTail, rows.length, scrollReady, followTick]);
+  }, [canFollowTail, followTail, rows.length, scrollReady, followTick]);
 
   // A commit can move rows to sizes TanStack measured without moving the
   // scroll position. Put the held row back in the same commit: the frame
@@ -669,8 +689,8 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     if (
       !held ||
       !element ||
-      ownScrollTopRef.current === undefined ||
-      Math.abs(element.scrollTop - ownScrollTopRef.current) > 1
+      anchorScrollTopRef.current === undefined ||
+      readerMoved(element)
     )
       return;
     const row = [

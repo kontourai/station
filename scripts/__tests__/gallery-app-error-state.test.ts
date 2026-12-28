@@ -290,6 +290,73 @@ describe('failed request log', () => {
   });
 });
 
+describe("Station's own files that never arrived", () => {
+  const page = () => {
+    const documents = createDocumentTracker();
+    const log = createFailedRequestLog(origin, documents, () => 0);
+    const open = (path: string) => {
+      const request = failing(path, 'net::ERR_ABORTED', 'document');
+      documents.issued(request, true);
+      documents.responded(request, 200);
+      documents.committed();
+    };
+    const ask = (path: string, error?: string) => {
+      const request = failing(path, error);
+      documents.issued(request, false);
+      return request;
+    };
+    open('/');
+    return { log, open, ask };
+  };
+  const lost = '/assets/HeaderBreadcrumb-DDGWUae_.js';
+
+  it('names a script, a style and a font once each, with the reason', () => {
+    const { log, ask } = page();
+    log.failed(ask(lost));
+    log.failed(ask(lost));
+    log.failed(ask('/fonts/dm-sans-latin.woff2', 'net::ERR_FAILED'));
+    const refused = ask('/assets/index-abcdefgh.css');
+    log.responded(refused, 404);
+    log.finished(refused);
+    expect(log.lostOwnFiles()).toEqual([
+      {
+        path: '/assets/HeaderBreadcrumb-DDGWUae_.js',
+        error: 'net::ERR_ABORTED',
+      },
+      { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' },
+      { path: '/fonts/dm-sans-latin.woff2', error: 'net::ERR_FAILED' },
+    ]);
+    log.reset();
+    expect(log.lostOwnFiles()).toEqual([]);
+  });
+
+  it('ignores a cancelled request whose file arrived before or after it', () => {
+    const { log, ask } = page();
+    log.failed(ask(lost));
+    log.finished(ask(lost));
+    const other = '/assets/taskMemory-abcdefgh.js';
+    log.finished(ask(other));
+    log.failed(ask(other));
+    expect(log.lostOwnFiles()).toEqual([]);
+  });
+
+  it('ignores answers of the API, another origin, and the page before', () => {
+    const { log, open, ask } = page();
+    log.failed(ask('/api/plugins/x.js'));
+    log.failed(ask('/api/projects'));
+    log.failed(ask('http://localhost:5315/assets/Chunk-abcdefgh.js'));
+    log.failed(ask(lost));
+    expect(log.lostOwnFiles()).toHaveLength(1);
+    open('/next');
+    expect(log.lostOwnFiles()).toEqual([]);
+    // Having it on the page before is not having it on this one.
+    log.finished(ask('/assets/Kept-abcdefgh.js'));
+    open('/third');
+    log.failed(ask('/assets/Kept-abcdefgh.js'));
+    expect(log.lostOwnFiles()).toHaveLength(1);
+  });
+});
+
 describe('document tracker', () => {
   // Chromium's order, checked with Playwright: the outgoing document's
   // history change fires `framenavigated` while `page.goto` is pending and

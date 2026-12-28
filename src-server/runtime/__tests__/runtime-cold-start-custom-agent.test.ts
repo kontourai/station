@@ -332,6 +332,23 @@ vi.mock('../bootstrap/store-integrity-verification.js', () => ({
   startStoreIntegrityVerification: storeIntegrityVerification.start,
 }));
 
+/** A person added Amazon Bedrock before this start; nothing adds it by itself. */
+function addBedrockConnection(home: string) {
+  writeFileSync(
+    join(home, 'config', 'providers.json'),
+    JSON.stringify([
+      {
+        id: 'cloud',
+        type: 'bedrock',
+        name: 'Amazon Bedrock',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { region: 'eu-west-1' },
+      },
+    ]),
+  );
+}
+
 /**
  * station#1586 (item 6, fix round M2): boot fires the engine prerequisite
  * priming, and the real thing resolves the host's `claude` and SPAWNS it for
@@ -2155,6 +2172,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     const port = TEST_PORT;
     runtime = new StationRuntime({
@@ -2169,16 +2187,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       BedrockAdapter.prototype,
       'configureLaunchability',
     );
-    // Not `mockResolvedValueOnce`: the startup-migration connection listing
-    // (archive#954) now runs `connectionService.listRuntimeConnections()`
-    // during boot, which evaluates every registered adapter's readiness —
-    // including Bedrock's, which calls this same `checkBedrockCredentials`
-    // internally (`bedrock-adapter.ts`). That's a real, additional call
-    // ahead of the provider-connection-seeding step this mock originally
-    // targeted; a `-Once` value would be consumed there instead, starving
-    // seeding and breaking `custom-writer`'s own Bedrock model resolution.
-    // The test's intent — "Bedrock credentials are available for this cold
-    // boot" — holds regardless of how many times it's checked.
     vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
 
     // Anchor assertion: cold boot must not throw / reject.
@@ -2466,6 +2474,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     runtime = new StationRuntime({
       projectHomeDir: home,

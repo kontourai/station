@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { supervisorRunDir } from '../protocol.ts';
 import {
@@ -12,7 +13,6 @@ import {
 } from '../start-record.ts';
 import {
   FAKE_CORE,
-  freePort,
   SUPERVISOR_MAIN,
   startLoad,
   startSupervisor,
@@ -238,7 +238,7 @@ describe('supervisor crash restart (real processes)', () => {
         ...['--restart-backoff-ms', '20'],
       ],
       {
-        env: { ...process.env, FAKE_CORE_PORT: String(await freePort()) },
+        env: { ...process.env, FAKE_CORE_PORT: String(await freeTestPort()) },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,
       },

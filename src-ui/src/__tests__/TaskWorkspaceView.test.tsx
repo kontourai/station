@@ -1651,12 +1651,21 @@ describe('TaskWorkspaceView', () => {
   });
 
   test('the Task header drops Not started after a confirmed room request without repeating the stored status', () => {
-    const unassigned = { sessionId: undefined, agentId: undefined };
+    const unassigned = {
+      sessionId: undefined,
+      agentId: undefined,
+      updatedAt: new Date().toISOString(),
+    };
     queryResult.data = graph(unassigned);
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
     expect(screen.getByText('Not started')).toBeTruthy();
+    expect(
+      within(
+        view.container.querySelector<HTMLElement>('.task-room-attention')!,
+      ).queryByText(/^(Active|Updated) /),
+    ).toBeNull();
     queryResult.data = graph({ ...unassigned, hasDispatchedRoomRequest: true });
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
     expect(screen.queryByText('Not started')).toBeNull();
@@ -1669,6 +1678,7 @@ describe('TaskWorkspaceView', () => {
       view.container.querySelector<HTMLElement>('.task-room-attention')!,
     );
     expect(activity.queryByText('In progress')).toBeNull();
+    expect(activity.getByText('Updated just now')).toBeTruthy();
     expect(activity.getByText('agent/task-alpha')).toBeTruthy();
   });
 
@@ -3425,10 +3435,14 @@ describe('TaskWorkspaceView', () => {
           return Response.json({ success: false }, { status: 404 });
         });
       try {
-        render(<TaskWorkspaceView taskId="task-alpha" />, {
+        const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
           openDetails: false,
         });
-        expect(screen.getByText('Waiting on you')).toBeTruthy();
+        const activity = within(
+          view.container.querySelector<HTMLElement>('.task-room-attention')!,
+        );
+        expect(activity.getByText('Waiting on you')).toBeTruthy();
+        expect(activity.queryByText(/^(Active |Updated |Working)/)).toBeNull();
         if (source === 'unrelated') {
           expect(
             screen.queryByRole('region', { name: 'Approvals waiting on you' }),
@@ -3484,6 +3498,33 @@ describe('TaskWorkspaceView', () => {
     createdAt: '2026-07-19T00:00:00.000Z',
     updatedAt: '2026-07-19T00:04:00.000Z',
   };
+
+  test('the Task header replaces an engine wait with Working when the start is admitted', () => {
+    queryResult.data = graph();
+    const running = {
+      ...completed,
+      lifecycleState: 'running' as const,
+      hasActiveTurn: true,
+      updatedAt: new Date().toISOString(),
+    };
+    taskSessionSummaries = [
+      { ...running, engineStartWait: { since: running.updatedAt } },
+    ];
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    const activity = within(
+      view.container.querySelector<HTMLElement>('.task-room-attention')!,
+    );
+    expect(
+      activity.getByText('Waiting for another engine to start'),
+    ).toBeTruthy();
+    expect(activity.queryByText(/^(Active |Updated |Working)/)).toBeNull();
+    taskSessionSummaries = [running];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(activity.getByText('Working')).toBeTruthy();
+    expect(activity.queryByText(/^(Active |Updated |Waiting )/)).toBeNull();
+  });
 
   test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
     queryResult.data = graph({ status: 'canceled' });

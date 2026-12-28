@@ -1,4 +1,4 @@
-import { type NetConnectOpts, Server, Socket } from 'node:net';
+import { createServer, type NetConnectOpts, Server, Socket } from 'node:net';
 import {
   DEFAULT_SERVER_PORT,
   DEFAULT_UI_PORT,
@@ -22,6 +22,9 @@ const STATION_ADDRESS_VARIABLES = [
   'PORT',
 ];
 
+/** Whether a Station of any channel usually listens there. */
+export const isStationPort = (port: number): boolean => STATION_PORTS.has(port);
+
 const GUARDED = Symbol.for('station.test.no-running-station');
 
 /**
@@ -39,7 +42,8 @@ const GUARDED = Symbol.for('station.test.no-running-station');
  * This covers the test's own process. A process it starts inherits the
  * environment without the address, and has to be given one. A server in such
  * a process that is given one of these ports stays out of reach: nothing here
- * tells it from a Station.
+ * tells it from a Station. A test that picks a port for one, or for later, asks
+ * {@link freeTestPort}, which never picks these.
  */
 export function refuseRunningStation(): void {
   for (const name of STATION_ADDRESS_VARIABLES) delete process.env[name];
@@ -89,7 +93,10 @@ function systemChooses([first]: unknown[]): boolean {
 /**
  * Whether such a server listens there now. One on `::1` alone says nothing
  * about the same port on `127.0.0.1`, which is where `localhost` and
- * `0.0.0.0` may lead.
+ * `0.0.0.0` may lead. The other way round is let through: with the test's own
+ * server on `127.0.0.1` and something else on `::1`, `localhost` may lead to
+ * either. Refusing it would fail tests at random, whenever the system happens
+ * to choose one of these ports, and a Station listens on `127.0.0.1`.
  */
 function isOwn({ host, port }: { host: string; port: number }): boolean {
   const name = host.replace(/^\[|\]$/g, '').toLowerCase();
@@ -123,4 +130,23 @@ function targetOf(args: unknown[]): { host: string; port: number } | undefined {
     /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[?::1?\]?)$/i.test(host)
     ? { host, port }
     : undefined;
+}
+
+/**
+ * A loopback port nothing listens on at the moment it is returned, for a test
+ * that uses it by number or hands it to a process. Never one of a Station's
+ * usual ports, which stay out of a test's reach. For a whole block, ask
+ * {@link isStationPort} about each.
+ */
+export async function freeTestPort(): Promise<number> {
+  for (;;) {
+    const server = createServer();
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const { port } = server.address() as { port: number };
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (!isStationPort(port)) return port;
+  }
 }

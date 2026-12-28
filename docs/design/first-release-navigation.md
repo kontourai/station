@@ -27,7 +27,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 - The Customize dot rolls up only recorded readiness failures. Agents and Skills have no attention signal today, so they never raise it.
 - Any Customize item can be pinned to the sidebar. A pinned row can carry its own dot, and can be unpinned, moved up or moved down.
 - Installable things are Apps, found through Discover. Devices and other Stations live under the Station chip in the header.
-- The header keeps the breadcrumb, search and Cmd-K, the Station chip, the Notifications bell and the region controls. On phones the Station chip is a dot and a chevron, and the drawer header shows "● Studio Mac".
+- The header keeps the breadcrumb, search and Cmd-K, the Station chip, the Notifications bell and the region controls. On phones the Station chip is a dot and a chevron and stands before search: when the connection drops, "Offline" grows to its left into the page's name, so no button moves; and the drawer header shows "● Studio Mac".
 - Appearance moves into one Settings page, with the existing keyboard shortcut and palette command for theme. The Profile page is dissolved: account details go to Settings › Account and Usage opens from the avatar menu and the palette.
 - The command palette groups results as This chat (in a chat), Go to, Actions, Chats and Ask. About 26 fixed entries show, plus one per project, app and recent chat. Individual Settings rows, engines, providers and accounts, and apps' own commands appear only when you type.
 - On phones the drawer has the same structure, with Customize and Settings pinned to its bottom.

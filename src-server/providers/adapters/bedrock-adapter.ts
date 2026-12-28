@@ -117,6 +117,7 @@ export class BedrockAdapter implements ProviderAdapterShape {
   private llm?: BedrockLLMProvider;
   private modelCatalog?: Pick<BedrockModelCatalog, 'resolveModelId'>;
   private steppedModelProvider?: SteppedModelProviderResolver;
+  private isSetUp: () => boolean = () => true;
 
   /**
    * #5869: how this adapter learns the saved provider a stepped run's
@@ -141,7 +142,10 @@ export class BedrockAdapter implements ProviderAdapterShape {
   configureLaunchability(dependencies: {
     llm: BedrockLLMProvider;
     modelCatalog: Pick<BedrockModelCatalog, 'resolveModelId'>;
+    /** See `hasBedrockConnection`. */
+    isSetUp: () => boolean;
   }): void {
+    this.isSetUp = dependencies.isSetUp;
     this.llm = dependencies.llm;
     this.modelCatalog = dependencies.modelCatalog;
   }
@@ -168,7 +172,9 @@ export class BedrockAdapter implements ProviderAdapterShape {
     const bound = options?.threadId
       ? await this.steppedModelProvider?.(options.threadId)
       : undefined;
-    const hasCredentials = bound ? true : await checkBedrockCredentials();
+    const hasCredentials = bound
+      ? true
+      : this.isSetUp() && (await checkBedrockCredentials());
     return [
       {
         id: 'bedrock-credentials',

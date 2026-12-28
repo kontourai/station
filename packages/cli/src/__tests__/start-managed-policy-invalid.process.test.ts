@@ -15,37 +15,26 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync, symlinkSync, writeFileSync } from 'node:fs';
-import { createConnection, createServer } from 'node:net';
+import { createConnection } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { join, resolve } from 'node:path';
 import { MANAGED_POLICY_INVALID_MARKER } from '@kontourai/station-contracts/managed-policy';
 import { describe, expect, test } from 'vitest';
+import {
+  freeTestPort,
+  isStationPort,
+} from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 
 const repoRoot = resolve(import.meta.dirname, '../../../..');
 const makeTempDir = trackTempDirs();
 const posix = process.platform !== 'win32';
 
-async function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      server.close(() =>
-        typeof address === 'object' && address
-          ? resolvePort(address.port)
-          : reject(new Error('no port')),
-      );
-    });
-  });
-}
-
 /** A server port with its voice (+2) and consent (+3) neighbours free. */
 async function freeBand(): Promise<number> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
-    const base = await freePort();
-    if (base > 65_000) continue;
+    const base = await freeTestPort();
+    if (base > 65_000 || [base + 2, base + 3].some(isStationPort)) continue;
     const taken = await Promise.all(
       [base + 2, base + 3].map((port) => accepts('127.0.0.1', port)),
     );
@@ -152,9 +141,9 @@ describe.skipIf(!posix)(
         const root = makeTempDir('station-start-invalid-policy-');
         const policyPath = install(root);
         const serverPort = await freeBand();
-        let uiPort = await freePort();
+        let uiPort = await freeTestPort();
         while (uiPort >= serverPort && uiPort <= serverPort + 3)
-          uiPort = await freePort();
+          uiPort = await freeTestPort();
         const home = join(root, 'home');
         const osHome = join(root, 'os-home');
         const child = spawn(

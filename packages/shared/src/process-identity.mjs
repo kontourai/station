@@ -936,12 +936,21 @@ function probeExactProcessIdentityOnce(pid, dependencies) {
   return { state: 'exact', identity: { pid, start: birth } };
 }
 
+/** True for an uninjected question a process asks about itself. */
+function asksAboutItself(pid, dependencies) {
+  return pid === process.pid && Object.keys(dependencies).length === 0;
+}
+
 /**
  * Observe an arbitrary process once. Claimant/reclaim decisions deliberately
  * do not retry: an unavailable birth must retain the existing fence rather
  * than spend more synchronous probe time while deciding whether to take it.
+ * Once this process knows its own birth, a question about itself starts no
+ * child process.
  */
 export function probeExactProcessIdentity(pid, dependencies = {}) {
+  if (ownBirth && asksAboutItself(pid, dependencies))
+    return { state: 'exact', identity: { pid, start: ownBirth } };
   return probeExactProcessIdentityOnce(pid, dependencies);
 }
 
@@ -1043,8 +1052,18 @@ export function resolveOwnProcessIdentity(pid, dependencies = {}) {
   return { state: 'unavailable' };
 }
 
+/**
+ * The identity a process records as the owner of its work. A question about
+ * itself gets the patient schedule of `resolveOwnProcessIdentity`: one short
+ * miss on a busy computer would otherwise leave that owner without a birth
+ * until the next restart, and Station then refused every app installation.
+ * Station's start lock asks first and Station does not start without an
+ * answer, so inside a running Station this only reads the remembered one.
+ */
 export function exactProcessIdentity(pid, dependencies = {}) {
-  const probe = probeExactProcessIdentity(pid, dependencies);
+  const probe = asksAboutItself(pid, dependencies)
+    ? resolveOwnProcessIdentity(pid)
+    : probeExactProcessIdentity(pid, dependencies);
   return probe.state === 'exact' ? probe.identity : null;
 }
 
@@ -1058,6 +1077,8 @@ export function exactProcessIdentity(pid, dependencies = {}) {
  * exists to remove.
  */
 export async function probeExactProcessIdentityAsync(pid, dependencies = {}) {
+  if (ownBirth && asksAboutItself(pid, dependencies))
+    return { state: 'exact', identity: { pid, start: ownBirth } };
   if (!Number.isInteger(pid) || pid < 1) return { state: 'dead' };
   const alive =
     dependencies.alive ??

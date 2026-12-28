@@ -4,6 +4,7 @@ import {
   APPROVAL_SESSION_GRANTS_MENU_LABEL,
   approvalDecisionLayout,
   decisionOptionResponse,
+  inputRequestFormRecord,
   inputRequestFromRequestEvent,
   inputRequestOutcome,
   inputRequestSummary,
@@ -111,8 +112,7 @@ function openLiveInputRequestRecord(
       {
         ...base,
         kind: 'form',
-        requester: form.requester,
-        message: inputRequestSummary(form.message),
+        ...inputRequestFormRecord(form, event.payload),
       },
       undefined,
       station,

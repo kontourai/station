@@ -123,7 +123,7 @@ const fixtureHooks = vi.hoisted(() => ({
               scanned: 2,
               rows: [
                 {
-                  key: 'model:one',
+                  key: 'model:claude-opus-5.5',
                   stationId: 'source-a',
                   provider: 'claude',
                   inputTokens: 0,
@@ -140,7 +140,7 @@ const fixtureHooks = vi.hoisted(() => ({
                   },
                 },
                 {
-                  key: 'model:missing',
+                  key: 'model:claude-opus-5-5',
                   stationId: 'source-a',
                   provider: 'claude',
                   pricingStatus: 'unpriced',
@@ -441,6 +441,8 @@ test('the mounted view saves scoped controls, restores a server definition, and 
     ),
   );
   const amounts = await screen.findByText('$1.0000 · 2.0000 EUR');
+  expect(screen.getByText('Claude Opus 5.5 (claude-opus-5.5)')).toBeTruthy();
+  expect(screen.getByText('Claude Opus 5.5 (claude-opus-5-5)')).toBeTruthy();
   // A narrow column may wrap between amounts, never inside one.
   expect(amounts.textContent).toBe('$1.0000 · 2.0000\u00a0EUR');
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);

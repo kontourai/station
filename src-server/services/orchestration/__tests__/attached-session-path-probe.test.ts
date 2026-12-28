@@ -115,9 +115,9 @@ function probe(
 }
 
 /** A folder whose reads block the fixture child, like one on a hung mount. */
-function hungFolder(path: string): string {
+function hungFolder(path: string, marker = '.hang'): string {
   mkdirSync(path, { recursive: true });
-  const fifo = join(path, '.hang');
+  const fifo = join(path, marker);
   execFileSync('mkfifo', [fifo], { windowsHide: true });
   fifos.push(fifo);
   return path;
@@ -372,7 +372,10 @@ describe.skipIf(process.platform === 'win32')(
       expect(paths.canonical(join(dir, 'elsewhere'))).toBe(
         join(dir, 'elsewhere'),
       );
-      expect(await paths.repository(dir)).toBeUndefined();
+      expect(await paths.repositories.locate(dir)).toBeUndefined();
+      // Nobody was asked, so none of this counts as an answer.
+      expect(paths.answered(join(dir, 'elsewhere'))).toBe(false);
+      expect(await paths.repositories.answer(dir)).toEqual({ certain: false });
       expect(spawned).toHaveLength(1);
     });
 
@@ -548,6 +551,122 @@ describe.skipIf(process.platform === 'win32')(
       // Matching the session by its path as written would say 'alpha'.
       expect(projectOf(unreadInAlpha.threadId)).toBeUndefined();
     }, 60_000);
+
+    // A Project that keeps other tools' chats out: copying cannot be undone,
+    // so what is not known yet is not read.
+    describe('while a Project keeps such chats out', () => {
+      function git(cwd: string, ...args: string[]): void {
+        execFileSync('git', args, {
+          cwd,
+          stdio: 'ignore',
+          windowsHide: true,
+          env: {
+            ...process.env,
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_CONFIG_GLOBAL: '/dev/null',
+            GIT_AUTHOR_NAME: 'Test',
+            GIT_AUTHOR_EMAIL: 'test@example.invalid',
+            GIT_COMMITTER_NAME: 'Test',
+            GIT_COMMITTER_EMAIL: 'test@example.invalid',
+          },
+        });
+      }
+
+      /** The Project `quiet` on a repository, and one worktree elsewhere. */
+      function quietWithWorktree(): { main: string; lane: string } {
+        const main = join(dir, 'quiet');
+        mkdirSync(main);
+        git(main, 'init', '-q', '-b', 'main');
+        git(main, 'commit', '-q', '--allow-empty', '-m', 'init');
+        const lane = join(dir, 'lanes', 'one');
+        git(main, 'worktree', 'add', '-q', '-b', 'one', lane);
+        return { main, lane };
+      }
+
+      function pollingService(
+        source: AttachedSessionSource,
+        projects: { slug: string; workingDirectory: string }[],
+        reader: AttachedPathProbe,
+      ) {
+        return new AttachedSessionFollowService({
+          sources: [source],
+          eventStore: store,
+          eventBus: new EventBus(),
+          listProjects: () =>
+            projects.map((project) => ({
+              ...project,
+              ...(project.slug === 'quiet' ? { copyEngineChats: false } : {}),
+            })),
+          pathProbe: reader,
+          // The widest setting: Conversations outside projects is on.
+          followUnattributed: true,
+          outsideProjectsEnabled: () => true,
+        });
+      }
+
+      const readThreads = (source: AttachedSessionSource) =>
+        vi
+          .mocked(source.read)
+          .mock.calls.map(([session]) => session.threadId)
+          .sort();
+
+      test('a Git lookup that does not answer reads nothing; the next poll that gets an answer decides', async () => {
+        const { main, lane } = quietWithWorktree();
+        hungFolder(lane, '.hang-git');
+        const scratch = hungFolder(join(dir, 'scratch'), '.hang-git');
+        const inLane = sessionIn('in-lane', lane);
+        const inScratch = sessionIn('in-scratch', scratch);
+        const source = sourceOf([inLane, inScratch]);
+        let clock = 0;
+        const service = pollingService(
+          source,
+          [{ slug: 'quiet', workingDirectory: main }],
+          probe({ backoffMs: 60_000, now: () => clock }),
+        );
+
+        await service.pollNow();
+        expect(readThreads(source)).toEqual([]);
+        // Within the back-off nobody is asked, which is no answer either.
+        await service.pollNow();
+        expect(readThreads(source)).toEqual([]);
+        expect(store.readSessions()).toEqual([]);
+
+        rmSync(join(lane, '.hang-git'));
+        rmSync(join(scratch, '.hang-git'));
+        clock = 60_000;
+        await service.pollNow();
+        // The worktree belongs to the Project that says no; the other folder
+        // is in no repository, so its chat comes by itself.
+        expect(readThreads(source)).toEqual([inScratch.threadId]);
+        expect(store.listEvents(inLane.threadId)).toEqual([]);
+      }, 60_000);
+
+      test.each([
+        ["the chat's folder", 'lane'],
+        ['the folder of the Project that says no', 'main'],
+      ] as const)(
+        'nothing new is read while %s does not answer',
+        async (_name, which) => {
+          const folders = quietWithWorktree();
+          const other = join(dir, 'other');
+          mkdirSync(other);
+          hungFolder(folders[which]);
+          const inLane = sessionIn('in-lane', folders.lane);
+          const source = sourceOf([inLane]);
+          const service = pollingService(
+            source,
+            [
+              { slug: 'quiet', workingDirectory: folders.main },
+              { slug: 'other', workingDirectory: other },
+            ],
+            probe(),
+          );
+          await service.pollNow();
+          expect(readThreads(source)).toEqual([]);
+        },
+        60_000,
+      );
+    });
 
     test('with sessions outside projects not followed, a session whose folder turns unreadable keeps its project and keeps importing', async () => {
       const alpha = join(dir, 'alpha');

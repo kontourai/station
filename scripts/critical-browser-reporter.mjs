@@ -3,6 +3,7 @@ import { copyFileSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { PR_BROWSER_SMOKE_CONTRACT } from '../tests/e2e-manifest.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
+import { isolatedRunnerEnv } from './lib/e2e-host-engines.mjs';
 
 /**
  * @param {{ journeys: Array<{path: string}>, requiredObservations: Array<{path: string, title: string}> }} contract
@@ -78,7 +79,11 @@ export function contractForSpecs(specs) {
 }
 
 export function sourceIdentity() {
-  const options = { encoding: 'utf8', windowsHide: true };
+  const options = {
+    env: isolatedRunnerEnv(),
+    encoding: 'utf8',
+    windowsHide: true,
+  };
   const head = execFileSyncBounded(
     'git',
     ['rev-parse', 'HEAD'],

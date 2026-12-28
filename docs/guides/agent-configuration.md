@@ -792,9 +792,10 @@ enforce tenant ownership. See the [Session API attention contract](../reference/
 Claude Code's `AskUserQuestion`, Codex's `requestUserInput` and questions an
 ACP engine asks through Cursor's `cursor/ask_question` or Grok Build's
 `_x.ai/ask_user_question` appear as one form in the Session, rendered by the same card as a tool server's form
-(#3390): inline on desktop, and in the request sheet on a phone. Each
-question keeps the engine's short header above it, when it has one. Select an
-option, choose several where the harness supports it, or choose Other to
+(#3390). On desktop, answer inline. On a phone, tap **Answer** to open the
+request sheet. A single question starts with its prompt. When several arrive
+together, each keeps the engine's short header if it has one. Select an
+option, choose several where the harness supports it, or choose **Other** to
 enter a custom answer (`cursor/ask_question` and `_x.ai/ask_user_question`
 offer no Other: the engine takes back only the options it offered). Send checks every question first; an unanswered one is
 marked on its own field with its reason, and focus moves to the first.
@@ -813,7 +814,8 @@ send keeps the entered answers. Optional Codex questions remain answerable
 without pausing the running Session. Every question, form and approval with no
 tool row of its own leaves a transcript record that shows what became of it
 (answered, declined, cancelled, allowed, denied), including when it was
-answered on another device.
+answered on another device. For an agent's questions, the record shows the
+prompts and the outcome, such as **You answered**. It leaves out your answers.
 
 ### What autoApprove never covers
 

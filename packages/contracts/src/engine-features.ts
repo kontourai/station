@@ -1,8 +1,12 @@
+import { skillsNotLookedUpSentence } from './agent-validation.js';
 import {
   deliversAuthoredToolServers,
   type EngineCapabilityMatrix,
   resolveEngineCapabilityMatrix,
 } from './engine-capability-matrix.js';
+
+// Keep the existing contract subpath for callers of the sentence alone.
+export { skillsNotLookedUpSentence };
 
 /**
  * What each engine gets from Station, for a screen to show: six features, each
@@ -69,19 +73,6 @@ function instructions(
         sentence: `${name} gets your instructions in your first message.`,
       }
     : missing(`${name} doesn't get your instructions.`);
-}
-
-/**
- * What an engine that can't look up skills does with them, said the same way
- * on the engine's page and in an agent's settings.
- */
-export function skillsNotLookedUpSentence(
-  matrix: EngineCapabilityMatrix,
-  name: string,
-): string {
-  return matrix.commands.state !== 'unsupported'
-    ? `${name} can't look up your skills by itself. You can still call one with /.`
-    : `${name} doesn't get your skills.`;
 }
 
 function skills(matrix: EngineCapabilityMatrix, name: string): FeatureState {

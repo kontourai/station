@@ -836,10 +836,33 @@ function onPath(env: InstallerEnv, directory: string): boolean {
     );
 }
 
+/**
+ * Whether Station's service launcher runs from this installation, whatever data
+ * folder its service has. Stops when that can't be told.
+ */
+function serviceRunsFromHere(paths: Paths): boolean {
+  const { runtime } = serviceUpdatePaths(paths.installRoot);
+  const lock = join(runtime, 'service-state.lock');
+  if (!existsSync(lock)) return false;
+  const holder = readJsonOrUndefined(lock);
+  const pid = isObjectRecord(holder) ? holder.pid : undefined;
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
+    fail(
+      `can't tell whether a Station service runs from this installation: ${lock} can't be read or is damaged. Nothing was changed. If no Station service is running, delete that file and try again`,
+    );
+  return launcherIsRunning(runtime);
+}
+
 /** install.sh's uninstall refusal: services first, then the install. */
 function refuseArchiveServices(paths: Paths): void {
   const services = archiveServicesOf(paths);
-  if (services.length === 0) return;
+  if (services.length === 0) {
+    if (serviceRunsFromHere(paths))
+      fail(
+        `a Station service runs from this installation with another data folder than ${paths.stationHome}. Remove it first with: ${paths.launcher} service uninstall --instance=<name> --base=<its data folder>. Nothing was changed`,
+      );
+    return;
+  }
   fail(
     `Station service(s) ${services.map((service) => service.id).join(' ')} run this install; remove each first with: ${paths.launcher} service uninstall --instance=<name>. Nothing was changed`,
   );
@@ -894,6 +917,12 @@ export async function installArchive(context: Context): Promise<number> {
     );
   if (launcherState === 'unsettled')
     return refuseUnsettledUpdate(context, request, paths);
+  // The services above are those of this data folder. One with another folder
+  // keeps running from here unseen, and a second Station would start beside it.
+  if (services.length === 0 && serviceRunsFromHere(paths))
+    fail(
+      `a Station service runs from this installation with another data folder than ${paths.stationHome}, so this installer can't update it. Nothing was changed. To update it, open that Station and choose Check for server updates in Settings > Advanced > System`,
+    );
   const active: string[] = [];
   const registered: string[] = [];
   const running = activeInstalledVersion(paths);

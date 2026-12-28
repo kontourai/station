@@ -642,6 +642,7 @@ describe.runIf(posix)('an engine key', () => {
       { value: '/tmp/evil' },
     );
     expect(res.status).toBe(400);
+    expect(res.body.code).toBe('engine-sign-in-refused');
     const pi = await f.call(
       f.operator.credential,
       'PUT',

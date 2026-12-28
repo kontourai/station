@@ -1,4 +1,5 @@
 import { type EngineId } from '@kontourai/station-contracts/agent-identity';
+import { modelLabelParts } from '@kontourai/station-shared/model-label';
 import {
   type CSSProperties,
   cloneElement,
@@ -32,6 +33,22 @@ import {
 } from './ResponsiveDialogSurface';
 import { Skeleton } from './state';
 import './ComposerRunControl.css';
+
+// Measure against the space the row offers. Watching the button itself
+// would measure its shortened width and keep it short when the row grows.
+function fitModelFamily(family: HTMLSpanElement | null) {
+  const model = family?.parentElement;
+  const row = family?.closest('.composer-choices');
+  if (!family || !model || !row || typeof ResizeObserver === 'undefined')
+    return;
+  const fit = () => {
+    family.hidden = false;
+    family.hidden = model.scrollWidth > model.clientWidth;
+  };
+  const observer = new ResizeObserver(fit);
+  observer.observe(row);
+  return () => observer.disconnect();
+}
 
 /** One setup entry point for replies and every start surface. Picker owners stay mounted. */
 export function ComposerRunControl({
@@ -104,6 +121,10 @@ export function ComposerRunControl({
   // name, the tooltip and the panel keep the route.
   const shownModel =
     displayedModel && shortModelLabel(displayedModel, offeredModels);
+  const parts =
+    engineId === 'claude' && shownModel
+      ? modelLabelParts(shownModel)
+      : undefined;
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = displayedModel ? effort : undefined;
   const contentId = useId();
@@ -197,7 +218,16 @@ export function ComposerRunControl({
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {shownModel}
+                  {parts?.family ? (
+                    <>
+                      <span key={shownModel} ref={fitModelFamily}>
+                        {parts.family}
+                      </span>
+                      {parts.rest}
+                    </>
+                  ) : (
+                    shownModel
+                  )}
                 </span>
                 {shownEffort && (
                   <span className="composer-run-control__effort">

@@ -2083,34 +2083,27 @@
     min-width: 0;
   }
   /* index.css hides a state's word on a phone; these states are said, always
-     whole. The chip keeps the word's room free while it has nothing to say, and
-     gives up its chevron when it does, so no button moves under a finger. The
-     room is one length for both, from the size of the letters and not from
-     their width, which another font changes. The region buttons never stand in
-     a phone's bar; where they do, the free room is theirs. */
-  .app-toolbar__conn {
-    --conn-said-room: calc(var(--st-body) * 3.25 + 1.75rem);
-  }
-  .app-toolbar:not(:has(.app-toolbar__regions))
-    .app-toolbar__conn:not(:has(.app-toolbar__conn-state--said)) {
-    margin-inline-start: calc(var(--conn-said-room) - 44px);
-  }
-  .app-toolbar__conn:has(.app-toolbar__conn-state--said) {
-    inline-size: var(--conn-said-room);
-  }
+     whole. The word takes the chevron's room and grows into the page's name
+     before it: search and the buttons after it stand still. */
   .app-toolbar__conn .app-toolbar__conn-state--said {
     display: block;
   }
   .app-toolbar__conn-state--said ~ .choice-caret {
     display: none;
   }
-  /* The page's name takes the room that is left. About eight letters, or none
-     of it: the maximum turns from "no limit" to 0 where the room gets smaller.
-     It shows from 390px up; at 360px the tighter gaps leave a little less. */
+  /* The page's name takes the room that is left: at least about four letters
+     and the dots, or none of it. The maximum turns from "no limit" to 0 where
+     the room gets smaller. */
   .app-toolbar
     :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
     > :is(.app-toolbar__breadcrumb-link, .app-toolbar__breadcrumb-current) {
-    max-width: max(0px, calc((100% - 4.4em) * 999));
+    max-width: max(0px, calc((100% - 3em) * 999));
+  }
+  /* Beside Reload (its chunk did not load), what Reload leaves. */
+  .app-toolbar
+    :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__breadcrumb-current:has(+ .app-toolbar__icon-btn) {
+    max-width: max(0px, calc((100% - 48px - 3em) * 999));
   }
 
   .composer-popover-overlay {

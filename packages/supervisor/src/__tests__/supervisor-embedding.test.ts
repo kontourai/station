@@ -4,12 +4,13 @@
  */
 import { dirname } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { connectControl } from '../control-client.ts';
 import type { Clock } from '../generation-manager.ts';
 import { resolveControlEndpoint } from '../protocol.ts';
 import { runSupervisor } from '../supervisor.ts';
-import { FAKE_CORE, freePort, trackHome } from './harness.ts';
+import { FAKE_CORE, trackHome } from './harness.ts';
 
 const makeTempDir = trackTempDirs();
 const savedPort = process.env.FAKE_CORE_PORT;
@@ -42,7 +43,7 @@ class TrackingClock implements Clock {
 
 describe('embedded supervisor', () => {
   it('leaves no timer pending after a stop with an injected exit', async () => {
-    process.env.FAKE_CORE_PORT = String(await freePort());
+    process.env.FAKE_CORE_PORT = String(await freeTestPort());
     const home = makeTempDir('sup-embed-');
     const endpoint = resolveControlEndpoint({ home, instance: 'embed' });
     const clock = new TrackingClock();

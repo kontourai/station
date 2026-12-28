@@ -304,15 +304,7 @@ export function StartPickerMenus({
         projectSelected={Boolean(viewModel.selectedProject)}
         onChoose={(environmentId) => {
           start.setExecutionEnvironment(agent, environmentId);
-          // Another Station runs its own engines: choosing one continues
-          // straight to that Station's engine and model, which Start needs.
-          if (environmentId === 'current') close();
-          else
-            setMenu({
-              kind: 'model',
-              trigger: menu.trigger,
-              agentSlug: agent.slug,
-            });
+          close();
         }}
         onClose={close}
       />

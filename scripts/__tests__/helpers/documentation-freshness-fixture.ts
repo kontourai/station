@@ -2,7 +2,7 @@
  * Shared Git fixtures and CLI runners for the documentation freshness and
  * review-notes suites. Importing it registers per-test temp-dir cleanup.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -20,6 +20,7 @@ import {
   writeLearningMedia,
   writeReviewLedger,
 } from './review-ledger-fixture.js';
+import { execFileSync, spawnSync } from './test-process.js';
 
 export const makeTempDir = trackTempDirs();
 export const scripts = resolve(import.meta.dirname, '../..');
