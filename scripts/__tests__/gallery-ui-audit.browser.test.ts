@@ -725,21 +725,29 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
   };
 
   it.each([
-    ['points at an option of it', 'aria-activedescendant="person"'],
+    ['points at an option of it', textarea('aria-activedescendant="person"')],
     [
       'controls it and points at an option of it',
-      'aria-controls="people" aria-activedescendant="person"',
+      textarea('aria-controls="people" aria-activedescendant="person"'),
     ],
     [
       'controls its frame and points at an option of it',
-      'aria-controls="frame" aria-activedescendant="person"',
+      textarea('aria-controls="frame" aria-activedescendant="person"'),
+    ],
+    [
+      'is an input without a type and points at an option of it',
+      `<input aria-label="Find" aria-activedescendant="person" ${FIELD_STYLE}>`,
+    ],
+    [
+      'is a search input and points at an option of it',
+      `<input type="search" aria-label="Find" aria-activedescendant="person" ${FIELD_STYLE}>`,
     ],
     [
       'is an expanded combobox that controls it',
-      'role="combobox" aria-expanded="true" aria-controls="people"',
+      textarea('role="combobox" aria-expanded="true" aria-controls="people"'),
     ],
   ])('exempts controls under a list while a field %s', async (_kind, field) => {
-    expect(await verdicts(listOverTwo(textarea(field)))).toEqual([]);
+    expect(await verdicts(listOverTwo(field))).toEqual([]);
   });
 
   it.each([
@@ -765,6 +773,14 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     [
       'while a tree points at an option',
       `<div role="tree" tabindex="0" aria-label="Files" aria-activedescendant="person" ${FIELD_STYLE}></div>`,
+    ],
+    ...['hidden', 'checkbox', 'button', 'range'].map((type) => [
+      `while an input of type ${type} points at an option`,
+      `<input type="${type}" aria-label="Pick" aria-activedescendant="person" ${FIELD_STYLE}>`,
+    ]),
+    [
+      'while a checkbox called a combobox points at an option',
+      `<input type="checkbox" role="combobox" aria-label="Pick" aria-activedescendant="person" ${FIELD_STYLE}>`,
     ],
     [
       'while a field chooses from a list nested in it',

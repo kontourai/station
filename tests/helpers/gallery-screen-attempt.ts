@@ -682,6 +682,28 @@ export function failedScreenFields(
 }
 
 /**
+ * The run's line on second captures after an app error surface, or null when
+ * there was none. A screen whose surface went away but whose photo lacks one of
+ * Station's own files came up; it did not pass.
+ */
+export function appErrorSummary(
+  secondCaptures: readonly Pick<SecondCaptureRecord, 'screen' | 'second'>[],
+  lostFileCaptures: readonly Pick<LostFileRecord, 'screen'>[],
+): string | null {
+  if (secondCaptures.length === 0) return null;
+  const incomplete = new Set(lostFileCaptures.map(({ screen }) => screen));
+  const count = (
+    matches: (record: (typeof secondCaptures)[number]) => boolean,
+  ) => secondCaptures.filter(matches).length;
+  const cameUp = count(({ second }) => second === 'passed');
+  const without = count(
+    ({ screen, second }) => second === 'passed' && incomplete.has(screen),
+  );
+  const refused = count(({ second }) => second === 'budget-exhausted');
+  return `Gallery app error surfaces with a failed chunk request: ${secondCaptures.length} screen(s); ${cameUp - without} passed a second capture (transient), ${without} came up on it without one of Station's own files (a finding), ${secondCaptures.length - cameUp - refused} failed it, ${refused} not captured again (budget of ${MAX_SECOND_CAPTURES}).`;
+}
+
+/**
  * The run's last word: red unless every selected screen was captured. It names
  * each failed screen, a lost lazy chunk as such (#5028), and counts screens
  * that left no result at all.

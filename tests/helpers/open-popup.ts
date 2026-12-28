@@ -28,9 +28,12 @@ export const OPEN_POPUP_SOURCE = `
     .filter(Boolean).map((id) => document.getElementById(id)).filter(Boolean);
   const triggers = Array.from(document.querySelectorAll('[aria-expanded="true"]'));
   // Text fields with a current choice; a tree or a grid also has one, but
-  // that is a place in itself, not a list it opened.
+  // that is a place in itself, not a list it opened. An input counts by the
+  // types whose own role is textbox or searchbox, whatever role it was given.
   const TEXT_ROLES = ['combobox', 'textbox', 'searchbox'];
+  const TEXT_TYPES = ['text', 'search', 'email', 'tel', 'url'];
   const choosing = Array.from(document.querySelectorAll('[aria-activedescendant]')).filter((field) =>
+    (!field.matches('input') || TEXT_TYPES.includes(field.type)) &&
     (field.hasAttribute('role') ? TEXT_ROLES.includes(field.getAttribute('role')) : field.matches('input, textarea')) &&
     field.getAttribute('aria-expanded') !== 'false');
   const choosesFrom = (field, list) => {

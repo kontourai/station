@@ -6,6 +6,7 @@ import type {
 } from '../../tests/helpers/gallery-app-error-state';
 import {
   type AttemptOutcome,
+  appErrorSummary,
   attemptScreen,
   captureScreen,
   captureScreens,
@@ -609,6 +610,21 @@ describe("a screen that comes up without one of Station's own files", () => {
     expect(whole.log[0]).toMatch(
       /^::warning title=Gallery transient app error::/,
     );
+  });
+
+  it('is not counted as passed in the line on app errors', async () => {
+    const short = (await afterAppError([file], [file])).result;
+    const whole = (await afterAppError([file], [])).result;
+    const records = [
+      { ...whole.record!, screen: 'home' },
+      { ...short.record!, screen: 'room' },
+      { screen: 'task', second: 'app-error-surface' as const },
+      { screen: 'chat', second: 'budget-exhausted' as const },
+    ];
+    expect(appErrorSummary(records, [short.lostFiles!])).toBe(
+      "Gallery app error surfaces with a failed chunk request: 4 screen(s); 1 passed a second capture (transient), 1 came up on it without one of Station's own files (a finding), 1 failed it, 1 not captured again (budget of 5).",
+    );
+    expect(appErrorSummary([], [short.lostFiles!])).toBeNull();
   });
 
   it('is captured once when nothing was lost', async () => {

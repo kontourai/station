@@ -90,6 +90,7 @@ import {
 } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
+  appErrorSummary,
   captureScreens,
   failedScreenFields,
   type LostFileRecord,
@@ -13287,13 +13288,8 @@ test('build gallery — capture key screens', async ({ page }) => {
       settleWindowMs,
     ))
       console.log(line);
-    if (secondCaptures.length > 0) {
-      const count = (second: SecondCaptureRecord['second']) =>
-        secondCaptures.filter((record) => record.second === second).length;
-      console.log(
-        `Gallery app error surfaces with a failed chunk request: ${secondCaptures.length} screen(s); ${count('passed')} passed a second capture (transient), ${secondCaptures.length - count('passed') - count('budget-exhausted')} failed it, ${count('budget-exhausted')} not captured again (budget of ${MAX_SECOND_CAPTURES}).`,
-      );
-    }
+    const appErrors = appErrorSummary(secondCaptures, lostFileCaptures);
+    if (appErrors) console.log(appErrors);
   }
 
   requireEveryScreen(shots, selectedScreens.length, (line) =>
