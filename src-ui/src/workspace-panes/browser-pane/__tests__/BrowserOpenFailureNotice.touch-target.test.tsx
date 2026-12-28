@@ -16,7 +16,11 @@ import { MIN_TOUCH_TARGET_PX } from '../../../../../tests/helpers/touch-target';
 import { BrowserOpenFailureNotice } from '../BrowserPane';
 import { BrowserApiError } from '../browserPaneApi';
 
-const css = ['../../../index.css', '../BrowserPane.css']
+const css = [
+  '../../../index.css',
+  '../../../components/state/AttachedNotice.css',
+  '../BrowserPane.css',
+]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 
@@ -33,6 +37,7 @@ afterAll(async () => {
 afterEach(() => cleanup());
 
 test.each([
+  { theme: 'dark', viewport: { width: 320, height: 844 } },
   { theme: 'dark', viewport: { width: 390, height: 844 } },
   { theme: 'light', viewport: { width: 390, height: 844 } },
   { theme: 'dark', viewport: { width: 412, height: 915 } },
@@ -42,6 +47,9 @@ test.each([
   async ({ theme, viewport }) => {
     const { container } = render(
       <BrowserOpenFailureNotice
+        onRetry={() => {}}
+        onDismiss={() => {}}
+        pending={false}
         error={new BrowserApiError(503, 'browser-sandbox-unavailable')}
       />,
     );
@@ -58,17 +66,20 @@ test.each([
       expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
       // Its own row: entirely below the reason's text.
       const reasonBottom = await page.evaluate(() => {
-        const notice = document.querySelector('.browser-pane__notice')!;
+        const reason = document.querySelector('[role="status"] > span')!;
         const range = document.createRange();
-        range.setStart(notice.firstChild!, 0);
-        range.setEnd(
-          notice.firstChild!,
-          notice.firstChild!.textContent!.length,
-        );
+        range.selectNodeContents(reason);
         const rects = [...range.getClientRects()];
         return Math.max(...rects.map((rect) => rect.bottom));
       });
       expect(box.y).toBeGreaterThanOrEqual(reasonBottom - 1);
+      const retry = await page
+        .getByRole('button', { name: 'Try again' })
+        .boundingBox();
+      if (!retry) throw new Error('retry not rendered');
+      expect(retry.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(retry.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box.x + box.width).toBeLessThanOrEqual(retry.x);
       const evidence = process.env.STATION_UI_EVIDENCE_DIR;
       if (evidence)
         await page.locator('.browser-pane').screenshot({

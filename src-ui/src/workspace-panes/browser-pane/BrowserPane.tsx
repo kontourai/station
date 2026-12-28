@@ -43,7 +43,12 @@ import {
   SettingsGlyph,
   TerminalGlyph,
 } from '../../components/icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+} from '../../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -528,6 +533,7 @@ export default function BrowserPane({
             onAttach(id);
           }}
           canDrive={access.data.canDrive !== false}
+          operator={access.data.operator}
         />
       </div>
     );
@@ -541,6 +547,7 @@ export default function BrowserPane({
             projectSlug={projectSlug}
             onAttach={onAttach}
             canDrive={false}
+            operator={access.data.operator}
           />
         ) : (
           <BrowserMigration
@@ -682,23 +689,51 @@ function BrowserNewSession({
   projectSlug,
   onAttach,
   canDrive,
+  operator,
 }: {
   apiBase: string;
   api: BrowserPaneApi;
   projectSlug: string;
   onAttach: (browserSessionId: string) => void;
   canDrive: boolean;
+  operator: boolean;
 }) {
+  const queryClient = useQueryClient();
   const [address, setAddress] = useState('');
+  const [failure, setFailure] = useState<{
+    url: string;
+    error: unknown;
+    attempt: number;
+  } | null>(null);
+  const url = address.trim() || 'about:blank';
   const addressRef = useRef<HTMLInputElement>(null);
   const open = useMutation({
     mutationFn: (url: string) =>
       api.create({ projectSlug, url: browserAddressInput(url) }),
+    onError: (error, url) => {
+      // A previously successful download may no longer be on disk.
+      if (
+        error instanceof BrowserApiError &&
+        error.code === 'browser-unavailable'
+      )
+        queryClient.removeQueries({
+          queryKey: browserPaneKeys.acquisition(apiBase),
+          type: 'inactive',
+        });
+      setFailure((last) => ({
+        error,
+        url,
+        attempt: last?.url === url ? last.attempt + 1 : 1,
+      }));
+    },
     onSuccess: (session) => {
+      setFailure(null);
       sizeToOpeningPane.add(session.browserSessionId);
       onAttach(session.browserSessionId);
     },
   });
+  const dismiss = () => setFailure(null);
+  const error = failure?.url === url ? failure.error : null;
   const targets = useQuery({
     queryKey: browserPaneKeys.localTargets(apiBase, projectSlug),
     queryFn: ({ signal }) => api.localTargets(projectSlug, signal),
@@ -718,7 +753,7 @@ function BrowserNewSession({
               event.preventDefault();
               // Put a phone's keyboard away: it covers the page that opens.
               addressRef.current?.blur();
-              open.mutate(address.trim() || 'about:blank');
+              if (!open.isPending) open.mutate(url);
             }}
           >
             <input
@@ -727,7 +762,10 @@ function BrowserNewSession({
               aria-label="Address"
               placeholder="Search or enter an address"
               value={address}
-              onChange={(event) => setAddress(event.target.value)}
+              onChange={(event) => {
+                dismiss();
+                setAddress(event.target.value);
+              }}
               autoCapitalize="off"
               autoComplete="off"
               autoCorrect="off"
@@ -746,56 +784,73 @@ function BrowserNewSession({
               <ArrowRightGlyph />
             </Button>
           </form>
-          {targets.isPending ? (
-            <SkeletonBlock count={1} label="Loading local servers" />
-          ) : targets.isError ? (
-            <ErrorState
-              variant="compact"
-              title="Local servers could not be read"
-              description={describeBrowserFailure(targets.error)}
-              action={
-                <Button
-                  size="sm"
-                  className="browser-pane__control"
-                  onClick={() => void targets.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            />
-          ) : targets.data.length ? (
-            <ul className="browser-pane__targets" aria-label="Local servers">
-              {targets.data.map((target) => (
-                <li key={target.id}>
+          <BrowserOpenFailureNotice
+            error={error}
+            typed={address}
+            attempt={failure?.attempt}
+            onRetry={() => open.mutate(url)}
+            pending={open.isPending}
+            onDismiss={dismiss}
+            setup={
+              error instanceof BrowserApiError &&
+              error.code === 'browser-unavailable' ? (
+                <BrowserAcquisitionPanel
+                  apiBase={apiBase}
+                  api={api}
+                  operator={operator}
+                  onReady={dismiss}
+                />
+              ) : null
+            }
+          >
+            {targets.isPending ? (
+              <SkeletonBlock count={1} label="Loading local servers" />
+            ) : targets.isError ? (
+              <ErrorState
+                variant="compact"
+                title="Local servers could not be read"
+                description={describeBrowserFailure(targets.error)}
+                action={
                   <Button
                     size="sm"
                     className="browser-pane__control"
-                    disabled={open.isPending}
-                    onClick={() =>
-                      open.mutate(
-                        `http://${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}/`,
-                      )
-                    }
+                    onClick={() => void targets.refetch()}
                   >
-                    {target.label} · {target.host}:{target.port}
+                    Retry
                   </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty
-              variant="compact"
-              label="Local servers appear here once shared"
-              description="The operator shares them in Settings › Advanced › Browser & devices."
-            />
-          )}
+                }
+              />
+            ) : targets.data.length ? (
+              <ul className="browser-pane__targets" aria-label="Local servers">
+                {targets.data.map((target) => (
+                  <li key={target.id}>
+                    <Button
+                      size="sm"
+                      className="browser-pane__control"
+                      disabled={open.isPending}
+                      onClick={() => {
+                        const local = `http://${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}/`;
+                        setAddress(local);
+                        open.mutate(local);
+                      }}
+                    >
+                      {target.label} · {target.host}:{target.port}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty
+                variant="compact"
+                label="Local servers appear here once shared"
+                description="The operator shares them in Settings › Advanced › Browser & devices."
+              />
+            )}
+          </BrowserOpenFailureNotice>
         </div>
       ) : (
         <p className="browser-pane__hint">Choose a session to watch.</p>
       )}
-      {open.isError ? (
-        <BrowserOpenFailureNotice error={open.error} typed={address} />
-      ) : null}
       <BrowserSessionList
         apiBase={apiBase}
         api={api}
@@ -2353,31 +2408,60 @@ function BrowserSessionPane({
   );
 }
 
-/**
- * Why Open failed, with the guide link when there is a fix to follow. The
- * link is its own 44px row under the reason, not a word-sized inline target.
- */
-export function BrowserOpenFailureNotice(props: {
+export function BrowserOpenFailureNotice({
+  error,
+  typed,
+  attempt,
+  onRetry,
+  onDismiss,
+  pending,
+  setup,
+  children,
+}: {
   error: unknown;
   typed?: string;
+  attempt?: number;
+  onRetry: () => void;
+  onDismiss: () => void;
+  pending: boolean;
+  setup?: ReactNode;
+  children?: ReactNode;
 }) {
-  const help = browserFailureHelpUrl(props.error);
+  const help = browserFailureHelpUrl(error);
+  const stopped =
+    error instanceof BrowserApiError && error.code === 'browser-host-failed';
   return (
-    <p className="browser-pane__notice" role="alert">
-      {describeBrowserFailure(props.error, props.typed)}
-      {help ? (
-        <>
-          {' '}
-          <a
-            className="browser-pane__notice-help"
-            href={help}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            How to fix
-          </a>
-        </>
-      ) : null}
-    </p>
+    <AttachedNotice
+      className="browser-pane__open-notice"
+      notice={
+        error
+          ? {
+              tone: 'warning',
+              text: stopped
+                ? 'The browser stopped before the page opened.'
+                : describeBrowserFailure(error, typed),
+              detail: help ? (
+                <a
+                  className="browser-pane__notice-help"
+                  href={help}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {stopped ? 'Troubleshooting' : 'How to fix'}
+                </a>
+              ) : (
+                setup
+              ),
+              action: help
+                ? { label: 'Try again', onClick: onRetry, pending }
+                : undefined,
+              attempt,
+              onDismiss,
+            }
+          : null
+      }
+    >
+      {children}
+    </AttachedNotice>
   );
 }

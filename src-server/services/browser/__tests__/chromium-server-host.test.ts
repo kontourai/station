@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import * as processUtils from '../../infra/process-utils.js';
 import type { CdpTransport } from '../browser-host.js';
+import { CdpTransportClosedError } from '../cdp-pipe-transport.js';
 import { ChromiumScreencastProducer } from '../chromium-screencast-producer.js';
 import {
   BEST_EFFORT_DENIED_PERMISSIONS,
@@ -500,6 +501,74 @@ describe('ChromiumServerHost with a fake browser', () => {
     await expect(
       host.openTarget({ profileDir, viewport: VIEWPORT }),
     ).rejects.toBeInstanceOf(BrowserHostExitedError);
+  });
+
+  test.each(['Target.attachToTarget', 'Page.navigate'])(
+    'a sandbox refusal during %s survives the pipe closing before exit',
+    async (method) => {
+      const closed = () => {
+        setTimeout(() => exit('browser stopped'), 0);
+        throw new CdpTransportClosedError(method, 'closed');
+      };
+      const { host, launcher, profileDir, exit } = harness(
+        (call) => (call.method === method ? closed() : {}),
+        method === 'Target.attachToTarget'
+          ? { beforeAttach: async () => closed() }
+          : {},
+      );
+      const launch = launcher.getMockImplementation()!;
+      let drained = false;
+      launcher.mockImplementationOnce((request) => {
+        const child = launch(request);
+        return {
+          ...child,
+          exited: child.exited.then((reason) => {
+            drained = true;
+            return reason;
+          }),
+          failure: () => (drained ? 'mac-sandbox-blocked' : undefined),
+        };
+      });
+      const open = async () => {
+        const page = await host.openTarget({ profileDir, viewport: VIEWPORT });
+        await host
+          .cdp()
+          .send(
+            'Page.navigate',
+            { url: 'https://example.com/' },
+            page.cdpSessionId,
+          );
+      };
+      await expect(open()).rejects.toMatchObject({
+        name: 'BrowserHostExitedError',
+        failure: 'mac-sandbox-blocked',
+        reason: 'browser stopped',
+      });
+    },
+  );
+
+  test('navigation settles even if the browser never reports an exit after the pipe closes', async () => {
+    const { host, profileDir } = harness(({ method }) =>
+      method === 'Page.navigate'
+        ? new CdpTransportClosedError(method, 'closed')
+        : {},
+    );
+    const page = await host.openTarget({ profileDir, viewport: VIEWPORT });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const request = host
+        .cdp()
+        .send(
+          'Page.navigate',
+          { url: 'https://example.com/' },
+          page.cdpSessionId,
+        );
+      const result = request.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(await result).toBeInstanceOf(BrowserHostExitedError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('paused requests: Station-bound and out-of-scope documents fail, the rest continue', async () => {
