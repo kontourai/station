@@ -402,16 +402,17 @@ settings. Device grants and Station policy still control what may execute.
 Appearance, chat display, answer delivery, diff preferences and model-picker
 choices follow the same signed-in person across devices connected to this
 Station. They are saved as you change them, and other clients refresh on focus
-or reconnect. **Import previous preferences** brings over this browser's older
-portable choices without replacing settings your account already has. **Use
+or reconnect. If this browser still holds older portable choices your account
+lacks, **Import previous preferences** brings them over. **Use
 default** removes a personal display choice; choosing **Default** for a
 new-chat approval mode returns it to the Agent, Station or engine setting.
 
 While offline, changes wait on this page and are not saved yet. Keep the page
-open until saving finishes. If another device changed a composite preference,
-**Reload saved preferences** shows the current choice before you try again. A
-choice in Settings that may not be saved says so on its own row, with **Reload**
-beside it.
+open until saving finishes. If Station's answer gets lost, the row says **Still
+saving…** while Station finds out by itself and sends the choice again if it has
+to. If another device chose something else in the meantime, that choice stays and
+the row says so. A choice that isn't saved says so on its own row, with **Try
+again** beside it.
 
 Microphone/output providers, push permission, haptics, keyboard behavior and
 shortcuts, screen layout and device access stay on the device. Settings labels

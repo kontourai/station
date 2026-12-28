@@ -1448,7 +1448,11 @@ describe('settings catalog completeness', () => {
     ].map((node) => node.dataset.catalogId!);
   }
 
-  function expectExactCatalog(rendered: string[], expected: string[]) {
+  // Shown only while this device holds choices its account does not have; the
+  // account preferences test proves both sides.
+  const ONLY_WHEN_NEEDED = ['account-preference-sync'];
+  function expectExactCatalog(rendered: string[], catalog: string[]) {
+    const expected = catalog.filter((id) => !ONLY_WHEN_NEEDED.includes(id));
     const renderedWithoutCatalog = rendered.filter(
       (id) => !expected.includes(id),
     );
