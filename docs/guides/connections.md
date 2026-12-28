@@ -1797,7 +1797,9 @@ address. You can save more than one hub.
 
 If Station saves the hub but cannot confirm the connection, choose **Open
 provider** and **Retry check**. Routing stays unavailable until the check
-passes. An engine also needs a saved key, a supported format and permission
+passes. If the address or key changes, Station discards the previous format
+answers. A configured key alone cannot confirm support for an engine.
+An engine also needs a saved key, a supported format and permission
 to change its route. Check that both the engine and the hub are turned on.
 
 A saved hub is also in the **Provider** list under **Runs through** on the engine's page.

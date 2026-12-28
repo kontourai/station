@@ -888,26 +888,32 @@ function VerifiedStep({
   intended?: AgentConnectionView;
 }) {
   const { navigate } = useNavigation();
-  // A save receipt describes the original address. A later list may no longer
-  // contain it, or the operator may have changed its address or key.
+  // Only Station can tell whether a saved key changed. Its current check
+  // retires the format answers on edits, even if a key is still configured.
   const listsFormats = byAddress(way);
-  const matches =
-    !!current &&
-    current.config.baseUrl === saved.config.baseUrl &&
-    current.config.apiKeyConfigured === saved.config.apiKeyConfigured &&
-    current.config.apiFormat === saved.config.apiFormat;
-  const confirmed = recheck.state === 'passed' && (!listsFormats || matches);
+  const evidence = current?.readinessEvidence?.check;
+  const confirmed =
+    recheck.state === 'passed' &&
+    (!listsFormats ||
+      (current?.config.baseUrl === saved.config.baseUrl &&
+        current?.config.apiFormat === saved.config.apiFormat &&
+        evidence?.status === 'passed' &&
+        !!evidence.formats));
   const routed =
     intended?.enabled && intended.config.proxyConnectionId === saved.id;
-  const listed = check.modelCount ?? check.models.length;
-  const names = modelNames(check.models);
+  const listed = listsFormats ? 0 : (check.modelCount ?? check.models.length);
+  const names = listsFormats ? '' : modelNames(check.models);
   const stationRow = (
     <PageRow
       title="Station's own engine"
       description={
-        names
-          ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
-          : 'Its models appear in the model picker for Station chats.'
+        listsFormats
+          ? current?.enabled
+            ? 'Choose a model from this provider in a Station chat.'
+            : 'Turn on this provider to use it in Station chats.'
+          : names
+            ? `${names} ${listed > 1 ? 'appear' : 'appears'} in the model picker for Station chats.`
+            : 'Its models appear in the model picker for Station chats.'
       }
     />
   );
@@ -931,10 +937,10 @@ function VerifiedStep({
           ariaLabel="Provider checked"
         >
           {[
-            names && !intended
+            names
               ? `${names}${listed > check.models.length ? ' and more' : ''}.`
               : undefined,
-            check.testMessage === 'sent'
+            !listsFormats && check.testMessage === 'sent'
               ? 'A short test message was sent to confirm.'
               : undefined,
           ]
@@ -957,7 +963,7 @@ function VerifiedStep({
               'The connection check failed after saving.')
             : recheck.state === 'unknown'
               ? 'Station received no result for the check after saving.'
-              : 'The saved address is unavailable or its settings changed.'}{' '}
+              : 'Station needs to check the saved address and its formats again.'}{' '}
           Open the provider and choose Retry check.
         </PageCallout>
       )}
@@ -965,12 +971,11 @@ function VerifiedStep({
         <PageGroup label="What can use it">
           <PageGroupList>
             {!intended && stationRow}
-            {listsFormats ? (
+            {listsFormats && current ? (
               <ProxyEngineRows
-                provider={current ?? saved}
+                provider={current}
                 engines={engines}
                 intended={intended?.id}
-                formats={check.formats}
               />
             ) : (
               <>

@@ -387,6 +387,10 @@ async function seedConnectionsRoutes(page: Page) {
 
     if (path === '/api/connections' && method === 'POST') {
       const body = route.request().postDataJSON() as ModelConnection;
+      if (body.config.apiKey) {
+        delete body.config.apiKey;
+        body.config.apiKeyConfigured = true;
+      }
       state.models.push(body);
       await route.fulfill(json({ success: true, data: body }));
       return;
@@ -490,7 +494,21 @@ async function seedConnectionsRoutes(page: Page) {
           observedAt: checkedAt,
           freshness: 'fresh',
           summary: 'The provider answered the last connection check.',
-          check: { status: 'passed', checkedAt, source: 'explicit-test' },
+          check: {
+            status: 'passed',
+            checkedAt,
+            source: 'explicit-test',
+            ...(existingModel.config.isProxy
+              ? {
+                  formatsCheckedAt: checkedAt,
+                  formats: {
+                    'openai-chat': 'answers',
+                    'openai-responses': 'answers',
+                    'anthropic-messages': 'does-not-answer',
+                  },
+                }
+              : {}),
+          },
           smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
         };
         return route.fulfill(
@@ -1527,6 +1545,9 @@ test.describe('Connections CRUD', () => {
       .getByRole('button', { name: 'Check and add', exact: true })
       .click();
     await expect(page.getByText(/Connected\. Team Proxy/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Route Codex here' }),
+    ).toBeEnabled();
     await page.getByRole('button', { name: 'Open provider page' }).click();
 
     // The save settles: the route moves to the persisted id and the page names it.

@@ -1577,6 +1577,15 @@ describe('Add provider: what the format check found, once saved', () => {
     });
     const record = savedRecord({
       name: 'CLIProxy',
+      readinessEvidence: {
+        evidenceVersion: 1,
+        level: 'prerequisite-ready',
+        observedAt: '2026-12-01T10:00:00Z',
+        freshness: 'fresh',
+        summary: '',
+        smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
+        check: { status: 'passed', formats },
+      },
       config: {
         baseUrl: 'http://localhost:8317',
         apiKeyConfigured: true,
@@ -1756,21 +1765,44 @@ describe('Add provider: what the format check found, once saved', () => {
     },
   );
 
-  test('removing the saved hub closes its route confirmation', async () => {
-    const view = await addAddress(
-      'Hub or proxy',
-      { ...all, 'anthropic-messages': 'answers' },
-      { isProxy: true },
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Route Claude Code here' }),
-    );
-    expect(screen.getByRole('dialog')).toBeTruthy();
-    view.rerender(<AddProviderPage saved={[]} detected={{}} />);
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
-    expect(routeMutate).not.toHaveBeenCalled();
-  });
+  test.each(['removed', 'key replaced'] as const)(
+    'a pending route closes when its saved evidence disappears (%s)',
+    async (change) => {
+      const view = await addAddress(
+        'Hub or proxy',
+        { ...all, 'anthropic-messages': 'answers' },
+        { isProxy: true },
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Route Claude Code here' }),
+      );
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      const replaced = savedRecord({
+        name: 'CLIProxy',
+        config: {
+          baseUrl: 'http://localhost:8317',
+          isProxy: true,
+          apiKeyConfigured: true,
+        },
+        readinessEvidence: { check: { status: 'passed' } },
+      });
+      view.rerender(
+        <AddProviderPage
+          saved={change === 'removed' ? [] : [replaced]}
+          detected={{}}
+        />,
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Route / })).toBeNull();
+      expect(screen.getByRole('alert').textContent).toContain(
+        'check the saved address and its formats again',
+      );
+      expect(document.body.textContent).not.toMatch(
+        /claude-sonnet-4-5|gpt-5|Connected\./,
+      );
+      expect(routeMutate).not.toHaveBeenCalled();
+    },
+  );
 
   test('a route names what it clears, saves nothing when cancelled, and says so when it is done', async () => {
     const custom = {

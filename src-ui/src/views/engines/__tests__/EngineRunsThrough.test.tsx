@@ -304,6 +304,24 @@ describe('a hub, from the engine', () => {
       },
     },
     {
+      what: 'the format check for the same hub',
+      change: () => {
+        const hub = provider('hub', 'Team hub', {}, ANTHROPIC);
+        state.providers = [
+          {
+            ...hub,
+            readinessEvidence: {
+              ...hub.readinessEvidence,
+              check: {
+                ...hub.readinessEvidence.check,
+                formatsCheckedAt: '2026-12-28T10:00:00Z',
+              },
+            },
+          },
+        ];
+      },
+    },
+    {
       what: 'the hub address',
       change: () => {
         const hub = provider('hub', 'Team hub', {}, ANTHROPIC);

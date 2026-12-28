@@ -170,6 +170,7 @@ export function EngineRunsThrough({
     from: string;
     to: string;
     address: unknown;
+    formatsCheckedAt?: string;
   } | null>(null);
   const picked =
     question?.owner === owner &&
@@ -181,7 +182,10 @@ export function EngineRunsThrough({
     (question.to === '' ||
       usable.some(
         ({ item }) =>
-          item.id === question.to && item.config.baseUrl === question.address,
+          item.id === question.to &&
+          item.config.baseUrl === question.address &&
+          item.readinessEvidence?.check?.formatsCheckedAt ===
+            question.formatsCheckedAt,
       ))
       ? question.to
       : null;
@@ -192,11 +196,13 @@ export function EngineRunsThrough({
       : (candidates.find((item) => item.id === picked)?.name ?? 'this proxy');
   function chooseProvider(value: string) {
     if (value === 'custom' || value === current) return;
+    const destination = candidates.find((item) => item.id === value);
     setQuestion({
       owner,
       from: current,
       to: value,
-      address: candidates.find((item) => item.id === value)?.config.baseUrl,
+      address: destination?.config.baseUrl,
+      formatsCheckedAt: destination?.readinessEvidence?.check?.formatsCheckedAt,
     });
   }
 

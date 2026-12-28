@@ -50,8 +50,6 @@ const ROUTED_ENGINES: ReadonlyArray<{ type: ProxyEngine; name: string }> = [
   { type: 'codex', name: 'Codex' },
 ];
 
-type Formats = Record<ProviderApiFormat, ProviderFormatAnswer>;
-
 /** What the address found of one format, as the pill on its row. */
 function answerChip(
   answer: ProviderFormatAnswer | undefined,
@@ -168,20 +166,12 @@ function routeBlock({
 }
 
 /**
- * One provider's rows for the engines Station routes: Claude Code and Codex,
- * each with the format it needs and a pill for whether the address answers it,
- * and OpenCode, which Station cannot route. The proxy page and a custom
- * endpoint's page list them, and so does the step after adding an address, with
- * the answers its own check just found (`formats`). Station does no
- * translation, so a route is offered only once the address answers the engine's
- * format. Routing asks first: it changes every chat on the engine. Every saved
- * engine has its own row and is changed by its id, never as "the first of its
- * type".
+ * The add flow and the provider page share these rows. Only the saved
+ * provider's current evidence can authorize a route, never the pre-save check.
  */
 export function ProxyEngineRows({
   provider,
   engines,
-  formats,
   couldNotAsk = false,
   onOwnPage = false,
   intended,
@@ -193,8 +183,6 @@ export function ProxyEngineRows({
   onOwnPage?: boolean;
   /** `undefined` until the engines were read: then nothing is said of them. */
   engines: readonly AgentConnectionView[] | undefined;
-  /** The answers to show in place of the provider's stored ones. */
-  formats?: Formats;
   /** The last ask for this provider did not give an answer. */
   couldNotAsk?: boolean;
 }) {
@@ -207,6 +195,8 @@ export function ProxyEngineRows({
     requestScope?.authorityKey,
     provider.id,
     provider.config.baseUrl,
+    provider.config.apiFormat,
+    provider.readinessEvidence?.check?.formatsCheckedAt,
   ]);
   const [refusal, setRefusal] = useState<{
     owner: string;
@@ -222,7 +212,7 @@ export function ProxyEngineRows({
   } | null>(null);
   /** The engine routed from here a moment ago, for the word beside its row. */
   const [routed, setRouted] = useState<{ owner: string; engine: string }>();
-  const stored = formatsOf(provider) ?? formats;
+  const stored = formatsOf(provider);
   const checkedAt = provider.readinessEvidence?.check?.formatsCheckedAt;
   const failing =
     deriveConnectionHealth(modelHealthInput(provider)).verdict === 'failing';
@@ -251,7 +241,7 @@ export function ProxyEngineRows({
       Number(b.engine?.id === intended) - Number(a.engine?.id === intended),
   );
   const usableBy = (type: ProxyEngine, name: string) =>
-    proxyRouteFor(provider, type, name, { failing }, stored).state === 'usable';
+    proxyRouteFor(provider, type, name, { failing }).state === 'usable';
   const blockOf = (
     type: ProxyEngine,
     name: string,
@@ -324,13 +314,6 @@ export function ProxyEngineRows({
       {rows.map(({ type, name, engine }) => {
         const needs = ENGINE_PROXY_FORMAT[type];
         const answer = stored?.[needs];
-        const decision = proxyRouteFor(
-          provider,
-          type,
-          name,
-          { failing },
-          stored,
-        );
         const inUse =
           engine?.enabled === true &&
           engine.config.proxyConnectionId === provider.id;
@@ -383,7 +366,7 @@ export function ProxyEngineRows({
                   </InlineLink>
                 )
               ) : // A route is offered only after the format check passes.
-              decision.state === 'usable' && engine && canRoute ? (
+              engine && canRoute && usableBy(type, name) ? (
                 <Button
                   size="sm"
                   pending={

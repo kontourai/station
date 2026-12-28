@@ -83,10 +83,6 @@ export function proxyRouteFor(
      */
     formatsUnsupported?: boolean;
   },
-  /** Answers to use in place of the provider's stored ones, such as a check's own. */
-  formats:
-    | Record<ProviderApiFormat, ProviderFormatAnswer>
-    | undefined = formatsOf(provider),
 ): ProxyRoute {
   if (provider.type === 'ollama') {
     return {
@@ -123,7 +119,7 @@ export function proxyRouteFor(
     return { state: 'blocked', reason: 'its last check failed' };
   }
   const needs = ENGINE_PROXY_FORMAT[engine];
-  const answer = formats?.[needs];
+  const answer = formatsOf(provider)?.[needs];
   if (answer === 'answers') {
     return {
       state: 'usable',
