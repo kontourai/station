@@ -228,7 +228,7 @@ export function ForYou() {
                   </span>
                   <span className="need-row__text">
                     <span className="need-row__title">
-                      {unread && <span className="sr-only">New: </span>}
+                      {unread && <span className="sr-only">New:</span>}{' '}
                       {item.title}
                     </span>
                     {item.body && (

@@ -9,10 +9,12 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../../hooks/clientDocumentSession';
 
-/** The records this list shows, by their category: a room mention (#4799), or somebody who joined. */
+/** The records this list shows, by their category: a room mention (#4799),
+ * somebody who joined, or an agent this person is asked to maintain. */
 const FOR_YOU_CATEGORIES: ReadonlySet<string> = new Set([
   'room-mention',
   'member-joined',
+  'agent-offer',
 ]);
 
 /** The same-origin path a record opens, or undefined. */

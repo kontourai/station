@@ -363,7 +363,7 @@ export class WorkFollowUp {
               ? count +
                 ' ' +
                 (count === 1 ? 'item needs' : 'items need') +
-                ' attention. Open Work map in Notifications.'
+                ' attention.'
               : 'No items need attention.',
             dedupeTag: `work-follow-up:${tag}`,
           },
@@ -373,7 +373,7 @@ export class WorkFollowUp {
             audience: { kind: 'owner' },
             urgency: fresh.length ? 'attention' : 'info',
             interrupt: fresh.length ? 'default' : 'silent',
-            target: { kind: 'path', path: '/notifications' },
+            target: { kind: 'path', path: '/tasks' },
           },
         );
       }

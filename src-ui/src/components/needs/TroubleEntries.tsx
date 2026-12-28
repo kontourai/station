@@ -36,6 +36,8 @@ function fitsOneRow(row: InboxUpdate): boolean {
     case 'notice':
       return row.item.openHref !== undefined;
     case 'session-failed': {
+      // Its engine needs a sign-in: the row names the engine and offers it.
+      if (row.item.signInNeeded) return true;
       const { recovery, signInEngine } = explainSessionFailure(row.item);
       return !recovery && !signInEngine;
     }
