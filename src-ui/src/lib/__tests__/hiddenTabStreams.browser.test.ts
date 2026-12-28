@@ -227,8 +227,19 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
 
   test('four Task tabs open, and a send and an approval go through', async () => {
     const tabs = await openTabs(4, 'task=1');
-    await expect.poll(() => fixture.streams('/events/task')).toBe(2);
-    await expect.poll(() => fixture.streams('/events/main')).toBe(2);
+    // The tab in use and the one just left; the two before them have let go.
+    await expect
+      .poll(
+        async () => ({
+          task: fixture.streams('/events/task'),
+          main: fixture.streams('/events/main'),
+          connected: await Promise.all(
+            tabs.map((tab) => tab.evaluate(() => window.connected())),
+          ),
+        }),
+        { timeout: 10_000 },
+      )
+      .toEqual({ task: 2, main: 2, connected: [false, false, true, true] });
     expect(await answered(tabs[3]!, '/send')).toBe(200);
     expect(await answered(tabs[3]!, '/approve')).toBe(200);
     expect(fixture.posts).toEqual(['/send', '/approve']);
