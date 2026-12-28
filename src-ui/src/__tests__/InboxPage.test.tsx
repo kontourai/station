@@ -1049,6 +1049,8 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
     expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull(),
   );
 
+  // The bell is closed, and opened again with the reopened request in it.
+  view.setBell(false);
   const opening = { ...lifecycleReference, requestEventId: 'reopened-event' };
   requestOver = false;
   matrixServer(undefined, opening);
@@ -1060,9 +1062,11 @@ test('an expired legacy notice cannot hide a reopened event with the same thread
     },
   ];
   view.refresh();
-  expect(
-    await screen.findAllByRole('button', { name: 'Approve once' }),
-  ).toHaveLength(2);
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole('button', { name: 'Approve once' }),
+    ).toHaveLength(2),
+  );
   expect(screen.queryByText(legacy.title)).toBeNull();
   expect(
     screen.queryByText('That approval request is no longer available.'),
