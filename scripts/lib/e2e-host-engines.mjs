@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { withValidatedNodePath } from './e2e-runner-options.mjs';
 
 /** Every program Station can run as an engine; a test keeps it complete. */
 export const HOST_ENGINE_PROGRAMS = Object.freeze([
@@ -137,6 +138,25 @@ export function hiddenHostEnginesEnv(
     remove: root,
     probe,
   };
+}
+
+// Live runners start and stop the same Station in separate commands. Keep
+// one private home and filtered PATH for the life of that runner, including
+// teardown and any restart. Importing this module alone creates no files.
+let runner;
+export function isolatedRunnerEnv(names = []) {
+  if (!runner) {
+    runner = hiddenHostEnginesEnv(withValidatedNodePath());
+    process.once('exit', () => {
+      rmSync(runner.remove, { recursive: true, force: true });
+    });
+  }
+  const extra = Object.fromEntries(
+    names
+      .filter((name) => process.env[name] !== undefined)
+      .map((name) => [name, process.env[name]]),
+  );
+  return { ...extra, ...runner.env, AWS_EC2_METADATA_DISABLED: 'true' };
 }
 
 /**
