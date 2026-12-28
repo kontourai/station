@@ -168,6 +168,16 @@ test.each([
       ),
   ],
   [
+    'the latest turn of a finished delegate',
+    () =>
+      getOrchestrationSessionEventWindow(
+        BASE,
+        'delegate:1',
+        { direction: 'newest', turnLimit: 1 },
+        opts,
+      ),
+  ],
+  [
     'one session',
     () =>
       getOrchestrationSessionDetailWindow(
@@ -301,4 +311,5 @@ const PLACES: string[] = [
   'hooks/useActiveChatSessionMessaging.ts',
   'hooks/useConversationInboxSnapshot.ts',
   'hooks/useConversationStartTarget.ts',
+  'workspace-panes/agents/DelegateOutcome.tsx',
 ];
