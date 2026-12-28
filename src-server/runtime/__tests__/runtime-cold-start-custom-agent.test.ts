@@ -1699,7 +1699,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('resolves the built-in engine binding at boot without model discovery or commands', async () => {
+  it('opens before it finds the built-in engine, without model discovery or commands', async () => {
     // Either can start the engine's program: Claude's catalog probe spawns
     // Claude Code and loads the Agent SDK. The binding reads readiness, which
     // prerequisites decide, so a boot must not pay for either.
@@ -1750,14 +1750,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       },
       'resolveBuiltinEngineBinding',
     );
+    const events: string[] = [];
+    runtime.eventBus.subscribe((frame) => {
+      events.push(frame.event);
+    });
 
     try {
       await expect(runtime.initialize()).resolves.toBeUndefined();
 
-      // The seam was reached with Claude ready: it is the binding boot chose.
+      // Boot chose nothing. Once open, Station finds Claude and says so.
       expect(resolveBinding).toHaveBeenCalled();
-      await expect(resolveBinding.mock.results[0]?.value).resolves.toEqual(
-        expect.objectContaining({ connectionId: 'claude' }),
+      await expect(resolveBinding.mock.results[0]?.value).resolves.toBeNull();
+      await runtime.settleBuiltinEngine();
+      expect(runtime.builtinEngineUndecided()).toBe(false);
+      expect(
+        JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8')),
+      ).toMatchObject({ builtinAgentEngineConnectionId: 'claude' });
+      expect(events).toEqual(
+        expect.arrayContaining(['agents:changed', 'config:changed']),
       );
       expect(listModelCatalog).not.toHaveBeenCalled();
       expect(getCommands).not.toHaveBeenCalled();

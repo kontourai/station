@@ -474,6 +474,18 @@ test('the box says first of all that the Agent’s engine needs a sign-in', asyn
   );
   const needs = 'Codex needs you to sign in.';
   const context = /With no message, Start puts this context/;
+  // The engine refused a login it had: Station lets the Agent try again.
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  selectionModelState.agentConnections = [
+    { ...codex, config: { signInRefused: true } },
+  ];
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  cleanup();
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
+  selectionModelState.agentConnections = [codex];
   render(box());
   expect(await screen.findByText(needs)).toBeTruthy();
   expect(screen.queryByText(context)).toBeNull();

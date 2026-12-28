@@ -52,6 +52,7 @@ import type { AgentFixRoute } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { useDockNewChatDraftOpen } from '../chat-dock/dockNewChatDraftPresence';
+import { checkingAgentLabel } from '../chat-start/CheckingAgent';
 import {
   type StartAgentChip,
   StartComposer,
@@ -791,19 +792,24 @@ export function HomeStartComposer({
       window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
   }, []);
 
-  const canStart =
+  // Still being found out.
+  const checking =
+    choosingAgent ||
+    loading ||
+    setupFetching ||
+    runtimeFetching ||
+    modelsFetching;
+  const mayStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&
     !chooseEngineFirst &&
     !preparing &&
     !addFirst &&
-    !choosingAgent &&
-    !loading &&
     !fixedProjectMissing &&
-    !setupError &&
-    !setupFetching &&
-    !runtimeFetching &&
-    !modelsFetching &&
+    !setupError;
+  const canStart =
+    mayStart &&
+    !checking &&
     (Boolean(signInTarget) ||
       needsChoice ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
@@ -1146,6 +1152,8 @@ export function HomeStartComposer({
           ...promptLinkActions,
         ]}
         canStart={onShapeTask ? Boolean(prompt.trim()) : canStart}
+        checking={mayStart && checking}
+        checkingLabel={checkingAgentLabel(config)}
         pending={starting}
         files={{
           list: startFiles,

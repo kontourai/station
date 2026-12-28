@@ -1025,10 +1025,10 @@ describe('an Agent that is not set up is never selected for you', () => {
   } as unknown as AgentData;
   const looking = (box: HTMLElement) =>
     within(box).queryByRole('status', {
-      name: 'Checking which Agent will start',
+      name: 'Checking Claude Code…',
     });
 
-  test('while Station updates its Agents, both boxes look calmly and start nothing, until the default is back', async () => {
+  test('while Station updates its Agents, both boxes say what they look at and start nothing, until the default is back', async () => {
     state.config = { newChatDefault: { agent: 'claude', reason: 'chosen' } };
     state.agents = [updating, MUSE];
     const ui = renderBoth();

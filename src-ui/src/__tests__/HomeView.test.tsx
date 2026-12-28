@@ -789,6 +789,11 @@ describe('HomeView', () => {
       ...fixtures.defaultAgent,
       available: true,
     } as never;
+    // The engine refused a login it had: Station lets the Agent try again.
+    fixtures.engines = [{ ...codex, config: { signInRefused: true } }];
+    const refused = await renderHomeView(props);
+    expect(await screen.findByText('Codex needs you to sign in.')).toBeTruthy();
+    refused.unmount();
     fixtures.engines = [{ ...codex, config: {} }];
     await renderHomeView(props);
     expect(screen.queryByText('Codex needs you to sign in.')).toBeNull();

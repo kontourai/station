@@ -99,6 +99,7 @@ import {
   AgentPickerGroups,
   NO_AGENT_SETUP_HINT,
 } from '../chat-start/AgentPickerRow';
+import { checkingAgentLabel } from '../chat-start/CheckingAgent';
 import {
   ContextLabelSeparator,
   ContextPickerOptions,
@@ -2011,6 +2012,22 @@ export function NewChatModal({
     showStart && historyActive && Boolean(worktreeBaseNote),
     selectionModel.refetchProjectChatDefaults,
   );
+  // Still being found out.
+  const checking =
+    choosingAgent ||
+    contextPending ||
+    !selectedContextResolved ||
+    runtimeLoading ||
+    modelsLoading ||
+    checkingSetup ||
+    setupReturn.pending ||
+    setupFetching ||
+    runtimeFetching ||
+    modelsFetching ||
+    !projectCatalogResolved;
+  const failedToRead = Boolean(
+    returnError || runtimeError || modelsError || setupError,
+  );
   const canStart =
     !memoryBlocked &&
     !worktreeBaseNote &&
@@ -2028,17 +2045,8 @@ export function NewChatModal({
                 ?.expectedDefinitionFingerprint ===
                 draftAgent.definitionFingerprint))),
     ) &&
-    !contextPending &&
-    selectedContextResolved &&
-    !runtimeLoading &&
-    !modelsLoading &&
-    !checkingSetup &&
-    !setupReturn.pending &&
-    !(returnError || runtimeError || modelsError || setupError) &&
-    !setupFetching &&
-    !runtimeFetching &&
-    !modelsFetching &&
-    projectCatalogResolved &&
+    !checking &&
+    !failedToRead &&
     (!targetStart.active || targetStart.ready);
   const startAnotherOffered = Boolean(
     onStartAnother &&
@@ -2909,6 +2917,17 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
+            checking={
+              checking &&
+              !failedToRead &&
+              !memoryBlocked &&
+              !worktreeBaseNote &&
+              !addedModelBlocked &&
+              !homeAsks &&
+              unconfirmedPrompt !== prompt &&
+              !targetStart.active
+            }
+            checkingLabel={checkingAgentLabel(config)}
             startBlockedReason={
               homeAsks &&
               (homeAsks === 'choose'
