@@ -1,5 +1,6 @@
 import {
   type AgentConnectionView,
+  type ConnectionConfig,
   type ConnectionReadinessEvidence,
   type ConnectionSmokeEvidence,
   type ConnectionSmokeFailureReason,
@@ -12,6 +13,7 @@ import {
   ACP_SLOW_LABEL,
 } from '../../components/acp-connections/utils';
 import type { HostActionId } from '../../components/host-action/host-action-copy';
+import { waitLabel } from '../../utils/readiness-wait';
 import type { ProviderConnection, ProviderTypeOption } from './types';
 import { savedKeyIsUsed } from './utils';
 
@@ -101,6 +103,8 @@ export const PROVIDER_TYPES: ProviderTypeOption[] = [
 
 export type ProviderReadiness =
   | 'Ready'
+  /** Station is asking it, or got no answer for now (`readiness`). */
+  | NonNullable<ReturnType<typeof waitLabel>>
   | typeof ACP_SLOW_LABEL
   | 'Unavailable'
   | 'Sign in required'
@@ -139,7 +143,7 @@ export type ProviderReadiness =
   | 'Disabled'
   | 'Unreachable';
 
-type ProviderTone = 'ready' | 'warn' | 'error' | 'disabled';
+type ProviderTone = 'ready' | 'warn' | 'error' | 'waiting' | 'disabled';
 
 type ProviderCatalogKind = 'model' | 'agent' | 'command';
 
@@ -151,6 +155,8 @@ interface ProviderCatalogInputBase {
   brand?: string;
   enabled: boolean;
   status: string;
+  /** Set while it has not answered: `status` says nothing then. */
+  readiness?: ConnectionConfig['readiness'];
   acpProbeStatus?: { status: 'slow' | 'unavailable'; reason?: string };
   addedBy?: 'station';
   href: string;
@@ -414,6 +420,19 @@ export function resolveProviderPresentation(
       actionLabel: input.readOnly ? 'Details' : 'Enable',
     };
   }
+
+  const wait = waitLabel(input);
+  if (wait)
+    return {
+      brand,
+      readiness: wait,
+      tone: 'waiting',
+      detail:
+        input.readiness === 'checking'
+          ? 'Station is asking it. You can use it meanwhile.'
+          : `${input.name} hasn't answered. Station asks again by itself.`,
+      actionLabel: input.readiness === 'checking' ? 'Details' : 'Connect again',
+    };
 
   const blocker = blockingPrerequisite(prerequisites);
   if (blocker) {
@@ -687,6 +706,7 @@ export function modelCatalogInput(
     name: connection.name,
     enabled: connection.enabled,
     status: connection.status,
+    ...(connection.readiness ? { readiness: connection.readiness } : {}),
     prerequisites: connection.prerequisites,
     ...(connection.readinessEvidence
       ? { readinessEvidence: connection.readinessEvidence }

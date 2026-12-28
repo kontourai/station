@@ -98,6 +98,8 @@ export type ConnectionVerdict =
   | 'degraded'
   | 'failing'
   | 'setup'
+  /** It has not answered yet; nobody has to do anything. */
+  | 'waiting'
   | 'off';
 
 const CONNECTION_VERDICT_TONES: Record<ConnectionVerdict, SemanticTone> = {
@@ -107,6 +109,7 @@ const CONNECTION_VERDICT_TONES: Record<ConnectionVerdict, SemanticTone> = {
   degraded: 'caution',
   failing: 'negative',
   setup: 'caution',
+  waiting: 'neutral',
   off: 'neutral',
 };
 

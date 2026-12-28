@@ -482,7 +482,11 @@ export function CustomizeLanding() {
   // Nothing needs you only once every read behind a dot has answered. A
   // failed read is shown beside whatever is already known, never instead of
   // it, and never lets "nothing needs you" through.
-  const settled = agentsLoaded && reads.every((read) => read.isSuccess);
+  const rows = [...(engines.data ?? []), ...(models.data ?? [])];
+  const settled =
+    agentsLoaded &&
+    reads.every((read) => read.isSuccess) &&
+    !rows.some(({ readiness }) => readiness === 'checking');
   const failed = reads.some((read) => read.isError) || acpFailed;
   // Station's own Agent counts as a place to chat only while its engine can
   // run: the same answer the Engines card and list read. An added engine that
@@ -493,11 +497,15 @@ export function CustomizeLanding() {
     agents,
     managedStateFor,
   });
+  // Only what has answered: one that stays silent may still start a chat, so
+  // neither banner speaks for it.
   const canStartChat =
     selectFirstChatTarget({
-      agents: stationCanRun
-        ? agents
-        : agents.filter((agent) => agent.slug !== STATION_AGENT_ID),
+      agents: agents.filter(
+        (agent) =>
+          !agent.readiness &&
+          (stationCanRun || agent.slug !== STATION_AGENT_ID),
+      ),
       agentConnections: (engines.data ?? []) as ConnectionConfig[],
     }) !== undefined;
   return (
@@ -527,7 +535,7 @@ export function CustomizeLanding() {
         {problems.length === 0 && !failed && settled ? (
           canStartChat ? (
             <ReadyBanner signedIn={signedIn} />
-          ) : (
+          ) : rows.some(({ readiness }) => readiness) ? null : (
             <NothingCanStartBanner />
           )
         ) : null}

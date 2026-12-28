@@ -85,10 +85,8 @@ the check to finish and retry. The current list describes the latest observation
 Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
 
-If the Engine inventory cannot finish in time, try **Customize → Engines** again shortly.
 A server that accepts connections but never answers does not stop Station from starting
-or hide the list. Its row says it could not be reached or verified, and you can turn it
-off there. If it is the engine you chose for Station's own Agent, your choice stays saved
+or hold up the list. Station goes on asking it by itself, and you can turn it off there. If it is the engine you chose for Station's own Agent, your choice stays saved
 and Station uses the engine again once it answers.
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
@@ -1171,6 +1169,14 @@ observed reason with **See why** and the step that helps: **Sign in** when the e
 or lacks its sign-in, else **Retry check**. **Sign in** opens the sign-in right there. **Off** holds engines you turned off or your
 organization does not allow. **Found on this computer** lists engines Station detected but you
 have not added, with **Add**. A line under the first group says what new chats start on.
+
+Station shows its agents before their engines have answered. Until then an agent reads
+**Checking…**, or **No answer yet** once its engine stayed silent for twelve seconds. Neither
+means unavailable: you can start it, and Station finishes the check first. It asks a silent
+engine again by itself. With no default saved and several engines, a new chat waits for
+their answers before it takes one or asks you. Engines and providers say the same on
+their own pages, where a healthy one will stand. One that stays silent is under **Needs
+attention** with **Connect again**, which asks it anew and sends no message.
 
 Station knows these engines by name. A detected engine is one whose command is
 on this computer's `PATH`; detection does not mean it is signed in or ready.

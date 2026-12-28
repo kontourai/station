@@ -9,6 +9,7 @@ import {
   runtimeCatalogSourceLabel,
   runtimeCatalogVisibleModels,
 } from '../../utils/execution';
+import { waitLabel } from '../../utils/readiness-wait';
 import { relativeTimeAgoFromIso } from '../../utils/relativeTime';
 
 /**
@@ -23,12 +24,12 @@ function lastCheck(connection: AgentConnectionView): string {
   const check = connection.readinessEvidence?.check;
   const recorded = smoke?.testedAt ?? check?.checkedAt;
   const at = recorded ?? connection.lastCheckedAt;
-  if (!at) return 'No connection check yet';
+  if (!at) return waitLabel(connection) ?? 'No connection check yet';
   const failed = smoke?.testedAt
     ? smoke.status === 'failed'
     : check?.checkedAt
       ? check.status === 'failed'
-      : connection.status !== 'ready';
+      : connection.status !== 'ready' && !connection.readiness;
   return `${failed ? 'Failed' : 'Passed'} ${relativeTimeAgoFromIso(at)}`;
 }
 
@@ -63,7 +64,10 @@ export function EngineDetails({
       models > 0
         ? `${models} · ${runtimeCatalogSourceLabel(source).toLowerCase()}`
         : engineOn
-          ? 'Not reported'
+          ? // Without a catalog the engine is still being asked for one.
+            connection.runtimeCatalog
+            ? 'Not reported'
+            : (waitLabel(connection) ?? 'Checking…')
           : 'Listed when on',
     ],
     // An engine that wants a sign-in says so beside its name.

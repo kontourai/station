@@ -54,6 +54,7 @@ import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { whenSendingAllowed, whoIsHere } from '../lib/accessDoubt';
 import { draftAwaitsPerson, usePersonalDraftKey } from '../lib/personalDraft';
+import { mayTakeWork, waitLabel } from '../utils/readiness-wait';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
@@ -197,10 +198,14 @@ function startsWithSelectedPerson(value: string, person?: string) {
 }
 
 /** The ready Agents a text typed by hand (`@name …`) could mean. */
-function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
-  value: string,
-  targets: readonly T[] = [],
-) {
+function agentsNamedBy<
+  T extends {
+    id: string;
+    name: string;
+    ready: boolean;
+    readiness?: 'checking' | 'no-answer';
+  },
+>(value: string, targets: readonly T[] = []) {
   const typed = /^@([^\s]+)\s+([\s\S]*)$/.exec(value.trimStart());
   if (!typed) return undefined;
   const name = typed[1].toLowerCase();
@@ -208,7 +213,7 @@ function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
     prompt: typed[2],
     agents: targets.filter(
       (target) =>
-        target.ready &&
+        mayTakeWork(target) &&
         (target.id.toLowerCase() === name ||
           target.name.toLowerCase() === name),
     ),
@@ -799,8 +804,8 @@ export function TaskRoomComposer({
       name: target.name,
       agent: true,
       handle: target.id,
-      description: target.description,
-      ready: target.ready,
+      description: waitLabel(target) ?? target.description,
+      ready: mayTakeWork(target),
       unavailableReason: target.unavailableReason,
     })),
     ...(room?.live?.participants ?? [])
@@ -1099,7 +1104,7 @@ export function TaskRoomComposer({
       }
       if (selectedRecipient) {
         const currentRecipient = targets?.find(
-          (target) => target.id === selectedRecipient.id && target.ready,
+          (target) => target.id === selectedRecipient.id && mayTakeWork(target),
         );
         if (!currentRecipient) {
           setNotice(
@@ -1411,7 +1416,8 @@ export function TaskRoomComposer({
                   saved.recipient &&
                   agents &&
                   !agents.some(
-                    (agent) => agent.id === saved.recipient?.id && agent.ready,
+                    (agent) =>
+                      agent.id === saved.recipient?.id && mayTakeWork(agent),
                   )
                 ) {
                   setNotice(

@@ -1008,6 +1008,7 @@ import {
 } from '../../services/checkpoints/turn-checkpoint-capture.js';
 import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { appHomeActive } from '../../services/connections/connection-env.js';
+import { ConnectionLists } from '../../services/connections/connection-lists.js';
 import type { ConnectionService } from '../../services/connections/connection-service.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
@@ -1226,6 +1227,7 @@ import { PeerMachineLoadService } from '../../services/peers/peer-machine-load-s
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
+import { scanInstalledPluginInventory } from '../../services/plugins/installed-plugin-inventory.js';
 import { IntegrationIconAssets } from '../../services/plugins/integration-icon-assets.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
 import {
@@ -1727,6 +1729,9 @@ export async function pullRequestSessionForReader<
 }
 
 export interface ConfigureRuntimeRoutesContext {
+  /** Nobody has chosen the Assistant's engine, and Station still finds one. */
+  builtinEngineUndecided?: () => boolean;
+  settleBuiltinEngine?: () => Promise<void>;
   /**
    * #5066: hand every agent's pre-tool policy the watching-Task refusals
    * once pull request feedback is composed. Absent in embedders without
@@ -6150,16 +6155,25 @@ export function configureRuntimeRoutes(
     '/api/consent',
     createConsentNativeRoutes({ consentChannel: context.consentChannel }),
   );
+  const appName = (id: string) =>
+    scanInstalledPluginInventory(
+      join(context.configLoader.getProjectHomeDir(), 'plugins'),
+    )
+      .flatMap((app) => (app.state === 'valid' ? [app.manifest] : []))
+      .find((manifest) => manifest.name === id)?.displayName;
   context.app.route(
     '/api/auth',
-    createAuthRoutes({
-      // #481 groundwork: the observation resolves through the SAME canonical
-      // principal owner every orchestration route uses — the memoized
-      // closure below — and reads the SAME verified boundary facts.
-      resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
-      security: context.environmentSecurityService,
-      deploymentAuthentication: context.deploymentAuthentication,
-    }),
+    createAuthRoutes(
+      {
+        // #481 groundwork: the observation resolves through the SAME canonical
+        // principal owner every orchestration route uses — the memoized
+        // closure below — and reads the SAME verified boundary facts.
+        resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
+        security: context.environmentSecurityService,
+        deploymentAuthentication: context.deploymentAuthentication,
+      },
+      appName,
+    ),
   );
   if (
     !hostedTenantRegistry &&
@@ -12146,7 +12160,17 @@ export function configureRuntimeRoutes(
 
   const runtimeContext = context.buildRuntimeContext();
 
+  // Opening Station reads these lists, so none waits for an engine or provider.
+  const connectionLists = new ConnectionLists(
+    context.connectionService,
+    () => context.eventBus.emit(SERVER_EVENTS.AGENTS_CHANGED),
+    (changed) => context.providerService.onLaunchabilityChange(changed),
+  );
+  context.connectionService.endWith(() => connectionLists.dispose());
+
   const enrichedAgentRoutes = createEnrichedAgentRoutes({
+    assistantEngineUndecided: () => context.builtinEngineUndecided?.() === true,
+    settleAssistantEngine: async () => context.settleBuiltinEngine?.(),
     agentMetadataMap: context.agentMetadataMap,
     activeAgents: context.activeAgents,
     // The service, not the loader: `getAgent`/`listAgents` are where the
@@ -12197,9 +12221,8 @@ export function configureRuntimeRoutes(
       autoApprove: context.defaultAutoApprovedTools,
     },
     getRuntimeConnections: async () =>
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) =>
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
+      (await connectionLists.engines.read()).map((connection) =>
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
       ),
     getEngineConnectionIdentities: () =>
       context.connectionService.listEngineConnectionIdentities(),
@@ -14622,9 +14645,10 @@ export function configureRuntimeRoutes(
         },
         getAgent: (_access, id) => readExecutionTargetAgent(context, id),
         getConnection: async (_access, id) => {
-          const connection = await context.connectionService.getConnection(id);
-          if (!connection) throw new ProjectMembershipRefusal('unavailable');
-          return connection;
+          const read = await connectionLists.readForStart(id);
+          if (read.status !== 'found')
+            throw new ProjectMembershipRefusal('unavailable');
+          return read.connection;
         },
         getProject: async (_access, slug) =>
           context.projectService.getProject(slug),
@@ -15693,6 +15717,7 @@ export function configureRuntimeRoutes(
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
       engineLaunchPreview: engineLaunchSettingsPreview,
+      lists: connectionLists,
     }),
   );
   context.app.route(
@@ -18252,7 +18277,8 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/boot',
     createBootRoutes({
-      auth: async () => (await createAuthRoutes().request('/status')).json(),
+      auth: async () =>
+        (await createAuthRoutes(undefined, appName).request('/status')).json(),
       // Reachability is decided by the boot request's client.
       config: async (c) =>
         (

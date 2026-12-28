@@ -51,6 +51,9 @@ const PROBLEM_WORDS: Record<
     kind === 'engine' ? `${name} couldn't start` : `${name} can't be reached`,
   Limited: (name) => `${name} is limited`,
   Ready: null,
+  // Not a problem: Station is still asking.
+  'Checking…': null,
+  'No answer yet': null,
   // Added with the slow-check change. Both raise attention through
   // `connection-health.ts` (Unavailable is failing; a slow engine is
   // degraded), so each needs its own words, not the generic "needs you".

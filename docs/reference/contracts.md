@@ -1621,6 +1621,8 @@ non-retryable.
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
+| `engine_no_answer` | `unavailable` | `true` |
+| `engine_not_ready` | `unavailable` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine_owner_only` | `permission_denied` | `false` |
 | `access_ended` | `permission_denied` | `false` |

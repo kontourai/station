@@ -506,13 +506,17 @@ export function useNewChatSelectionModel({
   const setModelPickerAgent = useCallback((agent: AgentData | null) => {
     setModelPickerAgentSlug(agent?.slug ?? null);
   }, []);
-  const { modelConnectionForAgent, modelsForAgent, executionModelsForAgent } =
-    useAgentModelCatalog({
-      agents: modalAgents,
-      agentConnections,
-      modelConnections,
-      acpConnections,
-    });
+  const {
+    modelConnectionForAgent,
+    modelsForAgent,
+    executionModelsForAgent,
+    stillAnsweringFor,
+  } = useAgentModelCatalog({
+    agents: modalAgents,
+    agentConnections,
+    modelConnections,
+    acpConnections,
+  });
 
   const modelChoiceKey = (agent: AgentData) =>
     buildNewChatModelOverrideKey(agent, selectedContext);
@@ -630,8 +634,11 @@ export function useNewChatSelectionModel({
     defaultSelection,
     /** Whom the person counts on, when they picked nobody in this tab. */
     settledAgent,
-    /** Station is updating its Agents; what nobody picked waits for them. */
-    agentsUpdating,
+    /**
+     * Station is updating its Agents, or still asks the engines it could take
+     * one of; what nobody picked waits for them.
+     */
+    agentsUpdating: agentsUpdating || defaultSelection.stillChecking,
     /** The Agents and their engines were read; only then can one be missing. */
     agentsRead,
     /** That list is from now: only then is one missing from it gone. */
@@ -707,6 +714,7 @@ export function useNewChatSelectionModel({
     setModelPickerAgent,
     modelsForAgent,
     executionModelsForAgent,
+    stillAnsweringFor,
     modelChoiceKey,
     defaultEffectiveModelForAgent,
   };

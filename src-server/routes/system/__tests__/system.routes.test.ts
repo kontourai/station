@@ -125,6 +125,7 @@ function fakeExternalEngineAdapter(input: {
   prerequisites?: Array<{
     id: string;
     status: 'installed' | 'missing' | 'error';
+    reason?: 'timed_out';
     category?: 'required' | 'optional';
   }>;
   // archive#1193 review finding 1: `getPrerequisites` is OPTIONAL on
@@ -138,6 +139,7 @@ function fakeExternalEngineAdapter(input: {
     name: p.id,
     description: 'test prerequisite',
     status: p.status,
+    ...(p.reason ? { reason: p.reason } : {}),
     category: p.category ?? 'required',
   }));
   return {
@@ -1929,6 +1931,24 @@ describe('System Routes', () => {
           ready: false,
           reason: 'sign_in_required',
         }),
+      ]);
+    });
+
+    test('reports a program that said nothing in its time as cannot_verify, not as missing something', async () => {
+      vi.mocked(hasLocalAwsCredentials).mockResolvedValueOnce(false);
+      vi.mocked(getProviderAdapters).mockReturnValueOnce([
+        fakeExternalEngineAdapter({
+          provider: 'codex',
+          engineId: 'codex',
+          prerequisites: [
+            { id: 'codex-cli', status: 'error', reason: 'timed_out' },
+          ],
+        }),
+      ]);
+      const app = createSystemRoutes(createMockDeps() as any, mockLogger);
+      const body = await waitForStatusDiscovery(app);
+      expect(body.externalEngines).toEqual([
+        expect.objectContaining({ ready: false, reason: 'cannot_verify' }),
       ]);
     });
 

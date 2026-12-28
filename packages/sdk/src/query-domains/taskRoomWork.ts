@@ -122,7 +122,10 @@ export function useSubmitTaskRoomAgentRequestMutation(
       current(captured);
       if (
         !readiness.targets.some(
-          (target) => target.id === input.agentId && target.ready === true,
+          (target) =>
+            target.id === input.agentId &&
+            // Not answered yet is no refusal: the hand-over asks first.
+            (target.ready === true || target.readiness !== undefined),
         )
       )
         throw new TaskRoomWorkNotSentError(

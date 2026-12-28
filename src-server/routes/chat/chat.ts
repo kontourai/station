@@ -890,6 +890,13 @@ function namesModelOnly(options: Record<string, unknown>): boolean {
   );
 }
 
+/** Whether this one engine can run; no other one is asked. */
+const onlyFor = (only: string) => ({
+  only,
+  includeModelCatalog: false,
+  includeCommands: false,
+});
+
 /**
  * #4515: the managed refusal for the engine a direct chat on `slug` would
  * run on, or null. An Agent bound to an engine connection runs on that
@@ -908,9 +915,11 @@ async function managedChatEngineRefusal(
   if (connectionId && ctx.connectionService) {
     let bound: { type: string; enabled: boolean } | undefined;
     try {
-      bound = (await ctx.connectionService.listRuntimeConnections()).find(
-        (connection) => connection.id === connectionId,
-      );
+      bound = (
+        await ctx.connectionService.listRuntimeConnections(
+          onlyFor(connectionId),
+        )
+      ).find((connection) => connection.id === connectionId);
     } catch {
       bound = undefined;
     }
@@ -952,7 +961,10 @@ async function resolveUnavailablePersistedAgent(
   // unavailable.
   if (ctx.connectionService) {
     try {
-      const connections = await ctx.connectionService.listRuntimeConnections();
+      const engineId = spec.execution?.agentConnectionId;
+      const connections = engineId
+        ? await ctx.connectionService.listRuntimeConnections(onlyFor(engineId))
+        : [];
       const runtimeConnectionsById = new Map<string, RuntimeConnectionSummary>(
         connections.map((connection) => [
           connection.id,

@@ -40,7 +40,10 @@ import type {
   ResolvedWorkspaceTarget,
   WorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
-import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  environmentId,
+  READ_FOR_START_HEADER,
+} from '@kontourai/station-contracts/execution-target';
 import {
   type AllowedApprovalDecision,
   approvalChoicesOutsideOwnerChat,
@@ -95,8 +98,6 @@ import {
 import {
   type AgentConnectionView,
   type ConnectionConfig,
-  connectionMayTryAgain,
-  describeConnectionBlockers,
   type ModelOption,
 } from '@kontourai/station-contracts/tool';
 import {
@@ -361,11 +362,13 @@ function readTargetAgent(
   return readRelayingLocalRefusal(
     access,
     async () =>
-      (await getAgent(
-        access.apiBase,
-        id,
-        access.requestOptions,
-      )) as ExecutionTargetAgentView,
+      (await getAgent(access.apiBase, id, {
+        ...access.requestOptions,
+        headers: {
+          ...access.requestOptions?.headers,
+          [READ_FOR_START_HEADER]: '1',
+        },
+      })) as ExecutionTargetAgentView,
   );
 }
 
@@ -743,6 +746,11 @@ export interface DelegationTargetOption {
   engineConnectionId?: string;
   engineId?: EngineId;
   engineName?: string;
+  /**
+   * Its engine has not answered yet, so `ready: false` is no refusal: it may
+   * be chosen, and handing work over asks the engine first.
+   */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   defaultModel?: string;
   models: ModelOption[];
@@ -815,6 +823,7 @@ interface DelegationAgentView {
   executionDefault?: boolean;
   engineDefault?: boolean;
   enable?: { engineConnectionId: string };
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
 }
 
@@ -3308,7 +3317,13 @@ async function readConnection(
   const response = await readJson<ApiEnvelope<ConnectionConfig>>(
     target,
     `${target.apiBase}/api/connections/${encodeURIComponent(id)}`,
-    target.requestOptions,
+    {
+      ...target.requestOptions,
+      headers: {
+        ...target.requestOptions?.headers,
+        [READ_FOR_START_HEADER]: '1',
+      },
+    },
     `Engine connection '${id}' is unavailable`,
   );
   if (!response.success || !response.data) {
@@ -3328,26 +3343,7 @@ async function readConnection(
   if (connection.kind !== 'agent') {
     throw new Error(`Connection '${id}' is not an engine connection`);
   }
-  if (!connection.enabled || connection.status === 'disabled') {
-    throw new Error(`Engine connection '${id}' is disabled`);
-  }
-  if (
-    (connection.status === 'missing_prerequisites' &&
-      !connectionMayTryAgain(connection)) ||
-    connection.status === 'error' ||
-    !connection.capabilities.includes('agent-runtime')
-  ) {
-    const blockers = describeConnectionBlockers(connection);
-    throw new Error(
-      `Engine connection '${id}' is not ready for delegated work (${connection.status})${
-        blockers
-          ? `: ${blockers}`
-          : // No prerequisite is recorded (a failed smoke, say): a fixed next
-            // step, never the connection's own free text.
-            `. Check this connection in Customize → Engines or run \`station connections test ${id}\``
-      }`,
-    );
-  }
+  // Whether it can take work is `assertConnectionReady`'s to say.
   return connection;
 }
 
@@ -3704,7 +3700,8 @@ export async function discoverDelegationOptions(
           connection.status === 'ready' &&
           connection.capabilities.includes('agent-runtime')
         : true;
-      const ready = agent.available !== false && connectionReady;
+      const readiness = agent.readiness ?? connection?.readiness;
+      const ready = agent.available !== false && connectionReady && !readiness;
       const resolvedEngineId =
         parseEngineId(agent.engineId) ??
         (!connectionId
@@ -3719,11 +3716,12 @@ export async function discoverDelegationOptions(
           : connectionReady
             ? safeDescription(connection?.name)
             : undefined);
-      const unavailableReason =
-        safeDescription(agent.unavailableReason) ||
-        (connection && !connectionReady
-          ? connectionUnavailableReason(connection)
-          : undefined);
+      const unavailableReason = readiness
+        ? undefined
+        : safeDescription(agent.unavailableReason) ||
+          (connection && !connectionReady
+            ? connectionUnavailableReason(connection)
+            : undefined);
       return [
         {
           id,
@@ -3753,6 +3751,7 @@ export async function discoverDelegationOptions(
           ...(connectionId ? { engineConnectionId: connectionId } : {}),
           ...(resolvedEngineId ? { engineId: resolvedEngineId } : {}),
           ...(engineName ? { engineName } : {}),
+          ...(readiness ? { readiness } : {}),
           ...(!ready && unavailableReason ? { unavailableReason } : {}),
           ...(defaultModel ? { defaultModel } : {}),
           models,

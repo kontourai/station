@@ -1020,3 +1020,35 @@ test('a message that waited too long for the agents says so, and can be sent aga
   expect(told.hint).toBe('Retry sends it.');
   expect(told.retryable).not.toBe(false);
 });
+
+test('an engine that gave no answer, or can’t run, is named in the server’s own words', () => {
+  const silent = translateChatError({
+    status: 400,
+    code: 'engine_no_answer',
+    message:
+      'Codex has not answered yet. Station goes on asking, so try again in a moment. Nothing was sent.',
+  });
+  expect(silent.title).toBe('The engine hasn’t answered yet');
+  expect(silent.body).toContain('Codex has not answered yet.');
+  expect(silent.retryable).not.toBe(false);
+
+  const missing = translateChatError({
+    status: 400,
+    code: 'engine_not_ready',
+    message:
+      'Codex is not ready. Codex CLI (codex-cli) is missing: Install Codex. Nothing was sent.',
+  });
+  expect(missing.title).toBe('The engine can’t start yet');
+  expect(missing.body).toContain('Install Codex');
+  expect(missing.signIn).toBeUndefined();
+
+  // One that only needs its login offers just that.
+  expect(
+    translateChatError({
+      status: 400,
+      code: 'engine_not_ready',
+      message:
+        'Codex is not ready. Codex login (codex-auth) is missing: Sign in to Codex. Nothing was sent.',
+    }),
+  ).toMatchObject({ title: 'Codex needs you to sign in', signIn: true });
+});

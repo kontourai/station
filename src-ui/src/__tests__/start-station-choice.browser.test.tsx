@@ -61,6 +61,7 @@ const fixture = `
   const selection = {
     viewModel:{scopedAgents:agents,flatList:agents,groups:[{label:'Agents',agents}]},
     modelsForAgent:()=>[{id:'local'}], executionModelsForAgent:()=>[],
+    stillAnsweringFor:()=>[],
     defaultEffectiveModelForAgent:()=>({id:'local',label:'Local',source:'agent'}),
     acpConnections:[], modelConnections:[],
   };

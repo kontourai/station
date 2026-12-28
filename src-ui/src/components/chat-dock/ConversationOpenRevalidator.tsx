@@ -9,6 +9,7 @@ import {
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
 } from '../../utils/modelCapabilities';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 
 export interface ConversationOpenRevalidatorProps {
@@ -33,6 +34,7 @@ export interface ConversationOpenRevalidatorProps {
     type: string;
     enabled?: boolean;
     status?: string;
+    readiness?: 'checking' | 'no-answer';
   }[];
 }
 
@@ -236,7 +238,10 @@ export function ConversationOpenRevalidator({
       resolution.execution?.provider === 'station-agent';
     const allowedModelConnections = (modelConnections ?? []).filter(
       (connection) =>
-        connection.enabled !== false && connection.status === 'ready',
+        connectionMayStart({
+          ...connection,
+          enabled: connection.enabled ?? true,
+        }),
     );
     const matches = models.filter(
       (model) =>

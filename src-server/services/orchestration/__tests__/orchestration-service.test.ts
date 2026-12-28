@@ -28920,6 +28920,60 @@ describe('OrchestrationService', () => {
     );
   });
 
+  test('an engine that stayed silent is not called missing or broken when it starts', async () => {
+    const silent = new FakeAdapter('claude', [
+      {
+        name: 'Claude CLI',
+        status: 'error',
+        reason: 'timed_out',
+        description: 'Claude CLI did not answer in time.',
+        id: 'claude-cli',
+        category: 'required',
+      },
+    ]);
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, silent]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = service.dispatch({
+      type: 'startSession',
+      input: { threadId: 'silent-thread', provider: 'claude' },
+    });
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    await expect(refused).rejects.toThrow(/has not answered yet/);
+    expect(silent.startSession).not.toHaveBeenCalled();
+  });
+
+  test('the last check before a start ends by itself and names the engine as the person did', async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(limit.signal);
+    try {
+      const silent = Object.assign(new FakeAdapter('acp', []), {
+        getPrerequisites: () => new Promise<never>(() => undefined),
+      });
+      const service = new OrchestrationService({
+        adapterRegistry: createRegistry([silent]),
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        readAddedEngineName: async (id) => (id === 'kiro' ? 'My Kiro' : id),
+      });
+      const refused = service['assertAdapterReady'](silent, 'kiro');
+      limit.abort();
+      await expect(refused).rejects.toMatchObject({
+        code: 'engine_no_answer',
+        message: expect.stringMatching(/^My Kiro has not answered yet/),
+      });
+      expect(timeout).toHaveBeenCalledWith(25_000);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   test('rejects startSession when required prerequisites are missing', async () => {
     const blockedClaude = new FakeAdapter('claude', [
       {

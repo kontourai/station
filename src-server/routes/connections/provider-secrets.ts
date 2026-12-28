@@ -125,6 +125,7 @@ export function providerForStation(
   if (connection.kind !== 'model') return redactConnectionSecrets(connection);
   const { id, kind, type, name, enabled, capabilities, status, config } =
     connection;
+  const { readiness } = connection;
   return {
     id,
     kind,
@@ -133,6 +134,7 @@ export function providerForStation(
     enabled,
     capabilities,
     status,
+    ...(readiness ? { readiness } : {}),
     prerequisites: [],
     config: Object.fromEntries(
       SHOWN_TO_STATIONS.flatMap((key) =>

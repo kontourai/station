@@ -148,6 +148,9 @@ export function useUserQuery(alias: string, config?: QueryConfig<any>) {
   );
 }
 
+/** An engine is asked for twelve seconds at most, so this ends by itself. */
+const CHECKING_AGENTS_RECHECK_MS = 5_000;
+
 /**
  * The agent catalog, WITH the envelope's own account of itself (station#3751).
  *
@@ -171,7 +174,15 @@ export function useAgentsQuery(config?: QueryConfig<AgentCatalogProjection>) {
         readTarget ? { requestScope: readTarget.requestScope } : undefined,
       );
     },
-    config,
+    {
+      ...config,
+      // `agents:changed` says when an engine has answered. One that answers
+      // before this page listens is found by looking again.
+      refetchIntervalForData: (catalog) =>
+        catalog?.agents.some(({ readiness }) => readiness === 'checking')
+          ? CHECKING_AGENTS_RECHECK_MS
+          : false,
+    },
   );
   return {
     ...query,

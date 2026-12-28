@@ -69,6 +69,12 @@
   gap: 2px;
 }
 
+/* An App that shows the sign-in can answer late: the name, title and address
+   it brings have their place already, so nothing below them moves. */
+.profile-card__info[data-app-sign-in] {
+  min-block-size: calc(var(--k-text-xl) * var(--k-leading-tight) + 2lh + 4px);
+}
+
 .profile-card__name-row {
   display: flex;
   align-items: baseline;

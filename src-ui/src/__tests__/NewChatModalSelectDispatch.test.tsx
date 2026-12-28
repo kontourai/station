@@ -138,6 +138,7 @@ const selectionModelState = {
   agentConnections: [] as unknown[],
   recommendedAgent: AGENT as AgentData | undefined,
   loading: false,
+  stillAnswering: [] as Array<{ id: string; name: string; noAnswer: boolean }>,
   refreshSetup: undefined as (() => Promise<void>) | undefined,
 };
 
@@ -337,6 +338,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
     setModelChoices: vi.fn(),
     modelsForAgent: () => selectionModelState.models,
     executionModelsForAgent: () => selectionModelState.models,
+    stillAnsweringFor: () => selectionModelState.stillAnswering,
     modelChoiceKey: (agent: AgentData) => agent.slug,
     defaultEffectiveModelForAgent: () => ({
       id: undefined,
@@ -385,6 +387,7 @@ afterEach(() => {
   experienceInventory.current = { experiences: [], diagnostics: [] };
   featurePreviews.current = [{ id: 'visual-skills', enabled: true }];
   selectionModelState.isGlobal = true;
+  selectionModelState.stillAnswering = [];
   selectionModelState.selectedProject = undefined;
   selectionModelState.agents = [AGENT];
   selectionModelState.scopedAgents = null;
@@ -479,6 +482,18 @@ test('the box says first of all that the Agent’s engine needs a sign-in', asyn
   );
   const needs = 'Codex needs you to sign in.';
   const context = /With no message, Start puts this context/;
+  // The engine refused a login it had: Station lets the Agent try again.
+  selectionModelState.agents = [AUTHORED_CODEX];
+  selectionModelState.recommendedAgent = AUTHORED_CODEX;
+  selectionModelState.agentConnections = [
+    { ...codex, config: { signInRefused: true } },
+  ];
+  render(box());
+  expect(await screen.findByText(needs)).toBeTruthy();
+  cleanup();
+  selectionModelState.agents = [signedOut];
+  selectionModelState.recommendedAgent = signedOut;
+  selectionModelState.agentConnections = [codex];
   render(box());
   expect(await screen.findByText(needs)).toBeTruthy();
   expect(screen.queryByText(context)).toBeNull();
@@ -644,6 +659,24 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     expect(
       document.querySelector('.new-chat-modal__model-picker-backdrop'),
     ).toBeNull();
+  });
+
+  test('an Agent whose engine is still asked for its models keeps its model control', () => {
+    selectionModelState.agents = [AGENT];
+    const trigger = () =>
+      document.querySelector<HTMLButtonElement>(
+        '.new-chat-modal__model-trigger',
+      );
+    selectionModelState.stillAnswering = [
+      { id: 'codex', name: 'Codex', noAnswer: false },
+    ];
+    renderModal();
+    expect(trigger()?.disabled).toBe(false);
+    cleanup();
+    // Everybody has answered and there is none: nothing to open.
+    selectionModelState.stillAnswering = [];
+    renderModal();
+    expect(trigger()?.disabled ?? true).toBe(true);
   });
 
   test('Enable refuses a missing Station account before creating an Agent', () => {
@@ -2355,6 +2388,25 @@ describe('the start composer in the dock', () => {
     ).toBeTruthy();
     expect(message().value).toBe('From Home');
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test('a chip Model that is not listed yet starts while its provider is still answering', async () => {
+    selectionModelState.models = [{ id: 'other-model' }];
+    selectionModelState.stillAnswering = [
+      { id: 'proxy', name: 'Proxy', noAnswer: false },
+    ];
+    const onSelect = start(vi.fn(), {
+      initialPrompt: 'From Home',
+      startSelection: {
+        context: '__global__',
+        agentSlug: 'assistant',
+        model: { modelId: 'proxy-model', providerOptions: {} },
+      },
+    });
+    await waitFor(() => expect(startButton().disabled).toBe(false));
+    fireEvent.click(startButton());
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/no longer available/)).toBeNull();
   });
 
   test('Start on a chip Model the catalog still lists starts', async () => {

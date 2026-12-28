@@ -55,6 +55,8 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   type EnvironmentRef,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -6972,13 +6974,15 @@ export function createOrchestrationRoutes(
           },
           403,
         );
-      // The caller's stated engine no longer holds: a conflict with the
-      // current binding, carrying its code so a delegating caller can tell it
+      // The caller's stated engine no longer holds or can't take work now: a
+      // conflict with the current binding, carrying its code so a delegating caller can tell it
       // from malformed input. Nothing was started.
       if (
         wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
         wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
         wrappedCode === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+        wrappedCode === ENGINE_NO_ANSWER_CODE ||
+        wrappedCode === ENGINE_NOT_READY_CODE ||
         wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
         (wrappedCode !== undefined &&
           continuationWorkspaceCodes.has(wrappedCode))

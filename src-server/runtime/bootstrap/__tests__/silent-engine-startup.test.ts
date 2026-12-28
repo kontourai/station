@@ -198,6 +198,7 @@ function createRuntime(options: {
     timers: () => runtime.timers,
     delaysMs: [20],
   });
+  runtime.agentConfigurationMutationsClosed = false;
   cleanups.push(() => runtime.builtinEngineRecheck.update(false));
   return {
     runtime,
@@ -205,6 +206,11 @@ function createRuntime(options: {
     reload,
     start: (): Promise<{ connectionId: string } | null> =>
       runtime.resolveBuiltinEngineBinding({ ...stored }),
+    /** Station is open: the first look for an engine nobody chose. */
+    open: (): Promise<void> => {
+      runtime.builtinEngineRecheck.begin();
+      return runtime.settleBuiltinEngine();
+    },
   };
 }
 
@@ -227,19 +233,19 @@ async function within<T>(work: Promise<T>, ms = 3_000): Promise<T> {
 }
 
 describe('starting while an engine or model server is silent', () => {
-  test('a silent Ollama server does not delay startup past its limit or cost a healthy engine its answer', async () => {
+  test('a silent Ollama server does not delay startup, or cost a healthy engine its answer', async () => {
     const silent = await silentServer();
-    const { runtime, start, stored } = createRuntime({
+    const { runtime, start, open, stored } = createRuntime({
       adapters: [ollamaAt(silent.url), engine('codex', async () => READY)],
     });
 
-    const binding = await within(start());
+    expect(await within(start())).toBeNull();
+    expect(silent.requests()).toBe(0);
 
-    expect(silent.requests()).toBe(1);
-    // The one limit startup waits for is well inside the 60 s it has.
+    await within(open());
+    expect(silent.requests()).toBeGreaterThan(0);
     expect(Math.max(...requested)).toBeLessThanOrEqual(15_000);
     // Ollama can never run the built-in Agent, so it holds nothing up.
-    expect(binding?.connectionId).toBe('codex');
     expect(stored.builtinAgentEngineConnectionId).toBe('codex');
     const listed = await within<any[]>(
       runtime.connectionService.listRuntimeConnections({
@@ -253,22 +259,24 @@ describe('starting while an engine or model server is silent', () => {
 
   test('two silent engines share one limit, even when one ignores being stopped', async () => {
     const silent = await silentServer();
-    const { start } = createRuntime({
+    const { runtime, start, open } = createRuntime({
       adapters: [
         ollamaAt(silent.url),
         stuckEngine('claude').adapter,
         engine('codex', async () => READY),
       ],
     });
-    const startedAt = performance.now();
     await within(start());
+    const startedAt = performance.now();
+    await within(open());
+    expect(runtime.builtinEngineUndecided()).toBe(true);
     // One scaled 12 s limit and one settlement window, not two of either.
     expect(performance.now() - startedAt).toBeLessThan(1_300);
   });
 
-  test('a silent model connection is not asked at startup, and is listed as unreachable', async () => {
+  test('a silent model connection is not asked for the first engine, and is listed as unreachable', async () => {
     const silent = await silentServer();
-    const { runtime, start } = createRuntime({
+    const { runtime, start, open, stored } = createRuntime({
       adapters: [engine('codex', async () => READY)],
       modelConnections: [
         {
@@ -281,7 +289,9 @@ describe('starting while an engine or model server is silent', () => {
         },
       ],
     });
-    expect((await within(start()))?.connectionId).toBe('codex');
+    await within(start());
+    await within(open());
+    expect(stored.builtinAgentEngineConnectionId).toBe('codex');
     expect(silent.requests()).toBe(0);
 
     const { connections, failures } = await within<any>(
@@ -320,23 +330,50 @@ describe('starting while an engine or model server is silent', () => {
           },
         ],
       });
-      const response = await within(
-        Promise.resolve(
-          createConnectionRoutes(runtime.connectionService).request(path),
-        ),
-      );
-      expect(response.status).toBe(200);
-      const { data } = (await response.json()) as {
-        data: Array<{ id: string; status: string }>;
+      const app = createConnectionRoutes(runtime.connectionService);
+      const statuses = async () => {
+        const response = await within(Promise.resolve(app.request(path)));
+        expect(response.status).toBe(200);
+        const { data } = (await response.json()) as {
+          data: Array<{ id: string; status: string }>;
+        };
+        return Object.fromEntries(data.map((row) => [row.id, row.status]));
       };
-      const status = Object.fromEntries(
-        data.map((row) => [row.id, row.status]),
-      );
+      const waitsForChecks = path === '/' || path === '/agents/catalog';
+      const status = waitsForChecks
+        ? await statuses()
+        : await vi.waitFor(async () => {
+            const known = await statuses();
+            if (path === '/agents') expect(known.codex).toBe('ready');
+            return known;
+          });
       if (path === '/' || path === '/models')
         expect(status['local-models']).toBe('degraded');
       if (path !== '/models')
         expect(status).toMatchObject({ claude: 'degraded', codex: 'ready' });
       // Checks end before the route's own five seconds do.
+      if (waitsForChecks) expect(Math.max(...requested)).toBeLessThan(5_000);
+    },
+  );
+
+  test.each(['/', '/agents/catalog'])(
+    'the Connections list at %s still answers when a ready engine never lists its models',
+    async (path) => {
+      const codex = engine('codex', async () => READY);
+      const never = vi.fn(() => new Promise<never>(() => undefined));
+      codex.listModelCatalog = never;
+      codex.getCommands = never;
+      const { runtime } = createRuntime({ adapters: [codex] });
+      const app = createConnectionRoutes(runtime.connectionService);
+
+      const response = await within(Promise.resolve(app.request(path)));
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: Array<{ id: string; status: string }>;
+      };
+      expect(data.find(({ id }) => id === 'codex')?.status).toBe('ready');
+      expect(never).toHaveBeenCalled();
+      // Its lists end before the route's own five seconds do, too.
       expect(Math.max(...requested)).toBeLessThan(5_000);
     },
   );
@@ -407,12 +444,14 @@ describe('starting while an engine or model server is silent', () => {
 describe('what a silent engine may decide', () => {
   test('nothing is chosen for the person while an engine it could be is silent; its answer decides without a restart', async () => {
     const claude = stuckEngine('claude');
-    const { start, stored, reload } = createRuntime({
+    const { runtime, start, open, stored, reload } = createRuntime({
       adapters: [claude.adapter, engine('codex', async () => READY)],
     });
 
     expect(await within(start())).toBeNull();
+    await within(open());
     expect(stored).toEqual({});
+    expect(runtime.builtinEngineUndecided()).toBe(true);
 
     claude.release(NOT_INSTALLED);
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce(), EVENTUALLY);
@@ -420,6 +459,64 @@ describe('what a silent engine may decide', () => {
       () => expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' }),
       EVENTUALLY,
     );
+  });
+
+  test('a first start asks no engine until Station is open, and then finds it at once', async () => {
+    const asked = vi.fn(async () => READY);
+    const { runtime, start, open, stored } = createRuntime({
+      adapters: [engine('codex', asked)],
+    });
+
+    expect(await within(start())).toBeNull();
+    expect(runtime.builtinEngineUndecided()).toBe(true);
+    // Somebody starts the Agent before Station has finished opening.
+    let settled = false;
+    const early = runtime.settleBuiltinEngine().then(() => (settled = true));
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(asked).not.toHaveBeenCalled();
+    expect(settled).toBe(false);
+
+    await within(open());
+    await within(early);
+    expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' });
+    expect(runtime.boundBuiltinEngine?.connectionId).toBe('codex');
+    expect(runtime.builtinEngineUndecided()).toBe(false);
+  });
+
+  test('who asks while a look is running joins it', async () => {
+    const claude = stuckEngine('claude');
+    const asked = vi.fn(claude.adapter.getPrerequisites);
+    const { runtime, start, open, reload } = createRuntime({
+      adapters: [engine('claude', asked)],
+    });
+    await within(start());
+    const looks = [open(), runtime.settleBuiltinEngine()];
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled(), EVENTUALLY);
+    looks.push(runtime.settleBuiltinEngine());
+    expect(asked).toHaveBeenCalledOnce();
+    claude.release(READY);
+    await within(Promise.all(looks));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(runtime.boundBuiltinEngine?.connectionId).toBe('claude');
+  });
+
+  test('nothing is undecided when no engine is added', async () => {
+    const { runtime, start, open } = createRuntime({ adapters: [] });
+    await within(start());
+    expect(runtime.builtinEngineUndecided()).toBe(false);
+    await within(open());
+  });
+
+  test('nothing is undecided when an engine is chosen, and it is not asked', async () => {
+    const asked = vi.fn(async () => READY);
+    const { runtime, start, open } = createRuntime({
+      chosen: engineConnectionId('claude'),
+      adapters: [engine('claude', asked)],
+    });
+    await within(start());
+    expect(runtime.builtinEngineUndecided()).toBe(false);
+    await within(open());
+    expect(asked).not.toHaveBeenCalled();
   });
 
   test.each([

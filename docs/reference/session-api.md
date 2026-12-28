@@ -1031,6 +1031,19 @@ Stop with the waiting message's `clientTurnId` cancels that start before
 preparation. Its refusal carries `agent_start_cancelled` and the same
 `failurePhase`. A 409 alone does not prove that nothing was sent.
 
+### While the Agent's engine is being asked
+
+Station checks the Agent's own engine at start, even if a list showed it as ready.
+It waits up to 25 seconds for an answer. Either of these refusals means nothing
+was sent.
+
+- `engine_no_answer` means the engine has not answered. Station keeps checking,
+  so the same request can succeed later. A held follow-up keeps its place.
+- `engine_not_ready` means the engine reported it cannot run or is turned off.
+  The error explains what is missing.
+
+Handing work to an Agent is refused with the same two codes.
+
 ### State the account you signed in to
 
 A client that has just had a person sign an engine in, and starts their message on

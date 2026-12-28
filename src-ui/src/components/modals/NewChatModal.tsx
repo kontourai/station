@@ -1261,6 +1261,8 @@ export function NewChatModal({
     const selected = validated.models;
     if (
       choice?.modelId &&
+      // Not listed yet is not gone; the server has the last word at the start.
+      selectionModel.stillAnsweringFor(agent).length === 0 &&
       (returnedFromSetup || options.choice !== undefined
         ? !startModels.some(
             (model) => isChosen(model) && model.available !== false,
@@ -1547,8 +1549,13 @@ export function NewChatModal({
   // A pending global catalog must not obscure an already-resolved ACP or
   // Agent-local catalog. When this Agent has no resolved models yet, keep the
   // shared picker mounted so it still owns focus, Escape, and the close action.
+  // An engine that is still being asked has not said "none" yet.
+  const awaitingModels = (agent: AgentData) =>
+    modelsForAgent(agent).length === 0 &&
+    (modelsLoading ||
+      selectionModel.stillAnsweringFor(agent).some((one) => !one.noAnswer));
   const modelPickerLoading =
-    !!modelPickerAgent && modelsLoading && modelPickerModels.length === 0;
+    !!modelPickerAgent && awaitingModels(modelPickerAgent);
   const pickerProviders = modelPickerProviders(
     modelPickerModels,
     modelConnections,
@@ -3337,7 +3344,7 @@ export function NewChatModal({
               }}
               modelLabelFor={(agent) => modelFor(agent).label}
               modelUnavailableFor={(agent) =>
-                modelsForAgent(agent).length === 0 && !modelsLoading
+                modelsForAgent(agent).length === 0 && !awaitingModels(agent)
               }
               onOpenModel={(agent, trigger) => openModelPicker(agent, trigger)}
               interactionDisabled={checkingSetup || setupReturn.pending}

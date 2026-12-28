@@ -10,7 +10,10 @@ import kiroV3Profile from '../../../providers/__tests__/fixtures/acp-scripted-pr
 import { setProviderAdapterRegistrationProvenance } from '../../../providers/adapter-shape.js';
 import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
 import { OpenCodeAdapter } from '../../../providers/adapters/opencode-adapter.js';
-import { createConnectionInspector } from '../connection-inspector.js';
+import {
+  createConnectionInspector,
+  ENGINE_DISCOVERY_LIMIT_MS,
+} from '../connection-inspector.js';
 
 describe('ConnectionInspector Interface', () => {
   function adapter(provider: string, overrides: Record<string, unknown> = {}) {
@@ -77,6 +80,93 @@ describe('ConnectionInspector Interface', () => {
     expect(listModelCatalog).toHaveBeenCalledTimes(1);
     expect(live.connections[0]).toMatchObject({ status: 'ready' });
     expect(live.connections[0]?.runtimeCatalog?.source).toBe('live');
+  });
+
+  test('an engine that never lists its models or commands ends at a limit, and stays usable', async () => {
+    const limits: AbortController[] = [];
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) => {
+        expect(ms).toBe(ENGINE_DISCOVERY_LIMIT_MS);
+        const limit = new AbortController();
+        limits.push(limit);
+        return limit.signal;
+      });
+    try {
+      const never = vi.fn(() => new Promise<never>(() => undefined));
+      const pending = inspector(
+        adapter('codex', {
+          metadata: { capabilities: ['agent-runtime'] },
+          listModelCatalog: never,
+          getCommands: never,
+        }),
+      ).inspect({ kind: 'runtime-capability-inventory' });
+      const settled = vi.fn();
+      void pending.then(settled);
+      const passTheLimit = async (asked: number) => {
+        await vi.waitFor(() => expect(never).toHaveBeenCalledTimes(asked));
+        expect(settled).not.toHaveBeenCalled();
+        limits.at(-1)!.abort();
+      };
+      await passTheLimit(1);
+      await passTheLimit(2);
+      const { connections } = await pending;
+      expect(connections[0]).toMatchObject({
+        status: 'ready',
+        config: { inspectionPartial: true },
+      });
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  test('an engine whose program said nothing in its time is not verified, not broken', async () => {
+    const program = (reason?: 'timed_out') => ({
+      id: 'codex-cli',
+      name: 'Codex CLI',
+      description: '',
+      status: 'error' as const,
+      category: 'required' as const,
+      ...(reason ? { reason } : {}),
+    });
+    const read = async (row: ReturnType<typeof program>) =>
+      (
+        await inspector(
+          adapter('codex', { getPrerequisites: async () => [row] }),
+        ).inspect({ kind: 'runtime-capability-inventory' })
+      ).connections[0];
+    expect(await read(program('timed_out'))).toMatchObject({
+      status: 'degraded',
+      config: { inspectionPartial: true },
+    });
+    expect(await read(program())).toMatchObject({
+      config: { inspectionPartial: false },
+    });
+  });
+
+  test('asked for one connection, it asks no other engine', async () => {
+    const asked: string[] = [];
+    const engine = (provider: string) =>
+      adapter(provider, {
+        getPrerequisites: async () => {
+          asked.push(provider);
+          return [];
+        },
+      });
+    const { connections } = await createConnectionInspector({
+      adapters: () => [engine('codex'), engine('claude')],
+      appConfig: () => ({}) as never,
+      acpConnections: () =>
+        [{ id: 'kiro', name: 'Kiro', enabled: true }] as never,
+      acpStatus: () => ({}),
+      publicConnection: (identity) => ({
+        id: engineConnectionId(`my-${identity}`),
+        engineId: identity,
+      }),
+      now: () => 0,
+    }).inspect({ kind: 'runtime-capability-inventory', only: 'my-claude' });
+    expect(connections.map(({ id }) => id)).toEqual(['my-claude']);
+    expect(asked).toEqual(['claude']);
   });
 
   // #1208 review: the engine's catalog is decorated with reviewed identity

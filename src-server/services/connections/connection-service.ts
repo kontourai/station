@@ -77,7 +77,7 @@ import {
   setCredentialRecoveryAutomaticPolicy,
   upsertCredentialProfile,
 } from '../../providers/app-home/credential-profile-registry.js';
-import { forgetCliProbes } from '../../providers/auth/shared-cli-probe.js';
+import { clearCliProbes } from '../../providers/auth/shared-cli-probe.js';
 import {
   assertEngineAllowedByManagedPolicy,
   managedEngineEnvironmentLocked,
@@ -290,9 +290,9 @@ class InventorySiblingAbort extends Error {
 
 /**
  * How long one read waits for every readiness check together. A check that has
- * not answered by then costs its own row, never the read. Just above the
- * engines' own ten-second program checks, so those still decide themselves and
- * only a check with no limit of its own is cut off here.
+ * not answered by then costs its own row, never the read. An engine's program
+ * may take longer (30 seconds); the row then says it was not verified, not
+ * that something is wrong.
  */
 const CONNECTION_CHECK_TIMEOUT_MS = 12_000;
 
@@ -301,8 +301,16 @@ interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
   /** Overrides `CONNECTION_CHECK_TIMEOUT_MS` for a read with less time. */
   checkTimeoutMs?: number;
+  /**
+   * `true` ends the engines' models and commands with the checks too, for a
+   * read that has to be over in time. An engine that was still busy with them
+   * is listed without its own list.
+   */
+  discoveryEndsWithChecks?: boolean;
   /** Engines checked at once; one that never answers holds its place. */
   concurrency?: number;
+  /** Only this engine connection, so that it waits for no other one. */
+  only?: string;
   /**
    * `false` reads engines without asking the model connections anything.
    * Station's own engine then reads as having no ready provider.
@@ -319,6 +327,23 @@ function connectionCheckSignal(
   return AbortSignal.timeout(
     options.checkTimeoutMs ?? CONNECTION_CHECK_TIMEOUT_MS,
   );
+}
+
+/** For a provider asked beside everything else, so that nothing waits. */
+const PROVIDER_LIST_LIMIT_MS = 30_000;
+const KNOWN_WITHOUT_LIST_MS = 5_000;
+
+function passedItsTest(check: ConnectionCheckEvidence | null | undefined) {
+  return check?.status === 'passed' && check.source === 'explicit-test';
+}
+
+/** What a provider said when it was last asked. */
+export interface ModelProviderAnswer {
+  prerequisites?: Prerequisite[];
+  modelOptions?: unknown;
+  check?: ConnectionCheckEvidence;
+  /** Station cannot read what is saved about it. */
+  failure?: ConnectionInventoryFailure;
 }
 
 interface ModelCatalogCacheEntry {
@@ -884,6 +909,7 @@ export class ConnectionService {
   /** Serializes stage/delete in this Module; SQLite remains the cross-process truth. */
   private readonly credentialApplicationWork = new Map<string, Promise<void>>();
   private disposed = false;
+  private readonly endsWithThis: Array<() => void> = [];
 
   createCredentialProfileRecoveryAdapter(
     resolveConnectionId: (provider: string) => string | undefined,
@@ -1066,9 +1092,16 @@ export class ConnectionService {
     }
   }
 
+  /** For what is kept about these connections elsewhere, to end with them. */
+  endWith(end: () => void): void {
+    if (this.disposed) end();
+    else this.endsWithThis.push(end);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    for (const end of this.endsWithThis.splice(0)) end();
     for (const unsubscribe of this.launchabilityUnsubscribes.splice(0)) {
       unsubscribe();
     }
@@ -1088,8 +1121,12 @@ export class ConnectionService {
     return failure && !failure.signedInAgainAt ? failure : null;
   }
 
-  /** Which saved account an engine runs on; read only where it matters here. */
-  private async accountsInUse(
+  /**
+   * Which saved account an engine runs on, by connection; read only where it
+   * matters here. Never shown: it tells an answer about one account from one
+   * about another.
+   */
+  async accountsInUse(
     runtimes: readonly { id: string; config: Record<string, unknown> }[],
   ): Promise<ReadonlyMap<string, string | undefined>> {
     const known = runtimes.filter(
@@ -1416,7 +1453,7 @@ export class ConnectionService {
 
   private invalidateUnobservedMutation(): void {
     // Its program, address or sign-in may be another one now.
-    forgetCliProbes();
+    clearCliProbes();
     if (this.launchabilityRevisionSources.length === 0) {
       this.invalidateModelInventory();
     }
@@ -1526,6 +1563,81 @@ export class ConnectionService {
     };
   }
 
+  /** The providers that can serve an LLM, as saved; this asks none of them. */
+  savedModelProviders(): Array<{ id: string; settings: string }> {
+    return this.providerService.listProviderConnections().flatMap((record) => {
+      try {
+        return isLlmModelConnection(toModelConnection(record, []))
+          ? [{ id: record.id, settings: connectionFingerprint(record) }]
+          : [];
+      } catch {
+        // It says so itself, by name, once it is described.
+        return [{ id: record.id, settings: 'unreadable' }];
+      }
+    });
+  }
+
+  /** Asks one provider. It rejects when no answer came before `signal` ended. */
+  async askModelProvider(
+    id: string,
+    signal: AbortSignal,
+  ): Promise<ModelProviderAnswer> {
+    for (;;) {
+      signal.throwIfAborted();
+      const record = this.savedProvider(id);
+      if (!record) throw new Error(`Connection '${id}' not found`);
+      const epoch = this.modelInventoryEpoch;
+      try {
+        const { sources, failures } = await this.discoverModelConnections({
+          connections: [record],
+          signal,
+          checkSignal: signal,
+          // One that passed its test without a list is not waited for long.
+          catalogTimeoutMs: passedItsTest(this.getModelConnectionCheck(id))
+            ? KNOWN_WITHOUT_LIST_MS
+            : PROVIDER_LIST_LIMIT_MS,
+        });
+        if (failures[0]) return { failure: failures[0] };
+        const [source] = sources;
+        if (!source?.answered)
+          throw new Error(`Provider '${id}' gave no answer.`);
+        const { prerequisites, config, readinessEvidence } = source.connection;
+        return {
+          prerequisites,
+          modelOptions: config.modelOptions,
+          check: readinessEvidence?.check,
+        };
+      } catch (error) {
+        // Settings that changed meanwhile say nothing about this provider.
+        if (epoch === this.modelInventoryEpoch) throw error;
+      }
+    }
+  }
+
+  /**
+   * A provider as it is saved now, with what it last answered. Without an
+   * answer, everything only it can tell is left out.
+   */
+  describeModelProvider(
+    id: string,
+    answer?: ModelProviderAnswer,
+  ): ConnectionConfig | undefined {
+    const record = this.savedProvider(id);
+    if (!record) return undefined;
+    const saved = toModelConnection(record, answer?.prerequisites ?? []);
+    const { modelOptions: _saved, ...config } = saved.config;
+    if (!answer) return { ...saved, config };
+    return this.withReadinessEvidence(
+      {
+        ...saved,
+        config: answer.modelOptions
+          ? { ...config, modelOptions: answer.modelOptions }
+          : saved.config,
+      },
+      connectionFingerprint(record),
+    );
+  }
+
   async listModelConnections(
     signal?: AbortSignal,
     checkSignal?: AbortSignal,
@@ -1558,6 +1670,7 @@ export class ConnectionService {
       epoch?: number;
       concurrency?: number;
       includePrerequisites?: boolean;
+      catalogTimeoutMs?: number;
       abortOnFailure?: (error: unknown) => void;
     } = {},
   ): Promise<{
@@ -1603,7 +1716,7 @@ export class ConnectionService {
             ? await safeListModelCatalog(
                 provider,
                 configuredModelsFor(connection),
-                undefined,
+                options.catalogTimeoutMs,
                 options.signal,
               )
             : { source: 'unavailable', models: [] },
@@ -1658,8 +1771,14 @@ export class ConnectionService {
         },
         connectionFingerprint(connection),
       );
+      const answered =
+        prerequisites !== null &&
+        // Some servers chat and never list models: a test that passed counts.
+        (!discovered.gaveUp ||
+          passedItsTest(projected.readinessEvidence?.check));
       return {
         connection: projected as ConnectionConfig & { kind: 'model' },
+        ...(answered ? { answered } : {}),
         execution: provider?.execution ?? null,
         catalog: {
           source: catalog.source,
@@ -1722,7 +1841,8 @@ export class ConnectionService {
   }> {
     const checkSignal = connectionCheckSignal(options);
     const inventoryPromise =
-      options.includeModelConnections === false
+      options.includeModelConnections === false ||
+      (options.only !== undefined && (await this.needsNoProvider(options.only)))
         ? Promise.resolve({ connections: [], failures: [] })
         : this.listModelConnectionInventory(options.signal, checkSignal);
     const connections = await this.listRuntimeConnectionsForModels(
@@ -1730,6 +1850,17 @@ export class ConnectionService {
       { ...options, checkSignal, boundAdapterObservations: true },
     );
     return { connections, failures: (await inventoryPromise).failures };
+  }
+
+  /** Only Station's own engine is ready or not by what a provider says. */
+  private async needsNoProvider(id: string): Promise<boolean> {
+    return (
+      this.getProviderAdapters().some(
+        (adapter) =>
+          adapter.provider !== 'station-agent' &&
+          engineIdForAdapter(adapter) === id,
+      ) || (await this.getACPConnections()).some((saved) => saved.id === id)
+    );
   }
 
   /**
@@ -1911,7 +2042,9 @@ export class ConnectionService {
       appConfig?: AppConfig;
       signal?: AbortSignal;
       checkSignal?: AbortSignal;
+      discoveryEndsWithChecks?: boolean;
       concurrency?: number;
+      only?: string;
       includeCommands?: boolean;
       includeModelCatalog?: boolean;
       includePrerequisites?: boolean;
@@ -1981,7 +2114,9 @@ export class ConnectionService {
       kind: 'runtime-capability-inventory',
       signal: options.signal,
       checkSignal: options.checkSignal ?? connectionCheckSignal(),
+      discoveryEndsWithChecks: options.discoveryEndsWithChecks,
       concurrency: options.concurrency,
+      ...(options.only === undefined ? {} : { only: options.only }),
       includeCommands: options.includeCommands,
       includeModelCatalog: options.includeModelCatalog,
       includePrerequisites: options.includePrerequisites,
@@ -2408,8 +2543,8 @@ export class ConnectionService {
     id: string,
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<ConnectionConfig | null> {
-    const connections = await this.listConnections(options);
-    return connections.find((connection) => connection.id === id) ?? null;
+    const read = await this.readConnection(id, options);
+    return read.status === 'found' ? read.connection : null;
   }
 
   /**
@@ -2417,6 +2552,8 @@ export class ConnectionService {
    * "that id is saved but could not be read". Discovery drops a row it cannot
    * read from the connections, so searching them alone would call a saved,
    * unreadable provider absent.
+   *
+   * It asks only this one, so no other that is silent holds it up.
    */
   async readConnection(
     id: string,
@@ -2426,8 +2563,18 @@ export class ConnectionService {
     | { status: 'unreadable'; failure: ConnectionInventoryFailure }
     | { status: 'absent' }
   > {
-    const { connections, failures } =
-      await this.listConnectionsWithFailures(options);
+    const provider = this.savedProvider(id);
+    const { connections, failures } = provider
+      ? await this.discoverModelConnections({
+          connections: [provider],
+          signal: options.signal,
+          checkSignal: connectionCheckSignal(options),
+          includePrerequisites: options.includePrerequisites,
+        }).then(({ sources, failures }) => ({
+          connections: sources.map((source) => source.connection),
+          failures,
+        }))
+      : await this.listRuntimeConnectionInventory({ ...options, only: id });
     const connection = connections.find((candidate) => candidate.id === id);
     if (connection) return { status: 'found', connection };
     const failure = failures.find((candidate) => candidate.connectionId === id);

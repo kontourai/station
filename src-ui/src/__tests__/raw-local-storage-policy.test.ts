@@ -45,6 +45,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station:played-notification-sounds', // The last 20 notification ids whose sound this browser already played, so several open tabs do not play one twice (lib/notification-sounds.ts). Ids only, never sent, not a setting; the person's sound choices are saved elsewhere.
   'theme', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
   'station-accent-color', // Read-only first-paint compatibility path; migrated and deleted by the envelope.
+  'station-branding-name-v1', // The App's last name for first paint; shown as text, replaced by the server's answer.
   'station-branding-theme-v1', // Validated branding cache for first paint; re-validated on read. Server data, not a device setting.
   'station-appearance-v1', // The mode and color theme this device last rendered and whether the account supplied them, so startup-theme.js can paint a signed-in person's appearance before first paint. A render cache, not a setting: nothing edits it and the account's answer replaces it (lib/appearance-cache.ts).
   'station-custom-appearance-v1', // The person's custom appearance text the server last accepted, so main.tsx can paint it before first render. Re-parsed and re-sanitized on read, and the server's answer replaces it. Server data, not a device setting (lib/custom-appearance/controller.ts).
@@ -66,6 +67,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'lib/text-is-kept.ts', // Reads the records of lib/kept-text.ts under their own prefix, to tell whether a text is kept; no caller-supplied keys, writes nothing.
   'lib/project-onboarding-recovery.ts', // Exact Project creation/import recovery pointers derive keys from Station authority and Project/request identities; no public raw-key writer.
   'components/chat-dock/conversationContextBoundaryUiState.ts', // Boundary UI state is scoped by conversation id; `key` is module-private and every export takes the semantic id, never a raw key.
+  'components/BrandingThemeBridge.tsx', // One private helper writes the App's look and name under the two station-branding keys above; nothing else can name a key.
   'components/SplitPaneLayout.tsx', // Pane geometry is scoped by the caller-provided pane id.
   'components/split-pane-metrics.ts', // Shared pane restoration reads the same pane-id-scoped geometry key.
   'components/notifications/for-you-seen.ts', // Up to when this device has shown "For you", for the bell's dot: one time under a module-private prefix for each Station address and person, no content. Every write replaces the last, so it grows only with the Stations and people used here. Exports take notifications, never a raw key. Not a setting and never sent.

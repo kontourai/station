@@ -17,6 +17,7 @@ import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionStatusLabel } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import type { AgentFormData } from './types';
 
 type AgentLike = {
@@ -568,7 +569,7 @@ export function groupAgentToolsByServer(agentTools: Tool[]) {
 function isModelConnectionRunnable(
   connection: ConnectionConfig | undefined,
 ): connection is ConnectionConfig {
-  return Boolean(connection?.enabled && connection.status === 'ready');
+  return connection !== undefined && connectionMayStart(connection);
 }
 
 /**

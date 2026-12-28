@@ -48,6 +48,7 @@ import { createProbeClient } from './acp-probe.js';
 import { ACPProcess, type ACPProcessOptions } from './acp-process.js';
 import { antigravityOutcomeProfile } from './antigravity-prompt-outcome.js';
 import {
+  engineAccountChanged,
   engineSignInStatus,
   forgetEngineAuthStatus,
   forgetSharedEngineAccountStatus,
@@ -581,7 +582,7 @@ export class EngineSignInService {
         }
         const signedIn = state === 'succeeded' && view.operation !== 'sign-out';
         if (signedIn) recordEngineAuthenticated(config);
-        else invalidateEngineStatus(config.id);
+        engineAccountChanged(config.id);
         onFinish();
         if (signedIn) this.#onSignedIn?.(config);
       },

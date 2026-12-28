@@ -10,6 +10,7 @@ import {
   ENGINE_DEFAULT_MODEL_LABEL,
   MODEL_NOT_REPORTED,
 } from '../../utils/modelCapabilities';
+import { waitLabel } from '../../utils/readiness-wait';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
@@ -185,11 +186,12 @@ function AgentPickerRow({
               cannot start is already disabled, dimmed, and carries its one
               fixing button (Enable, Connect, Set up, Edit agent) at the end.
               Only a row with no fix of its own (a policy, or no fix kind at
-              all) keeps the badge, so it is never a dead row with no reason.
+              all) keeps the badge, so it is never a dead row with no reason,
+              and one whose engine has not answered yet, which can be chosen.
               When shown it is the SHORT state (archive#4521), the Agents
               list's own word, never the server's paragraph, which stays on
               the row's title and assistive node. */}
-          {!runnable && !agentFixLabel(agent) && (
+          {(runnable ? waitLabel(agent) : !agentFixLabel(agent)) && (
             <AgentReadinessCell agent={agent} part="status" compact />
           )}
         </div>
