@@ -17,6 +17,8 @@ export function pairingReplies(
     createdAt: Date.now(),
     expiresAt: Date.now() + 60_000,
   },
+  /** Set only where the Station gives the owner's own device its standing. */
+  { ownDeviceActsAsOwner }: { ownDeviceActsAsOwner?: true } = {},
 ) {
   const request = {
     requestId: identity.requestId,
@@ -41,6 +43,7 @@ export function pairingReplies(
             ...request,
             status: 'pending',
             deviceOwner,
+            ...(ownDeviceActsAsOwner ? { ownDeviceActsAsOwner } : {}),
             ...(surface === 'app' ? { numberEntry: 'here' } : {}),
           },
         ],
