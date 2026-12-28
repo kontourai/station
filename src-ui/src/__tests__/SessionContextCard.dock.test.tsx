@@ -230,6 +230,7 @@ vi.mock(
 );
 
 vi.mock('../components/coding-layout/DiffPanel', () => ({
+  useWorkingTreeLineCounts: () => undefined,
   ObservedDiffPanel: ({ diff }: { diff: string }) => <pre>{diff}</pre>,
 }));
 
@@ -928,7 +929,9 @@ describe('Details opens from the dock', () => {
     await renderDetailsDock();
     await waitFor(() => expect(card()).not.toBeNull());
     showSurfaceStub.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /Agents — 2 running/ }));
+    fireEvent.click(
+      within(card()!).getByRole('button', { name: /^Agents — 2 running/ }),
+    );
     // A desktop dock places the Agents pane (#2050) rather than the sheet.
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
@@ -2234,7 +2237,7 @@ describe('on a phone', () => {
       dialog.closest('.responsive-surface-overlay')?.hasAttribute('data-sheet'),
     ).toBe(true);
     // The branch is a labelled row here, not a bare line in the actions sheet.
-    expect(dialog.textContent).toContain('Branch');
+    await waitFor(() => expect(dialog.textContent).toContain('Branch'));
     expect(dialog.textContent).toContain('feature/parser');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     await waitFor(() =>

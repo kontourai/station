@@ -638,7 +638,7 @@ describe('ProjectTasksSection', () => {
         .getByRole('link', { name: 'Open Task: Existing task' })
         .closest('article')!,
     );
-    expect(waiting.getByText('Waiting on you')).toBeTruthy();
+    expect(waiting.getByText('Claude Code needs your approval')).toBeTruthy();
     expect(waiting.queryByText(/^(Active |Updated |Working)/)).toBeNull();
     expect(screen.queryByText('Quiet Task')).toBeNull();
     expect(screen.queryByText('Room request')).toBeNull();

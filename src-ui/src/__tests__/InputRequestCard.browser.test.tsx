@@ -65,7 +65,8 @@ test.each([320, 390])(
           }, theme);
           const bounds = await send.boundingBox();
           expect(bounds).not.toBeNull();
-          expect(bounds!.height).toBeGreaterThanOrEqual(44);
+          // Chromium can report 43.999969 for a 44px control.
+          expect(bounds!.height).toBeGreaterThanOrEqual(43.99);
           expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(height);
           expect(
             await sheet.evaluate((el) =>

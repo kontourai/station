@@ -3629,7 +3629,18 @@ describe('thread inbox (#3568)', () => {
     });
 
     test('pressed into a turn that runs now, it goes there and is not held any more', async () => {
-      const world = boot(path(), ports({ steerFidelity: () => 'native' }));
+      const steered: string[] = [];
+      const world = boot(
+        path(),
+        ports({
+          steerFidelity: () => 'native',
+          inspectSteer: () => undefined,
+          steer: async ({ payload: input }) => {
+            steered.push(input.message);
+            return { outcome: 'indeterminate' };
+          },
+        }),
+      );
       await runningFirstTurn(world);
       queue(world, 'a', typed('First.'));
       const store = world.store.threadInboxStore();
@@ -3655,7 +3666,7 @@ describe('thread inbox (#3568)', () => {
       expect(passed).toMatchObject({ model: { override: 'opus' } });
       expect(passed).not.toHaveProperty('heldModel');
       expect(passed).not.toHaveProperty('heldConnection');
-      await vi.waitFor(() => expect(world.adapter.steers).toHaveLength(1));
+      await vi.waitFor(() => expect(steered).toEqual(['First.']));
     });
 
     test('a quick list is asked every 15 s for five minutes, any other every two minutes', () => {
@@ -3909,8 +3920,8 @@ describe('thread inbox (#3568)', () => {
     // Another caller's own words stay out of what others read.
     [
       undefined,
-      'start_refused',
-      'Station could not send this message. Nothing was sent.',
+      'not_permitted',
+      'This message isn’t allowed. Check the chat settings.',
       'Sam’s laptop is not theirs.',
     ],
   ])(
@@ -5803,7 +5814,11 @@ describe('withdrawing several entries, and a sender placement policy (#3628)', (
     const other = 'conversation-2';
     await world.service.dispatch({
       type: 'startSession',
-      input: { threadId: other, provider: 'claude' },
+      input: {
+        threadId: other,
+        provider: 'claude',
+        metadata: { userId: OWNER },
+      },
     });
     await emit(world, 'session.started', {
       threadId: other,

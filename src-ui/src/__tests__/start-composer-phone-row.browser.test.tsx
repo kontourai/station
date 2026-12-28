@@ -208,6 +208,8 @@ const readBar = (page: import('@playwright/test').Page) =>
         text: model.textContent,
         shown: shows(model),
         width: rect(model).width,
+        scrollWidth: model.scrollWidth,
+        clientWidth: model.clientWidth,
         cut: model.scrollWidth > model.clientWidth,
         least,
       },
@@ -232,9 +234,35 @@ const readBar = (page: import('@playwright/test').Page) =>
   });
 
 test('the Claude mark leaves room for the model version when the full name does not fit', async () => {
-  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  // The fixture aborts font requests. Both the model and the Start button
+  // beside it are wider in the Linux fallback than in Station.
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    {},
+    async (page) => {
+      for (const path of [
+        'src-ui/public/fonts/dm-sans-latin.woff2',
+        'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+      ]) {
+        await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+          route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
+        );
+      }
+    },
+  );
   try {
     await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    for (const font of ['400 13px "DM Sans"', '500 13px "Hanken Grotesk"']) {
+      const loaded = await page.evaluate(async (font) => {
+        const faces = await document.fonts.load(font);
+        return faces.some((face) => face.status === 'loaded');
+      }, font);
+      expect(loaded, `Could not load ${font} for the start bar`).toBe(true);
+    }
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     for (const width of [390, 360, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       let caret: number | undefined;
@@ -276,7 +304,7 @@ test('the Claude mark leaves room for the model version when the full name does 
             words.selectNodeContents(label);
             return words.getBoundingClientRect().width;
           });
-          expect(bar.model.width).toBeCloseTo(ink, 0);
+          expect(bar.model.width, at).toBeCloseTo(ink, 0);
         }
       }
     }

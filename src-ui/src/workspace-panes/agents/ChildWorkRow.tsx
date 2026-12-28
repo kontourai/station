@@ -286,10 +286,14 @@ export function ChildWorkRow({
           }
           onClick={open}
         >
-          {openable && <span className="sr-only">Open </span>}
+          {openable && (
+            <>
+              <span className="sr-only">Open</span>{' '}
+            </>
+          )}
           {isDelegate ? <MessageGlyph /> : <AgentGlyph />}
           <span className="agent-line__body">
-            <strong>{row.title}</strong>
+            <strong>{row.title}</strong>{' '}
             <span className="agent-line__meta">
               <span className="agent-line__state">{state}</span>
               {elapsedMs !== undefined && (
@@ -299,7 +303,7 @@ export function ChildWorkRow({
               {detail && (
                 <span className="agent-line__engine"> · {detail}</span>
               )}
-            </span>
+            </span>{' '}
             {outcome}
             {!isDelegate && summary && (
               <span className="agents-pane__result">{summary}</span>

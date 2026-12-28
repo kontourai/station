@@ -206,6 +206,7 @@ export async function makeFirstHistory({
     await makePrivate(gitDir);
     await step('init');
     await initHistory(room, scratch, branch);
+    await step('initialized');
     await mkdir(join(gitDir, 'info'), { recursive: true });
     await writeFile(join(gitDir, 'info', 'exclude'), look.rules);
     const git = cleanGit(folder, gitDir, scratch);
@@ -223,12 +224,14 @@ export async function makeFirstHistory({
         throw error;
       });
     }
+    await step('indexed');
     assertSaved(look.files, await git(['ls-files', '--stage', '-z']));
     await step('commit');
     const tree = (await git(['write-tree'])).trim();
     const commit = (
       await git(['commit-tree', tree, '-m', TRACK_CHANGES_START.message])
     ).trim();
+    await step('commit-object');
     await git(
       ['update-ref', '--stdin'],
       `create refs/heads/${branch} ${commit}\n`,

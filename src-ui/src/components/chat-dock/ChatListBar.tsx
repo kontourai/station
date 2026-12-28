@@ -228,7 +228,7 @@ export function ChatListBar({
           ref={input}
           type="search"
           aria-label="Search chats"
-          placeholder={filter ? 'Search' : 'Search chats'}
+          placeholder={filter || viewChoice ? 'Search' : 'Search chats'}
           value={query}
           onChange={(event) => onQuery(event.target.value)}
           onKeyDown={onKeyDown}
@@ -280,6 +280,7 @@ export function ChatListBar({
         <NewChatAction
           variant="secondary"
           shortLabel="New"
+          title="New chat"
           className="chat-list-bar__new"
           onClick={(event) => onNewChat(event.currentTarget)}
         />

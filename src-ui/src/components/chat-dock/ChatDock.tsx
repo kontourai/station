@@ -7541,7 +7541,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           activeSessionId,
           importedSessionId,
         ])}
-        title={presentationTitle}
+        title={headerTitle || presentationTitle}
         openDelegate={(threadId) => {
           const delegate = orchestrationSessions.find(
             (session) => session.threadId === threadId,

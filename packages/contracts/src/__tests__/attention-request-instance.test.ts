@@ -36,20 +36,8 @@ const fixtures = {
     },
     key: 'automation-stopped:job-1',
   },
-  'message-delivery': {
-    item: {
-      ...row,
-      id: 'message-delivery:chat',
-      kind: 'message-delivery',
-      sessionId: 'session',
-      conversationId: 'chat',
-      count: 1,
-      notSent: 1,
-      source: { threadId: 'session', clientTurnIds: ['turn'] },
-      openHref: '/',
-    },
-    key: 'message-delivery:chat',
-  },
+  // It counts, but asks nothing: what wasn't sent is sent again or discarded.
+  'message-delivery': null,
   // One per asking: the same question asked again is another request.
   'task-question': {
     item: {

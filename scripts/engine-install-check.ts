@@ -27,6 +27,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { invokedDirectly } from './lib/module-entry.mjs';
 
 /** Hermes took more than eight minutes on Windows. */
 const INSTALL_LIMIT_MS = 20 * 60_000;
@@ -514,7 +515,7 @@ async function all() {
   return results.length > 0 && !results.some(whyNot);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (invokedDirectly(import.meta.url)) {
   if (
     process.env.GITHUB_ACTIONS !== 'true' ||
     process.env.RUNNER_ENVIRONMENT !== 'github-hosted'

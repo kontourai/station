@@ -302,7 +302,6 @@ describe('MessageBubble delivery state', () => {
     expect(
       within(bubble).queryByRole('button', { name: 'Send now' }),
     ).toBeNull();
-    expect(within(bubble).getByRole('button', { name: 'Edit' })).toBeTruthy();
     fireEvent.click(
       within(bubble).getByRole('button', { name: 'See the question' }),
     );

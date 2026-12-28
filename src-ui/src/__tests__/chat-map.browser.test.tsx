@@ -126,6 +126,40 @@ test.each([320, 390, 1440])(
         (el) => el.closest('label')!.getBoundingClientRect().right,
       );
       expect(widthAvailable).toBeLessThanOrEqual(width);
+      if (!phone) {
+        const bar = page.locator('.chat-list-bar');
+        const search = bar.getByRole('searchbox', { name: 'Search chats' });
+        const create = bar.getByRole('button', { name: 'New chat' });
+        expect(await create.getAttribute('title')).toBe('New chat');
+        expect((await create.boundingBox())!.width).toBeGreaterThanOrEqual(36);
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          expect(
+            await search.evaluate((field) => {
+              if (!(field instanceof HTMLInputElement))
+                throw new Error('Missing search field');
+              const context = document
+                .createElement('canvas')
+                .getContext('2d')!;
+              context.font = getComputedStyle(field).font;
+              return (
+                context.measureText(field.placeholder).width <=
+                field.clientWidth
+              );
+            }),
+          ).toBe(true);
+          const out = process.env.STATION_AGENTS_PICTURES;
+          if (out) {
+            mkdirSync(out, { recursive: true });
+            await captureSettledScreenshot(
+              page,
+              resolve(out, `list-340-${theme}.png`),
+            );
+          }
+        }
+      }
       const elapsed = await choice.evaluate(async (el) => {
         const start = performance.now();
         if (!(el instanceof HTMLInputElement))
@@ -146,6 +180,7 @@ test.each([320, 390, 1440])(
       await child.waitFor({ timeout: 3000 });
       const rows = page.locator('.chat-map__node');
       expect(await rows.count()).toBeLessThan(100);
+      expect(await rows.locator('.chat-row, .chat-row__right').count()).toBe(0);
       const positions = () =>
         rows.evaluateAll((nodes) =>
           nodes.map((node) => {
@@ -222,6 +257,12 @@ test.each([320, 390, 1440])(
         const detail = page.getByRole('complementary', {
           name: 'Test interrupted saves',
         });
+        await detail.press('Escape');
+        await detail.waitFor({ state: 'detached', timeout: 3000 });
+        expect(
+          await child.evaluate((el) => document.activeElement === el),
+        ).toBe(true);
+        await child.press('Enter');
         await detail
           .getByRole('button', { name: 'Open transcript' })
           .press('Enter');

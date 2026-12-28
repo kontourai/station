@@ -65,10 +65,6 @@
       "count": 1,
       "reason": "The conversation Details sheet keeps its compact title below 374px. Shared composer and transcript-action families, including their responsive overrides, are owned together by control-surfaces.css."
     },
-    "src-ui/src/components/coding-layout/BranchToolbar.css": {
-      "count": 1,
-      "reason": "The commit field and Commit button take the 44px touch height; the chips and Push carry their own hit area."
-    },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
       "count": 1,
       "reason": "The terminal strip, its tab scroller and the new-terminal sheet \u2014 plus the 16px input floor that stops iOS zooming the viewport on focus."
@@ -298,8 +294,8 @@
       "reason": "Under 34rem of the card's own width the ways to look at a request stand above the ways to answer it, with the reason a button is locked between them. It answers to the card, as AttentionCard.css does."
     },
     "src-ui/src/components/chat-dock/ChatListBar.css": {
-      "count": 3,
-      "reason": "Three container queries on the chat list's own width, which the person sets by dragging (240px to half the window), so no screen breakpoint or layout primitive knows it. Two decide how much of New chat, the filter's name and the shortcut fits beside the search field; one shortens the note on what a filter hides."
+      "count": 4,
+      "reason": "Four container queries on the chat list's own width, which the person sets by dragging (240px to half the window), so no screen breakpoint or layout primitive knows it. Three decide how much of New chat, the filter's name and the shortcut fits beside the search field, one of them where the List or Map switch stands there too; one shortens the note on what a filter hides."
     },
     "src-ui/src/components/inbox-row/InboxRow.css": {
       "count": 1,
