@@ -1007,6 +1007,39 @@
 .start-composer[data-open] .start-composer__input {
   --composer-input-padding-block: calc((44px - 1lh) / 2);
 }
+/* The first job fits beside the question on a wide line. Leave room for
+   the controls below them until all three fit, even before the job loads. */
+.start-line:has(.start-composer[data-new])::before {
+  margin-block-end: clamp(
+    0px,
+    (64rem - 100cqi) *
+    1000,
+    44px +
+    var(--k-space-1)
+  );
+}
+.start-composer[data-rest][data-new]:not([data-open]) {
+  & > .start-composer__box {
+    flex-wrap: wrap;
+  }
+  & .start-composer__input:has(+ .start-suggestion) {
+    flex: none;
+    inline-size: 14em;
+  }
+  & .start-composer__bar {
+    min-inline-size: clamp(0px, (64rem - 100cqi) * 1000, 100%);
+  }
+}
+/* On Welcome the job always follows the field. Keep the bar in place when
+   the job arrives or gives way to the person's own message. */
+.start-composer--first-run[data-new] .start-composer__input {
+  min-height: calc(88px + var(--k-space-3));
+}
+.start-composer--first-run[data-new]
+  .start-composer__input:has(+ .start-suggestion) {
+  min-height: 44px;
+  height: 44px;
+}
 /* By its own width, not the window's: beside a chat it is as narrow as on a
    phone. */
 @container start-line (inline-size < 44rem) {
@@ -1014,12 +1047,14 @@
   .start-line::before {
     block-size: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
   }
-  /* Somebody new has a job suggested on a second line (`StartSuggestion.css`). */
-  .start-line:has(.start-composer[data-new])::before {
-    margin-block-end: 36px;
+  /* While there is no suggestion, its line belongs to the field. */
+  .start-composer[data-new]:not(:has(.start-suggestion))
+    .start-composer__input {
+    min-height: calc(88px + var(--k-space-1));
   }
-  .start-composer[data-new] .start-composer__input {
-    min-height: 80px;
+  .start-composer[data-rest][data-new]:not([data-open])
+    .start-composer__input:has(+ .start-suggestion) {
+    inline-size: 100%;
   }
   .start-composer[data-rest]:not([data-open]) {
     & > .start-composer__box {

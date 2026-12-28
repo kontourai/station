@@ -159,7 +159,8 @@
 .home-board {
   --home-line: calc(var(--k-border-thin) * 2);
   --home-row: max(5.5rem, 6.28em);
-  --home-project-row: max(5.75rem, 5.9em);
+  /* Project, Tasks and last work each have a separate 44px target. */
+  --home-project-row: calc(3 * max(44px, 2.5em) + var(--k-border-thin));
   --home-names-row: 0rem;
   display: grid;
   gap: var(--k-space-6) var(--k-space-5);

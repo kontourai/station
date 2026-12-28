@@ -497,7 +497,7 @@ export function StartComposer({
   notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
-  /** A first job, over the empty field, which has a line of room for it. */
+  /** A first job beside or below the empty field. */
   suggestion?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;

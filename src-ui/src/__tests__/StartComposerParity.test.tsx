@@ -2313,15 +2313,9 @@ describe('a first job for somebody new', () => {
       name: 'What would you like done?',
     }) as HTMLTextAreaElement;
   const job = (text: string) =>
-    screen.findByRole(
-      'button',
-      { name: `Use suggestion: ${text}` },
-      { timeout: 15_000 },
-    );
+    screen.findByRole('button', { name: `Try: ${text}` }, { timeout: 15_000 });
   const noJob = () =>
-    expect(
-      screen.queryByRole('button', { name: /^Use suggestion/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Try: / })).toBeNull();
   /** The agent has been looked for, so Start answers to the message. */
   const settled = async () => {
     fireEvent.change(field(), { target: { value: 'A' } });
