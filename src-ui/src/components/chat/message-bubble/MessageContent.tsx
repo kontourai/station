@@ -773,6 +773,7 @@ export function DecisionActionRow({
         once ? (
           <Button
             variant="primary"
+            data-allows=""
             disabled={busy || allowOnceDisabled}
             // A session grant is an allow too; its overflow item cannot show
             // progress, so the primary allow carries it.

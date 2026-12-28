@@ -9,6 +9,29 @@
   overflow-wrap: anywhere;
 }
 
+/* The way to the chat: as tall as a finger needs, without taking that room. */
+a.chat-needs__title {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-block: calc(-1 * var(--k-space-3));
+  padding-block: var(--k-space-3);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.chat-needs__title:hover {
+  text-decoration: underline;
+}
+
+.chat-needs__arrow {
+  inline-size: 0.75em;
+  block-size: 0.75em;
+  flex: none;
+  color: var(--k-text-muted);
+}
+
 /* Each thing in a frame of its own, so its buttons are plainly its own. */
 .chat-needs[data-several] > :is(.attention-item, .needs-list) {
   margin: var(--k-space-3) var(--k-space-4) 0;
@@ -33,6 +56,11 @@
 
 .chat-needs[data-several] > .attention-item {
   padding: var(--k-space-3);
+}
+
+/* Its mark stands at the first line, as every other. */
+.chat-needs[data-several] .need-row > .need-row__mark {
+  align-self: flex-start;
 }
 
 /* Its mark and words start where those of the request above it do. The words

@@ -9,10 +9,13 @@ import type { ExactRequestDecision } from './RequestInspectionDialog';
 
 export function InboxApprovalDecision({
   item,
+  chatLinked,
   onOpen,
   onDecisionConfirmed,
 }: {
   item: ApprovalAttentionItem | ReviewPendingAttentionItem;
+  /** The chat's name above it leads there already. */
+  chatLinked?: boolean;
   onOpen?: () => void;
   onDecisionConfirmed?: (decision: ExactRequestDecision) => void;
 }) {
@@ -25,6 +28,7 @@ export function InboxApprovalDecision({
         reference={item.requestReference}
         instanceKey={requestInstanceKey(item)}
         openHref={item.openHref}
+        chatLinked={chatLinked}
         onOpen={onOpen}
         onConfirmed={onDecisionConfirmed}
       />

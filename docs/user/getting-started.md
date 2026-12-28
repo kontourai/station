@@ -1776,7 +1776,8 @@ screen the entry you choose opens between the two lists.
 **Notification settings** are behind the gear, on a phone in the **⋯** menu.
 
 A chat stands here once, however many things are open in it. Its card names each
-of them, and every request keeps its own text and buttons.
+of them, and every request keeps its own text and buttons. Choose the chat's name
+to open it.
 
 If a message could not be sent, its text is kept on this device. **Open chat**
 leads to where you can send it. **Send again** and **Discard message** are in the

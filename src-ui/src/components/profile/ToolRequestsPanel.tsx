@@ -208,6 +208,7 @@ function ToolRequest({
         {state?.ready ? (
           <Button
             variant="primary"
+            data-allows=""
             pending={change.isPending}
             onClick={() => void act('complete').catch(() => {})}
           >

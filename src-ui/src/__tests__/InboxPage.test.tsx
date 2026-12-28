@@ -443,6 +443,31 @@ test('one number stands at the bell and over the list, whatever the rows are', (
   expect(within(finishedRegion()).getByText('An older failure')).toBeTruthy();
 });
 
+test("a card's chat name leads to the chat, so its request has no link of its own", async () => {
+  matrixServer();
+  attention = {
+    items: [
+      { ...failed('menu', { title: 'Menu for tomorrow' }), sessionId: 'menu' },
+      {
+        ...approval('one'),
+        sessionId: 'menu',
+        openHref: '/?chat=menu&dock=open',
+        requestReference: lifecycleReference,
+      },
+    ] as AttentionItem[],
+    pendingCount: 2,
+    needsYouCount: 1,
+  };
+  mount();
+  const card = within(
+    screen.getByRole('region', { name: 'Menu for tomorrow' }),
+  );
+  await card.findByRole('button', { name: 'Approve once' });
+  expect(card.queryByRole('link', { name: 'Open chat' })).toBeNull();
+  fireEvent.click(card.getByRole('link', { name: 'Menu for tomorrow' }));
+  expect(new URLSearchParams(window.location.search).get('chat')).toBe('menu');
+});
+
 /** The page's and the bell's card of one chat. */
 const cardsOf = (chat: string) => screen.getAllByRole('region', { name: chat });
 

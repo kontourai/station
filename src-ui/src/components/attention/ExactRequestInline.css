@@ -99,21 +99,14 @@
 }
 
 /* On a card the request has its room before it is read: one line, as most are,
-   and the bar. Up to four lines are shown until the person unfolds it. */
+   and its row of buttons. Up to four lines are shown until it is unfolded. */
 .exact-request--card {
+  container-type: inline-size;
   --exact-request-line: calc(var(--k-text-sm) * 1.5);
   --exact-request-button: max(
     32px,
     var(--st-control-h),
     var(--touch-target-min, 0px)
-  );
-  --exact-request-bar: var(--exact-request-button);
-  min-block-size: calc(
-    var(--exact-request-line) +
-    3 *
-    var(--k-space-2) +
-    2px +
-    var(--exact-request-bar)
   );
 }
 
@@ -132,43 +125,29 @@
 }
 
 .exact-request--card > .exact-request__bar {
-  min-block-size: var(--exact-request-bar);
+  min-block-size: var(--exact-request-button);
   margin-block-start: auto;
 }
 
-/* Why "Allow" is locked. */
-.exact-request__reason:empty {
-  display: none;
-}
-
+/* Why "Allow" is locked, below the buttons: they stay where they are when it
+   goes. */
 .exact-request__reason {
+  flex: 1 0 100%;
   margin: 0;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   line-height: calc(var(--k-text-sm) * 1.5);
+  text-align: end;
+}
+.exact-request__reason:empty {
+  display: none;
 }
 
-/* A narrow card: the ways to look above the ways to answer, and the reason
-   last, so that the buttons stay where they are when it goes. */
-@container (inline-size < 34rem) {
-  .exact-request--card {
-    --exact-request-bar: calc(2 * var(--exact-request-button));
-  }
+/* Too narrow for one row: the ways to look above the ways to answer. */
+@container (inline-size < 13rem) {
   .exact-request--card > .exact-request__bar {
+    min-block-size: calc(2 * var(--exact-request-button));
     row-gap: 0;
-    align-content: start;
-  }
-  .exact-request--card > .exact-request__bar > * {
-    flex: 1 0 100%;
-    min-block-size: var(--exact-request-button);
-  }
-  .exact-request--card .exact-request__actions {
-    row-gap: 0;
-  }
-  .exact-request--card .exact-request__reason {
-    flex: 1 0 100%;
-    order: 1;
-    text-align: end;
   }
 }
 

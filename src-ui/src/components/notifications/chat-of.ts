@@ -15,7 +15,11 @@ export function chatOf(
     forAttention: (item: AttentionItem) => readonly InboxContextPart[];
     chatName: (item: AttentionItem) => string | undefined;
   },
-): { name?: string; context: readonly InboxContextPart[] } {
+): {
+  name?: string;
+  href?: string;
+  context: readonly InboxContextPart[];
+} {
   const entries = rows.flatMap(({ item }) =>
     item.kind === 'request'
       ? [item.item]
@@ -26,6 +30,7 @@ export function chatOf(
   const [first] = entries;
   return {
     name: entries.map(chatName).find(Boolean),
+    href: first?.openHref,
     context: first
       ? forAttention(first).filter(({ kind }) => kind !== 'chat')
       : [],

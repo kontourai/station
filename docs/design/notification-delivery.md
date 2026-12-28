@@ -118,7 +118,11 @@ you** number counts: the page, the bell, a Project's badge and the app icon. It
 counts requests and also chats that failed or were cut off. A chat counts once,
 however many things are open in it, and stands in the lists as one card that
 names each of them. `needsYouKey` says what an entry counts as, for the number
-and the lists alike. Each request in a card keeps its own text and buttons. An entry
+and the lists alike. The chat's name stands on top and opens it. Each request in
+a card keeps its own text and buttons. What the requests of a list ask appears at
+once, and a button that allows something takes no press for half a second after it
+moved or appeared (`useStillBeforeAllow`), so a press meant for one card can't
+reach another. Refusing stays open. An entry
 leaves when it is answered, opened, continued or marked done; the Station keeps
 that per person, so it holds on every device. A snoozed entry is out of the
 number until its time, or until something new needs the person. Chats that one

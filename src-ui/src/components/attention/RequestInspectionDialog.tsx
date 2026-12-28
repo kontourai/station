@@ -150,6 +150,9 @@ export function useExactRequestDecision(
       ? content.data
       : undefined;
   const canApprove = digest === undefined || loadedContent !== undefined;
+  /** All of it is on its way, and may be longer than what is here now. */
+  const contentLoading =
+    !!digest && open?.canRespond === true && content.isFetching;
   const currentContentMatches = () => {
     const latest =
       queryClient.getQueryData<AttentionRequestInspection>(inspectionKey);
@@ -414,6 +417,7 @@ export function useExactRequestDecision(
     attempted,
     canDecide,
     canApprove,
+    contentLoading,
     contentPreview,
     contentUnavailable: !!digest && !canApprove && !content.isFetching,
     capacityReached,

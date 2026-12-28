@@ -372,7 +372,8 @@
   gap: var(--k-space-1);
 }
 
-.attention-item__footer > .exact-request {
+/* The footer's distance is enough, as above a request's box. */
+.attention-item__footer > :is(.exact-request, .attention-answer) {
   margin-top: 0;
 }
 

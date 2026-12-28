@@ -150,6 +150,7 @@ export function AttentionCard({
   proposalActions,
   markDoneAvailable = true,
   within,
+  chatLinked = false,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -172,6 +173,8 @@ export function AttentionCard({
   markDoneAvailable?: boolean;
   /** The name of the chat whose card it stands in, which says it already. */
   within?: string;
+  /** That name leads to the chat, so the card needs no link of its own. */
+  chatLinked?: boolean;
   /** The bell's narrow panel: only the facts that tell work apart. */
   compactContext?: boolean | 'with-station';
   /**
@@ -315,6 +318,7 @@ export function AttentionCard({
           item={item}
           dismissInMenu={menuMode}
           onOpen={onOpen}
+          chatLinked={chatLinked}
           confirmedDecision={confirmedDecision}
           proposalActions={proposalActions}
           onDecisionConfirmed={
@@ -397,8 +401,10 @@ const loadToolRequestPanel = () =>
 export function AttentionDecisionReceipt({
   item,
   label,
+  chatLinked = false,
   onOpen,
 }: {
+  chatLinked?: boolean;
   item: AttentionItem;
   label: string;
   onOpen?: () => void;
@@ -408,7 +414,7 @@ export function AttentionDecisionReceipt({
       {label}{' '}
       {isPeerHostedAttentionItem(item) ? (
         <OpenSessionLink href={item.openHref} label="Open in activity" />
-      ) : item.kind === 'approval' ||
+      ) : chatLinked ? null : item.kind === 'approval' ||
         item.kind === 'review_pending' ||
         item.kind === 'needs_input' ? (
         <InboxOpenChat href={item.openHref} onOpen={onOpen} />
@@ -421,11 +427,13 @@ function AttentionAction({
   item,
   proposalActions: ProposalActionsNow,
   onOpen,
+  chatLinked,
   dismissInMenu,
   confirmedDecision,
   onDecisionConfirmed,
   pendingPairingCount,
 }: {
+  chatLinked: boolean;
   item: AttentionItem;
   proposalActions?: ProposalActions;
   onOpen?: () => void;
@@ -440,6 +448,7 @@ function AttentionAction({
       <div className="exact-request">
         <AttentionDecisionReceipt
           item={item}
+          chatLinked={chatLinked}
           label={confirmedDecision}
           onOpen={onOpen}
         />
@@ -483,6 +492,7 @@ function AttentionAction({
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
+          chatLinked={chatLinked}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -498,6 +508,7 @@ function AttentionAction({
       return (
         <NeedsInputAction
           item={item}
+          chatLinked={chatLinked}
           onOpen={onOpen}
           onAnswered={
             onDecisionConfirmed && (() => onDecisionConfirmed('answered'))
@@ -508,6 +519,7 @@ function AttentionAction({
       return dismissInMenu ? (
         <InboxApprovalDecision
           item={item}
+          chatLinked={chatLinked}
           onOpen={onOpen}
           onDecisionConfirmed={onDecisionConfirmed}
         />
@@ -826,6 +838,7 @@ function ProposedChangeActions({
         <NoticeAction
           type="button"
           className="notice-action--primary"
+          data-allows=""
           disabled={decision.pending}
           onClick={() =>
             decision.decide(item.source.proposedChangeId, 'approve')
@@ -929,6 +942,7 @@ function ApprovalActions({
             key={action.id}
             type="button"
             className={`notice-action--${action.variant ?? 'secondary'}`}
+            data-allows={action.id === 'decline' ? undefined : ''}
             disabled={mutation.isPending}
             onClick={() => decide(action.id)}
           >
@@ -1060,6 +1074,7 @@ function PeerRequestDecisionActions({
             <NoticeAction
               key={decision}
               type="button"
+              data-allows={decision === 'accept' ? '' : undefined}
               className={
                 decision === 'accept'
                   ? 'notice-action--primary'
@@ -1159,16 +1174,19 @@ function PeerInputAnswer({
 
 function NeedsInputAction({
   item,
+  chatLinked,
   onOpen,
   onAnswered,
 }: {
   item: NeedsInputAttentionItem;
+  chatLinked: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
 }) {
   return item.requestType === 'input' && item.inputReference ? (
     <ScopedInputReply
       item={{ ...item, inputReference: item.inputReference }}
+      chatLinked={chatLinked}
       onOpen={onOpen}
       onAnswered={onAnswered}
     />
@@ -1178,9 +1196,11 @@ function NeedsInputAction({
 }
 function ScopedInputReply({
   item,
+  chatLinked,
   onOpen,
   onAnswered,
 }: {
+  chatLinked: boolean;
   onOpen?: () => void;
   onAnswered?: () => void;
   item: NeedsInputAttentionItem & { inputReference: AttentionRequestReference };
@@ -1210,7 +1230,7 @@ function ScopedInputReply({
       ) : (
         <p role="status">Connect to this Station to answer.</p>
       )}
-      <InboxOpenChat href={item.openHref} onOpen={onOpen} />
+      {!chatLinked && <InboxOpenChat href={item.openHref} onOpen={onOpen} />}
     </>
   );
 }

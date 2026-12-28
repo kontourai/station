@@ -3,6 +3,8 @@ import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { PluginProposalAttentionActions } from '../../components/attention/PluginProposalAttentionActions';
+import { RequestsTogether } from '../../components/attention/requests-together';
+import { useStillBeforeAllow } from '../../components/attention/still-before-allow';
 import { unavailableSourcesNotice } from '../../components/attention/UnavailableAttentionSources';
 import {
   AttentionDraftContext,
@@ -155,6 +157,7 @@ function Inbox({
   const needsColumn = useRef<HTMLDivElement>(null);
   const finishedColumn = useRef<HTMLDivElement>(null);
   const middle = useRef<HTMLDivElement>(null);
+  useStillBeforeAllow(ref);
   const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
   useEffect(() => toastStore.settleTurns(() => true), []);
@@ -323,12 +326,19 @@ function Inbox({
   /** A chat's card: in the list, or whole in the middle. */
   const chatCard = ({ key: chat, rows }: (typeof cards)[number]) => {
     const several = rows.length > 1;
-    const { name = several ? 'Chat' : undefined, context } = chatOf(
-      rows,
-      contextFor,
-    );
+    const {
+      name = several ? 'Chat' : undefined,
+      href,
+      context,
+    } = chatOf(rows, contextFor);
     return (
-      <ChatNeeds key={chat} title={name} context={context} several={several}>
+      <ChatNeeds
+        key={chat}
+        title={name}
+        href={href}
+        context={context}
+        several={several}
+      >
         {rows.map(({ key, item: entry, gone }) => {
           if (entry.kind === 'automation') return null;
           if (entry.kind === 'unsent')
@@ -361,6 +371,7 @@ function Inbox({
               item={item}
               context={contextFor.forAttention(item)}
               within={name}
+              chatLinked={Boolean(name && href)}
               pendingPairingCount={pendingPairingCount}
               proposalActions={PluginProposalAttentionActions}
               focused={key === linked}
@@ -584,51 +595,57 @@ function Inbox({
   );
 
   return (
-    <div className="inbox-page" ref={ref} data-columns={columns}>
-      <div className="inbox-page__column" ref={needsColumn}>
-        {needsYou}
-        <WorkingNow authority={authority} folded={columns === 1} model={work} />
-        <ForYou />
-      </div>
-      {selected && chosen && (
-        <div className="inbox-page__middle" ref={middle}>
-          <AttentionDraftContext.Provider value={setEdit}>
-            <InboxDetail
-              entryKey={selected}
-              entry={chosen}
-              authority={authority}
-              completion={completion}
-              context={
-                chosen.kind === 'finished'
-                  ? contextFor.forNotification(chosen.item)
-                  : chosen.kind === 'update'
-                    ? contextFor.forAttention(chosen.update.item)
-                    : []
-              }
-              card={cards.filter(({ key }) => key === selected).map(chatCard)}
-              unsentRow={
-                chosen.kind === 'unsent' && station ? (
-                  <UnsentRow message={chosen.message} station={station} />
-                ) : null
-              }
-              ownStepRow={
-                chosen.kind === 'update' ? (
-                  <InboxUpdateRows
-                    rows={[chosen.update]}
-                    inbox={inbox}
-                    completion={completion}
-                  />
-                ) : null
-              }
-            />
-          </AttentionDraftContext.Provider>
+    <RequestsTogether>
+      <div className="inbox-page" ref={ref} data-columns={columns}>
+        <div className="inbox-page__column" ref={needsColumn}>
+          {needsYou}
+          <WorkingNow
+            authority={authority}
+            folded={columns === 1}
+            model={work}
+          />
+          <ForYou />
         </div>
-      )}
-      <DiscardModal />
-      <div className="inbox-page__column" ref={finishedColumn}>
-        {finished}
+        {selected && chosen && (
+          <div className="inbox-page__middle" ref={middle}>
+            <AttentionDraftContext.Provider value={setEdit}>
+              <InboxDetail
+                entryKey={selected}
+                entry={chosen}
+                authority={authority}
+                completion={completion}
+                context={
+                  chosen.kind === 'finished'
+                    ? contextFor.forNotification(chosen.item)
+                    : chosen.kind === 'update'
+                      ? contextFor.forAttention(chosen.update.item)
+                      : []
+                }
+                card={cards.filter(({ key }) => key === selected).map(chatCard)}
+                unsentRow={
+                  chosen.kind === 'unsent' && station ? (
+                    <UnsentRow message={chosen.message} station={station} />
+                  ) : null
+                }
+                ownStepRow={
+                  chosen.kind === 'update' ? (
+                    <InboxUpdateRows
+                      rows={[chosen.update]}
+                      inbox={inbox}
+                      completion={completion}
+                    />
+                  ) : null
+                }
+              />
+            </AttentionDraftContext.Provider>
+          </div>
+        )}
+        <DiscardModal />
+        <div className="inbox-page__column" ref={finishedColumn}>
+          {finished}
+        </div>
       </div>
-    </div>
+    </RequestsTogether>
   );
 }
 

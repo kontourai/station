@@ -34,6 +34,7 @@ import {
   exactDecisionReceipt,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
+import { useWaitsForOthers } from './requests-together';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 
@@ -83,6 +84,7 @@ export function ExactRequestInline({
   conversationRow = false,
   reference,
   openHref,
+  chatLinked = false,
   onOpen,
   onConfirmed,
   instanceKey,
@@ -90,6 +92,8 @@ export function ExactRequestInline({
   conversationRow?: boolean;
   reference: AttentionRequestReference;
   openHref?: string;
+  /** The chat's name above it leads there already. */
+  chatLinked?: boolean;
   onOpen?: () => void;
   onConfirmed?: (decision: ExactRequestDecision) => void;
   instanceKey?: string;
@@ -118,6 +122,7 @@ export function ExactRequestInline({
         conversationRow={conversationRow}
         reference={reference}
         openHref={openHref}
+        chatLinked={chatLinked}
         onOpen={onOpen}
         onConfirmed={onConfirmed}
         instanceKey={instanceKey}
@@ -131,11 +136,13 @@ function ExactRequestDecisionRow({
   authority,
   reference,
   openHref,
+  chatLinked,
   onOpen,
   onConfirmed,
   instanceKey,
 }: {
   conversationRow: boolean;
+  chatLinked: boolean;
   authority: CapturedAuthority;
   reference: AttentionRequestReference;
   openHref?: string;
@@ -171,7 +178,16 @@ function ExactRequestDecisionRow({
     initialDelayMs: 1_500,
     intervalsMs: [2_500, 5_000],
   });
-  const openLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
+  const chatLink = <InboxOpenChat href={openHref} onOpen={onOpen} />;
+  const waits = useWaitsForOthers(
+    !conversationRow && (query.isLoading || decision.contentLoading),
+  );
+  // The room it had, kept while it is read again.
+  const height = useRef<number>(undefined);
+  const shown = result?.state === 'open' && !waits;
+  useLayoutEffect(() => {
+    if (shown) height.current = rowRef.current?.offsetHeight;
+  });
   let state: ReactNode;
   if (response.isError) {
     state = (
@@ -234,6 +250,8 @@ function ExactRequestDecisionRow({
   }
   if (conversationRow && !result?.state) return null;
   const openRequest = result?.state === 'open' ? result : undefined;
+  // Where the chat is the next step, the request says so and leads there.
+  const openLink = chatLinked && !state ? null : chatLink;
   const evidence = conversationRow
     ? openRequest?.body
     : (decision.contentPreview ?? openRequest?.decisionBody);
@@ -250,7 +268,7 @@ function ExactRequestDecisionRow({
       decision={response.variables.decision}
       openLink={openLink}
     />
-  ) : openRequest ? (
+  ) : openRequest && !waits ? (
     <ExactDecisionControls
       key={command}
       command={command}
@@ -265,7 +283,7 @@ function ExactRequestDecisionRow({
         decision.decide(choice);
       }}
     />
-  ) : query.isLoading && !conversationRow ? (
+  ) : (query.isLoading || waits) && !conversationRow ? (
     // The same box and bar as the request, so its arrival moves nothing.
     <>
       <div className="exact-request__box">
@@ -278,7 +296,7 @@ function ExactRequestDecisionRow({
   ) : (
     <>
       {state}
-      {openLink}
+      {chatLink}
     </>
   );
   // On a conversation row the request is one line, whatever it holds: the
@@ -304,6 +322,11 @@ function ExactRequestDecisionRow({
       data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
       ref={rowRef}
+      style={
+        query.isLoading && height.current
+          ? { minBlockSize: height.current }
+          : undefined
+      }
     >
       {summary ? (
         <>
@@ -476,7 +499,6 @@ function ExactDecisionControls({
       )}
       <div className="exact-request__bar">
         <div className="exact-request__links">
-          {/* First, where it already stood while the request loaded. */}
           {openLink}
           <button
             className="exact-request__toggle"
@@ -501,8 +523,6 @@ function ExactDecisionControls({
         </div>
         {canShowDecision && !state && (
           <div className="exact-request__actions">
-            {/* Beside or below the buttons, so its words never move them. */}
-            <p className="exact-request__reason">{lockedReason}</p>
             <DecisionActionRow
               body={body}
               busy={!decision.canDecide}
@@ -529,6 +549,10 @@ function ExactDecisionControls({
               }}
             />
           </div>
+        )}
+        {/* Below the buttons, so its words never move them. */}
+        {canShowDecision && !state && (
+          <p className="exact-request__reason">{lockedReason}</p>
         )}
       </div>
     </>

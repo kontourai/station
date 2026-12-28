@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 import {
+  isPlainLeftClick,
+  navigateToAttentionTarget,
+} from '../../utils/attentionOpen';
+import { ArrowRightGlyph } from '../icons/Glyph';
+import {
   InboxContextLine,
   type InboxContextPart,
 } from '../notifications/inboxContext';
@@ -13,6 +18,8 @@ import './ChatNeeds.css';
  */
 export function ChatNeeds({
   title,
+  href,
+  onOpen,
   context,
   compactContext,
   several,
@@ -20,6 +27,9 @@ export function ChatNeeds({
 }: {
   /** The chat's name, as its list has it; none for what belongs to no chat. */
   title?: string;
+  /** Where its name leads. */
+  href?: string;
+  onOpen?: () => void;
   context: readonly InboxContextPart[];
   compactContext?: boolean | 'with-station';
   several: boolean;
@@ -33,7 +43,23 @@ export function ChatNeeds({
     >
       {title && (
         <div className="chat-needs__head">
-          <span className="chat-needs__title">{title}</span>
+          {href ? (
+            <a
+              className="chat-needs__title"
+              href={href}
+              onClick={(event) => {
+                if (!isPlainLeftClick(event)) return;
+                event.preventDefault();
+                navigateToAttentionTarget(href);
+                onOpen?.();
+              }}
+            >
+              {title}
+              <ArrowRightGlyph className="chat-needs__arrow" />
+            </a>
+          ) : (
+            <span className="chat-needs__title">{title}</span>
+          )}
           <InboxContextLine parts={context} compact={compactContext} />
         </div>
       )}
