@@ -1,0 +1,27 @@
+{
+  "revision": "bd0af1947928e659aeed2c02a0c1fac1cdfe7293",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The macOS build got one last step after its upload that starts the finished app's server; it cannot fail the build. Claims about what is built, signed, staged and published still hold.","inputs":[".github/workflows/nightly-native-stage.yml"]}
+  ]
+}

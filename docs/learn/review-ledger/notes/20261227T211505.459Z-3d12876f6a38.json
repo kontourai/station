@@ -1,0 +1,11 @@
+{
+  "revision": "bd0af1947928e659aeed2c02a0c1fac1cdfe7293",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test that starts short Node children was classified; the described rules did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test that starts short Node children was classified; the described rules did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test that starts short Node children was classified; the described rules did not change.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

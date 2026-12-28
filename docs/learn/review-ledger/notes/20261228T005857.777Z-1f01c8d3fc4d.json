@@ -1,0 +1,7 @@
+{
+  "revision": "2d425de0b44e243b0dfff4bec527669f6f6f149b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Two entries more in the list of suites that walk a folder of their own, each with its reason. The rule that testing.md describes is unchanged.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

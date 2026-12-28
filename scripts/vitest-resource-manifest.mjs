@@ -453,6 +453,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'examples/repository-knowledge-graph/__tests__/repository-knowledge-graph.test.mjs',
   // Real MCP stdio child and a loopback Station session-read fixture.
   'examples/station-sessions-mcp/__tests__/server.process.test.mjs',
+  // Starts tiny loopback servers laid out like a finished macOS app, and the
+  // script that checks one, as short Node children.
+  'scripts/__tests__/packaged-server-start.test.ts',
+  // Lets PowerShell read the Windows app's scenes where it is installed.
+  'scripts/__tests__/desktop-scenes-windows.test.ts',
   // Runs the real portable-archive smoke against a fake archive whose start fails.
   'scripts/__tests__/portable-smoke-diagnostics.test.ts',
   // Copies the tracked tree and runs the repo-governance lane CLI twice (clean and violating).

@@ -1,0 +1,25 @@
+{
+  "revision": "c000cdcab78a8af8dba2ceec4975430ddc38a29d",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Read the passages on the Nightly's order, its publishers and its retry against the workflow: the Mac app's report now also names the source gate in its own condition, as every other job does. It waited for the gate through the native stage before; what runs when, and who publishes, is unchanged.","inputs":[".github/workflows/nightly.yml"]}
+  ]
+}

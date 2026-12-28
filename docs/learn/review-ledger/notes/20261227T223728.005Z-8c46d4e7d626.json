@@ -1,0 +1,7 @@
+{
+  "revision": "8f165b380168f683560f52f8e3bf7bc578c30ff8",
+
+  "notes": [
+    {"path":"README.md","note":"The Nightly guide gained one paragraph on starting the installed Windows app twice; the parts cited here did not change.","inputs":["docs/guides/nightly.md"]}
+  ]
+}
