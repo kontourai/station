@@ -1846,7 +1846,16 @@ describe('Chat Routes: the managed engine allow list (#4515)', () => {
 });
 
 describe('a message arriving during an Agent reload', () => {
-  test.each(['same', 'changed', 'deleted', 'revoked', 'stop', 'timeout'])(
+  const outcomes = [
+    'same',
+    'changed',
+    'deleted',
+    'revoked',
+    'unclear',
+    'stop',
+    'timeout',
+  ];
+  test.each(outcomes)(
     'waits for the writer before preparation: %s',
     async (outcome) => {
       let resume!: () => void;
@@ -1870,7 +1879,11 @@ describe('a message arriving during an Agent reload', () => {
           listProviderConnections: () => [],
         },
         getAgentConfigurationRevision: () => (reading ? null : 2),
-        mayWriteChatConversation: async () => reading || outcome !== 'revoked',
+        mayWriteChatConversation: async () => {
+          if (reading) return true;
+          if (outcome === 'unclear') return { unclear: ['chat-1.json'] };
+          return outcome !== 'revoked';
+        },
         agentConfigurationReload: () => {
           entered();
           return reading ? writer : undefined;
@@ -1941,6 +1954,14 @@ describe('a message arriving during an Agent reload', () => {
           );
         } else {
           if (outcome === 'revoked') expect(result.status).toBe(404);
+          if (outcome === 'unclear') {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              success: false,
+              code: 'chat-owner-unreadable',
+              error: expect.stringContaining('chat-1.json'),
+            });
+          }
           if (outcome === 'deleted' || outcome === 'changed')
             expect(result.status).toBe(409);
           expect(prepareChatRequest).not.toHaveBeenCalled();
