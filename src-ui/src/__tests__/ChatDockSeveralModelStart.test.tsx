@@ -792,7 +792,8 @@ function observeOwnerReads(inventory?: Promise<Response>) {
       )
         return other(input, init);
       reads.push(path);
-      if (path === '/api/conversations' && inventory) return inventory;
+      if (path === '/api/conversations' && inventory)
+        return (await inventory).clone();
       return Response.json(
         {
           success: false,

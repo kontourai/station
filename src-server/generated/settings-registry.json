@@ -791,7 +791,6 @@
       "route": "/settings?view=chat&highlight=chat-auto-float-browser",
       "configKey": "featureSettings"
     },
-    {},
     {
       "id": "theme",
       "label": "Theme",

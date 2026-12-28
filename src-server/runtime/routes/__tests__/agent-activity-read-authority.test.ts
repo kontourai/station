@@ -374,14 +374,14 @@ test("each phone's card lists exactly the sessions that phone's own session list
 
 test('a chat one person snoozed is off their card only', async () => {
   const f = await fixture();
-  f.snoozed.add(`human:device:${f.phone.device.id} cli`);
+  f.snoozed.add(`${LOCAL_OPERATOR_PRINCIPAL_ID} alice`);
   await f.flush();
   const titles = (device: string) => cardTitles(f.cards.get(device)?.at(-1));
   expect(titles(f.phone.device.id)).toEqual([
-    'Task Alice started',
+    'Operator CLI task',
     'Task started on the phone',
   ]);
-  expect(titles(f.alicePhone.device.id)).toContain('Operator CLI task');
+  expect(titles(f.alicePhone.device.id)).toEqual(['Task Alice started']);
 });
 
 test('a phone narrowed below orchestration:read gets one final empty card, then nothing', async () => {

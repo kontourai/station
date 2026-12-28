@@ -1437,16 +1437,16 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       expect(response.status, await response.text()).toBe(200);
     }
     const record = store.recordedChangesStore();
-    const phone = record.person(`human:device:${paired.device.id}`);
+    // RD-2: the operator's own phone is the operator, not somebody beside them.
     const owner = record.person(LOCAL_OPERATOR_PRINCIPAL_ID);
-    expect(phone).toBeDefined();
     expect(owner).toBeDefined();
+    expect(record.person(`human:device:${paired.device.id}`)).toBeUndefined();
     expect(
       record
         .chain({ task: referenceTask! })
         .filter(({ what }) => what.length === 1 && what[0] === 'title')
         .map(({ person }) => person),
-    ).toEqual([phone, owner]);
+    ).toEqual([owner, owner]);
 
     const history = await app.request(
       `/api/tasks/${referenceTask!.id}/history?taskCreatedAt=${encodeURIComponent(referenceTask!.createdAt)}`,
@@ -1589,16 +1589,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         REMOTE_TAILNET_ENV,
       );
     const record = h.store.recordedChangesStore();
-    const database = new DatabaseSync(h.store.databasePath, { readOnly: true });
-    searchCleanup.unshift(async () => database.close());
-    const belongsTo = (principalId: string) =>
-      (
-        database
-          .prepare(
-            'SELECT belongs_to FROM recorded_people WHERE principal_id = ?',
-          )
-          .get(principalId) as { belongs_to: string | null } | undefined
-      )?.belongs_to;
     const people = () =>
       record
         .chain({ task })
@@ -1608,19 +1598,18 @@ describe('device-session chat principal resolution over the REAL auth path (stat
 
     const first = await rename(h.paired.credential, undefined, 'By the owner');
     expect(first.status, await first.text()).toBe(200);
-    // The browser has an entry of its own, and the owner asked for its pairing.
-    const browsersNumber = record.person(browser)!;
-    const ownersNumber = record.person('human:tailscale-serve:owner@github')!;
-    expect(people()).toEqual([browsersNumber]);
-    expect(belongsTo(browser)).toBe(ownersNumber);
+    // RD-2: the browser is the owner's, so the change is the owner's own.
+    const ownersNumber = record.person(LOCAL_OPERATOR_PRINCIPAL_ID)!;
+    expect(ownersNumber).toBeDefined();
+    expect(people()).toEqual([ownersNumber]);
     const second = await rename(h.paired.credential, 'guest', 'By the guest');
     expect(second.status, await second.text()).toBe(200);
     const guestsNumber = record.person(guest.principal.id)!;
     expect(guestsNumber).toBeDefined();
     // The change is the guest's. The browser, and with it the entry from
     // before, stays the owner's.
-    expect(people()).toEqual([browsersNumber, guestsNumber]);
-    expect(belongsTo(browser)).toBe(ownersNumber);
+    expect(people()).toEqual([ownersNumber, guestsNumber]);
+    expect(record.person(browser)).toBeUndefined();
 
     // Somebody else on the guest's own phone is refused, and leaves no trace.
     // A device that is somebody's: `request-change-author.test.ts`.

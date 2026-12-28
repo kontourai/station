@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMemo, useRef } from 'react';
 import { useProjectNames } from '../../hooks/useProjectNames';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
   type HomeWorkItem,
@@ -66,9 +67,11 @@ export function useSavedFileChats(
   /** What the host's list of all chats says, as far as it is loaded. */
   inventory?: readonly ConversationListItem[],
 ) {
+  // RD-7: the host's conversations are the owner's; a guest's app never asks.
+  const member = useIsStationMember();
   const saved = useConversationInventoryQuery({
     source: 'store',
-    enabled: open,
+    enabled: open && !member,
     retry: false,
   });
   const chats = saved.data;

@@ -366,7 +366,7 @@ test('a correction is sent as the value the person typed, from the overflow menu
         screen.getByText('Which version should Station remember?'),
       )
     ).map(({ name }) => name),
-  ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure']);
+  ).toEqual(['Use new', 'Keep current', 'Correct it', 'Not sure', 'Delete']);
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
   fireEvent.click(
     await screen.findByRole('button', { name: /More ways to decide/ }),

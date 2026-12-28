@@ -155,7 +155,7 @@ function prepareForkAdapter(adapter: InstanceType<typeof FileMemoryAdapter>) {
 }
 
 /** `mayStartInProject`, the last of `createConversationRoutes`' parameters. */
-const MAY_START_IN_PROJECT = 30;
+const MAY_START_IN_PROJECT = 31;
 function createForkConversationRoutes(
   ...args: Parameters<typeof createConversationRoutes>
 ) {

@@ -261,7 +261,7 @@ describe('open chat approval status in the dock and mobile inbox', () => {
     // The session's own time: opening its chat just now does not renew it.
     expect(dockRow).toBe(
       within(dock.container).getByRole('button', {
-        name: /^Mismatch demo chat Demo agent, Claude Code Project B Needs approval 1m$/,
+        name: /^Mismatch demo chat Demo agent, Claude Code Project B Needs approval 1m ago$/,
       }),
     );
     expect(

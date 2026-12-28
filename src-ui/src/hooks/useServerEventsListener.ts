@@ -35,7 +35,7 @@ import { subscribeSharedOrchestrationStream } from './orchestration/sharedStream
 type EventHandler = (data: Record<string, unknown>) => void;
 
 /**
- * Rebuilds the plugin registry. `onlyIfChanged` (after a reconnect, authority
+ * Rebuilds the plugin registry. `onlyIfAdmissionChanged` (after a reconnect, authority
  * model E-7) rebuilds it only if a plugin changed while the stream was down,
  * so a turn-off missed then still unloads the plugin. A window that never
  * listed a plugin has nothing to unload, and looks for a first one.
@@ -46,11 +46,12 @@ function refreshPluginRegistry(
   switched = false,
 ): void {
   void import('../core/PluginRegistry')
-    .then(({ pluginRegistry }) =>
-      onlyIfAdmissionChanged
-        ? pluginRegistry.turnOff?.reconcile()
-        : pluginRegistry.reload(changed, switched),
-    )
+    .then(async ({ pluginRegistry }) => {
+      if (!onlyIfAdmissionChanged)
+        await pluginRegistry.reload(changed, switched);
+      else if (pluginRegistry.turnOff) await pluginRegistry.turnOff.reconcile();
+      else pluginRegistry.readAgainQuietly();
+    })
     .catch(() => {});
 }
 

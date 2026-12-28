@@ -4,8 +4,13 @@ import {
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { finishedThread } from '../needs/finished-result';
 import type { InboxUpdate } from './inbox-updates';
+
+/** RD-7: the host's conversations are the owner's; a guest's app never asks. */
+const useOwnersChats = () =>
+  useConversationInventoryQuery({ enabled: !useIsStationMember() });
 
 /**
  * Whether this person has yet to open each chat, by the chat's id and by the
@@ -15,7 +20,7 @@ import type { InboxUpdate } from './inbox-updates';
  * already holds.
  */
 export function useUnreadChats(): ReadonlyMap<string, boolean> {
-  const { data: chats } = useConversationInventoryQuery();
+  const { data: chats } = useOwnersChats();
   const { data: sessions } = useOrchestrationSessionsQuery();
   return useMemo(() => {
     const unread = new Map<string, boolean>();
@@ -41,7 +46,7 @@ export function useUnreadChats(): ReadonlyMap<string, boolean> {
 export function useMarkChatOpened(): (
   row: InboxUpdate,
 ) => (() => Promise<unknown>) | undefined {
-  const { data: chats } = useConversationInventoryQuery();
+  const { data: chats } = useOwnersChats();
   const { data: sessions } = useOrchestrationSessionsQuery();
   const { mutateAsync } = useAcknowledgeConversationMutation();
   return (row) => {
