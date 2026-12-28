@@ -122,6 +122,8 @@ export type StartPickerMenu = {
     | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
+  /** The person chose a Station before choosing an Agent. */
+  forStation?: { id: string; name: string };
   /** With `agents`: Start asks who should do it. */
   asking?: true;
 };
@@ -233,6 +235,8 @@ export function StartPickerMenus({
           })
         }
         onChoose={(agent) => {
+          if (menu.forStation)
+            start.setExecutionEnvironment(agent, menu.forStation.id);
           start.chooseAgent(agent.slug);
           onFeedbackClear();
           close();
@@ -246,7 +250,12 @@ export function StartPickerMenus({
         interactionDisabled={interactionDisabled}
         search={search}
         onSearch={onSearch}
-        notice={viewModel.compatibilityMessage}
+        notice={
+          menu.forStation
+            ? `Runs on ${menu.forStation.name}`
+            : viewModel.compatibilityMessage
+        }
+        forStation={Boolean(menu.forStation)}
         onClose={close}
       />
     );

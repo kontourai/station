@@ -450,6 +450,16 @@ The dock's New chat, open beside those cards, does not ask a second time: it
 leaves out its setup card and says "Choose an engine on Home to start". Where the
 dock covers Home (a phone, full screen), or an Agent was picked in it, it keeps
 the card.
+
+With **Paired Station chats** on and no engine ready here, an eligible
+connected Station gives the draft another way to start. **Choose an engine**
+opens local setup. **Use** names the other Station, or offers a list when
+several are connected. Choosing it checks the connection, then asks for an
+Agent if none was chosen. The draft keeps its text and names the destination.
+Home and the dock wait for a matching Agent and model there. **Use this Station**
+returns to local setup. The dock still asks for a Project on the receiver or
+an explicit choice to start without one.
+
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
 work loads, then stays that size on established Home. While Home cannot yet
