@@ -51,13 +51,8 @@ export function watchForRestart(): () => Promise<boolean> {
   };
 }
 
-/** Settles when the Station on screen answers, and rejects when it doesn't. */
-export async function stationAnswers(): Promise<void> {
-  if (!(await source?.readBootId())) throw new Error('No answer.');
-}
-
 /** Calls `look` when the live stream of the Station on screen comes back. */
-export function onStreamReturn(look: () => void): () => void {
+function onStreamReturn(look: () => void): () => void {
   const apiBase = source?.apiBase;
   const live = () =>
     apiBase !== undefined &&

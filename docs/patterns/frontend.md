@@ -400,8 +400,9 @@ the connection, the page or the Station returns, until it knows. The chip reads
   out not to be saved, the person is told where they are. `keep` fills a form again
   after a reload. Never use it for a form with a secret field.
 
-Name the words of either chip with
-the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets. The chip sits beside its
+Name the words of `WriteOutcome` with
+the `DELETE_WORDS`, `RUN_WORDS` or `INSTALL_WORDS` sets; `SettledOutcome` takes its
+own `words`. Either chip sits beside its
 control, in the slot the layout gives it (`ActionRow` `status`, `PageRow`
 `outcome`, a dialog footer or a card with `lead`), and its responsive rules live
 in the shared `@media` blocks only. `WriteOutcome` renders the chip as one

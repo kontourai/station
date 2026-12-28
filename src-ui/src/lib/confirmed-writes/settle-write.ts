@@ -92,7 +92,7 @@ const SLOW_AFTER_MS = 4_000;
 /** Longer than any plain save, shorter than anybody waits for one. */
 const DECIDE_AFTER_MS = 120_000;
 /** Longer than a restart or an update of the Station takes. */
-export const RESEND_FOR_MS = 5 * 60_000;
+const RESEND_FOR_MS = 5 * 60_000;
 /** An open request this old is no longer expected to answer. */
 const OPEN_REQUEST_MS = 60_000;
 

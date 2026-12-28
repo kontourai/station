@@ -2,7 +2,7 @@ import type { WriteState } from '../hooks/useSettledWrite';
 import { OutcomeChip } from './WriteOutcome';
 
 /** What Station does meanwhile, in a sentence. */
-export const WRITE_NEWS = {
+const WRITE_NEWS = {
   away: 'Station isn’t answering right now. This goes on when it does.',
   looking: 'Station keeps looking and shows it here when it’s done.',
 };
@@ -23,7 +23,7 @@ export interface WriteWords {
   maybe: string;
 }
 
-export const SAVE_WORDS: WriteWords = {
+const SAVE_WORDS: WriteWords = {
   done: 'Saved',
   pending: 'Saving…',
   still: 'Still saving…',
@@ -119,54 +119,3 @@ export function SettledOutcome({
   })();
   return chip;
 }
-
-export const DELETE_WORDS: WriteWords = {
-  done: 'Deleted',
-  pending: 'Deleting…',
-  still: 'Still deleting…',
-  notDone: 'Not deleted',
-  again: 'Delete again',
-  maybe: 'It may have been deleted.',
-};
-
-export const SWITCH_WORDS: WriteWords = {
-  done: 'Switched',
-  pending: 'Switching…',
-  still: 'Still switching…',
-  notDone: 'Not switched',
-  again: 'Switch again',
-  maybe: 'It may have switched.',
-};
-
-export const RUN_WORDS: WriteWords = {
-  done: 'Ran',
-  pending: 'Starting…',
-  still: 'Still starting…',
-  notDone: 'Not run',
-  again: 'Run again',
-  maybe: 'It may have run.',
-};
-
-export const INSTALL_WORDS: WriteWords = {
-  done: 'Installed',
-  pending: 'Installing…',
-  still: 'Still installing…',
-  notDone: 'Not installed',
-  again: 'Install again',
-  maybe: 'It may have been installed.',
-};
-
-/** The chips of any other action: `writeWords('Linked', 'Linking', 'Link')`. */
-export function writeWords(done: string, doing: string, verb: string) {
-  const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1);
-  return {
-    done,
-    pending: `${doing}…`,
-    still: `Still ${lower(doing)}…`,
-    notDone: `Not ${lower(done)}`,
-    again: `${verb} again`,
-    maybe: `It may have been ${lower(done)}.`,
-  } satisfies WriteWords;
-}
-
-export const ADD_WORDS = writeWords('Added', 'Adding', 'Add');
