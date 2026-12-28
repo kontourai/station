@@ -1,0 +1,7 @@
+{
+  "revision": "669898c67ab6654a393a4ce45459fb0d90112c98",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Source size baseline refreshed after merging main at a5ce069046; the ratchet guidance is unchanged.","inputs":["docs/guides/testing.md","scripts/source-size-baseline.json"]}
+  ]
+}

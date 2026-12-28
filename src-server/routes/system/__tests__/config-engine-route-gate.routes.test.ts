@@ -422,7 +422,7 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       );
       const unrelated = s.routes.request(
         '/config/app',
-        put({ defaultMaxTurns: 11 }),
+        put({ terminalHistoryMaxAgeDays: 11 }),
       );
       // Real time: let the first engine's checks finish and reach the lock.
       const until = Date.now() + 20_000;
@@ -442,7 +442,7 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       expect(Date.now() - started).toBeLessThan(10_000);
       expect(
         JSON.parse(readFileSync(join(s.dir, 'config', 'app.json'), 'utf8'))
-          .defaultMaxTurns,
+          .terminalHistoryMaxAgeDays,
       ).toBe(11);
     } finally {
       vi.useRealTimers();
@@ -463,7 +463,7 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       '/config/app',
       put({
         ...routeClaudeCode,
-        defaultMaxTurns: 11,
+        terminalHistoryMaxAgeDays: 11,
       }),
     );
 

@@ -1,0 +1,7 @@
+{
+  "revision": "c25c886e1d6062750169c4d2c098e927c81a3a94",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The ProjectSourcesSection.css change adds only a scroll margin to the checkout repair summary, used when Review checkout scrolls it into view; it changes no rendered pixel of the working configuration capture.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}

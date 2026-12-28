@@ -97,11 +97,24 @@ const REGISTRY_BY_KEY: ReadonlyMap<keyof AppConfig, SettingDefinition> =
  * (`settings-catalog.ts`), so device rows and derived status readings drop out
  * here rather than having to be listed as exclusions.
  */
-const RENDERED_STATION_SETTING_KEYS: readonly (keyof AppConfig)[] = [
+// The switch changes recording only. Explicit reset still names and clears
+// saved retention overrides, including those set through the CLI.
+export const TERMINAL_HISTORY_OVERRIDES = [
+  'terminalHistoryDirectory',
+  'terminalHistoryMaxAgeDays',
+  'terminalHistoryMaxTerminalMiB',
+  'terminalHistoryMaxTotalMiB',
+] as const satisfies readonly (keyof AppConfig)[];
+
+const STATION_RESET_CANDIDATES: readonly (keyof AppConfig)[] = [
   ...new Set(
     SETTINGS_CATALOG.filter(
       (entry) => entry.scope === 'station' || entry.scope === 'defaults',
-    ).flatMap((entry) => entry.configKeys?.slice(0, 1) ?? []),
+    ).flatMap((entry) =>
+      entry.id === 'terminal-history'
+        ? ['terminalHistoryEnabled', ...TERMINAL_HISTORY_OVERRIDES]
+        : (entry.configKeys?.slice(0, 1) ?? []),
+    ),
   ),
 ] as (keyof AppConfig)[];
 
@@ -110,7 +123,7 @@ const RENDERED_STATION_SETTING_KEYS: readonly (keyof AppConfig)[] = [
  * order the page renders them.
  */
 export const RESETTABLE_STATION_SETTING_KEYS: readonly (keyof AppConfig)[] =
-  RENDERED_STATION_SETTING_KEYS.filter((key) => {
+  STATION_RESET_CANDIDATES.filter((key) => {
     const definition = REGISTRY_BY_KEY.get(key);
     if (!definition) return false;
     if (definition.required) return false;

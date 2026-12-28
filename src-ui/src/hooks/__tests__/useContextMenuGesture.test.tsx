@@ -14,12 +14,11 @@ import { useContextMenuGesture } from '../useContextMenuGesture';
 const opened = vi.fn<(name: string) => void>();
 const pressed = vi.fn<(name: string) => void>();
 
-function Item({ name, onOpen }: { name: string; onOpen?: () => void }) {
+function Item({ name, onOpen }: { name: string; onOpen?: () => boolean }) {
   const gesture = useContextMenuGesture({
     onOpen: () => {
       opened(name);
-      onOpen?.();
-      return true;
+      return onOpen?.() ?? true;
     },
   });
   return (
@@ -34,7 +33,15 @@ function List({ replaced = false }: { replaced?: boolean }) {
   const [held, setHeld] = useState(false);
   return (
     <>
-      {!(replaced && held) && <Item name="held" onOpen={() => setHeld(true)} />}
+      {!(replaced && held) && (
+        <Item
+          name="held"
+          onOpen={() => {
+            setHeld(true);
+            return true;
+          }}
+        />
+      )}
       <Item name="neighbour" />
     </>
   );
@@ -104,6 +111,59 @@ it('is not ended by a second finger beside the one that holds', () => {
   finger(item('neighbour'), false);
   fireEvent.click(item('neighbour'));
   expect(pressed).not.toHaveBeenCalled();
+});
+
+it('guards only the first primary mousedown after the holding finger lifts', () => {
+  render(<List />);
+  hold();
+  const target = item('neighbour');
+  fireEvent.pointerUp(target, { pointerType: 'touch', pointerId: 2 });
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  lift(item('held'));
+  expect(fireEvent.mouseDown(target, { button: 2 })).toBe(true);
+  expect(fireEvent.mouseDown(target)).toBe(false);
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  expect(fireEvent.click(target)).toBe(false);
+});
+
+it('leaves a real mouse press alone even immediately after a hold', () => {
+  render(<List />);
+  hold();
+  lift(item('held'));
+  const target = item('neighbour');
+  fireEvent.pointerDown(target, { pointerType: 'mouse', isPrimary: true });
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  fireEvent.pointerUp(target, { pointerType: 'mouse' });
+  fireEvent.mouseUp(target);
+  fireEvent.click(target);
+  expect(pressed.mock.calls).toEqual([['neighbour']]);
+});
+
+it('does not guard a mousedown after pointer cancellation', () => {
+  render(<List />);
+  hold();
+  fireEvent.pointerCancel(item('held'), { pointerType: 'touch' });
+  expect(fireEvent.mouseDown(item('neighbour'))).toBe(true);
+});
+
+it('guards the lift when the platform opens the menu before the timer', () => {
+  render(<List />);
+  const target = item('held');
+  finger(target);
+  fireEvent.contextMenu(target);
+  lift(target);
+  expect(opened.mock.calls).toEqual([['held']]);
+  expect(fireEvent.mouseDown(item('neighbour'))).toBe(false);
+});
+
+it('leaves the lift alone when there was no menu to open', () => {
+  render(<Item name="Unavailable" onOpen={() => false} />);
+  const target = item('Unavailable');
+  finger(target);
+  vi.advanceTimersByTime(500);
+  lift(target);
+  expect(fireEvent.mouseDown(target)).toBe(true);
+  expect(fireEvent.click(target)).toBe(true);
 });
 
 it.each([

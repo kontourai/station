@@ -51,10 +51,6 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   'host-runtime': [
     'terminalShell',
     'terminalHistoryEnabled',
-    'terminalHistoryDirectory',
-    'terminalHistoryMaxAgeDays',
-    'terminalHistoryMaxTerminalMiB',
-    'terminalHistoryMaxTotalMiB',
     'mcpUiHost',
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
@@ -86,13 +82,9 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   'agent-runs': [
     'keepAwakeWhileAgentsWork',
     'builtinAgentEngineConnectionId',
-    'defaultMaxTurns',
-    'defaultMaxOutputTokens',
     'defaultWorkspaceIsolation',
     'noProjectChatFolder',
     'workspaceCheckpoints',
-    'checkoutStaleAfterCommits',
-    'checkoutStaleAfterDays',
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
     'chatHostImages',
@@ -237,14 +229,7 @@ export function StationConfigSection({
       : undefined;
     return renderSettingRow({
       readOnly,
-      definition:
-        key === 'defaultMaxTurns' && config.runtime === 'strands'
-          ? {
-              ...definition,
-              description:
-                'The saved step limit is inactive with this Station configuration.',
-            }
-          : definition,
+      definition,
       value:
         overridable && overrideValue !== undefined
           ? overrideValue

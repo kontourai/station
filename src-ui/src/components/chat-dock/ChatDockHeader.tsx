@@ -3,11 +3,13 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../../contexts/ToastContext';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
+import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { ArrowLeftGlyph, SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -186,6 +188,11 @@ export function ChatDockHeader({
 }: ChatDockHeaderProps) {
   const identity = useRef<HTMLDivElement>(null);
   useFoldSplit(identity);
+  const more = useRef<OverflowMenuHandle>(null);
+  const titleGesture = useContextMenuGesture({
+    touchHold: false,
+    onOpen: (_, point) => more.current?.open(point) ?? false,
+  });
   // A full-screen placement (a layout's centre Chat) is on screen whatever
   // the suspended dock region reports, so it is never the collapsed bar.
   const isDockOpen = regionVisible || fullscreen;
@@ -405,8 +412,19 @@ export function ChatDockHeader({
       {slots?.start === undefined ? inboxToggle : null}
       {chatIdentity &&
       (!slots?.namesPane || retainIdentityInNamedPane || childCovered) ? (
+        // biome-ignore lint/a11y/noStaticElementInteractions: the keyboard already has the More dock actions button.
         <div
           ref={identity}
+          {...titleGesture}
+          onContextMenu={(event) => {
+            const target = event.target;
+            if (
+              target instanceof Element &&
+              target.closest('.chat-dock__active-identity-title') &&
+              !target.closest('button, a, [role="button"]')
+            )
+              titleGesture.onContextMenu(event);
+          }}
           className={`chat-dock__header-identity${slots?.namesPane ? ' chat-dock__header-identity--pane' : ''}`}
         >
           {chatIdentity}
@@ -464,6 +482,7 @@ export function ChatDockHeader({
           focus on to that chat's composer (`useWorkingChatFocus`). */}
       <span className="chat-dock__more" data-working-chat-origin="">
         <ChatDockHeaderMoreMenu
+          handleRef={more}
           actions={dockMoreActions}
           // With no inbox toggle on the bar (a side dock, a collapsed bar),
           // the working and unread counts ride this trigger instead, the way

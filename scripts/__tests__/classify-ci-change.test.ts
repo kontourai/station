@@ -1284,7 +1284,8 @@ function iosJobExecutionClosure() {
         }
       ).scripts?.[match[2]];
       if (!script) throw new Error(`npm script ${match[2]} missing in ${dir}`);
-      if (dir !== repoRoot) packageDirs.add(relative(repoRoot, dir));
+      if (dir !== repoRoot)
+        packageDirs.add(relative(repoRoot, dir).split('\\').join('/'));
       expand(script, dir);
     }
     for (const match of command.matchAll(/\bnode (\S+\.(?:mjs|js|ts))\b/g))

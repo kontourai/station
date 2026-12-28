@@ -2,6 +2,7 @@ import {
   copyFileSync,
   linkSync,
   mkdirSync,
+  promises as nativeFs,
   realpathSync,
   renameSync,
   symlinkSync,
@@ -103,6 +104,88 @@ windows(
       '\\\\host\\share',
     ]) {
       expect(await rootsFor(folder)).toEqual([]);
+    }
+  },
+);
+
+const makeProject = trackTempDirs({ base: process.env.ProgramData });
+
+windows(
+  'Windows accepts a project under ProgramData and leaves out ProgramData itself',
+  async ({ onTestFinished }) => {
+    const project = realpathSync(makeProject('station-image-project-'));
+    onTestFinished(async () => {
+      await expect(nativeFs.lstat(project)).rejects.toMatchObject({
+        code: 'ENOENT',
+      });
+    });
+    const programData = realpathSync(join(project, '..'));
+    expect(programData).toBe(realpathSync(process.env.ProgramData!));
+    const path = join(project, 'image.png');
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures', 'host-images', 'chromium.png'),
+      path,
+    );
+    const roots = await rootsFor(project);
+    expect(roots).toEqual([project]);
+    expect(
+      (await captureHostImages({ paths: [path], roots })).attachments,
+    ).toHaveLength(1);
+    expect(await rootsFor(programData)).toEqual([]);
+  },
+);
+
+windows(
+  'Windows distinguishes picture file IDs above the safe integer limit',
+  async () => {
+    const folder = realpathSync(temporary('station-image-file-id-'));
+    const path = join(folder, 'image.png');
+    copyFileSync(
+      join(import.meta.dirname, 'fixtures', 'host-images', 'chromium.png'),
+      path,
+    );
+    const first = 2n ** 53n;
+    const second = first + 1n;
+    expect(Number(first)).toBe(Number(second));
+    let identity = first;
+    const lstat = vi
+      .spyOn(fsPromises, 'lstat')
+      .mockImplementation(async (file, options) => {
+        const stat = await nativeFs.lstat(file, options);
+        if (file === path)
+          stat.ino = options?.bigint ? identity : Number(identity);
+        return stat;
+      });
+    const open = vi
+      .spyOn(fsPromises, 'open')
+      .mockImplementation(async (...args) => {
+        const handle = await nativeFs.open(...args);
+        const stat = handle.stat.bind(handle);
+        vi.spyOn(handle, 'stat').mockImplementation(async (options) => {
+          const result = await stat(options);
+          result.ino = options?.bigint ? first : Number(first);
+          return result;
+        });
+        return handle;
+      });
+    try {
+      const capture = (afterOpen = identity) =>
+        captureHostImages({
+          paths: [path],
+          roots: [folder],
+          hooks: {
+            beforeOpen: () => {
+              identity = afterOpen;
+            },
+          },
+        });
+      expect((await capture()).attachments).toHaveLength(1);
+      const refused = [{ path, refused: 'unreadable' }];
+      expect((await capture(second)).sources).toEqual(refused);
+      expect((await capture(first)).sources).toEqual(refused);
+    } finally {
+      open.mockRestore();
+      lstat.mockRestore();
     }
   },
 );

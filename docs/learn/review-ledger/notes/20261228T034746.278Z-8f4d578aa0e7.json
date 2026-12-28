@@ -1,0 +1,59 @@
+{
+  "revision": "817d1252e915eb329d9568b5c23d19376452c68e",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/connection-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it only names the device name as one of the things a confirmation shows, which stays true.","inputs":["docs/design/local-host-trust.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/motion.md","note":"Read the capture's difference against main: on a phone, the picker's named agents are now expected above the models instead of in a narrow column beside them. No picture, name or viewport changes. Searched this page for the picker and its layout: it says nothing about them.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it only says that the Station computer's name follows an install message, which stays true.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/local-collaboration-lab.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Read the shell's difference against main: the app shortens the computer's part of its own device name to 64 characters, and the function that does it is now compiled for phones too. Searched this page for device and computer names, their length and shortening: it says nothing about them.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the capture's difference against main: on a phone, the picker's named agents are now expected above the models instead of in a narrow column beside them. No picture, name or viewport changes. The read-pin test also lists one more whole-tree scan as an exception. Searched this page for the picker and that test: what it says about both is unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the capture's difference against main: on a phone, the picker's named agents are now expected above the models instead of in a narrow column beside them. No picture, name or viewport changes. Searched this page for the picker and its layout: it says nothing about them.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read the capture's difference against main: on a phone, the picker's named agents are now expected above the models instead of in a narrow column beside them. No picture, name or viewport changes. Searched this page for the picker and its layout: it says nothing about them.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

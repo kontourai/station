@@ -1,0 +1,19 @@
+{
+  "revision": "355383c97cf12b9798c1b02873dda64502d9c043",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"#6136 changed only the Source size ratchet section; these pages make no size-ratchet claim.","inputs":["docs/guides/testing.md"]}
+  ]
+}

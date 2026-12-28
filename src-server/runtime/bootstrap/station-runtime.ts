@@ -2472,8 +2472,8 @@ export class StationRuntime {
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
         const routePublications = this.routePublications;
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
-          routePublications.nearbyAppOrigin(),
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver((look) =>
+          routePublications.nearbyAppOrigin(look),
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
@@ -3207,38 +3207,33 @@ export class StationRuntime {
     appConfig: AppConfig,
     connections: EngineConnections,
   ): Promise<BuiltinAgentEngineBinding | null> {
-    const readyExternalEngines = connections
-      .filter(
-        (seed) =>
-          seed.enabled &&
-          seed.status === 'ready' &&
-          seed.capabilities.includes('agent-runtime'),
-      )
-      .map((seed) => ({
-        connectionId: seed.id,
-        matrix: resolveEngineCapabilityMatrix(seed.id, {
-          type: seed.type,
-          engineId: seed.engineId,
-        }),
-        controlPlaneObservation: seed.controlPlaneObservation,
-      }))
-      .filter((engine) => engine.matrix.engineId !== 'station');
+    const externalEngines = (ready: boolean) =>
+      connections
+        .filter(
+          (seed) =>
+            seed.enabled &&
+            (seed.status === 'ready') === ready &&
+            seed.capabilities.includes('agent-runtime'),
+        )
+        .map((seed) => ({
+          connectionId: seed.id,
+          matrix: resolveEngineCapabilityMatrix(seed.id, {
+            type: seed.type,
+            engineId: seed.engineId,
+          }),
+          controlPlaneObservation: seed.controlPlaneObservation,
+        }))
+        .filter((engine) => engine.matrix.engineId !== 'station');
 
     // An unchosen default is decided only once every engine it could be has
     // answered; until then Station's own engine runs, and nothing is recorded.
-    // A chosen engine already in use stays in use: a check that did not answer
-    // is no reason to move the person to another one.
-    if (this.builtinEngineAwaitsCheck(appConfig, connections))
-      return appConfig.builtinAgentEngineConnectionId !== undefined &&
-        this.boundBuiltinEngine?.connectionId ===
-          appConfig.builtinAgentEngineConnectionId
-        ? this.boundBuiltinEngine
-        : null;
+    if (this.builtinEngineAwaitsCheck(appConfig, connections)) return null;
 
     return resolveBuiltinAgentEngineBinding({
       explicitConnectionId: appConfig.builtinAgentEngineConnectionId,
       stationChatReady: this.stationChatReady(appConfig),
-      readyExternalEngines,
+      readyExternalEngines: externalEngines(true),
+      unreadyExternalEngines: externalEngines(false),
     });
   }
 

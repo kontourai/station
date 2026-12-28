@@ -71,9 +71,14 @@ import {
 import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { EngineSignInButton } from '../engine-sign-in/EngineSignInButton';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
+import { contextMenuActions, useItemContextMenu } from '../ItemContextMenu';
 import { LazyBoundary } from '../LazyBoundary';
 import { DecisionError } from '../notifications/DecisionError';
 import {
@@ -86,7 +91,6 @@ import {
   withEngineMark,
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
@@ -146,7 +150,7 @@ export function AttentionCard({
    * button. Absent — every other surface that renders this card — keeps the
    * visible dismiss exactly as it was.
    */
-  menuItems?: readonly RowMenuItem[];
+  menuItems?: readonly AnchoredMenuAction[];
   /**
    * The inbox page's Mark done, which holds the write behind an Undo and
    * also marks done the notifications this row stands for. Absent, the menu
@@ -177,7 +181,7 @@ export function AttentionCard({
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] =
+  const dismissItems: AnchoredMenuAction[] =
     menuMode &&
     markDoneAvailable &&
     (!isNeedsYouAttentionItem(item) || Boolean(signInNeeded)) &&
@@ -193,6 +197,15 @@ export function AttentionCard({
           },
         ]
       : [];
+  const rowMenuItems = menuMode ? [...dismissItems, ...menuItems] : [];
+  // A held finger here selects the request's text, so only a right-click and
+  // the menu key open the `⋯`.
+  const { menu, gesture } = useItemContextMenu({
+    label: `Actions for ${item.title}`,
+    actions: contextMenuActions(rowMenuItems, () =>
+      cardRef.current?.querySelector('.row-menu button'),
+    ),
+  });
   useEffect(() => {
     if (!focused) return;
     const focusRow = () => cardRef.current?.focus();
@@ -205,6 +218,7 @@ export function AttentionCard({
       className={`attention-item${focused ? ' attention-item--focused' : ''}`}
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
+      {...gesture}
     >
       <InboxMarkTile
         mark={
@@ -224,9 +238,7 @@ export function AttentionCard({
               <time className="attention-item__time" dateTime={item.updatedAt}>
                 {formatNotificationTime(item.updatedAt)}
               </time>
-              {menuMode ? (
-                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
-              ) : null}
+              {menuMode ? <AnchoredMenuActions items={rowMenuItems} /> : null}
             </span>
           </div>
           <div className="attention-item__message">
@@ -289,6 +301,7 @@ export function AttentionCard({
           )}
         {menuMode && <MutationError error={acknowledge.error} />}
       </div>
+      {menu}
     </article>
   );
 }

@@ -584,6 +584,14 @@ while it locks `defaultApprovalMode`, `defaultApprovalMode` and
 `defaultApprovalModeSelection` do not. Reads omit those fields, and writes
 treat them as described under [Update App Configuration](#update-app-configuration).
 
+The Project's saved default Agent, `defaultAgent`, is the Agent a new chat
+here starts on when the person has no remembered or recent choice. `GET
+/api/projects` returns it with the other new-chat defaults
+(`defaultProviderId`, `defaultApprovalMode`, `defaultApprovalModeSelection`)
+on each Project the operator lists, so an engine page's **Default for** can
+name the Projects that start on that engine. A shared member's Project view
+omits it.
+
 A chat whose first send carries an explicit **Default** pick
 (`connection-default`) records that pick, and it resolves to the Agent's
 default, then the Station's, without the Project layer; the composer shows the
@@ -793,15 +801,13 @@ through a link anywhere below the git directory is ignored, and one whose path
 or file identity changes while it is read is discarded. A swap made and
 undone between those checks is not detected.
 
-`staleBecause` lists `commits` when `behind` reaches `checkoutStaleAfterCommits`
-(default 50), `age` when `behindSince` is at least `checkoutStaleAfterDays`
-(default 3) old, and `fetch-age` when `upstreamFetchedAt` is that old, even with
-nothing behind, because the local refs cannot show what a fetch would
-([config](config.md)). The whole read, file system included, is bounded at 15
-seconds; past that it answers `unreadable`. Facts are remembered per
-directory for ten seconds and concurrent reads join one read; a read that could not complete is not
-remembered, and thresholds apply on every request. The
-station-control `get_project` tool adds this answer as `checkoutFreshness`
+`staleBecause` lists `commits` when `behind` reaches 50, `age` when
+`behindSince` is at least three days old, and `fetch-age` when
+`upstreamFetchedAt` is that old, even with nothing behind. Local refs cannot
+show what a fetch would reveal. The whole read, including file access, has a
+15-second limit. After that it answers `unreadable`. Station remembers
+successful reads per directory for ten seconds. Concurrent requests share
+the same read. The station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
@@ -2875,6 +2881,13 @@ publication witness under its lock. A successful keep is `201` with a
 are `410`, unavailable storage is `503`, and lost current authority is opaque
 `404`. A keep preserves an artifact or reference; it does not establish agent
 attribution, accepted quality or feedback. Exact-version review is described below; it remains a human statement rather than Task acceptance.
+
+`POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
+declared file for a person who may read the Session. The file must be the one the
+agent delivered: no link, inside the workspace, with the declared length and
+digest. Otherwise it answers `503` with code `session-output-changed`; a file
+Station cannot read now is `503` without a code. Neither names the path or the
+cause, which goes to Station's log. Lost authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
 `declare_pull_request` tool, which writes the same declared-output record as
@@ -5004,7 +5017,7 @@ PUT /config/app
 ```
 
 ```json
-{ "defaultMaxOutputTokens": 8192 }
+{ "defaultChatFontSize": 18 }
 ```
 
 The [route](../../src-server/routes/system/config.ts) applies the settings
@@ -7128,8 +7141,9 @@ not SSE**. Its body uses `prompt`, optional `model`, `tools`, `maxSteps`, and
 ```
 
 For VoltAgent, an authored Agent cap bounds this invocation even when the
-request gives a higher `maxSteps`. An omitted request cap uses the Agent or
-Station fallback. Strands uses its own limits.
+request gives a higher `maxSteps`. If the request omits `maxSteps`, this route
+uses the Agent's cap or 200 steps when the Agent has no cap. Strands uses its
+own limits.
 
 With an explicit tools array, it builds a temporary Agent with the selected
 loaded tools. With a schema on that branch, it asks for JSON and parses the
@@ -8241,8 +8255,10 @@ successful proxy response previously shown here.
 projections, quiesces server modules/subscriptions, prepares and publishes the
 provider generation, and reconciles Agent state. A pending projection or runtime
 activation returns 202 with `success: false`. Completed responses include
-`loaded`; a failed quiescence/reload returns 500. It is not a raw unconditional
-"clear and reload everything" action.
+`loaded`; a failed quiescence/reload returns 500. Each app loads for itself: one
+whose code fails, or has not finished loading after 15 seconds, is named in
+`notLoaded` and keeps what it had, and the others load. It is not a raw
+unconditional "clear and reload everything" action.
 
 ### Get Plugin Providers
 
@@ -9777,8 +9793,10 @@ POST /invoke
 
 The [global owner](../../src-server/routes/agents/invoke-global.ts) builds a
 temporary Agent with selected tools from the runtime's global registry. The
-body also accepts `schema`, `model`, `structureModel`, and `system`. Model
-selection is `model` → configured `invokeModel` → `defaultModel`; structured
+body also accepts `schema`, `model`, `structureModel`, and `system`. Station
+prepends its shared instructions to `system` or, when that is empty or absent,
+to the Assistant's built-in prompt. An empty shared field adds nothing.
+Model selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 
@@ -11219,9 +11237,12 @@ own bearer and nothing else:
 - The code request (`POST .../pairing/request`), the bearer exchange
   (`POST .../pairing/exchange` without cookie delivery) and the address check
   below carry no credential, so they need none.
+- `GET /.well-known/station/v1` needs none either: which Station answers, its
+  version and what it supports. Station tells that to everybody who asks. Only
+  this one read is meant; nothing below the path is.
 - Every other request is admitted only when it carries an `Authorization`
-  bearer: the compatibility handshake, the authority read and the `/api` routes,
-  same-origin or cross-origin. Its `Cookie` header is removed before anything
+  bearer: the authority read and the `/api` routes, same-origin or
+  cross-origin. Its `Cookie` header is removed before anything
   reads it, deployment-account authentication never runs for it, and a request
   with no bearer is refused (403 `origin_forbidden`, no CORS headers).
 - A same-origin browser read carries no `Origin`, so the address it was sent to

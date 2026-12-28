@@ -62,11 +62,3 @@
 .about-you__clear {
   margin-inline-start: calc(var(--k-space-2) * -1);
 }
-.about-you__error {
-  margin: 0;
-  padding: var(--k-space-2);
-  border: var(--k-border-thin) solid var(--k-negative);
-  border-radius: var(--k-radius-sm);
-  color: var(--k-negative);
-  font-size: var(--k-text-sm);
-}

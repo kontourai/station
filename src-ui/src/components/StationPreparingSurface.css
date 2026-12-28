@@ -1,12 +1,10 @@
-/* Shares the splash's surface, canvas and mark (`startup-screen.css`); this
-   only lays out the status below them. The animation sets
-   `--startup-stage-top` to just under the mark it draws. */
+/* Share the splash's status position even before its mark loads. */
 .station-preparing {
   z-index: var(--layer-navigation);
 }
 .station-preparing__stage {
   position: absolute;
-  top: var(--startup-stage-top, calc(50% + var(--k-space-6) * 2));
+  top: var(--startup-stage-top);
   left: max(var(--k-space-4), env(safe-area-inset-left));
   right: max(var(--k-space-4), env(safe-area-inset-right));
   display: grid;

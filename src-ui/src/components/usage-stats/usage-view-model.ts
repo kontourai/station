@@ -1,4 +1,3 @@
-import { defaultStorage } from '@kontourai/station-connect';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import type { UsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
@@ -36,11 +35,6 @@ export interface UsageViewDefinition {
   chart: 'bars' | 'table';
 }
 
-export interface SavedUsageView extends UsageViewDefinition {
-  id: string;
-  name: string;
-}
-
 export const usagePeriods = [7, 14, 30] as const;
 export const usagePresets = [
   'day',
@@ -62,69 +56,6 @@ export const defaultUsageView: UsageViewDefinition = {
   projectSlug: '',
   chart: 'bars',
 };
-
-function isSavedView(value: unknown): value is SavedUsageView {
-  if (typeof value !== 'object' || value === null) return false;
-  const view = value as Record<string, unknown>;
-  return (
-    typeof view.id === 'string' &&
-    view.id.startsWith('saved-') &&
-    typeof view.name === 'string' &&
-    Boolean(view.name.trim()) &&
-    typeof view.projectSlug === 'string' &&
-    usagePeriods.some((period) => period === view.days) &&
-    typeof view.groupBy === 'string' &&
-    Object.hasOwn(groupLabels, view.groupBy) &&
-    typeof view.measure === 'string' &&
-    Object.hasOwn(usageMeasures, view.measure) &&
-    (view.splitBy === '' || view.splitBy === 'provider') &&
-    (view.chart === 'bars' || view.chart === 'table')
-  );
-}
-
-function parseSavedUsageViews(raw: string | null): SavedUsageView[] {
-  try {
-    const value: unknown = JSON.parse(raw ?? '[]');
-    return Array.isArray(value) ? value.filter(isSavedView) : [];
-  } catch {
-    return [];
-  }
-}
-
-function savedViewsKey(personOnStation: string): string {
-  return `station-usage-views:${personOnStation}`;
-}
-
-export function readPersonalUsageViews(
-  personOnStation: string,
-): SavedUsageView[] {
-  const key = savedViewsKey(personOnStation);
-  const current = defaultStorage.get(key);
-  if (current !== null) return parseSavedUsageViews(current);
-
-  try {
-    const legacyPrefix = `${key}|grant=`;
-    const views = new Map<string, SavedUsageView>();
-    for (const legacyKey of Object.keys(window.localStorage)) {
-      if (!legacyKey.startsWith(legacyPrefix)) continue;
-      for (const view of parseSavedUsageViews(defaultStorage.get(legacyKey)))
-        if (!views.has(view.id)) views.set(view.id, view);
-    }
-    return [...views.values()];
-  } catch {
-    return [];
-  }
-}
-
-export function writePersonalUsageViews(
-  personOnStation: string,
-  views: SavedUsageView[],
-): boolean {
-  const key = savedViewsKey(personOnStation);
-  const value = JSON.stringify(views);
-  defaultStorage.set(key, value);
-  return defaultStorage.get(key) === value;
-}
 
 /** The label of each row in one list; two models that read alike stay apart. */
 export function usageGroupLabels(

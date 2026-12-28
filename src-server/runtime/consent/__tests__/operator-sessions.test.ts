@@ -387,7 +387,11 @@ async function build(
   // The two reads a device makes to finish connecting: the public handshake
   // (compatibility) and the authority read.
   api.get(PUBLIC_STATION_HANDSHAKE_PATH, (c) =>
-    c.json({ compatibility: { serverVersion: 'fixture' } }),
+    c.json({
+      compatibility: { serverVersion: 'fixture' },
+      environmentId: 'fixture-environment',
+      cookie: c.req.header('cookie') ?? null,
+    }),
   );
   // What the voice-port read says about the address asking, as the gate marks it.
   api.get('/api/system/voice-port', (c) =>
@@ -4304,6 +4308,44 @@ describe('allowed addresses (first-release 2.5)', () => {
       );
     });
 
+    test('a page on an allowed address may read which Station answers without an access, and only that', async () => {
+      const h = await composed();
+      const answer = await h.api.request(PUBLIC_STATION_HANDSHAKE_PATH, {
+        headers: {
+          origin: NEW_APP,
+          accept: 'application/json',
+          cookie: `__Host-station-device=${h.operator.credential}`,
+        },
+      });
+      expect(answer.status).toBe(200);
+      noCredentials(answer, NEW_APP);
+      expect(await answer.json()).toMatchObject({
+        environmentId: 'fixture-environment',
+        cookie: null,
+      });
+      // No other request goes with it: not another method on the same address,
+      // nothing below it, and not for a page that was never added.
+      const without = { origin: NEW_APP, accept: 'application/json' };
+      for (const [path, init] of [
+        [PUBLIC_STATION_HANDSHAKE_PATH, { method: 'POST' }],
+        [`${PUBLIC_STATION_HANDSHAKE_PATH}/proof`, { method: 'POST' }],
+        [`${PUBLIC_STATION_HANDSHAKE_PATH}/`, {}],
+        ['/api/system/identity', {}],
+      ] as const) {
+        const refused = await h.api.request(path, {
+          ...init,
+          headers: without,
+        });
+        expect(refused.status, path).toBe(403);
+        expect(refused.headers.get('access-control-allow-origin')).toBeNull();
+      }
+      const stranger = await h.api.request(PUBLIC_STATION_HANDSHAKE_PATH, {
+        headers: { origin: 'http://never-added.example.test' },
+      });
+      expect(stranger.status).toBe(403);
+      expect(stranger.headers.get('access-control-allow-origin')).toBeNull();
+    });
+
     test('the exchange receipt tells a device what it may use now, and whether it acts as an owner device', async () => {
       const h = await composed();
       const standard = pairingScopePresetString('standard');
@@ -4499,11 +4541,7 @@ describe('allowed addresses (first-release 2.5)', () => {
     test('an added address is never honoured with a cookie: a cookie without a bearer is refused with no credentialed CORS, and one beside a bearer is never seen', async () => {
       const h = await composed();
       const { credential } = await connectFrom(h, NEW_APP);
-      for (const path of [
-        PUBLIC_STATION_HANDSHAKE_PATH,
-        '/api/auth/authority',
-        '/api/projects',
-      ]) {
+      for (const path of ['/api/auth/authority', '/api/projects']) {
         // The device's own session cookie, and the operator's, are both
         // worthless here without the bearer.
         for (const secret of [credential, h.operator.credential]) {

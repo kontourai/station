@@ -11,7 +11,7 @@ test.each([false, true])(
       await page.setContent(`
         <section id="chat-dock">
           <h1>PONG</h1>
-          <textarea placeholder="Type a message..."></textarea>
+          <textarea placeholder="Write a message…"></textarea>
           <button type="button">Send</button>
         </section>
       `);

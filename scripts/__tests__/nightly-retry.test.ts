@@ -95,10 +95,9 @@ const decide = (jobs: object[], over: object = {}) =>
 
 describe('the one retry of a Nightly', () => {
   it.each([
-    ['the Mac build', [lost(MAC), ran(IOS)]],
-    ['both Mac builds', [lost(MAC), lost(IOS)]],
+    ['the iOS build', [lost(IOS)]],
     ['only iOS', [ran(MAC), lost(IOS)]],
-    ['a native build and the server on macOS', [lost(MAC), lost(SERVER_MAC)]],
+    ['a native build and the server on macOS', [lost(IOS), lost(SERVER_MAC)]],
   ])('is granted when GitHub never started %s', (_label, jobs) => {
     const decision = decide(jobs);
     expect(decision.retry).toBe(true);
@@ -132,6 +131,21 @@ describe('the one retry of a Nightly', () => {
       /complete desktop release, which is not retried/,
     ],
     ['nothing was lost', [], /no job was lost/],
+    [
+      'Mac allocation exhausted',
+      [lost(MAC), lost(`${MAC} 2`), lost(`${MAC} 3`)],
+      /during staging/,
+    ],
+    [
+      'second Mac built',
+      [lost(MAC), ran(`${MAC} 2`), lost(IOS)],
+      /during staging/,
+    ],
+    [
+      'second Mac failed',
+      [lost(MAC), ran(`${MAC} 2`, 'failure')],
+      /notarize\) 2 failed/,
+    ],
   ])('is refused when %s', (_label, jobs, reason) => {
     const decision = decide(jobs);
     expect(decision.retry).toBe(false);
@@ -185,7 +199,7 @@ describe('the one retry of a Nightly', () => {
     'writes the answer and one summary line with the pause variable %j',
     (paused, output, summary) => {
       const dir = makeTempDir('station-nightly-retry-');
-      const jobs = [ran(CLI), lost(MAC), self];
+      const jobs = [ran(CLI), lost(IOS), self];
       writeFileSync(
         join(dir, 'jobs.json'),
         JSON.stringify([{ total_count: jobs.length, jobs }]),
@@ -291,12 +305,11 @@ describe('the Nightly job that decides', () => {
         cancelled: () => false,
       }),
     ).toBe(true);
-    const withoutStage = (name: string) => name.replace(/^\d · /, '');
     expect(
       decideNightlyRetry({ jobs: lostNight, attempt: 1, paused: false }),
     ).toEqual({
-      retry: true,
-      reason: `Retrying once: GitHub never started ${[MAC, IOS, SERVER_MAC].map(withoutStage).join(', ')}.`,
+      retry: false,
+      reason: 'Not retried: macOS allocation is handled during staging.',
     });
   });
 
@@ -312,6 +325,20 @@ describe('the Nightly job that decides', () => {
     const decision = run.lastIndexOf('node scripts/nightly-retry.mjs');
     expect(summary).toBeGreaterThan(0);
     expect(summary).toBeLessThan(decision);
+  });
+
+  it('reports an exhausted Mac as a failed producer even if the parent did not', () => {
+    const step = job.steps?.find((entry) =>
+      entry.if?.includes("stage == 'no-mac'"),
+    );
+    expect(step?.run).toContain('exit 1');
+    for (const stage of ['no-mac', 'unverified', 'ready', 'recovered', '']) {
+      expect(
+        evaluate(step?.if, {
+          needs: { 'native-reservation': { outputs: { stage } } },
+        }),
+      ).toBe(stage === 'no-mac' || stage === 'unverified');
+    }
   });
 
   it('leaves the artifact only when it asks for a retry', () => {

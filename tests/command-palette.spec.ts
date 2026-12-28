@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { test as auditedTest } from './helpers/fixture-audit';
+import { holdDialogBack } from './helpers/hold-dialog-back';
 import {
   LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
   waitForLocalUiAccessReadiness,
@@ -14,6 +15,67 @@ import {
 
 auditedTest.describe('Command palette real shell qualification', () => {
   auditedTest.setTimeout(LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS + 30_000);
+
+  for (const [choice, destination] of [
+    ['Settings link', '/settings?view=appearance'],
+    ['Settings link then reload', '/settings?view=appearance'],
+    ['Settings link when Back is refused', '/settings?view=appearance'],
+    ['left panel', '/customize'],
+    ['command palette', '/automations'],
+  ] as const) {
+    auditedTest(
+      `navigation after dialog close via ${choice}`,
+      async ({ page }) => {
+        const start = '/settings?view=keyboard-shortcuts';
+        await page.goto(start);
+        await waitForLocalUiAccessReadiness(page);
+        await expect(
+          page.getByText('Open command palette', { exact: true }),
+        ).toBeVisible();
+        await page.keyboard.press('ControlOrMeta+/');
+        const close = page.getByRole('button', {
+          name: 'Close keyboard shortcuts',
+        });
+        await expect(close).toBeVisible();
+
+        const back = await page.evaluateHandle(holdDialogBack);
+        await close.click();
+        await expect(close).toBeHidden();
+        expect(await back.evaluate((step) => step.pending())).toBe(true);
+
+        if (choice.startsWith('Settings link')) {
+          await page
+            .getByRole('link', { name: 'Appearance', exact: true })
+            .click();
+        } else if (choice === 'left panel') {
+          await page
+            .getByRole('navigation', { name: 'Primary navigation' })
+            .getByRole('button', { name: /^Customize(?:, needs attention)?$/ })
+            .click();
+        } else {
+          await page.keyboard.press('ControlOrMeta+k');
+          const palette = page.getByRole('dialog', { name: 'Command palette' });
+          await palette
+            .getByRole('combobox', { name: /Search commands/ })
+            .fill('Automations');
+          await palette.getByRole('option', { name: /^Automations/ }).click();
+        }
+        if (choice === 'Settings link then reload') {
+          await expect(page).toHaveURL(destination);
+          await page.reload();
+          await waitForLocalUiAccessReadiness(page);
+        } else if (choice !== 'Settings link when Back is refused') {
+          await back.evaluate((step) => step.release());
+        }
+        await expect(page).toHaveURL(destination);
+        await page.goBack();
+        await expect(page).toHaveURL(start);
+        await expect(close).toBeHidden();
+        await page.goForward();
+        await expect(page).toHaveURL(destination);
+      },
+    );
+  }
 
   auditedTest(
     'ordinary registered shortcut opens and Escape restores focus',

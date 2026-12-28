@@ -20,6 +20,7 @@ import {
   UsageProvider,
   UsageReceiptRecord,
 } from './UsageRecords';
+import { UsageRowName } from './UsageRowName';
 import { UsageTable } from './UsageTable';
 import { UsageViewChart } from './UsageViewChart';
 import {
@@ -317,7 +318,11 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                             provider={row.key.slice(groupBy.length + 1)}
                           />
                         ) : (
-                          labelOf(row)
+                          <UsageRowName
+                            row={row}
+                            group={groupBy}
+                            name={labelOf(row)}
+                          />
                         )
                       ) : (
                         row.key

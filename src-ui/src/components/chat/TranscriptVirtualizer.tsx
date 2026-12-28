@@ -32,6 +32,8 @@ interface TranscriptVirtualizerProps<Row extends VirtualTranscriptRow> {
   readonly onProgrammaticScroll?: (element: HTMLElement) => void;
   /** The surface has elected to keep the transcript at its newest row. */
   readonly followTail?: boolean;
+  /** Recheck active input just before a measured tail scroll. */
+  readonly canFollowTail?: () => boolean;
   /**
    * Tail-growth signal that re-requests the end while following. Row count
    * alone cannot move it: a projected live turn grows its tail row's content
@@ -104,6 +106,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   onProgrammaticScroll,
   onRangeChange,
   followTail = false,
+  canFollowTail,
   followTick,
   anchorVersion = 0,
   preserveAnchor = true,
@@ -650,13 +653,19 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   // before a reader examines earlier content.
   useLayoutEffect(() => {
     void followTick;
-    if (!scrollReady || !followTail || rows.length === 0) return;
+    if (
+      !scrollReady ||
+      !followTail ||
+      rows.length === 0 ||
+      canFollowTail?.() === false
+    )
+      return;
     virtualizerRef.current.scrollToIndex(rows.length - 1, { align: 'end' });
     markTranscriptPhase('virtualizer-scroll-to-index', {
       reason: 'follow-tail',
       index: rows.length - 1,
     });
-  }, [followTail, rows.length, scrollReady, followTick]);
+  }, [canFollowTail, followTail, rows.length, scrollReady, followTick]);
 
   // A commit can move rows to sizes TanStack measured without moving the
   // scroll position. Put the held row back in the same commit: the frame

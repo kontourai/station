@@ -1476,6 +1476,7 @@ describe('AcpAdapter', () => {
         argumentHint: '<env>',
         passthrough: true,
         route: { kind: 'prompt-text' },
+        connectionIds: ['kiro'],
       },
     ]);
 

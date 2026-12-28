@@ -1,0 +1,7 @@
+{
+  "revision": "f4b622808912dc61a641215901e7d074a6c18293",
+
+  "notes": [
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the adapter contract against obsidian-store.ts: validateRoot is still optional and answers ok or ok:false with a reason. Only the wording of three reasons changed; the page quotes none.","inputs":["docs/design/knowledge-foundation.md","src-server/knowledge-store/adapters/obsidian-store.ts"]}
+  ]
+}

@@ -22,6 +22,7 @@ import {
 import { refuseUngrantedCommandChoice } from '../../routes/working-directory-authority.js';
 import { runtimeRequestPrincipalMayAccessHttpRoute } from '../../security/runtime-request-security.js';
 import { AgentStewardshipRefusal } from '../../services/agents/agent-stewardship-store.js';
+import { NO_ENGINE_CHECKS } from '../../services/connections/no-engine-checks.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { installRegistryIntegration } from '../../services/plugins/install-registry-integration.js';
 import { toolLibraryCatalog } from '../../services/plugins/tool-library-catalog.js';
@@ -216,9 +217,11 @@ export function runtimeToolLibraryDependencies(
     const definition = await context.mcpService.getIntegration(id);
     const engine =
       connectionId && connectionId !== 'station'
-        ? (await context.connectionService.listRuntimeConnections()).find(
-            (row) => row.id === connectionId,
-          )
+        ? (
+            await context.connectionService.listRuntimeConnections(
+              NO_ENGINE_CHECKS,
+            )
+          ).find((row) => row.id === connectionId)
         : undefined;
     const matrix = resolveEngineCapabilityMatrix(connectionId, engine);
     const engineId = matrix.engineId;
@@ -311,7 +314,9 @@ export function runtimeToolLibraryDependencies(
     },
     engines: async () => [
       { id: 'station', name: 'Station', engineId: 'station' },
-      ...(await context.connectionService.listRuntimeConnections())
+      ...(
+        await context.connectionService.listRuntimeConnections(NO_ENGINE_CHECKS)
+      )
         .filter((row) => row.enabled !== false && row.id !== 'station')
         .map((row) => ({
           id: row.id,
@@ -434,9 +439,11 @@ export function runtimeToolLibraryDependencies(
       const connectionId = observed.execution?.agentConnectionId;
       const engine =
         connectionId && connectionId !== 'station'
-          ? (await context.connectionService.listRuntimeConnections()).find(
-              (row) => row.id === connectionId,
-            )
+          ? (
+              await context.connectionService.listRuntimeConnections(
+                NO_ENGINE_CHECKS,
+              )
+            ).find((row) => row.id === connectionId)
           : undefined;
       const engineId =
         connectionId && connectionId !== 'station'
@@ -483,7 +490,10 @@ export function runtimeToolLibraryDependencies(
       return result.value ? 'attached' : 'already-attached';
     },
     async saveAgent(slug, draft, project, authorize) {
-      const engines = await context.connectionService.listRuntimeConnections();
+      const engines =
+        await context.connectionService.listRuntimeConnections(
+          NO_ENGINE_CHECKS,
+        );
       if (
         draft.engineId !== 'station' &&
         !engines.some(
@@ -710,7 +720,9 @@ export function runtimeToolLibraryDependencies(
         connectionId !== 'station'
       ) {
         const selected = (
-          await context.connectionService.listRuntimeConnections()
+          await context.connectionService.listRuntimeConnections(
+            NO_ENGINE_CHECKS,
+          )
         ).find((engine) => engine.id === connectionId);
         const kind =
           selected &&

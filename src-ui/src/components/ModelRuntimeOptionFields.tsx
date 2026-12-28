@@ -14,6 +14,7 @@ export function ModelRuntimeOptionFields({
   agentEngineScoped = false,
   section = 'all',
   effortSource,
+  showDefaultEffort,
   onRuntimeOptionChange,
 }: {
   /** Unique per mount — two pickers on one page must not share input ids. */
@@ -28,6 +29,7 @@ export function ModelRuntimeOptionFields({
   agentEngineScoped?: boolean;
   section?: 'all' | 'options' | 'speed';
   effortSource?: string;
+  showDefaultEffort?: boolean;
   onRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -71,9 +73,10 @@ export function ModelRuntimeOptionFields({
   const showEffortDescription =
     effortDescription && effortDescription.length > 48;
   const showSpeed = serviceTiers.length > (agentEngineScoped ? 1 : 0);
-  const effortChoices = agentEngineScoped
-    ? effortOptions
-    : ['', ...effortOptions];
+  const effortChoices =
+    agentEngineScoped && !showDefaultEffort
+      ? effortOptions
+      : ['', ...effortOptions];
   const speedChoices = agentEngineScoped
     ? serviceTiers
     : [{ id: '', name: 'Model default' }, ...serviceTiers];
@@ -108,11 +111,15 @@ export function ModelRuntimeOptionFields({
                   }
                 />
                 <span title={capabilities?.effortLabels?.[option]}>
-                  {option ? effortName(option) : 'Model default'}
+                  {option
+                    ? effortName(option)
+                    : showDefaultEffort
+                      ? 'Default'
+                      : 'Model default'}
                 </span>
               </label>
             ))}
-            {agentEngineScoped && selectedEffort && (
+            {agentEngineScoped && !showDefaultEffort && selectedEffort && (
               <button
                 type="button"
                 onClick={() => onRuntimeOptionChange('effort', undefined)}

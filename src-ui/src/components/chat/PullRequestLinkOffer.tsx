@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequestReference } from '@kontourai/station-contracts/pull-request-provider';
 import { linkConversationPullRequest } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useQueryClient } from '@tanstack/react-query';
@@ -67,7 +68,7 @@ export function PullRequestLinkOffer({
       className="chat-input__next-turn-notice"
       data-testid="pull-request-link-offer"
     >
-      {error ?? `Link #${reference.ref} to this chat?`}{' '}
+      {error ?? `Link ${pullRequestWording(reference).reference} to this chat?`}{' '}
       <Button onClick={() => void link()} disabled={pending}>
         {pending ? 'Linking…' : error ? 'Try again' : 'Link'}
       </Button>

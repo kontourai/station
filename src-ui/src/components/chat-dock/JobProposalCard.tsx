@@ -12,21 +12,20 @@ import {
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
-import { useIsMobile } from '../../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { scheduleMoment } from '../../views/schedule/ScheduleReadBack';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { StatusSummary } from '../StatusSummary';
+import { ProposalCard } from '../chat/ProposalCard';
 import { browserTimeZone } from '../scheduler/scheduleValue';
 import { ErrorState } from '../state/ErrorState';
 import { WriteOutcome } from '../WriteOutcome';
@@ -121,14 +120,12 @@ export function JobProposalCard({
   onDecline: () => Promise<boolean>;
 }) {
   useDecisionSurface('job-proposal');
-  const heading = useId();
   const [declining, setDeclining] = useState(false);
   const [declineFailed, setDeclineFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
   const key = useRef<string | undefined>(undefined);
   const observed = useRef<ConversationScheduledJob | undefined>(undefined);
-  const compact = useIsMobile();
   const agents = useAgents();
   const previews = useSurfaceVisibilityFlags();
   const { job } = proposal;
@@ -261,28 +258,21 @@ export function JobProposalCard({
 
   if (!projectAvailable) return null;
   return (
-    <section
+    <ProposalCard
       className="agent-schedule-card job-proposal-card"
-      data-compact={compact || undefined}
-      aria-labelledby={heading}
-    >
-      <StatusSummary
-        headingId={heading}
-        title={title}
-        badge={
-          outcome?.kind === 'created'
-            ? { label: 'Created', tone: 'positive' }
-            : outcome?.kind === 'declined'
-              ? { label: 'Not created', tone: 'neutral' }
-              : { label: 'Proposed', tone: 'caution' }
-        }
-      />
-      <dl className="agent-schedule-card__facts">
-        <dt>When</dt>
-        <dd>{timing}</dd>
-        <dt>Runs in</dt>
-        <dd>
-          {job.projectId ? (
+      title={title}
+      badge={
+        outcome?.kind === 'created'
+          ? { label: 'Created', tone: 'positive' }
+          : outcome?.kind === 'declined'
+            ? { label: 'Not created', tone: 'neutral' }
+            : { label: 'Proposed', tone: 'caution' }
+      }
+      facts={[
+        { label: 'When', value: timing },
+        {
+          label: 'Runs in',
+          value: job.projectId ? (
             <ProjectDestination id={job.projectId} agent={agent} />
           ) : toThisChat ? (
             ['This chat', chatAgent?.name].filter(Boolean).join(' · ')
@@ -290,128 +280,137 @@ export function JobProposalCard({
             'Another chat'
           ) : (
             ['An output file', agent].filter(Boolean).join(' · ')
-          )}
-        </dd>
-        <dt>What it does</dt>
-        <dd>
-          <section
-            className="agent-schedule-card__prompt"
-            aria-label="What it does"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable for keyboard scrolling.
-            tabIndex={0}
-          >
-            {job.prompt}
-          </section>
-        </dd>
-        {proposal.rationale && (
-          <>
-            <dt>Why</dt>
-            <dd className="agent-schedule-card__why">{proposal.rationale}</dd>
-          </>
-        )}
-      </dl>
-      {outcome?.kind === 'created' && outcome.receipt.jobId && (
-        <OpenApprovedAutomation
-          jobId={outcome.receipt.jobId}
-          scope={scope}
-          readReceipt={readReceipt}
-        />
-      )}
-      {!decided && checkingPreviousApproval && (
-        <ActionRow
-          overflowLabel="More automation actions"
-          status={
-            <p role="status">
-              {checkFailed
-                ? 'Station hasn’t confirmed this proposal yet.'
-                : 'An approval is waiting for confirmation.'}
-            </p>
-          }
-          primary={
-            <Button
-              variant="secondary"
-              pending={checking}
-              pendingLabel="Checking…"
-              onClick={() => void check()}
+          ),
+        },
+        {
+          label: 'What it does',
+          value: (
+            <section
+              className="agent-schedule-card__prompt"
+              aria-label="What it does"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be focusable for keyboard scrolling.
+              tabIndex={0}
             >
-              Check
-            </Button>
-          }
-        />
-      )}
-      {!decided && !checkingPreviousApproval && (
+              {job.prompt}
+            </section>
+          ),
+        },
+        ...(proposal.rationale
+          ? [
+              {
+                label: 'Why',
+                value: proposal.rationale,
+                className: 'agent-schedule-card__why',
+              },
+            ]
+          : []),
+      ]}
+      actions={
         <>
-          <ActionRow
-            className="job-proposal-card__action-row"
-            overflowLabel="More automation actions"
-            primaryFirst
-            status={
-              write.state.kind === 'idle' ? undefined : (
-                <WriteOutcome
-                  state={write.state}
-                  onCheck={() => void write.check()}
-                  words={{
-                    pending: 'Creating…',
-                    done: 'Created',
-                    notDone: 'Not created',
-                    whether: 'the automation was created',
-                    notFound: 'Station hasn’t confirmed this proposal yet.',
-                  }}
-                />
-              )
-            }
-            primary={
-              <Button
-                variant="primary"
-                disabled={!canCreate || unavailable}
-                onClick={() => {
-                  if (!scope.isCurrent()) return;
-                  key.current ??= randomCorrelationId();
-                  void write.run({
-                    ...job,
-                    proposalId: proposal.id,
-                    requestKey: key.current,
-                  });
-                }}
-              >
-                Create automation
-              </Button>
-            }
-            secondary={
-              <Button
-                variant="secondary"
-                disabled={!canCreate || unavailable}
-                onClick={edit}
-              >
-                Edit first
-              </Button>
-            }
-          />
-          {declineFailed && (
-            <ErrorState
-              variant="compact"
-              mark="glyph"
-              title="Couldn’t confirm that the proposal was closed."
+          {outcome?.kind === 'created' && outcome.receipt.jobId && (
+            <OpenApprovedAutomation
+              jobId={outcome.receipt.jobId}
+              scope={scope}
+              readReceipt={readReceipt}
             />
           )}
-          <div className="job-proposal-card__footer">
-            {outcome?.kind === 'edited-copy' ? (
-              <p role="status">
-                You created an edited copy. The proposal is still open.
-              </p>
-            ) : (
-              <p>Nothing runs until you create it.</p>
-            )}
-            <Button
-              variant="ghost"
-              disabled={unavailable}
-              onClick={() => void decline()}
-            >
-              Not now
-            </Button>
-          </div>
+          {!decided && checkingPreviousApproval && (
+            <ActionRow
+              overflowLabel="More automation actions"
+              status={
+                <p role="status">
+                  {checkFailed
+                    ? 'Station hasn’t confirmed this proposal yet.'
+                    : 'An approval is waiting for confirmation.'}
+                </p>
+              }
+              primary={
+                <Button
+                  variant="secondary"
+                  pending={checking}
+                  pendingLabel="Checking…"
+                  onClick={() => void check()}
+                >
+                  Check
+                </Button>
+              }
+            />
+          )}
+          {!decided && !checkingPreviousApproval && (
+            <>
+              <ActionRow
+                className="job-proposal-card__action-row"
+                overflowLabel="More automation actions"
+                primaryFirst
+                status={
+                  write.state.kind === 'idle' ? undefined : (
+                    <WriteOutcome
+                      state={write.state}
+                      onCheck={() => void write.check()}
+                      words={{
+                        pending: 'Creating…',
+                        done: 'Created',
+                        notDone: 'Not created',
+                        whether: 'the automation was created',
+                        notFound: 'Station hasn’t confirmed this proposal yet.',
+                      }}
+                    />
+                  )
+                }
+                primary={
+                  <Button
+                    variant="primary"
+                    disabled={!canCreate || unavailable}
+                    onClick={() => {
+                      if (!scope.isCurrent()) return;
+                      key.current ??= randomCorrelationId();
+                      void write.run({
+                        ...job,
+                        proposalId: proposal.id,
+                        requestKey: key.current,
+                      });
+                    }}
+                  >
+                    Create automation
+                  </Button>
+                }
+                secondary={
+                  <Button
+                    variant="secondary"
+                    disabled={!canCreate || unavailable}
+                    onClick={edit}
+                  >
+                    Edit first
+                  </Button>
+                }
+              />
+              {declineFailed && (
+                <ErrorState
+                  variant="compact"
+                  mark="glyph"
+                  title="Couldn’t confirm that the proposal was closed."
+                />
+              )}
+              <div className="job-proposal-card__footer">
+                {outcome?.kind === 'edited-copy' ? (
+                  <p role="status">
+                    You created an edited copy. The proposal is still open.
+                  </p>
+                ) : (
+                  <p>Nothing runs until you create it.</p>
+                )}
+                <Button
+                  variant="ghost"
+                  disabled={unavailable}
+                  onClick={() => void decline()}
+                >
+                  Not now
+                </Button>
+              </div>
+            </>
+          )}
         </>
-      )}
-    </section>
+      }
+    />
   );
 }

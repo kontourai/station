@@ -112,6 +112,8 @@ folder can still work. The Station log records the folder and the reason
 when Station leaves it out.
 
 On Windows, use a folder on a fixed local drive outside the Public folder.
+A Project inside ProgramData can supply pictures. ProgramData itself and
+folders that contain it cannot.
 The path from the drive to the picture must be free of links and junctions.
 A shared Project folder works when Windows lists your account as the owner
 of the picture. Ownership does not tell you who last edited a file. If an

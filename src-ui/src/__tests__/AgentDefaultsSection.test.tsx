@@ -121,18 +121,26 @@ describe('AgentDefaultsSection', () => {
     });
   });
 
-  test('shows the built-in prompt and external-engine scope beside the controls', () => {
+  test('says which agents get the extra instructions and lets the person clear them', () => {
+    const onChange = vi.fn();
     render(
       <AgentDefaultsSection
         {...baseProps}
-        config={{ defaultModel: '' }}
+        config={{ defaultModel: '', systemPrompt: 'Use plain words.' }}
+        onChange={onChange}
         showRegion={false}
       />,
     );
-    expect(
-      screen.getByText(/uses them in place of its built-in prompt/),
-    ).toBeTruthy();
-    expect(screen.getByText(/omits them for external engines/)).toBeTruthy();
+    const input = screen.getByRole('textbox', {
+      name: "Instructions for Station's own agents",
+      description:
+        "Added for agents that run on Station's own engine. Claude Code, Codex and other engines use their own.",
+    });
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).toHaveBeenCalledWith({
+      defaultModel: '',
+      systemPrompt: '',
+    });
     expect(
       screen.getByText(/external engines receive the authored placeholders/),
     ).toBeTruthy();
@@ -207,7 +215,9 @@ describe('AgentDefaultsSection', () => {
       />,
     );
 
-    expect(screen.getByText('Default Agent Instructions')).toBeTruthy();
+    expect(
+      screen.getByText("Instructions for Station's own agents"),
+    ).toBeTruthy();
     expect(screen.queryByText('Global System Instructions')).toBeNull();
   });
 

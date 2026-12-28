@@ -265,7 +265,7 @@ test('a new place that can call a paired Station is looked at first', () => {
         readFileSync(join(root, path), 'utf8'),
       ),
     )
-    .map((path) => relative(root, join(root, path)))
+    .map((path) => relative(root, join(root, path)).replaceAll('\\', '/'))
     .sort();
   expect(
     places,

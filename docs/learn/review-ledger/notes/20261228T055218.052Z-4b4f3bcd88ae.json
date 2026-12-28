@@ -1,0 +1,9 @@
+{
+  "revision": "9cb4dfaff761ed94445f55b5c27e369d6fadfeb1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Also read the paragraphs this change rewrote: the fixed checkout thresholds of 50 commits and three days, the config example with defaultChatFontSize, the step limit of an invocation (the Agent's own, else 200; none for Strands) and the shared instructions placed before system or the Assistant's built-in prompt. Compared with the checkout check, the settings registry, invoke.ts and invoke-global.ts; they agree.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Also read the paragraphs this change rewrote: one Needs you sound, the fields under each answer in the account, no Station-wide step or output limit, instructions that start empty and stand before each agent's own, and diff style and wrapping only in the diff. Compared with the settings registry and catalog, the account preference contract, invoke-global.ts and DiffPanel; they agree.","inputs":["docs/design/settings-architecture.md"]}
+  ]
+}

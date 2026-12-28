@@ -37,8 +37,10 @@ export interface WorkspacePaneAvailabilityCatalogEntry {
    * Absent for a pane its plugin or Kit declares itself, or an older server.
    */
   layout?: { id: string; name: string };
+  /** The app this pane comes from, when that app is turned off. */
+  app?: string;
   /** A UI-local registry fact; it never changes the availability contract. */
-  rendererGate?: 'remote-isolation';
+  rendererGate?: 'remote-isolation' | 'app-off';
   /**
    * UI-local: the client facts that decide this pane's RENDERER have not
    * settled yet — the plugin registry is still loading its bundles, or app
@@ -64,9 +66,10 @@ interface WorkspacePaneAvailabilityPresentation {
   reviewExtensions?: boolean;
   /**
    * Someone turned this pane off: a choice, not a fault, so its reason is shown
-   * without being asked for. `layout` is what to turn on again, if anything is.
+   * without being asked for. `layout` or `app` is what to turn on again, if
+   * anything is; `TurnedOffReason` shows it.
    */
-  turnedOff?: { layout?: { id: string; name: string } };
+  turnedOff?: { layout?: { id: string; name: string }; app?: string };
   /**
    * This presentation reports a fact still being determined, not a verdict.
    * A host may render a skeleton; every host at least stops saying "unavailable".
@@ -91,7 +94,8 @@ const REASON_LABELS: Record<WorkspacePaneAvailabilityReasonCode, string> = {
     'Plugin activation is pending. Review recovery in Apps › Library.',
   'installation-unavailable':
     'The plugin installation is unavailable. Check its status in Apps › Library.',
-  'distribution-disabled': 'This pane is turned off on this Station.',
+  // Follows “… is turned off”, so it does not say that again.
+  'distribution-disabled': 'That applies to this whole Station.',
   'distribution-policy-unknown':
     'This pane’s distribution policy has not been confirmed.',
   'unsupported-host': 'This host does not support this pane.',
@@ -179,6 +183,7 @@ export function presentWorkspacePaneCatalogEntry(
     entry.rendererGate,
     entry.rendererResolution,
     entry.layout,
+    entry.app,
   );
   if (entry.instance || presentation.state !== 'available') return presentation;
   const guidance =
@@ -199,6 +204,7 @@ export function presentWorkspacePaneAvailability(
   rendererGate?: WorkspacePaneAvailabilityCatalogEntry['rendererGate'],
   rendererResolution?: WorkspacePaneAvailabilityCatalogEntry['rendererResolution'],
   layout?: WorkspacePaneAvailabilityCatalogEntry['layout'],
+  app?: WorkspacePaneAvailabilityCatalogEntry['app'],
 ): WorkspacePaneAvailabilityPresentation {
   // Not "Setup needed": nothing is missing, somebody made this choice. A pane
   // its plugin or Kit declares itself has no layout to turn on again.
@@ -208,15 +214,23 @@ export function presentWorkspacePaneAvailability(
       stateLabel: 'Turned off',
       reasonCode: availability.reason.code,
       reasonLabel: layout
-        ? `Its layout, ${layout.name}, is turned off.`
+        ? `It comes with the layout ${layout.name}.`
         : REASON_LABELS['distribution-disabled'],
       turnedOff: { layout },
     };
-  const extensionsDisabled =
-    rendererGate === 'remote-isolation' &&
-    (availability.reason.code === 'renderer-missing' ||
-      availability.reason.code === 'renderer-unknown');
-  if (extensionsDisabled) {
+  const noRenderer =
+    availability.reason.code === 'renderer-missing' ||
+    availability.reason.code === 'renderer-unknown';
+  // Known the moment its switch is used, also while the app list is read.
+  if (rendererGate === 'app-off' && noRenderer)
+    return {
+      state: availability.state,
+      stateLabel: 'Turned off',
+      reasonCode: availability.reason.code,
+      reasonLabel: 'The operator of this Station can turn it on.',
+      turnedOff: { app },
+    };
+  if (rendererGate === 'remote-isolation' && noRenderer) {
     return {
       state: availability.state,
       stateLabel: 'Extensions are off on this device',

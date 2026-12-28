@@ -203,6 +203,11 @@
     },
     {
       "path": "src-ui/src/views/page-layout.css",
+      "selector": ".page-link-row .page-link-row__target:focus-visible",
+      "reason": "The ring moves, it is not removed: on a phone a link row's link is stretched over the whole row, so the ring is drawn around the row on the link's ::after (.page-link-row .page-link-row__target:focus-visible::after) and not on the hidden link words. Pinned by src-ui/src/__tests__/automation-runs-phone.chromium.test.tsx, which measures the ring on the ::after at the row's width and none on the link."
+    },
+    {
+      "path": "src-ui/src/views/page-layout.css",
       "selector": ".page__search-input",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },

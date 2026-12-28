@@ -3,7 +3,7 @@
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  notificationSoundForCategory,
+  playDeliveredNotificationSound,
   previewNotificationSound,
 } from '../notification-sounds';
 
@@ -12,7 +12,7 @@ describe('notification sounds', () => {
     vi.unstubAllGlobals();
   });
 
-  test('previews local audio without using browser notification or network APIs', () => {
+  function stubAudio() {
     const oscillator = {
       type: 'sine',
       frequency: {
@@ -51,6 +51,12 @@ describe('notification sounds', () => {
       value: serviceWorker,
     });
 
+    return { AudioContext, oscillator, fetch, Notification, serviceWorker };
+  }
+
+  test('previews local audio without using browser notification or network APIs', () => {
+    const { AudioContext, oscillator, fetch, Notification, serviceWorker } =
+      stubAudio();
     previewNotificationSound('bell');
 
     expect(AudioContext).toHaveBeenCalledOnce();
@@ -60,18 +66,39 @@ describe('notification sounds', () => {
     expect(serviceWorker.register).not.toHaveBeenCalled();
   });
 
-  test('uses each stored category choice and has an audible fallback for new categories', () => {
-    expect(
-      notificationSoundForCategory(
-        'job-failure',
+  test('only plays the Needs you tone for requests and failures while enabled', () => {
+    const { AudioContext, oscillator } = stubAudio();
+    for (const category of [
+      'turn-completed',
+      'turn-stopped',
+      'agent-info',
+      'agent-done',
+      'unknown',
+    ]) {
+      playDeliveredNotificationSound(
+        category,
         DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
-      ),
-    ).toBe('pulse');
-    expect(
-      notificationSoundForCategory(
-        'future-provider-category',
+      );
+    }
+    playDeliveredNotificationSound('approval-request', {
+      enabled: false,
+      tone: 'bell',
+    });
+    expect(AudioContext).not.toHaveBeenCalled();
+    for (const category of [
+      'approval-request',
+      'pairing-request',
+      'job-failure',
+      'agent-attention',
+      'turn-failed',
+      'pull-request-feedback',
+    ]) {
+      playDeliveredNotificationSound(
+        category,
         DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
-      ),
-    ).toBe('chime');
+      );
+      expect(oscillator.start).toHaveBeenCalledOnce();
+      oscillator.start.mockClear();
+    }
   });
 });

@@ -305,6 +305,79 @@ describe('CI health metrics', () => {
     );
     expect(metrics.botRemovals).toBe(0);
   });
+  it('counts the iOS verdict after an unassigned Mac, including in a mixed group', () => {
+    // #7110 landed despite the run conclusion on 52184574029.
+    const ios = run(52184574029, {
+      event: 'merge_group',
+      name: 'PR: iOS build',
+      path: '.github/workflows/build-ios.yml',
+      head_sha: 'd99907f20e96a8240b461c6abb88de11595eec9f',
+      conclusion: 'failure',
+    });
+    const key = '52184574029:1';
+    const first = job(1, {
+      health_run_key: key,
+      name: 'iOS build attempt 1',
+      conclusion: 'cancelled',
+      runner_id: null,
+      runner_name: null,
+      steps: [],
+    });
+    const second = job(2, { health_run_key: key, name: 'iOS build attempt 2' });
+    const verdict = job(3, {
+      health_run_key: key,
+      name: 'build-ios-verification',
+    });
+    const metrics = (
+      runs: ReturnType<typeof run>[],
+      jobs: ReturnType<typeof job>[],
+    ) => mergeMetrics(runs, jobs, {}, at(0), at(60));
+    expect(metrics([ios], [first, second, verdict])).toMatchObject({
+      groupsBuilt: 1,
+      groupsFailed: 0,
+      failureRate: 0,
+      prsWithFailedGroup: 0,
+      firstFailedJobs: [],
+    });
+    const red = { ...verdict, conclusion: 'failure' };
+    expect(
+      metrics([{ ...ios, conclusion: 'success' }], [first, red]),
+    ).toMatchObject({
+      groupsFailed: 1,
+      prsWithFailedGroup: 1,
+      firstFailedJobs: [
+        { job: 'build-ios.yml / build-ios-verification', groups: 1 },
+      ],
+    });
+    const sibling = run(1, { event: 'merge_group', conclusion: 'failure' });
+    const earlier = { ...first, conclusion: 'timed_out', completed_at: at(5) };
+    expect(
+      metrics(
+        [ios, sibling],
+        [
+          earlier,
+          second,
+          verdict,
+          job(4, { name: 'static checks', conclusion: 'failure' }),
+        ],
+      ).firstFailedJobs,
+    ).toEqual([{ job: 'PR: CI / static checks', groups: 1 }]);
+
+    // Legacy single build, missing decision, another attempt and another workflow.
+    for (const jobs of [
+      [verdict],
+      [first],
+      [first, { ...verdict, health_run_key: '52184574029:2' }],
+    ]) {
+      expect(metrics([ios], jobs).groupsFailed).toBe(1);
+    }
+    const unrelated = { ...ios, path: '.github/workflows/other.yml' };
+    expect(metrics([unrelated], [first, verdict]).groupsFailed).toBe(1);
+    expect(
+      metrics([ios], [first, { ...verdict, conclusion: 'skipped' }])
+        .groupsFailed,
+    ).toBe(1);
+  });
   it('counts logical failed groups and regression failures, and bounds removals/outcomes to the window', () => {
     const runs = [
       run(1, {

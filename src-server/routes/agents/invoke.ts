@@ -196,7 +196,6 @@ export function createInvokeRoutes(
             : requestedMaxSteps === undefined
               ? resolveMaxSteps({
                   specMaxSteps: authoredCap,
-                  defaultMaxTurns: appConfig.defaultMaxTurns,
                 })
               : Math.min(requestedMaxSteps, authoredCap ?? requestedMaxSteps);
         const options: Record<string, unknown> & {

@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { wantsNativeContextMenu } from '../lib/native-context-menu';
+import {
+  isTouchContextMenu,
+  onInnerLink,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
 
 /** The hold that opens an item's menu on touch; `useLongPress`'s number. */
 const HOLD_MS = 500;
@@ -31,7 +35,7 @@ let endHoldGuard = () => {};
  * backdrop of the menu that just opened, which closes the menu. `false` leaves
  * the event to the platform.
  */
-function guardHold(reopen: () => boolean | undefined) {
+function guardHold(pointerId: number, reopen: () => boolean | undefined) {
   endHoldGuard();
   const listening = new AbortController();
   let expiry: ReturnType<typeof setTimeout> | undefined;
@@ -53,13 +57,23 @@ function guardHold(reopen: () => boolean | undefined) {
     event.stopPropagation();
   };
   let lifted = false;
-  const lift = () => {
+  let pendingMouseDown = false;
+  const lift = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId || lifted) return;
     lifted = true;
-    clearTimeout(expiry);
+    pendingMouseDown = event.type === 'pointerup';
     expiry = setTimeout(stop, SUPPRESS_CLICK_MS);
   };
   listen('contextmenu', (event) => {
     if (reopen() !== false) swallow(event);
+  });
+  // Chromium can send a compatibility mousedown to the new backdrop before
+  // the click. Its default focus change dismisses the menu. A real mouse
+  // press sends a new pointerdown first, ending this guard.
+  listen('mousedown', (event) => {
+    if (!pendingMouseDown || event.button !== 0) return;
+    pendingMouseDown = false;
+    swallow(event);
   });
   listen('click', (event) => {
     swallow(event);
@@ -118,7 +132,8 @@ function inItem(event: React.SyntheticEvent<HTMLElement>): boolean {
  * an OPEN, not a toggle: one hold can reach it twice (see `guardHold`).
  *
  * The native menu still wins where it is the useful one
- * (`wantsNativeContextMenu`): selected text, an editable field, Shift.
+ * (`wantsNativeContextMenu`): selected text, an editable field, Shift. So does
+ * a link inside the item that leads somewhere else (`onInnerLink`).
  */
 export function useContextMenuGesture({
   onOpen,
@@ -133,6 +148,7 @@ export function useContextMenuGesture({
   onOpen: (
     item: HTMLElement,
     point: ContextMenuPoint | null,
+    held: boolean,
   ) => boolean | undefined;
   /** Off leaves every gesture to the platform (and to the app-wide guard). */
   enabled?: boolean;
@@ -144,7 +160,9 @@ export function useContextMenuGesture({
   touchHold?: boolean;
 }): ContextMenuGestureHandlers {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const origin = useRef<ContextMenuPoint | null>(null);
+  const origin = useRef<(ContextMenuPoint & { pointerId: number }) | null>(
+    null,
+  );
   /** A finger is down on the item (for `touchHold: false`). */
   const touchDown = useRef(false);
   /**
@@ -172,7 +190,9 @@ export function useContextMenuGesture({
     onContextMenu: (event) => {
       if (!enabled) return;
       // The platform's own long-press on a text item: selection, not a menu.
-      if (!touchHold && touchDown.current) return;
+      const heldPress =
+        touchDown.current || isTouchContextMenu(event.nativeEvent);
+      if (!touchHold && heldPress) return;
       if (wantsNativeContextMenu(event)) return;
       const point =
         event.clientX === 0 && event.clientY === 0
@@ -181,12 +201,14 @@ export function useContextMenuGesture({
       // A right-click inside something the item opened (its menu, its sheet, a
       // dialog from a menu row) is that surface's business.
       if (!inItem(event)) return;
+      // A finger's hold is the item's wherever it lands, as it always was.
+      if (!heldPress && onInnerLink(event.target, event.currentTarget)) return;
       const item = event.currentTarget;
-      const midPress = origin.current !== null;
+      const start = origin.current;
       cancel();
-      if (onOpen(item, point) === false) return;
+      if (onOpen(item, point, !!start || heldPress) === false) return;
       // The platform's long press came before the timer below.
-      if (midPress) guardHold(() => onOpen(item, point));
+      if (start) guardHold(start.pointerId, () => onOpen(item, point, true));
       event.preventDefault();
       // Stopped so a nested item (a row inside a pane) opens ITS menu and not
       // every ancestor's as well.
@@ -205,12 +227,13 @@ export function useContextMenuGesture({
         item.style.webkitUserSelect = 'none';
       }
       const point = { x: event.clientX, y: event.clientY };
-      origin.current = point;
+      const { pointerId } = event;
+      origin.current = { ...point, pointerId };
       timer.current = setTimeout(() => {
         timer.current = null;
         // First, so what `onOpen` moves is already out of the finger's reach.
-        guardHold(() => onOpen(item, point));
-        onOpen(item, point);
+        guardHold(pointerId, () => onOpen(item, point, true));
+        if (onOpen(item, point, true) === false) endHoldGuard();
       }, HOLD_MS);
     },
     onPointerMove: (event) => {

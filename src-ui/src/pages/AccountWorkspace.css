@@ -64,27 +64,6 @@
   width: 100%;
   min-width: 0;
 }
-.account-preferences {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-3);
-  max-width: 40rem;
-  padding: 0 var(--k-space-4) var(--k-space-4);
-  margin-block-start: var(--k-space-3);
-}
-.account-preferences label[for="account-name"] {
-  flex: 2 1 20rem;
-}
-.account-preferences label[for="account-avatar"] {
-  flex: 1 1 11rem;
-}
-.account-preferences label {
-  flex-basis: 100%;
-  display: grid;
-  gap: var(--k-space-1);
-  min-width: 0;
-}
 .account-banner {
   display: flex;
   align-items: center;
@@ -160,8 +139,7 @@
   height: 19px;
 }
 .account-views button[aria-pressed="false"] svg,
-.account-links svg,
-.account-customize summary svg {
+.account-links svg {
   color: var(--account-ink);
 }
 .account-workspace .account-links button {
@@ -179,9 +157,7 @@
   flex: 1;
   text-align: start;
 }
-.account-links svg,
-.account-customize__saved svg,
-.account-customize summary svg {
+.account-links svg {
   width: 18px;
   height: 18px;
 }
@@ -191,8 +167,7 @@
   padding: var(--k-space-4);
 }
 .account-links p,
-.account-dates,
-.account-customize summary {
+.account-dates {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
@@ -204,6 +179,10 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
+}
+.account-display-options > .station-toggle-row {
+  inline-size: 100%;
+  max-inline-size: 14rem;
 }
 .account-filters > * {
   flex: 1 1 auto;
@@ -220,105 +199,8 @@
   min-width: 0;
   width: 100%;
 }
-.account-workspace .account-customize {
-  padding: 0 var(--k-space-4);
-  background: var(--k-panel);
-  border-color: var(--k-line);
-}
-.account-customize summary {
-  padding-inline-end: var(--k-space-1);
-  font-weight: 500;
-  font-size: var(--k-text-sm);
-  min-height: 44px;
-}
-.account-customize summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-  margin-inline-start: auto;
-}
-.account-customize[open] summary::after {
-  transform: rotate(225deg);
-}
-
 .account-sort h2 {
   margin-inline-end: auto;
-}
-.account-workspace .account-customize[open] {
-  padding-block: var(--k-space-2) var(--k-space-5);
-  gap: var(--k-space-2);
-}
-.account-customize__body {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  margin-block-start: var(--k-space-3);
-  gap: var(--k-space-5);
-}
-.account-customize__group {
-  align-content: start;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-space-3);
-}
-.account-customize__group h3 {
-  margin: 0;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  font-weight: 600;
-}
-.account-customize__group {
-  border-block-start: 1px solid var(--k-line);
-  padding-block-start: var(--k-space-4);
-}
-.account-customize__display {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--k-space-3);
-}
-.account-customize__display .button {
-  flex-direction: column;
-  padding: var(--k-space-3) var(--k-space-1);
-  block-size: auto;
-  background: var(--st-hover);
-  border: 1px solid transparent;
-  border-radius: var(--st-radius-card);
-  gap: var(--k-space-2);
-}
-.account-customize__display .button[aria-pressed="true"] {
-  color: var(--account-ink);
-  background: var(--account-wash);
-  border-color: var(--account-ink);
-}
-.account-customize__display .button .section-layout__preview {
-  inline-size: var(--st-control-h-lg, 2.5rem);
-  block-size: auto;
-  background: transparent;
-  color: inherit;
-}
-.account-customize__saved {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.account-customize__saved .button:first-child {
-  color: var(--st-link);
-  justify-content: flex-start;
-  text-align: start;
-  padding-inline: var(--k-space-2);
-}
-.account-customize .button {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  max-inline-size: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.account-customize .control {
-  inline-size: 100%;
-  min-inline-size: 0;
 }
 .account-strip {
   margin: 0;
@@ -397,11 +279,6 @@
   font-size: var(--k-text-sm);
   padding-inline: var(--k-space-4);
 }
-.account-preferences :is(.control, .select) {
-  width: 100%;
-  min-width: 0;
-}
-
 .account-role {
   margin-inline-start: auto;
   padding: var(--k-space-1) var(--k-space-3);

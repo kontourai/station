@@ -5,12 +5,12 @@ import {
   createNotificationPreferencesClient,
   type NotificationMuteTarget,
 } from '../../lib/notification-preferences-client';
-import type { RowMenuItem } from './RowMenu';
+import type { AnchoredMenuAction } from '../AnchoredMenuActions';
 
 export function useNotificationMuteActions(
   envelope: NotificationEnvelopeV1 | undefined,
   authority: NonNullable<AttentionInboxController['authority']>,
-): { items: RowMenuItem[]; status?: string } {
+): { items: AnchoredMenuAction[]; status?: string } {
   const source =
     envelope?.source.kind === 'agent' ? envelope.source : undefined;
   const { apiBase, authorityKey } = authority;
@@ -49,7 +49,7 @@ export function useNotificationMuteActions(
   const item = (
     label: string,
     target: NotificationMuteTarget,
-  ): RowMenuItem => ({
+  ): AnchoredMenuAction => ({
     id: `mute-${target.kind}`,
     label,
     disabled: mute.isPending,

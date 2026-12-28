@@ -1,8 +1,8 @@
 import type { ReactNode, Ref } from 'react';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { BrandIcon } from '../icons/BrandIcon';
-import { AgentGlyph, EngineGlyph, WarningGlyph } from '../icons/Glyph';
+import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
+import { AgentGlyph, WarningGlyph } from '../icons/Glyph';
 import './AgentModelPicker.css';
 
 export function AgentModelChip({
@@ -58,13 +58,8 @@ export function AgentModelChip({
     >
       <span aria-hidden="true" className="agent-model-trigger__marks">
         {agentMark ?? <AgentGlyph />}
-        {engineId && (
-          <BrandIcon
-            name=""
-            engineId={engineId}
-            size={16}
-            fallback={<EngineGlyph />}
-          />
+        {engineId && hasBundledEngineMark(engineId) && (
+          <BrandIcon name="" engineId={engineId} size={16} />
         )}
         {safety && (
           <span className="agent-model-trigger__safety">

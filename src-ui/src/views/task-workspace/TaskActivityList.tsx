@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   TaskGraph,
   TaskKeptDeclaredPullRequest,
@@ -138,7 +139,8 @@ function ActivityWithAuthority({
     activity.push({
       id: `${pr.provider}:${pr.host}:${pr.nativeId}`,
       kind: 'pr',
-      label: `Kept PR #${pr.ref}`,
+      // "Kept MR !12" for a GitLab merge request (#4834).
+      label: `Kept ${pullRequestWording(pr).abbreviation} ${pullRequestWording(pr).reference}`,
       at: pr.keptAt,
     });
   }

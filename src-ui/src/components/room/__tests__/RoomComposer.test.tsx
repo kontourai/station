@@ -120,6 +120,67 @@ const field = () =>
     name: 'Message the room',
   });
 
+/** The picker's outer box: the list and what is said about it. */
+function OpenPicker({
+  text,
+  candidates,
+  loading,
+}: {
+  text: string;
+  candidates: typeof PICKER_CANDIDATES;
+  loading?: boolean;
+}) {
+  const mention = useRoomMention({
+    candidates,
+    enabled: true,
+    onPick: vi.fn(),
+  });
+  return (
+    <>
+      <button type="button" onClick={() => mention.find(text, text.length)}>
+        Type
+      </button>
+      <RoomMentionPicker
+        id="mentions"
+        state={mention}
+        loading={loading}
+        onClearQuery={() => {}}
+      />
+    </>
+  );
+}
+
+describe('RoomMentionPicker', () => {
+  test('the list holds only its options, and what else there is to say is said beside it', () => {
+    render(<OpenPicker text="@" candidates={PICKER_CANDIDATES} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+    const list = screen.getByRole('listbox', {
+      name: 'Mention a person or agent',
+    });
+    expect(list.id).toBe('mentions');
+    expect(
+      [...list.children].map((child) => child.getAttribute('role')),
+    ).toEqual(PICKER_CANDIDATES.map(() => 'option'));
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  test.each([
+    ['nobody matches', '@zzz', false, 'No people or agents match “zzz”'],
+    ['nobody is here', '@', false, 'Nothing available'],
+    ['agents are still being found', '@', true, 'Finding agents…'],
+  ])(
+    'while %s there is no list, and the status says why',
+    (_case, text, loading, said) => {
+      render(<OpenPicker text={text} candidates={[]} loading={loading} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+      expect(screen.queryByRole('listbox')).toBeNull();
+      expect(screen.getAllByRole('status').map((s) => s.textContent)).toEqual([
+        said,
+      ]);
+    },
+  );
+});
+
 describe('RoomComposer', () => {
   test('on a hardware keyboard Enter sends; Shift+Enter and composition do not', () => {
     const onSend = vi.fn();

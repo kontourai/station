@@ -1763,6 +1763,20 @@ button.tool-call__line:hover {
   height: 0;
 }
 
+/* Takes no room: the notice lies over the transcript, on the box's top edge. */
+.chat-command-notice {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 0;
+}
+/* No transcript to lie over (a very short dock): over the box itself. */
+.chat-dock__body[data-composer-priority]
+  > .chat-command-notice
+  > .attached-notice--top {
+  inset-block: 0 auto;
+}
+
 .chat-scroll-to-bottom-host > .chat-scroll-to-bottom {
   right: auto;
   bottom: calc(

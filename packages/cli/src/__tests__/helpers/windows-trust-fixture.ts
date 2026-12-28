@@ -19,7 +19,9 @@ export function windowsTrustOperation(
     expect(target).toEqual({
       kind: expect.stringMatching(/^(directory|file)$/u),
       path: expect.stringMatching(/\S/u),
-      policy: expect.stringMatching(/^(current-user-only|execution-safe)$/u),
+      policy: expect.stringMatching(
+        /^(current-user-only|current-user-owned|execution-safe)$/u,
+      ),
     });
   }
   return request.operation;

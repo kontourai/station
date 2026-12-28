@@ -11,11 +11,13 @@ import {
 import {
   adoptDialogFragmentEntry,
   closeReaderChat,
+  closingDialogPage,
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
   dropClosedReaderChat,
   MOBILE_READER_HISTORY_PREFIX,
   releaseCoveredReaders,
+  restoreClosingDialogPage,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
@@ -592,6 +594,7 @@ class NavigationStore {
   }
 
   private handlePopState = (event: PopStateEvent) => {
+    if (restoreClosingDialogPage(event)) return;
     this.departedHistoryIndex = this.historyIndex;
     if (event.isTrusted) dropClosedReaderChat(this.navigationHref);
     const browserDelta = observeStationHistoryPop(event);
@@ -1215,9 +1218,11 @@ class NavigationStore {
       url.searchParams.get('chat') !== messageChat
     )
       url.hash = '';
-    const nextIndex = options?.replace
-      ? this.historyIndex
-      : this.historyIndex + 1;
+    const cleanup = closingDialogPage();
+    const nextIndex =
+      options?.replace || cleanup?.replacing
+        ? this.historyIndex
+        : this.historyIndex + 1;
     const currentHistoryState = window.history.state;
     const nextHistoryState = withoutDialogStamps(currentHistoryState ?? {});
     nextHistoryState[NAVIGATION_INDEX_KEY] = nextIndex;
@@ -1248,8 +1253,9 @@ class NavigationStore {
     // Likewise `main`'s page stamp: it says what the entry being LEFT showed.
     // The region model stamps the destination itself when it is `/`.
     delete nextHistoryState[MAIN_PAGE_HISTORY_KEY];
-    if (options?.replace) {
+    if (options?.replace || cleanup) {
       window.history.replaceState(nextHistoryState, '', url.toString());
+      cleanup?.commit(nextHistoryState, url.href);
       if (!nextHistoryState[DIALOG_HISTORY_KEY]) markStationHistoryPage();
     } else {
       pushStationHistoryEntry(nextHistoryState, url.toString());
@@ -1318,6 +1324,8 @@ class NavigationStore {
       '',
       url.toString(),
     );
+    const cleanup = closingDialogPage();
+    if (cleanup?.replacing) cleanup.commit(window.history.state, url.href);
     noteLocationCommitted();
     this.commitState(this.parseUrl(), true);
     this.notify();

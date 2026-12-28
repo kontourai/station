@@ -47,9 +47,15 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
 } from '../views/settings/settings-catalog';
-import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
+import {
+  RESETTABLE_STATION_SETTING_KEYS,
+  TERMINAL_HISTORY_OVERRIDES,
+} from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({ provider: 'test', user: { alias: 'river' } }),
+}));
 const deliveryObservation = {
   scope: 'current-process',
   observedAt: '2026-12-10T12:00:00.000Z',
@@ -778,7 +784,6 @@ function deviceDefault<T>(key: string): T {
     .defaultValue as unknown as T;
 }
 let deviceChatSettings = {
-  showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
   diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -934,14 +939,20 @@ vi.mock('../views/settings/CoreUpdateCheck', () => ({
 }));
 
 /**
- * The save error's own Retry. A settings section that failed to load shows a
- * Retry of its own on the same page, so the save one is asked for by its alert.
+ * Saving again after a refusal: the bar that says so also holds Save.
  */
 const saveRetry = () =>
-  within(screen.getByRole('alert', { name: 'Settings save error' })).getByRole(
+  within(screen.getByRole('group', { name: 'Save settings' })).getByRole(
     'button',
-    { name: 'Retry' },
+    { name: 'Save' },
   );
+
+/** Rows keep an empty status region ready, so the page has several. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join(' ');
 
 describe('settings catalog completeness', () => {
   beforeEach(() => {
@@ -986,7 +997,6 @@ describe('settings catalog completeness', () => {
     deviceChatFontSize = 14;
     deviceFeatureSettings = DEFAULT_DEVICE_FEATURE_SETTINGS;
     deviceChatSettings = {
-      showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
       diffWrap: deviceDefault<boolean>('diffWrap'),
@@ -1126,17 +1136,13 @@ describe('settings catalog completeness', () => {
     ).toBe('/customize');
     expect(facts.getByText('Devices with access')).toBeTruthy();
     expect(facts.getByText('Tokens, 7 days')).toBeTruthy();
-    expect(
-      device.getByRole('link', { name: 'Show estimates' }).closest('.page-row')
-        ?.textContent,
-    ).toContain('On');
     const destinations = [
       [account, 'Account', 'account-status'],
       [account, 'Theme', 'theme'],
       [device, 'Notifications', 'push-notifications'],
       [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
       [account, 'Chat', 'model-picker-preferences'],
-      [device, 'Show estimates', 'show-estimated-costs'],
+      [account, 'Under each answer', 'under-each-answer'],
       [device, 'Chat layout', 'chat-dock-position'],
       [device, 'Sounds', null],
       [device, 'Voice', 'speech-to-text'],
@@ -1174,24 +1180,9 @@ describe('settings catalog completeness', () => {
           await screen.findByRole('link', { name: 'Usage numbers' }),
         ).toBeTruthy();
       } else {
-        const sounds = screen.getByText('Notification sounds', {
-          selector: 'summary',
-        });
-        fireEvent.click(sounds);
         expect(
-          screen.getByRole('combobox', { name: 'Approval requests sound' }),
+          screen.getByRole('switch', { name: 'Needs you sound' }),
         ).toBeTruthy();
-      }
-      if (title === 'Show estimates') {
-        const showCosts = screen.getByRole('switch', {
-          name: 'Show estimated costs',
-        });
-        expect(showCosts.getAttribute('aria-checked')).toBe('true');
-        fireEvent.click(showCosts);
-        expect(setDeviceSetting).toHaveBeenCalledWith(
-          'showEstimatedCosts',
-          false,
-        );
       }
       page.unmount();
     }
@@ -1457,7 +1448,11 @@ describe('settings catalog completeness', () => {
     ].map((node) => node.dataset.catalogId!);
   }
 
-  function expectExactCatalog(rendered: string[], expected: string[]) {
+  // Shown only while this device holds choices its account does not have; the
+  // account preferences test proves both sides.
+  const ONLY_WHEN_NEEDED = ['account-preference-sync'];
+  function expectExactCatalog(rendered: string[], catalog: string[]) {
+    const expected = catalog.filter((id) => !ONLY_WHEN_NEEDED.includes(id));
     const renderedWithoutCatalog = rendered.filter(
       (id) => !expected.includes(id),
     );
@@ -1580,7 +1575,7 @@ describe('settings catalog completeness', () => {
       error: new Error('config read failed'),
       retry,
     };
-    deviceChatSettings = { ...deviceChatSettings, showEstimatedCosts: false };
+    deviceChatSettings = { ...deviceChatSettings, chatDockAutoHide: false };
     window.history.replaceState({}, '', '/settings?view=chat');
 
     const { container } = await renderSettings();
@@ -1599,9 +1594,9 @@ describe('settings catalog completeness', () => {
     fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Show estimated costs' }),
+      screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
     );
-    expect(setDeviceSetting.mock.calls).toEqual([['showEstimatedCosts', true]]);
+    expect(setDeviceSetting.mock.calls).toEqual([['chatDockAutoHide', true]]);
   });
 
   test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
@@ -1882,15 +1877,17 @@ describe('settings catalog completeness', () => {
         (entry) => [entry.configKeys?.[0] as string, entry.id],
       ),
     );
-    const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.map(
-      (key) => idForKey.get(key as string) as string,
-    ).filter(
-      (id) =>
-        id !== 'surface-trust' &&
-        id !== 'station-routes' &&
-        // Hidden for the first release (Developer tools).
-        id !== 'device-helper-url',
-    );
+    const expected: string[] = RESETTABLE_STATION_SETTING_KEYS.filter(
+      (key) => !TERMINAL_HISTORY_OVERRIDES.some((limit) => key === limit),
+    )
+      .map((key) => idForKey.get(key as string) as string)
+      .filter(
+        (id) =>
+          id !== 'surface-trust' &&
+          id !== 'station-routes' &&
+          // Hidden for the first release (Developer tools).
+          id !== 'device-helper-url',
+      );
     expect(expected.filter(Boolean)).toHaveLength(expected.length);
     const domOrder = () =>
       [...container.querySelectorAll('[data-catalog-id]')]
@@ -2035,23 +2032,27 @@ describe('settings catalog completeness', () => {
       ).toBeNull();
     });
 
-    test('a per-run ceiling heals to Agent runs and is focused', async () => {
+    test('a Workspace checkpoints link opens Agent runs and focuses its row', async () => {
       window.history.replaceState(
         {},
         '',
-        '/settings?view=station-config&highlight=default-max-turns',
+        '/settings?view=station-config&highlight=workspace-checkpoints',
       );
       const { container } = await renderSettings();
 
       await waitFor(() =>
         expect(window.location.search).toBe('?view=agent-runs'),
       );
-      expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-      await waitFor(() =>
-        expect(document.activeElement).toBe(
-          screen.getByLabelText('Default max turns'),
-        ),
+      const row = container.querySelector(
+        '#section-agent-runs #workspace-checkpoints',
       );
+      expect(row).toBeTruthy();
+      const toggle = screen.getByRole('switch', {
+        name: 'Workspace checkpoints',
+      });
+      expect(row?.contains(toggle)).toBe(true);
+      // A deep link focuses the row when its only control is a button.
+      await waitFor(() => expect(document.activeElement).toBe(row));
       expect(
         screen.queryByText('That Settings target is no longer available.'),
       ).toBeNull();
@@ -2117,8 +2118,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2128,7 +2129,7 @@ describe('settings catalog completeness', () => {
       ),
     ).toBeTruthy();
     expect(updateConfig).toHaveBeenCalledWith(
-      expect.objectContaining({ defaultMaxTurns: 201 }),
+      expect.objectContaining({ defaultChatFontSize: 18 }),
     );
     expect(sdk.updateAppLogLevel).toHaveBeenCalledWith(
       'http://station.test',
@@ -2163,8 +2164,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2188,8 +2189,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -2316,13 +2317,15 @@ describe('settings catalog completeness', () => {
     updateConfig.mockResolvedValueOnce(undefined);
     await renderedCatalogIds();
 
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-    expect(updateConfig).toHaveBeenCalledWith({ defaultMaxTurns: 201 });
+    expect(updateConfig).toHaveBeenCalledWith({
+      defaultChatFontSize: 18,
+    });
     expect(sdk.updateAppLogLevel).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
@@ -2411,7 +2414,7 @@ describe('settings catalog completeness', () => {
               status: 'skipped',
               skippedAt: '2026-10-01T00:00:00.000Z',
             },
-            defaultMaxTurns: 201,
+            defaultChatFontSize: 18,
           },
         }),
     });
@@ -2423,7 +2426,9 @@ describe('settings catalog completeness', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
-    expect(updateConfig).toHaveBeenCalledWith({ defaultMaxTurns: 201 });
+    expect(updateConfig).toHaveBeenCalledWith({
+      defaultChatFontSize: 18,
+    });
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
     );
@@ -2432,7 +2437,7 @@ describe('settings catalog completeness', () => {
   test('a snapshot that arrives while the form is dirty is adopted once it is clean', async () => {
     const sdk = await import('@kontourai/station-sdk/app-config');
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: 1000,
     };
     vi.mocked(sdk.updateAppLogLevel).mockRejectedValueOnce(
@@ -2449,7 +2454,7 @@ describe('settings catalog completeness', () => {
     // Another client edits a key this form never touched, while the draft is
     // still pending. The snapshot must be remembered, not consumed.
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 500 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 22 },
       dataUpdatedAt: 2000,
     };
     applyServerSnapshot();
@@ -2457,8 +2462,9 @@ describe('settings catalog completeness', () => {
       (screen.getByLabelText('Log Level') as HTMLSelectElement).value,
     ).toBe('debug');
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('100');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('12');
 
     vi.mocked(sdk.updateAppLogLevel).mockResolvedValueOnce({
       value: 'debug',
@@ -2469,8 +2475,9 @@ describe('settings catalog completeness', () => {
 
     await waitFor(() =>
       expect(
-        (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-      ).toBe('500'),
+        (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+          .value,
+      ).toBe('22'),
     );
     // The retry's own write is newer than that snapshot, so it survives it.
     expect(
@@ -2482,35 +2489,37 @@ describe('settings catalog completeness', () => {
   test('adopts a newer snapshot whose values equal an older one', async () => {
     const now = Date.now();
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: now - 60_000,
     };
     updateConfig.mockResolvedValueOnce(undefined);
     const { applyServerSnapshot } = await renderSettings();
 
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(screen.queryByText('Unsaved changes')).toBeNull(),
     );
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('201');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('18');
 
     // Another client restores the original value. The payload is byte-identical
     // to the first snapshot, so only the fetch generation says it is new.
     configSnapshot = {
-      config: { ...INITIAL_CONFIG, defaultMaxTurns: 100 },
+      config: { ...INITIAL_CONFIG, defaultChatFontSize: 12 },
       dataUpdatedAt: now + 60_000,
     };
     applyServerSnapshot();
 
     await waitFor(() =>
       expect(
-        (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-      ).toBe('100'),
+        (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+          .value,
+      ).toBe('12'),
     );
   });
 
@@ -2564,8 +2573,8 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Log Level'), {
       target: { value: 'debug' },
     });
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(/Log Level could not be saved/);
@@ -2575,8 +2584,9 @@ describe('settings catalog completeness', () => {
       (screen.getByLabelText('Log Level') as HTMLSelectElement).value,
     ).toBe('info');
     expect(
-      (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
-    ).toBe('201');
+      (screen.getByLabelText('Default chat font size') as HTMLInputElement)
+        .value,
+    ).toBe('18');
   });
 
   // archive#3313: nothing pinned that `?view=` resolves at all. The
@@ -2596,6 +2606,53 @@ describe('settings catalog completeness', () => {
       expect(document.activeElement).toBe(
         document.getElementById('section-feature-previews'),
       ),
+    );
+  });
+
+  test('You comes before project defaults in General and saves the display name on this device', async () => {
+    window.history.replaceState({}, '', '/settings?view=general');
+    const { container } = await renderSettings();
+    const card = await screen.findByRole('region', { name: 'You' });
+    expect(
+      card.compareDocumentPosition(
+        container.querySelector('.settings__project-scope')!,
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(card).getByText('river')).toBeTruthy();
+    fireEvent.click(within(card).getByRole('button', { name: 'Change…' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Change name and picture',
+    });
+    const picker = within(dialog).getByLabelText('Profile picture');
+    expect(picker.hasAttribute('hidden')).toBe(true);
+    const choose = vi.fn();
+    picker.addEventListener('click', choose);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Change picture' }),
+    );
+    expect(choose).toHaveBeenCalledOnce();
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const status = within(dialog).getByRole('status');
+    expect(status.textContent).toBe('');
+    fireEvent.change(picker, {
+      target: {
+        files: [new File(['example'], 'notes.txt', { type: 'text/plain' })],
+      },
+    });
+    await waitFor(() =>
+      expect(status.textContent).toBe('Choose a JPEG, PNG or WebP picture.'),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }));
+    expect(status.textContent).toBe('');
+    expect(within(dialog).getByText('Only on this device.')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Display name'), {
+      target: { value: 'River Lake' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(within(card).getByText('River Lake')).toBeTruthy();
+    expect(within(card).getByText('RL')).toBeTruthy();
+    await waitFor(() =>
+      expect(window.history.state?.__stationDialog).toBeUndefined(),
     );
   });
 
@@ -3092,8 +3149,7 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=chat');
     await renderSettings();
     const search = screen.getByRole('searchbox', { name: 'Filter settings' });
-    const costs = () =>
-      screen.queryByRole('switch', { name: 'Show estimated costs' });
+    const costs = () => screen.queryByText('Under each answer');
     expect(costs()).toBeTruthy();
     fireEvent.change(search, { target: { value: 'auto-hide chat dock' } });
     const autoHide = screen.getByRole('switch', {
@@ -3138,11 +3194,11 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
       fireEvent.change(filter, { target: { value: title } });
-      expect(screen.getByRole('status').textContent).toContain(reason);
+      expect(statusText()).toContain(reason);
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
-        screen.getByRole('switch', { name: 'Show estimated costs' }),
+        screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
       ).toBeTruthy();
     },
   );
@@ -3210,7 +3266,7 @@ describe('settings catalog completeness', () => {
     const { container } = await renderSettings();
     fireEvent.change(
       screen.getByRole('searchbox', { name: 'Filter settings' }),
-      { target: { value: 'defaultMaxTurns' } },
+      { target: { value: 'workspaceCheckpoints' } },
     );
     await waitFor(() =>
       expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
@@ -3219,9 +3275,7 @@ describe('settings catalog completeness', () => {
       screen.getByRole('searchbox', { name: 'Filter settings' }),
       { target: { value: 'nothing-matches-this-setting' } },
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'No settings match',
-    );
+    expect(statusText()).toContain('No settings match');
     const picker = screen.getByRole('combobox', {
       name: 'Settings section',
     }) as HTMLSelectElement;
@@ -3384,7 +3438,7 @@ describe('settings catalog completeness', () => {
     window.history.pushState(
       {},
       '',
-      '/settings?view=agent-runs&highlight=default-max-turns',
+      '/settings?view=agent-runs&highlight=workspace-checkpoints',
     );
     fireEvent(window, new PopStateEvent('popstate'));
     await waitFor(() =>
@@ -3561,8 +3615,8 @@ describe('settings catalog completeness', () => {
       configProvenance = { terminalShell: { source: 'file' } };
       await renderSettings();
 
-      fireEvent.change(screen.getByLabelText('Default max turns'), {
-        target: { value: '201' },
+      fireEvent.change(screen.getByLabelText('Default chat font size'), {
+        target: { value: '18' },
       });
       await waitFor(() => expect(screen.getByText('Unsaved changes')));
 
@@ -3665,26 +3719,10 @@ describe('settings catalog completeness', () => {
    * having both is that they write the SAME device key with the same
    * meaning rather than two controls that happen to look alike.
    */
-  /**
-   * #2144 slice 4. Each of these had a device-settings contract row and no
-   * Settings row, so nothing on this page could change them.
-   * `chatDockAutoHide` was reachable only from the in-chat gear panel (the
-   * reasoning and tool-detail toggles that shared it are retired); the two
-   * diff keys were
-   * reachable only from `DiffPanel`'s own toolbar, which is why this file
-   * covers both directions for every one of them rather than trusting the
-   * other surface's test. Both directions per row, because either half alone
-   * passes for a broken control: a write-only assertion passes for a row
-   * that ignores what is stored, and a read-only one passes for a row that
-   * writes NOTHING — or, the failure an orchestrator injection actually
-   * produced here, writes its NEIGHBOUR's key, which every other test in this
-   * file was blind to.
-   */
   describe('Chat section device rows', () => {
     test.each([
       // label, stored value to seed, device key, value the click must write
       ['Auto-hide chat dock', 'chatDockAutoHide', true, false],
-      ['Diff line wrap', 'diffWrap', true, false],
     ] as const)(
       '%s reads %s and writes it back',
       async (label, key, stored, written) => {
@@ -3703,33 +3741,31 @@ describe('settings catalog completeness', () => {
       },
     );
 
-    test('Diff view style reads and writes diffStyle in both directions', async () => {
-      deviceChatSettings = { ...deviceChatSettings, diffStyle: 'split' };
-      const { unmount } = await renderSettings();
-
-      const select = screen.getByLabelText(
-        'Diff view style',
-      ) as HTMLSelectElement;
-      expect(select.value).toBe('split');
-      expect([...select.options].map((option) => option.value)).toEqual([
-        'unified',
-        'split',
-      ]);
-
-      fireEvent.change(select, { target: { value: 'unified' } });
-      expect(setDeviceSetting.mock.calls).toEqual([['diffStyle', 'unified']]);
-      unmount();
-
-      setDeviceSetting.mockClear();
-      deviceChatSettings = { ...deviceChatSettings, diffStyle: 'unified' };
-      const second = await renderSettings();
-      const reopened = screen.getByLabelText(
-        'Diff view style',
-      ) as HTMLSelectElement;
-      expect(reopened.value).toBe('unified');
-      fireEvent.change(reopened, { target: { value: 'split' } });
-      expect(setDeviceSetting.mock.calls).toEqual([['diffStyle', 'split']]);
-      second.unmount();
+    test('diff preferences stay in the diff and Settings search explains where to find them', async () => {
+      window.history.replaceState({}, '', '/settings?view=chat');
+      deviceChatSettings = {
+        ...deviceChatSettings,
+        diffStyle: 'split',
+        diffWrap: true,
+      };
+      await renderSettings();
+      expect(
+        screen.getByRole('switch', { name: 'Auto-hide chat dock' }),
+      ).toBeTruthy();
+      expect(screen.queryByLabelText('Diff view style')).toBeNull();
+      expect(screen.queryByLabelText('Diff line wrap')).toBeNull();
+      const hint = /Open a diff and choose Split view or Wrap lines/;
+      expect(screen.queryByText(hint)).toBeNull();
+      const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+      for (const value of ['split', 'wrap', 'diff style']) {
+        fireEvent.change(search, { target: { value } });
+        expect((await screen.findByText(hint)).getAttribute('role')).toBe(
+          'status',
+        );
+        fireEvent.change(search, { target: { value: '' } });
+        await waitFor(() => expect(screen.queryByText(hint)).toBeNull());
+      }
+      expect(setDeviceSetting).not.toHaveBeenCalled();
     });
 
     test('the two rows that moved out of Appearance render under Chat, not Appearance', async () => {
@@ -3887,22 +3923,24 @@ describe('settings catalog completeness', () => {
         });
     });
     await renderSettings();
-    fireEvent.change(screen.getByLabelText('Default max turns'), {
-      target: { value: '201' },
+    fireEvent.change(screen.getByLabelText('Default chat font size'), {
+      target: { value: '18' },
     });
     fireEvent.click(receiverChoice('operator', 'Send nothing'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
     expect(updateConfig.mock.calls).toEqual([
       [{ telemetryTier: { operator: 'off' } }],
-      [{ defaultMaxTurns: 201 }],
+      [{ defaultChatFontSize: 18 }],
     ]);
     await screen.findByText(
       /Some settings were saved. Unsaved changes are kept here./,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(3));
-    expect(updateConfig.mock.calls[2][0]).toEqual({ defaultMaxTurns: 201 });
+    expect(updateConfig.mock.calls[2][0]).toEqual({
+      defaultChatFontSize: 18,
+    });
   });
 
   test('while what is in force cannot be read, only sending nothing is offered', async () => {
@@ -4753,30 +4791,29 @@ describe('settings catalog completeness', () => {
       unmount();
     }
   });
-  test('the Chat settings page opens reply signature customization with the preview enabled', async () => {
+  test('one answer dialog controls reply fields and estimates', async () => {
     window.history.replaceState(
       {},
       '',
-      '/settings?view=chat&highlight=reply-signature',
+      '/settings?view=chat&highlight=under-each-answer',
     );
-    const regular = await renderSettings();
-    expect(screen.queryByRole('button', { name: 'Customize' })).toBeNull();
-    regular.unmount();
-
     await renderSettings(true);
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
     const dialog = await screen.findByRole('dialog', {
-      name: 'Reply signature',
+      name: 'Under each answer',
     });
+    expect(
+      within(dialog).getByRole('switch', { name: 'Estimated costs' }),
+    ).toBeTruthy();
     expect(
       within(dialog).getByRole('switch', { name: 'Duration' }),
     ).toBeTruthy();
     fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close reply signature' }),
+      within(dialog).getByRole('button', { name: 'Close answer details' }),
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Reply signature' }),
+        screen.queryByRole('dialog', { name: 'Under each answer' }),
       ).toBeNull(),
     );
   });

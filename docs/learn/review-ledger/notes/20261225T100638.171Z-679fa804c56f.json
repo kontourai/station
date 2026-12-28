@@ -1,0 +1,7 @@
+{
+  "revision": "f4b622808912dc61a641215901e7d074a6c18293",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"The vault check's example now quotes the sentence the adapter gives for an empty folder. Compared the three refusals (missing path, a file, an empty folder), Check folder before Connect, and no store created silently with obsidian-store.ts and KnowledgeStoreSection.tsx.","inputs":["docs/guides/knowledge.md","src-server/knowledge-store/adapters/obsidian-store.ts"]}
+  ]
+}
