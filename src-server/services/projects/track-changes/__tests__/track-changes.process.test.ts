@@ -548,8 +548,8 @@ describe('cut short', () => {
   const FILES = Object.fromEntries(
     Array.from({ length: 400 }, (_, at) => [`d${at % 9}/${at}.txt`, `${at}`]),
   );
-  /** Runs a start in its own process and ends that hard, at or in a step. */
-  async function endAt(at: string, home: string, step: string, inside = false) {
+  /** The child holds at the named step until killed, even on fast disks. */
+  async function endAt(at: string, home: string, step: string) {
     const child = spawn(
       process.execPath,
       [
@@ -558,7 +558,7 @@ describe('cut short', () => {
         fileURLToPath(new URL('./fixtures/start-tracking.ts', import.meta.url)),
         at,
         home,
-        inside ? '' : step,
+        step,
       ],
       { stdio: ['ignore', 'pipe', 'inherit'], windowsHide: true },
     );
@@ -566,31 +566,30 @@ describe('cut short', () => {
     let printed = '';
     for await (const data of child.stdout) {
       printed += data;
-      if (!printed.includes(`at ${step}`)) continue;
-      if (inside) await pause(15);
-      child.kill('SIGKILL');
+      if (!printed.split(/\r?\n/).includes(`held at ${step}`)) continue;
+      expect(child.kill('SIGKILL')).toBe(true);
       break;
     }
     await ended;
-    expect(printed).toContain(`at ${step}`);
+    expect(printed.split(/\r?\n/)).toContain(`held at ${step}`);
   }
 
   test.each([
-    ['before anything', 'room', false],
-    ['in an empty room', 'init', false],
-    ['while git begins', 'init', true],
-    ['before the files are read', 'add', false],
-    ['while they are read', 'add', true],
-    ['before the commit', 'commit', false],
-    ['while it is made', 'commit', true],
-    ['before it gets its place', 'place', false],
-    ['with the place taken', 'take', false],
+    ['before anything', 'room'],
+    ['in an empty room', 'init'],
+    ['after init, before the ignore rules', 'initialized'],
+    ['before the files are read', 'add'],
+    ['after adding files, before checking the index', 'indexed'],
+    ['before the commit', 'commit'],
+    ['after writing the commit, before updating the branch', 'commit-object'],
+    ['before it gets its place', 'place'],
+    ['with the place taken', 'take'],
   ] as const)(
     '%s: nothing has happened, and the same press does it all',
-    async (_case, step, inside) => {
+    async (_case, step) => {
       const at = folder(FILES);
       const home = temp('station-home-');
-      await endAt(at, home, step, inside);
+      await endAt(at, home, step);
       // Nobody takes it for a history, and nothing of it is saved.
       const again = station({ home });
       expect(await shown(at, again)).toEqual({
