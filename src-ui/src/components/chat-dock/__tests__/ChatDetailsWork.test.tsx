@@ -57,7 +57,7 @@ const output: StationSessionOutputRow = {
       kind: 'workspace-file',
       relativePath: 'report.txt',
       digest: 'a'.repeat(64),
-      length: 1,
+      length: 14,
     },
   },
 };
@@ -76,14 +76,58 @@ function groups(items: StationSessionOutputRow[]): SessionInventoryV2Group[] {
   });
 }
 
-function mount(projectId?: string, binding = true, hostInventory = true) {
+function mount(
+  projectId?: string,
+  binding = true,
+  hostInventory = true,
+  conversationId?: string,
+) {
   const posts: unknown[] = [];
+  let inspectionAllowed = true;
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const transport = vi.fn(
     async (input: URL | RequestInfo, init?: RequestInit) => {
       const url = new URL(String(input));
+      if (url.pathname === '/api/conversation-pull-requests/chat-1')
+        return Response.json({
+          success: true,
+          data: {
+            conversationId: 'chat-1',
+            observedAt,
+            links: [
+              {
+                source: 'explicit',
+                provider: 'gitlab',
+                host: 'gitlab.example.test',
+                repository: { owner: 'tools', name: 'reports' },
+                ref: '42',
+                observedAt,
+                status: {
+                  state: 'current',
+                  title: 'Fix report',
+                  pullRequestState: 'OPEN',
+                },
+              },
+            ],
+          },
+        });
+      if (
+        url.pathname ===
+        `/api/orchestration/sessions/${sessionId}/outputs/event-1/inspect`
+      )
+        return inspectionAllowed
+          ? Response.json({
+              success: true,
+              data: {
+                version: 'session-outputs/v1',
+                item: output.output,
+                kind: 'text',
+                text: 'Private report',
+              },
+            })
+          : Response.json({ success: false }, { status: 404 });
       if (
         url.pathname === `/api/orchestration/sessions/${sessionId}/inventory`
       ) {
@@ -168,6 +212,7 @@ function mount(projectId?: string, binding = true, hostInventory = true) {
     <QueryClientProvider client={client}>
       <ChatDetailsWork
         sessionId={sessionId}
+        conversationId={conversationId}
         messages={[]}
         hostInventory={hostInventory}
         stationName={hostInventory ? undefined : 'Peer Station'}
@@ -176,7 +221,14 @@ function mount(projectId?: string, binding = true, hostInventory = true) {
       />
     </QueryClientProvider>,
   );
-  return { client, posts, transport };
+  return {
+    client,
+    posts,
+    transport,
+    refuseInspection: () => {
+      inspectionAllowed = false;
+    },
+  };
 }
 
 async function openProducedMenu() {
@@ -227,13 +279,54 @@ test.each([
     expect(
       within(menu).queryByRole('menuitem', { name: 'Keep in Task' }),
     ).toBeNull();
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Inspect' }));
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'View details' }),
+    );
     expect(
       await screen.findByRole('region', { name: 'Report details' }),
     ).toBeTruthy();
     expect(transport).toHaveBeenCalledTimes(expectedRequests);
   },
 );
+
+test('Produced names a linked GitLab merge request with its forge reference', async () => {
+  mount(undefined, true, true, 'chat-1');
+  expect(await screen.findByText('!42 Fix report')).toBeTruthy();
+});
+
+test('a refused refresh clears the report and shows the error in Inspect output', async () => {
+  const { client, refuseInspection } = mount();
+  const menu = await openProducedMenu();
+  fireEvent.click(
+    within(menu).getByRole('menuitem', { name: 'Inspect output' }),
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Session output' });
+  expect(await within(dialog).findByText('Private report')).toBeTruthy();
+  const queryKey = [
+    'session-output-inspection',
+    sessionId,
+    'event-1',
+    authority.apiBase,
+    authority.authorityKey,
+  ];
+  expect(client.getQueryData(queryKey)).toMatchObject({
+    text: 'Private report',
+  });
+  refuseInspection();
+  await client.invalidateQueries({ queryKey });
+  expect(
+    await within(dialog).findByText('This output is unavailable.'),
+  ).toBeTruthy();
+  expect(within(dialog).queryByText('Private report')).toBeNull();
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  fireEvent.click(
+    within(dialog).getByRole('button', { name: 'Close Session output' }),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Actions for Report' }),
+  ).toBeTruthy();
+});
 
 test('a chat owned by another Station never reads Work from the host', async () => {
   const { client, transport } = mount('project-1', true, false);

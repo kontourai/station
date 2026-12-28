@@ -9,6 +9,7 @@ import {
   SESSION_INVENTORY_V2_GROUP_IDS,
   type SessionInventoryV2Group,
   type SessionInventoryV2Row,
+  type StationSessionOutputRow,
 } from '@kontourai/station-contracts/session-inventory';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -125,7 +126,7 @@ function groups(
   });
 }
 
-const earlierOutput: SessionInventoryV2Row = {
+const earlierOutput: StationSessionOutputRow = {
   kind: 'station-session-output',
   key: 'earlier-report',
   owner,
@@ -135,12 +136,11 @@ const earlierOutput: SessionInventoryV2Row = {
     turnId: 'turn-0',
     toolCallId: 'call-0',
     declaredAt: at,
-    label: 'Earlier report',
     descriptor: {
       kind: 'workspace-file',
-      relativePath: 'earlier.txt',
+      relativePath: 'reports/earlier.txt',
       digest: 'b'.repeat(64),
-      length: 1,
+      length: 15,
     },
   },
 };
@@ -153,6 +153,19 @@ function mount(rows = outcomeRows, answers: readonly ChatMessage[] = []) {
   const transport = vi.fn(async (input: URL | RequestInfo) => {
     const url = new URL(String(input));
     reads.push(url.pathname);
+    if (
+      url.pathname ===
+      `/api/orchestration/sessions/${earlier}/outputs/earlier-event/inspect`
+    )
+      return Response.json({
+        success: true,
+        data: {
+          version: 'session-outputs/v1',
+          item: earlierOutput.output,
+          kind: 'text',
+          text: 'Original report',
+        },
+      });
     const session = url.pathname.split('/').at(-2);
     if (url.pathname.endsWith('/inventory') && session)
       return Response.json({
@@ -216,7 +229,7 @@ test('Files sent and Plans list only their own rows', async () => {
   expect(screen.queryByText('Read file')).toBeNull();
 });
 
-test('Before handoff 1 reads the earlier execution’s outputs only once opened', async () => {
+test('Before handoff reads on demand and inspects an unlabelled file in its original session', async () => {
   const { reads } = mount();
   const toggle = await screen.findByRole('button', {
     name: 'Before handoff 1',
@@ -224,8 +237,17 @@ test('Before handoff 1 reads the earlier execution’s outputs only once opened'
   expect(reads.filter((path) => path.includes(`/${earlier}/`))).toEqual([]);
   fireEvent.click(toggle);
   const outputs = within(toggle.closest('div')!.parentElement!);
-  expect(await outputs.findByText('Earlier report')).toBeTruthy();
+  expect(await outputs.findByText('reports/earlier.txt')).toBeTruthy();
   expect(reads.filter((path) => path.includes(`/${earlier}/`))).toHaveLength(1);
+  fireEvent.click(
+    outputs.getByRole('button', { name: 'Actions for reports/earlier.txt' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Inspect output' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Session output' });
+  expect(await within(dialog).findByText('Original report')).toBeTruthy();
+  expect(reads.filter((path) => path.endsWith('/inspect'))).toEqual([
+    `/api/orchestration/sessions/${earlier}/outputs/earlier-event/inspect`,
+  ]);
 });
 
 test('changed files say what happened to each file in words, not letters', async () => {

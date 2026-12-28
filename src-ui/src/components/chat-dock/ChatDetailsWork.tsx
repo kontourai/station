@@ -5,6 +5,7 @@ import {
   type SessionInventorySelection,
   type SessionInventoryViewItem,
 } from '@kontourai/station-basis-pane/session-inventory-view';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   AnySessionInventoryGroupPage,
   SessionInventoryScope,
@@ -19,12 +20,13 @@ import {
   useSessionInventoryQuery,
 } from '@kontourai/station-sdk/session-inventory';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { Suspense, useEffect, useId, useMemo, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
 import { plural } from '../../utils/plural';
 import { formatDateTime } from '../../utils/relativeTime';
 import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
+import { LazySessionOutputInspector } from '../../workspace-panes/LazySessionOutputInspector';
 import { SessionInventoryItemDetails } from '../../workspace-panes/SessionInventoryItemDetails';
 import '../../workspace-panes/SessionInventory.css';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
@@ -169,7 +171,8 @@ function ProducedRow({
   requestScope: ApiRequestScope & { isCurrent: () => boolean };
   projectId?: string;
 }) {
-  const [inspecting, setInspecting] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [inspectTrigger, setInspectTrigger] = useState<HTMLElement>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [picker, setPicker] = useState<{
     trigger: HTMLElement;
@@ -212,10 +215,22 @@ function ProducedRow({
         label={`Actions for ${item.label}`}
         onOpenChange={setMenuOpen}
         actions={[
+          ...(output
+            ? [
+                {
+                  key: 'inspect',
+                  label: 'Inspect output',
+                  haspopup: 'dialog' as const,
+                  onSelect: (trigger: HTMLElement) => {
+                    if (requestScope.isCurrent()) setInspectTrigger(trigger);
+                  },
+                },
+              ]
+            : []),
           {
-            key: 'inspect',
-            label: inspecting ? 'Hide details' : 'Inspect',
-            onSelect: () => setInspecting((open) => !open),
+            key: 'details',
+            label: showDetails ? 'Hide details' : 'View details',
+            onSelect: () => setShowDetails((open) => !open),
           },
           ...(canKeep && projectId
             ? [
@@ -249,7 +264,17 @@ function ProducedRow({
           initialTrigger={picker.trigger}
         />
       )}
-      {inspecting && (
+      {inspectTrigger && row?.kind === 'station-session-output' && (
+        <Suspense fallback={<SkeletonBlock count={2} label="Loading output" />}>
+          <LazySessionOutputInspector
+            row={row}
+            requestScope={requestScope}
+            returnFocusTarget={inspectTrigger}
+            onClose={() => setInspectTrigger(undefined)}
+          />
+        </Suspense>
+      )}
+      {showDetails && (
         <SessionInventoryItemDetails item={item} requestScope={requestScope} />
       )}
     </li>
@@ -815,7 +840,7 @@ export function ChatDetailsWork({
                   {linkedPullRequests.map((link) => (
                     <li key={linkKey(link)}>
                       <bdi>
-                        #{link.ref}{' '}
+                        {pullRequestWording(link).reference}{' '}
                         {link.status.state === 'current'
                           ? link.status.title
                           : link.status.reason}
@@ -1052,16 +1077,21 @@ function EarlierProduced({
 }: {
   number: number;
   sessionId: string;
-  requestScope: ApiRequestScope;
+  requestScope: ApiRequestScope & { isCurrent: () => boolean };
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const inventory = useSessionInventoryQuery(
-    { kind: 'whole-session', sessionId },
-    { enabled: open, requestScope },
-  );
-  const outputs =
-    inventory.data?.groups.find((group) => group.id === 'outputs')?.items ?? [];
+  const scope = { kind: 'whole-session', sessionId } as const;
+  const inventory = useSessionInventoryQuery(scope, {
+    enabled: open,
+    requestScope,
+  });
+  const outputs = inventory.data
+    ? (buildSessionInventoryViewModel(inventory.data, {
+        scope,
+        groupId: 'outputs',
+      }).groups.find((group) => group.id === 'outputs')?.items ?? [])
+    : [];
   return (
     <div>
       <DisclosureToggle
@@ -1085,14 +1115,12 @@ function EarlierProduced({
             />
           ) : outputs.length ? (
             <ul className="chat-details-work__list">
-              {outputs.map((row) => (
-                <li key={row.key}>
-                  <bdi>
-                    {row.kind === 'station-session-output'
-                      ? row.output.label
-                      : row.key}
-                  </bdi>
-                </li>
+              {outputs.map((item) => (
+                <ProducedRow
+                  key={item.key}
+                  item={item}
+                  requestScope={requestScope}
+                />
               ))}
             </ul>
           ) : (

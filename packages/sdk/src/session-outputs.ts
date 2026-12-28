@@ -56,7 +56,12 @@ export function useSessionOutputInspection(
         const refused = !(
           error instanceof SessionOutputsRequestError && error.status === 503
         );
-        if (refused && !signal?.aborted) revoke();
+        // Removing a running query cancels it silently. Clear the old body
+        // but let the refusal reach the reader before unmount removes it.
+        if (refused && !signal?.aborted)
+          client.getQueryCache().find({ queryKey, exact: true })?.setState({
+            data: undefined,
+          });
         throw error;
       }
     },
