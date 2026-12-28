@@ -273,9 +273,9 @@ execution or native-shell qualification. Capture revisions and limits are in
 [the media manifest](../learn/media.json).
 The Before frames and the Project page's After frame are historical: they
 predate the paperclip and mic added to the start composer and are not current
-references for its attachment controls. The New chat After frame is the
-current phone screen, with its paperclip, mic, Agent & model picker and
-**Start** in one control row.
+references for its attachment controls. The New chat After frame shows the
+390px layout at `7f7c805189`, with its paperclip, mic, Agent & model picker
+and **Start** in one control row. It predates the stacked Agent and model names.
 
 | Surface | Before | After |
 | --- | --- | --- |
@@ -298,7 +298,7 @@ starts Agent work there. Files holds source controls, while Workspace in
 Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
-the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
+the dock by `NewChatModal`). The composer has a compact Agent & model
 control beside Start inside the message box, and a Station/location line as the
 box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing

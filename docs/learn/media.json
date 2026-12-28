@@ -130,9 +130,9 @@
       "kind": "image",
       "digest": "c89724341c64b362e34197966e52bb593d8466c8d0b010da2e444466f81f2bf2",
       "alt": "New chat at phone width: the prompt over one row holding Attach, Dictate, Agent and model, and Start, with where the chat runs as the box's last line.",
-      "caption": "New-Chat start controls now: one control row, and where the chat runs inside the box.",
+      "caption": "New chat at 390px with its controls in one row and the run location inside the box.",
       "scenario": "Compare shared chat and Project start controls",
-      "evidence": "Isolated Station production build (temporary home, no engines or sign-ins found) at 7f7c805189 in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt, and the box's last line says where the chat runs. The model named is a scripted local provider. The computer's name was replaced with a sample name in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This is the current New chat screen; the Before frame beside it stays the c5f0c9ec70 baseline.",
+      "evidence": "Isolated Station production build (temporary home, no engines or sign-ins found) at 7f7c805189 in Playwright Chromium on macOS at 390x844 (2x device scale, touch), light theme, default River valley appearance. The phone New chat screen at rest: Attach, Dictate, Agent & model and Start share one control row under the prompt, and the box's last line says where the chat runs. The model named is a scripted local provider. The computer's name was replaced with a sample name in the browser's reads. No task submitted, provider inference, paired receiver, native shell or release qualification. This capture predates the stacked Agent and model names. The Before frame beside it stays the c5f0c9ec70 baseline.",
       "capturedRevision": "7f7c80518969714d1cac3149704b406155200ffd",
       "documents": ["docs/design/chat-composer.md"]
     },
