@@ -6,6 +6,7 @@ import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
@@ -55,8 +56,8 @@ function createMockConnectionService() {
       lastCheckedAt: null,
     },
     {
-      id: 'claude',
-      kind: 'agent' as const,
+      id: engineConnectionId('claude'),
+      kind: 'agent',
       type: 'claude',
       name: 'Claude Runtime',
       enabled: true,
@@ -66,7 +67,8 @@ function createMockConnectionService() {
       status: 'ready' as const,
       prerequisites: [],
       lastCheckedAt: null,
-    },
+      setup: { state: 'ready', detected: true, configured: true },
+    } satisfies AgentConnectionView,
   ];
 
   return {
@@ -1054,8 +1056,18 @@ describe('Connection Routes', () => {
     const app = createConnectionRoutes(createMockConnectionService() as any);
     const models = await json(await app.request('/models'));
     const runtimes = await json(await app.request('/agents'));
-    expect(models.data[0].kind).toBe('model');
-    expect(runtimes.data[0].kind).toBe('agent');
+    expect(models.success).toBe(true);
+    expect(models.data).toEqual([
+      expect.objectContaining({ id: 'bedrock-model', kind: 'model' }),
+    ]);
+    expect(runtimes.success).toBe(true);
+    expect(runtimes.data).toEqual([
+      expect.objectContaining({
+        id: 'claude',
+        kind: 'agent',
+        setup: expect.objectContaining({ configured: true }),
+      }),
+    ]);
   });
 
   test('GET /agents/catalog exposes onboarding candidates independently of configured identities', async () => {

@@ -11584,18 +11584,21 @@ describe('ClaudeAdapter', () => {
       ['garbage output', status('not json at all')],
       ['a spawn failure', vi.fn().mockResolvedValue(null)],
       ['a rejection', vi.fn().mockRejectedValue(new Error('spawn'))],
-      [
-        'a timeout that had printed logged-in JSON',
-        vi.fn().mockResolvedValue({
+    ])('%s is unknown, never authenticated', async (_name, authStatus) => {
+      const { state } = await authStateWith({ authStatus });
+      expect(state).toBe('unknown');
+    });
+
+    test('a timeout is silent even if the CLI printed logged-in JSON', async () => {
+      const { state } = await authStateWith({
+        authStatus: vi.fn().mockResolvedValue({
           stdout: '{"loggedIn":true}',
           stderr: '',
           code: 1,
           timedOut: true,
         }),
-      ],
-    ])('%s is unknown, never authenticated', async (_name, authStatus) => {
-      const { state } = await authStateWith({ authStatus });
-      expect(state).toBe('unknown');
+      });
+      expect(state).toBe('silent');
     });
 
     test.each([
