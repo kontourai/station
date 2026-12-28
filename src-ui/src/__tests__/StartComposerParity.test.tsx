@@ -1582,9 +1582,7 @@ describe('an Agent that is not set up is never selected for you', () => {
         }),
         { target: { value: 'Tidy the notes' } },
       );
-      expect(
-        home().queryByText(/Your previous Agent is no longer available/),
-      ).toBeNull();
+      expect(home().queryByText(missing)).toBeNull();
       const start = within(form).getByRole('button', { name: 'Start' });
       await waitFor(() => expect(start.hasAttribute('disabled')).toBe(false));
       fireEvent.click(start);
