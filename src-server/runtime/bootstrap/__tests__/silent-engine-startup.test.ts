@@ -480,6 +480,7 @@ describe('what a silent engine may decide', () => {
     await within(early);
     expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' });
     expect(runtime.boundBuiltinEngine?.connectionId).toBe('codex');
+    expect(runtime.builtinAdoption?.connectionId).toBe('codex');
     expect(runtime.builtinEngineUndecided()).toBe(false);
   });
 

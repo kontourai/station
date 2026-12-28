@@ -59,6 +59,7 @@ import {
   FullAccessNotGrantedError,
   isFullAccessGrant,
 } from '../../security/coding-authority.js';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
@@ -867,7 +868,11 @@ async function resolveOnceAgentsAreRead<T>(
   for (;;) {
     signal?.throwIfAborted();
     try {
-      return await resolve();
+      // The very first read can itself be waiting on shared discovery.
+      // Abandon this start without cancelling discovery for other callers.
+      const resolved = await raceWithSignal(resolve(), signal);
+      signal?.throwIfAborted();
+      return resolved;
     } catch (error) {
       if (!(error instanceof AgentCatalogRefreshingError)) throw error;
       const left = remainingStartMs(giveUpAt);

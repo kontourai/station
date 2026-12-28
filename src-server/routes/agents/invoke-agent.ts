@@ -65,8 +65,9 @@ export async function invokeAgent(
 ) {
   const runtimeSlug = runtimeAgentKey(slug);
   const deadline = startDeadline();
-  await ctx.waitForAgentTools?.(runtimeSlug);
-  await waitForAgentConfiguration(ctx, runtimeSlug, signal, deadline);
+  await waitForAgentConfiguration(ctx, runtimeSlug, signal, deadline, {
+    waitForTools: true,
+  });
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const agent = ctx.activeAgents.get(runtimeSlug);

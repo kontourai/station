@@ -195,12 +195,12 @@ export function createInvokeRoutes(
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
         const deadline = startDeadline();
-        await ctx.waitForAgentTools?.(runtimeSlug);
         await waitForAgentConfiguration(
           ctx,
           runtimeSlug,
           c.req.raw.signal,
           deadline,
+          { waitForTools: true },
         );
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);

@@ -1022,9 +1022,16 @@ The caller can retry with the same `clientTurnId`.
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
 
+A direct request to `POST /api/agents/station/chat` also waits while Station
+first looks for the Assistant's engine, even before a reload begins. Stop ends
+that request's wait. If Station selects an external engine automatically, the
+direct route returns 409 and points to `POST /api/orchestration/chat` with
+Agent `station`. It does not send the message on either engine.
+
 A reload can also begin after Station reserves the message and before its own
-engine receives it. Station gives that reload up to 20 seconds of the time left. If the
-Agent changed, disappeared or did not finish loading, the local relay can
+engine receives it. Station gives that reload up to 20 seconds of the time left.
+A reserved message never switches engines during this wait. If the Agent
+changed, disappeared or did not finish loading, the local relay can
 confirm a refusal with `code: "agent_configuration_changed"` and
 `failurePhase: "refused"`. Nothing was sent to the engine. Keep the text for
 the person to send again with a new `clientTurnId`. The earlier key is settled.

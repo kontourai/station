@@ -1846,7 +1846,7 @@ describe('Chat Routes: the managed engine allow list (#4515)', () => {
 });
 
 describe('a message arriving during an Agent reload', () => {
-  const outcomes = [
+  const reload = [
     'same',
     'changed',
     'deleted',
@@ -1855,9 +1855,39 @@ describe('a message arriving during an Agent reload', () => {
     'stop',
     'timeout',
   ];
-  test.each(outcomes)(
-    'waits for the writer before preparation: %s',
-    async (outcome) => {
+  const lookup = [
+    'same',
+    'adopted',
+    'explicit',
+    'prior adoption',
+    'changed',
+    'approval changed',
+    'revoked',
+    'still checking',
+    'stop',
+    'timeout',
+  ];
+  test.each([
+    ...reload.map((outcome) => ({ phase: 'reload', outcome })),
+    ...lookup.map((outcome) => ({ phase: 'first lookup', outcome })),
+    { phase: 'tool wait', outcome: 'revoked' },
+  ])(
+    'waits before preparation during $phase: $outcome',
+    async ({ phase, outcome }) => {
+      const assistant = phase === 'first lookup';
+      const key = assistant ? 'default' : 'writer';
+      const slug = assistant ? 'station' : 'writer';
+      const adopted =
+        assistant &&
+        [
+          'adopted',
+          'explicit',
+          'prior adoption',
+          'changed',
+          'approval changed',
+          'revoked',
+        ].includes(outcome);
+      const adoption = { connectionId: 'codex' };
       let resume!: () => void;
       const writer = new Promise<void>((resolve) => {
         resume = resolve;
@@ -1868,23 +1898,55 @@ describe('a message arriving during an Agent reload', () => {
         entered = resolve;
       });
       const signal = new AbortController();
-      const agentSpecs = new Map([
-        ['writer', { name: 'Writer', prompt: 'before' }],
-      ]);
-      const activeAgents = new Map([['writer', { id: 'old' }]]);
+      const agentSpecs = new Map(
+        assistant ? [] : [[key, { name: 'Writer', prompt: 'before' }]],
+      );
+      const activeAgents = new Map([[key, { id: 'old' }]]);
       const app = createChatRoutes({
         configLoader: { getLaunchabilityRevision: () => 0 },
         providerService: {
           getLaunchabilityRevision: () => 0,
           listProviderConnections: () => [],
         },
-        getAgentConfigurationRevision: () => (reading ? null : 2),
+        getAgentConfigurationRevision: () =>
+          reading ? (phase === 'reload' ? null : 0) : 2,
+        waitForAgentTools:
+          phase === 'tool wait'
+            ? () => {
+                entered();
+                return writer;
+              }
+            : undefined,
+        assistantEngineState: () => ({
+          undecided: reading || outcome === 'still checking',
+          choice: !reading && adopted ? 'codex' : undefined,
+          bound: !reading && adopted ? 'codex' : undefined,
+          adoption:
+            outcome === 'prior adoption' ||
+            (!reading && adopted && outcome !== 'explicit')
+              ? adoption
+              : undefined,
+          settings: {
+            defaultModel: '',
+            systemPrompt:
+              !reading && outcome === 'changed' ? 'after' : 'before',
+            defaultApprovalMode:
+              !reading && outcome === 'approval changed' ? 'never' : 'ask',
+          },
+        }),
+        settleBuiltinEngine: () => {
+          if (!assistant)
+            throw new Error('An unrelated Agent waited for the Assistant');
+          entered();
+          return writer;
+        },
         mayWriteChatConversation: async () => {
           if (reading) return true;
           if (outcome === 'unclear') return { unclear: ['chat-1.json'] };
           return outcome !== 'revoked';
         },
         agentConfigurationReload: () => {
+          if (phase !== 'reload') return undefined;
           entered();
           return reading ? writer : undefined;
         },
@@ -1905,7 +1967,7 @@ describe('a message arriving during an Agent reload', () => {
       vi.mocked(prepareChatRequest).mockClear();
       if (outcome === 'timeout') vi.useFakeTimers();
       try {
-        const response = app.request('/writer/chat', {
+        const response = app.request(`/${slug}/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1934,12 +1996,13 @@ describe('a message arriving during an Agent reload', () => {
           }
         }
         reading = false;
-        activeAgents.set('writer', { id: 'current' });
+        if (adopted) activeAgents.delete(key);
+        else activeAgents.set(key, { id: 'current' });
         if (outcome === 'deleted') {
-          agentSpecs.delete('writer');
-          activeAgents.delete('writer');
-        } else {
-          agentSpecs.set('writer', {
+          agentSpecs.delete(key);
+          activeAgents.delete(key);
+        } else if (!assistant) {
+          agentSpecs.set(key, {
             name: 'Writer',
             prompt: outcome === 'changed' ? 'after' : 'before',
           });
@@ -1950,7 +2013,7 @@ describe('a message arriving during an Agent reload', () => {
           expect(result.status).toBe(200);
           expect(streamPrimaryAgentChat).toHaveBeenCalledOnce();
           expect(streamPrimaryAgentChat).toHaveBeenCalledWith(
-            expect.objectContaining({ agent: activeAgents.get('writer') }),
+            expect.objectContaining({ agent: activeAgents.get(key) }),
           );
         } else {
           if (outcome === 'revoked') expect(result.status).toBe(404);
@@ -1962,8 +2025,35 @@ describe('a message arriving during an Agent reload', () => {
               error: expect.stringContaining('chat-1.json'),
             });
           }
-          if (outcome === 'deleted' || outcome === 'changed')
+          if (outcome === 'adopted') {
             expect(result.status).toBe(409);
+            expect(await json(result)).toEqual({
+              success: false,
+              error: expect.stringContaining(
+                "POST /api/orchestration/chat with the current Environment and Agent 'station'",
+              ),
+            });
+          }
+          if (outcome === 'still checking') {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              code: 'agents_refreshing',
+            });
+          }
+          if (
+            [
+              'deleted',
+              'changed',
+              'explicit',
+              'prior adoption',
+              'approval changed',
+            ].includes(outcome)
+          ) {
+            expect(result.status).toBe(409);
+            expect(await json(result)).toMatchObject({
+              code: 'agent_configuration_changed',
+            });
+          }
           expect(prepareChatRequest).not.toHaveBeenCalled();
           expect(streamPrimaryAgentChat).not.toHaveBeenCalled();
         }

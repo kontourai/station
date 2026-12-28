@@ -178,6 +178,8 @@ type ChatRuntimeContext = RuntimeContext & {
  * tests assert the exact wording, mirroring `ACP_CHAT_REDIRECT_MESSAGE`.
  */
 export function externalEngineChatRedirectMessage(agentSlug: string): string {
+  if (isStationAgentIdentity(agentSlug))
+    return "The Assistant uses an external engine. Send the message through POST /api/orchestration/chat with the current Environment and Agent 'station'. See docs/reference/session-api.md.";
   return (
     `Agent '${agentSlug}' is bound to an external engine connection and is driven ` +
     'through POST /api/orchestration/chat with an Environment + Agent target, not the per-Agent /chat route; ' +
@@ -357,19 +359,20 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
       let configurationLease: RuntimeConfigurationLease | null;
       try {
         const key = runtimeAgentKey(slug);
-        await ctx.waitForAgentTools?.(key);
         const waited = await waitForAgentConfiguration(
           ctx,
           key,
           startSignal,
           deadline,
+          { waitForTools: true },
         );
+        configurationLease = captureRuntimeConfigurationLease(ctx);
         if (waited) {
           const denied = await checkWriteAccess();
           if (denied) return denied;
+          requireCurrentRuntimeConfiguration(ctx, configurationLease);
         }
         startSignal.throwIfAborted();
-        configurationLease = captureRuntimeConfigurationLease(ctx);
         // #4515: the engine this turn would run on, refused before any path
         // (an active Station agent, a model-override agent, the unavailable
         // reasons) can start it.
@@ -384,6 +387,20 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         }
         startSignal.throwIfAborted();
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
+        if (
+          (waited || matchedRelay) &&
+          isStationAgentIdentity(slug) &&
+          ctx.assistantEngineState?.().bound
+        ) {
+          // The new engine has no Station-agent instance. Never prepare the
+          // old turn or silently move an already reserved relay to it.
+          if (matchedRelay) throw new RuntimeConfigurationConflictError();
+          nativeForeground?.refuse();
+          return c.json(
+            { success: false, error: externalEngineChatRedirectMessage(slug) },
+            409,
+          );
+        }
       } catch (error) {
         if (admission?.signal.aborted) {
           nativeForeground?.refuse();
@@ -909,7 +926,7 @@ function namesModelOnly(options: Record<string, unknown>): boolean {
 /** Whether this one engine can run; no other one is asked. */
 const onlyFor = (only: string, deadline: number) => ({
   only,
-  checkTimeoutMs: remainingStartMs(deadline),
+  signal: AbortSignal.timeout(remainingStartMs(deadline)),
   includeModelCatalog: false,
   includeCommands: false,
 });

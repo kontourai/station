@@ -950,6 +950,8 @@ export class StationRuntime {
   private agentConfigurationMutationsClosed = false;
   /** The external engine the built-in Agent last bound to, if any. */
   private boundBuiltinEngine: BuiltinAgentEngineBinding | null = null;
+  /** Identity of the last automatic write. A saved choice alone cannot prove it. */
+  private builtinAdoption?: { connectionId: EngineConnectionId };
   /** Agents that could not be built, `default` for the Assistant. */
   private agentsLeftOut = new Set<string>();
   private leftOutRetry: NodeJS.Timeout | undefined;
@@ -3202,12 +3204,13 @@ export class StationRuntime {
     // readiness again must never take back an engine that is already the
     // built-in agent's — see the recorder's docblock for the failure this
     // closes.
-    await recordAdoptedBuiltinEngine({
+    const adopted = await recordAdoptedBuiltinEngine({
       configLoader: this.configLoader,
       explicitConnectionId,
       binding,
       logger: this.logger,
     });
+    if (adopted) this.builtinAdoption = { connectionId: adopted };
     return binding;
   }
 
@@ -7395,6 +7398,25 @@ export class StationRuntime {
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
       agentConfigurationReload: () => this.pendingAgentReload(),
+      assistantEngineState: () => ({
+        undecided: this.builtinEngineUndecided(),
+        choice: this.appConfig.builtinAgentEngineConnectionId,
+        bound:
+          this.agentMetadataMap.get('default')?.execution?.agentConnectionId,
+        adoption: this.builtinAdoption,
+        // The managed Assistant is built from these settings. It has no
+        // ordinary entry in agentSpecs to compare across the wait.
+        settings: {
+          systemPrompt: this.appConfig.systemPrompt,
+          templateVariables: this.appConfig.templateVariables,
+          defaultModel: this.appConfig.defaultModel,
+          defaultLLMProvider: this.appConfig.defaultLLMProvider,
+          defaultApprovalMode: this.appConfig.defaultApprovalMode,
+          approvalGuardian: this.appConfig.approvalGuardian,
+          runtime: this.appConfig.runtime,
+        },
+      }),
+      settleBuiltinEngine: () => this.settleBuiltinEngine(),
       waitForAgentTools: (slug: string) => this.lateToolServers.waitFor(slug),
       isRuntimeAgentCurrent: (slug: string, agent: unknown) =>
         this.isRuntimeAgentCurrent(slug, agent),

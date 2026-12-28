@@ -162,6 +162,40 @@ describe('executeForegroundMessage', () => {
     },
   );
 
+  test('leaving during the first Assistant lookup ends only that start', async () => {
+    const deps = dependencies();
+    const page = new AbortController();
+    let release!: () => void;
+    const lookup = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = deps.getAgent;
+    const getAgent = vi.fn<typeof read>(async (...args) => {
+      await lookup;
+      return read(...args);
+    });
+    const sent = executeForegroundMessage(
+      { ...hello, joinWaitSignal: page.signal },
+      { ...deps, getAgent },
+    );
+    try {
+      await vi.waitFor(() => expect(getAgent).toHaveBeenCalledOnce(), SOON);
+      page.abort(new Error('Page left'));
+      await expect(sent).rejects.toThrow('Page left');
+      expect(deps.readSessionBinding).not.toHaveBeenCalled();
+      expect(deps.startSession).not.toHaveBeenCalled();
+      expect(deps.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
+    await expect(
+      executeForegroundMessage(hello, { ...deps, getAgent }),
+    ).resolves.toMatchObject({
+      providerTurnId: 'provider-turn-1',
+    });
+    expect(deps.sendTurn).toHaveBeenCalledOnce();
+  });
+
   test('nothing is sent when its sender goes away during that wait', async () => {
     const { deps, getAgent, done } = whileAgentsAreReadAgain();
     const page = new AbortController();
