@@ -2083,7 +2083,7 @@ export function NewChatModal({
     selectionModel.refetchProjectChatDefaults,
   );
   // Still being found out.
-  const checking =
+  const unknown =
     choosingAgent ||
     start.waiting ||
     contextPending ||
@@ -2092,10 +2092,11 @@ export function NewChatModal({
     modelsLoading ||
     checkingSetup ||
     setupReturn.pending ||
-    setupFetching ||
-    runtimeFetching ||
-    modelsFetching ||
     !projectCatalogResolved;
+  // Read again, what is known may change: Start waits, but the box takes no
+  // sentence back meanwhile.
+  const checking =
+    unknown || setupFetching || runtimeFetching || modelsFetching;
   const failedToRead = Boolean(
     returnError || runtimeError || modelsError || setupError,
   );
@@ -3159,7 +3160,7 @@ export function NewChatModal({
               // Nothing else can happen before the sign-in, so it comes first.
               signInLine ??
               // Nothing is unavailable while Station is still looking, or away.
-              (checking || failedToRead || !stationReachable
+              (unknown || failedToRead || !stationReachable
                 ? undefined
                 : problem) ??
               (worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
