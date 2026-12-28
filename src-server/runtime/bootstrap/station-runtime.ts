@@ -3113,8 +3113,17 @@ export class StationRuntime {
     );
   }
 
-  /** Plain-data engine connections used to resolve the built-in binding. */
-  private async listEngineConnections(checkTimeoutMs?: number): Promise<
+  /**
+   * Plain-data engine connections used to resolve the built-in binding. With
+   * `check: false` no engine is asked anything, and none reads as ready.
+   */
+  private async listEngineConnections({
+    checkTimeoutMs,
+    check = true,
+  }: {
+    checkTimeoutMs?: number;
+    check?: boolean;
+  } = {}): Promise<
     Array<{
       id: EngineConnectionId;
       type: string;
@@ -3139,13 +3148,14 @@ export class StationRuntime {
         includeModelConnections: false,
         concurrency: ENGINE_BINDING_CHECK_CONCURRENCY,
         checkTimeoutMs,
+        ...(check ? {} : { includePrerequisites: false }),
       })
     ).map((connection) => ({
       id: engineConnectionId(connection.id),
       type: connection.type,
       name: connection.name,
       enabled: connection.enabled,
-      status: connection.status,
+      status: check ? connection.status : 'unchecked',
       engineId: parseEngineId(connection.config.engineId),
       capabilities: connection.capabilities,
       // archive#1549: per connection, from the projection the picker
@@ -3170,7 +3180,7 @@ export class StationRuntime {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
     const binding = await this.bindBuiltinEngine(
       appConfig,
-      connections ?? (await this.listEngineConnections()),
+      connections ?? (await this.enginesForBinding(appConfig)),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
@@ -3196,14 +3206,28 @@ export class StationRuntime {
   > {
     const appConfig = await this.configLoader.loadAppConfig();
     if (appConfig.builtinAgentEngineConnectionId !== undefined) return;
-    const connections = await this.listEngineConnections(
-      RELOAD_ENGINE_CHECK_TIMEOUT_MS,
-    );
+    const connections = await this.listEngineConnections({
+      checkTimeoutMs: RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+    });
     await this.resolveBuiltinEngineBinding(appConfig, connections);
     // An engine just waited for in vain is not waited for again in this reload.
     return connections.some(({ unverified }) => unverified)
       ? connections
       : undefined;
+  }
+
+  /**
+   * A recorded choice stays, whatever its engine answers now, so nothing waits
+   * for that answer: Station opens, and whoever starts the engine asks it.
+   */
+  private enginesForBinding(
+    appConfig: AppConfig,
+    checkTimeoutMs?: number,
+  ): Promise<EngineConnections> {
+    return this.listEngineConnections({
+      checkTimeoutMs,
+      check: appConfig.builtinAgentEngineConnectionId === undefined,
+    });
   }
 
   /** Resolves the binding for use, and asks again later if it must wait. */
@@ -3232,9 +3256,10 @@ export class StationRuntime {
     defaultConnectionId: EngineConnectionId | null;
     connectionIds: EngineConnectionId[];
   }> {
-    const connections = await this.listEngineConnections();
+    const appConfig = await this.configLoader.loadAppConfig();
+    const connections = await this.enginesForBinding(appConfig);
     const binding = await this.computeBuiltinEngineBinding(
-      await this.configLoader.loadAppConfig(),
+      appConfig,
       connections,
     );
     return {
@@ -5032,7 +5057,10 @@ export class StationRuntime {
     const builtinEngineBinding = await this.bindBuiltinEngine(
       appConfig,
       settledConnections ??
-        (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
+        (await this.enginesForBinding(
+          appConfig,
+          RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+        )),
     );
     try {
       await this.rebuildDefaultAgent(

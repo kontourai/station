@@ -818,7 +818,7 @@ function ReviewOwner({
     const existing = exact.input ?? getDraft(key);
     const next = existing ? `${existing}\n\n${text}` : text;
     setDraft(key, next);
-    updateChat(key, { input: getDraft(key) });
+    updateChat(key, { input: next });
     announce('Added to draft', added);
   };
   const addReviewContextToChat = () =>

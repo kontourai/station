@@ -7,6 +7,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { chatBelongsToStation } from '../connections/station-state';
 import { usePruneActiveChats } from '../hooks/usePruneActiveChats';
 import type { FullAccessRefusalNotice } from '../utils/approvalMode';
 import { isShallowEqual } from '../utils/isShallowEqual';
@@ -161,7 +162,12 @@ export function ActiveChatsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setDraft = useCallback((sessionId: string, text: string) => {
-    chatDraftsStore.set(sessionId, text);
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    chatDraftsStore.set(
+      sessionId,
+      text,
+      chat && chatBelongsToStation(chat) ? chat.conversationId : undefined,
+    );
   }, []);
   const getDraft = useCallback(
     (sessionId: string) => chatDraftsStore.get(sessionId),

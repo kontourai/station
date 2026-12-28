@@ -858,6 +858,8 @@
    `.start-line`, the caller's wrapper, keeps the line's height on the page. */
 .start-line {
   container: start-line / inline-size;
+  /* What the box has at rest, when that is more than the line. */
+  min-block-size: var(--line-room, 0);
   position: relative;
 }
 /* Open, it lies over what follows: also where a container stacks alone. */

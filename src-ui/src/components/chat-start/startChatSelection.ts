@@ -153,6 +153,8 @@ export type FirstStartOutcome =
 
 export type StartAnother = {
   isCurrent: () => boolean;
+  /** The chat exists now, whatever becomes of its first message. */
+  onOpened?: () => void;
   onResult: (
     outcome: FirstStartOutcome | 'released' | 'reserved',
     feedback?: {

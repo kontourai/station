@@ -221,6 +221,12 @@ export function AttachedSessionDetail({
       : '',
   );
   const draft = draftScope !== undefined ? savedDraft : localDraft;
+  const draftHasNoRoom = useSyncExternalStore(
+    chatDraftsStore.subscribe,
+    () =>
+      draftScope !== undefined &&
+      chatDraftsStore.activityDraftHasNoRoom(draftScope, session.threadId),
+  );
   const currentDraft = useRef(draft);
   useLayoutEffect(() => {
     currentDraft.current = draft;
@@ -847,6 +853,7 @@ export function AttachedSessionDetail({
           submitAction: { label: 'Send', placeholder: 'Message…' },
           input: draft,
           onInputChange: setDraft,
+          hasNoRoom: draftHasNoRoom,
           disabled: composerDisabled,
           onSubmit: () => requestSend(),
           textareaRef: composerRef,

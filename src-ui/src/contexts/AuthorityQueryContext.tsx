@@ -170,6 +170,7 @@ import {
   applyPersistedQueryGcTimeDefaults,
   buildPersistOptions,
 } from '../lib/queryPersistence';
+import { textOwner } from '../lib/text-owner';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { useHostRequestAuthorityScope } from './ApiBaseContext';
 import {
@@ -180,6 +181,7 @@ import {
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 import { useBrowserAccessRequired } from './BrowserSessionContext';
+import { chatDraftsStore } from './chat-drafts-store';
 
 export interface AuthorityObservationRequest {
   apiBase: string;
@@ -799,6 +801,12 @@ export function AuthorityQueryProvider({
     }),
     [verifiedNamespace, liveObservation, firstConfirmed, waiting, reobserve],
   );
+  // Unsent texts are the person's: shown and stored once the page knows them.
+  const writer =
+    verifiedNamespace && active?.namespace === verifiedNamespace
+      ? textOwner(liveObservation)
+      : undefined;
+  useLayoutEffect(() => chatDraftsStore.setPerson(writer), [writer]);
   const bootSettled =
     bootCapability !== null &&
     bootCapability.scope === boundScope &&

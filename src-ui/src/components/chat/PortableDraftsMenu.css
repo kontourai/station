@@ -61,7 +61,22 @@
 }
 
 .portable-drafts-menu__list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--k-space-2);
   min-width: 0;
+}
+
+.portable-drafts-menu__delete {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--k-text-muted);
+}
+
+.portable-drafts-menu__deleted {
+  color: var(--k-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .portable-drafts-menu__draft {

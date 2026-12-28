@@ -29,10 +29,7 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import {
-  CHAT_DRAFT_MAX_CHARS,
-  chatDraftsStore,
-} from '../contexts/chat-drafts-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
 import {
@@ -453,6 +450,12 @@ export function useChatInput({
     activeChatState?.commandNotice?.line === input.trim()
       ? activeChatState.commandNotice
       : undefined;
+  const textFromBefore = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasTextFromBefore(sessionId ?? ''),
+  );
+  const textHasNoRoom = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasNoRoom(sessionId ?? ''),
+  );
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -619,7 +622,7 @@ export function useChatInput({
     // A text on its way is in the saved draft only in case Station closes now.
     const restored = hasOutgoingText(sessionId) ? '' : getDraft(sessionId);
     // Only into an empty composer. What the composer already holds is the
-    // newer text, and can be longer than its saved copy, which is capped.
+    // newer text: its last words may not have been saved.
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
@@ -1268,9 +1271,9 @@ export function useChatInput({
           : [current.input, sanitizeChatInput(draftText)]
               .filter(Boolean)
               .join('\n\n');
-      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+      if (input !== undefined && input.length > CHAT_INPUT_MAX_CHARS)
         throw new StationUiError(
-          'The capture description does not fit in this draft.',
+          'The capture description does not fit in this message.',
         );
       updateChat(sessionId, {
         attachments: [...(current.attachments ?? []), ...files],
@@ -1817,6 +1820,8 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
@@ -1880,6 +1885,8 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,

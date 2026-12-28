@@ -3779,6 +3779,8 @@ button.background-tasks-banner:focus-visible {
 }
 
 .chat-input__capsule {
+  /* What is said about the box hangs from it. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -5069,6 +5071,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 0;
     max-height: 100%;
     overflow: hidden;
+  }
+  /* What hangs from its edge is not cut off. */
+  .chat-input:has(
+    > .chat-input__capsule > .attached-notice--over > [data-tone]
+  ) {
+    overflow: visible;
   }
 }
 

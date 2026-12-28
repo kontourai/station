@@ -3942,7 +3942,10 @@ function LiveConversationBody({
                 : activeOrchestrationSession?.heldQueue
                   ? // The status asks for a model for what waits.
                     undefined
-                  : chatInput.modelNotice)
+                  : chatInput.modelNotice) ??
+              (chatInput.textFromBefore
+                ? 'Your earlier text is in Saved drafts.'
+                : undefined)
             }
             stagedAgentNotice={
               stagedAgentChange
@@ -4242,6 +4245,7 @@ function LiveConversationBody({
             onDismissRefusedAttachment={chatInput.dismissRefusedAttachment}
             attachmentStages={queueEditing ? [] : chatInput.attachmentStages}
             attachmentNotice={chatInput.attachmentNotice}
+            textHasNoRoom={!queueEditing && chatInput.textHasNoRoom}
             attachUnavailableReason={chatInput.attachUnavailableReason}
             onAttachUnavailable={chatInput.setAttachmentError}
             removalUnblocksSend={chatInput.removalUnblocksSend}

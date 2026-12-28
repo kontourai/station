@@ -259,7 +259,14 @@ export class TaskRoomConversationModule {
       expectedTaskCreatedAt: input.taskCreatedAt,
       correlationId: `room-thread:${input.sessionId}`,
     });
-    return result.kind === 'committed' || result.kind === 'duplicate';
+    // The number is this reply's own, and its text was compared before the
+    // turn. A line that stands there already differs only in the time this
+    // repeat was stamped with: it is the one.
+    return (
+      result.kind === 'committed' ||
+      result.kind === 'duplicate' ||
+      (result.kind === 'rejected' && result.reason === 'idempotency-conflict')
+    );
   }
 
   async admission(

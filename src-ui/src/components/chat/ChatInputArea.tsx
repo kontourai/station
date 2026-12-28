@@ -135,7 +135,9 @@ import type {
 } from './PullRequestReferenceMenu';
 import './chat.css';
 import '../control-surfaces.css';
+import { TEXT_HAS_NO_ROOM } from '../../utils/storage-is-full';
 import { SkeletonBlock, SkeletonList } from '../state';
+import { AttachedNotice } from '../state/AttachedNotice';
 
 const AgentModelPicker = React.lazy(() =>
   import('../agent-model/AgentModelPicker').then((module) => ({
@@ -399,6 +401,8 @@ interface ChatInputAreaProps {
   onDismissRefusedAttachment?: (id: string) => void;
   /** Non-blocking attach-time note (e.g. image support not yet confirmed). */
   attachmentNotice?: string;
+  /** The browser has no room for the text: a reload would lose it. */
+  textHasNoRoom?: boolean;
   /**
    * The send is blocked only by its attachments: the validation line offers to
    * remove them, so the fix is reachable where the reason is shown (the
@@ -1111,6 +1115,7 @@ function ChatInputAreaContent({
   refusedAttachments,
   onDismissRefusedAttachment,
   attachmentNotice,
+  textHasNoRoom = false,
   sendFailureNotice,
   continuationRecovery,
   composerNotice,
@@ -2606,6 +2611,22 @@ function ChatInputAreaContent({
       </div>
 
       <div className="chat-input__capsule" data-surface="composer">
+        <AttachedNotice
+          notice={
+            textHasNoRoom
+              ? {
+                  ...TEXT_HAS_NO_ROOM,
+                  detail: undefined,
+                  action: {
+                    label: 'Saved drafts',
+                    onClick: () => setPortableDraftsOpen(true),
+                  },
+                }
+              : null
+          }
+          place="over"
+          side="top"
+        />
         {phoneCompact && (
           <div className="chat-input__phone-leading">
             {(!childReply || modelSupportsAttachments) && (
