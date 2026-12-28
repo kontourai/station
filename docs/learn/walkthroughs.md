@@ -28,6 +28,9 @@ plan you may change.
 
 ![The Plan tab showing a saved plan with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
 
+This December 25, 2026 screenshot shows **Brief** and **Edit brief**.
+The same controls now read **Plan** and **Edit plan**.
+
 The screenshot shows no revision history. Current saves retain an unlinked
 candidate. A [revision reference](../design/revision-bound-evidence.md#freeze-and-retention-decision)
 requests an immutable receipt.

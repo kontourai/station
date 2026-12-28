@@ -21,7 +21,7 @@
       "kind": "image",
       "digest": "4a0662e9fd11c1a6c6a05fd841ad7846fc0683b9a2c11437c35da01b1a5b748d",
       "alt": "A Task Plan tab displaying a saved Brief above Task memory.",
-      "caption": "The Plan tab displays the Brief after autosave and reload.",
+      "caption": "The December 25, 2026 screenshot shows a saved plan after reload. The heading and button now read Plan and Edit plan.",
       "scenario": "Autosave a shared brief",
       "evidence": "Isolated built Station (its own temporary home, interface built at 8b4ba1a8bf, server at 9fefbda912) in Playwright Chromium on macOS. Created the sample Project and Task through the shipped HTTP APIs, typed the sample brief through the live UI until it said Saved, then reloaded the page and reopened Plan, where the saved Brief is read back. Screenshot inspected at 1440x1032, dark theme. The sidebar Project is the isolated home's sample; the Station name and the account's initials were replaced in the page before the capture. This frame does not qualify concurrent editing, membership revocation, provider execution, native, hosted or release behavior.",
       "capturedRevision": "8b4ba1a8bfdf96bc47cd22c47d992f830fa0b580",
