@@ -27,6 +27,7 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 }));
 
 import ReactMarkdown from 'react-markdown';
+import { hostImagePaths } from '../../../../../src-server/services/orchestration/host-image-capture';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { resetAttachmentObjectUrls } from '../attachment-object-urls';
 import {
@@ -163,6 +164,76 @@ describe('host images in a reply', () => {
     );
   });
 
+  test.each([
+    ['C:\\Users\\maya\\pic.png', 'C:\\Users\\maya\\pic.png'],
+    ['C:/Users/maya/pic.png', 'C:/Users/maya/pic.png'],
+    ['<C:\\Users\\Maya Lee\\pic.png>', 'C:\\Users\\Maya Lee\\pic.png'],
+    ['C:\\dev\\.work\\_shots\\pic.png', 'C:\\dev\\.work\\_shots\\pic.png'],
+    ['C:\\\\dev\\\\.work\\\\pic.png', 'C:\\dev\\.work\\pic.png'],
+    ['file:///C:/Users/maya/pic.png', 'C:/Users/maya/pic.png'],
+  ])(
+    'a Windows path (%s) shows the copy Station kept',
+    async (written, path) => {
+      // The key is the one Station's own reader of the reply gives it.
+      expect(hostImagePaths([`![shot](${written})`])).toEqual([path]);
+      authenticatedFetch.mockImplementation(
+        async () => new Response(new Blob(['png'], { type: 'image/png' })),
+      );
+      const map: ChatHostImageMap = {
+        images: {
+          [path]: { blobRef: REF, mimeType: 'image/png', name: 'pic' },
+        },
+        refused: {},
+      };
+      renderRow(`![shot](${written})`, settledHostImages(map));
+      expect((await screen.findByAltText('shot')).getAttribute('src')).toBe(
+        'blob:host-image',
+      );
+      expect(authenticatedFetch).toHaveBeenCalledOnce();
+      expect(String(authenticatedFetch.mock.calls[0]?.[0])).toBe(
+        `http://station.test/api/attachments/${REF}`,
+      );
+    },
+  );
+
+  test('a Windows path Station kept no copy of says why, and nothing asks for the file', () => {
+    const path = 'C:\\dev\\.work\\pic.png';
+    renderRow(
+      `![shot](${path}) and ![other](C:/other.png)`,
+      settledHostImages({ images: {}, refused: { [path]: 'windows-folder' } }),
+    );
+    expect(
+      screen.getAllByText(/Image not available on this device/),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText(/pictures on this computer's own drives/),
+    ).toBeTruthy();
+    expect(document.querySelector('img')).toBeNull();
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    '\\\\server\\share\\x.png',
+    '\\\\\\\\server\\\\share\\\\x.png',
+    '//server/share/x.png',
+    'file://server/share/x.png',
+    'file:////server/share/x.png',
+    'javascript:alert(1)/x.png',
+  ])('%s reaches no other computer and runs nothing', (written) => {
+    for (const view of [settledHostImages(MAP), null]) {
+      const { container, unmount } = renderRow(`![shot](${written})`, view);
+      const src = container.querySelector('img')?.getAttribute('src') ?? '';
+      const asked = new URL(src, 'http://station.test/chat');
+      expect([asked.protocol, asked.host]).toEqual(
+        src.startsWith(HOST_IMAGE_SRC_PREFIX)
+          ? ['station-host-image:', '']
+          : ['http:', 'station.test'],
+      );
+      unmount();
+    }
+    expect(authenticatedFetch).not.toHaveBeenCalled();
+  });
+
   test('a refused path says why, and never renders an <img> at the host path', () => {
     const { container } = renderRow(
       '![key](/etc/passwd.png)',
@@ -240,6 +311,15 @@ describe('host images in a reply', () => {
     const src = container.querySelector('img')?.getAttribute('src') ?? '';
     expect(src.startsWith('file:')).toBe(false);
     expect(src.startsWith(HOST_IMAGE_SRC_PREFIX)).toBe(true);
+  });
+
+  test('a Windows path is never a link or an image address of its own', () => {
+    const { container } = renderRow(
+      '![shot](C:\\dev\\pic.png) [open](C:\\dev\\pic.png)',
+      null,
+    );
+    expect(container.querySelector('img')?.getAttribute('src') ?? '').toBe('');
+    expect(container.querySelector('a')?.getAttribute('href') ?? '').toBe('');
   });
 
   test('outside an assistant row, a file: image still renders blank, as before', () => {

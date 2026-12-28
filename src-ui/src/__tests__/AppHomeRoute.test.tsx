@@ -496,6 +496,10 @@ vi.mock('../components/chat-dock/ChatDock', () => ({
 // stub does not carry. Reduced to its one contract this file relies on:
 // the host renders Chat's pane through the renderer it is handed, with the
 // open dock's chrome that renderer reads.
+let chatFile: { surfaceId: string } | null = null;
+vi.mock('../contexts/ChatFileOrigin', () => ({
+  useChatFileOrigin: () => chatFile,
+}));
 vi.mock('../workspace-panes/RegionPaneHost', async () => {
   const { useRegionModelOptional } = await import(
     '../contexts/RegionModelContext'
@@ -514,6 +518,12 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
+      if (model?.regions[regionId].occupant?.startsWith('file-preview:'))
+        return (
+          <div data-testid="chat-file-preview">
+            {model.regions[regionId].occupant}
+          </div>
+        );
       return model?.regions[regionId].panes.includes('chat')
         ? renderChatPane(undefined, undefined, {
             isDockOpen: true,
@@ -695,6 +705,7 @@ function resetHooks() {
     dockMode: 'bottom',
   };
   hooks.regionModel = null;
+  chatFile = null;
   routeDialog.open = false;
   registerRegionSurfaceHost.mockClear();
   coreUpdateStatus.data = undefined;
@@ -1493,8 +1504,8 @@ describe('App home route resolution', () => {
   });
 
   /**
-   * #928. `RegionShells` is the only host that renders a region surface, and
-   * App mounts it solely while `showAmbientChatDock` holds. That suppression
+   * #928. `RegionShells` registers for general commands only while
+   * `showAmbientChatDock` holds. That suppression
    * is why `showSurface` alone could not reveal anything from a Chat
    * workspace layout, so the host's own registration — what `useShowSurface`
    * reads to decide between commanding the model and navigating — is asserted
@@ -1505,6 +1516,39 @@ describe('App home route resolution', () => {
     lastShownRegion: 'bottom',
     registerRegionSurfaceHost,
     placeSurface: vi.fn(),
+  });
+
+  test('full Chats shows the requested file beside its one conversation', async () => {
+    window.history.replaceState({}, '', '/chats/repair');
+    hooks.chatWorkspace = true;
+    const surfaceId = 'file-preview:0123456789abcdef0123456789abcdef';
+    hooks.regionModel = {
+      ...regionModelStub(),
+      lastShownRegion: 'right',
+      regions: {
+        ...DEFAULT_DEVICE_REGION_ARRANGEMENT,
+        right: {
+          visible: true,
+          size: 400,
+          panes: [surfaceId],
+          occupant: surfaceId,
+          maximized: false,
+        },
+      },
+    };
+    const view = render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('chat-file-preview')).toBeNull();
+    chatFile = { surfaceId };
+    view.rerender(<App />);
+    expect((await screen.findByTestId('chat-file-preview')).textContent).toBe(
+      surfaceId,
+    );
+    expect(screen.getByTestId('fullscreen-chat-controller')).toBeTruthy();
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
+    expect(registerRegionSurfaceHost).not.toHaveBeenCalled();
   });
 
   /**

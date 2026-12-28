@@ -72,6 +72,7 @@ import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import { useKeptDraft, useKeptText } from './kept-text';
 import {
   checkKey,
   checkLabel,
@@ -485,6 +486,9 @@ export function PullRequestReviewPanel({
     />
   );
 }
+const lostAcknowledgement = (siteName: string) =>
+  `The acknowledgement was lost. Refresh and check the discussion on ${siteName} before submitting again.`;
+
 function ReviewOwner({
   target,
   onBack,
@@ -511,19 +515,36 @@ function ReviewOwner({
   // A GitLab target is merge request `!42`; every label names it that way.
   const wording = pullRequestWording(target);
   const reference = `${target.owner}/${target.repository} ${wording.reference}`;
-  const [body, setBody] = useState('');
+  const {
+    text: body,
+    write: setBody,
+    discardOnLeaving,
+  } = useKeptDraft(`review:${identity}`);
   const outcomeRef = useRef<HTMLDivElement>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
+  // When a comment went out and nobody knows yet whether it arrived. Its text
+  // stays when the panel is drawn anew, so this has to stay too: else it could
+  // be posted twice.
+  const [sentAt, setSentAt] = useKeptText(`sent:${identity}`);
   const [outcome, setOutcome] = useState<
     PullRequestReviewOutcome | PullRequestMergeResult | null
-  >(null);
+  >(
+    sentAt
+      ? {
+          status: 'indeterminate',
+          reason: lostAcknowledgement(hostWord(`https://${target.host}`)),
+        }
+      : null,
+  );
   useEffect(() => {
     if (outcome) outcomeRef.current?.scrollIntoView({ block: 'nearest' });
   }, [outcome]);
-  const [uncertain, setUncertain] = useState<Intent['action'] | null>(null);
-  const [uncertainReadAt, setUncertainReadAt] = useState(0);
+  const [uncertain, setUncertain] = useState<Intent['action'] | null>(
+    sentAt ? 'comment' : null,
+  );
+  const [uncertainReadAt, setUncertainReadAt] = useState(Number(sentAt));
   // The handoff's live region is always mounted and usually empty; a message
   // stays ~4s, and the icon that was pressed shows a check for ~2s so the
   // feedback sits next to the press.
@@ -567,7 +588,10 @@ function ReviewOwner({
     return () => observer.disconnect();
   }, [redesigned]);
   const [method, setMethod] = useState<PullRequestMergeMethod>('merge');
-  const { guard, DiscardModal } = useUnsavedGuard(Boolean(body) || pending);
+  const { guard, DiscardModal } = useUnsavedGuard(
+    Boolean(body) || pending,
+    discardOnLeaving,
+  );
   useLayoutEffect(() => {
     if (!selectionGuard) return;
     selectionGuard.current = (next) => {
@@ -736,6 +760,7 @@ function ReviewOwner({
   const submit = async () => {
     if (!intent || !scope?.isCurrent() || submitting.current) return;
     submitting.current = true;
+    if (intent.action === 'comment') setSentAt(String(Date.now()));
     setPending(true);
     try {
       const result =
@@ -763,6 +788,7 @@ function ReviewOwner({
             };
       setOutcome(received);
       setUncertain(received.status === 'indeterminate' ? intent.action : null);
+      if (received.status !== 'indeterminate') setSentAt('');
       if (received.status === 'indeterminate') setUncertainReadAt(Date.now());
       if (
         ['confirmed', 'merged', 'queued-auto-merge'].includes(received.status)
@@ -784,7 +810,7 @@ function ReviewOwner({
         setUncertainReadAt(Date.now());
         setOutcome({
           status: 'indeterminate',
-          reason: `The acknowledgement was lost. Refresh and check the discussion on ${siteName} before submitting again.`,
+          reason: lostAcknowledgement(siteName),
         });
       }
     } finally {
@@ -1360,6 +1386,7 @@ function ReviewOwner({
               }
               onClick={() => {
                 setUncertain(null);
+                setSentAt('');
                 setOutcome(null);
               }}
             >

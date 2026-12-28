@@ -22,6 +22,7 @@ import {
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
   seedActiveChats,
+  seedListedChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
@@ -115,6 +116,22 @@ async function seed(page: Page) {
       },
     },
   });
+  // Both have started, so Station lists them. A tool beside a chat waits for it.
+  const at = new Date().toISOString();
+  await seedListedChats(page, [
+    {
+      sessionId: 'session-1',
+      conversationId: 'conv-1',
+      title: 'Dev Agent Chat',
+      at,
+    },
+    {
+      sessionId: 'session-2',
+      conversationId: 'conv-2',
+      title: 'Tidy the README',
+      at,
+    },
+  ]);
   await seedDeclaredDevStack(page, DRILL_INS);
   // The Changes pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
   // shared seed answers it with an empty patch, so this one change is
@@ -1162,6 +1179,14 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
       conversations: DEFAULT_CONVERSATIONS,
       conversationLookups: DEFAULT_CONVERSATION_LOOKUPS,
     });
+    await seedListedChats(page, [
+      {
+        sessionId: 'session-1',
+        conversationId: 'conv-1',
+        title: 'Dev Agent Chat',
+        at: new Date().toISOString(),
+      },
+    ]);
     await seedDeclaredDevStack(page, DRILL_INS);
     // The transcript is the conversation's event window: one completed turn
     // whose reply names a file in the Project, as an agent's answer would.

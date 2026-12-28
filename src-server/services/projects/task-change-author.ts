@@ -12,7 +12,16 @@ export type ChangePerson = Pick<PrincipalRef, 'id'> & {
 
 /** Who made a change. The server fills it in; a caller cannot claim it. */
 export type ChangeAuthor =
-  | { readonly kind: 'person'; readonly person: ChangePerson }
+  | {
+      readonly kind: 'person';
+      readonly person: ChangePerson;
+      /**
+       * The paired device the request came from, by its own ID. It says nothing
+       * about whose device it is: a guest can sign in on somebody else's.
+       * Empty at the computer Station runs on.
+       */
+      readonly cameFrom?: string;
+    }
   | {
       readonly kind: 'agent';
       readonly agent?: string;

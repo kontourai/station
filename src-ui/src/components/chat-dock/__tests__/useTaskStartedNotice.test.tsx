@@ -41,11 +41,11 @@ test('a remote start names its Station and opens its task in Activity', () => {
     sessionId: 'session:remote',
     activityThreadId: 'activity:local',
   };
-  act(() => result.current(task, 'brian-media'));
+  act(() => result.current(task, 'attic-media'));
 
   const toast = toastStore
     .getSnapshot()
-    .find((entry) => entry.message === 'Task started on brian-media.');
+    .find((entry) => entry.message === 'Task started on attic-media.');
   expect(toast?.sessionId).toBe('activity:local');
   const open = toast?.actions?.find((action) => action.label === 'Open task');
   expect(open).toBeDefined();
@@ -62,10 +62,10 @@ test('a remote receipt without a sender record never links to a receiver session
     wrapper: ToastProvider,
   });
   const task = { sessionId: 'session:remote', activityThreadId: undefined };
-  act(() => result.current(task, 'brian-media'));
+  act(() => result.current(task, 'attic-media'));
   const toast = toastStore
     .getSnapshot()
-    .find((entry) => entry.message === 'Task started on brian-media.');
+    .find((entry) => entry.message === 'Task started on attic-media.');
   expect(toast).toBeDefined();
   expect(toast?.sessionId).toBeUndefined();
   expect(toast?.actions ?? []).toHaveLength(0);

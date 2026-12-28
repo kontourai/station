@@ -165,7 +165,12 @@ and optional `unrecordedLimited`. For a member, `path` in both `kept` and
 - `kept` contains `conversationId`, `title`, `branch`, `path`,
   `lastActivityAt`, `turnRunning`, `folderState`, `discardPending`, and
   `canDiscard`. `cleanupPreservedReason` can be `submodules`, `unsafe-config`,
-  or `status-unavailable` when cleanup preserved the worktree.
+  `status-unavailable`, `unsaved-work`, `unfinished-operation`,
+  `other-branch`, or `agent-failed` when cleanup preserved the worktree. With `unsaved-work`,
+  `cleanupUnsaved` counts the `files` and `commits` that are saved nowhere
+  else. `ignored` says how many of the files Git ignores, and `names` has one
+  file. `buildFolders` names folders such as `dist` that hold only what a build
+  made; they aren't in `files`.
   `canDiscard` reflects the caller's authority to end work in that Session
   and operate scope. Account-bound devices have read access to this view.
   The folder state is `present`, `missing`, `unread`, or
@@ -174,7 +179,7 @@ and optional `unrecordedLimited`. For a member, `path` in both `kept` and
   folder yields `unread`.
   It is newest first. Stopped Sessions still appear while their worktrees are
   kept. The 1,024-chat limit uses the Project recorded when the worktree first
-  started. Task-owned, isolated delegated writer, and settled worktrees are excluded.
+  started. Task-owned and settled worktrees are excluded.
 - `unrecorded` contains `path`, `folderName`, and a nullable `branch` and
   `removeCommand`. Only the owner of a personal Station receives these rows.
   Station excludes the main checkout, Project folders and their nested
@@ -226,6 +231,15 @@ read authority and the orchestration read scope. The response data contains
 a [`WorktreeOutputSettlement`](../../packages/contracts/src/workspace-isolation.ts)
 or `null`. It also contains `worktree` with `path`, `branch`, `baseRef`, and
 `createdAt`, or `null` if the conversation has no worktree of its own.
+After a Session's end removed the worktree, `evidence.branchesLeft` lists each
+`branch` that stayed, how many `commits` it has over the base branch, and when
+its newest one was made (`at`).
+A person can request `?changes=<branch>` for one of them. The response data is
+then `baseBranch` and `diff`, the patch against the point where the branch left
+the base. It is a 404 for any other branch and when Station can't compare, and a
+413 when the patch is over 4 MiB. Submodules aren't in it.
+When the Session's end left an undecided worktree in place, `preserved` gives
+the same `reason` and, for `unsaved-work`, the same numbers (`unsaved`).
 
 A person can request `?inspect=1` while the worktree is open to a decision.
 This adds `data.inspection` (`WorktreeDiscardInspection`). The state
@@ -235,6 +249,8 @@ discard likely left it there. Older hosts can return `left-behind` or
 `different-checkout`. Other states are `missing`, `unreadable`, and `present`.
 
 A `present` inspection has `head`, `uncommittedChanges`, and `ignoredFiles`.
+Its `unsaved` says what a discard loses for good, with up to 50 file `names`.
+It is absent when Station can't tell.
 It also has `commitsNotOnBase`, `baseBranch`, `turnRunning`, and
 `branchCheckedOutElsewhere`. A branch with new commits and no comparable base
 has `commitsNotOnBase: null`. The plain read uses only Station's records.
@@ -3125,8 +3141,9 @@ attribution, accepted quality or feedback. Exact-version review is described bel
 `POST /api/orchestration/sessions/:threadId/outputs/:eventId/inspect` reads a
 declared file for a person who may read the Session. The file must be the one the
 agent delivered: no link, inside the workspace, with the declared length and
-digest. Otherwise it answers `503` with code `session-output-changed`; a file
-Station cannot read now is `503` without a code. Neither names the path or the
+digest. Otherwise it answers `503` with code `session-output-changed`, or
+`session-output-folder-gone` when the chat's folder isn't there any more; a file
+Station cannot read now is `503` without a code. None names the path or the
 cause, which goes to Station's log. Lost authority is an opaque `404`.
 
 An agent on any engine declares a pull request with the Station Control
@@ -12098,7 +12115,10 @@ Station that predates the field omits it.
 `confirm` may take `{ "scope": "<space-delimited>" }`: what the approver keeps,
 a non-empty subset of the request's scope, for an ordinary device request only
 (not a delegation, relay or account binding). Omitted, it keeps everything
-requested. Every approver but the operator in person and a Device with
+requested except `coding:exec` and `approval:full-access`. Those two then stay
+only if the operator put them in the pairing code. Such an approval is still
+judged by everything requested, and a request for only those two needs a
+`scope`, otherwise it gets 400 `invalid_request`. Every approver but the operator in person and a Device with
 owner-device standing is capped at its own effective scope (its group
 ceiling applied): a Device can't hand out what it doesn't hold, so a request
 that keeps more is refused with 403 `approval_requires_operator` and may be
@@ -12115,7 +12135,12 @@ pairing **Needs attention** item carries `requestKind` (`device` or
 `delegation`) for a non-account-bound request, to a reader who can decide it,
 and the scope in one of two fields: `requestedScope` for an ordinary device
 request, which a client may let the approver trim, and `delegationScope` for a
-delegation, which is approved as asked and only described. A delegation never
+delegation, which is approved as asked and only described. Beside
+`requestedScope`, `unchosenScope` names what `confirm` keeps when it carries no
+`scope`. `ownDeviceActsAsOwner: true` says that this Device, approved as the
+operator's own with the work and terminal access it asks for, has owner-device
+standing, so the two change nothing on it. A hosted Station never sends it. An older Station omits `unchosenScope` and keeps everything requested, so send the
+kept `scope` whenever a request names one of the two. A delegation never
 carries `requestedScope`, so a client built before `delegationScope` offers no
 list to edit that `confirm` would refuse. `viewerCanApprove` and `viewerCanDeny` say, per request, which of
 the two calls that reader could make with these routes' own caller and kind

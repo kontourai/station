@@ -19,7 +19,11 @@ import {
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { initialStartupIsActive } from '../lib/startup-presentation';
-import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
+import {
+  loadBuiltinChat,
+  loadBuiltinHome,
+  preloadDirectDestination,
+} from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
   SAFE_MODE_PATH,
@@ -85,7 +89,12 @@ export function ShellBootBoundary({
     recovery.data?.kind === 'supported' && recovery.data.bootRequested;
   const defaults = useQuery({
     queryKey: ['required-shell-modules'],
-    queryFn: unavailableRequiredSlot,
+    queryFn: () => {
+      // Start the requested page first. Its own boundary handles a missing
+      // page, while the two required modules still decide Safe mode.
+      void preloadDirectDestination(window.location.pathname).catch(() => {});
+      return unavailableRequiredSlot();
+    },
     staleTime: Infinity,
     enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });

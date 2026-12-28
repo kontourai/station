@@ -146,9 +146,9 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 const PAIRED = {
-  environmentId: 'env-brian-media',
-  apiBase: 'https://brian-media.example.ts.net',
-  label: 'brian-media',
+  environmentId: 'env-attic-media',
+  apiBase: 'https://attic-media.example.ts.net',
+  label: 'attic-media',
   scope: 'orchestration:read orchestration:operate',
 };
 const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
@@ -398,12 +398,12 @@ describe('StartStationControl', () => {
     render(
       <StartStationControl
         canChoose
-        environmentId="env-brian-media"
+        environmentId="env-attic-media"
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
   });
 
@@ -412,12 +412,12 @@ describe('StartStationControl', () => {
     render(
       <StartStationControl
         canChoose
-        environmentId="env-brian-media"
+        environmentId="env-attic-media"
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
     cleanup();
     render(
@@ -425,13 +425,13 @@ describe('StartStationControl', () => {
         canChoose
         defaultEnvironment={{
           kind: 'saved',
-          id: environmentId('env-brian-media'),
+          id: environmentId('env-attic-media'),
         }}
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
   });
 });
@@ -444,7 +444,7 @@ test('the Station choice marks where the work runs now and reports the chosen St
       layer="dialog"
       stations={[
         { id: 'current', name: 'kontour', kind: 'current' },
-        { id: 'env-brian-media', name: 'brian-media', kind: 'paired' },
+        { id: 'env-attic-media', name: 'attic-media', kind: 'paired' },
       ]}
       selectedId="current"
       stationsUnavailable={false}
@@ -456,12 +456,12 @@ test('the Station choice marks where the work runs now and reports the chosen St
     screen.getByRole('dialog', { name: 'Where this work runs' }),
   ).toBeTruthy();
   const here = screen.getByRole('button', { name: /kontour/ });
-  const there = screen.getByRole('button', { name: /brian-media/ });
+  const there = screen.getByRole('button', { name: /attic-media/ });
   expect(here.getAttribute('aria-current')).toBe('true');
   expect(there.getAttribute('aria-current')).toBeNull();
   fireEvent.click(there);
   expect(onChoose).toHaveBeenCalledWith(
-    expect.objectContaining({ id: 'env-brian-media' }),
+    expect.objectContaining({ id: 'env-attic-media' }),
   );
 });
 
@@ -513,7 +513,7 @@ describe('the start menus wire the Station choice to the start', () => {
   test('a failed SSH read withholds paired choices until their route can be verified', () => {
     reads.ssh = { isSuccess: false, isError: true, data: [] };
     renderMenus();
-    expect(screen.queryByRole('button', { name: /brian-media/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /attic-media/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retries.ssh).toHaveBeenCalledOnce();
     expect(retries.peers).toHaveBeenCalledOnce();
@@ -534,23 +534,23 @@ describe('the start menus wire the Station choice to the start', () => {
 
   test('choosing another Station closes the menu without opening the model list', () => {
     const { agent, start, setMenu } = renderMenus();
-    fireEvent.click(screen.getByRole('button', { name: /brian-media/ }));
+    fireEvent.click(screen.getByRole('button', { name: /attic-media/ }));
     expect(start.setExecutionEnvironment).toHaveBeenCalledWith(
       agent,
-      'env-brian-media',
+      'env-attic-media',
     );
     expect(setMenu).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   test('re-choosing where it already runs changes nothing and closes', () => {
-    const { start, setMenu } = renderMenus('env-brian-media');
-    fireEvent.click(screen.getByRole('button', { name: /brian-media/ }));
+    const { start, setMenu } = renderMenus('env-attic-media');
+    fireEvent.click(screen.getByRole('button', { name: /attic-media/ }));
     expect(start.setExecutionEnvironment).not.toHaveBeenCalled();
     expect(setMenu).toHaveBeenCalledWith(null);
   });
 
   test('choosing This Station back sets it and closes', () => {
-    const { agent, start, setMenu } = renderMenus('env-brian-media');
+    const { agent, start, setMenu } = renderMenus('env-attic-media');
     fireEvent.click(screen.getByRole('button', { name: /kontour/ }));
     expect(start.setExecutionEnvironment).toHaveBeenCalledWith(
       agent,
@@ -583,7 +583,7 @@ describe('the start menus wire the Station choice to the start', () => {
     const { start, setMenu } = renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'recovering', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(within(row).getByText('Recovering')).toBeTruthy();
     const reason = screen.getByText('server down or restarting');
@@ -605,7 +605,7 @@ describe('the start menus wire the Station choice to the start', () => {
     renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'online', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect(within(row).getByText('Checking…')).toBeTruthy();
     expect(within(row).queryByText('Online')).toBeNull();
   });
@@ -621,7 +621,7 @@ describe('the start menus wire the Station choice to the start', () => {
         },
       },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(within(row).getByText('Identity changed')).toBeTruthy();
     expect(
@@ -634,23 +634,23 @@ describe('the start menus wire the Station choice to the start', () => {
       { ...PAIRED, readiness: { status: 'online', checkedAt: Date.now() } },
       { ...PAIRED, environmentId: 'env-old', label: 'old-host' },
     ]);
-    const online = screen.getByRole('button', { name: /brian-media/ });
+    const online = screen.getByRole('button', { name: /attic-media/ });
     const unknown = screen.getByRole('button', { name: /old-host/ });
     expect(within(online).getByText('Online')).toBeTruthy();
     expect(within(unknown).queryByText('Online')).toBeNull();
     expect(within(unknown).getByText('Not checked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage fleet' })).toBeNull();
-    for (const name of [/brian-media/, /old-host/])
+    for (const name of [/attic-media/, /old-host/])
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
       ).toBe(false);
   });
 
   test('an unreachable paired Station that is the current choice stays listed with its reason', () => {
-    const { setMenu } = renderMenus('env-brian-media', false, [
+    const { setMenu } = renderMenus('env-attic-media', false, [
       { ...PAIRED, readiness: { status: 'unreachable', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect(row.getAttribute('aria-current')).toBe('true');
     expect(screen.getByText('Unreachable')).toBeTruthy();
     // Re-choosing the current choice only closes, as before.

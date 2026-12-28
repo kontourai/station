@@ -219,7 +219,7 @@ function StartAttachButton({
  * Model it will use; a chip never shows a guess (label vs derivation).
  */
 export type StartAgentChip =
-  | { status: 'loading' }
+  | { status: 'loading'; retry?: (() => void) | null }
   /** What a start needs could not be read; it is asked for again by itself. */
   | { status: 'failed'; words: string }
   | {
@@ -702,6 +702,7 @@ export function StartComposer({
       fonts?.removeEventListener('loadingdone', refit);
     };
   }, [compact, fieldRef, nativeContentSizing]);
+  const retryAgents = agent.status === 'loading' && agent.retry;
   const agentName = readyAgent?.agent?.name ?? readyAgent?.agentName;
   const needsModel = Boolean(remote) && choiceNeeded;
   const effort = remote ? undefined : readyAgent?.effortLabel;
@@ -1092,6 +1093,10 @@ export function StartComposer({
                   <WarningGlyph />
                   <span>{agent.words} · Trying again</span>
                 </p>
+              ) : retryAgents ? (
+                <Button variant="ghost" tone="link" onClick={retryAgents}>
+                  Retry loading agents
+                </Button>
               ) : (
                 <fieldset
                   className="composer-choices start-composer__chips"

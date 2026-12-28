@@ -418,51 +418,16 @@ jobs:
     concurrency:
       # On a paid provider (STATION_CI_RUNNERS) each run has its own group and
       # waits for no other pull request. The slots below are for GitHub's pool.
-      # Five bounded PR shard groups retain every planned matrix leg. The
-      # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
-      # PR never share a group and shard 1, which every plan has, spreads over
-      # all five. Measured 2026-11-12/14, three groups left PR shards waiting
-      # a median 44 minutes for a group, the busiest occupied 93% of the time.
-      #   last digit | shard 1 | shard 2 | shard 3 | shard 4
-      #   0 or 5     | even    | odd     | third   | fourth
-      #   1 or 6     | odd     | third   | fourth  | fifth
-      #   2 or 7     | third   | fourth  | fifth   | even
-      #   3 or 8     | fourth  | fifth   | even    | odd
-      #   4 or 9     | fifth   | even    | odd     | third
-      # The odd/even/third names are kept, now as plain labels, so runs
-      # created under the previous mapping share those slots while both run.
-      # A plan above 1,600 files runs 5 to 16 legs (#5829). The ring simply
-      # continues: leg n takes slot (last digit mod 5 + n - 1) mod 5, so legs
-      # 1-4 keep the table above and every leg to 16 stays inside these five
-      # slots. Legs 5 and up can share a group with an earlier leg of the same
-      # PR. `queue: max` holds an extra leg as pending until its slot is free,
-      # but GitHub bounds that queue: up to 100 jobs can be pending per
-      # concurrency group, and when the queue is full any additional job is
-      # cancelled. `cancel-in-progress: false` keeps the running job and
-      # only a failed merge-group shard cancels its siblings. PR
-      # source shard work therefore never exceeds five running slots, however
-      # many legs a plan has. Each row below lists legs 1-16.
-      # The release-bot PR (same three-part identity as the build-ios.yml
-      # heavy-lane guard) is re-pushed on every main push; its shard and
-      # statics jobs share one slot of their own and never enter these five.
-      # A train (a combined pull request, branch `train/…` of this repository)
-      # has eight places of its own, four by the parity of its number: two
-      # trains test side by side, and neither waits behind single pull requests.
-      # `max-parallel` keeps it at four legs. Forks never get them, and neither
-      # do merge groups, whose groups are their own. A superseded or cancelled
-      # run releases its places like any other.
-      # Required integration and diagnostics use separate source identities.
+      # Each PR, including a train, rotates through five names by PR number.
+      # Legs 6-10 and 16 use a second set. Thus 1-10 can run together,
+      # 11-16 reuse 1-6, and two trains share ten places in GitHub's pool.
+      # The release bot keeps one place. Merge groups keep separate capacity.
       group: >-
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
         (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard) ||
-        github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
-        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-{0}-{1}',
-        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd',
-        (matrix.shard == 1 || matrix.shard == 5 || matrix.shard == 9 || matrix.shard == 13) && 'a' || (matrix.shard == 2 || matrix.shard == 6 || matrix.shard == 10 || matrix.shard == 14) && 'b' ||
-        (matrix.shard == 3 || matrix.shard == 7 || matrix.shard == 11 || matrix.shard == 15) && 'c' || 'd') ||
-        github.event_name == 'pull_request_target' && (
+        github.event_name == 'pull_request_target' && format('{0}{1}',
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
         matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
         matrix.shard == 5 && 'ci-pr-shards-fifth' || matrix.shard == 6 && 'ci-pr-shards-even' || matrix.shard == 7 && 'ci-pr-shards-odd' || matrix.shard == 8 && 'ci-pr-shards-third' ||
@@ -492,8 +457,9 @@ jobs:
         matrix.shard == 5 && 'ci-pr-shards-fourth' || matrix.shard == 6 && 'ci-pr-shards-fifth' || matrix.shard == 7 && 'ci-pr-shards-even' || matrix.shard == 8 && 'ci-pr-shards-odd' ||
         matrix.shard == 9 && 'ci-pr-shards-third' || matrix.shard == 10 && 'ci-pr-shards-fourth' || matrix.shard == 11 && 'ci-pr-shards-fifth' || matrix.shard == 12 && 'ci-pr-shards-even' ||
         matrix.shard == 13 && 'ci-pr-shards-odd' || matrix.shard == 14 && 'ci-pr-shards-third' || matrix.shard == 15 && 'ci-pr-shards-fourth' || matrix.shard == 16 && 'ci-pr-shards-fifth'
-        )
-        ) || format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}',
+        ),
+        (matrix.shard == 6 || matrix.shard == 7 || matrix.shard == 8 || matrix.shard == 9 || matrix.shard == 10 || matrix.shard == 16) && '-second' || '') ||
+        format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}',
         matrix.shard, github.event_name, github.event.pull_request.number || github.ref,
         github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}
       queue: max
@@ -507,10 +473,9 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
-      # One run keeps at most four shard legs in flight on every event, the
-      # concurrency the twelve-runner merge-group reserve was measured against
-      # (two candidates, eight shard jobs). A larger plan runs in waves (#5829).
-      max-parallel: 4
+      # A ten-leg plan fits one wave. Keep one full-width train at a time
+      # within the integration reserve. The planner still caps plans at 16.
+      max-parallel: 10
       matrix:
         # Older candidates do not emit adaptive outputs and retain their plan's
         # four-way split. Unplanned legs are absent, never runner-backed skips.
@@ -705,7 +670,12 @@ jobs:
           retention-days: 14
 
   fast-checks-statics:
-    name: fast-checks statics
+    name: fast-checks ${{ matrix.part }}
+    # The aggregate requires the whole matrix. Keep both verdicts on failure.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [statics, journeys]
     needs: [classify, pr-admission, actionlint-artifact]
     # An explicit deferral saves the statics slot for the armed run.
     # `always()` permits same-repository PR feedback after its intentionally
@@ -717,7 +687,7 @@ jobs:
       contents: read
     concurrency:
       # On a paid provider each run has its own group, as for the shards.
-      # Three repository-wide PR statics slots, with no pending replacement,
+      # Three repository-wide PR slots per part, with no pending replacement,
       # keyed by the PR number's last digit so every run of one PR shares one:
       #   last digit | 0, 2, 4, 6 | 1, 3, 5 | 7, 8, 9
       #   slot       | even       | odd     | third
@@ -732,14 +702,14 @@ jobs:
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
-        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-statics-{0}', github.run_id) ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-{0}-{1}', matrix.part, github.run_id) ||
         github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
-        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-statics-{0}',
+        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-{0}-{1}', matrix.part,
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') ||
-        github.event_name == 'pull_request_target' && format('ci-pr-statics-{0}',
+        github.event_name == 'pull_request_target' && format('ci-pr-{0}-{1}', matrix.part,
         (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' ||
         (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' ||
-        'even') || format('ci-fast-statics-{0}-{1}-{2}-{3}', github.event_name,
+        'even') || format('ci-fast-{0}-{1}-{2}-{3}-{4}', matrix.part, github.event_name,
         github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha,
         github.event.pull_request.base.sha) }}
       queue: max
@@ -853,6 +823,7 @@ jobs:
         run: node scripts/check-queue-failure.mjs
 
       - name: Run fast CI lane
+        if: matrix.part == 'statics'
         id: fast_ci
         env:
           STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
@@ -869,7 +840,7 @@ jobs:
         run: npm run ci:fast
 
       - name: Report contract-test changes for review
-        if: always()
+        if: always() && matrix.part == 'statics'
         env:
           STATION_REVIEW_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
         run: node scripts/test-contract-review.mjs
@@ -877,6 +848,7 @@ jobs:
       # Synthetic fixture only: the reference-hardware lane owns actual
       # latency evidence, so arbitrary PR runners cannot pass it by accident.
       - name: Run interactive workspace performance smoke
+        if: matrix.part == 'statics'
         run: npm run performance:workspace:smoke
 
       - name: Stop rejected queue work
@@ -891,7 +863,7 @@ jobs:
       # Its clean instance startup runs build:ui, including the candidate bundle
       # budget, before serving that same fresh build. Do not build it twice.
       - name: Verify critical browser journeys before merge
-        if: ${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
+        if: ${{ matrix.part == 'journeys' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
         env:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
@@ -913,7 +885,7 @@ jobs:
         # whose work passed (station#2218).
         continue-on-error: true
         with:
-          name: ci-fast-verification-${{ github.run_id }}
+          name: ci-fast-verification-${{ github.run_id }}-${{ matrix.part }}
           path: |
             .kontourai/verification-receipts/
             .kontourai/verification-output/

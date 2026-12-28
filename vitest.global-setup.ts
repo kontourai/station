@@ -6,6 +6,7 @@ import {
   stationTempRoot,
   sweepStationTempRoot,
 } from '@kontourai/station-shared/temp-dir';
+import { pathWithoutHostEngines } from './scripts/lib/e2e-host-engines.mjs';
 import { bindPinnedVitestChromium } from './scripts/lib/pinned-vitest-chromium.mjs';
 
 /**
@@ -44,6 +45,24 @@ export function createVitestRunRoot(): string {
 }
 
 /**
+ * No test finds an engine program because one is installed: it would run
+ * somebody's own Claude Code, Codex or OpenCode, and pass or fail with what
+ * happens to be there. Workers and every process a test starts inherit this
+ * PATH, and Station's search looks nowhere else (the login shell, the usual
+ * install folders). A test that means a real program asks for one by its
+ * setting (`src-server/__test-utils__/real-engine-program.ts`).
+ */
+export function hideInstalledEngines(
+  runRoot: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const folders = join(runRoot, 'path-without-engines');
+  mkdirSync(folders, { recursive: true });
+  env.PATH = pathWithoutHostEngines(env.PATH ?? '', folders);
+  env.STATION_DISABLE_LOGIN_PATH_RESOLVE = '1';
+}
+
+/**
  * Own the lifetime of every temp directory a test run creates.
  *
  * `setupFiles` runs inside pooled workers that vitest may kill outright, so
@@ -65,6 +84,8 @@ export default async function setup(): Promise<() => Promise<void>> {
 
   const runRoot = createVitestRunRoot();
   process.env.STATION_VITEST_RUN_ROOT = runRoot;
+
+  hideInstalledEngines(runRoot);
 
   const reclaimed = await sweepStationTempRoot();
   if (reclaimed > 0) {

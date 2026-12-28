@@ -655,14 +655,14 @@ describe('a delegated chat of another Station', () => {
         taskId: 'task:remote',
         environmentKind: 'peer',
         environmentId: 'remote',
-        environmentName: 'Anderson',
+        environmentName: 'Studio',
       },
     });
     const items = buildOrchestrationItems([session], []);
     const item = items[0]!;
     const facts = buildWorkFacts({ items, sessions: [session] }).get(item.id);
     expect(item.conversationId).toBe('conv-1');
-    expect(facts?.station?.label).toBe('Anderson');
+    expect(facts?.station?.label).toBe('Studio');
     renderRow(item, session.cwd, { facts });
     await userEvent.setup().tab();
     const card = await screen.findByTestId('inbox-row-hover-card');

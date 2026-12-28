@@ -255,9 +255,9 @@ then **View details** on an item to read the authored message, attachment
 metadata, or recorded tool result. **Recorded origin** identifies the Session,
 turn and event; **Open session** opens the surrounding work. Output rows keep
 their **Inspect output** action. If a delivered file was changed, moved or
-deleted since, the window says so. Items that cannot be read show an unavailable
-state rather than an empty result. For a single answer, an assessed answer's
-**Basis** chip opens Work scoped to that answer.
+deleted since, or its folder is gone, the window says so. Items that cannot be
+read show an unavailable state rather than an empty result. For a single answer,
+an assessed answer's **Basis** chip opens Work scoped to that answer.
 
 To see how much of the model's context window a chat has used, read the meter
 beside Send under the message box, or choose **⋯** then **Usage** in the
@@ -2170,10 +2170,13 @@ A chat can work in a separate copy of the Project's folder. **Files**,
 **Changes** and **Terminal** beside it then work in that copy too, also while
 the chat is folded away, and so do Commit, Push and pull requests. The line
 **In this chat's separate copy** says so. With no chat open they work in the
-Project's folder. A commit message you haven't finished stays with the folder
-you wrote it for. If the copy was deleted, the pane says that instead of
+Project's folder. A commit message or a comment on a line that you haven't
+finished stays with the folder you wrote it for. If the copy was deleted, the pane says that instead of
 showing another folder. Beside an old conversation that never ran in a copy they
-work in the Project's folder and say so.
+work in the Project's folder and say so. Before a new chat's first message they
+work in the Project's folder too and say so. If the chat then gets a copy, a
+terminal you had open keeps running under **Project (1)**. Beside a chat that runs on another computer they
+say so, because its files are there.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. With a mouse, you can also drag a
@@ -2563,10 +2566,10 @@ when Station's accepted start receipt records a CLI caller.
 
 When a Project gives each chat a separate copy (a Git worktree), Station keeps
 that worktree and its branch until you discard them. Open the chat's details and choose
-**Discard** on the **Worktree** row. Station first lists what you would lose:
-changes that are not committed, commits that are not on the branch the
-worktree started from, and files Git ignores, such as build output and local
-settings. Discarding removes the folder and the branch, and the chat cannot
+**Discard** on the **Worktree** row. Station first says which files and commits
+are saved nowhere else, with the names of the files. It doesn't list installed
+packages, build output or logs, which go as well. Commits made while no branch
+was checked out stay in Git, hidden under `refs/station/left`. Discarding removes the folder and the branch, and the chat cannot
 continue afterwards. If you already deleted the folder, **Discard** can clear
 Git's record of it and remove the branch. Station cannot tell whether the
 missing folder held uncommitted changes. If you already removed the folder,
@@ -2611,6 +2614,34 @@ While the folder is present, **Kept worktrees** labels a worktree
 **Kept for submodules** if cleanup preserved its submodule repositories.
 The list also explains when Git settings blocked cleanup or Station could
 not check for changes.
+
+When an agent hands work to another agent that gets a separate copy, Station
+removes the copy's folder at the end, but only if every file in it is saved.
+Its commits stay on their branch. You then see, for example, **1 commit is on a
+branch of its own** under the finished agent in the chat's **Agents**
+list, and in that agent's own chat under **Details**. **Show changes** shows
+what the branch has that the base branch doesn't, and the branch's name to copy.
+With several branches it lists them first. Station deletes such a branch
+by itself only when the base branch has all its commits. In the branch list,
+these branches are together at the end, by the chat they come from and the day.
+The folder of a finished Task stays longer, because the Task shows its changes
+from there. It goes when the Task finishes with its commits pushed or on another
+branch, such as the base. If you push them later, reopen the Task and finish it
+once more.
+
+If a file isn't saved, the folder stays and Station says so at the same places
+and in **Kept worktrees**, for example **2 files aren’t saved anywhere else**.
+Installed packages, build output and logs don't count. A file you or an agent
+wrote that Git ignores does, such as `.env`, and Station names it. A folder called
+`build`, `dist`, `out`, `obj`, `target`, `coverage` or `vendor` is build output only when a
+file such as `package.json` shows that a tool made it. Even then, a document, picture or
+video in the first five counts, unless it's a copy of a committed file. So does any
+file that the agent named in its answer or handed over, wherever it is. A file that a
+Git filter converts, such as an encrypted one, always keeps the folder. So does a
+Git repository that somebody made inside it, also among installed packages. A program
+that still writes into the copy at the very moment its folder goes can lose what
+it wrote. Open the agent's chat to continue with the work, or choose **Discard** when
+you don't need it. Discard first says what you'd lose, and which build folders go too.
 
 Task dispatch can refuse when the previous folder is gone but Git still has
 its submodule repositories, the worktree is locked, or its parent folder

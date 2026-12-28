@@ -61,6 +61,7 @@ export {
   stationEligibleModels,
 } from './useAgentModelCatalog';
 
+import { useStationReachable } from './useOwnFailure';
 import { useRecordNewChatDefault } from './useRecordNewChatDefault';
 
 const EMPTY_CONNECTIONS: never[] = [];
@@ -134,9 +135,19 @@ export function useNewChatSelectionModel({
       selectedProjectLayout: state.selectedProjectLayout,
     }));
   const appConfig = useConfig();
-  const { namespace } = useAuthorityPersistence();
+  const { namespace, status } = useAuthorityPersistence();
+  const reachable = useStationReachable();
   const member = useIsStationMember();
   const agentCatalog = useAgentsQuery();
+  // A restored list or the last answer before a disconnect can show a known
+  // Agent, but can't establish that one is gone. Wait for the next answer.
+  const [lastOfflineRead, setLastOfflineRead] = useState(
+    performance.timeOrigin,
+  );
+  useEffect(() => {
+    if (!reachable && agentCatalog.dataUpdatedAt > lastOfflineRead)
+      setLastOfflineRead(agentCatalog.dataUpdatedAt);
+  }, [reachable, agentCatalog.dataUpdatedAt, lastOfflineRead]);
   useReconcilingCatalogRefresh(
     agentCatalog.catalogState,
     agentCatalog.dataUpdatedAt,
@@ -466,6 +477,17 @@ export function useNewChatSelectionModel({
     agentsUpdating: !agentsRead,
     lastChosenModelByBinding,
   });
+  // Reading it again takes nothing back, so nothing flickers meanwhile.
+  const agentsConfirmed =
+    agentsRead &&
+    reachable &&
+    status === 'verified' &&
+    agentCatalog.isSuccess &&
+    !agentCatalog.isPlaceholderData &&
+    agentCatalog.dataUpdatedAt > lastOfflineRead;
+  const settledListed = knownAgents.some(
+    ({ slug }) => slug === settledAgent?.slug,
+  );
   const [modelChoices, setModelChoices] = useState<
     Record<string, NewChatModelChoice>
   >({});
@@ -547,6 +569,19 @@ export function useNewChatSelectionModel({
         : setupError === agentCatalog.error
           ? ('agents' as const)
           : ('projects' as const);
+  // Keep the error in the start checks. If only the Agent list failed,
+  // offer its retry in the space already held for the Agent it is about.
+  const retrySettledAgent =
+    settledAgent &&
+    !settledListed &&
+    agentCatalog.error &&
+    setupError === agentCatalog.error &&
+    !projectCatalog.error &&
+    !selectedProjectQuery.error
+      ? reachable && !agentCatalog.isFetching
+        ? () => void agentCatalog.refetch()
+        : null
+      : undefined;
   const setupFetching = Boolean(
     catalogFetching ||
       (!member && acp.isFetching) ||
@@ -599,6 +634,9 @@ export function useNewChatSelectionModel({
     agentsUpdating,
     /** The Agents and their engines were read; only then can one be missing. */
     agentsRead,
+    /** That list is from now: only then is one missing from it gone. */
+    agentsConfirmed,
+    retrySettledAgent,
     /** Every Agent this context offers, also one the list leaves out. */
     knownAgents,
     /** Whether Station has it at all, offered in this context or not. */

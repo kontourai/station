@@ -79,6 +79,7 @@ export function pairingDecisionAuthority(
   deny: boolean;
   numberEntry?: 'here' | 'passkey-page';
   deviceOwner?: DevicePairingOwnerChoice;
+  ownDeviceActsAsOwner?: true;
   ownerHostLogin?: true;
   /**
    * May also let the connecting Station see how busy this machine is. That is

@@ -1,0 +1,13 @@
+{
+  "revision": "2adec7aa6f3f9b6844335d79b2f7b3caff68f0ea",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Connections change covers the shared engine sign-in panel only. It leaves registry selection, dispatch tools and untrusted content handling unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the client integration table and its SDK link. The update concerns ordering of existing sign-in responses and changes no integration entry points or versions.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections references for Station addresses, grants, pairing and Fleet. The panel change does not affect those relationships or setup steps.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference link, export guidance and race testing guidance. The sign-in changes introduce no public exports and cover caller and cache results and independent cancellation.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

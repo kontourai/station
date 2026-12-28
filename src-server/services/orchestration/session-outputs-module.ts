@@ -11,7 +11,10 @@ import {
 } from '@kontourai/station-contracts/session-outputs';
 import { TASK_DECLARED_OUTPUT_KEEP_V1 } from '@kontourai/station-contracts/task-graph';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { isCanonicalPathStrictlyWithin } from '../../utils/path-containment.js';
+import {
+  isCanonicalPathStrictlyWithin,
+  isMissingPathError,
+} from '../../utils/path-containment.js';
 import {
   TaskDeclaredOutputKeepConflictError,
   TaskDeclaredOutputKeepDeletedError,
@@ -49,8 +52,11 @@ type SessionOutputsReadOutcome =
 type SessionOutputInspectOutcome =
   | { status: 'found'; inspection: SessionOutputInspection }
   | { status: 'not-found' }
-  /** `changed`: it was read, and is not what the agent delivered any more. */
-  | { status: 'unavailable'; changed?: true };
+  /**
+   * `changed`: it was read, and is not what the agent delivered any more.
+   * `folderGone`: the folder it was in isn't there, and nobody has a copy.
+   */
+  | { status: 'unavailable'; changed?: true; folderGone?: true };
 type SessionOutputKeepOutcome =
   | {
       status: 'kept';
@@ -118,6 +124,9 @@ export interface SessionOutputsModule {
 
 /** Changed, moved or deleted since the agent delivered it. */
 class DeliveredFileChangedError extends Error {}
+
+/** The chat's folder isn't there any more, such as a removed separate copy. */
+class DeliveredFolderGoneError extends Error {}
 
 function bounded(value: unknown, max: number): value is string {
   return typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= max;
@@ -534,7 +543,13 @@ export function createSessionOutputsModule(input: {
           };
         const root = input.workspaceForSession(request.sessionId);
         if (!root) throw new Error('the chat has no working folder');
-        const workspace = await bindWorkspace(root);
+        const workspace = await bindWorkspace(root).catch((error: unknown) => {
+          if (isMissingPathError(error))
+            throw new DeliveredFolderGoneError('the folder is gone', {
+              cause: error,
+            });
+          throw error;
+        });
         const inspection = await inspectFile(
           workspace,
           candidate.descriptor,
@@ -558,7 +573,9 @@ export function createSessionOutputsModule(input: {
           status: 'unavailable',
           ...(error instanceof DeliveredFileChangedError
             ? { changed: true }
-            : {}),
+            : error instanceof DeliveredFolderGoneError
+              ? { folderGone: true }
+              : {}),
         };
       }
     },

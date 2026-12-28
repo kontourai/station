@@ -280,6 +280,7 @@ vi.mock('../hooks/useExecutionStationCatalog', async (importOriginal) => ({
   useExecutionStations: () => ({
     enabled: true,
     settled: true,
+    peers: { dataUpdatedAt: 0 },
     stations: [
       { id: 'current', name: 'This Station' },
       { id: 'peer-kontour', name: 'Kontour' },
@@ -1614,7 +1615,7 @@ describe('the start composer in the dock', () => {
             modelId: 'remote-model',
             executionAgentId: agentId('reviewer'),
             expectedDefinitionFingerprint: fingerprint,
-            environmentId: 'env-brian-media',
+            environmentId: 'env-attic-media',
             providerOptions: {},
           },
         },
@@ -1622,16 +1623,16 @@ describe('the start composer in the dock', () => {
       await screen.findByRole('dialog', { name: 'Run on a Station' });
       expect(onSelect).not.toHaveBeenCalled();
       const props = launcher.props!;
-      expect(props.initialEnvironmentId).toBe('env-brian-media');
+      expect(props.initialEnvironmentId).toBe('env-attic-media');
       act(() => props.onDraftChange?.(latest));
       const task = { sessionId: 'session:remote' };
       act(() =>
         props.onDelegated(task, 'Reviewer', {
-          stationName: 'brian-media',
+          stationName: 'attic-media',
           prompt: 'submitted draft',
         }),
       );
-      expect(onTaskStarted).toHaveBeenCalledWith(task, 'brian-media');
+      expect(onTaskStarted).toHaveBeenCalledWith(task, 'attic-media');
       expect(
         screen.queryByRole('dialog', { name: 'Run on a Station' }),
       ).toBeNull();
@@ -1725,7 +1726,7 @@ describe('the start composer in the dock', () => {
       await screen.findByText(/Choose a project on the selected Station/);
       fireEvent.click(
         await screen.findByRole('button', {
-          name: /Project: Choose a project/,
+          name: 'Project: Choose a project on Kontour',
         }),
       );
       fireEvent.click(

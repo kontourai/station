@@ -9,11 +9,11 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  *
  * When main advances through the merge queue, the queue fast-forwards main to
  * the exact candidate whose `merge_group` run of ci.yml ran
- * `fast-checks statics`. When main advances directly (for example a direct
+ * the static checks and browser journeys. When main advances directly (a
  * squash merge without the merge queue), the `push` run of ci.yml on `main`
- * runs the same `fast-checks statics` job (`npm run ci:fast` with
+ * runs the same jobs (`npm run ci:fast` with
  * STATION_CI_FAST_SCOPE=statics — native platform ratchet, lint,
- * build:connect and typecheck aggregate — followed by `npm run test:e2e:pr-smoke`
+ * build:connect and typecheck aggregate — alongside `npm run test:e2e:pr-smoke`
  * with the bundle budget enforced). That is every check the Nightly gate runs,
  * on the same tree. The receipt is accepted only when every link holds:
  *
@@ -26,8 +26,8 @@ import { invokedDirectly } from './lib/module-entry.mjs';
  * - in that run attempt, exactly one `fast-checks statics` job, bound to the
  *   same run, attempt and SHA, completed with `success` (a skipped job, as on
  *   a docs-only or deploy-ledger commit, is not a pass);
- * - in that job, the ci:fast lane step and the browser-journey step each
- *   completed with `success` (a skipped step is not a pass).
+ * - the ci:fast step succeeds there and the browser step succeeds in the
+ *   journeys job of that same attempt, or in statics for pre-split runs.
  *
  * A ledger-only commit on top of a tested commit is not accepted: tests read
  * the deploy ledger, so a pass on an ancestor that differs in it never counts
@@ -102,7 +102,18 @@ function staticsRefusal(attempt, run, sha) {
   if (attempt.total_count !== jobs.length) return 'job-listing-truncated';
   const statics = jobs.filter((job) => job?.name === STATICS_JOB);
   if (statics.length !== 1) return `statics-job-count-${statics.length}`;
-  const [job] = statics;
+  const journeys = jobs.filter((job) => job?.name === 'fast-checks journeys');
+  if (journeys.length > 1) return 'ambiguous-journeys';
+  // Old attempts ran both steps together. A missing new leg cannot pass:
+  // the browser step on its statics sibling is skipped.
+  const [lane, smoke] = RECEIPT_STEPS;
+  return (
+    jobRefusal(statics[0], run, sha, [lane]) ||
+    jobRefusal(journeys[0] ?? statics[0], run, sha, [smoke])
+  );
+}
+
+function jobRefusal(job, run, sha, required) {
   if (
     job.run_id !== run.id ||
     job.run_attempt !== run.run_attempt ||
@@ -112,7 +123,7 @@ function staticsRefusal(attempt, run, sha) {
   if (job.status !== 'completed' || job.conclusion !== 'success')
     return `statics-job-${job.status}-${job.conclusion}`;
   if (!Array.isArray(job.steps)) return 'malformed-statics-steps';
-  for (const name of RECEIPT_STEPS) {
+  for (const name of required) {
     const named = job.steps.filter((step) => step?.name === name);
     if (named.length !== 1) return `statics-step-count-${named.length}:${name}`;
     if (named[0].status !== 'completed' || named[0].conclusion !== 'success')

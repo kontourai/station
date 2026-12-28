@@ -32,6 +32,21 @@ import { trackContextAgent, useContextAgent } from './useRecentAgents';
 
 type SelectionModel = ReturnType<typeof useNewChatSelectionModel>;
 
+/** A paired chat runs the verified counterpart, even if this engine is unavailable here. */
+export function canStartAgent(
+  agent: AgentData,
+  choice: NewChatModelChoice | undefined,
+  pairedChat: boolean,
+) {
+  return pairedChat
+    ? Boolean(
+        choice?.executionAgentId &&
+          choice.expectedDefinitionFingerprint &&
+          choice.expectedDefinitionFingerprint === agent.definitionFingerprint,
+      )
+    : agentRunnability(agent).runnable;
+}
+
 /**
  * This tab's start choices, shared by every mounted composer: the Agent
  * chosen per context and the Model choice (provider and runtime options)
@@ -190,7 +205,7 @@ export function useStartSelection(
   // Not whole yet, or its own engine is still being looked at.
   const waiting = Boolean(
     settled &&
-      (settledHere ? agentIsUpdating(settledHere) : !selection.agentsRead),
+      (settledHere ? agentIsUpdating(settledHere) : !selection.agentsConfirmed),
   );
   const agent: AgentData | undefined = pickedHere
     ? picked

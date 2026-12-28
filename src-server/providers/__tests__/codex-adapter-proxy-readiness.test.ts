@@ -16,8 +16,8 @@ import { CodexAdapter } from '../adapters/codex-adapter.js';
 
 const PROXY_ROUTE = {
   connectionId: '8719ec65-79ec-422c-a643-6b2b04f57a98',
-  label: 'CLI Proxy (bmedia)',
-  endpoint: 'https://bmedia.example:8317',
+  label: 'CLI Proxy (studio)',
+  endpoint: 'https://studio.example:8317',
 } as const;
 
 function harness(options: {
@@ -59,7 +59,7 @@ describe('CodexAdapter.getPrerequisites authentication basis', () => {
       name: 'Proxy key',
       status: 'installed',
       description:
-        'A key is saved for CLI Proxy (bmedia). Check the connection to verify an answer.',
+        'A key is saved for CLI Proxy (studio). Check the connection to verify an answer.',
     });
     // The login probe is not just overridden — it is not asked, because the
     // CLI's login is not this connection's credential.

@@ -693,6 +693,27 @@ export function deviceRequestedExtraScopes(scope: string): PairingScope[] {
 }
 
 /**
+ * What approving a request grants when the approver chose nothing: what it asks
+ * for without the elevated extras, which stay off until somebody ticks them.
+ * An operator who put one in a pairing code already did, so a coded request
+ * keeps its scope, and a delegation is always granted as asked. Empty when only
+ * extras were asked for: then an approval has to name what it grants. It
+ * decides only the grant, never who may approve the request.
+ */
+export function unchosenApprovalScope(request: {
+  kind?: 'device' | 'delegation';
+  scope: string;
+  source?: 'same-origin' | 'pairing-code' | 'tailnet';
+}): string {
+  if (request.kind === 'delegation' || request.source === 'pairing-code')
+    return request.scope;
+  const tokens = parsePairingScope(request.scope);
+  if (!tokens) return request.scope;
+  const extras: readonly PairingScope[] = DEVICE_REQUESTABLE_EXTRA_SCOPES;
+  return tokens.filter((token) => !extras.includes(token)).join(' ');
+}
+
+/**
  * Parses an OAuth-style space-delimited scope string into its known,
  * deduplicated tokens. `null` for anything empty, oversized, containing an
  * unknown token, or containing a duplicate — every caller treats `null` as
@@ -958,6 +979,13 @@ interface DevicePairingRequestBase {
   numberEntry?: 'here' | 'passkey-page';
   /** Whose device approving makes it ({@link DevicePairingOwnerChoice}). */
   deviceOwner?: DevicePairingOwnerChoice;
+  /**
+   * The Station's own answer: approved as the owner's own device with the work
+   * and terminal access it asks for, it acts as the owner, so the elevated
+   * extras change nothing there. Absent on a hosted Station, which has no such
+   * standing, and on an older one; a client then offers the extras as usual.
+   */
+  ownDeviceActsAsOwner?: true;
   /** The verified requester is signed in as this computer's own login. */
   ownerHostLogin?: true;
   /** The approver may send `shareMachineLoad` with this delegation's approval. */

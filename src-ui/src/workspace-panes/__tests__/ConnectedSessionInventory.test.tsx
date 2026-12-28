@@ -959,6 +959,12 @@ describe('ConnectedSessionInventory', () => {
       "This isn't the file the agent delivered any more",
       false,
     ],
+    [
+      'gone with its folder',
+      'session-output-folder-gone',
+      'The folder this file was in is gone',
+      false,
+    ],
     ['not readable now', undefined, "Station couldn't open this file", true],
   ])(
     'says in the open window when a delivered file is %s',
