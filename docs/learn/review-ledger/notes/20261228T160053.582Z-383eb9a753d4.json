@@ -1,0 +1,9 @@
+{
+  "revision": "53882a7dca7ea9667c4615e2e8769ac049f33100",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared the change: the cited test only uses another example name for the Station a task started on. Nothing in behavior changed, and the page makes no claim that rests on that name.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the change: the cited test only uses another example name for the Station a task started on. Nothing in behavior changed, and the page makes no claim that rests on that name.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

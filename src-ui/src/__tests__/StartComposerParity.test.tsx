@@ -1844,9 +1844,9 @@ describe('Home and the dock start the same way', () => {
       });
       state.peers = [
         {
-          environmentId: 'env-brian-media',
-          apiBase: 'https://brian-media.example.ts.net',
-          label: 'brian-media',
+          environmentId: 'env-attic-media',
+          apiBase: 'https://attic-media.example.ts.net',
+          label: 'attic-media',
           scope: 'orchestration:read orchestration:operate',
         },
       ];
@@ -1867,7 +1867,7 @@ describe('Home and the dock start the same way', () => {
         name: 'Where this work runs',
       });
       expect(
-        within(menu).getByRole('button', { name: /brian-media/ }),
+        within(menu).getByRole('button', { name: /attic-media/ }),
       ).toBeTruthy();
       const manage = within(menu).getByRole('button', { name: 'Manage fleet' });
       if (surface === 'home') {
