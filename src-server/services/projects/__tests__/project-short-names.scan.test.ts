@@ -66,6 +66,11 @@ const DOES_NOT: Record<string, string> = {
   'services/projects/project-creation-service.ts': ID,
   'services/projects/project-shared-task-store.ts': ID,
   'services/terminal/terminal-sessions.ts': ID,
+  'services/orchestration/recorded-changes-store.ts': ID,
+  'services/orchestration/copied-chats-deletion.ts':
+    'deleting a Project forgets its entry (`forgetProject`)',
+  'services/projects/work-follow-up.ts':
+    "a person's own reminders; the Project is read from the work each time",
   'services/chat-apps/chat-app-core.ts':
     'opens files only together with Discord, which counts',
   'services/evidence/git-review-workspace-source.ts':

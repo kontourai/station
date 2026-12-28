@@ -54,9 +54,9 @@ describe('snoozeChoices', () => {
       'Next week',
     ]);
     expect(choices[0].wakeAt - wednesdayMorning.getTime()).toBe(3_600_000);
-    // Today reads as a clock time, tomorrow says so, a later week a date.
+    // The label says the day where it names it; a later week has a date.
     expect(choices[1].hint).toMatch(/^6:00\sPM$/);
-    expect(choices[2].hint).toMatch(/^tomorrow 9:00\sAM$/);
+    expect(choices[2].hint).toMatch(/^9:00\sAM$/);
     expect(choices[3].hint).toMatch(/^Mon 9:00\sAM$/);
     // A Monday before 9: next week is seven days out, so it reads as a date.
     const monday = snoozeChoices(new Date(2026, 10, 23, 8, 30).getTime());
@@ -70,7 +70,7 @@ describe('snoozeChoices', () => {
     );
     expect(new Date(tomorrow?.wakeAt ?? 0).getDate()).toBe(26);
     expect(new Date(tomorrow?.wakeAt ?? 0).getHours()).toBe(9);
-    expect(tomorrow?.hint).toMatch(/^tomorrow /);
+    expect(tomorrow?.hint).toMatch(/^9:00\sAM$/);
   });
 
   // Every weekday at the times that move a choice (before 9, at 9, the last

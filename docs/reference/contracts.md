@@ -1537,6 +1537,7 @@ non-retryable.
 | `authentication_rate_limited` | `rate_limited` | `true` |
 | `client_protocol_invalid` | `input_unsupported` | `false` |
 | `client_protocol_unsupported` | `input_unsupported` | `false` |
+| `chat_deleted` | `session_gone` | `false` |
 | `client_turn_in_flight` | `busy` | `true` |
 | `client_turn_input_conflict` | `conflict` | `false` |
 | `inbox_key_conflict` | `conflict` | `false` |
@@ -1574,6 +1575,7 @@ non-retryable.
 | `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
 | `conversation-context-unavailable` | `conflict` | `false` |
+| `copying_is_on` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |

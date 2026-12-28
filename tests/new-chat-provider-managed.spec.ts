@@ -308,11 +308,18 @@ async function openAgentList(page: import('@playwright/test').Page) {
 }
 
 async function openNewChatForViewport(page: Page) {
-  await page
+  // An open dock's own New chat, or a phone's. On a computer a closed dock is
+  // only the button that shows the chats, and the left panel has New chat.
+  const inDock = page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
-    .first()
-    .click();
+    .first();
+  const closedDock = page.getByRole('button', { name: /^Show Chats/ });
+  await expect(closedDock.or(inDock).first()).toBeVisible({ timeout: 15_000 });
+  await ((await closedDock.isVisible())
+    ? page.locator('.sidebar').getByRole('button', { name: /^New chat/ })
+    : inDock
+  ).click();
   await expect(
     page.getByRole('region', { name: 'New chat', exact: true }),
   ).toBeVisible({
