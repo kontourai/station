@@ -12,7 +12,11 @@ import {
   SchedulerJobNotFoundError,
   SchedulerJobNotOwnersError,
 } from '../builtin-scheduler.js';
-import { JOB_WONT_RUN_REASON, type JobOwnership } from '../job-owner-hold.js';
+import {
+  JOB_WONT_RUN_REASON,
+  type JobOwnership,
+  jobOwnerHolds,
+} from '../job-owner-hold.js';
 import { createSchedulerLedger } from '../scheduler-ledger.js';
 
 const OWNER = 'human:local:operator';
@@ -419,3 +423,27 @@ describe('taking one over', () => {
     );
   });
 });
+
+test.each([
+  ['asked about', () => true],
+  [
+    'nobody can ask about now',
+    (): boolean => {
+      throw new Error('EIO');
+    },
+  ],
+])(
+  'a phone that counts as the owner’s but is one %s: its automation waits unless they were always alone here',
+  (_what, isAsked) => {
+    const held = (ever: boolean) =>
+      jobOwnerHolds({
+        owner: { userId: OWNER },
+        isOwner: () => true,
+        isAsked,
+        othersHere: () => false,
+        othersEver: () => ever,
+      })({ name: 'phone', createdBy: { userId: 'human:device:phone' } });
+    expect(held(true)).toBe('no-creator');
+    expect(held(false)).toBeUndefined();
+  },
+);

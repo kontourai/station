@@ -244,12 +244,37 @@ Station page (open it from **Settings → Pairing**) and its token controls are 
 
 To answer a question about a Tailscale sign-in, the owner can use **Needs you**
 in the Station app, in the browser opened by `station open` on Station’s
-computer, or on their own phone with full access.
+computer, or on their own phone with full access. On a Station without the app,
+a terminal on that computer works too: `station environment people sign-ins`
+lists each sign-in and what is under it, and
+`station environment people mine <sign-in>` or `not-mine <sign-in>` answers
+after you type the sign-in’s name. There is no `--force`, and without a
+terminal it names the browser way instead. Typing the name is a hurdle against
+accident and habit, not a wall: an agent with a full shell under the same user
+can imitate a terminal.
+
+**Needs you** also asks about a phone connected with a code that waits for
+**This is my device**. It has the same buttons, confirmation and passkey step
+as **Devices with access**, and appears only where that page would let you
+answer. A removed device isn't asked about there: it can't act any more, and
+it stays on **Devices with access**. Where Station takes the answer from there,
+such as the Station app on its computer, waiting access tokens are kept one at
+a time, each with its name, the device that made it if Station knows it, and
+what it may do. Nothing keeps several with one answer.
 
 To keep or revoke a token waiting for the owner, open **People** in the Station
 app on the computer Station runs on. The app needs its original access.
 The browser opened by `station open` and a paired phone cannot read that list.
-If the app is unavailable, use your own paired phone or tablet with no account
+Without the app, use a terminal on that computer: `station environment people`
+lists who can connect and every access token, with why a token waits.
+`station environment people keep <token-id>` keeps one token at a time, and
+`station environment people revoke <token-id>` revokes one.
+As with sign-ins, asking at the terminal is a hurdle against accident and
+habit, not a wall: an agent with a full shell under the same user can imitate
+a terminal.
+Keeping always asks at the terminal; revoking asks too, or takes
+`--force` for a script. Station’s own agent tools can’t keep or revoke a waiting token.
+If you can’t use that computer, use your own paired phone or tablet with no account
 signed in. In **Settings → Pairing → Your access tokens**, make a new token
 and update your script. The old token stays waiting.
 

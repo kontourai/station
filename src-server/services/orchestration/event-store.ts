@@ -9105,6 +9105,46 @@ export class EventStore extends SessionListingReader {
       .map((row) => String((row as { id: unknown }).id));
   }
 
+  /**
+   * How many chats each paired device started, by device id; 0 for one that
+   * only has work an agent handed on. For the one note at the first start.
+   */
+  recordedDeviceChats(): Map<string, number> {
+    const prefix = 'human:device:';
+    return new Map(
+      [...this.recordedChatsByStarter()]
+        .filter(([id]) => id.startsWith(prefix))
+        .map(([id, chats]) => [id.slice(prefix.length), chats]),
+    );
+  }
+
+  /** The same for everybody who started one, by the recorded id. */
+  recordedChatsByStarter(): Map<string, number> {
+    const rows = this.db
+      .prepare(
+        // Each chat's starter once first: a long chat is configured many times.
+        `WITH own AS MATERIALIZED (
+           SELECT DISTINCT thread_id,
+                  json_extract(payload, '$.metadata.userId') AS id
+             FROM orchestration_events INDEXED BY idx_events_thread_owner_recency
+            WHERE json_valid(payload)
+              AND json_extract(payload, '$.metadata.userId') IS NOT NULL
+              AND json_type(payload, '$.metadata.userId') = 'text'
+              AND method IN ('session.started', 'session.configured')
+         )
+         SELECT own.id AS id,
+                COUNT(DISTINCT CASE WHEN own.thread_id NOT IN (
+                  SELECT child_session_id FROM orchestration_session_parent_mentions
+                   WHERE COALESCE(context_parent, legacy_parent, task_parent) IS NOT NULL
+                ) THEN COALESCE(cs.conversation_id, own.thread_id) END) AS chats
+           FROM own
+           LEFT JOIN orchestration_conversation_sessions cs ON cs.session_id = own.thread_id
+          GROUP BY own.id`,
+      )
+      .all() as { id: string; chats: number }[];
+    return new Map(rows.map(({ id, chats }) => [id, Number(chats)]));
+  }
+
   /** Scoped metadata candidates only. The grant reader checks each current lineage before admitting it. */
   *iterateOwnedActiveWorkCandidates(
     ownerId: string,

@@ -7,7 +7,10 @@ import type {
   DiscordChannelSessionBinding,
   DiscordGatewayConfiguration,
 } from '@kontourai/station-contracts/discord';
-import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+  OWNER_ANSWERS_FIRST_CODE,
+} from '@kontourai/station-contracts/orchestration';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -764,7 +767,9 @@ export class DiscordGatewayService {
         error.code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
         error.outcome === 'indeterminate';
       const ownerOnly =
-        isRecord(error) && error.code === ENGINE_OWNER_ONLY_CODE;
+        isRecord(error) &&
+        (error.code === ENGINE_OWNER_ONLY_CODE ||
+          error.code === OWNER_ANSWERS_FIRST_CODE);
       recordGatewayEvent(indeterminate ? 'turn_indeterminate' : 'turn_refused');
       await this.deliverAcknowledgement(
         payload.guild_id,

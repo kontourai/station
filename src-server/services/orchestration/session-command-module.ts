@@ -436,6 +436,7 @@ interface SessionCommandDependencies {
       threadId: string,
       admission?: SessionStartBoundaryClaim,
       receiverAdmission?: ReceiverExecutionEffectAdmission,
+      context?: SessionCommandContext,
     ): Promise<ProviderAdapterShape | undefined>;
     prepareStart(
       input: OrchestrationStartSessionInput,
@@ -737,6 +738,7 @@ export function createSessionCommandModule(
               input.threadId,
               internal?.sessionStartAdmission,
               reattachAdmission,
+              context,
             );
             existing = deps.sessionState.existing(input.threadId);
           }

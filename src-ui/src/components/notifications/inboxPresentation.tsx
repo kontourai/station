@@ -71,6 +71,7 @@ export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
       return { Glyph: CalendarGlyph, tone: 'caution' };
     case 'access-tokens-waiting':
     case 'login-owner':
+    case 'device-owner':
       return { Glyph: LockGlyph, tone: 'caution' };
     case 'pull-request-feedback':
       return { Glyph: PullRequestGlyph, tone: 'caution' };

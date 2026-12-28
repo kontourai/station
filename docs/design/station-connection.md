@@ -495,8 +495,10 @@ was doing: `describeReadFailure` says `<Station> refused this device access.`,
 and `describeWriteFailure` says `<Station> refused to <action>.` (for example
 `create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
-diagnostic data, never UI copy. Preserve domain-specific safe hints and their
-capability gates.
+diagnostic data, never UI copy. The exception is a few refusals with a known
+code, such as `owner_answers_first` and `chat-owner-unreadable`: their message
+is a sentence Station wrote for the person, and it is shown as it is. Preserve
+domain-specific safe hints and their capability gates.
 
 Locally authored validation guidance uses
 [`StationUiError`](../../src-ui/src/utils/StationUiError.ts). Construct it from

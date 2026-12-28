@@ -38,6 +38,7 @@ import { webSocketListenerState } from '../../runtime/bootstrap/websocket-listen
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import { isAddedAddressRequest } from '../../security/station-browser-origins.js';
 import {
   onboardingRecommendations,
@@ -1235,6 +1236,10 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
       deps.getAppConfig().stationName,
     );
     const homeRecovery = deps.getHomeRecovery?.();
+    const dataFolder =
+      isOperatorActingInPerson(c.req.raw) && !deps.connectedStation?.(c.req.raw)
+        ? deps.dataFolder?.disclosure()
+        : undefined;
     const e2eReady = process.env.STATION_E2E_SYSTEM_STATUS_READY === '1';
     const e2eFirstRun = process.env.STATION_E2E_FIRST_RUN === '1';
     // #156: build provenance is the running build's in every mode, so this
@@ -1428,6 +1433,7 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
     });
     return c.json({
       ...(homeRecovery ? { homeRecovery } : {}),
+      ...(dataFolder ? { dataFolder } : {}),
       prerequisites,
       prerequisitesState: discovery.state,
       acp: {

@@ -119,6 +119,13 @@ import {
   type StationHomeRestoreResult,
 } from '@kontourai/station-shared/station-home-archive';
 import {
+  admitRemoval,
+  askWhoseDataFolder,
+  createPrivateDirectorySync,
+  driveKeepsRights,
+  refuseDriveWithoutRights,
+} from '@kontourai/station-shared/station-home-folder';
+import {
   type KeptHomeData,
   listKeptHomeData,
 } from '@kontourai/station-shared/station-home-kept-data';
@@ -1954,6 +1961,8 @@ export interface HomeResetResult {
 
 export interface HomeBackupOptions extends HomeCommandOptions {
   outputDir?: string;
+  /** For tests: whether a drive can keep others out. */
+  keepsRights?: (path: string) => boolean;
 }
 
 export interface HomeRestoreOptions extends HomeCommandOptions {
@@ -5044,6 +5053,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     opts.logFile ?? join(projectHome, 'logs', `station-${instanceId}.log`),
   );
   validateLifecyclePorts(serverPort, uiPort, consentPort);
+  askWhoseDataFolder(projectHome);
+  // Before a build, which can take minutes.
+  refuseDriveWithoutRights(projectHome);
   for (const [label, file] of [
     ['lifecycle journal', opts.lifecycleJournal],
     ['readiness file', opts.readinessFile],
@@ -5168,7 +5180,7 @@ export async function start(requested: StartOptions = {}): Promise<void> {
   // An empty home directory is gate-safe scaffolding, and the recursive
   // mkdir must come first: the gate requires the home's parent to exist, and
   // a custom --base path may have a multi-level missing ancestor chain.
-  mkdirSync(projectHome, { recursive: true, mode: 0o700 });
+  createPrivateDirectorySync(projectHome);
   // Writing logs/ into a home the server has not gated yet would make a
   // brand-new home fail the #1560 schema gate on first boot (#1570). So would
   // the instance record a prebuilt archive keeps in `<home>/state/<channel>`
@@ -6396,6 +6408,8 @@ export async function clean(
   }
 
   announceHome(projectHome, homeSource);
+  // Before the question below: nobody can say yes for somebody else.
+  const stillAdmitted = admitRemoval(projectHome);
 
   if (!options.force) {
     console.log(`\n⚠️  This will delete ${projectHome} which includes:`);
@@ -6421,6 +6435,7 @@ export async function clean(
     assertStationHomeInactive(projectHome, 'clean');
     assertUpdateSettledBefore(projectHome, 'clean');
     keptCopies = listKeptHomeData(projectHome);
+    stillAdmitted();
     rmSync(projectHome, { recursive: true, force: true });
     removeOwnedBuildOutputs(resolveBuildPaths(instanceId));
   } finally {
@@ -6448,6 +6463,7 @@ export async function clean(
  */
 export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
   const projectHome = resolveHomeCommandTarget(options);
+  const stillAdmitted = admitRemoval(projectHome);
 
   if (options.ifIncompatible && !stationHomeSchemaNeedsReset(projectHome)) {
     return { archived: false, projectHome };
@@ -6476,6 +6492,7 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
     for (let suffix = 1; existsSync(archivePath); suffix += 1) {
       archivePath = `${projectHome}.pre-schema-reset.${stamp}-${suffix}`;
     }
+    stillAdmitted();
     renameSync(projectHome, archivePath);
     return { archived: true, archivePath, projectHome };
   } finally {
@@ -6615,7 +6632,12 @@ export function homeBackup(
   const outputDir = resolve(
     options.outputDir ?? `${projectHome}.backup.${stamp}`,
   );
+  askWhoseDataFolder(projectHome);
   assertStationHomeInactive(projectHome, 'backup');
+  if (!(options.keepsRights ?? driveKeepsRights)(outputDir))
+    console.error(
+      "This drive can't keep others out. Whoever has it can read this backup, with your keys.",
+    );
   const backup = createStationHomeBackup({
     homeDir: projectHome,
     outputDir,
@@ -6628,6 +6650,7 @@ export function homeRestore(
   options: HomeRestoreOptions,
 ): StationHomeRestoreResult {
   const projectHome = resolveHomeCommandTarget(options);
+  askWhoseDataFolder(projectHome);
   assertStationHomeInactive(projectHome, 'restore');
   assertUpdateSettledBefore(projectHome, 'restore');
   return restoreStationHomeBackup({
@@ -7015,6 +7038,26 @@ export interface UpgradeOptions extends BuildOptions {
    * determined (`--ignore-service-state`). Never overrides a running one.
    */
   ignoreUnknownServiceState?: boolean;
+  /** Asks about the data folder that is worked in, before anything changes. */
+  askAbout?: (home: string) => void;
+  /** Named by an option: an installed Station can't be moved by an upgrade. */
+  namedHome?: string;
+}
+
+function assertSameHome(named: string, recorded: string): void {
+  const real = (path: string) => {
+    let found = resolve(path);
+    try {
+      found = realpathSync.native(path);
+    } catch {
+      // Not there: judged by its name.
+    }
+    return process.platform === 'win32' ? found.toLowerCase() : found;
+  };
+  if (real(named) !== real(recorded))
+    throw new Error(
+      `This Station's data folder is ${recorded}, not ${named}. Nothing was changed. Run station upgrade without --home or --base.`,
+    );
 }
 
 /**
@@ -7066,7 +7109,8 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
       ),
     );
   }
-  const { ignoreUnknownServiceState, ...buildOptions } = options;
+  const { ignoreUnknownServiceState, askAbout, namedHome, ...buildOptions } =
+    options;
   // A packaged install proves its provenance first; the service check runs on
   // the home that provenance names, before the installer swaps anything.
   // Under a prebuilt archive, a service that runs this install root's
@@ -7074,13 +7118,16 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
   // starts it again, rolling back if the new version does not come up with
   // its identity (#2675 slice C). A source release has no such service.
   const packagedStationHome = delegatePackagedUpgradeIfPresent(
-    (home, installRoot) =>
+    (home, installRoot) => {
+      if (namedHome) assertSameHome(namedHome, home);
+      askAbout?.(home);
       assertNoSupervisingService(home, {
         ignoreUnknownServiceState,
         ...(LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive'
           ? { archiveInstallRoot: installRoot }
           : {}),
-      }),
+      });
+    },
     managedUpdates,
   );
   if (packagedStationHome !== null) {
@@ -7095,10 +7142,14 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
     );
   // Source checkout: only services installed from THIS checkout are raced by
   // its rebuild (`service install` records the checkout as `repoPath`).
-  assertNoSupervisingService(
-    resolveLifecycleHomeTarget({ baseDir: options.baseDir }).projectHome,
-    { ignoreUnknownServiceState, repoPath: CWD },
-  );
+  const sourceHome = resolveLifecycleHomeTarget({
+    baseDir: options.baseDir,
+  }).projectHome;
+  askAbout?.(sourceHome);
+  assertNoSupervisingService(sourceHome, {
+    ignoreUnknownServiceState,
+    repoPath: CWD,
+  });
   const liveInstances = listRunningInstances();
   if (liveInstances.length > 1) {
     throw new Error(

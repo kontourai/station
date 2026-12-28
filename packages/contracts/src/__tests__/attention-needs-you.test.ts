@@ -14,6 +14,7 @@ const needsYou = {
   'automations-held': true,
   'access-tokens-waiting': true,
   'login-owner': true,
+  'device-owner': true,
   'gate-exception': true,
   'gate-review': true,
   'gate-route-back': false,

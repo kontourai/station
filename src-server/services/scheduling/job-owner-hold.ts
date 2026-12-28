@@ -19,6 +19,12 @@ export interface JobOwnership {
   /** Whether a recorded creator is this Station's owner. */
   isOwner(creatorId: string): boolean;
   /**
+   * Whether the owner is still asked whose this creator is. Until this
+   * computer's own login is known, such a phone counts as theirs and may set
+   * automations up; none of them runs on that alone.
+   */
+  isAsked?(creatorId: string): boolean;
+  /**
    * Whether a creator that isn't known for the owner may be them: a phone that
    * was deleted long ago, their own login. It is theirs only if nobody else
    * was ever here either.
@@ -79,11 +85,20 @@ function ownersOwn(ownership: JobOwnership, creatorId: string): boolean {
 
 /** Whether only being alone here makes this creator the owner. */
 function unsure(ownership: JobOwnership, creatorId: string): boolean {
-  if (ownersOwn(ownership, creatorId)) return false;
+  if (ownersOwn(ownership, creatorId)) return isAsked(ownership, creatorId);
   try {
     return ownership.mayBeOwners?.(creatorId) === true;
   } catch {
     return false;
+  }
+}
+
+/** A throw counts as yes: such a job is held and not run. */
+function isAsked(ownership: JobOwnership, creatorId: string): boolean {
+  try {
+    return ownership.isAsked?.(creatorId) === true;
+  } catch {
+    return true;
   }
 }
 

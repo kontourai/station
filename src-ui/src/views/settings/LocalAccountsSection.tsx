@@ -253,7 +253,9 @@ function AccountControls({
         message={
           pending?.action === 'create-recovery'
             ? `Anyone with this link can reset ${pending.account.name}’s password. Confirm the recipient before sharing it.`
-            : 'Project membership and device grants are kept.'
+            : pending?.action === 'disable'
+              ? 'Project membership and device grants are kept. Work that a usage limit or restart cut off ends for good if it would resume meanwhile.'
+              : 'Project membership and device grants are kept.'
         }
         onConfirm={() => void apply()}
         onCancel={() => setPending(undefined)}

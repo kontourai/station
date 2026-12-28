@@ -25,6 +25,7 @@ async function start(login?: string, wanted = true) {
       login = value;
     },
     ownLoginWanted: vi.fn(() => wanted && login === undefined),
+    noteForgottenDevices: () => {},
   };
   const runtime: {
     reconcileDeviceOwners(): Promise<void>;

@@ -44,7 +44,7 @@ import {
 } from '@kontourai/station-sdk';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -139,6 +139,16 @@ const loadPluginProposalActions = () =>
     default: module.PluginProposalAttentionActions,
   }));
 
+// Only an update leaves these, so they stay off the first paint.
+const loadDeviceOwnerActions = () =>
+  import('./OwnerAnswerAttentionActions').then((module) => ({
+    default: module.DeviceOwnerAttentionActions,
+  }));
+const loadKeepWaitingToken = () =>
+  import('./OwnerAnswerAttentionActions').then((module) => ({
+    default: module.KeepWaitingTokenAction,
+  }));
+
 const loadNeedsInputReply = () =>
   import('./NeedsInputReply').then((module) => ({
     default: module.NeedsInputReply,
@@ -185,6 +195,9 @@ export function AttentionCard({
   markDoneAvailable?: boolean;
 }) {
   const cardRef = useRef<HTMLElement>(null);
+  // While its review dialog is open, the row says nothing the dialog doesn't,
+  // so it steps aside instead of showing the same request twice behind it.
+  const [reviewOpen, setReviewOpen] = useState(false);
   const signInNeeded =
     item.kind === 'session-failed' && item.signInNeeded ? item : undefined;
   const openOnly =
@@ -234,7 +247,7 @@ export function AttentionCard({
   return (
     <article
       ref={cardRef}
-      className={`attention-item${focused ? ' attention-item--focused' : ''}`}
+      className={`attention-item${focused ? ' attention-item--focused' : ''}${reviewOpen ? ' attention-item--behind-review' : ''}`}
       data-testid="attention-item"
       tabIndex={focused ? -1 : undefined}
       {...gesture}
@@ -315,6 +328,7 @@ export function AttentionCard({
               : undefined
           }
           pendingPairingCount={pendingPairingCount}
+          onReviewOpenChange={setReviewOpen}
         />
         {/* #1536 D8: a standing notice is not dismissible — acknowledging the
           only row that says why chat cannot start would leave the inbox
@@ -421,10 +435,13 @@ function AttentionAction({
   confirmedDecision,
   onDecisionConfirmed,
   pendingPairingCount,
+  onReviewOpenChange,
 }: {
   item: AttentionItem;
   onOpen?: () => void;
   pendingPairingCount: number;
+  /** Whether a device's review dialog, opened from this row, is open. */
+  onReviewOpenChange?: (open: boolean) => void;
   /** The card's dismiss lives in its ⋯ menu; render none here. */
   dismissInMenu: boolean;
   confirmedDecision?: string;
@@ -511,7 +528,11 @@ function AttentionAction({
       return <OpenStoppedRun item={item} />;
     case 'device-pairing':
       return (
-        <DevicePairingActions item={item} pendingCount={pendingPairingCount} />
+        <DevicePairingActions
+          item={item}
+          pendingCount={pendingPairingCount}
+          onReviewOpenChange={onReviewOpenChange}
+        />
       );
     // #2064 D4: the two kinds that moved in from Review.
     case 'proposed-change':
@@ -542,7 +563,24 @@ function AttentionAction({
         </a>
       );
     case 'access-tokens-waiting':
-      return <OpenPeople href={item.openHref} />;
+      // One at a time, where Station takes the answer from here.
+      return item.nextToKeep ? (
+        <LazyBoundary
+          load={loadKeepWaitingToken}
+          componentProps={{ item }}
+          pending={null}
+        />
+      ) : (
+        <OpenPeople href={item.openHref} />
+      );
+    case 'device-owner':
+      return (
+        <LazyBoundary
+          load={loadDeviceOwnerActions}
+          componentProps={{ item }}
+          pending={null}
+        />
+      );
     case 'login-owner':
       return <LoginOwnerActions item={item} onOpen={onOpen} />;
     case 'automation-stopped':
@@ -706,9 +744,11 @@ function ExactRequestAction({
 function DevicePairingActions({
   item,
   pendingCount,
+  onReviewOpenChange,
 }: {
   item: DevicePairingAttentionItem;
   pendingCount: number;
+  onReviewOpenChange?: (open: boolean) => void;
 }) {
   useDecisionSurface('device-pairing-review');
   const { apiBase } = useApiBase();
@@ -717,6 +757,13 @@ function DevicePairingActions({
   );
   const reviewTarget = JSON.stringify([apiBase, requestInstanceKey(item)]);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const reviewOpen = reviewing === reviewTarget;
+  // Before paint, so the row is back before the closing dialog returns focus
+  // to its Review button.
+  useLayoutEffect(() => {
+    onReviewOpenChange?.(reviewOpen);
+    return () => onReviewOpenChange?.(false);
+  }, [reviewOpen, onReviewOpenChange]);
   return (
     <>
       <div className="notice-actions">
@@ -749,7 +796,7 @@ function DevicePairingActions({
           )}
         </div>
       )}
-      {reviewing === reviewTarget && (
+      {reviewOpen && (
         <AccessRequestReview
           key={reviewTarget}
           request={item}

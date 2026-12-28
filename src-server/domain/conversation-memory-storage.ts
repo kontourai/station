@@ -26,12 +26,28 @@ export type Conversation = {
   updatedAt: string;
 };
 
+/** What goes by a chat's number, in the folders of all Agents together. */
+export interface ChatsOfNumber {
+  /** Whose records there are; '' where a record names nobody. */
+  readonly owners: readonly string[];
+  /** A record that can't be made out, or messages no record belongs to. */
+  readonly damaged: boolean;
+  /** The records that are missing or can't be made out, from the home folder. */
+  readonly files: readonly string[];
+  /** Records that are there but can't be opened, so nobody knows whose. */
+  readonly unopened?: readonly string[];
+  /** An Agent's folder can't be looked into: there may be more. */
+  readonly closed?: true;
+}
+
 export type CreateConversationInput = {
   id: string;
   resourceId: string;
   userId: string;
   title: string;
   metadata: Record<string, unknown>;
+  /** Whether what is left of a chat, or was put aside, goes on in this one. */
+  mayGoOn?: (left: ChatsOfNumber) => boolean;
 };
 
 /** Filters, order and page for a conversation listing. */

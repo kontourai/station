@@ -61,6 +61,8 @@ export type BannerItem = {
    * Supporting context shown in Station details or the owning setup view.
    */
   detail?: string;
+  /** One more fact for who asks, closed until then. */
+  more?: string;
   badge?: string;
   actions?: BannerAction[];
   dismissible?: boolean;
@@ -83,6 +85,7 @@ export const BANNER_PRIORITY = {
 
 export const BANNER_IDS = {
   homeRecovery: 'chrome:home-recovery',
+  dataFolder: 'chrome:data-folder',
   offline: 'chrome:connection:offline',
   compat: 'chrome:connection:compat',
   credential: 'chrome:onboarding:credential',

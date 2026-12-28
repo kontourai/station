@@ -162,7 +162,8 @@ const IOS_POST_MERGE_FILES = new Set([
  * Beyond the crate itself: build.rs reads the root package.json's
  * engines.node, lib.rs `include_str!`s a CLI source file, the plugin bundle
  * protocol `include_str!`s the shell's capability installer, the macOS startup
- * cover `include_bytes!`s each channel's mark from src-ui/public, the Android keyring
+ * cover `include_bytes!`s each channel's mark from src-ui/public, the data folder
+ * notice and the update folder `include_str!` two shared files, the Android keyring
  * patch is a path dependency cargo must resolve on every target, and
  * tauri.windows.conf.json bundles schemas/ as a resource tauri-build checks.
  * Any Cargo manifest, lockfile, toolchain file or `.cargo/` config anywhere
@@ -186,6 +187,10 @@ const DESKTOP_RUST_FILES = new Set([
   'config/portable-server-node-runtime.json',
   // The case table unsettled_update.rs shares with the shared check.
   'packages/shared/src/__tests__/fixtures/station-home-update-hold-cases.json',
+  // The lines the notice about the data folder listens for, and the program
+  // that makes an update's working folder.
+  'packages/shared/src/data-folder-wait.ts',
+  'packages/shared/src/installer/private-folder.ps1',
 ]);
 const DESKTOP_RUST_PREFIXES = Object.freeze([
   'src-desktop/',

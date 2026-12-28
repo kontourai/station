@@ -7,10 +7,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DesktopUpdateRestartDialog } from '../../components/desktop-update/DesktopUpdateRestartDialog';
-import {
-  desktopInstallFailureMessage,
-  downloadPercent,
-} from '../../components/desktop-update/desktopUpdatePresentation';
+import { downloadPercent } from '../../components/desktop-update/desktopUpdatePresentation';
+import { InstallFailureText } from '../../components/desktop-update/InstallFailureText';
 import { useDesktopRestartServerImpact } from '../../components/desktop-update/useDesktopRestartServerImpact';
 import { useDesktopUpdateState } from '../../components/desktop-update/useDesktopUpdateState';
 import { StatusSummary } from '../../components/StatusSummary';
@@ -192,9 +190,11 @@ export function DesktopUpdateCheck({
       {error && (
         <>
           <p role="alert">
-            {error.context === 'install'
-              ? desktopInstallFailureMessage(error.reason)
-              : ERROR_LEADS[error.context]}
+            {error.context === 'install' ? (
+              <InstallFailureText error={error} />
+            ) : (
+              ERROR_LEADS[error.context]
+            )}
           </p>
           <TechnicalDetails detail={error.message} />
         </>

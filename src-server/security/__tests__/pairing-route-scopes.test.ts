@@ -36,8 +36,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 test.each([
   ['/api/pairing/devices/phone/owner', true],
   ['/api/pairing/logins/owner', true],
+  ['/api/pairing/logins/remove', true],
   ['/api/pairing/people/human%3Alocal%3Aoperator/tokens/one/keep', false],
-  ['/api/pairing/waiting-tokens/keep', false],
 ] as const)('owner answer admission for POST %s', (path, deviceAnswer) => {
   const route = { method: 'POST', path };
   expect(requiredPairingScope(route.method, path)).toBe('access:manage');

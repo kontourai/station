@@ -12,3 +12,9 @@
   grid-area: description;
   color: var(--st-text-muted);
 }
+
+/* It keeps the side space everything else on the page has, at every width:
+   no responsive rule of its own. */
+.home-waiting-device-notice {
+  padding: var(--k-space-2) var(--k-space-4) 0;
+}

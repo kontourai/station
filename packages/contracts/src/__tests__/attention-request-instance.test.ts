@@ -104,6 +104,20 @@ const fixtures = {
     },
     key: row.id,
   },
+  'device-owner': {
+    item: {
+      ...row,
+      kind: 'device-owner',
+      source: {
+        deviceId: 'phone-1',
+        deviceName: 'Old phone',
+        addedAt: 0,
+        scope: 'orchestration:read',
+      },
+      openHref: '/station/devices',
+    },
+    key: row.id,
+  },
   'plugin-lifecycle-proposal': {
     item: {
       ...row,

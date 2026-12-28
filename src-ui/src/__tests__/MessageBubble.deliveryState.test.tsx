@@ -8,6 +8,10 @@
  * "does Station outlive the app" answer are scripted.
  */
 
+import {
+  OWNER_ANSWERS_FIRST_CODE,
+  OWNER_ANSWERS_FIRST_MESSAGE,
+} from '@kontourai/station-contracts/orchestration';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -42,7 +46,12 @@ const recheckOutboundTurn = vi.hoisted(() =>
   vi.fn(async (_key: string) => 'indeterminate' as const),
 );
 const platform = vi.hoisted(() => ({ outlives: true as boolean | undefined }));
+const navigate = vi.hoisted(() => vi.fn());
 
+vi.mock('../contexts/NavigationContext', async (original) => ({
+  ...(await original<typeof import('../contexts/NavigationContext')>()),
+  useNavigationOptional: () => ({ navigate }),
+}));
 vi.mock('../lib/outboundQueue', () => ({ outboundDispatch: outbox }));
 vi.mock('../lib/deliveryLookup', () => ({ recheckOutboundTurn }));
 vi.mock('../hooks/useStationOutlivesApp', () => ({
@@ -253,6 +262,29 @@ describe('MessageBubble delivery state', () => {
     expectLine(bubble, 'Not sent');
     expect(within(bubble).getByText(description)).toBeTruthy();
     expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('leads to the question, without Retry, while whose chat it is stands open', () => {
+    const message = bubbleMessage({
+      deliveryNotice: {
+        clientTurnId: KEY,
+        text: TEXT,
+        state: 'not-sent',
+        description: OWNER_ANSWERS_FIRST_MESSAGE,
+        diagnostic: '',
+        code: OWNER_ANSWERS_FIRST_CODE,
+        canRetry: false,
+      },
+    });
+    setChat({}, message);
+    const { bubble } = renderBubble(message);
+    expect(within(bubble).getByText(OWNER_ANSWERS_FIRST_MESSAGE)).toBeTruthy();
+    expect(within(bubble).queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(within(bubble).getByRole('button', { name: 'Edit' })).toBeTruthy();
+    fireEvent.click(
+      within(bubble).getByRole('button', { name: 'See the question' }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/inbox');
   });
 
   it('not-sent: Retry resends the same key; no Check', async () => {
