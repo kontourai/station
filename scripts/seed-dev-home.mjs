@@ -102,8 +102,6 @@ export const ROOT_DECISIONS = Object.freeze({
   'work-follow-up.json': 'pending-work',
   'pull-request-feedback': 'pending-work',
   'action-operations.json': 'pending-work',
-  // Without it the new home counts failed chats from its own first start.
-  'attention-counting.json': 'pending-work',
   'attention-snoozes.json': 'pending-work',
   'checkpoint-restores.json': 'pending-work',
   'create-request-claims.json': 'pending-work',
