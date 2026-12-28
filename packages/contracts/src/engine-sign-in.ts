@@ -14,6 +14,24 @@ import type {
   EngineHostAuthStatus,
 } from './engine-credential-provider.js';
 import type { ManagedInstallState } from './managed-engine-install.js';
+import { MANAGED_POLICY_ENGINE_REFUSED_CODE } from './managed-policy-codes.js';
+
+/** A sign-in request Station turned down, with its reason in `error`. */
+export const ENGINE_SIGN_IN_REFUSED_CODE = 'engine-sign-in-refused';
+
+/**
+ * The codes under which the sign-in routes answer with a sentence written for
+ * the person, so a page shows `error` as it stands. Any other failure (a proxy,
+ * a lost connection, a guard in front of the routes) is described by the page.
+ */
+export const ENGINE_SIGN_IN_ANSWER_CODES: readonly string[] = [
+  ENGINE_SIGN_IN_REFUSED_CODE,
+  'engine-login-not-granted',
+  'engine-install-not-granted',
+  'coding-exec-not-granted',
+  'social-sign-in-needs-browser-on-host',
+  MANAGED_POLICY_ENGINE_REFUSED_CODE,
+];
 
 export type EngineSignInState = 'authenticated' | 'unauthenticated' | 'unknown';
 
