@@ -25,25 +25,43 @@ export function InputRequestRecordRow({
 }: {
   record: InputRequestRecord;
 }) {
+  const questions =
+    record.kind === 'form' && record.questions?.length
+      ? record.questions
+      : undefined;
+  const outcome =
+    questions && record.outcome === 'accepted'
+      ? 'You answered'
+      : questions && record.outcome === 'declined'
+        ? 'You declined'
+        : OUTCOME_LABEL[record.outcome];
   return (
     <div
       className="input-request-record"
       data-outcome={record.outcome}
       data-request-id={record.requestId}
     >
-      <span className="input-request-record__asker">
-        {record.kind === 'form'
-          ? `${record.requester} asked`
-          : record.kind === 'url'
-            ? `${record.requester} sent a link`
-            : `${record.requester} needed approval`}
-      </span>
-      {record.message && (
-        <span className="input-request-record__message">{record.message}</span>
+      {questions ? (
+        <span className="input-request-record__message">
+          {questions.join(' ')} · <strong>{outcome}</strong>
+        </span>
+      ) : (
+        <>
+          <span className="input-request-record__asker">
+            {record.kind === 'form'
+              ? `${record.requester} asked`
+              : record.kind === 'url'
+                ? `${record.requester} sent a link`
+                : `${record.requester} needed approval`}
+          </span>
+          {record.message && (
+            <span className="input-request-record__message">
+              {record.message}
+            </span>
+          )}
+          <span className="input-request-record__outcome">{outcome}</span>
+        </>
       )}
-      <span className="input-request-record__outcome">
-        {OUTCOME_LABEL[record.outcome]}
-      </span>
     </div>
   );
 }

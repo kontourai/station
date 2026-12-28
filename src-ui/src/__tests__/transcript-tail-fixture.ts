@@ -48,6 +48,7 @@ import type { Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { installKeyboardEmulation } from '../../../tests/helpers/keyboard-emulation';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 import { appCss, shellStubs } from './transcript-turn-rail-fixture';
 
@@ -78,7 +79,6 @@ const composerControls: Plugin = {
       'ComposerActionsMenu',
       'VoiceOrb',
       'ComposerIconAction',
-      'ComposerStopButton',
       'SessionModelPicker',
       'PortableDraftsMenu',
       'MentionAutocomplete',
@@ -108,6 +108,7 @@ const composerControls: Plugin = {
 
 export interface TailFixtureOptions {
   readonly turns?: number;
+  readonly question?: 'waiting' | 'later' | 'pair';
   readonly theme?: 'light' | 'dark';
   /** The dock body's height in px; the viewport's when absent. */
   readonly dockHeight?: number;
@@ -147,6 +148,7 @@ export async function tailFixture(
 ) {
   const {
     turns = 6,
+    question,
     theme = 'dark',
     dockHeight,
     reducedMotion = 'reduce',
@@ -162,10 +164,13 @@ export async function tailFixture(
     import React, {useState, useEffect, useRef} from 'react';
     import {createRoot} from 'react-dom/client';
     import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+    import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
     import {ChatMessageList} from './src-ui/src/components/chat/ChatMessageList';
     import {reloadKeepsHeld} from './src-ui/src/hooks/orchestration/readerPlace';
     import {ChatInputArea} from './src-ui/src/components/chat/ChatInputArea';
     import {ConversationOpenRecoveryNotice} from './src-ui/src/components/chat-dock/ConversationOpenRecoveryNotice';
+    import {useChatStatusPill} from './src-ui/src/components/chat-dock/useChatStatusPill';
+    import {ConversationStopControl} from './src-ui/src/components/conversation/ConversationStopControl';
     import {ChatStatusPill} from './src-ui/src/components/status/ChatStatusPill';
     import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
     import {ConversationConnectionProvider} from './src-ui/src/components/conversation/ConversationConnectionContext';
@@ -205,6 +210,23 @@ export async function tailFixture(
           : event({method:'request.opened',requestId:'req-approval',requestType:'approval',title:'Allow Bash',payload:{toolName:'Bash',toolCallId:'sub-call',agentId:'a1'}}),
       ];
     }
+    const questionMode=${JSON.stringify(question)};
+    if(questionMode) setClientCredentialResolver(()=>({origin:scope.apiBase,requestAuthority:scope}));
+    function ask(requestId,title,options) {
+      return {event:{
+        eventId:'ask-'+requestId,threadId:'tail-session',provider:'opencode',method:'request.opened',
+        requestType:'input',requestId,createdAt:'2026-11-01T00:00:00.000Z',
+        title,payload:{inputRequest:{
+          schema:'station.input-request/v1',source:'harness:opencode',requester:'OpenCode',
+          message:title,body:{kind:'form',fields:[{
+            name:requestId,title,kind:'choice',required:true,allowCustom:true,
+            options:options.map(label=>({value:label,label}))
+          }]}
+        }}
+      }};
+    }
+    const meeting=ask('meeting','Where should we meet?',['South gate','Old bridge']);
+    const day=ask('day','Which day works best?',['Saturday','Sunday']);
     const base={id:'tail-session',agentSlug:'dev-agent',agentName:'Dev Agent',title:'Tail',input:'',attachments:[],queuedMessages:[],inputHistory:[],status:'idle',createdAt:1,updatedAt:1,source:'manual'};
     const client=new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
     const noop=()=>{};
@@ -220,12 +242,19 @@ export async function tailFixture(
     }
     function App(){
       const [session,setSession]=useState(()=>({...base,messages:makeMessages()}));
+      const [draft,setDraft]=useState('');
+      const [questions,setQuestions]=useState(questionMode==='pair'?[meeting,day]:questionMode==='waiting'?[meeting]:[]);
+      const questionStatus=useChatStatusPill({
+        activeSession:session,apiBase:scope.apiBase,enabled:!!questionMode,turnLive:!!questionMode,
+        windowRequests:questions.map(({event})=>({requestId:event.requestId,threadId:event.threadId,requestKind:'input'})),
+        stopControl:${!touch} && <ConversationStopControl onCancel={noop}/>
+      });
       const [status,setStatus]=useState(undefined);
       const [notice,setNotice]=useState(undefined);
       const [request,setRequest]=useState(undefined);
       const [nextTurn,setNextTurn]=useState(false);
       const [layoutHeight,setLayoutHeight]=useState(undefined);
-      const [covered,setCovered]=useState(false);
+      const [covered,setCovered]=useState(!!questionMode);
       const textareaRef=useRef(null);
       // The composer's reservation, which the list asks for as ConversationBody wires it.
       const reservation=useRef(null);
@@ -234,6 +263,8 @@ export async function tailFixture(
         // The dock's height as its shell reports it (a keyboard opening).
         window.__setLayoutHeight=height=>setLayoutHeight(height);
         window.__cover=on=>setCovered(on);
+        window.__openQuestion=()=>setQuestions([meeting]);
+        window.__resolveMeeting=()=>setQuestions([day]);
         // Back to the chat \`__switchSession()\` left, as it was.
         window.__switchBack=()=>setSession(current=>left.current??current);
         window.__setStatus=kind=>setStatus(kind?STATUS[kind]:undefined);
@@ -333,15 +364,15 @@ export async function tailFixture(
         <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:covered?'none':'flex',flexDirection:'column'}}>
           <Reader><ChatMessageList activeSession={session} fontSize={14} showReasoning={false} composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
             layoutHeight={layoutHeight} readerPositionKey={${readerPositions}?'reader:'+session.id:undefined} readerHistory={${readerPositions}?'ready':undefined}
-            approvalEvents={request?requestEvents(request):[]} approvalEventsSettled/></Reader>
+            approvalEvents={questionMode?questions:request?requestEvents(request):[]} approvalEventsSettled/></Reader>
           <Notice kind={notice}/>
-          <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input="" textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={false} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}
+          <ChatInputArea agentSlug="dev-agent" sessionId="tail-session" input={draft} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={!!questionMode} stopInActivity={questionStatus.stopInPill} modelSupportsAttachments={true} fontSize={14} dockHeight={${dockHeight ?? viewport.height}} apiBase="http://station.test" canModelSelect={true}
             availableModels={[{id:'mini',name:'Mini'}]} agentDefaultModel="mini" modelQuery={null} commandQuery={null} slashCommands={[]}
             agentLabel="Dev Agent" agentIcon={<svg width="24" height="24"/>}
             agentEngineMove={nextTurn?{to:'Codex',nextTurn:true}:undefined}
             layoutReservationRef={reservation}
-            activity={<ChatStatusPill status={status} onResync={noop}/>}
-            onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
+            activity={questionMode?questionStatus.pill:<ChatStatusPill status={status} onResync={noop}/>}
+            onInputChange={questionMode?setDraft:noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
         </div>
       </ChatWorkspacePreviewContext.Provider></QueryClientProvider>;
     }
@@ -354,12 +385,21 @@ export async function tailFixture(
       reducedMotion,
       ...(touch ? { hasTouch: true, isMobile: true } : {}),
     },
-    undefined,
+    touch && question ? installKeyboardEmulation : undefined,
     classicScrollbars ? { ignoreDefaultArgs: ['--hide-scrollbars'] } : {},
   );
   await fixture.page.addStyleTag({ content: appCss() });
   // Stylesheets the app's components import beside the chat's own.
   for (const sheet of [
+    ...(question
+      ? [
+          '../components/ActionRow.css',
+          '../components/DecisionChoices.css',
+          '../components/ResponsiveDialogSurface.css',
+          '../components/chat/InputRequestCard.css',
+          '../components/chat/RequestSheet.css',
+        ]
+      : []),
     // The composer's control families moved here from chat.css.
     '../components/control-surfaces.css',
     '../components/status/live-status.css',
@@ -379,6 +419,13 @@ export async function tailFixture(
         .chat-dock__body .chat-messages::-webkit-scrollbar { width: 12px; }
       `,
     });
+  }
+  if (question) {
+    await fixture.page.addStyleTag({
+      content: '.chat-dock__body {max-width: 644px; margin-inline:auto;}',
+    });
+    await fixture.page.waitForFunction('typeof window.__cover === "function"');
+    await callWindow(fixture.page, '__cover', false);
   }
   await fixture.page.locator('.chat-input').waitFor();
   return fixture;

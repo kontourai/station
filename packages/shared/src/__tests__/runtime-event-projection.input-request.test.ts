@@ -214,6 +214,30 @@ describe('#3390 input request transcript record', () => {
     ]);
   });
 
+  it('keeps every prompt from an older agent request when the person declines', () => {
+    const stored = legacy.claude as unknown as CanonicalRuntimeEvent;
+    const messages = projectRuntimeEventsToMessages([
+      ev({ method: 'turn.started', turnId: 'turn-1', prompt: 'Deploy' }),
+      { ...stored, threadId: 't1' },
+      ev({
+        method: 'request.resolved',
+        requestId: (stored as { requestId: string }).requestId,
+        status: 'denied',
+      } as never),
+    ]);
+    expect(records(messages)).toMatchObject([
+      {
+        requester: 'Claude Code',
+        message: 'Where should we deploy?',
+        questions: [
+          'Where should we deploy?',
+          'Which checks should run first?',
+        ],
+        outcome: 'declined',
+      },
+    ]);
+  });
+
   it('never carries the answer', () => {
     const messages = projectRuntimeEventsToMessages([
       ev({ method: 'turn.started', turnId: 'turn-1', prompt: 'Go' }),

@@ -27,6 +27,10 @@ import {
   INPUT_REQUEST_URL_MAX_CHARS,
 } from '@kontourai/station-contracts/input-request';
 import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events';
+import {
+  toolRequestFromPayload,
+  toolRequestIsPlanReview,
+} from './tool-request-preview.js';
 
 /**
  * #3390: the one reader and validator for `station.input-request/v1`. The
@@ -38,6 +42,7 @@ import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events
  * asked for would return content the source did not get to ask about.
  */
 export const INPUT_REQUEST_MAX_FIELDS = 32;
+/** Wire fallback shared with older clients. The card uses the field prompts. */
 export const HARNESS_QUESTION_MESSAGE = 'The agent has questions for you';
 export const INPUT_REQUEST_MAX_OPTIONS = 64;
 export const INPUT_REQUEST_MAX_MESSAGE_CHARS = 8000;
@@ -804,6 +809,35 @@ export function inputRequestSummary(message: string): string {
 /** The name a person sees for a field, in errors and in the renderer. */
 export function inputRequestFieldLabel(field: InputRequestField): string {
   return field.title?.trim() || field.name;
+}
+
+export function inputRequestAgentName(form: InputRequestForm): string {
+  return form.source === 'harness:claude' && form.requester === 'Claude'
+    ? 'Claude Code'
+    : form.requester;
+}
+
+/** Use the same prompts in a live turn and in history, without any answers. */
+export function inputRequestFormRecord(
+  form: InputRequestForm,
+  payload: Record<string, unknown> | undefined,
+) {
+  if (
+    !form.source.startsWith('harness:') ||
+    toolRequestIsPlanReview(toolRequestFromPayload(payload).toolName)
+  )
+    return {
+      requester: form.requester,
+      message: inputRequestSummary(form.message),
+    };
+  const questions = form.body.fields.map((field) =>
+    inputRequestSummary(inputRequestFieldLabel(field)),
+  );
+  return {
+    requester: inputRequestAgentName(form),
+    message: questions[0],
+    questions,
+  };
 }
 
 function isCustomAnswer(value: unknown): value is InputRequestCustomAnswer {

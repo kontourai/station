@@ -200,6 +200,9 @@ person a structured question" source maps into. Types come from
 - `approvalDecisionBody` derives an approval's `decision` body (allow once,
   an optional session allow, deny) from what a session answer would grant;
   `decisionOptionResponse` maps an option to the respond decision.
+- `inputRequestFormRecord` supplies the same text for live and replayed form
+  records. An agent's questions contribute their prompts in order, without
+  answers. Plan reviews and tool server forms keep their message summary.
 - `inputRequestOutcome` maps a `request.resolved` status to the transcript
   record's outcome.
 
