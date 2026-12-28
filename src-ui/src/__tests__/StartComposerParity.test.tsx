@@ -430,6 +430,14 @@ const CLAUDE = {
     { id: 'sonnet', name: 'Sonnet' },
   ],
 } as unknown as AgentData;
+const MUSE = {
+  slug: 'muse',
+  name: 'Muse Code',
+  available: false,
+  unavailableReason:
+    "Agent 'muse' has no authored Agent definition, so Station cannot start new sessions.",
+  unavailableFix: { kind: 'unknown' },
+} as unknown as AgentData;
 const CODEX = {
   slug: 'codex',
   name: 'Codex',
@@ -1112,6 +1120,8 @@ describe('a first chat with no engine here', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        scope: state.requestScope,
+        otherStations: () => [],
         resolve: async () => ({ connection, release: () => {} }),
       };
       sdk.setClientCredentialResolver(() => ({
@@ -1274,14 +1284,6 @@ describe('a first chat with no engine here', () => {
 });
 
 describe('an Agent that is not set up is never selected for you', () => {
-  const MUSE = {
-    slug: 'muse',
-    name: 'Muse Code',
-    available: false,
-    unavailableReason:
-      "Agent 'muse' has no authored Agent definition, so Station cannot start new sessions.",
-    unavailableFix: { kind: 'unknown' },
-  } as unknown as AgentData;
   const remember = (slug: string) =>
     localStorage.setItem(
       'station.newChat.lastAgentByContext',
