@@ -439,9 +439,9 @@ its security decision.
 Portable publication requires source admission and the version the native
 staging plan reserved, read from that run's plan artifact. It does not wait on
 a successful macOS or iOS build, so the server still publishes when GitHub had
-no Mac. A native build GitHub never gave a runner is
-[retried once](nightly.md#retry-after-github-never-started-a-job); after that,
-recover it as a staging failure.
+no Mac. The desktop build can request a Mac up to three times before any
+signing starts. Other native jobs that never got a runner can qualify for
+[one run-wide retry](nightly.md#retry-after-github-never-started-a-job).
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the
