@@ -72,7 +72,7 @@ const failedSmoke = {
   freshness: 'fresh',
   summary: '',
   smoke: { status: 'failed', freshness: 'fresh', turnLimit: 1 },
-} as unknown as AgentConnectionView['readinessEvidence'];
+} as unknown as NonNullable<AgentConnectionView['readinessEvidence']>;
 
 describe('deriveConnectionHealth', () => {
   test.each(['missing', 'error'] as const)(

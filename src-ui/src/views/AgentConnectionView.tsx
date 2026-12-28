@@ -776,7 +776,7 @@ function EngineConnectionPage({
             }
             tag={
               engineIdOfForm === 'copilot-sdk' ? (
-                <Tag>Feature Preview</Tag>
+                <Tag>Feature preview</Tag>
               ) : undefined
             }
           />

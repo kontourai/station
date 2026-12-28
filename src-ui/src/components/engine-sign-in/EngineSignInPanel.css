@@ -83,6 +83,11 @@
   flex: none;
   white-space: nowrap;
 }
+/* Its message hangs from the button. */
+.engine-sign-in__sign-out {
+  position: relative;
+  display: grid;
+}
 .engine-sign-in__keys {
   display: grid;
   gap: var(--k-space-2);

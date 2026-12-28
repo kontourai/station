@@ -22,7 +22,7 @@ import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
 import { destinationIcon } from '../../components/project-sidebar/destination-icons';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState } from '../../components/state';
+import { ErrorState, LastingState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
@@ -103,9 +103,11 @@ function CheckButton({
         {pending ? 'Checking…' : label}
       </button>
       {note && (
-        <span id={noteId} className="customize-card__fix-note">
-          {note}
-        </span>
+        <LastingState>
+          <span id={noteId} className="customize-card__fix-note">
+            {note}
+          </span>
+        </LastingState>
       )}
       {failed ? (
         <span className="customize-card__fix-error" role="status">
@@ -138,8 +140,8 @@ function EngineCheck({
         run={() => repairing.run('check', { id, acp: false })}
       />
     );
-  // An unreadable list is not "this engine is not ACP": say so, with the
-  // read's own Retry, rather than sending the person somewhere else.
+  // An unreadable list doesn't mean this engine can't be checked from here:
+  // offer the read's own Retry rather than sending the person somewhere else.
   if (connections.isError)
     return (
       <button

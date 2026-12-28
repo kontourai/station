@@ -529,8 +529,12 @@ test('a sign-in running at another engine with the same account is named, with t
   );
   renderPanel();
   fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
-  const line = await screen.findByText(/already running at Kiro \(ACP\)\./);
-  fireEvent.click(within(line).getByRole('button', { name: 'Show it' }));
+  // At the method that was pressed, not somewhere below.
+  const method = (
+    await screen.findByText(/already running at Kiro \(ACP\)\./)
+  ).closest('li') as HTMLElement;
+  expect(within(method).getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  fireEvent.click(within(method).getByRole('button', { name: 'Show it' }));
   expect(navigate).toHaveBeenCalledWith('/customize/engines/kiro%2Facp');
 });
 

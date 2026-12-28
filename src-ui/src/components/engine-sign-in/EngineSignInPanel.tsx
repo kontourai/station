@@ -22,7 +22,7 @@ import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
 import { LazyBoundary } from '../LazyBoundary';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
-import { SkeletonBlock } from '../state';
+import { AttachedNotice, SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
 import {
   describeEngineSignInFailure,
@@ -461,9 +461,26 @@ function ScopedEngineSignInPanel({
 
   const data = view.data;
   const running = current?.state === 'running';
-  const error =
-    check.error || (startOvertaken ? null : signIn.error) || credential.error;
-  const elsewhere = signInRunningAt(error);
+  const refusal = startOvertaken ? null : signIn.error;
+  const elsewhere = signInRunningAt(refusal);
+  const error = check.error || (elsewhere ? null : refusal) || credential.error;
+  const pressed =
+    signIn.variables && 'methodId' in signIn.variables
+      ? signIn.variables.methodId
+      : undefined;
+  /** At the button that was pressed: another engine has this sign-in running. */
+  const elsewhereNotice = (methodId: string) =>
+    elsewhere && methodId === pressed
+      ? {
+          tone: 'warning' as const,
+          text: describeEngineSignInFailure(refusal),
+          action: {
+            label: 'Show it',
+            onClick: () =>
+              navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`),
+          },
+        }
+      : null;
   const signOut = data.methods?.find(
     (method) => method.operation === 'sign-out',
   );
@@ -537,14 +554,17 @@ function ScopedEngineSignInPanel({
       {showDetail && <small>{statusDetail(data, !engineOn)}</small>}
       {state === 'authenticated' && signOut?.accountName && (
         <>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={!maySignOut}
-            onClick={() => setConfirmSignOut(true)}
-          >
-            Sign out
-          </Button>
+          <div className="engine-sign-in__sign-out">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!maySignOut}
+              onClick={() => setConfirmSignOut(true)}
+            >
+              Sign out
+            </Button>
+            <AttachedNotice place="over" notice={elsewhereNotice(signOut.id)} />
+          </div>
           {confirmSignOut && maySignOut && (
             <LazyBoundary
               load={loadSignOutConfirmation}
@@ -632,7 +652,7 @@ function ScopedEngineSignInPanel({
               method.kind === 'terminal' && !data.allowed.terminal;
             return (
               <li key={method.id}>
-                <div>
+                <AttachedNotice notice={elsewhereNotice(method.id)}>
                   <strong>{method.name}</strong>
                   {method.description && <small>{method.description}</small>}
                   {method.kind === 'terminal' &&
@@ -653,7 +673,7 @@ function ScopedEngineSignInPanel({
                   {method.termsNotice && (
                     <TermsNote notice={method.termsNotice} />
                   )}
-                </div>
+                </AttachedNotice>
                 <Button
                   size="sm"
                   variant="primary"
@@ -710,21 +730,6 @@ function ScopedEngineSignInPanel({
       {error && (
         <p role="alert" className="engine-sign-in__error">
           {describeEngineSignInFailure(error)}
-          {elsewhere && (
-            <>
-              {' '}
-              <Button
-                size="sm"
-                onClick={() =>
-                  navigate(
-                    `/customize/engines/${encodeURIComponent(elsewhere)}`,
-                  )
-                }
-              >
-                Show it
-              </Button>
-            </>
-          )}
         </p>
       )}
     </>,
