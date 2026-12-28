@@ -4976,7 +4976,17 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        colour. The appearance's own sheet sets the share (visual-css.ts);
        with no scene there is none. */
     --station-page-veil: var(--station-page-veil-share, 0%);
-    --station-page-layer: none;
+    /* What stands behind the scroller here: only the room a computer's scroll
+       bar takes beside the page (a phone's takes none), with the page's veil
+       and the content's own soft end. It ends with the scroller, because the
+       page area goes on under the collapsed chat bar. */
+    --station-page-from: max(
+      anchor(--station-outlet right, 100%),
+      anchor(--station-frame right, 0px)
+    );
+    --station-page-floor: max(0px, anchor(--station-scroller bottom, 0px));
+    --station-page-fade: var(--k-space-6);
+    --station-page-inset: var(--k-space-6);
   }
 
   .app--with-sidebar {
