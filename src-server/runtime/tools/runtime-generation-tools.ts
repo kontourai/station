@@ -32,7 +32,7 @@ export async function executeRuntimeGenerationToolWithinLease<R>(
 // The configuration queue can release a long read before the tool finishes.
 // Once dispatched, only the executor knows the outcome. A lease conflict on
 // the way out must never tell the caller to repeat a possible side effect.
-export async function runToolWithConfigurationLease<T>(
+async function runToolWithConfigurationLease<T>(
   withLease: (run: () => Promise<T>) => Promise<T>,
   execute: () => Promise<T>,
 ): Promise<T> {
