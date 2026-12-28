@@ -2,7 +2,17 @@
  * @vitest-environment jsdom
  */
 
+import type {
+  AccessTokensWaitingAttentionItem,
+  DeviceOwnerAttentionItem,
+  TaskQuestionAttentionItem,
+  WaitingTokenToKeep,
+} from '@kontourai/station-contracts/attention';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
+import {
+  DEVICE_REQUESTABLE_EXTRA_SCOPES,
+  PAIRING_SCOPE_PRESETS,
+} from '@kontourai/station-contracts/environment-security';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE,
@@ -58,6 +68,8 @@ const dismissProposal = vi.fn();
 const answerLoginOwner = vi.fn();
 const invalidate = vi.fn();
 const pollReview = vi.fn();
+/** What the inbox holds besides the card, for the "Not mine" question. */
+const attentionItems = vi.hoisted(() => ({ current: [] as unknown[] }));
 
 const pairingMocks = vi.hoisted(() => {
   class MockDevicePairingRequestActionError extends Error {
@@ -184,11 +196,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       mutateAsync: async (...args: unknown[]) => action(...args),
     }),
     useQueryClient: () => ({ invalidateQueries: invalidate }),
+    useStationPeopleQuery: () => ({ isSuccess: true }),
+    useAttentionQuery: () => ({ data: { items: attentionItems.current } }),
   };
 });
 
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { AttentionCard, AttentionDecisionReceipt } from '../AttentionCard';
+import { KEEP_HOLD_MS } from '../OwnerAnswerAttentionActions';
 
 beforeEach(() => {
   action.mockReset();
@@ -203,6 +218,7 @@ beforeEach(() => {
   answerLoginOwner.mockReset();
   invalidate.mockReset();
   pollReview.mockReset();
+  attentionItems.current = [];
   pairingMocks.confirmPairing.mockReset();
   pairingMocks.denyPairing.mockReset();
   pairingMocks.confirmPairingState.isPending = false;
@@ -273,20 +289,29 @@ function baseApproval(
 }
 
 describe('AttentionCard — approval kind', () => {
-  test('renders an "Open session" link that deep-links to the resolved target when metadata resolves a session', () => {
+  test('renders an "Open chat" link that deep-links to the resolved target when metadata resolves a session', () => {
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe('/projects/demo?chat=thread-1');
   });
 
-  test('renders no "Open session" action when metadata does not resolve a session (synthetic notification)', () => {
-    renderCard(baseApproval());
+  // No chat shows the whole of it, so nobody may allow it unseen.
+  test('an approval that belongs to no chat can only be denied, and says why', () => {
+    renderCard(
+      baseApproval({
+        actions: [
+          { id: 'accept', label: 'Allow once' },
+          { id: 'decline', label: 'Deny' },
+        ],
+      }),
+    );
 
-    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
-    // Title/body/actions still render normally.
+    expect(screen.queryByRole('link', { name: 'Open chat' })).toBeNull();
     expect(screen.getByText('Approval needed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(screen.getByText(/it can only be denied here/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /allow/i })).toBeNull();
   });
 });
 
@@ -386,7 +411,7 @@ describe('AttentionCard — dismiss affordance', () => {
       container.querySelector('.attention-item__message')?.textContent,
     ).toBe('Fix the login redirect');
     expect(screen.getByText('Engine exited with code 1')).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Open session' });
+    const link = screen.getByRole('link', { name: 'Open chat' });
     expect(link.getAttribute('href')).toBe(
       '/?surface=activity&session=thread-boom',
     );
@@ -569,6 +594,20 @@ describe('AttentionCard — device pairing kind (#765 D5)', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(pairingMocks.confirmPairing).not.toHaveBeenCalled();
     window.removeEventListener('station:open-connections-modal', opened);
+  });
+
+  test('the row steps aside while its review dialog is open, and comes back when it closes', () => {
+    renderCard(basePairing());
+    const row = screen.getByTestId('attention-item');
+    expect(row.classList.contains('attention-item--behind-review')).toBe(false);
+    review();
+    expect(row.classList.contains('attention-item--behind-review')).toBe(true);
+    // The dialog itself stays: it lives outside the row.
+    expect(screen.getByRole('dialog').closest('[data-testid]')).not.toBe(row);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Close access request' }),
+    );
+    expect(row.classList.contains('attention-item--behind-review')).toBe(false);
   });
 
   test('the card is one line with Review; its dialog approves the exact request', () => {
@@ -1075,7 +1114,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
   test('opening a failed session navigates in the app, then acknowledges it', async () => {
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     // In-app navigation unloads nothing, so opening does not wait for the ack.
     expect(navigate).toHaveBeenCalledWith(
@@ -1088,7 +1127,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     acknowledgeAsync.mockRejectedValue(new Error('offline'));
     renderCard(baseFailure());
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(
@@ -1103,7 +1142,7 @@ describe('AttentionCard — opening acknowledges (#3203)', () => {
     // that changes nothing while claiming the row was seen.
     renderCard(baseApproval({ openHref: '/projects/demo?chat=thread-1' }));
 
-    screen.getByRole('link', { name: 'Open session' }).click();
+    screen.getByRole('link', { name: 'Open chat' }).click();
 
     expect(acknowledgeAsync).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/projects/demo?chat=thread-1');
@@ -1291,15 +1330,16 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     source,
     openHref: FLOW_HREF,
   };
-  const exception: GateExceptionAttentionItem = {
-    id: 'gate-exception:run-1:verify',
+  const stoppedRun = {
+    id: 'gate-exception:shop:run-1:verify',
     kind: 'gate-exception',
-    title: 'Exception needed: verify',
+    title: 'Release check stopped at “Security review”',
+    body: 'Missing: a second reviewer. And 2 more.',
     ...stamps,
     source,
-    openHref: FLOW_HREF,
+    openHref: '/projects/shop/flow/run-1',
     limitExceeded: true,
-  };
+  } satisfies GateExceptionAttentionItem;
   const cases = [
     { item: routeBack, action: 'Re-evaluate' },
     { item: blocked, action: 'Re-evaluate' },
@@ -1310,6 +1350,33 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
       'developerToolsEnabled',
       'experimentalFlowEnabled',
     ]),
+  );
+
+  test.each([
+    ['a stopped run', stoppedRun, 'Open the run'],
+    [
+      "an agent's question",
+      {
+        id: 'task-question:ferry:1',
+        kind: 'task-question',
+        title: 'Ferry times',
+        body: 'Which pier should the page name? The north one is closed on Sundays.',
+        ...stamps,
+        source: { taskId: 'ferry', key: 'pier', version: 1 },
+        openHref: '/tasks/ferry?taskQuestion=1',
+      } satisfies TaskQuestionAttentionItem,
+      'Answer',
+    ],
+  ] as const)(
+    '%s says all of it and has the one step to where it is settled',
+    (_, item, step) => {
+      renderCard(item);
+      expect(screen.getByText(item.title)).toBeTruthy();
+      expect(screen.getByText(item.body)).toBeTruthy();
+      const link = screen.getByRole('link', { name: step });
+      expect(link.getAttribute('href')).toBe(item.openHref);
+      expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
+    },
   );
 
   test('explains an explicitly reopened run using the evaluation response', async () => {
@@ -1332,17 +1399,20 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     ).toBeTruthy();
   });
 
-  test.each(cases)(
-    '$item.kind: with the Flow preview off, offers no flow console link but keeps the card and its action',
-    ({ item, action }) => {
-      // Developer tools on but the Flow switch off: still off on this device.
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', false);
+  // The run says why it stopped, and its page opens whatever this device shows.
+  test.each(
+    cases.flatMap((row) =>
+      [true, false].map((preview) => ({ ...row, preview })),
+    ),
+  )(
+    '$item.kind leads to its run and keeps its action (Flow preview $preview)',
+    ({ item, action, preview }) => {
+      deviceSettingsStore.set('developerToolsEnabled', preview);
+      deviceSettingsStore.set('experimentalFlowEnabled', preview);
       renderCard(item);
 
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
+      const link = screen.getByRole('link', { name: 'Open the run' });
+      expect(link.getAttribute('href')).toBe(FLOW_HREF);
       expect(screen.getByText(item.title)).toBeTruthy();
       expect(screen.getByRole('button', { name: action })).toBeTruthy();
       if (item.kind === 'gate-route-back')
@@ -1352,42 +1422,15 @@ describe('AttentionCard — Flow gate cards and the device Flow preview', () => 
     },
   );
 
-  test.each(cases)(
-    '$item.kind: with Developer tools off, offers no flow console link',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', false);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      expect(
-        screen.queryByRole('link', { name: 'Open flow console' }),
-      ).toBeNull();
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
-    },
-  );
-
-  test.each(cases)(
-    '$item.kind: with the Flow preview on, links to the run console',
-    ({ item, action }) => {
-      deviceSettingsStore.set('developerToolsEnabled', true);
-      deviceSettingsStore.set('experimentalFlowEnabled', true);
-      renderCard(item);
-
-      const link = screen.getByRole('link', { name: 'Open flow console' });
-      expect(link.getAttribute('href')).toBe(FLOW_HREF);
-      expect(screen.getByRole('button', { name: action })).toBeTruthy();
-    },
-  );
-
   test.each([true, false])(
     'a run out of attempts leads to its page and decides nothing here (Flow preview %s)',
     (preview) => {
       deviceSettingsStore.set('developerToolsEnabled', preview);
       deviceSettingsStore.set('experimentalFlowEnabled', preview);
-      renderCard({ ...exception, viewerCanAccept: true });
+      renderCard({ ...stoppedRun, viewerCanAccept: true });
 
       const link = screen.getByRole('link', { name: 'Open the run' });
-      expect(link.getAttribute('href')).toBe(FLOW_HREF);
+      expect(link.getAttribute('href')).toBe(stoppedRun.openHref);
       expect(screen.queryByRole('button', { name: /accept/i })).toBeNull();
     },
   );
@@ -1559,5 +1602,356 @@ describe('AttentionCard: any other failure cause (slice 0.17)', () => {
     );
     expect(screen.queryByTestId('attention-raw')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+  });
+});
+
+describe('AttentionCard — whose waiting phone it is', () => {
+  const now = new Date().toISOString();
+  const question: DeviceOwnerAttentionItem = {
+    id: 'device-owner:phone-1',
+    kind: 'device-owner',
+    title: 'Is “Old phone” your device?',
+    body: 'Until you confirm it, it can open none of your Projects or chats.',
+    createdAt: now,
+    updatedAt: now,
+    source: {
+      deviceId: 'phone-1',
+      deviceName: 'Old phone',
+      addedAt: Date.UTC(2026, 9, 1, 12),
+      approvedBy: 'the Station owner',
+      scope: 'orchestration:read',
+    },
+    openHref: '/station/devices',
+  };
+  const added = new Date(Date.UTC(2026, 9, 1, 12)).toLocaleDateString();
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole('button', { name }));
+  const failed =
+    'Your answer wasn’t saved. Try again, or answer on the computer Station runs on.';
+
+  test('the row and its question say what Devices with access says, to tell the phones apart', async () => {
+    renderCard(question);
+    const facts = `Connected with a code, no sign-in. Added ${added} · Approved by the Station owner. Once it’s yours, it can: see chats, files and activity.`;
+    expect((await screen.findByTestId('device-to-answer')).textContent).toBe(
+      facts,
+    );
+    press('This is my device');
+    expect(
+      within(screen.getByRole('alertdialog')).getByTestId('device-facts')
+        .textContent,
+    ).toBe(facts);
+  });
+
+  test('one last used over Tailscale says so, not “no sign-in”', async () => {
+    renderCard({
+      ...question,
+      source: { ...question.source, lastUsedOverTailscale: true },
+    });
+    expect(
+      (await screen.findByTestId('device-to-answer')).textContent,
+    ).toContain(
+      `Connected with a code, last used over Tailscale. Added ${added}`,
+    );
+  });
+
+  test.each([
+    [
+      'full device access, in full',
+      [
+        ...PAIRING_SCOPE_PRESETS.standard,
+        ...DEVICE_REQUESTABLE_EXTRA_SCOPES,
+      ].join(' '),
+      'Once it’s yours, it can: chat, start and follow work, open a terminal; also run one-off commands and skip approval prompts.',
+    ],
+    [
+      'an uncommon grant by its name',
+      'orchestration:read terminal:operate',
+      'Its access: custom access.',
+    ],
+  ])('what a yes gives: %s', async (_, scope, says) => {
+    renderCard({ ...question, source: { ...question.source, scope } });
+    expect(
+      (await screen.findByTestId('device-to-answer')).textContent,
+    ).toContain(says);
+  });
+
+  test('“This is my device” asks the Devices page’s second question, then answers on its route with a passkey', async () => {
+    const previousBase = feedbackScope.apiBase;
+    feedbackScope.apiBase = 'http://station.example.test';
+    const pending = loginReview();
+    pollReview
+      .mockResolvedValueOnce(
+        Response.json(pending.body, { status: pending.status }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ status: 'approved', effect: {} }, { status: 200 }),
+      );
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      renderCard(question);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'This is my device' }),
+      );
+      const asked = screen.getByRole('alertdialog');
+      expect(asked.textContent).toContain(
+        'Only if “Old phone” is your own device. It will act as you, the Station owner, with the access it has now.',
+      );
+      expect(pollReview).not.toHaveBeenCalled();
+      press('Yes, this device is mine');
+      await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+      expect(pollReview).toHaveBeenCalledWith(
+        'http://station.example.test/api/pairing/devices/phone-1/owner',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ decision: 'mine' }),
+        }),
+      );
+      press('Confirm with passkey');
+      expect(open).toHaveBeenCalledWith(
+        pending.body.transaction.reviewUrl,
+        '_blank',
+        'noopener',
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), {
+        timeout: 4000,
+      });
+      expect(screen.queryByText(failed)).toBeNull();
+      expect(invalidate).toHaveBeenCalled();
+    } finally {
+      feedbackScope.apiBase = previousBase;
+      open.mockRestore();
+    }
+  });
+
+  test('“Not mine” asks what Devices with access asks, naming only what waits; Cancel removes nothing', async () => {
+    pollReview.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    attentionItems.current = [
+      { id: 'automations-held', kind: 'automations-held' },
+    ];
+    renderCard(question);
+    fireEvent.click(await screen.findByRole('button', { name: 'Not mine' }));
+    const asked = screen.getByRole('alertdialog');
+    expect(asked.textContent).toContain('Is Old phone not yours?');
+    expect(asked.textContent).toContain(
+      'It loses access right away. Station then holds older automations until you confirm them. You can take this back later, from the list of removed devices.',
+    );
+    press('Cancel');
+    expect(pollReview).not.toHaveBeenCalled();
+    press('Not mine');
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Not mine',
+      }),
+    );
+    await waitFor(() =>
+      expect(pollReview).toHaveBeenCalledWith(
+        `${feedbackScope.apiBase}/api/pairing/devices/phone-1`,
+        expect.objectContaining({ method: 'DELETE' }),
+      ),
+    );
+    expect(screen.queryByText(failed)).toBeNull();
+  });
+
+  test.each([
+    [
+      'a confirmation whose status can’t be read says it isn’t known yet',
+      new Response(null, { status: 500 }),
+      'Station hasn’t confirmed your answer yet. Check the passkey page before you try again.',
+    ],
+    [
+      'a confirmation the owner cancelled says it wasn’t saved',
+      Response.json({ status: 'denied' }),
+      'Your answer wasn’t saved. Try again, or answer on the computer Station runs on.',
+    ],
+  ])('%s', async (_, poll, says) => {
+    const previousBase = feedbackScope.apiBase;
+    feedbackScope.apiBase = 'http://station.example.test';
+    const pending = loginReview();
+    pollReview
+      .mockResolvedValueOnce(
+        Response.json(pending.body, { status: pending.status }),
+      )
+      .mockResolvedValueOnce(poll);
+    try {
+      renderCard(question);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'This is my device' }),
+      );
+      press('Yes, this device is mine');
+      await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+      expect(await screen.findByText(says, {}, { timeout: 4000 })).toBeTruthy();
+    } finally {
+      feedbackScope.apiBase = previousBase;
+    }
+  });
+
+  test('a refused answer says where to try again', async () => {
+    pollReview.mockResolvedValueOnce(
+      Response.json({ error: 'approval_requires_operator' }, { status: 403 }),
+    );
+    renderCard(question);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'This is my device' }),
+    );
+    press('Yes, this device is mine');
+    expect(await screen.findByText(failed)).toBeTruthy();
+  });
+});
+
+describe('AttentionCard — access tokens that wait', () => {
+  const now = new Date().toISOString();
+  const token = (name: string): WaitingTokenToKeep => ({
+    id: `id-${name}`,
+    name,
+    ownerPrincipalId: 'human:tailscale-serve:sam@example.com',
+    scope: 'orchestration:read orchestration:operate',
+    madeBy: 'Old phone',
+    createdAt: Date.UTC(2026, 9, 1, 12),
+    lastUsedAt: null,
+    expiresAt: null,
+  });
+  const waiting = (
+    names: string[],
+    over: Partial<AccessTokensWaitingAttentionItem> = {},
+  ): AccessTokensWaitingAttentionItem => ({
+    id: 'access-tokens-waiting',
+    kind: 'access-tokens-waiting',
+    title: `${names.length} access tokens stopped working`,
+    createdAt: now,
+    updatedAt: now,
+    tokenNames: names,
+    nextToKeep: token(names[0]!),
+    source: { tokenIds: names.map((name) => `id-${name}`) },
+    openHref: '/station/people',
+    ...over,
+  });
+  const keepPath = (name: string) =>
+    `${feedbackScope.apiBase}/api/pairing/people/${encodeURIComponent('human:tailscale-serve:sam@example.com')}/tokens/id-${name}/keep`;
+
+  test('asks for one token at a time, with what it is, on its own keep route', async () => {
+    pollReview.mockResolvedValueOnce(Response.json({ kept: true }));
+    renderCard(waiting(['Backup', 'Deploy']));
+    const keep = await screen.findByRole('button', {
+      name: 'Keep token Backup',
+    });
+    expect(screen.getByTestId('token-to-keep').textContent).toBe(
+      `Backup · Read & operate · Made ${new Date(Date.UTC(2026, 9, 1, 12)).toLocaleDateString()} · Never used · Never expires`,
+    );
+    // The device's name is its own element in the sentence.
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'DIV' &&
+          element.textContent ===
+            'Station has Old phone on record as where it was made, but can’t confirm it.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'It stays off until you keep it. To end it instead, revoke it in People.',
+      ),
+    ).toBeTruthy();
+    // Nothing keeps several.
+    expect(screen.queryByRole('button', { name: /Keep all/ })).toBeNull();
+    fireEvent.click(keep);
+    const asked = screen.getByRole('dialog', { name: 'Keep “Backup”?' });
+    expect(asked.textContent).toContain(
+      'It works again, with read & operate access, and anything that has it acts as sam@example.com.',
+    );
+    expect(pollReview).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Keep' }));
+    await waitFor(() =>
+      expect(pollReview).toHaveBeenCalledWith(
+        keepPath('Backup'),
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
+    expect(pollReview).toHaveBeenCalledTimes(1);
+  });
+
+  test('after an answer the next one stands there, and Keep holds for a moment', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      pollReview.mockResolvedValueOnce(Response.json({ kept: true }));
+      const view = renderCard(waiting(['Backup', 'Deploy']));
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Keep token Backup' }),
+      );
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Keep',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      view.rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <AttentionCard item={waiting(['Deploy'])} />
+        </QueryClientProvider>,
+      );
+      const next = await screen.findByRole('button', {
+        name: 'Keep token Deploy',
+      });
+      // A second press of the same place decides nothing.
+      expect((next as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(next);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await act(async () => {
+        vi.advanceTimersByTime(KEEP_HOLD_MS);
+      });
+      expect((next as HTMLButtonElement).disabled).toBe(false);
+      expect(pollReview).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('an open question goes when its token goes, and never asks about the next one', async () => {
+    const view = renderCard(waiting(['Backup', 'Deploy']));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep token Backup' }),
+    );
+    expect(screen.getByRole('dialog', { name: 'Keep “Backup”?' })).toBeTruthy();
+    // Kept or revoked elsewhere: Deploy stands there now.
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <AttentionCard item={waiting(['Deploy'])} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole('button', { name: 'Keep token Deploy' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // And it says so.
+    expect(
+      await screen.findByText(
+        '“Backup” was answered elsewhere, so its question closed. Nothing was kept here.',
+      ),
+    ).toBeTruthy();
+    expect(pollReview).not.toHaveBeenCalled();
+  });
+
+  test('a newer token first closes the open question too, and says that instead', async () => {
+    const view = renderCard(waiting(['Backup', 'Deploy']));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Keep token Backup' }),
+    );
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <AttentionCard item={waiting(['Deploy', 'Backup'])} />
+      </QueryClientProvider>,
+    );
+    expect(
+      await screen.findByText(
+        'A newer token now comes first, so the question about “Backup” closed. Nothing was kept.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pollReview).not.toHaveBeenCalled();
+  });
+
+  test('where Station doesn’t take the answer from here, only Open People', async () => {
+    renderCard(waiting(['a', 'b'], { nextToKeep: undefined }));
+    expect(
+      await screen.findByRole('link', { name: 'Open People' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Keep/ })).toBeNull();
   });
 });

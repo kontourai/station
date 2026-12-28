@@ -119,6 +119,17 @@ function reviewing(homeDir: string) {
   return { service, phone, tablet };
 }
 
+/** Takes a stored device's tie to a person off, as another version left it. */
+function reopenUntied(homeDir: string, deviceId: string) {
+  const path = join(homeDir, 'security', 'paired-devices.json');
+  const registry = JSON.parse(readFileSync(path, 'utf8')) as {
+    devices: Array<{ id: string; principalBinding?: unknown }>;
+  };
+  delete registry.devices.find((d) => d.id === deviceId)!.principalBinding;
+  writeFileSync(path, JSON.stringify(registry));
+  return open(homeDir);
+}
+
 /** A request from the same tailnet login, approved by `approver`. */
 function approvedBy(service: DevicePairingService, approverDeviceId: string) {
   const offer = service.createOffer({
@@ -419,6 +430,116 @@ describe('access a device prepared follows its owner', () => {
       ).not.toHaveProperty('principalBinding');
     },
   );
+
+  test.each([
+    ['the owner’s', 'owners', true, true],
+    ['somebody else’s, as the owner said', 'anothers', true, false],
+    ['tied to another person', 'tied', true, false],
+    ['still waiting for an answer', 'waiting', true, false],
+    [
+      'on a hosted Station, which has no owner’s devices',
+      'owners',
+      false,
+      false,
+    ],
+  ] as const)(
+    'chats recorded under a deleted device, %s: reading one and listing them give the same answer, also after a restart',
+    (_whose, state, ownerDeviceStanding, reads) => {
+      const dir = home();
+      const first = open(dir);
+      const { device } =
+        state === 'owners' || state === 'waiting'
+          ? pairUnbound(first, 'Old laptop', 'orchestration:read')
+          : pairOwnLogin(first, 'Old phone', 'orchestration:read');
+      if (state === 'waiting')
+        rmSync(join(dir, 'security', 'device-owner-review.json'), {
+          force: true,
+        });
+      let service = open(dir);
+      service.reconcileDeviceOwners({ otherPeopleExist: state === 'waiting' });
+      if (state === 'anothers') {
+        service = reopenUntied(dir, device.id);
+        service.answerLogin(OWNER_LOGIN, 'anothers');
+      }
+      service.revokeDevice(device.id, 'operator-credential');
+      service.removeRevokedDevice(device.id, 'operator-credential');
+
+      const recorded = `human:device:${device.id}`;
+      const operator = 'human:local:operator';
+      const again = new DevicePairingService({
+        homeDir: dir,
+        environmentId: 'prepared-access',
+        ownerDeviceStanding,
+      });
+      for (const by of ownerDeviceStanding ? [service, again] : [again]) {
+        expect(by.canSharePersonalConversation(operator, recorded)).toBe(reads);
+        expect(
+          by.personalConversationOwnerIds(operator)?.includes(recorded),
+        ).toBe(reads);
+        // The deleted device itself reads nothing.
+        expect(by.canSharePersonalConversation(recorded, operator)).toBe(false);
+        expect(
+          by.canSharePersonalConversation(operator, 'human:device:unknown'),
+        ).toBe(false);
+      }
+    },
+  );
+
+  test('a lost list of devices is known as such with the note, also before a new one is written', () => {
+    const dir = home();
+    const phone = pairUnbound(open(dir), 'Phone', 'orchestration:read').device
+      .id;
+    const provenance = join(dir, 'security', 'device-provenance.json');
+    rmSync(join(dir, 'security', 'paired-devices.json'));
+    rmSync(provenance, { force: true });
+    open(dir).noteForgottenDevices(() => new Map([[phone, 1]]));
+    expect(JSON.parse(readFileSync(provenance, 'utf8')).deviceListLost).toBe(
+      true,
+    );
+    expect(open(dir).isOperatorOwnedPrincipalId(`human:device:${phone}`)).toBe(
+      false,
+    );
+  });
+
+  test('devices that were gone before are noted once, and noting them opens nothing', () => {
+    const dir = home();
+    const service = open(dir);
+    const here = pairUnbound(service, 'Laptop', 'orchestration:read').device.id;
+    const deleted = pairUnbound(service, 'Phone', 'orchestration:read').device
+      .id;
+    service.revokeDevice(deleted, 'operator-credential');
+    service.removeRevokedDevice(deleted, 'operator-credential');
+    const noted = () =>
+      JSON.parse(
+        readFileSync(join(dir, 'security', 'device-owner-review.json'), 'utf8'),
+      ).forgottenDevices;
+
+    // What can't be read is not "none": the next start looks again.
+    expect(() =>
+      service.noteForgottenDevices(() => {
+        throw new Error('disk');
+      }),
+    ).toThrow('disk');
+    expect(noted()).toBeUndefined();
+
+    const chats = new Map([
+      [here, 1],
+      [deleted, 2],
+      ['gone', 3],
+    ]);
+    service.noteForgottenDevices(() => chats);
+    expect(noted()).toEqual({ gone: 3 });
+    const later = open(dir);
+    later.noteForgottenDevices(() => new Map([['another', 1]]));
+    expect(noted()).toEqual({ gone: 3 });
+    expect(
+      later.canSharePersonalConversation(
+        'human:local:operator',
+        'human:device:gone',
+      ),
+    ).toBe(false);
+    expect(later.isOperatorOwnedPrincipalId('human:device:gone')).toBe(false);
+  });
 
   test('removing an operator’s device keeps its older chats the operator’s; a person’s device and an unknown id are not', () => {
     const dir = home();

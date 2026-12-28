@@ -28,6 +28,8 @@ const hookArgs = {
   checkout: [] as unknown[],
   commit: [] as unknown[],
   push: [] as unknown[],
+  /** Whether the chats were read, once per render. */
+  chats: [] as boolean[],
 };
 
 interface RepoLike {
@@ -109,6 +111,20 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     hookArgs.branches = args;
     return state.branches;
   },
+  useOrchestrationSessionsQuery: ({
+    enabled,
+    select,
+  }: {
+    enabled: boolean;
+    select: (sessions: unknown[]) => unknown;
+  }) => {
+    hookArgs.chats.push(enabled);
+    return {
+      data: enabled
+        ? select([{ threadId: 'claude:tides', displayTitle: 'Harbor tides' }])
+        : undefined,
+    };
+  },
   useGitCheckoutMutation: (...args: unknown[]) => {
     hookArgs.checkout = args;
     return {
@@ -189,6 +205,7 @@ const notice = () =>
 const said = () => notice()?.textContent ?? null;
 
 beforeEach(() => {
+  hookArgs.chats.length = 0;
   state.pushError = null;
   forgetCommitChoices();
   state.commitError = null;
@@ -312,6 +329,30 @@ describe('BranchToolbar', () => {
     resetCheckout.mockClear();
     fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
     expect(resetCheckout).toHaveBeenCalledOnce();
+  });
+
+  test('a branch of an agent has its chat’s title, read only once the group is open, and is switched to by its own name', () => {
+    const left = `station/session/claude-tides-${'a'.repeat(32)}`;
+    state.branches = {
+      ...state.branches,
+      data: [
+        ...state.branches.data,
+        { name: left, sha: 'ccc', date: '3 days ago', current: false },
+      ],
+    };
+    render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    fireEvent.click(screen.getByRole('button', { name: /Switch branch/ }));
+    expect(screen.queryByTitle(left)).toBeNull();
+    expect(hookArgs.chats).not.toContain(true);
+
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: '1 branch of an agent' }),
+    );
+    expect(hookArgs.chats.at(-1)).toBe(true);
+    const row = screen.getByTitle(left);
+    expect(row.textContent).toBe('Harbor tides3 days ago');
+    fireEvent.click(row);
+    expect(checkoutMutate).toHaveBeenCalledWith({ branch: left });
   });
 
   test('folders that already share a branch are told, with the way out below', () => {

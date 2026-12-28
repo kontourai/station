@@ -166,6 +166,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/infra/__tests__/storage-report.test.ts',
   'packages/shared/src/__tests__/fs-windows-compat.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-service.test.ts',
+  // Four short Node children on one home prove that one makes the chat of a number.
+  'src-server/adapters/file/__tests__/memory-adapter-chat-number.process.test.ts',
   // Real Node children prove the consent lock holds across processes: one
   // short spawnSync probe and one held child released at the end of its test.
   'src-server/routes/system/__tests__/telemetry-consent-atomic.routes.test.ts',
@@ -199,6 +201,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the bundled Claude engine for one stub-answered turn per case,
   // against a loopback stand-in for the Messages API; no wall-clock assertion.
   'src-server/providers/__tests__/claude-adapter-instruction-files.process.test.ts',
+  // The bundled Claude Code writes two short conversations in a throwaway
+  // folder, against the same loopback stand-in; no wall-clock assertion.
+  'src-server/providers/__tests__/claude-native-session-delete.process.test.ts',
   // #4820: boots the real server entrypoint once against an isolated home whose
   // orchestration store the test holds locked, and waits for its ordinary
   // startup-failure exit. The 120 s bound only stops a hung boot; it is not a
@@ -506,6 +511,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/self-hosted-connector-identity.test.ts',
   // Boots the normal source Station against an owned metadata broker.
   'scripts/__tests__/self-hosted-connector-startup.test.ts',
+  // Restarts the source server with an isolated home and a gated ACP child.
+  'src-server/__tests__/acp-waiting-restart.process.test.ts',
+  // Boots the source server with an isolated home and ACP children.
+  'src-server/__tests__/reserved-session-actions.process.test.ts',
   // #4516: boots the source Station with injected managed policies (refused
   // and accepted) and runs `station policy show` against it; private homes.
   'src-server/__tests__/managed-policy-startup.process.test.ts',
@@ -779,6 +788,14 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
   // Reads folder permissions with one PowerShell run, on Windows only.
   'packages/shared/src/__tests__/station-home-kept-data.test.ts',
+  // Change and read folder rights with short icacls runs, on Windows only.
+  'packages/shared/src/__tests__/station-home-folder.test.ts',
+  'packages/shared/src/__tests__/station-home-folder.windows.test.ts',
+  'packages/shared/src/__tests__/windows-profile-folders.windows.test.ts',
+  'src-server/domain/__tests__/provider-keys.windows.test.ts',
+  'src-server/providers/app-home/__tests__/app-home-profiles.test.ts',
+  'src-server/services/infra/__tests__/server-log-store.private-files.test.ts',
+  'src-server/utils/__tests__/private-sqlite.windows.test.ts',
   // Gives one file to the Administrators with one icacls run, on Windows only.
   'packages/shared/src/__tests__/windows-log-owner.test.ts',
   // Runs small node children to prove when a quiet command is ended.
@@ -1197,6 +1214,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/connections/__tests__/device-code-login.process.test.ts',
   // Starts each of Station's own sign-ins as one short-lived Node child.
   'src-server/services/connections/__tests__/sign-in-program.process.test.ts',
+  // Runs GitHub's sign-in with a pretend tool as one short-lived Node child.
+  'src-server/services/projects/__tests__/github-sign-in.process.test.ts',
   // Runs a short-lived Node stand-in for each Tailscale invocation.
   'src-server/services/connections/__tests__/tailscale-login.process.test.ts',
   // #2787: drives the bounded-capture helper against real single-shot
@@ -1250,6 +1269,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Desktop host installer extracts a real archive and runs its version command.
   'scripts/__tests__/desktop-host-installer.test.ts',
   'scripts/__tests__/install-script.test.ts',
+  // Short installer runs that end once their working folder is chosen.
+  'scripts/__tests__/install-private-folder.test.ts',
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
@@ -1450,6 +1471,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/station-agent-smoke.test.ts',
   'scripts/__tests__/engine-delivery-probes.test.ts',
   'scripts/__tests__/engine-delivery-routes.test.ts',
+  // Starts the check's own script once, to see it refuse.
+  'scripts/__tests__/engine-install-check.test.ts',
   // Matrix CLI refusals and sends use real routes, SQLite and a fake adapter.
   'src-server/routes/orchestration/__tests__/engine-matrix.integration.test.ts',
   // Drives the deploy-ledger commit-back's
@@ -1902,6 +1925,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/git-held-output.process.test.ts',
   // On Windows, starts a short program through the npm launcher reader.
   'src-server/providers/auth/__tests__/windows-cli-invocation.process.test.ts',
+  // Real git on temporary folders, and processes that are ended hard.
+  'src-server/services/projects/track-changes/__tests__/track-changes.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Holds the system's own keep-awake request and kills its owner.
   'src-server/services/power/__tests__/awake-hold.process.test.ts',
@@ -1941,7 +1966,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/coding-mobile-tools.browser.test.tsx',
   // Owns Chromium for real Station history traversal, including the guard bounce.
   'src-ui/src/__tests__/station-history.browser.test.tsx',
-  'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
   'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
   'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
   'src-ui/src/__tests__/linked-history.browser.test.tsx',
@@ -2043,11 +2067,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // animating message row it opens from (containing block and stacking
   // context), which no jsdom assertion can observe.
   'src-ui/src/__tests__/TaskPicker.messageStacking.test.tsx',
-  // station#235: launches real Chromium against the actual compact Session
-  // inventory markup and cascade-resolved CSS to measure its 390px heading
-  // geometry and keyboard order. Browser launch ownership keeps it out of
-  // the ordinary four-worker corpus.
-  'src-ui/src/components/chat-dock/__tests__/sessionInventoryCompactHost.test.ts',
   // station#235: exercises the actual Connected Session inventory markup in
   // real Chromium so the derived work-item anchor's tab order and native
   // Enter activation are observable rather than inferred from React props.

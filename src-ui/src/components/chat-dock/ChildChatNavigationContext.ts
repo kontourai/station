@@ -7,6 +7,7 @@ export interface ChildChatTarget {
   childId?: string;
   engineId?: string;
   running?: boolean;
+  delegated?: boolean;
   revision?: string;
   connection: ConversationConnection;
   returnFocus?: HTMLElement;
@@ -33,6 +34,7 @@ export function childChatTarget(
         : item.transcript?.kind === 'claude-subagent'
           ? 'claude'
           : undefined,
+    delegated: item.producer === 'station-delegate',
     running: item.status === 'running',
     revision: JSON.stringify([item.status, item.progress, item.usage]),
     connection,
@@ -70,3 +72,11 @@ export function useChildChatTrail() {
 export function ChildChatOutlet() {
   return useContext(ChildChatPresentationContext)?.pane;
 }
+
+export type AskParent = (
+  message: string,
+) => Promise<
+  | { kind: 'queued' }
+  | { kind: 'sent'; messageId: string }
+  | { kind: 'failed'; reason: string }
+>;

@@ -2250,6 +2250,8 @@ fn run_service_action(
     }
     let mut child = Command::new(command.program);
     crate::apply_no_window(&mut child);
+    #[cfg(windows)]
+    crate::desktop_update::give_own_temp(&mut child);
     let result = child.args(command.args).env("PATH", command.path).output();
     let succeeded = result.as_ref().is_ok_and(|output| output.status.success());
     match result {

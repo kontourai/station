@@ -17,6 +17,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatSession } from '../../types';
+import { continuationRecovery } from '../../utils/continuationRecovery';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
@@ -55,7 +56,9 @@ export function ConversationContextResetDialog({
   hasLocalDeferredMessages = false,
   onStoppedSessionRefreshed,
   onReserved,
+  onContinuationRefused,
   onClose,
+  redesigned = false,
 }: {
   apiBase: string;
   conversationId: string;
@@ -73,8 +76,14 @@ export function ConversationContextResetDialog({
     boundary: ConversationContextBoundaryProjection,
     idempotencyKey: string,
   ) => void;
+  onContinuationRefused?: (
+    notice: NonNullable<ReturnType<typeof continuationRecovery>>,
+  ) => void;
   onClose: () => void;
+  /** Chat workspace names this "Start fresh context"; without it, main's words. */
+  redesigned?: boolean;
 }) {
+  const name = redesigned ? 'Start fresh context' : 'Reset agent context';
   const eligibility =
     suppliedEligibility ??
     (session && sessionRead && orchestrationSession !== undefined
@@ -186,6 +195,15 @@ export function ConversationContextResetDialog({
         cause.stationEnvelope &&
         cause.status >= 400 &&
         cause.status < 500;
+      // Only this fresh request can carry the pre-reservation refusal.
+      // An earlier intent still needs its own status reconciliation.
+      const notice =
+        !stored && onContinuationRefused && continuationRecovery(cause);
+      if (notice && onContinuationRefused && scope.isCurrent()) {
+        forgetContextBoundaryIntent(scope, intent.idempotencyKey);
+        onContinuationRefused(notice);
+        return;
+      }
       const notSent = isProvablyNotSent(cause);
       const validationRefused =
         refused &&
@@ -310,12 +328,12 @@ export function ConversationContextResetDialog({
   return (
     <ResponsiveDialogSurface
       layer="dialog"
-      ariaLabel="Reset agent context"
+      ariaLabel={name}
       onClose={pending ? () => {} : onClose}
       historyMode="entry"
     >
       <header className="responsive-dialog__header">
-        <h2>Reset agent context</h2>
+        <h2>{name}</h2>
         <ResponsiveDialogCloseButton
           label="Close context reset"
           disabled={pending}
@@ -366,7 +384,9 @@ export function ConversationContextResetDialog({
                     ? 'The reset failed before the agent started. You can retry it.'
                     : statusValue === 'cancelled'
                       ? 'Reset cancelled.'
-                      : 'Reset applied.'}
+                      : redesigned
+                        ? 'Fresh context started.'
+                        : 'Reset applied.'}
           </p>
         )}
         {eligibility.kind !== 'reserve' && !stored && !statusValue && (
@@ -388,7 +408,9 @@ export function ConversationContextResetDialog({
                   ? 'Applying…'
                   : stored
                     ? 'Retry reset'
-                    : 'Reset agent context'}
+                    : redesigned
+                      ? 'Start fresh'
+                      : 'Reset agent context'}
               </Button>
             ) : eligibility.kind === 'stop-session' &&
               !statusValue &&

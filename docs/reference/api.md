@@ -411,6 +411,17 @@ The time must be in the future and within 30 days. A stale revision returns
 wakes the chat for everyone who snoozed it. Deleting the chat removes its
 snooze records.
 
+With `keepsTasks:true` in the GET, a Task the caller may read can be snoozed and
+pinned too, under the id `task:<taskId>`. A Task with a chat of its own shares
+that chat's snooze and revision, so changing either changes both.
+
+The GET returns `pins:{[id]:pinnedAt}` in epoch ms. To pin or unpin, PUT
+`{pinned:boolean,ago:number}` under the same admission checks, where `ago` is how
+many milliseconds ago the person chose it. Of two devices the later choice
+stands, and an earlier one is answered 200 without effect. A Task and its chat
+are pinned apart. A host without `pins` in its GET keeps none. Deleting the chat
+removes its pins.
+
 The GET also returns `hidden:{[sessionThreadId]:timestamp}`: third-party
 Sessions the person hid from their inbox. `PUT /api/conversations/:id/inbox-hidden`
 accepts exactly `{hidden:boolean}` for a Session thread id, under the same
@@ -566,8 +577,11 @@ caller without one. Responses carry `Cache-Control: no-store`. The feed is
 durable on this Station and keeps the latest 100 entries per person. Its first
 producer is the Project room mention (#4799): category `room-mention`, a `path`
 target that opens the exact message, written only for the person named and
-checked against their membership at delivery. Push delivery of these entries
-is separate work.
+checked against their membership at delivery. The second is a person who joined
+with an invitation: category `member-joined`, written for the Project's owner and
+for whoever sent the invitation, with a target that opens the Project's people.
+It is silent (`interrupt: 'silent'`). Push delivery of these entries is separate
+work.
 
 ## Endpoint Legend
 
@@ -871,6 +885,82 @@ the same read. The station-control `get_project` tool adds this answer as `check
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
+## Track changes in a Project folder
+
+For a Project folder without a history. All three are for the Station operator
+in person; anyone else, an Agent included, is refused.
+
+| Route | Answer |
+| --- | --- |
+| `GET /api/coding/git/track-changes?projectSlug=&path=` | `path` is the folder the view shows; only the Project's own folder gets an offer. `offer` with the number of `files` a start saves, what it `leavesOut` (up to 1,000 names, `leavesOutMore` counts the rest) and a `fingerprint` of exactly that, `failed` with the reason of the last start, and `install` when Git is missing; `saving` while the first snapshot is being saved; `refused` with a `reason` and, where one stands in the way, a `path`; or `none`, with `undo` and `leavesOut` while Station's first snapshot is all there is. Reading writes nothing in the folder. |
+| `POST /api/coding/git/track-changes` | `{ projectSlug, path, fingerprint }`. `saving`, to be followed with `GET`; `busy` while an agent works in the folder, inside it or around it, with `unknown` when Station can't tell; or `look-again` with the present offer when the folder isn't what the `fingerprint` names. |
+| `DELETE /api/coding/git/track-changes` | `{ projectSlug, path }`. `undone` with the folder the history was moved to (`kept`), `busy`, or `not-possible` once anything else was saved. |
+
+Station starts only where there is nothing called `.git`: another history, an
+empty one included, is left alone. It makes the whole history in a new folder
+beside the files (`.station-history-new-…`), which only its owner may open: the
+rules, exactly the listed files, and one commit, "Starting point" by "Station".
+Then it asks once more whether the person still may and the Project still is
+this folder, and puts the history in place as `.git` in one step that fails when
+something is there. Cut short before that, nothing has happened, and the next
+start clears what Station itself left, by its exact name. The person's own Git
+settings, templates, hooks and filters have no part in it, except the name of
+the first branch and the ignore rules they keep for all folders.
+
+What stays out is noted in the history's own `info/exclude`: files whose name
+often stands for secrets, small files that begin with a private key,
+`.env.example` and its like with values in them, files over 100 MB, and folders
+a tool makes again (`node_modules`, virtual environments, `.next`). A person's
+own ignore rules count and are stronger. A password in an ordinary file isn't
+recognized and goes in.
+
+The undo moves `.git` to `.station-history-<date>`. It is there while Station's
+commit is the only one, on any branch or in any stash, with no other branch,
+tag, remote or staged file.
+
+A start is refused for the home folder and folders above it, disks, system
+folders, Station's own folder, folders with a repository or another version
+control system in or around them, files Station can't open, files with a
+`filter`, `ident` or `working-tree-encoding` in `.gitattributes` (Git LFS), more
+than 2 GB, more names to leave out than the view could read again, and more than
+50,000 files; that refusal says how many it `found` and the `limit`. It fails
+with `not-private` on a disk that can't keep others from reading the history.
+
+## Git on the computer Station runs on
+
+`GET /api/coding/git/ready` answers `{ ready }`: whether Git answers when it is
+started. It never opens Apple's install window. With `?install` it adds, when Git
+is missing, `install`: `run` with the command Station would start, `copy` with
+one for a person, or `guide`. Only the Station operator in person may ask; anyone
+else, an Agent included, is refused.
+
+`GET /api/coding/repos` says `gitMissing: true` for a Project folder with
+repositories in it, or inside one, on a computer without Git. It never names
+the folder above. Git is installed as `POST /acp/installation` with the id `git`.
+
+## GitHub's own tool, fetched by Station
+
+`/api/github-tool` answers and fetches GitHub's `gh` for a computer without it.
+Only the Station operator in person who may run commands on this computer gets an
+answer; everybody else, an Agent included, gets 403 `operator_only`.
+
+| Route | Request and result |
+| --- | --- |
+| `GET /api/github-tool` | `found` (`person` or `station`: whose copy Station starts), the `version` and `bytes` Station would fetch (`bytes` is absent when GitHub has no build for this computer), `number`, and where they apply `received`, `ending`, `other` and `failure` (`unreachable`, `not-as-published`, `not-saved`). |
+| `POST /api/github-tool` | Fetch it, with `{ number }`. A second press joins the first, and one that is there by now is answered as `found`. |
+| `DELETE /api/github-tool` | Stop, with `{ number }`. |
+
+It takes the Station's one place for an [installation](#guided-acp-engine-setup): a request
+that doesn't fit is answered with 409, `installation-running` or
+`installation-changed`, and the present view in `data`. Station fetches exactly
+the build pinned in `github-tool.ts` from GitHub's release page, follows no
+forwarding except the one to GitHub's file host, and checks length and SHA-256
+before it unpacks. The one program goes to `tools/gh/bin` in Station's home, which
+is searched last, so a `gh` of the person's own always comes first. Station writes
+nothing outside its home for it; the sign-in is the tool's own and stays where
+the tool keeps it on that computer. After an update that pins a newer version,
+Station replaces a copy it fetched earlier.
+
 ## Project Open Factory
 
 `GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
@@ -1164,6 +1254,30 @@ with a fixed sign-in recovery action. Discovery exposes no tokens and does not
 authorize or perform a clone. Current operator admission is rechecked after
 provider calls and at response-body release.
 
+`POST /api/projects/repository-providers/github/sign-in` signs the Station's `gh`
+in to github.com without a terminal and answers `GitHubSignInView` at once; `GET`
+reads it and `DELETE` cancels. `signIn` is the current one (`null` before the
+first), and `gitKeepsOwnSignIn` is true when Git's settings there name another
+sign-in for exactly GitHub's address, which Station then leaves alone.
+`onlyForStation` is true with Station's own copy of `gh`. The
+`phase` goes from `starting` to `awaiting-approval`, which carries the one-time
+`userCode` to enter at `https://github.com/login/device`, then `checking` and
+`completed`, or ends as `failed` with a `reason` (`tool-missing`, `git-missing`,
+`not-started`, `no-code`, `expired`, `not-confirmed`) or `cancelled`. There is one
+sign-in at a time; a second `POST` joins it. `completed` means GitHub confirmed the
+account, not that the tool ended without an error. All three are for the operator
+in person, and a sign-in ends when its starter may no longer operate the Station.
+No answer carries a token.
+
+`GET /api/projects/repository-providers/github/account` answers `{"login": …}`: the
+account signed in on the Station's computer, or `null`; 503 when GitHub can't be asked.
+`POST /api/projects/repository-providers/github/sign-out` with `{"account": "<login>"}`
+signs that account out in the Station computer's `gh`, for everything there that uses
+the tool; newer versions also withdraw the sign-in at GitHub. It is for the operator in
+person. When another account is active, nothing is signed out and the answer is 409
+`github_account_changed`; when the account is still there afterwards, 503
+`github_sign_out_failed`.
+
 `POST /api/projects/repository-acquisitions` accepts
 `{requestId, sourceUrl, sourceRef?, subdirectory?, projectName?, parentDirectory?}`. Retain the UUID `requestId` across uncertain
 responses. The clone lies in `parentDirectory`, or in
@@ -1184,7 +1298,9 @@ The response is `{success:true,data}` where `data.phase` is `acquiring`, `ready`
 `failed` or `cancelled`. A ready receipt includes `checkoutPath`, `canonicalRemote` and
 `resolvedCommit`. Failed acquisition is a recorded domain result, returned with
 HTTP 200 and a fixed safe explanation; `cause: "git-missing"` says the Station
-computer has no Git, so the source is not at fault. Invalid input is 400 and records nothing;
+computer has no Git, so the source is not at fault.
+`cause: "github-sign-in"` says its Git has no sign-in at all for GitHub, which the
+repository needs. Invalid input is 400 and records nothing;
 `details` carries the validation reasons. For a refused source, `error` names
 the rule it broke; a body that fails the request schema answers
 `Validation failed`. Reuse of an ID for
@@ -1403,9 +1519,18 @@ host operator's direct, single-line request qualifies. Supported
 corrections to one current personal fact. A replay omits the field.
 Review is still required.
 
-`GET /api/knowledge/memory/erasure-preview?kind=record|proposal&id=<id>`
-returns the target's `{ kind, id, title }` without changing it. It does not
-calculate a cascade or expose erasure.
+To [delete a memory](../guides/knowledge.md#delete-a-memory), use the ID of the
+proposal it began as. Both routes answer only the owner in person: an agent's
+request gets 403.
+
+- `GET /api/knowledge/memory/proposals/:id/deletion` changes nothing and returns
+  `{ title, revision, alsoDeleted, kept }`. The lists hold the titles of memories
+  that rest only on this one, and of those that also rest on something else.
+- `DELETE /api/knowledge/memory/proposals/:id?revision=<revision>` deletes it for
+  good and returns `{ cleaned }`. With `false` the memory is gone, and Station is
+  still removing its last copy from its own files. If anything changed since the
+  preview, nothing is deleted and the answer is 409 with `memory_changed`: read
+  the preview again. Repeating a request that succeeded succeeds again.
 
 Review, recall and briefing use the same authority, root-access check and
 delivery-time recheck, advertised by the `privateMemoryReview` handshake flag
@@ -2214,7 +2339,10 @@ delivery. It grants no access and does not modify the Task's lead assignment.
 The list includes `hasDispatchedRoomRequest: true` only when the caller can
 read a confirmed independent Agent request's Conversation. A linked chat or
 an unconfirmed request alone leaves the field absent. It gives no indication
-that a turn is running. Older servers may omit both fields.
+that a turn is running. For the Station's own operator the row carries
+`allWorkChatsReadable: true` when the list holds every chat of the Task. Nobody
+else receives it, with or without a chat they may not read. Older servers may
+omit these fields.
 
 For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
 can include the same flag on `task`. The graph omits the Conversation ID
@@ -2799,6 +2927,43 @@ pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
 
+## Who changed a Task
+
+`GET /api/tasks/:taskId/history?taskCreatedAt=<ISO>` answers whoever may read
+the Task; anybody else gets the `404` of a Task that is not there. `entries`
+are newest first, 100 unless `limit` (at most 500) says otherwise, and fewer
+when their texts are very long; pass `before` from the answer for the
+ones before them, until it is absent. `total` counts all.
+
+An entry is one save: `at`, `by`, `texts` (the fields that changed, with `before`
+and `after`), `status` when the state changed, and `agent`, the agent that then
+had the Task. `by.kind` is `person`, `agent`, `automation`, `station` or
+`unknown`. A person is a `name`, with `you` for the reader and `owner` for the
+Station's operator; `former` has left and cleared their name. An agent's `for`
+is the person its Session acts for, which does not say who asked. A person's
+sign-in is never part of an answer. The history says which sign-in or tool call
+a change came from, not who was at the keyboard; an agent's `unverified` means
+that its Session is only what the call said. `unconfirmed` means that Station stopped
+while saving. `kind` is `restored` or `gap` when a backup of the Task or of this
+history came back.
+
+A text is given only for the Task's own fields and for a kept pull request this
+reader sees on the Task. For a chat, a Session, another Task or any other link,
+`link` says `added` or `taken_off` and nothing about what it is.
+
+`states` has every change of state, oldest first, whatever page was asked for.
+`complete` is false for a Task older than its history.
+
+`POST /api/tasks/:taskId/history/:changeId/remove-texts` with `{ taskCreatedAt }`
+takes the old and new text of a change away for good, and exactly the same text
+wherever else it stands in this Task's history: in a title, a description or the
+plan. It takes the right to edit the Task, and a person in one of Station's own
+windows (`canRemoveTexts`): a request from an agent, the CLI or another Station
+gets 403. The entry stays and carries `textsRemovedBy`. The Task itself, and
+backups made earlier, keep what they have.
+
+Station refuses both routes to agents' tools.
+
 ## Shared Task agent requests
 
 The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
@@ -2938,7 +3103,13 @@ binding, Task incarnation and current caller at the provider effect. A room
 reply cannot select another environment/model or replace its Session.
 An unavailable brief is a pre-invocation `409` with
 `code: task_room_context_unavailable`; it can be retried or explicitly omitted.
-Unknown execution errors must not be retried automatically.
+The same request with the same `operationId` can be sent again when no answer
+came, also after Station restarted: one turn starts and one room line is posted.
+`409` names what else a repeat can meet: `client_turn_in_flight`,
+`provider_session_starting` or `turn_start_busy` while something has not finished,
+and `client_turn_input_conflict` when that `operationId` was taken in with other
+text, for example because the attached brief changed. Never retry an unknown
+execution error under a new `operationId` automatically.
 
 `PATCH /api/tasks/:taskId/title` accepts `{title, expectedCreatedAt}` (1–512
 trimmed characters), refusing another Task incarnation. The existing status
@@ -3471,6 +3642,13 @@ for the orchestration lifecycle merely because both stream text.
   "options": { "conversationId": "existing-conversation-id" }
 }
 ```
+
+`conversationId` names a chat to go on in. Under a number nothing goes by yet it
+starts a new chat, which is the caller's. A number that is another person's chat
+is `404`, like one that isn't there, also for the Station's owner. If Station can't read whose chat it is, that
+is `404` too, and a `409` that says so for the Station's owner. While the owner
+still has to answer whose a device is, its chats are `404` for them here; the
+chat page says where to answer.
 
 `input` can also carry the supported chat-message array. Options and principal
 handling are prepared by
@@ -4945,9 +5123,8 @@ Child steering and separately paged instructions are described in the [Session A
 title can change: a body without one is `409`, and other fields are ignored.
 Hosted requests and missing records are refused.
 
-For a chat an engine runs,
-Station keeps the name a person gives beside the automatic title, in its own
-store; the engine's record is not touched. The name is one line of 1 to 80
+For a chat an engine runs, Station keeps the name a person gives beside the
+automatic title, in its own store; the engine's record is not touched. The name is one line of 1 to 80
 characters without control or text-reordering characters, or a `400`. It shows
 wherever the chat's title does, over a prompt, a generated title and a
 delegation title, and stays through later turns, a continuation and a switch of
@@ -4965,8 +5142,10 @@ which also covers deletion.
 
 `DELETE /agents/:slug/conversations/:conversationId` returns `{success: true}`
 after deleting file-memory history and its derived summary. Orchestration
-history is read-only through this path (409), including a conversation whose
-later turns run in successor Sessions and each successor itself, and hosted
+history is refused on this path (409, `code: "delete_in_app"`), including a
+conversation whose later turns run in successor Sessions and each successor
+itself: such a chat is deleted by a person in the app
+([Deleting a chat](session-api.md#deleting-a-chat)). Hosted
 requests return 404.
 A caller-scoped Station Control deletion additionally checks the stored owner.
 
@@ -5044,7 +5223,11 @@ recorded events, both are absent until that engine reports them, never the
 previous engine's. A successor Session with no events yet has no engine, so
 until its first event the previous engine's figures still show. After an
 engine change, the context window is resolved only from a model the new
-engine reported. Token counts and cost that nothing recorded are absent
+engine reported. A readable successor with an engine change or an explicit
+fresh-context start reports `contextAwaiting: { provider }` before its first
+usage observation. Context occupancy is absent while waiting. Each engine may
+retain its newest run’s `lastContextPercentage` when that run observed the
+window. The fold drops unreadable Sessions before collecting measurements. Token counts and cost that nothing recorded are absent
 rather than zero, including for a conversation with no stored stats and for
 the empty view, and a system prompt Station cannot see is absent too.
 
@@ -5526,17 +5709,37 @@ cannot perform them, and launch repair requires command authority.
 
 | Route | Request and result |
 | --- | --- |
-| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command and retained attempt. |
-| `POST /acp/registry/:id/install-terminal` | Confirm `{ command, operationId }`; return the server-owned terminal. Reusing the operation id returns the retained attempt. |
-| `DELETE /acp/registry/:id/install-terminal` | Stop the exact `{ terminalId, operationId }` attempt. |
+| `GET /acp/registry/:id/install-terminal` | Read the reviewed installer command, its last terminal, and why that one ended badly. A terminal whose process is still there reads as `running`, whatever its record says. |
+| `GET /acp/installation` | The Station's one installation: `state` (`none`, `preparing`, `running`, `ending`, `ended`), `number`, and where they apply `tool`, `terminalId`, `unclear`, `startedElsewhere` and `result`. |
+| `POST /acp/installation` | Confirm `{ number, id, command }`. Accepted only in `none` or `ended` and with the present number; the answer comes at once, and what takes time follows. |
+| `DELETE /acp/installation` | Stop, with `{ number }`. In `none` or `ended` nothing is running; the number goes up, so a start that was sent before matches no more. |
+| `POST /acp/installation/check` | `unclear`: look again, with `{ number }`. |
+| `POST /acp/installation/clear` | `unclear`: a person says that it has ended, with `{ number }`. |
 | `GET /acp/connections/:id/station-tools` | Read the canonical Agent's selection, observed HTTP support and any unambiguous recommended launch. |
 | `POST /acp/connections/:id/station-tools` | Explicitly add Station Control, Knowledge and Docs while preserving existing authored fields and restrictions. |
 | `POST /acp/connections/:id/recommended-setup` | Confirm `{ id, command, args }` from the reviewed recommendation; preserve the saved connection identity and check it again. |
 
+A Station installs one thing at a time, whatever it is. A request that doesn't
+fit how the installation stands is answered with 409 and the present `record`,
+and changes nothing: `installation-changed` for an older number,
+`installation-running` while something is being installed (the message names it),
+and `engine-installer-changed` when the command is another one by now. After a
+lost answer read the record; never send the change again by itself. `unclear`
+means that the installer was being ended and Station can't tell whether it has.
+A `result` holds the `exitCode` and, where they apply, `failure`, `installed`,
+`stopped`, `cleared`, and `reason` when nothing was started, for example because
+App Installer isn't on this computer. The record is kept through a restart of
+Station: an installer that still runs is found again, under a new number. While
+something is being installed, Station doesn't restart for its own update, and
+signing in to the same engine waits (409 `installation-running`). An engine
+Station downloads itself (`POST /acp/connections/:id/managed-install`, with
+`{ consent: true, number }`) takes the same place; it says `cannotStop`, because
+that download can't be interrupted.
+
 Installation uses only Station’s own reviewed recipes (built-in engines, Claude
-Code and Codex) and a 15-minute lifetime enforced by the terminal host. A host
-without that capability refuses before launch. Every installer starts with a clean
-environment, and npm installs run one at a time across engines. These routes have their own owner/permission refusals; they do not
+Code, Codex and Git) and a 30-minute lifetime enforced by the terminal host. A
+host without that capability refuses before launch. Every installer starts with a
+clean environment. These routes have their own owner/permission refusals; they do not
 extend the earlier `command-not-granted` response contract. See the
 [setup guide](../guides/acp.md#set-up-an-engine-from-chat) and
 [SDK hooks](sdk.md#engine-setup-queries) for the person-driven sequence,
@@ -8911,14 +9114,17 @@ instruction to execute a job.
 job `name`, provider-neutral schedule information, an automation's `target`
 and `createdBy.userId`, and the derived `consecutiveFailures`,
 `lastSuccessAt`, `recentOutcomes` (the last 12 finished runs, oldest first,
-each `worked`, `failed`, `skipped` or `unknown`, and `more` when older ones
+each `worked`, `failed`, `skipped`, `interrupted` or `unknown`, and `more` when older ones
 exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Station keeps the
 job turned off for repeated failures and no person has turned it back on;
 `reason` is the one failure those runs shared, as each recorded it, and is
 absent when they differed). A run's `metadata` also says `skipped`: `"late"` for
 a late occurrence recorded missed, `"chat-waiting"` or `"chat-busy"` for a run
 taken out of its chat's queue at its limit, behind a question nobody answered or
-behind other work. None of them counts as a failure. An
+behind other work. It says `interrupted` for a run a Station restart cut off:
+`"waiting"` when it had asked a person something, `"working"` otherwise; the
+run is running again while its chat continues it, and then has that result without
+the field. None of them counts as a failure. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
@@ -9702,6 +9908,16 @@ own `battery` when it has one, and its `platform`. It names no chat. Paired
 devices can read it. Hosted Stations and older hosts answer 404.
 [KeepAwake](../../src-server/services/power/keep-awake.ts) owns it.
 
+### Data folder
+
+`GET /api/system/status` carries `dataFolder` (`DataFolderDisclosure`) only for
+the owner in person, and only when other accounts on the computer can open the
+folder and Station couldn't close it, or when files inside belong to other
+accounts. The reasons are in [contracts](contracts.md); `path` names the place. Station looks
+again at most once a minute while the status is read, and closes the folder only
+at its next start.
+[DataFolderAccess](../../src-server/services/infra/data-folder-access.ts) owns it.
+
 ### Workload Budgets
 
 The [workload routes](../../src-server/routes/system/workload-routes.ts) answer
@@ -10247,9 +10463,11 @@ operator; on a hosted Station, anyone but a deployment account). Anything out of
   type?, title?}]}`, newest three, titles bounded) is present only while
   `state` is `running` and the Session has unresolved approval or input
   requests ([#6292](https://github.com/kontourai/station/issues/6292)): the
-  turn will not move until someone answers them. `interruptedTurn` (`{turnId, sequence}`) names a turn a
-  restart-recovery abort closed, when that is the newest way a turn ended after
-  the cursor. With no cursor (`idle`), it counts only while nothing is running.
+  turn will not move until someone answers them. `interruptedTurn`
+  (`{turnId, sequence, work?}`) names a turn a restart-recovery abort closed; `work` (`waiting`,
+  `working`, `agentStoppedWaiting` or `agentStopped`) says what cut it off. It is
+  present when that is the newest way a turn ended after the cursor. With no cursor
+  (`idle`), it counts only while nothing is running.
   It ends a `turn-settled` wait with `settled: true` and no `settledTurn`,
   because it acknowledges no work. `wait_session` does not carry
   it. A person holds at most 4 waits at once (`429` `wait_capacity`), counted
@@ -11468,6 +11686,12 @@ exact method/path pairs:
   login that waits for an answer. This computer's own login is the operator's
   without a question while nobody else ever had access; local Tailscale is asked
   for it at the start, and again while Station runs if it gave no answer.
+- `POST /api/pairing/logins/remove` with `{ login }`: takes the name of an
+  answered login out of Station, once nothing stands under it. The device list
+  says what does in `loginAnswers[].usedBy`; otherwise it is 409 `login_in_use`,
+  as for an unanswered login and this computer's own. The operator answers for
+  it as for the login itself. If the answer was `keep`,
+  Station still knows that somebody else was here, without the name.
 - `POST /api/pairing/requests/:requestId/confirm` records the answer to "Whose
   device is this?" for the login of a request marked `deviceOwner: 'ask'`:
   `bindVerifiedIdentity: true` for that person, `false` for the operator.
@@ -11651,12 +11875,12 @@ a person, or the Station app's own session on this computer with the access it w
 given: not one whose access was reduced, and never an Agent. Revoking works for a
 waiting token as for any other, from that session too.
 
-`POST /api/pairing/waiting-tokens/keep` with `{ tokenIds }` keeps several in one
-answer and returns `{ kept }`, the ids it kept: one that no longer waits is left
-as it is. Up to 200 ids, each once; anything else answers `400 invalid_request`.
+Tokens are kept one at a time: no address keeps several with one answer.
 
 For the owner, `GET /api/attention` carries one `access-tokens-waiting` entry for
-all tokens of the first two kinds, until each is kept or revoked.
+all tokens of the first two kinds, until each is kept or revoked. Where that
+reader may keep one from there, `nextToKeep` names the first of them (`id`,
+`name`, `ownerPrincipalId`, `scope`, and `madeBy` while its device is known).
 
 A call with a waiting token is refused like any other, and says why:
 `401 {"error": {"code": "authentication_required", "reason":
@@ -12105,6 +12329,7 @@ Each of these requests with a live operator session returns
 - `POST /api/pairing/devices/:deviceId/name`
 - `POST /api/pairing/devices/:deviceId/owner`
 - `POST /api/pairing/logins/owner`
+- `POST /api/pairing/logins/remove`
 - `POST /api/pairing/devices/:deviceId/machine-load`
 - `POST /api/pairing/requests/:requestId/account-consent`
 - `DELETE /api/pairing/devices/:deviceId`
@@ -12816,7 +13041,8 @@ uploads and 2 GiB of uploaded data. An upload that crosses either limit returns
 413 `library-full` with `persisted: false`. If an admitted upload loses access at
 a check before publication, Station returns 403 `library-access-changed` with
 `persisted: false` and leaves any previous file in place. An upload or removal
-the host refuses Station (a file permission) returns 503 `library-permission-denied`. A host
+the host refuses Station (a file permission) returns 503 `library-permission-denied`. On Windows,
+a folder that another program keeps open returns 503 `library-busy`. A host
 where the Library cannot verify files returns 503 with `library-filesystem-unsupported`
 (with `fsType`, such as `0x6969` for NFS or `hfs`), `library-proc-unavailable`
 (Linux without `/proc`) or `library-coarse-timestamps` (a volume whose

@@ -15,6 +15,13 @@
  * uses, which adds nothing a reader could not already have.
  */
 import {
+  causeChain,
+  DNS_CODES,
+  LOST_CODES,
+  REFUSED_CODES,
+  TIMEOUT_CODES,
+} from '../../providers/llm/connection-errors.js';
+import {
   ModelCatalogShapeError,
   providerHttpErrorStatus,
 } from '../../providers/registries/catalog-http.js';
@@ -82,31 +89,6 @@ function statusWords(status: number, request: Request): string {
   return 'The provider gave an unexpected answer. Check the address.';
 }
 
-const DNS_CODES: ReadonlySet<string> = new Set([
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'EAI_NONAME',
-  'EAI_NODATA',
-]);
-const REFUSED_CODES: ReadonlySet<string> = new Set([
-  'ECONNREFUSED',
-  'EHOSTUNREACH',
-  'ENETUNREACH',
-]);
-const LOST_CODES: ReadonlySet<string> = new Set([
-  'ECONNRESET',
-  'EPIPE',
-  'UND_ERR_SOCKET',
-  'UND_ERR_CLOSED',
-]);
-const TIMEOUT_CODES: ReadonlySet<string> = new Set([
-  'ETIMEDOUT',
-  'ECONNABORTED',
-  'ABORT_ERR',
-  'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_HEADERS_TIMEOUT',
-  'UND_ERR_BODY_TIMEOUT',
-]);
 const TLS_CODES: ReadonlySet<string> = new Set([
   'DEPTH_ZERO_SELF_SIGNED_CERT',
   'SELF_SIGNED_CERT_IN_CHAIN',
@@ -128,24 +110,6 @@ function wordsForCode(code: string): string | undefined {
   if (TIMEOUT_CODES.has(code)) return TIMEOUT_WORDS;
   if (TLS_CODES.has(code) || code.startsWith('ERR_TLS_')) return TLS_WORDS;
   return undefined;
-}
-
-/** How far down an error's `cause` chain a status or code is looked for. */
-const CAUSE_DEPTH = 5;
-
-/** The error and what caused it, nearest first, bounded. */
-function causeChain(error: unknown): object[] {
-  const chain: object[] = [];
-  let current: unknown = error;
-  while (current && typeof current === 'object' && chain.length < CAUSE_DEPTH) {
-    chain.push(current);
-    // ai-sdk wraps a failed retry; the failure that mattered is `lastError`.
-    const next =
-      (current as { cause?: unknown }).cause ??
-      (current as { lastError?: unknown }).lastError;
-    current = next;
-  }
-  return chain;
 }
 
 /**

@@ -247,7 +247,7 @@ export function ScheduleView() {
   const runStarted = useCallback(
     (job: SchedulerJob) => {
       setRunError(null);
-      showToast(`Started a run of '${jobLabel(job)}'.`);
+      showToast(`Started a run of '${jobLabel(job)}'.`, { tone: 'success' });
     },
     [showToast],
   );
@@ -268,7 +268,7 @@ export function ScheduleView() {
       const onError = (e: Error) => {
         const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
         setRunError({ authority, title, job });
-        showToast(title);
+        showToast(title, { tone: 'error' });
       };
       toggleJob.mutate(
         {

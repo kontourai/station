@@ -23,6 +23,7 @@ export function EngineSignInButton({
   variant,
   tone,
   size,
+  className,
 }: {
   engineId: string;
   engineName?: string;
@@ -30,7 +31,10 @@ export function EngineSignInButton({
   fallback?: ReactNode;
   /** A message waits where this is pressed; the sign-in says that it stays. */
   messageKept?: boolean;
-} & Pick<ComponentProps<typeof Button>, 'variant' | 'tone' | 'size'>) {
+} & Pick<
+  ComponentProps<typeof Button>,
+  'variant' | 'tone' | 'size' | 'className'
+>) {
   const { navigate } = useNavigationActions();
   const queryClient = useQueryClient();
   const mayNot = useMayNotSignIn(engineId, true);
@@ -42,6 +46,7 @@ export function EngineSignInButton({
         variant={variant}
         tone={tone}
         size={size}
+        className={className}
         aria-label={`Sign in to ${engineName}`}
         onClick={() =>
           signsInHere(engineId)

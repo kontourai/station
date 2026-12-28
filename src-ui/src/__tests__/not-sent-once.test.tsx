@@ -1,0 +1,108 @@
+/** @vitest-environment jsdom */
+/**
+ * A message whose answer got lost: this device calls it unsent, and Station,
+ * which had it, says so as well. The chat shows it once, as Station's entry.
+ */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { QueuedMessages } from '../components/chat/QueuedMessages';
+import { UnsentMessages } from '../components/chat/UnsentMessages';
+import { activeChatsStore } from '../contexts/active-chats-store';
+import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
+
+const KEY = 'soup';
+const TEXT = 'And a second soup';
+
+/** What a chat shows of the person's messages: bubbles, records and queue. */
+function Chat() {
+  const chat = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () => activeChatsStore.getSnapshot().menu,
+  );
+  return (
+    <>
+      {chat?.messages?.map((message) => (
+        <p key={message.id} data-check={chat.deliveryChecks?.[KEY]}>
+          {message.content}
+        </p>
+      ))}
+      <UnsentMessages sessionId="menu" messages={chat?.unsentMessages ?? []} />
+      <QueuedMessages
+        sessionId="menu"
+        messages={[]}
+        held={{
+          entries: [
+            {
+              conversationId: 'menu',
+              clientTurnId: KEY,
+              message: TEXT,
+              state: 'refused',
+              createdAt: '2026-12-28T00:00:00.000Z',
+            } as never,
+          ],
+          unavailable: false,
+          removing: false,
+          removalError: false,
+          onRemove: vi.fn(),
+          onRetry: vi.fn(),
+        }}
+        nextFirst
+      />
+    </>
+  );
+}
+
+beforeEach(() => {
+  activeChatsStore.initChat('menu', {
+    agentSlug: 'codex',
+    agentName: 'Codex',
+    title: 'Menu',
+  });
+});
+afterEach(() => {
+  cleanup();
+  activeChatsStore.removeChat('menu');
+});
+
+test.each([
+  [
+    'its bubble',
+    {
+      localSendKeys: [KEY],
+      messages: [
+        { id: 'm', role: 'user', content: TEXT, clientId: KEY, timestamp: 1 },
+      ] as never,
+    },
+  ],
+  [
+    'its record in the chat',
+    {
+      unsentMessages: [{ id: KEY, content: TEXT, reason: 'No.', at: 1 }],
+    },
+  ],
+])(
+  '%s goes once Station has it: one message, and it says "Not sent"',
+  (_, before) => {
+    activeChatsStore.updateChat('menu', before);
+    render(<Chat />);
+    const queue = screen.getByRole('button', { name: /pending message/ });
+    fireEvent.click(queue);
+    expect(screen.getAllByText(TEXT)).toHaveLength(2);
+    // What `handOver` leaves behind.
+    act(() =>
+      projectOutboundQueueEntries([], { discarded: [KEY], accepted: [] }),
+    );
+    expect(screen.getAllByText(TEXT)).toHaveLength(1);
+    expect(queue.textContent).toContain('Not sent');
+    expect(
+      activeChatsStore.getSnapshot().menu?.deliveryChecks?.[KEY],
+    ).toBeUndefined();
+  },
+);

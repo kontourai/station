@@ -12,7 +12,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -20,6 +19,7 @@ import {
 import { createRef, type ReactNode } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadMenus } from '../components/menu-loader';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -45,6 +45,7 @@ import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
 } from '../views/home/home-view-model';
+import { chooseOverflow } from './helpers/overflow-menu';
 
 const NOW = Date.parse('2026-09-23T20:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -129,7 +130,6 @@ function renderPanel(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={onCloseChat}
-      onOpenHistory={vi.fn()}
       now={NOW}
     />,
     { wrapper: withQueryClient },
@@ -238,8 +238,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const rows = items([FRESH, WORKED]);
     const { onCloseChat } = renderPanel(rows);
-
-    const drafts = screen.getByRole('region', { name: 'Idle' });
+    const drafts = screen.getByRole('region', { name: /^Not started/ });
     const discard = within(drafts).getByRole('button', {
       name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
     });
@@ -380,10 +379,10 @@ describe('#2312 discarding Drafts from the inbox', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(BUSY);
   });
 
-  it('keeps older drafts directly available in Open and discardable', () => {
+  it('keeps older drafts directly available under Not started and discardable', () => {
     const rows = items([FRESH, STALE]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Idle' });
+    const open = screen.getByRole('region', { name: /^Not started/ });
     expect(within(open).getByText(titleOf(rows, FRESH.threadId))).toBeTruthy();
     const staleTitle = titleOf(rows, STALE.threadId);
     expect(within(open).getByText(staleTitle)).toBeTruthy();
@@ -401,7 +400,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     };
     const rows = items([restarted]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Idle' });
+    const open = screen.getByRole('region', { name: /^Not started/ });
     expect(
       within(open).getByText(titleOf(rows, restarted.threadId)),
     ).toBeTruthy();
@@ -439,7 +438,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
       .closest('button')!;
     details.focus();
     fireEvent.contextMenu(details);
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseOverflow('More for selected conversations', 'Details');
     const sheet = await screen.findByRole('dialog', {
       name: `Details for ${staleTitle}`,
     });
@@ -475,7 +474,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
       .closest('button')!;
     freshDetails.focus();
     fireEvent.contextMenu(freshDetails);
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseOverflow('More for selected conversations', 'Details');
     const freshSheet = await screen.findByRole('dialog', {
       name: `Details for ${freshTitle}`,
     });

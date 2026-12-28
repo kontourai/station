@@ -322,12 +322,18 @@ describe('AgentActivitySetting on iOS', () => {
     expect(screen.queryByTestId('agent-activity')).toBeNull();
   });
 
-  it('says when Live Activities are off for Station and offers Settings', async () => {
+  it('says at once that alerts need Live Activities while they are off, and offers Settings', async () => {
     const { controller, commands, register } = await iosControllerFor({
       liveActivitiesEnabled: false,
     });
     renderWith(async () => controller);
 
+    // Said before anybody tries, because alerts can't be switched on without.
+    expect(
+      await screen.findByText(
+        "Alerts need Live Activities on this iPhone for now. Turn them on in the iPhone's Settings.",
+      ),
+    ).toBeTruthy();
     fireEvent.click(await toggle());
     fireEvent.click(
       await screen.findByRole('button', { name: 'Open Settings' }),

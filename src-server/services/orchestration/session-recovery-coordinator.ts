@@ -35,6 +35,7 @@ import {
   MAX_RECOVERY_HORIZON_MS,
   resolveRecoveryDueAt,
 } from '../connections/connection-recovery-policy.js';
+import type { AccessState } from '../ssh/environment-security-service.js';
 import { type CredentialRecoveryModule } from './credential-recovery-module.js';
 import type { EventStore } from './event-store.js';
 import type { RecoveryDispatchAdapter } from './recovery-dispatch-adapter.js';
@@ -180,6 +181,8 @@ export class SessionRecoveryCoordinator {
        * setting decides every stop, as before.
        */
       resumeChoices?: UsageLimitResumeChoices;
+      /** Whether whoever this chat is for may still start something here. */
+      accessState?: (threadId: string) => AccessState;
     },
   ) {
     this.credentialRecovery = options.credentialRecovery;
@@ -242,7 +245,9 @@ export class SessionRecoveryCoordinator {
     }
     for (const intent of this.ledger.pending()) {
       if (intent.outcome !== 'armed' || !intent.dueAt) continue;
-      this.schedule(intent.fingerprint, intent.dueAt);
+      // The owner may take longer to answer than a due time stays valid.
+      if (this.accessWaits(intent)) this.scheduleAccessLook(intent.fingerprint);
+      else this.schedule(intent.fingerprint, intent.dueAt);
     }
     void this.credentialRecovery?.reconcile();
   }
@@ -629,6 +634,12 @@ export class SessionRecoveryCoordinator {
   ): Promise<void> {
     if (this.disposed) return;
     if (!this.passesSourceTerminalFence(fingerprint)) return;
+    const due = this.ledger.find(fingerprint);
+    if (due?.outcome === 'armed' && this.accessWaits(due)) {
+      // Nobody can say yet, so nothing is sent and nothing is closed either.
+      this.scheduleAccessLook(fingerprint);
+      return;
+    }
     // A reconstructed due intent still gets the same credential-recovery
     // Module before ordinary replay. Its durable claim remains the authority.
     if (this.credentialRecovery) {
@@ -724,6 +735,7 @@ export class SessionRecoveryCoordinator {
         (current.outcome !== 'armed' && current.outcome !== 'manual')
       )
         return;
+      if (this.accessWaits(current)) return;
       const obstacle = this.dispatchObstacle(current);
       if (obstacle) {
         result = this.retireWaiting(current, 'canceled', obstacle)
@@ -779,6 +791,7 @@ export class SessionRecoveryCoordinator {
         (current.outcome !== 'armed' && current.outcome !== 'manual')
       )
         return;
+      if (this.accessWaits(current)) return;
       const obstacle = this.dispatchObstacle(current);
       if (obstacle) {
         result = this.retireWaiting(current, 'canceled', obstacle)
@@ -1619,6 +1632,21 @@ export class SessionRecoveryCoordinator {
     }
   }
 
+  /** The owner is still asked about whoever this is for. */
+  private accessWaits(intent: ConnectionRecoveryIntent): boolean {
+    return this.options.accessState?.(intent.threadId) === 'waits';
+  }
+
+  /** Asks again soon, however long ago the resume was due. */
+  private scheduleAccessLook(fingerprint: string): void {
+    this.schedule(
+      fingerprint,
+      new Date(
+        this.now().getTime() + SOURCE_TERMINAL_FENCE_RETRY_MS,
+      ).toISOString(),
+    );
+  }
+
   /**
    * #3157: why a due resume must not be sent: the conversation moved on, the
    * Session is waiting on the user, or the Session is gone.
@@ -1630,6 +1658,8 @@ export class SessionRecoveryCoordinator {
     const session = store.readSessionByThread(intent.threadId);
     if (session?.status === 'closed' || session?.status === 'dead')
       return 'session-ended';
+    if (this.options.accessState?.(intent.threadId) === 'ended')
+      return 'access-ended';
     const source = store.eventById(intent.threadId, intent.sourceEventId);
     if (
       source &&

@@ -85,6 +85,11 @@ interface CredentialProfileRecoveryDeps {
   /** Re-read server-owned retained Project authority after replay preparation. */
   assertRetainedWorkspaceAuthorized: (threadId: string) => Promise<void>;
   /**
+   * Whether whoever the chat is for still has access. The restart asked it, and
+   * it can end while the engine starts.
+   */
+  assertAccessStillStands: (threadId: string, provider: EngineId) => void;
+  /**
    * #2493: the session's standing confinement (its start stamp, or a
    * recorded `never`), which this replay's direct `adapter.sendTurn` must
    * carry exactly as an ordinary turn dispatch does. Never derived from the
@@ -252,6 +257,8 @@ export class CredentialProfileRecovery {
         input.modelOptions,
       );
       await this.deps.assertRetainedWorkspaceAuthorized(input.threadId);
+      // The last look: nothing waits from here to the engine.
+      this.deps.assertAccessStillStands(input.threadId, adapter.provider);
       sendInvoked = true;
       result = await runEngineOutsideStationServerScope(() =>
         adapter.sendTurn({

@@ -205,6 +205,16 @@ export function modelIdentityLabel(
   return modelDisplayLabel(id, catalog);
 }
 
+/** The advice an engine puts in its option's name: "Default (recommended)". */
+const RECOMMENDED = /\s*\(recommended\)$/i;
+
+/**
+ * The model beside its Agent's name in a closed control, which names what
+ * Start will use and recommends nothing. The picker keeps the whole name.
+ */
+export const namedModelLabel = (label: string): string =>
+  label.replace(RECOMMENDED, '') || label;
+
 /**
  * `modelListLabels` for a list that only recorded the ids, such as usage and a
  * chat's statistics: two rows never read alike with different numbers.

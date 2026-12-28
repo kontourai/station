@@ -1,10 +1,12 @@
 import { useCallback } from 'react';
+import { usePageOwnsChat } from '../../app-shell/chat-placement';
 import { useRegionModel } from '../../contexts/RegionModelContext';
 import {
   availablePlacements,
   useDockSlotDevice,
   useIsMobile,
 } from '../../hooks/useIsMobile';
+import { focusPage, panelHasFocus } from '../../regions/leave-panel';
 import {
   DOCK_REGION_IDS,
   type DockRegionId,
@@ -109,8 +111,11 @@ export interface RegionToggle {
    * at all (a Chat workspace layout). `maximized: false` goes with it in
    * both directions — a shell-less region has no maximized rendering to
    * return to, and nothing may carry a maximize across a hide.
+   *
+   * `fromPanel`: the keyboard was in this panel before the press, which a
+   * click has already moved away; hiding then sends it to the page.
    */
-  onToggle: () => void;
+  onToggle: (fromPanel?: boolean) => void;
 }
 
 interface RegionSurfaceMenu {
@@ -194,6 +199,9 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
   const available = availablePlacements(useDockSlotDevice());
   const isMobile = useIsMobile();
   const bottomOnly = available.length === 1;
+  // Where the page shows Chat, the panels hold none to show or hide, and a
+  // device with a single dock draws no dock at all.
+  const pageOwnsChat = usePageOwnsChat();
 
   const toggleSurface = useCallback(
     (surface: RegisteredSurface) => model.toggleSurface(surface.id),
@@ -298,16 +306,17 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
       label: regionLabel(region),
       // Resolved rather than registry-read, so an instance-keyed pane (#2049)
       // names itself in the tooltip by its prefix's generic title.
-      paneTitles: state.panes.map(
-        (id) => resolveRegionSurface(id)?.title ?? id,
-      ),
+      paneTitles: state.panes
+        .filter((id) => id !== 'chat' || !pageOwnsChat)
+        .map((id) => resolveRegionSurface(id)?.title ?? id),
       // The REGION's visibility, not "visible and occupied" (#2153): a
       // visible empty region is on screen — its bar over a placeholder — so
       // reporting it unpressed would have the control contradict what the
       // user can see.
       visible: state.visible,
-      onToggle: () => {
+      onToggle: (fromPanel = panelHasFocus(region)) => {
         const open = !state.visible;
+        if (!open && fromPanel) focusPage();
         const applyRegionVisibility = regionVisibilityApplier(region);
         // The mounted shell's route first, so this control and that region's
         // chevron are the one act (#2155). Read at PRESS time, not at render
@@ -331,7 +340,7 @@ export function useRegionSurfaceMenu(): RegionSurfaceMenu {
     commandsInOverflowMenu: bottomOnly && isMobile,
     surfaceList,
     toggleSurface,
-    menuItems: bottomOnly ? foldedMenuItems() : [],
+    menuItems: bottomOnly && !pageOwnsChat ? foldedMenuItems() : [],
     // One toggle per dock region THIS device can use, in screen order. A
     // folded device has one dock and no toggles: its folded menu is the
     // per-region control there.

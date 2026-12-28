@@ -46,6 +46,7 @@ export function useShareReceiver({
                 "Couldn't receive the shared item.",
                 describeStationFailure(error),
               ),
+              { tone: 'error' },
             );
           },
         );
@@ -53,7 +54,9 @@ export function useShareReceiver({
       })
       .catch(() => {
         if (!disposed)
-          showToast('Station could not initialize native sharing.');
+          showToast('Station could not initialize native sharing.', {
+            tone: 'error',
+          });
       });
     return () => {
       disposed = true;

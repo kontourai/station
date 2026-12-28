@@ -720,7 +720,8 @@ describe('project guest administration over the production composition', () => {
           ).id,
           kind: 'account',
         },
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return pairing.exchange({
         offerId: offer.offerId,
@@ -743,7 +744,8 @@ describe('project guest administration over the production composition', () => {
         pending.requestId,
         { ...operatorApproval },
         undefined,
-        { matchNumber: pending.matchNumber, mayDeny: true },
+        // The approver ticks everything the device asks for.
+        { matchNumber: pending.matchNumber, mayDeny: true, scope },
       );
       return pairing.exchange({
         offerId: offer.offerId,

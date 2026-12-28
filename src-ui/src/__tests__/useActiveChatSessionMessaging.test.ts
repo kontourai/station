@@ -505,6 +505,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
             onClick: expect.any(Function),
           }),
         ],
+        'success',
       );
       const open = memoryNotice.showToast.mock.calls[0]![3][0].onClick;
       open();
@@ -2628,6 +2629,64 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     ).toBeUndefined();
   });
 
+  it('keeps an existing draft and offers a fork only after a verified refusal of the new send', async () => {
+    activeChatsStore.updateChat(sessionId, {
+      conversationId: 'conv-durable',
+      orchestrationSessionStarted: true,
+    });
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'Unconfirmed start',
+        'conversation_start_unconfirmed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'Check the route');
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe(
+      'Check the route',
+    );
+    expect(addEphemeralMessageMock).toHaveBeenCalledWith(
+      sessionId,
+      expect.objectContaining({
+        continueInNewChat: {},
+        content:
+          "Station can't tell if this chat is still starting. Your new message wasn't sent.",
+      }),
+    );
+    expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+  });
+
+  it('a refused first start puts the message back in the new chat composer', async () => {
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'The engine stopped before it could start the chat. Nothing was sent.',
+        'provider_session_start_failed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'codex',
+        undefined,
+        'Print the harbor timetable',
+      );
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    expect(chat?.input).toBe('Print the harbor timetable');
+    expect(chat?.orchestrationSessionStarted).not.toBe(true);
+    expect(chat?.messages?.at(-1)).toMatchObject({
+      content: 'Print the harbor timetable',
+      deliveryNotice: { state: 'not-sent' },
+    });
+    expect(chat?.conversationOpenFailed).not.toBe(true);
+  });
+
   // The server wraps every failed engine start in SESSION_START_INDETERMINATE.
   // The engine's own failure must still be translated (an expired login
   // stays "sign-in has expired"), but the notice must not offer a blind
@@ -2914,11 +2973,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice).not.toContain('Validation failed');
   });
 
-  // The route's own refusal body for an engine that cannot take the attached
-  // images (`orchestration.ts` dispatch catch + the forwarded
-  // `attachment_input_unsupported` code), thrown by the REAL fetcher. The
-  // generic fallback called it possibly "temporary" and offered Retry, which
-  // sends the same attachments into the same refusal.
+  // Use the real fetcher to decode a refused file. The generic fallback
+  // offered Retry, which would send the same file into the same refusal.
   it('an attachment refusal is not presented as transient: no Retry, a Remove attachments action', async () => {
     const actual = await vi.importActual<
       typeof import('@kontourai/station-sdk/client')
@@ -2928,7 +2984,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       new Response(
         JSON.stringify({
           success: false,
-          error: 'This engine did not advertise image attachment support.',
+          error: 'This engine does not support file attachments.',
           receipt: {
             commandId: 'cmd-1',
             commandType: 'sendTurn',
@@ -2970,6 +3026,10 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     );
     expect(notice?.content).toContain('Nothing was sent.');
     expect(notice?.content).not.toContain('Retrying may help');
+    expect(notice?.content).not.toMatch(/try again/i);
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(chat?.input).toBe('look');
+    expect(chat?.attachmentStages).toEqual([stagedSnapshot]);
     expect(notice?.action?.label).toBe('Remove attachments');
     // The handshake answer the composer reads is re-read, not left cached.
     expect(invalidateMock).toHaveBeenCalledWith(['connections', 'engines']);
@@ -3866,30 +3926,22 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
   });
 
-  // archive#3686. Two things are asserted together on purpose: the COPY
-  // differs by cause, and everything else — the durable enqueue, its
-  // arguments, the resulting status — is identical. The fix claims queueing
-  // behaviour is untouched and only the claim to the user changed; a test that
-  // checked copy alone would let a cause-specific enqueue regression through
-  //which would lose the message on reload.
+  // The durable enqueue, its arguments and the resulting status are the same
+  // whatever the browser says about the network, and the message's own note is
+  // the only thing that speaks: no second notice in the transcript.
   const undeliverableCases = [
     {
       name: 'a send that threw while the browser reports a network',
       onLine: true,
-      expected: "Send wasn't confirmed — queued to retry automatically",
-      forbidden: /offline/i,
     },
     {
       name: 'a send that threw while the browser reports no network',
       onLine: false,
-      expected:
-        'Your browser reports no network — queued to retry automatically',
-      forbidden: /couldn't reach/i,
     },
   ] as const;
 
   for (const testCase of undeliverableCases) {
-    it(`queues ${testCase.name} identically, and says only what it observed`, async () => {
+    it(`queues ${testCase.name} identically, without a second notice`, async () => {
       // jsdom inherits `onLine` from Navigator.prototype, so cleanup must
       // DELETE the injected own property; a restore-if-present cleanup never
       // runs and leaks the value into later tests.
@@ -3924,18 +3976,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
           expect.objectContaining({ content: 'send later' }),
         ]);
 
-        // Only this differs.
-        const notice = chat?.ephemeralMessages?.at(-1);
-        expect(notice?.content).toBe(testCase.expected);
-        expect(notice?.content).not.toMatch(testCase.forbidden);
-        // The message may already have reached Station: Discard asks first.
-        expect(notice?.action?.label).toBe('Discard…');
-        expect(notice?.action?.confirm).toBe('unconfirmed-discard');
-        // The composer repeats this notice's Discard while a short dock hides
-        // the transcript; it finds the notice by this flag, which a send
-        // failure (the composer's other repeated line) must not carry.
-        expect(notice?.queuedRetry).toBe(true);
-        expect(notice?.sendFailure).toBeUndefined();
+        expect(chat?.ephemeralMessages ?? []).toEqual([]);
       } finally {
         delete (window.navigator as { onLine?: unknown }).onLine;
       }
@@ -3971,43 +4012,6 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     } finally {
       delete (window.navigator as { onLine?: unknown }).onLine;
     }
-  });
-
-  it('awaits the original offline Discard and surfaces durable-delete rejection', async () => {
-    sendExecutionMessageMock.mockRejectedValueOnce(new TypeError('offline'));
-    let rejectDelete!: (error: Error) => void;
-    discardOutboundTurnMock.mockImplementationOnce(
-      () =>
-        new Promise<void>((_resolve, reject) => {
-          rejectDelete = reject;
-        }),
-    );
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-
-    await act(async () => {
-      await result.current(sessionId, 'codex', undefined, 'send later');
-    });
-    const discard = activeChatsStore
-      .getSnapshot()
-      [sessionId]?.ephemeralMessages?.at(-1)?.action?.handler;
-
-    let discardRequest!: Promise<unknown>;
-    act(() => {
-      discardRequest = Promise.resolve(discard?.());
-    });
-    expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('queued');
-    await vi.waitFor(() => {
-      expect(rejectDelete).toBeTypeOf('function');
-    });
-
-    await act(async () => {
-      rejectDelete(new Error('disk full'));
-      await discardRequest;
-    });
-    expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
-      status: 'error',
-      error: 'Discard failed: Try again in a moment.',
-    });
   });
 
   it('gives the words back when neither Station nor this browser can take them', async () => {

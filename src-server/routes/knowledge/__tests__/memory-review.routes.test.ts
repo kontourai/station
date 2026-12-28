@@ -93,6 +93,7 @@ async function setup() {
     mayReadRoot: async (_request, root) =>
       state.allowRead && root.readPolicy?.ownerId === OWNER,
     review,
+    cleanDeleted: async () => true,
     // Stands in for the host's reading of the authenticated request.
     reviewerKind: (request) =>
       request.headers.get('x-test-kind') === 'human' ? 'human' : 'agent',
@@ -1073,6 +1074,7 @@ test('a private draft reaches a fresh chat only after review, and an approved co
       createMemoryRoutes({
         ...access,
         authority: () => ({ scope: owner, assertCurrent: () => {} }),
+        cleanDeleted: async () => true,
         reviewerKind: () => 'human',
       }),
     );

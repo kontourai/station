@@ -21,9 +21,11 @@ import { APICallError } from 'ai';
 import {
   findModelProviderError,
   MODEL_PROVIDER_CREDENTIALS_REJECTED,
+  MODEL_PROVIDER_STOPPED_ANSWERING,
   modelProviderErrorStatus,
   modelProviderFailureKind,
   modelProviderFailureMessage,
+  modelProviderStoppedAnswering,
 } from '../../providers/model-provider-failure.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { outwardTransportError } from '../../utils/outward-error.js';
@@ -485,8 +487,8 @@ function outwardFailureStatus(error: unknown): {
  * message: a provider error's text is remote-controlled and has carried
  * response bodies and secrets. It is the status sentence when a provider
  * status is known, the unnumbered credentials sentence when the refusal was
- * inferred, Station's own abort constant for an abort, else the fixed
- * outward generic.
+ * inferred, Station's own abort constant for an abort, the fixed sentence for a
+ * provider that went away, else the fixed outward generic.
  */
 export function outwardTurnFailureText(error: unknown): string {
   if (
@@ -504,6 +506,8 @@ export function outwardTurnFailureText(error: unknown): string {
   if (error instanceof Error && error.message === STREAM_ABORTED_BY_CLIENT) {
     return STREAM_ABORTED_BY_CLIENT;
   }
+  if (modelProviderStoppedAnswering(error))
+    return MODEL_PROVIDER_STOPPED_ANSWERING;
   return outwardTransportError('sse');
 }
 
@@ -540,6 +544,9 @@ export async function writeSSEError(
         ? { failureKind: modelProviderFailureKind(error) }
         : {}),
       ...(statusInferred ? { statusInferred } : {}),
+      ...(statusCode === undefined && modelProviderStoppedAnswering(error)
+        ? { stoppedAnswering: true }
+        : {}),
     })}\n\n`,
   );
 }

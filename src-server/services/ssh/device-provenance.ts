@@ -10,17 +10,13 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  constants,
-  existsSync,
-  fsyncSync,
-  openSync,
-  readFileSync,
-  writeSync,
-} from 'node:fs';
+import { closeSync, constants, fsyncSync, openSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  fsyncDirectorySync,
+  renameFileSyncRetrying,
+} from '@kontourai/station-shared/fs-windows-compat';
+import { readIfThere } from './read-if-there.js';
 
 const DEVICE_PROVENANCE_FILE = 'device-provenance.json';
 
@@ -154,9 +150,9 @@ export class DeviceProvenanceStore {
   /** A file that exists but cannot be read fails closed: startup refuses. */
   constructor(securityDirectory: string) {
     this.#path = join(securityDirectory, DEVICE_PROVENANCE_FILE);
-    this.#state = existsSync(this.#path)
-      ? parse(readFileSync(this.#path, 'utf8'))
-      : { version: 1, devices: {} };
+    const stored = readIfThere(this.#path);
+    this.#state =
+      stored === undefined ? { version: 1, devices: {} } : parse(stored);
   }
 
   /** Who approved `deviceId`; unknown for a device paired before this. */
@@ -297,5 +293,7 @@ export class DeviceProvenanceStore {
       closeSync(descriptor);
     }
     renameFileSyncRetrying(temporary, this.#path);
+    // Else a power cut can bring the earlier file back.
+    fsyncDirectorySync(dirname(this.#path));
   }
 }

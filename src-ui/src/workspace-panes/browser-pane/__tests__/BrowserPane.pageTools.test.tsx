@@ -158,6 +158,7 @@ function renderPane(routes: Record<string, Route>) {
   render(
     <QueryClientProvider client={client}>
       <BrowserPane
+        paneKey="pane-1"
         projectSlug="alpha"
         target={{ kind: 'session', browserSessionId: SESSION }}
         onAttach={vi.fn()}

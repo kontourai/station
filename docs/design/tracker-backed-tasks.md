@@ -220,7 +220,7 @@ what is risky.
 - An open question on a Task that is not done or canceled puts the Task in
   **Needs you**. The Tasks list carries `openQuestionCount`, and the existing
   Task fold on Home and in the inbox reads it: the Task's word becomes
-  "Task · Needs input" in the Needs you lane until the question is answered.
+  "Task · Question" in the Needs you lane until the question is answered.
 
 Agents cannot change a Task's status, and memory writes never touch it or the
 Task document. Status changes remain person-only, and close-on-merge is
@@ -247,8 +247,8 @@ document, with agents appending entries. Two findings replaced it.
   record and the claim. The brief derives that layer from the event store
   instead, and Task memory keeps only what no record holds: judgment.
 
-The Task document stays the person-authored brief that Start Task seeds from
-the issue. Nothing parses memory out of it.
+The Task's Plan stays the text people write, which Start Task fills from the
+issue. Nothing parses memory out of it.
 
 ## Session brief
 
@@ -256,9 +256,11 @@ When a Session is dispatched for a Task, it receives a Task brief before its
 first turn. The brief is a snapshot pinned to a digest, composed in this
 order:
 
-1. the Task (title, id, document revision, goal), its linked work item
-   re-read at dispatch, the [tracker follow-ups](#tracker-follow-ups)
-   recorded so far (when any were), and the Task document as written;
+1. the Task (title, id, Plan revision), its linked work item re-read at
+   dispatch, the [tracker follow-ups](#tracker-follow-ups) recorded so far
+   (when any were), and the Plan as written. While the Plan is empty, the
+   description the Task was made with stands in its place as the goal; the
+   two are never sent together;
 2. the Task summary, in full, with its revision and author;
 3. standing decisions and answers a person chose to keep in future briefs;
 4. open questions, each with who asked;
@@ -285,8 +287,8 @@ appear as counts. The full record remains available through `all_records`.
 **Quoted data.** Everything that agents, people or a public tracker wrote is
 rendered as quoted lines, each prefixed `> `, under a line that says who
 wrote it: "agents and people on this Task" or "people outside Station
-(public tracker content)". That covers the Task's title and goal, the Task
-document, the summary, each record's text, a Session's last request, and
+(public tracker content)". That covers the Task's title and goal, the Plan,
+the summary, each record's text, a Session's last request, and
 the tracker item's title, labels and comments, and the text of each
 tracker follow-up. Every line terminator JS and
 Unicode recognise splits a line, so no quoted line can equal one of
@@ -330,7 +332,7 @@ above:
   rises from 4000 to 4000 + 1 + the brief bound for this reason.
 - **The bound** is the existing 16,000-character Task-room bound, applied to
   the whole rendered brief. Each fixed part has its own cap: goal 1,000, the
-  Task document 2,500 (800 once a summary exists, since the summary then
+  Plan 3,500 (1,800 once a summary exists, since the summary then
   carries what is true now), five tracker comments of 400, and a 400-character
   labels line. The summary is shown whole; its cap is a refusal at write
   time. Quoting adds two characters a line, so a quoted summary may run to
@@ -338,9 +340,9 @@ above:
   with a note naming `include: "summary_history"`. Quoting makes every fixed
   part longer, so the caps alone no longer leave room for a record when
   every part is at its worst. The newest standing record's line is reserved
-  instead: when the fixed parts leave too little, what the Task document
-  shows shrinks first, then what the summary shows. The document is cut with
-  a note, or left out with a note saying the Task document has it, and is
+  instead: when the fixed parts leave too little, what the Plan
+  shows shrinks first, then what the summary shows. The Plan is cut with
+  a note, or left out with a note saying the Plan has it, and is
   never replaced by a note longer than itself; the summary shrinks no
   further than a `(cut)` marker. In the worst case every part allows, the
   newest record fits. Records

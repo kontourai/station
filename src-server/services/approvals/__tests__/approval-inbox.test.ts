@@ -6,7 +6,7 @@ import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/te
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createElicitationCallback } from '../../../runtime/conversation/stream-orchestrator.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
-import { isCardAlerted } from '../../notifications/delivery/card-alerted-categories.js';
+import { ON_ACTIVITY_CARD_METADATA_KEY } from '../../notifications/delivery/card-alerted-categories.js';
 import { NotificationService } from '../../notifications/notification-service.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import type { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -1225,8 +1225,8 @@ describe('approval inbox notifications', () => {
     ],
     ['a plain managed chat', undefined, false, false],
   ])(
-    'a registry approval from %s (relay thread %s, ephemeral %s) is card-alerted: %s',
-    async (_label, orchestrationThreadId, ephemeral, cardAlerted) => {
+    'a registry approval from %s (relay thread %s, ephemeral %s) is marked as on the card: %s',
+    async (_label, orchestrationThreadId, ephemeral, onCard) => {
       vi.mocked(orchestrationService.isEphemeralSession).mockImplementation(
         (threadId) => {
           if (ephemeral === 'throws')
@@ -1251,7 +1251,9 @@ describe('approval inbox notifications', () => {
         requestKind: 'registry',
         sessionId: 'thread-7',
       });
-      expect(isCardAlerted(registry!)).toBe(cardAlerted);
+      expect(registry?.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true).toBe(
+        onCard,
+      );
 
       if (orchestrationThreadId) {
         const requestId = registry?.metadata?.approvalId as string;
@@ -1275,7 +1277,9 @@ describe('approval inbox notifications', () => {
           requestKind: 'orchestration',
           requestEventId: 'approval-opened',
         });
-        expect(isCardAlerted(row)).toBe(cardAlerted);
+        expect(row.metadata?.[ON_ACTIVITY_CARD_METADATA_KEY] === true).toBe(
+          onCard,
+        );
         vi.mocked(orchestrationService.dispatch).mockImplementationOnce(
           async (command) => {
             expect(command).toMatchObject({

@@ -22,7 +22,7 @@ export function SessionOutputInspector({
   requestScope: StationBasisPaneRequestScope;
   returnFocusTarget: HTMLElement | null;
   onClose(): void;
-  onUnavailable(): void;
+  onUnavailable?(): void;
 }) {
   const inspection = useSessionOutputInspection(
     row.output.ref.sessionId,
@@ -48,17 +48,17 @@ export function SessionOutputInspector({
     },
     [imageUrl],
   );
-  // Station answered, and could not read the file: that is said here. Any other
-  // refusal may mean that this reader lost access, so the window closes.
+  // The pane resets its selection on lost access. In Details the dialog
+  // itself reports the refusal, without showing any previous content.
   const { error } = inspection;
   const unreadable =
     error instanceof SessionOutputsRequestError && error.status === 503;
   const changed = unreadable && error.code === 'session-output-changed';
   const folderGone = unreadable && error.code === 'session-output-folder-gone';
-  const closes = !!error && !unreadable;
+  const unavailable = !!error && !unreadable;
   useEffect(() => {
-    if (closes) onUnavailable();
-  }, [closes, onUnavailable]);
+    if (unavailable) onUnavailable?.();
+  }, [unavailable, onUnavailable]);
   return (
     <ResponsiveDialogSurface
       layer="dialog"
@@ -74,7 +74,7 @@ export function SessionOutputInspector({
       {inspection.isLoading ? (
         <SkeletonBlock count={3} label="Loading output" />
       ) : null}
-      {closes ? <ErrorState title="This output is unavailable." /> : null}
+      {unavailable ? <ErrorState title="This output is unavailable." /> : null}
       {changed ? (
         <ErrorState
           title="This isn't the file the agent delivered any more"

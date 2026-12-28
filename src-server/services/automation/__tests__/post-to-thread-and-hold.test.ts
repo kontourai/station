@@ -176,14 +176,17 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       ledger: () => ledger,
       existingLedger: () => ledger,
       taskGraph: {
-        createTaskIdempotent: async () => {
-          throw new Error('post-to-thread must not create a Task');
-        },
+        by: () =>
+          ({
+            createTaskIdempotent: async () => {
+              throw new Error('post-to-thread must not create a Task');
+            },
+            updateTaskStatus: async () => {
+              throw new Error('post-to-thread must not update a Task');
+            },
+            recordAutomationTaskRun: async () => undefined,
+          }) as never,
         readTaskView: () => null,
-        updateTaskStatus: async () => {
-          throw new Error('post-to-thread must not update a Task');
-        },
-        recordAutomationTaskRun: async () => undefined,
       },
       taskDispatcher: {} as never,
       orchestration: {
@@ -695,14 +698,17 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       ledger: () => ledger,
       existingLedger: () => ledger,
       taskGraph: {
-        createTaskIdempotent: async () => {
-          throw new Error('post-to-thread must not create a Task');
-        },
+        by: () =>
+          ({
+            createTaskIdempotent: async () => {
+              throw new Error('post-to-thread must not create a Task');
+            },
+            updateTaskStatus: async () => {
+              throw new Error('post-to-thread must not update a Task');
+            },
+            recordAutomationTaskRun: async () => undefined,
+          }) as never,
         readTaskView: () => null,
-        updateTaskStatus: async () => {
-          throw Error('post-to-thread cannot update Tasks');
-        },
-        recordAutomationTaskRun: async () => undefined,
       },
       taskDispatcher: {} as never,
       orchestration: {

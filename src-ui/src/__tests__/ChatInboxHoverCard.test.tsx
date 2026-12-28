@@ -29,7 +29,6 @@ import { SESSION_INVENTORY_V2 } from '@kontourai/station-contracts/session-inven
 import {
   type OrchestrationSessionSummary,
   useGitStatusQuery,
-  useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
@@ -44,12 +43,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
-import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import {
   buildOrchestrationItems,
   type HomeWorkItem,
 } from '../views/home/home-view-model';
-import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 
 vi.mock(
@@ -200,10 +197,9 @@ function renderRow(
   );
 }
 
-function hoverRow() {
-  fireEvent.pointerEnter(screen.getByTestId('inbox-row'), {
-    pointerType: 'mouse',
-  });
+function hoverRow(pointerType = 'mouse') {
+  fireEvent.pointerEnter(screen.getByTestId('inbox-row'), { pointerType });
+  fireEvent.pointerMove(screen.getByTestId('inbox-row'), { pointerType });
 }
 
 async function openCard(
@@ -241,7 +237,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('turn durations in the row and its hover card', () => {
   it.each([
     ['Working', '22m', false],
-    ['No progress', '22m · quiet 5m', true],
+    ['Quiet', '22m · quiet 5m', true],
   ] as const)(
     'shows matching compact time for %s',
     async (status, duration, quiet) => {
@@ -280,10 +276,13 @@ describe('turn durations in the row and its hover card', () => {
 
       const card = within(await screen.findByTestId('inbox-row-hover-card'));
       const cardStatus = card.getByText('Status').nextElementSibling;
-      const cardTime = card.getByText(duration);
+      // The card says the word right before it, so only the quiet time follows.
+      const cardTime = within(cardStatus as HTMLElement).getByText(
+        quiet ? '5m' : duration,
+      );
       expect(cardStatus?.textContent).toContain(`${status} · `);
       expect(cardTime.closest('dd')).toBe(cardStatus);
-      expect(cardTime.textContent).toBe(rowTime.textContent);
+      expect(rowTime.textContent).toContain(cardTime.textContent);
     },
   );
 });
@@ -304,11 +303,23 @@ describe('inbox hover card opening (through the real row)', () => {
 
   it('a touch pointer never opens the card', async () => {
     renderRow(workItem());
+    hoverRow('touch');
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
+  });
+
+  // `inbox-swipe.browser.test.tsx` has the browser's own events.
+  it('a row that came under a resting pointer opens it with the first move', async () => {
+    renderRow(workItem());
     fireEvent.pointerEnter(screen.getByTestId('inbox-row'), {
-      pointerType: 'touch',
+      pointerType: 'mouse',
     });
     await new Promise((resolve) => setTimeout(resolve, 450));
     expect(screen.queryByTestId('inbox-row-hover-card')).toBeNull();
+    fireEvent.pointerMove(screen.getByTestId('inbox-row'), {
+      pointerType: 'mouse',
+    });
+    await screen.findByTestId('inbox-row-hover-card');
   });
 
   it('leaving the row closes the card', async () => {
@@ -615,12 +626,7 @@ describe('inbox hover card basis section', () => {
   });
 });
 
-/**
- * Home's work rows are the same row, so their cards carry the same git
- * section — resolved from the session records by the dock's own derivation
- * (`useGitLocationByThreadId`), never a second one.
- */
-describe('the git section on Home', () => {
+describe('a delegated chat of another Station', () => {
   function homeSession(
     over: Partial<OrchestrationSessionSummary> = {},
   ): OrchestrationSessionSummary {
@@ -641,54 +647,6 @@ describe('the git section on Home', () => {
       ...over,
     } satisfies OrchestrationSessionSummary as OrchestrationSessionSummary;
   }
-
-  function HomeRows({ items }: { items: HomeWorkItem[] }) {
-    const lanes = useHomeWorkLanes(items);
-    return (
-      <HomeRecentWorkSection
-        lanes={lanes}
-        workItems={items}
-        workLoading={false}
-        workDegraded={false}
-        workError={false}
-        agents={[]}
-        remoteUnavailable={[]}
-        remoteAuthenticationRequired={[]}
-        onOpen={vi.fn()}
-        onRetry={vi.fn()}
-      />
-    );
-  }
-
-  async function openHomeCard(session: OrchestrationSessionSummary) {
-    // The server's session list, as the dock and Home both read it.
-    vi.mocked(useOrchestrationSessionsQuery).mockImplementation(((config?: {
-      select?: (rows: OrchestrationSessionSummary[]) => unknown;
-    }) => ({
-      data: config?.select ? config.select([session]) : [session],
-    })) as never);
-    render(
-      <QueryClientProvider client={queryClient}>
-        <HomeRows items={buildOrchestrationItems([session], [])} />
-      </QueryClientProvider>,
-    );
-    await userEvent.setup().tab();
-    return screen.findByTestId('inbox-row-hover-card');
-  }
-
-  it("a Home row's card reads git at its session's folder and names the branch", async () => {
-    vi.mocked(useGitStatusQuery).mockReturnValue({
-      data: { ...gitRepo(), branch: 'feat/release-gate' },
-      isLoading: false,
-      error: null,
-    } as never);
-    const card = await openHomeCard(homeSession());
-    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)![0]).toEqual({
-      projectSlug: 'station',
-      workingDir: '/repo/station-worktrees/release-gate',
-    });
-    expect(card.textContent).toContain('feat/release-gate');
-  });
 
   it('keeps the sender record readable without looking up the receiver conversation on the host', async () => {
     const session = homeSession({
@@ -711,12 +669,6 @@ describe('the git section on Home', () => {
     expect(getConversationPullRequestLinks).not.toHaveBeenCalled();
     expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
     expect(card.textContent).not.toContain('Pull requests');
-  });
-
-  it('a Home row whose session names no Project reads no git', async () => {
-    const card = await openHomeCard(homeSession({ projectSlug: undefined }));
-    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)![0]).toBeNull();
-    expect(card.textContent).not.toContain('Git');
   });
 });
 

@@ -10,7 +10,7 @@ import type {
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
 import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   buildLongSessionTurns,
   createLongSessionEventWindowHandler,
@@ -28,6 +28,12 @@ import {
   test,
 } from './helpers/peer-chat-stations';
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
+
+/** The line on a message whose send got no answer. */
+const noAnswerYet = (page: Page) =>
+  page.locator('.chat-messages .message-delivery__label').filter({
+    hasText: /^No answer yet\. Resends only if it never arrived\.$/,
+  });
 
 test.use({ hostModel: true });
 test.setTimeout(600_000);
@@ -143,9 +149,9 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await composer.fill('Check this local lost acknowledgement.');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => streams.length).toBe(6);
-  await expect(
-    page.getByRole('button', { name: 'Check', exact: true }),
-  ).toBeVisible();
+  // Station looks by itself, so the message says that and offers no Check.
+  await expect(noAnswerYet(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Check/ })).toHaveCount(0);
   await expect(
     transcript.getByText('Check this local lost acknowledgement.', {
       exact: true,
@@ -154,13 +160,10 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await captureConnectionState(page, testInfo, 'host-uncertain');
   streams[5]!.stream.text('The local uncertain turn ran once.');
   streams[5]!.stream.finish();
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
   await page.evaluate(() =>
     window.stationConnectionFaults.releaseDeliveryLookups(),
   );
-  await expect(
-    page.getByRole('button', { name: 'Check', exact: true }),
-  ).toHaveCount(0);
+  await expect(noAnswerYet(page)).toHaveCount(0);
   await page.evaluate(() => {
     window.stationConnectionFaults.disconnectObservation(false);
     window.stationConnectionFaults.releaseEventReconnects();
@@ -231,18 +234,27 @@ test.describe('delivery recovery in the dock', () => {
     streams[1]!.stream.text('The follow-up ran once.');
     streams[1]!.stream.finish();
     const trigger = page.getByRole('button', {
-      name: 'Queue · 1 pending',
+      name: 'Waiting · 1',
       exact: true,
     });
-    const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
-    const check = queue.getByRole('button', { name: 'Check', exact: true });
+    const queue = page.getByRole('dialog', {
+      name: 'Waiting messages',
+      exact: true,
+    });
+    // Station looks by itself: no Check, and nothing it finds moves the draft.
+    const check = queue.getByRole('button', { name: /^Check/ });
+    const more = queue.getByRole('button', { name: 'More delivery actions' });
     await expect(trigger).toBeVisible();
     await composer.fill(draft);
     await trigger.press('Enter');
     await expect(queue).toContainText(sent);
-    await check.press('Enter');
-    await expect(queue.getByRole('alert')).toHaveText(/\S/);
-    await expect(check).toBeFocused();
+    await expect(check).toHaveCount(0);
+    await more.press('Enter');
+    await expect(
+      page.getByRole('menuitem', { name: 'Discard…' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(queue).toBeHidden();
     await expect(composer).toHaveValue(draft);
@@ -250,10 +262,9 @@ test.describe('delivery recovery in the dock', () => {
     await page.setViewportSize({ width: 390, height: 900 });
     await trigger.tap();
     await expect(queue).toContainText(sent);
-    await expect(check).toBeInViewport({ ratio: 1 });
-    await check.tap();
-    await expect(queue.getByRole('alert')).toHaveText(/\S/);
-    await queue.getByRole('button', { name: 'Close queue' }).tap();
+    await expect(more).toBeInViewport({ ratio: 1 });
+    await expect(check).toHaveCount(0);
+    await queue.getByRole('button', { name: 'Close waiting messages' }).tap();
     await expect(composer).toHaveValue(draft);
     await expect(trigger).toBeVisible();
 
@@ -1132,16 +1143,19 @@ for (const layout of ['desktop', 'mobile'] as const) {
         const openMobileDetails = async () => {
           await firstRow.press('Shift+F10');
           await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
-          const details = inbox
+          const more = inbox
             .getByRole('region', {
               name: 'Selected conversations',
               exact: true,
             })
-            .getByRole('button', { name: 'Details', exact: true });
-          const bounds = await details.boundingBox();
+            .getByRole('button', { name: 'More for selected conversations' });
+          const bounds = await more.boundingBox();
           expect(bounds?.width).toBeGreaterThanOrEqual(44);
           expect(bounds?.height).toBeGreaterThanOrEqual(44);
-          await details.click();
+          await more.click();
+          await page
+            .getByRole('menuitem', { name: 'Details', exact: true })
+            .click();
           await expect(detailsSheet).toBeVisible();
         };
         if (layout === 'mobile') {

@@ -78,7 +78,7 @@ let tasks: Array<{
   projectId: string;
   title: string;
   priority: 'normal';
-  status: 'todo' | 'ready' | 'in_progress' | 'done';
+  status: 'todo' | 'ready' | 'in_progress' | 'blocked' | 'done';
   createdAt: string;
   updatedAt: string;
   description: string;
@@ -179,6 +179,7 @@ const summary = (threadId: string, overrides: Record<string, unknown>) => ({
 vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({
+    updateParams: vi.fn(),
     navigate: (pathname: string, params?: Record<string, string | null>) => {
       if (params === undefined) navigate(pathname);
       else navigate(pathname, params);
@@ -628,7 +629,7 @@ describe('ProjectTasksSection', () => {
     expect(screen.queryByText('Room request')).toBeNull();
     expect(
       within(screen.getByRole('region', { name: 'In progress' })).getByText(
-        'Waiting on you',
+        /needs your approval|needs your answer/,
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
@@ -637,7 +638,7 @@ describe('ProjectTasksSection', () => {
         .getByRole('link', { name: 'Open Task: Existing task' })
         .closest('article')!,
     );
-    expect(waiting.getByText('Waiting on you')).toBeTruthy();
+    expect(waiting.getByText('Claude Code needs your approval')).toBeTruthy();
     expect(waiting.queryByText(/^(Active |Updated |Working)/)).toBeNull();
     expect(screen.queryByText('Quiet Task')).toBeNull();
     expect(screen.queryByText('Room request')).toBeNull();
@@ -652,6 +653,35 @@ describe('ProjectTasksSection', () => {
     expect(dispatchTask).not.toHaveBeenCalled();
   });
 
+  test.each(['board', 'list'] as const)(
+    'the Needs you filter leaves no matching Task folded away in the %s',
+    (presentation) => {
+      tasks[0] = { ...tasks[0], title: 'Stuck Task', status: 'blocked' };
+      const section = (search: string) => (
+        <ProjectTasksSection
+          slug="project-alpha"
+          presentation={presentation}
+          search={search}
+          onFilterChange={vi.fn()}
+        />
+      );
+      const { rerender } = render(section(''));
+      const stuck = () => screen.queryByRole('link', { name: /Stuck Task/ });
+      const shelf = (name: RegExp) => screen.getByRole('button', { name });
+      expect(stuck()).toBeNull();
+      rerender(section('?filter=needs-you'));
+      expect(stuck()).toBeTruthy();
+      expect(shelf(/^Backlog/).getAttribute('aria-expanded')).toBe('false');
+      // A person can still fold it, and without the filter it is folded again.
+      fireEvent.click(shelf(/^Blocked/));
+      expect(stuck()).toBeNull();
+      rerender(section(''));
+      expect(stuck()).toBeNull();
+      rerender(section('?filter=needs-you'));
+      expect(stuck()).toBeTruthy();
+    },
+  );
+
   test('a list row wears the same derived word as its board card', () => {
     tasks[0] = { ...tasks[0], status: 'todo', sessionId: 'run-1' };
     sessions = [
@@ -661,7 +691,8 @@ describe('ProjectTasksSection', () => {
     const row = screen
       .getByRole('link', { name: 'Open Task: Existing task' })
       .closest('article')!;
-    expect(within(row).getByText('Working')).toBeTruthy();
+    // The heading above the rows says the status.
+    expect(within(row).getByText('Claude Code is working')).toBeTruthy();
     expect(within(row).queryByText(/^(Active|Updated) /)).toBeNull();
     expect(within(row).queryByText('To do')).toBeNull();
     unmount();
@@ -669,7 +700,7 @@ describe('ProjectTasksSection', () => {
     const lane = screen.getByRole('region', { name: 'To do' });
     const card = within(lane).getByRole('article');
     expect(within(card).getByText('Existing task')).toBeTruthy();
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
   });
 
   test.each([false, true])(
@@ -829,6 +860,7 @@ describe('ProjectTasksSection', () => {
       expect(external).not.toHaveBeenCalled();
       expect(showToast).toHaveBeenCalledWith(
         'This pull request can’t be opened here.',
+        { tone: 'warning' },
       );
     } finally {
       external.mockRestore();
@@ -859,7 +891,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     // archive#3965: plain language now, but the two facts it must carry are
     // unchanged — the task EXISTS, and whether the agent picked it up is
     // unknown, so the reader must look before starting it again.
@@ -888,7 +920,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
     const operationId = launchStarterTask.mock.calls[0][0].operationId;
     first.unmount();
@@ -897,7 +929,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(
       await screen.findByText(/Waiting for the agent to be ready/i),
     ).toBeTruthy();
@@ -918,7 +950,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(
       await screen.findByText(
@@ -946,7 +978,7 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(
       await screen.findByText(
@@ -987,13 +1019,12 @@ describe('ProjectTasksSection', () => {
     fireEvent.change(screen.getByLabelText('Task title'), {
       target: { value: 'Starter task' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(await screen.findByText('Task route')).toBeTruthy();
     expect(showToast).toHaveBeenCalledWith(
       'The Task was created, but this device could not clear its retry state. Reopening Starter Work may return to the same Task.',
-      undefined,
-      12_000,
+      { duration: 12_000, tone: 'warning' },
     );
     expect(navigate).toHaveBeenCalledWith('/tasks/task-2', {
       starter: 'start-task',
@@ -1012,18 +1043,129 @@ describe('ProjectTasksSection', () => {
     window.history.pushState({}, '', '/');
   });
 
-  test('New Task offers shaping in the exact project without creating a Task', () => {
-    const listener = vi.fn();
-    window.addEventListener('station:shape-task', listener);
-    render(<ProjectTasksSection slug="project-alpha" agents={['agent-one']} />);
+  test('New task creates with just a title and the Project defaults without starting an agent', async () => {
+    createTask.mockImplementation(async ({ title }) => {
+      const created = { ...tasks[0], title, id: 'created' };
+      tasks = [created, ...tasks];
+      return created;
+    });
+    render(
+      <ProjectTasksSection
+        slug="project-alpha"
+        agents={['planner']}
+        projectWorkingDirectory="/work/alpha"
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    const form = within(screen.getByRole('form', { name: 'New Task' }));
+    const title = form.getByRole('textbox', { name: 'Task title' });
+    expect(document.activeElement).toBe(title);
+    expect(form.getAllByRole('textbox')).toEqual([title]);
+    expect(form.queryByRole('button', { name: /^Agent,/ })).toBeNull();
+    const submit = form.getByRole('button', { name: 'Create' });
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: '  Fix the booking flow  ' } });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(
+      await screen.findByRole('link', {
+        name: 'Open Task: Fix the booking flow',
+      }),
+    ).toBeTruthy();
+    const nextTitle = screen.getByLabelText('Task title');
+    expect(nextTitle).toHaveProperty('value', '');
+    expect(document.activeElement).toBe(nextTitle);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(createTask).toHaveBeenCalledExactlyOnceWith({
+      projectId: 'project-alpha',
+      title: 'Fix the booking flow',
+      agentId: 'planner',
+      createdBy: 'user',
+      workspaceBinding: expect.objectContaining({
+        workingDirectory: '/work/alpha',
+      }),
+    });
+    expect(dispatchTask).not.toHaveBeenCalled();
+    expect(launchStarterTask).not.toHaveBeenCalled();
+  });
+
+  test('the sidebar draft keeps its Plan and agent through folding and a failed save', async () => {
+    createTask
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ id: 'created' });
+    render(
+      <ProjectTasksSection
+        slug="project-alpha"
+        agents={['planner', 'builder']}
+        search="?compose=task"
+      />,
+    );
+    const form = within(screen.getByRole('form', { name: 'New Task' }));
+    fireEvent.change(form.getByLabelText('Task title'), {
+      target: { value: 'Fix booking' },
+    });
+    fireEvent.click(form.getByRole('button', { name: 'More' }));
+    fireEvent.change(form.getByLabelText('Plan'), {
+      target: { value: 'Check refunds.' },
+    });
+    fireEvent.click(form.getByRole('button', { name: 'Agent, planner' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'builder' }));
+    const fieldsAndActions = screen
+      .getByRole('form', { name: 'New Task' })
+      .querySelectorAll('input,textarea,select,button');
+    expect([...fieldsAndActions]).toEqual([
+      form.getByLabelText('Task title'),
+      form.getByLabelText('Plan'),
+      form.getByRole('button', { name: 'Agent, builder' }),
+      form.getByRole('button', { name: 'Less' }),
+      form.getByRole('button', { name: 'Create' }),
+      form.getByRole('button', { name: 'Task options' }),
+    ]);
+    fireEvent.click(form.getByRole('button', { name: 'Less' }));
+    fireEvent.click(form.getByRole('button', { name: 'Create' }));
+    await waitFor(() => expect(showToast).toHaveBeenCalled());
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(form.getByRole('button', { name: 'More' }));
+    expect(form.getByLabelText('Plan')).toHaveProperty(
+      'value',
+      'Check refunds.',
+    );
+    expect(form.getByRole('button', { name: 'Agent, builder' })).toBeTruthy();
+    fireEvent.click(form.getByRole('button', { name: 'Create' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Task title')).toHaveProperty('value', ''),
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    expect(createTask).toHaveBeenCalledTimes(2);
+    expect(createTask.mock.calls[1]).toEqual(createTask.mock.calls[0]);
+    expect(createTask.mock.calls[0][0]).toMatchObject({
+      title: 'Fix booking',
+      description: 'Check refunds.',
+      agentId: 'builder',
+    });
+  });
+
+  test('Plan in chat offers the draft for review in this Project without creating a Task', () => {
+    const listener = vi.fn();
+    window.addEventListener('station:shape-task', listener, { once: true });
+    render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    const form = within(screen.getByRole('form', { name: 'New Task' }));
+    fireEvent.change(form.getByLabelText('Task title'), {
+      target: { value: 'Fix booking' },
+    });
+    fireEvent.click(form.getByRole('button', { name: 'More' }));
+    fireEvent.change(form.getByLabelText('Plan'), {
+      target: { value: 'Check refunds.' },
+    });
+    fireEvent.click(form.getByRole('button', { name: 'Task options' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Plan in chat' }));
     expect(listener).toHaveBeenCalledTimes(1);
     expect(listener.mock.calls[0][0].detail).toEqual({
       projectSlug: 'project-alpha',
+      initialPrompt: 'Fix booking\n\nCheck refunds.',
     });
     expect(createTask).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('Task title')).toBeNull();
-    window.removeEventListener('station:shape-task', listener);
   });
 
   test.each([undefined, '  '])(
@@ -1495,6 +1637,7 @@ describe('ProjectTasksSection', () => {
       );
       expect(showToast).toHaveBeenCalledWith(
         'This item already has an open Task. Opening it.',
+        { tone: 'info' },
       );
     });
 

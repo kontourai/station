@@ -129,11 +129,21 @@ a token never starts work. Revalidate Project access, agent identity/readiness
 and execution authority at send time. A stale or unavailable selection retains
 the draft with a useful recovery action rather than routing to another agent.
 
-Opening a Task joins its presence; closing or leaving it departs. Chat is the
-default tab. Brief, Results and Details keep the shared purpose, kept work and
-inspection separate. A right rail derives Goal and Done when from the saved
-brief and shows results and published participants; narrow layouts put this
-context behind an About tab.
+Opening a Task joins its presence; closing or leaving it departs, unless
+another of the person's tabs still shows it. A browser tab
+that is hidden goes quiet, at the latest after 30 seconds, so the person soon
+stops being shown as present, unless another of their tabs still shows the Task.
+They are shown again when they return. The Task history records an absence only
+after 12 hours. Someone removed from the Task, or signed out, stops being shown
+at once. A tab stays present while it has an upload, dictation, a queued message,
+or an open Browser or Device pane. When joining fails, a notice beside the people
+says that others can't see you, and Station keeps trying until it works.
+
+A Task opens on Overview: the one thing that is next, what came of it, the goal
+and Done when from its Plan, and its chats. Chat, Plan and Details keep the
+conversation, the shared document and inspection with the Task's history
+separate. On a phone what is next comes first, and so does the result of a Task
+that is finished or in review; its goal is shown once that result was read.
 
 Running agents have an inline status with Watch and Stop. Completed canonical
 answers return to the room with markdown, Keep and Open full run. Replies in an
@@ -142,7 +152,7 @@ implemented. Detailed execution opens in the existing dock.
 Preserve uncertainty when completion or cancellation cannot be established.
 Agents should not respond to every human message or create reply loops.
 
-The shared brief, selected thread, and explicit references establish context.
+The Task's Plan, the selected thread, and explicit references establish context.
 Private engine transcripts and credentials are not implicitly shared with the
 channel or a public audience. Contributors must be able to understand what
 context they are sending and what result the agent can return.

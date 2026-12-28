@@ -1,4 +1,6 @@
+import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
 import { expect, test } from 'vitest';
+import { deviceLogin } from '../../../services/access/station-people.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import {
   agentOfConversationReader,
@@ -36,13 +38,21 @@ function ownership({
       listDevices: () => devices,
       unconfirmedDeviceIds: () => [],
       otherPeopleSeen: () => false,
+      anothersLoginRemoved: () => false,
       ownLogin: () => hostLogin,
       whoseLogin: (name) => (logins.includes(name) ? 'owners' : 'open'),
       loginsHere: () => here,
       deviceOwner: (id) => owners[id],
+      loginOfDevice: (id) => {
+        const found = (devices as PairedDevice[]).find(
+          (item) => item.id === id,
+        );
+        return found && deviceLogin(found);
+      },
       isOperatorOwnedPrincipalId: (id) =>
         id === LOCAL_OPERATOR_PRINCIPAL_ID ||
         logins.some((name) => id === `human:tailscale-serve:${name}`),
+      isOpenPrincipalId: () => false,
       earlierDevicesKnown: () => known,
     },
     people: { ...nobody, earlierGuests: () => guests, ...people },

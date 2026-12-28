@@ -27,6 +27,7 @@ function isStationCondition(item: BannerItem) {
     item.id.startsWith('chrome:connection:') ||
     item.id.startsWith('chrome:onboarding:') ||
     item.id === BANNER_IDS.homeRecovery ||
+    item.id === BANNER_IDS.dataFolder ||
     item.id.startsWith(`${BANNER_IDS.deferredCapability}:`)
   );
 }
@@ -50,6 +51,12 @@ function Condition({
       <p>{item.message}</p>
       {item.detail && (
         <p className="station-condition__detail">{item.detail}</p>
+      )}
+      {item.more && (
+        <details className="station-condition__detail">
+          <summary>Details</summary>
+          <span className="station-condition__more">{item.more}</span>
+        </details>
       )}
       {item.actions?.length ? (
         <div className="station-condition__actions">

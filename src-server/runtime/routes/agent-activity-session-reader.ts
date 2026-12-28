@@ -15,6 +15,7 @@
 import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { sessionAttentionDisposition } from '@kontourai/station-contracts/session-attention';
 import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
@@ -60,6 +61,15 @@ export interface AgentActivitySessionReaderDeps {
    * raises no "Agent finished" (the parent's finish covers it).
    */
   isDelegatedChildSession?(threadId: string): boolean;
+  /**
+   * Whether this reader has put off the session's chat. `since` is when it
+   * came to need them, absent while it asks nothing.
+   */
+  isSnoozed?(
+    authority: SessionReadAuthority,
+    sessionId: string,
+    since: string | undefined,
+  ): boolean;
 }
 
 export function createAgentActivitySessionReader(
@@ -81,10 +91,24 @@ export function createAgentActivitySessionReader(
       listSessions: async () => {
         // Personal mode only: the publisher is disabled in hosted mode, so
         // no tenant context exists to carry.
-        const sessions = await deps.listSessionReadModel(
-          sessionReadAuthorityFromRequest(principal.id, undefined, undefined),
-          { purpose: 'agent-activity' },
+        const authority = sessionReadAuthorityFromRequest(
+          principal.id,
+          undefined,
+          undefined,
         );
+        const readable = await deps.listSessionReadModel(authority, {
+          purpose: 'agent-activity',
+        });
+        // A chat this person has snoozed is off the card until its time, or
+        // until it newly needs them.
+        const sessions = readable.filter((session) => {
+          const { state } = sessionAttentionDisposition(session);
+          const since =
+            state === 'awaiting' || state === 'failed'
+              ? (session.lifecycleChangedAt ?? session.updatedAt)
+              : undefined;
+          return deps.isSnoozed?.(authority, session.threadId, since) !== true;
+        });
         const projects = deps.projectNames();
         const finish: AgentActivityFinishFacts | undefined =
           deps.finishedAlertHeld || deps.isDelegatedChildSession

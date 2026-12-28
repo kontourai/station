@@ -500,7 +500,7 @@ test.describe('compatibility-aware reconnect', () => {
     });
 
     for (const width of [390, 1280]) {
-      test(`Start during an outage keeps the message and says why at ${width}px`, async ({
+      test(`Start during an outage waits in sight and starts once by itself at ${width}px`, async ({
         page,
       }, testInfo) => {
         await page.setViewportSize({ width, height: 844 });
@@ -539,9 +539,7 @@ test.describe('compatibility-aware reconnect', () => {
         await expect(
           page.getByTestId('app-toolbar-connection'),
         ).toHaveAttribute('aria-label', /Offline/);
-        const kept = home.getByText(
-          'Station is offline. Your message is kept.',
-        );
+        const kept = home.getByText('Starts when Station is ready');
         await expectNothingMoves(page, {
           control: home.locator('.start-composer__box'),
           action: () => start.click(),
@@ -554,28 +552,29 @@ test.describe('compatibility-aware reconnect', () => {
         await page.screenshot({
           path: testInfo.outputPath(`start-in-outage-${width}.png`),
         });
-        // A second try that fails is seen to have been one.
-        await home.getByRole('button', { name: 'Try again' }).click();
-        await expect(home.getByText('Tried 2 times.')).toBeVisible();
         // The button says it, and the box; nothing else does.
         await expect(page.locator('.toast-card')).toHaveCount(0);
         await page.screenshot({
-          path: testInfo.outputPath(`start-tried-twice-${width}.png`),
+          path: testInfo.outputPath(`start-waits-${width}.png`),
         });
 
-        // Back: nothing starts by itself, and one press sends it once.
+        // Back: it goes by itself, once.
+        expect(sent()).toEqual([]);
         state.healthy = true;
         await check();
-        await expect(
-          home.getByText('Connected again. You can press Start.'),
-        ).toBeVisible();
-        await expect(field).toHaveValue(message);
-        expect(sent()).toEqual([]);
-        await page.screenshot({
-          path: testInfo.outputPath(`start-back-${width}.png`),
-        });
-        await start.click();
         await expect.poll(sent).toEqual([message]);
+        await expect(kept).toHaveCount(0);
+        // Longer than a second start would take to follow.
+        const settled = (await page.evaluate(() => performance.now())) + 1_500;
+        await expect
+          .poll(() => page.evaluate(() => performance.now()))
+          .toBeGreaterThan(settled);
+        expect(sent()).toEqual([message]);
+        // And in one chat: a second one would have an id of its own.
+        const chats = commands
+          .filter((one) => one.type === 'sendExecutionMessage')
+          .map((one) => (one.input as { threadId?: string }).threadId);
+        expect(new Set(chats).size).toBe(1);
       });
     }
 

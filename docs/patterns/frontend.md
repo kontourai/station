@@ -124,6 +124,12 @@ refresh on focus/remount; a hook opts one read back in with
 placeholder content from the answer for the new key. Preserve loading, empty,
 unavailable and error as different states.
 
+The server announces a change once and doesn't replay it. A tab that was hidden
+or lost its connection reads that data again when it reconnects. So a query key
+added to the server's table of changes also belongs in `DATA_CHANGED_KEYS`
+([listener](../../src-ui/src/hooks/useServerEventsListener.ts)); a test fails if
+it is missing there.
+
 For a list that can be refreshed by its reader, use
 [`ListRefresh`](../../src-ui/src/components/refresh/ListRefresh.tsx). The view
 supplies its current scope, the existing queries it needs to re-read, and its
@@ -283,6 +289,8 @@ with its feature. A new rule should have real consumers and one style owner.
   chosen inside one permanent element.
   [`expectNothingMoves`](../../tests/helpers/no-movement.ts) proves in a browser
   test that a screen holds still, whatever the message is made of.
+- **What stops a chat stands in its status row,** with one button that opens the
+  place where it is answered; the count of the same thing opens that place too.
 - **Show what changes.** Use previews for spacing, proportions and appearance.
   For a short list, show the value and an icon on a choice trigger. Use a
   labelled switch for an immediate setting. Reserve the shared `Checkbox`

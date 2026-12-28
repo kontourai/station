@@ -19,11 +19,12 @@
  * per-connection coordinator, not a second poller.
  */
 import {
+  connectionIndicatorState,
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
 import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { invalidatePersistedQueries } from '../lib/queryPersistence';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
@@ -45,7 +46,7 @@ function recoverFailedSurfaces(): void {
 }
 
 export function useQueryCacheReconnectSync(): void {
-  const { status, recheck } = useConnectionStatus({
+  const { status, reason, failureStreak, recheck } = useConnectionStatus({
     checkHealth: checkServerHealth,
     probeEndpoint: probeServerConnection,
     pollInterval: 10_000,
@@ -55,9 +56,19 @@ export function useQueryCacheReconnectSync(): void {
   const isRestoring = useIsRestoring();
   const { reobserve } = useAuthorityPersistence();
   const connected = status === 'connected';
+  // As the top bar says it, so a short gap is none. It stays offline until the
+  // Station answers, also while the next check runs.
+  const [offline, setOffline] = useState(false);
+  if (offline && connected) setOffline(false);
+  else if (
+    !offline &&
+    !connected &&
+    connectionIndicatorState({ status, reason, failureStreak }) === 'error'
+  )
+    setOffline(true);
   useEffect(
-    () => publishStationReachability(connected, recheck),
-    [connected, recheck],
+    () => publishStationReachability(connected, recheck, offline),
+    [connected, recheck, offline],
   );
   const id = activeConnection?.id;
   const bootId = activeConnection?.lastBootId;

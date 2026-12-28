@@ -3,6 +3,7 @@
 .write-outcome > button::after,
 .action-overflow__trigger::after,
 .task-notice__details > summary::after,
+.task-outputs__facts > summary::after,
 .unconfirmed-discard__button::after,
 .request-sheet-trigger--compact::after,
 .branch-toolbar__push::after,

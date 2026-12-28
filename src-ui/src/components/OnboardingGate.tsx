@@ -292,7 +292,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       return;
     }
     reportedBootstrapRecoveryError.current = bootstrapRecoveryError;
-    showToast(bootstrapRecoveryError);
+    showToast(bootstrapRecoveryError, { tone: 'error' });
   }, [bootstrapRecoveryError, profile.isDesktop, profile.isMobile, showToast]);
 
   const restartNoticeId = useRef<string | null>(null);
@@ -314,7 +314,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           "Couldn't restart the local Station. Check the connection, then try again.",
         tone: 'error',
         duration: 0,
-        recallText: 'The local Station could not restart.',
         actions: [
           {
             label: 'Retry',
@@ -347,7 +346,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       // without one, retain the normal visible toast for malformed launch,
       // listener, and initialization failures.
       if (showModalRef.current) setPairingLinkError(message);
-      else showToast(message);
+      else showToast(message, { tone: 'error' });
     },
     [showToast],
   );

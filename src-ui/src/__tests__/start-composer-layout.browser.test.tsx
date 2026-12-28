@@ -8,6 +8,7 @@ const entryCss = resolveCssImports(resolve('src-ui/src/index.css'));
 
 const fixture = (withMemory = false, withSkill = false) => `
   import {createRoot} from 'react-dom/client';
+  import {DraftMemoryChip, DraftSkillChip} from './src-ui/src/components/chat-start/DraftStartChips';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
   const entryStyles = document.createElement('style');
   entryStyles.textContent = ${JSON.stringify(entryCss)};
@@ -17,8 +18,8 @@ const fixture = (withMemory = false, withSkill = false) => `
     <StartComposer
       prompt="Tell me about this project"
       onPromptChange={noop}
-      memory={${withMemory} ? {mode:'read-only',onRemove:noop} : undefined}
-      skill={${withSkill} ? {title:'Storyboard',onRemove:noop} : undefined}
+      memoryChip={${withMemory} && <DraftMemoryChip mode="read-only" onRemove={noop} />}
+      skillChip={${withSkill} && <DraftSkillChip title="Storyboard" onRemove={noop} />}
       agent={{status: 'ready', needsSetup: false, label: 'OpenCode', modelLabel: 'zai-coding-plan/glm-5.3-flash'}}
       project={{status: 'ready', label: 'No project', isGlobal: true}}
       onOpenAgents={noop}
@@ -63,7 +64,11 @@ test('Start keeps Agent & model beside it, the trailing edge and the tools’ ro
         buttonBox.y + buttonBox.height / 2,
         0,
       );
-      expect(buttonBox.x - (setupBox.x + setupBox.width)).toBeCloseTo(8, 0);
+      // This standalone composer gets the full viewport, without dock gutters.
+      expect(buttonBox.x - (setupBox.x + setupBox.width)).toBeCloseTo(
+        width <= 360 ? 4 : 8,
+        0,
+      );
       expect(buttonBox.x + buttonBox.width).toBeCloseTo(
         toolbarBox.x + toolbarBox.width,
       );

@@ -493,10 +493,6 @@
       "loose-message:p": 1,
       "loose-message:div": 1
     },
-    "src-ui/src/components/attention/AttentionSection.tsx": {
-      "literal-alert:p": 1,
-      "loose-message:p": 1
-    },
     "src-ui/src/components/attention/ExactRequestInline.tsx": {
       "loose-message:p": 1
     },
@@ -514,6 +510,9 @@
       "legacy-token:--space-2": 2,
       "legacy-token:--text-secondary": 1,
       "legacy-token:--space-3": 1
+    },
+    "src-ui/src/components/attention/UnavailableAttentionSources.tsx": {
+      "literal-alert:p": 1
     },
     "src-ui/src/components/attention/RequestInspectionDialog.tsx": {
       "literal-alert:p": 1,
@@ -728,15 +727,6 @@
       "legacy-token:--success-text": 1,
       "legacy-token:--status-error": 1
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "legacy-token:--text-muted": 1,
-      "legacy-token:--text-secondary": 2,
-      "legacy-token:--border-primary": 2,
-      "legacy-token:--accent-primary": 2
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "loose-message:p": 3
-    },
     "src-ui/src/components/chat-dock/SessionScheduledSection.css": {
       "legacy-token:--bg-tertiary": 1
     },
@@ -826,9 +816,6 @@
     "src-ui/src/components/chat/ChatMessageList.tsx": {
       "bespoke-action:\"button button--secondary session-history-controls__more\"": 1
     },
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
-      "raw-select:select": 2
-    },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "bespoke-action:\"button button--secondary\"": 2,
       "bespoke-action:\"button button--danger\"": 1,
@@ -869,9 +856,6 @@
     "src-ui/src/components/chat/ConversationHandoff.css": {
       "legacy-token:--status-error": 1,
       "legacy-token:--text-primary": 1
-    },
-    "src-ui/src/components/chat/ConversationHistory.tsx": {
-      "literal-alert:p": 1
     },
     "src-ui/src/components/chat/ConversationTimeline.css": {
       "legacy-token:--border-primary": 2,
@@ -1224,9 +1208,6 @@
     "src-ui/src/components/coding-layout/ChatInspectorOpenIn.tsx": {
       "inserted-notice:ErrorState": 1
     },
-    "src-ui/src/components/coding-layout/ChatInspectorSetup.tsx": {
-      "loose-message:p": 1
-    },
     "src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx": {
       "inserted-notice:ErrorState": 1
     },
@@ -1443,9 +1424,6 @@
       "raw-checkbox:input": 1,
       "inserted-notice:ErrorState": 2
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "loose-message:div": 1
-    },
     "src-ui/src/components/conversation-stats/ConversationUsage.tsx": {
       "inserted-notice:ErrorState": 1
     },
@@ -1623,9 +1601,6 @@
     "src-ui/src/components/home/FoundEngines.tsx": {
       "retired-button:variant=\"link\"": 1,
       "loose-message:p": 1
-    },
-    "src-ui/src/components/home/HomeActionSection.tsx": {
-      "bespoke-action:{`home-view__action${className ? ` ${className}` : ''}`}": 1
     },
     "src-ui/src/components/home/HomeStartComposer.tsx": {
       "retired-button:variant=\"link\"": 2,
@@ -2108,13 +2083,6 @@
       "loose-message:p": 1,
       "loose-message:span": 1
     },
-    "src-ui/src/components/session/SessionConversationItem.tsx": {
-      "bespoke-action:{`session-item__action-btn${\n            copyState === 'failed' ? ' copy-affordance--failed' : ''\n          }`}": 1,
-      "bespoke-action:\"session-item__action-btn\"": 2,
-      "bespoke-action:\"session-item__action-btn session-item__action-btn--delete\"": 1,
-      "literal-alert:div": 1,
-      "loose-message:div": 1
-    },
     "src-ui/src/components/session/SessionModelPicker.tsx": {
       "literal-alert:p": 1,
       "loose-message:p": 1,
@@ -2378,23 +2346,6 @@
       "loose-message:p": 1,
       "inserted-notice:ErrorState": 3,
       "inserted-notice:PageCallout": 1
-    },
-    "src-ui/src/pages/NotificationInbox.tsx": {
-      "loose-message:p": 2,
-      "inserted-notice:ErrorState": 1
-    },
-    "src-ui/src/pages/NotificationsPage.tsx": {
-      "literal-alert:p": 1,
-      "kit-select:Select": 1,
-      "loose-message:p": 1,
-      "inserted-notice:ErrorState": 1
-    },
-    "src-ui/src/pages/PersonalPreferences.tsx": {
-      "kit-select:Select": 1,
-      "loose-message:span": 1
-    },
-    "src-ui/src/pages/PreviewFilters.tsx": {
-      "inserted-notice:ErrorState": 1
     },
     "src-ui/src/pages/ProfilePage.css": {
       "legacy-token:--text-muted": 6,
@@ -3082,11 +3033,6 @@
     "src-ui/src/views/home/HomeRolePane.tsx": {
       "loose-message:p": 1
     },
-    "src-ui/src/views/home/blocks/activity-bars.css": {
-      "legacy-token:--text-muted": 4,
-      "legacy-token:--accent-primary": 3,
-      "legacy-token:--text-primary": 1
-    },
     "src-ui/src/views/integrations/AddToolServerDialog.tsx": {
       "kit-select:Select": 2,
       "loose-message:div": 1,
@@ -3764,11 +3710,6 @@
     "src-ui/src/views/settings/MemoryDraft.tsx": {
       "inserted-notice:ErrorState": 1
     },
-    "src-ui/src/views/settings/MemoryErasurePreview.tsx": {
-      "raw-select:select": 1,
-      "inserted-notice:ErrorState": 2,
-      "loose-message:div": 1
-    },
     "src-ui/src/views/settings/MemoryReview.tsx": {
       "inserted-notice:ErrorState": 3
     },
@@ -3972,9 +3913,6 @@
     "src-ui/src/views/task-workspace/AutomationStepChoices.tsx": {
       "literal-alert:p": 1,
       "loose-message:p": 1
-    },
-    "src-ui/src/views/task-workspace/TaskActivityList.tsx": {
-      "inserted-notice:ErrorState": 1
     },
     "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx": {
       "loose-message:p": 2,

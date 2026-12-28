@@ -11,6 +11,7 @@ import type {
   PullRequestMergeReadiness,
 } from './pull-request-provider.js';
 import {
+  OWNED_WORK_STATUS_WORDS,
   orchestrationLifecycleLabel,
   SESSION_STATUS_WORDS,
   sessionAttentionKind,
@@ -287,6 +288,8 @@ export interface TaskBoardDerivation extends TaskLaneDerivation {
   activity: TaskLaneDerivation['placement'];
   board: TaskBoardPlacement;
   waitingOnYou: boolean;
+  /** Who is working on it, or needs something; absent when nothing is known. */
+  now?: TaskWorkNow;
 }
 
 export interface TaskLaneInput {
@@ -304,6 +307,177 @@ export interface TaskLaneInput {
    * claimed.
    */
   pullRequests: readonly TaskPullRequestFact[] | 'unavailable' | undefined;
+  /**
+   * The agents asked in the Task's chat or handed part of it, besides
+   * `session`: only those whose chats the reader may see. `undefined`: not
+   * read, so nothing is claimed about them.
+   */
+  chatWork?: TaskChatWork;
+}
+
+/** An agent asked to work on a Task whose work has not begun. */
+export interface TaskAgentWaiting {
+  agentId: string;
+  sessionId: string;
+  /** Other work in the Project's folder has to end first. */
+  folderBusy?: boolean;
+}
+
+export interface TaskChatWork {
+  /** The current run of each chat. */
+  runs: readonly TaskSessionFact[];
+  /** Asked, and not started yet. */
+  waiting?: readonly TaskAgentWaiting[];
+  /**
+   * Every chat of the Task was read. Only then can `nobody` be said: to
+   * someone who may not see a chat, its agent is simply not mentioned.
+   */
+  complete?: boolean;
+}
+
+/**
+ * What is happening on a Task right now, whoever is doing it. It stands beside
+ * the status a person sets and never replaces it. The most urgent one wins: an
+ * agent that needs an answer, then one at work, then one still waiting.
+ */
+export type TaskWorkNow =
+  /** `alsoWorking`: how many others are at work meanwhile, when any are. */
+  | { kind: 'answer'; run: TaskSessionFact; alsoWorking?: number }
+  | { kind: 'working'; run: TaskSessionFact; count: number }
+  | ({ kind: 'waiting' } & TaskAgentWaiting)
+  | { kind: 'nobody' };
+
+/**
+ * `undefined` when there is nothing to say: the Task has ended or was not
+ * begun, or a fact that `nobody` would need was not read.
+ */
+export function describeTaskWorkNow(
+  input: Pick<TaskLaneInput, 'task' | 'session' | 'chatWork'>,
+): TaskWorkNow | undefined {
+  const { task, session, chatWork } = input;
+  if (task.status === 'done' || task.status === 'canceled') return undefined;
+  const runs = [
+    ...(session && session !== 'unreadable' ? [session] : []),
+    ...(chatWork?.runs ?? []),
+  ].filter(
+    (run, at, all) =>
+      // A transcript attached from another app is not this Station's to report.
+      run.controlMode !== 'read-only-attached' &&
+      all.findIndex((other) => other.threadId === run.threadId) === at,
+  );
+  const labelled = (label: string) =>
+    runs.filter((run) => orchestrationLifecycleLabel(run) === label);
+  const [asking] = labelled('Needs attention');
+  const working = labelled('Running');
+  if (asking)
+    return {
+      kind: 'answer',
+      run: asking,
+      ...(working.length ? { alsoWorking: working.length } : {}),
+    };
+  if (working[0])
+    return { kind: 'working', run: working[0], count: working.length };
+  const [waiting] = chatWork?.waiting ?? [];
+  if (waiting) return { kind: 'waiting', ...waiting };
+  return task.status === 'in_progress' &&
+    chatWork?.complete &&
+    session !== 'unreadable'
+    ? { kind: 'nobody' }
+    : undefined;
+}
+
+/**
+ * The words for {@link describeTaskWorkNow}, the same on a Task's page, the
+ * board, the lists and Home. `text` stands behind the status ("In progress ·
+ * Scout is working"); `short` stands on its own where the status is above it
+ * or the lane says it. `agent` is the reader's name for the run's agent.
+ */
+export function taskWorkNowWords(
+  now: TaskWorkNow,
+  agent = 'An agent',
+): { text: string; short: string } {
+  switch (now.kind) {
+    case 'answer':
+      switch (sessionAttentionKind(now.run)) {
+        case 'approval':
+          return {
+            text: `${agent} needs your approval`,
+            short: SESSION_STATUS_WORDS.approval,
+          };
+        case 'interrupted':
+          return { text: `${agent} was interrupted`, short: 'Interrupted' };
+        case 'blocked':
+          return { text: `${agent} is blocked`, short: 'Agent blocked' };
+        default:
+          return {
+            text: `${agent} needs your answer`,
+            short: SESSION_STATUS_WORDS.answer,
+          };
+      }
+    case 'working':
+      // Its turn is open, but the engine has not begun: others start first.
+      if (now.count === 1 && now.run.engineStartWait)
+        return {
+          text: `${agent} is waiting for another engine to start`,
+          short: 'Waiting for an engine',
+        };
+      // The same words as its chat's: it may be stopping, or not be here.
+      if (now.count === 1 && now.run.ownedWork) {
+        const { state } = now.run.ownedWork;
+        if (state !== 'running') {
+          const short = OWNED_WORK_STATUS_WORDS[state];
+          return {
+            text:
+              state === 'unknown' ? `Can't tell if ${agent} is working` : short,
+            short,
+          };
+        }
+      }
+      return now.count > 1
+        ? {
+            text: `${now.count} agents are working`,
+            short: `${now.count} agents working`,
+          }
+        : { text: `${agent} is working`, short: 'Agent working' };
+    case 'waiting':
+      return now.folderBusy
+        ? {
+            text: `${agent} starts when the folder is free`,
+            short: 'Waiting for the folder',
+          }
+        : { text: `${agent} is starting`, short: 'Agent starting' };
+    case 'nobody':
+      return { text: 'nobody working', short: 'Nobody working' };
+  }
+}
+
+/**
+ * What happens on the Task now, unless something about the Task itself waits
+ * for a person: its own question, a block or its failed run says more than
+ * who is at work.
+ */
+export function shownTaskWorkNow(
+  derivation: Pick<TaskBoardDerivation, 'now' | 'rung'>,
+): TaskWorkNow | undefined {
+  const { now, rung } = derivation;
+  return now?.kind === 'answer' || !WAITING_ON_YOU_RUNGS.has(rung)
+    ? now
+    : undefined;
+}
+
+/**
+ * A Task's whole state in one line, for a row that shows nothing else. An
+ * agent's own state stands alone: a phone's row has no room for the status too.
+ */
+export function taskStateLine(
+  status: TaskStatus,
+  derivation: Pick<TaskBoardDerivation, 'now' | 'rung' | 'word'>,
+  agent?: string,
+): string {
+  const now = shownTaskWorkNow(derivation);
+  if (!now) return derivation.word;
+  const { text } = taskWorkNowWords(now, agent);
+  return now.kind === 'nobody' ? `${taskStatusLabel(status)} · ${text}` : text;
 }
 
 const MERGED = 'MERGED';
@@ -388,7 +562,7 @@ const openRungWord = (
     conflict: 'Conflicts with base',
     checksNotPassing: 'Checks not passing',
     draft: `Draft ${abbreviation}`,
-    stationReviewNeeded: 'Station review needs you',
+    stationReviewNeeded: 'Waiting for review',
     stationReviewPending: 'Station review pending',
     awaitingReview: 'Waiting for review',
     repoBlocked: 'Blocked by repository rules',
@@ -521,6 +695,10 @@ const SESSION_NEEDS_LABEL = {
   interrupted: 'Resume…',
 } as const;
 
+/** What a person does next for a run that waits for them: "Approve…". */
+export const sessionNeedsLabel = (run: TaskSessionFact) =>
+  SESSION_NEEDS_LABEL[sessionAttentionKind(run)];
+
 /**
  * One Task's lane, rung, words and next action. First match wins, in the
  * numbered order below. Pure, and reads no clock: nothing here ages.
@@ -545,13 +723,29 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   return { word: 'Status unavailable', tone: 'caution' };
 }
 
+/**
+ * A Task's activity is that of the run that is at work or asks something, the
+ * Task's own or one from its chat, so every place that files or words a Task
+ * by its activity agrees. Only the Task's own failed run stays in front of
+ * another agent's work: someone still has to look at it.
+ */
 export function deriveTaskLane(input: TaskLaneInput): TaskBoardDerivation {
-  const derivation = deriveTaskActivity(input);
+  const own = deriveTaskActivity(input);
+  const now = describeTaskWorkNow(input);
+  const run = now && 'run' in now ? now.run : undefined;
+  const derivation =
+    run &&
+    run !== input.session &&
+    !(own.rung === 'failed' && now?.kind === 'working')
+      ? deriveTaskActivity({ ...input, session: run })
+      : own;
   return {
     ...derivation,
     activity: derivation.placement,
     board: taskBoardPlacement(input.task.status),
-    waitingOnYou: WAITING_ON_YOU_RUNGS.has(derivation.rung),
+    waitingOnYou:
+      WAITING_ON_YOU_RUNGS.has(derivation.rung) || now?.kind === 'answer',
+    ...(now ? { now } : {}),
   };
 }
 
@@ -942,13 +1136,13 @@ function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
       // Its pull requests were not read: nothing here says it has none.
       certainty: factsKnown ? 'observed' : 'partial',
     };
-  // 22. Everything else is waiting to start.
+  // 22. Everything else is waiting to start. The status a person set says so.
   return {
     ...base,
     placement: lane('idle'),
     rung: 'notStarted',
     tone: 'neutral',
-    word: 'Not started',
+    word: taskStatusLabel(task.status),
     statusGlyph: glyph,
     factTime: task.updatedAt,
     nextAction: start,

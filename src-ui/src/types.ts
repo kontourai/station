@@ -182,10 +182,10 @@ export interface ChatMessage {
   /** The send was refused or failed, and its optimistic user row may be gone. */
   sendFailure?: boolean;
   terminalSession?: boolean;
+  continueInNewChat?: { targetAgent?: string };
   action?: {
     label: string;
     handler: () => void;
-    confirm?: 'unconfirmed-discard';
   };
   /** A lesser way on, drawn after `action`. */
   secondAction?: { label: string; handler: () => void };
@@ -236,7 +236,7 @@ export interface ChatMessage {
   rewound?: boolean;
   /**
    * The interrupted-turn boundary this row reports: the restart notice, or
-   * the stopped row that says "Station restarted mid-turn" in its place.
+   * the stopped row that says the same in its place.
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;
@@ -692,6 +692,7 @@ export type NavigationView =
   | { type: 'appearance' }
   | { type: 'profile' }
   | { type: 'notifications' }
+  | { type: 'all-work' }
   | { type: 'task'; taskId: string }
   // archive#4079: the board face, reached by URL only (no sidebar
   // item this slice — see docs/design/... and page-frame-registry.ts).

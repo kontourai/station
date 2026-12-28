@@ -497,11 +497,8 @@ export function SessionInventoryItemDetails({
       {row.kind === 'station-session-output' ? (
         <>
           <h4>Declared output</h4>
-          <p>{row.output.label ?? row.output.descriptor.kind}</p>
-          <p>
-            Declared {row.output.declaredAt}. Use Inspect output below to open
-            its contents.
-          </p>
+          <p>{item.label}</p>
+          <p>Declared {row.output.declaredAt}.</p>
         </>
       ) : null}
       {bodyOwnsFooter ? null : footer}

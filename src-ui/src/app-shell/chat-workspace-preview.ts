@@ -11,6 +11,8 @@ export interface ChatWorkspacePreview {
   foldSidebar: boolean;
   spanDock: boolean;
   workspaceWidth: number;
+  /** What the side panels leave of it for the page between them. */
+  pageWidth?: number;
   leftWidthLimit?: number;
   rightWidthLimit?: number;
 }

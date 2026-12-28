@@ -414,10 +414,6 @@
 .native-relay-setup .button {
   border-radius: var(--k-radius-control);
 }
-.native-relay-setup .button--danger {
-  color: var(--k-status-contrast);
-}
-
 .native-relay-setup .editor-input:focus {
   border-color: var(--k-focus);
 }

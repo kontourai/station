@@ -99,6 +99,39 @@ test('a clone without Git on the computer says so, and works once Git is there',
   expect(ready.cause).toBeUndefined();
 });
 
+test.each([
+  ['github.com', 'github-sign-in'],
+  ['git.example.com', undefined],
+  [undefined, undefined],
+])(
+  'a clone refused for want of a sign-in to %s is recorded with the cause %s',
+  async (host, cause) => {
+    const f = fixture();
+    const original = gitExec.spawnCancellableGit;
+    const spy = vi.spyOn(gitExec, 'spawnCancellableGit');
+    spy.mockImplementation((...args) => {
+      const run = original(...args);
+      return {
+        ...run,
+        completed: run.completed
+          .catch(() => {})
+          .then(() => {
+            throw new gitExec.GitCloneIncomplete(host);
+          }),
+      };
+    });
+    const request = { requestId: randomUUID(), sourceUrl: f.source };
+    const failed = await f.service.acquire(request);
+    spy.mockRestore();
+    expect(failed.phase).toBe('failed');
+    expect(failed.cause).toBe(cause);
+    // The record is read back as it was written.
+    expect(
+      new RepositoryAcquisitionService(f.home).get(request.requestId),
+    ).toEqual(failed);
+  },
+);
+
 test('a real clone pins content and duplicate requests retain it after the source branch moves', async () => {
   const f = fixture();
   const request = {

@@ -43,6 +43,10 @@ vi.mock('../views/home/HomeWorkspacePane', () => ({
 }));
 
 vi.mock('../contexts/ConfigContext', () => ({ useConfig: () => null }));
+vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useApiBase: () => ({ apiBase: 'https://station.test' }),
+}));
 
 // Route chrome from archive#3636, not part of pane selection; it unconditionally
 // calls `useConfigActions`, which the minimal ConfigContext mock above

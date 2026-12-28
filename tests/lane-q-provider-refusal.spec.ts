@@ -243,7 +243,7 @@ test('provider refusal evidence for a reader and a queued message at phone width
   await expect(row.locator('.queued-message__delivery-note')).toContainText(
     'Couldn’t start: more than one provider',
   );
-  await expect(row.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Send now' })).toHaveCount(0);
   await expect(
     row.getByText('Ask the Station owner to turn one off.'),
   ).toBeVisible();
@@ -276,21 +276,15 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('historical provider failure on Home and the dock hover card', async ({
+test('historical provider failure in the dock and its hover card', async ({
   page,
 }, info) => {
   await mount(page, 'work', 1280);
-  const home = page.getByRole('region', { name: 'Home Continue' });
   const dock = page.getByRole('region', { name: 'Dock Chats' });
-  for (const [row, name] of [
-    [home, 'home-failed'],
-    [dock, 'dock-failed'],
-  ] as const) {
-    await expect(row).toContainText('Failed');
-    await expect(row).toContainText('more than one provider');
-    await expect(row).not.toContainText('LLM provider connections');
-    await captureProviderEvidence(row, info, `${name}-1280`);
-  }
+  await expect(dock).toContainText('Failed');
+  await expect(dock).toContainText('more than one provider');
+  await expect(dock).not.toContainText('LLM provider connections');
+  await captureProviderEvidence(dock, info, 'dock-failed-1280');
   await dock
     .getByRole('button', { name: /^Prepare the release summary/ })
     .hover();

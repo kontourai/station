@@ -21,6 +21,7 @@ vi.mock('../core/PluginRegistry', () => ({
   pluginRegistry: { reload: vi.fn(), turnOff: { reconcile } },
 }));
 
+import { setSseRelease } from '@kontourai/station-sdk/client';
 import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import {
   AuthorityPersistenceContext,
@@ -144,7 +145,7 @@ test('registers general delivery before a child starts the shared transport on b
   scope.base = `http://127.0.0.1:${address.port}`;
   const client = new QueryClient();
   const handler = vi.fn();
-  const reobserve = vi.fn();
+  const askAgain = vi.fn();
   function Parent() {
     useServerEventsListener({ 'example:changed': handler });
     return <ServerEventsMount />;
@@ -157,7 +158,7 @@ test('registers general delivery before a child starts the shared transport on b
             status: 'verified',
             namespace: 'waiting',
             observation: phoneObservation(),
-            reobserve,
+            askAgain,
           }}
         >
           <Parent />
@@ -170,11 +171,11 @@ test('registers general delivery before a child starts the shared transport on b
     expect(requests).toEqual([]);
     mounted.rerender(tree('settled'));
     await waitFor(() => expect(handler).toHaveBeenCalledWith({ value: 7 }));
-    expect(reobserve).not.toHaveBeenCalled();
+    expect(askAgain).not.toHaveBeenCalled();
     streams[0].write(
       'event: station:general\ndata: {"event":"station:general-resumed","data":"{}"}\n\n',
     );
-    await waitFor(() => expect(reobserve).toHaveBeenCalledOnce());
+    await waitFor(() => expect(askAgain).toHaveBeenCalledOnce());
     expect(requests).toEqual(['/api/orchestration/events?includeGeneral=1']);
   } finally {
     mounted.unmount();
@@ -327,6 +328,30 @@ test('a stream closed on purpose while hidden and rejoined when shown re-checks 
   } finally {
     second?.unmount();
     setHidden(false);
+    await station.close();
+  }
+});
+
+/**
+ * Opened in the background, a tab holds no stream (#6937). Its pages read their
+ * lists then, so its first open, when it is shown, comes with changes missed.
+ */
+test('a tab opened in the background catches up when it first connects', async () => {
+  reconcile.mockClear();
+  setSseRelease('all');
+  const station = await generalStreamServer();
+  const hook = renderHook(() => useServerEvents({}), {
+    wrapper: station.wrapper,
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(station.requests).toEqual([]);
+    setSseRelease('none');
+    await waitFor(() => expect(station.requests).toHaveLength(1));
+    await waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+  } finally {
+    setSseRelease('none');
+    hook.unmount();
     await station.close();
   }
 });

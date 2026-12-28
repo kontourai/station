@@ -1,0 +1,27 @@
+{
+  "revision": "abcfc88dd8370fcc9c0b7ade9f8910dbde1ca3fd",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"One label and its hint now say chat panel instead of dock. The session goal captures still show the older words in that row, as they already show two retired rows; they document the goal at the top of the dialog, which is unchanged. The composer and replay pages do not name the row.","inputs":["src-ui/src/components/chat/ChatSettingsPanel.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only two titles in the test changed. The desktop build page does not name them.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]}
+  ]
+}

@@ -66,6 +66,8 @@ export interface ProjectTaskBoardProps
   delivery?: TaskBoardModel['delivery'];
   selectedLane?: TaskBoardLane;
   list?: boolean;
+  /** Only the Tasks that match are here, so none of them stays folded away. */
+  filtered?: boolean;
   projectBranch?: string;
   pendingTaskIds?: ReadonlySet<string>;
   startBlockedTaskIds?: ReadonlySet<string>;
@@ -87,6 +89,7 @@ export function ProjectTaskBoard({
   delivery,
   selectedLane,
   list = false,
+  filtered = false,
   projectBranch,
   pendingTaskIds,
   startBlockedTaskIds,
@@ -125,6 +128,18 @@ export function ProjectTaskBoard({
   }, [list, revealLane, selectedLane, swipe]);
 
   const readActiveLane = useEffectEvent(() => activeLane);
+  // A phone shows one lane, so turning the filter on goes to one with a match.
+  // After that the person chooses, also an empty one.
+  const showMatch = useEffectEvent(() => {
+    const held = partition.lanes.filter((lane) => lane.taskIds.length > 0);
+    if (!held[0] || held.some((lane) => lane.id === activeLane)) return;
+    setActiveLane(held[0].id);
+    revealLane(held[0].id, true);
+  });
+  useEffect(() => {
+    if (filtered && swipe) showMatch();
+  }, [filtered, swipe]);
+
   useEffect(() => {
     const strip = laneStrip.current;
     if (!swipe || !strip) return;
@@ -330,7 +345,8 @@ export function ProjectTaskBoard({
           const ids = partition.shelves[shelf];
           return (
             <TaskShelf
-              key={shelf}
+              key={`${shelf}:${filtered}`}
+              reveal={filtered}
               label={taskBoardGroupLabel(shelf)}
               count={ids.length}
               waiting={
@@ -357,26 +373,35 @@ function TaskShelf({
   label,
   count,
   waiting,
+  reveal,
   children,
 }: {
   label: string;
   count: number;
   waiting: number;
+  /** Open while it holds something, until the person folds it. */
+  reveal: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? (reveal && count > 0);
   const id = useId();
   return (
     <section className="project-task-board__shelf">
       <DisclosureToggle
         expanded={open}
-        onToggle={() => setOpen(!open)}
+        onToggle={() => setChosen(!open)}
         controls={id}
       >
-        {label} · <Count value={count} quiet />
+        {label} · {/* All of them waiting is one number, not two. */}
+        {(waiting === 0 || waiting < count) && (
+          <>
+            <Count value={count} quiet />
+            {waiting > 0 && ' · '}
+          </>
+        )}
         {waiting > 0 && (
           <>
-            {' · '}
             <span aria-hidden="true">
               <Count value={waiting} attention />
             </span>
@@ -570,11 +595,7 @@ function TaskCard({
       )}
       {moved(
         'status',
-        <TaskAgentLine
-          derivation={derivation}
-          presentation={presentation}
-          surface="card"
-        />,
+        <TaskAgentLine derivation={derivation} presentation={presentation} />,
       )}
       {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (

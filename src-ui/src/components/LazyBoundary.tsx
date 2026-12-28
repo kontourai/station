@@ -318,6 +318,12 @@ class LazyImportErrorBoundary extends Component<
   }
 }
 
+/**
+ * For a part that shows nothing of its own: whoever uses the page cannot miss
+ * it, so its failure is no news. It loads again with the others.
+ */
+export const noCard = () => null;
+
 export interface LazyBoundaryProps<Props extends object> {
   load: () => Promise<{ default: ComponentType<Props> }>;
   componentProps: Props;

@@ -25,7 +25,7 @@ export function ReplayCaptureControls({
   onOpen,
 }: {
   source?: ReplayCaptureSource;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const status = useSyncExternalStore(
     subscribeReplayCapture,
@@ -47,14 +47,15 @@ export function ReplayCaptureControls({
   };
   return (
     <div className="replay-capture">
-      {source && (
+      {(source || status.recording) && (
         <button
           type="button"
           className="button button--secondary"
           onClick={() =>
             guard(() => {
               if (status.recording) stopReplayCapture();
-              else startReplayCapture(source.apiBase, source.source);
+              else if (source)
+                startReplayCapture(source.apiBase, source.source);
             })
           }
         >
@@ -80,7 +81,7 @@ export function ReplayCaptureControls({
                   agentSlug: tape.source.agentSlug,
                   agentName: source?.agentName ?? 'Replay',
                 });
-                onOpen();
+                onOpen?.();
               })
             }
           >
@@ -140,7 +141,7 @@ export function ReplayCaptureControls({
               agentSlug: imported.source.agentSlug,
               agentName: 'Replay',
             });
-            onOpen();
+            onOpen?.();
           } catch (cause) {
             setError(describeStationFailure(cause).body);
           }

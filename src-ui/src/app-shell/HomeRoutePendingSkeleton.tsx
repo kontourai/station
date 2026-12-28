@@ -19,7 +19,6 @@ export function HomeRoutePendingSkeleton() {
       aria-label="Loading your workspace"
     >
       <div className="home-route-skeleton__start">
-        <Skeleton variant="line" className="home-route-skeleton__title" />
         <Skeleton variant="block" className="home-route-skeleton__composer" />
       </div>
       <SkeletonList count={4} announce={false} />

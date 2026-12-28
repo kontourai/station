@@ -22,6 +22,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { keyedTurnRequest } from '../../../__test-utils__/turn-admission-fixture.js';
 import type {
@@ -251,7 +252,8 @@ async function fixture(observe = true) {
     taskCreatedAt: task.createdAt,
     requesterId: principal.id,
   };
-  const authorize = async () => (allowed ? scope : undefined);
+  let roomAway = false;
+  const authorize = async () => (allowed && !roomAway ? scope : undefined);
   const brief = createTaskRoomContext(
     { taskId: task.id, projectId: 'project', taskCreatedAt: task.createdAt },
     {
@@ -283,6 +285,7 @@ async function fixture(observe = true) {
 
   const conversation = new TaskRoomConversationModule({
     graph,
+    authorOf: () => TEST_AUTHOR,
     work,
     room: () => room,
     authorize,
@@ -438,6 +441,7 @@ async function fixture(observe = true) {
       resolveAttachments: (input) => room.resolveAttachments(input),
       authorize,
       resolveContext: async () => brief,
+      onStarted: (task, request) => conversation.started(task, request),
       onRecorded: (...args) => conversation.recorded(...args),
       onReply: (...args) => conversation.reply(...args),
       admitReply: (...args) => conversation.admission(...args),
@@ -504,6 +508,9 @@ async function fixture(observe = true) {
         await room.history({ taskId: task.id, request, project: true }),
       ),
     brief,
+    loseRoom: () => {
+      roomAway = true;
+    },
     revoke: () => {
       allowed = false;
     },
@@ -638,7 +645,7 @@ test('a terminal runtime error publishes the failed room line without another re
         .find((e) => e.payload.method === 'runtime.error')?.payload;
       expect(failure).toBeDefined();
     });
-    if (!failure || failure.method !== 'runtime.error')
+    if (failure?.method !== 'runtime.error')
       throw new Error('Canonical failure not persisted');
     const reconciliation = vi.spyOn(f.conversation, 'reconcile');
     await f.conversation.observe({
@@ -904,6 +911,51 @@ test('Task title edits persist for the exact incarnation; room start accepts Rea
   });
 });
 
+test('a request the shared history could not take still moves its Task to In progress', async () => {
+  const f = await fixture();
+  try {
+    vi.spyOn(f.room, 'message').mockRejectedValueOnce(
+      new Error('database is locked'),
+    );
+    await requestAgent(f);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+    expect(f.adapter.turns).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+test('a room that cannot be reached right after the start still leaves its Task In progress', async () => {
+  const f = await fixture();
+  try {
+    // The store of the shared history stops answering once the agent runs.
+    const send = f.adapter.sendTurn.bind(f.adapter);
+    vi.spyOn(f.adapter, 'sendTurn').mockImplementation(async (...args) => {
+      const turn = await send(...args);
+      f.loseRoom();
+      return turn;
+    });
+    const response = await f.post('/delegations', {
+      prompt: 'Investigate',
+      target: {
+        environment: { kind: 'current' },
+        agent: 'researcher',
+        workspace: { kind: 'project', projectSlug: 'project' },
+      },
+      taskRoomRequest: {
+        taskId: f.task.id,
+        taskCreatedAt: f.task.createdAt,
+        operationId: 'request',
+      },
+    });
+    await response.text();
+    expect(f.adapter.turns).toHaveLength(1);
+    expect(f.graph.readTaskView(f.task.id)?.status).toBe('in_progress');
+  } finally {
+    await f.close();
+  }
+});
+
 async function requestAgent(
   f: Awaited<ReturnType<typeof fixture>>,
   operationId = 'request',
@@ -1117,6 +1169,57 @@ test('a continuation failure after admission posts no human reply', async () => 
     expect(send).toHaveBeenCalledOnce();
     expect(JSON.stringify(await f.history())).not.toContain('Failed delivery');
   } finally {
+    await f.close();
+  }
+});
+
+test('the same reply sent again starts no second turn and settles its one room line', async () => {
+  const f = await fixture();
+  try {
+    const sessionId = await requestAgent(f);
+    await f.complete(sessionId, 'turn-1', 'Initial answer');
+    await f.conversation.reconcile(f.task.id);
+    vi.spyOn(f.conversation, 'reply').mockRejectedValueOnce(
+      new Error('Controlled history failure'),
+    );
+    const send = async (message: string) => {
+      const response = await f.post(`/delegations/${sessionId}/continue`, {
+        message,
+        taskRoomReply: {
+          taskId: f.task.id,
+          taskCreatedAt: f.task.createdAt,
+          operationId: 'reply-again',
+          attachBrief: false,
+        },
+      });
+      return { status: response.status, body: await readJson(response) };
+    };
+    const delivery = async () =>
+      (
+        (await send('And on Sunday?')).body as {
+          data: { taskRoomReplyDelivery: string };
+        }
+      ).data.taskRoomReplyDelivery;
+    const lines = async () =>
+      (await f.history()).filter(
+        (record) => record.correlationId === `room-thread:${sessionId}`,
+      );
+    expect(await delivery()).toBe('unpublished');
+    expect(await lines()).toHaveLength(0);
+    // Posted now, and still the same reply however often it is repeated.
+    expect(await delivery()).toBe('posted');
+    expect(await delivery()).toBe('posted');
+    expect(await lines()).toHaveLength(1);
+    expect(f.adapter.turns).toHaveLength(2);
+    // The same number with another text is a different reply.
+    expect(await send('And on Monday?')).toMatchObject({
+      status: 409,
+      body: { success: false, code: 'client_turn_input_conflict' },
+    });
+    expect(f.adapter.turns).toHaveLength(2);
+    expect(await lines()).toHaveLength(1);
+  } finally {
+    vi.restoreAllMocks();
     await f.close();
   }
 });

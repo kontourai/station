@@ -21,10 +21,15 @@ test('new project icon choices and Home scope render at desktop and phone widths
     showInbox.or(page.getByRole('button', { name: /^Hide chats/ })),
   ).toBeVisible();
   if (await showInbox.isVisible()) await showInbox.click();
-  const scope = page.getByRole('combobox', { name: 'Scope for Chats' });
-  await expect(scope).toHaveValue('current-project');
-  await scope.selectOption('all');
-  await expect(scope).toHaveValue('all');
+  // The desktop list's filter: the bare name means nothing is hidden.
+  const scope = page
+    .getByRole('complementary', { name: 'Chats' })
+    .getByRole('button', { name: 'Filter chats', exact: true });
+  await scope.click();
+  await page
+    .getByRole('menuitemradio', { name: 'All work', exact: true })
+    .click();
+  await expect(scope).toBeVisible();
   for (const theme of ['dark', 'light']) {
     for (const width of [390, 412, 1440]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 915 });
@@ -34,7 +39,6 @@ test('new project icon choices and Home scope render at desktop and phone widths
         await expect(scope.or(showInbox)).toBeVisible();
         if (await showInbox.isVisible()) await showInbox.click();
         await expect(scope).toBeVisible();
-        await expect(scope).toHaveValue('all');
       } else {
         const mobileChats = page.getByRole('button', {
           name: 'Chats',

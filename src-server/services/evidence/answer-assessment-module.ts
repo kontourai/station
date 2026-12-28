@@ -9,11 +9,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
+  existsSync,
   constants as fsConstants,
   fsyncSync,
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   renameSync,
   unlinkSync,
   writeSync,
@@ -212,9 +214,6 @@ export class AnswerAssessmentModule {
     } catch {
       throw new AnswerAssessmentNotFoundError('Assessment not found');
     }
-    // Stage is immutable and happens before the index commit. A crash here
-    // leaves an unreachable content-addressed blob, never a half binding.
-    this.stage(artifactHandle, bytes);
     if (!current())
       throw new AnswerAssessmentNotFoundError('Assessment not found');
     const reread = await this.requireAnswer(sessionId, turnId, authority);
@@ -245,6 +244,10 @@ export class AnswerAssessmentModule {
       )
         throw new AnswerAssessmentNotFoundError('Assessment not found');
       const index = this.readIndex();
+      // Stage is immutable and happens before the index commit. A crash here
+      // leaves an unreachable content-addressed blob, never a half binding.
+      // Under the lock, so `forget` never takes one that is being bound.
+      this.stage(artifactHandle, bytes);
       const existing = index.records.find(
         (record) => record.sessionId === sessionId && record.turnId === turnId,
       );
@@ -589,6 +592,27 @@ export class AnswerAssessmentModule {
     if (!qualifiesStationAnswerContent(bundle, record.claimId, binding))
       return { read: unsupported(input.authorizedAnswer.observedAt) };
     return { record, bundle, report, assessment };
+  }
+
+  /**
+   * Drops what was assessed of these Sessions' answers, and each kept bundle
+   * that no other answer uses. The bundles go last: a stop in between leaves
+   * files that the next call removes, never a record without its file.
+   */
+  async forget(sessionIds: readonly string[]): Promise<void> {
+    if (!existsSync(this.root)) return;
+    await this.withLock(() => {
+      const { records } = this.readIndex();
+      const kept = records.filter(
+        ({ sessionId }) => !sessionIds.includes(sessionId),
+      );
+      if (kept.length < records.length)
+        this.writeIndex({ schemaVersion: 1, records: kept });
+      const used = new Set(kept.map(({ sha256 }) => `${sha256}.json`));
+      for (const file of readdirSync(this.artifacts))
+        if (/^[a-f0-9]{64}\.json$/.test(file) && !used.has(file))
+          unlinkSync(join(this.artifacts, file));
+    });
   }
 
   private isCapturedAssessmentCurrent(

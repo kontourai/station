@@ -109,7 +109,7 @@ export function GuestTaskHistory({
             onSelect(next);
           }}
           items={[
-            { key: 'Brief', label: 'Brief' },
+            { key: 'Plan', label: 'Plan' },
             { key: 'Chat', label: 'Chat', attention: !chat && activity },
           ]}
         />

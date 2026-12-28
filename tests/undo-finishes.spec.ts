@@ -91,10 +91,9 @@ const inbox: Subject = {
   },
   ask: async (page, title) => {
     await page.goto('/inbox');
-    const row = page
-      .locator('.notification-history__item')
-      .filter({ hasText: title });
-    await row.getByRole('button', { name: /actions/i }).click();
+    const row = page.locator('.finished-row').filter({ hasText: title });
+    await row.hover();
+    await row.getByRole('button', { name: `Actions for ${title}` }).click();
     await page.getByRole('menuitem', { name: 'Mark done' }).click();
   },
   write: (url, method) =>
@@ -134,6 +133,21 @@ for (const subject of [board({ apps: false }), board({ apps: true }), inbox]) {
     }) => {
       await page.close();
       await expect.poll(exists).toBe(false);
+    });
+
+    test('is left as it was when the tab closes without a connection', async ({
+      page,
+      context,
+    }) => {
+      await context.setOffline(true);
+      await page.close();
+      await context.setOffline(false);
+      const again = await context.newPage();
+      await again.goto('/inbox');
+      await expect(
+        again.getByRole('heading', { level: 1, name: 'Inbox' }),
+      ).toBeAttached();
+      expect(await exists()).toBe(true);
     });
 
     test('is kept by Undo, also after a reload', async ({ page }) => {

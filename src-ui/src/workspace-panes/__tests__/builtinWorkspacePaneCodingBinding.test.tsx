@@ -126,6 +126,8 @@ vi.mock('../../contexts/NavigationContext', () => ({
       openFilePreviewIntent: null,
       setLayout: mocks.setLayout,
     }),
+  // Changes offers to choose another folder in the Project's settings.
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../../components/chat-dock/useSideChatRelation', () => ({
   useConversationPointRead: ({ enabled }: { enabled: boolean }) => ({

@@ -20,11 +20,12 @@
  * (`tests/dialog-return-focus.spec.ts`) — jsdom reports `.focus` on a hidden
  * node as successful, so neither suite alone covers the behaviour.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { act, createRef, type RefObject, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 // Focus restoration is isolated from the host's project catalogue query.
 vi.mock('../contexts/ProjectsContext', () => ({

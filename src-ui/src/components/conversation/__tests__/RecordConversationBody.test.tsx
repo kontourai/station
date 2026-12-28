@@ -222,7 +222,9 @@ test('an uncertain record send keeps its key and requires Check before same-key 
   const editor = await screen.findByRole('textbox');
   await user.type(editor, 'Retain this draft.');
   await user.click(screen.getByRole('button', { name: 'Send' }));
-  await user.click(await screen.findByRole('button', { name: 'Check' }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Check if it arrived' }),
+  );
   await screen.findByRole('button', { name: 'Retry' });
   expect(keys).toHaveLength(1);
   expect((editor as HTMLTextAreaElement).value).toBe('Retain this draft.');

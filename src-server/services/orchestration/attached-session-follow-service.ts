@@ -1703,7 +1703,12 @@ export class AttachedSessionFollowService {
   ): Promise<FollowState> {
     const cached = this.followStates.get(descriptor.threadId);
     if (cached) {
-      if (this.isStationOwnedProviderCursor(source, descriptor, snapshot)) {
+      const owned = this.isStationOwnedProviderCursor(
+        source,
+        descriptor,
+        snapshot,
+      );
+      if (owned) {
         const alias = snapshot.get(descriptor.threadId);
         if (alias?.controlMode === 'read-only-attached') {
           await this.deleteAttachedAlias(descriptor.threadId);
@@ -1711,8 +1716,18 @@ export class AttachedSessionFollowService {
         cached.ownership = 'collision';
       }
       this.followStates.delete(descriptor.threadId);
-      this.followStates.set(descriptor.threadId, cached);
-      return cached;
+      // Its copy was deleted and it is copied again: what was remembered of the
+      // first copy would leave out everything that one had.
+      const copiedAgain =
+        !owned &&
+        !snapshot.get(descriptor.threadId) &&
+        (cached.ownership === 'collision' ||
+          cached.cursors.size > 0 ||
+          cached.seen.size > 0);
+      if (!copiedAgain) {
+        this.followStates.set(descriptor.threadId, cached);
+        return cached;
+      }
     }
 
     const persisted = snapshot.get(descriptor.threadId);
@@ -1787,6 +1802,7 @@ export class AttachedSessionFollowService {
         descriptor.affinity,
       );
     return (
+      this.isDeletedHere(descriptor) ||
       reservations.some(
         (reservation) =>
           reservation.provider === descriptor.provider &&
@@ -1794,6 +1810,21 @@ export class AttachedSessionFollowService {
       ) ||
       snapshot.ownsNativeSession(descriptor, adapter) ||
       snapshot.ownedThroughSource(source, descriptor)
+    );
+  }
+
+  /**
+   * A chat deleted here has no Session left to own the engine's copy, and must
+   * not come back as one from outside.
+   */
+  private isDeletedHere(descriptor: AttachedSessionDescriptor): boolean {
+    const { conversationDeletions } = this.options.eventStore;
+    return (
+      conversationDeletions.isDeleted(descriptor.threadId) ||
+      conversationDeletions.isDeletedNativeSession(
+        descriptor.provider,
+        descriptor.sessionId,
+      )
     );
   }
 
@@ -1806,6 +1837,7 @@ export class AttachedSessionFollowService {
       descriptor.threadId,
     );
     if (
+      this.isDeletedHere(descriptor) ||
       (observed && !current) ||
       (!observed && current) ||
       (current && current.controlMode !== 'read-only-attached') ||
@@ -1933,6 +1965,8 @@ export class AttachedSessionFollowService {
           descriptor.threadId,
         );
         if (
+          // Deleted while this page was read.
+          this.isDeletedHere(descriptor) ||
           (observed && !current) ||
           (!observed && current) ||
           (current && current.controlMode !== 'read-only-attached') ||

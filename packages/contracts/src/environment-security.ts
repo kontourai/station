@@ -1301,6 +1301,20 @@ export interface LoginOwnerAnswer {
   ownLogin: boolean;
   /** Active devices approved or widened by a device under this login. */
   preparedDeviceIds: string[];
+  /**
+   * What still stands under an answered login; empty: its name can be removed.
+   * Absent: not answered, this computer's own, or not known now.
+   */
+  usedBy?: LoginUse;
+}
+
+export interface LoginUse {
+  devices?: number;
+  chats?: number;
+  automations?: number;
+  tokens?: number;
+  /** It has a group, or a part in a shared Project. */
+  people?: number;
 }
 
 /** #4519: why a paired device cannot authenticate now, though not revoked. */

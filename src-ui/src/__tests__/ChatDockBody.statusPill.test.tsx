@@ -74,6 +74,10 @@ vi.mock('../hooks/useAgentSchedule', () => ({
 }));
 
 const revealRequest = vi.hoisted(() => vi.fn());
+const openRequest = vi.hoisted(() => vi.fn());
+vi.mock('../components/notifications/request-link', () => ({
+  openRequestInInbox: openRequest,
+}));
 vi.mock('../components/status/approvalReveal', async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -192,11 +196,7 @@ vi.mock('../components/chat/QueuedMessages', () => ({
 import { ApprovalSheetProvider } from '../components/chat/ApprovalSheetProvider';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
-import {
-  getApprovalClaims,
-  OPEN_APPROVAL_QUEUE_EVENT,
-  REVEAL_APPROVAL_EVENT,
-} from '../components/status/approvalReveal';
+import { REVEAL_APPROVAL_EVENT } from '../components/status/approvalReveal';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { backgroundTasksStore } from '../contexts/background-tasks-store';
 import { handleRequestResolvedEvent } from '../hooks/orchestration/approvalHandlers';
@@ -211,6 +211,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -272,12 +273,10 @@ function renderDock(session: ChatSession, transcriptFixture?: ReactNode) {
         activeSession={current}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -372,7 +371,6 @@ describe('ChatDockBody composer status pill', () => {
           document.querySelector('[data-chat-status-pill="approval"]'),
         ).toBeNull(),
       );
-      expect(getApprovalClaims().has(threadId)).toBe(false);
     } finally {
       activeChatsStore.removeChat(threadId);
     }
@@ -395,54 +393,11 @@ describe('ChatDockBody composer status pill', () => {
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
     expect(pill()?.textContent).toBe('Needs approval·Review');
-    // The mounted pill owns this chat's approval, so the app-wide pill does
-    // not float a duplicate over the pane.
-    await waitFor(() =>
-      expect(getApprovalClaims().has(buildSession().id)).toBe(true),
-    );
     // The transcript (a lazy chunk) has rendered the assistant row…
     await screen.findByText('Editing.');
     // …without the inline status the pill replaces.
     expect(screen.queryByText(/Awaiting tool approval/)).toBeNull();
     expect(document.querySelector('.message__thinking')).toBeNull();
-  });
-
-  test('a pane covered by the phone Chats list stops claiming its approval, so the app-wide pill shows it', async () => {
-    // ChatDock keeps the chat mounted under the phone's Chats list, inside
-    // `.chat-dock__reader` with `hidden` and `inert` set.
-    const dock = renderDock(
-      buildSession({
-        status: 'sending',
-        orchestrationStatus: 'awaiting-approval',
-        pendingApprovals: ['req-covered'],
-      } as Partial<ChatSession>),
-    );
-    const reader = dock.container;
-    reader.classList.add('chat-dock__reader');
-    await waitFor(() =>
-      expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
-    );
-    await waitFor(() =>
-      expect(getApprovalClaims().has(buildSession().id)).toBe(true),
-    );
-    act(() => {
-      reader.hidden = true;
-      reader.inert = true;
-    });
-    await waitFor(() =>
-      expect(getApprovalClaims().has(buildSession().id)).toBe(false),
-    );
-    // Still presented by the (covered) pane, so its request stays open.
-    expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval');
-    act(() => {
-      reader.hidden = false;
-      reader.inert = false;
-    });
-    await waitFor(() =>
-      expect(getApprovalClaims().has(buildSession().id)).toBe(true),
-    );
-    dock.unmount();
-    expect(getApprovalClaims().has(buildSession().id)).toBe(false);
   });
 
   test('a stream outage is the pill, not a banner above the composer', async () => {
@@ -605,10 +560,9 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('working'),
     );
-    expect(getApprovalClaims().has(buildSession().id)).toBe(false);
   });
 
-  test('an approval the pill cannot bring on screen opens the approval queue', async () => {
+  test('an approval the pill cannot bring on screen opens its row in the Inbox', async () => {
     renderDock(
       buildSession({
         status: 'sending',
@@ -619,15 +573,18 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
-    const opened = vi.fn();
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, opened);
+    openRequest.mockClear();
     (pill() as HTMLButtonElement).click();
-    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
-    window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, opened);
+    await waitFor(() =>
+      expect(openRequest).toHaveBeenCalledExactlyOnceWith({
+        requestId: 'req-offscreen',
+        threadId: buildSession().id,
+      }),
+    );
   });
 
   test.each(['grouped review', 'phone with loading controls'] as const)(
-    'reveals %s in the sheet without opening the queue',
+    'reveals %s in the sheet without leaving for the Inbox',
     async (mode) => {
       phoneLayout.current = mode === 'phone with loading controls';
       const groupedRequest = (id: string) => ({
@@ -686,8 +643,7 @@ describe('ChatDockBody composer status pill', () => {
       card.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
       const scroll = vi.fn();
       card.scrollIntoView = scroll;
-      const queueOpened = vi.fn();
-      window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, queueOpened);
+      openRequest.mockClear();
       vi.useFakeTimers({
         toFake: ['performance', 'setTimeout', 'clearTimeout'],
       });
@@ -699,11 +655,11 @@ describe('ChatDockBody composer status pill', () => {
             name: phoneLayout.current ? 'Needs approval (2)' : 'Approvals (2)',
           }),
         ).toBeTruthy();
-        expect(queueOpened).not.toHaveBeenCalled();
+        expect(openRequest).not.toHaveBeenCalled();
         expect(scroll).toHaveBeenCalledOnce();
         expect(approve).not.toHaveBeenCalled();
       } finally {
-        window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, queueOpened);
+        vi.useRealTimers();
       }
     },
   );
@@ -720,9 +676,8 @@ describe('ChatDockBody composer status pill', () => {
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
     const requested = vi.fn();
-    const queueOpened = vi.fn();
+    openRequest.mockClear();
     window.addEventListener(REVEAL_APPROVAL_EVENT, requested);
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, queueOpened);
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     try {
       fireEvent.click(pill()!);
@@ -730,23 +685,19 @@ describe('ChatDockBody composer status pill', () => {
       expect(requested).toHaveBeenCalledOnce();
       dock.update(buildSession({ id: 'other-chat' }));
       await act(() => vi.advanceTimersByTimeAsync(500));
-      expect(queueOpened).not.toHaveBeenCalled();
+      expect(openRequest).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener(REVEAL_APPROVAL_EVENT, requested);
-      window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, queueOpened);
     }
   });
 
-  test('if the pill cannot load, the inline status comes back and nothing is claimed', async () => {
+  test('if the pill cannot load, the inline status comes back', async () => {
     vi.resetModules();
     vi.doMock('../components/status/ChatStatusPillView', () => {
       throw new Error('chunk failed to load');
     });
     const { ChatDockBody: FreshDockBody } = await import(
       '../components/chat-dock/ChatDockBody'
-    );
-    const { getApprovalClaims } = await import(
-      '../components/status/approvalReveal'
     );
     agentsMock.current = [
       { slug: agentId('codex'), name: 'Codex', available: true },
@@ -766,20 +717,16 @@ describe('ChatDockBody composer status pill', () => {
           } as Partial<ChatSession>)}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>,
     );
     // The transcript's own approval status is back…
     await screen.findByText(/Awaiting tool approval/);
     expect(pill()).toBeNull();
-    // …and the app-wide queue still owns this chat's approval.
-    expect(getApprovalClaims().size).toBe(0);
     vi.doUnmock('../components/status/ChatStatusPillView');
   });
 });
@@ -828,13 +775,13 @@ function WindowQuestionPill({
   return <>{pill}</>;
 }
 
-test('a question found only in the event window renders Needs you without snapshot metadata', async () => {
+test('a question found only in the event window says Question without snapshot metadata', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <WindowQuestionPill />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Question'));
 });
 
 test('known window input outranks an older conservative approval hint', async () => {
@@ -843,7 +790,7 @@ test('known window input outranks an older conservative approval hint', async ()
       <WindowQuestionPill approvalHint />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Needs you'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Question'));
 });
 
 // Last in the file: these settled chats start the transcript reader, whose

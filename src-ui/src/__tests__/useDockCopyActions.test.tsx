@@ -79,7 +79,9 @@ describe('useDockCopyActions', () => {
       expect(writeText).toHaveBeenCalledWith('station-thread-from-route'),
     );
     expect(writeText).not.toHaveBeenCalledWith('local-tab-key');
-    expect(showToastMock).toHaveBeenCalledWith('Copied to clipboard');
+    expect(showToastMock).toHaveBeenCalledWith('Copied to clipboard', {
+      tone: 'success',
+    });
     expect(triggerHapticMock).toHaveBeenCalledWith('light');
   });
 
@@ -116,9 +118,12 @@ describe('useDockCopyActions', () => {
     await waitFor(() =>
       expect(showToastMock).toHaveBeenCalledWith(
         "Couldn't copy to the clipboard",
+        { tone: 'error' },
       ),
     );
-    expect(showToastMock).not.toHaveBeenCalledWith('Copied to clipboard');
+    expect(showToastMock).not.toHaveBeenCalledWith('Copied to clipboard', {
+      tone: 'success',
+    });
     expect(triggerHapticMock).not.toHaveBeenCalled();
   });
 

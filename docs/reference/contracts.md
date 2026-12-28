@@ -2,6 +2,11 @@
 
 Canonical cross-package contract ownership for Station.
 
+Use `@kontourai/station-contracts/github-tool` for the detected GitHub CLI,
+download details and setup failures. `@kontourai/station-contracts/track-changes`
+describes the first Git snapshot of a Project folder, including the files
+that stay out and the reasons Station can refuse to start tracking.
+
 [`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
 `request_unavailable` value for orchestration runs. Clients with exhaustive
 status handling should show that the request cannot currently be answered
@@ -1228,6 +1233,13 @@ still outrank stale review flags.
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
+`heldQueue: { model }` on that child says the conversation's queued messages
+wait for a person to choose a model, because the engine no longer offers
+`model`. `sessionAttentionDisposition` then returns `awaiting` via
+`needs_input` once no turn is running, unless the Session failed. A held
+`ConversationInboxEntry` names the same model in `heldModel`. An entry that waits
+for a provider connection nobody answers at names it in `heldConnection`; that is
+not a question to anybody, so `heldQueue` stays absent.
 `lastRuntimeErrorMessage` carries the current terminal error when the event
 fold can prove one; `lastTurnAbortReason` carries a non-recovery abort's
 reason. A Codex retry of the current turn keeps it open and leaves the failure
@@ -1344,7 +1356,9 @@ client sends a run key again only while the key is younger than that, less an
 hour, and never when no window is stated. Exact proposal approval recovery is
 advertised separately as `proposal-approval-replay`. The list read's run summaries are `SchedulerJob.recentOutcomes` (the
 last `SCHEDULER_RECENT_OUTCOMES_LIMIT` finished runs, each a
-`SchedulerRunOutcome`) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
+`SchedulerRunOutcome`; `interrupted` is a run a Station restart cut off, see
+`SchedulerLogEntry.interrupted` and the sentences for it in
+`RESTART_INTERRUPTION_SENTENCES`, from the `session-attention` subpath) and `SchedulerJob.pausedItself` (`failures`, `at`, the shared failure `reason` and `reasonsDiffered`,
 which turning the job back on clears from the read); both are absent when
 unknown to the reader, and one run they may not read is `unknown`.
 
@@ -1560,6 +1574,7 @@ non-retryable.
 | `authentication_rate_limited` | `rate_limited` | `true` |
 | `client_protocol_invalid` | `input_unsupported` | `false` |
 | `client_protocol_unsupported` | `input_unsupported` | `false` |
+| `chat_deleted` | `session_gone` | `false` |
 | `client_turn_in_flight` | `busy` | `true` |
 | `client_turn_input_conflict` | `conflict` | `false` |
 | `inbox_key_conflict` | `conflict` | `false` |
@@ -1580,6 +1595,7 @@ non-retryable.
 | `continuation_workspace_worktree_gone` | `input_unsupported` | `false` |
 | `continuation_workspace_worktree_moved` | `input_unsupported` | `false` |
 | `conversation_checkpoint_missing` | `conflict` | `false` |
+| `conversation_continuation_unstarted` | `conflict` | `false` |
 | `conversation_fork_caller_unresolved` | `auth` | `false` |
 | `conversation_fork_history_too_large` | `input_unsupported` | `false` |
 | `conversation_fork_history_unavailable` | `unavailable` | `true` |
@@ -1596,13 +1612,18 @@ non-retryable.
 | `conversation_handoff_session_changed` | `conflict` | `false` |
 | `conversation_import_deleted` | `session_gone` | `false` |
 | `conversation_predecessor_engine_live` | `busy` | `true` |
+| `conversation_start_unconfirmed` | `conflict` | `false` |
 | `conversation-context-unavailable` | `conflict` | `false` |
+| `copying_is_on` | `conflict` | `false` |
 | `engine-credential-profile-unsupported` | `input_unsupported` | `false` |
 | `engine-decision-not-sent` | `warning` | `false` |
 | `engine-decision-unacknowledged` | `warning` | `false` |
 | `engine-memory-exhausted` | `engine_crashed` | `true` |
 | `engine_proxy_unavailable` | `provider_error` | `false` |
 | `engine_owner_only` | `permission_denied` | `false` |
+| `access_ended` | `permission_denied` | `false` |
+| `owner_answers_first` | `permission_denied` | `false` |
+| `chat-owner-unreadable` | `permission_denied` | `false` |
 | `engine-session-binding-dead` | `session_gone` | `false` |
 | `engine-sign-in-required` | `auth` | `false` |
 | `engine-turn-failed` | `provider_error` | `false` |
@@ -1939,7 +1960,7 @@ server-owned caller declares it, and no production caller does today
 builds the Muse adapter with neither `turnIdleTimeoutMs`
 nor `turnTimeoutMs`), so production Muse turns carry no Station-imposed
 bound. A turn that goes silent is surfaced instead: the stall watchdog's
-`progressSilence` (below) shows "No progress from <engine> for 4m" and the stall notice with a
+`progressSilence` (below) shows "<engine> has been quiet for 4m" and the stall notice with a
 Stop button, and the user decides. The watchdog's window is not armed while a
 tool call is open (`tool.started` without its `tool.completed`); the last
 call's completion re-arms it, so a long silent tool run is shown as the running
@@ -2743,7 +2764,22 @@ stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to s
 **In progress** with **Open Task**. The board groups the Task by stored
 status. The request alone leaves activity idle and does not put the Task
 in **Needs you**. An unanswered Task question still takes precedence.
-A linked chat alone leaves the **Not started** activity fallback.
+
+`allWorkChatsReadable` says that `workChatConversationIds` holds every chat of
+the Task. Only the Station's own operator receives it, so its absence tells
+anyone else nothing.
+
+`describeTaskWorkNow` says who is at work on a Task now, from its own run and
+from the chats in `TaskLaneInput.chatWork`: a run that needs an answer comes
+first, then working ones, then an agent asked and not started. `nobody` is
+returned only for an In progress Task whose chats were all read
+(`TaskChatWork.complete`). `deriveTaskLane` returns it as `now` and files the
+Task by that run; the Task's own failed run stays in front of another agent's
+work. `taskWorkNowWords` has the words. `taskStateLine` is the one line for a
+row that shows nothing else: the agent's state ("Scout is working"), or the
+status when nobody works ("In progress · nobody working"). `sessionNeedsLabel`
+names the next step for a run that waits ("Approve…"). Every place that shows
+a Task's state uses them, and so does the agent's row in the Task's chat.
 
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read
@@ -2875,6 +2911,11 @@ The [wire parser](../../packages/contracts/src/runtime.ts) checks those numeric
 fields; the [server projection](../../src-server/runtime/conversation/conversation-stats-view.ts)
 owns the storage-to-wire conversion. Neither proves that an engine measured
 every token or that an estimated cost matches a bill.
+
+A context reset may report `contextAwaiting: { provider }` until the newest
+readable Session reports usage. This field carries only a provider label.
+`engines[].lastContextPercentage` is optional and bounded to 0–100. A malformed
+marker or percentage is omitted while the remaining figures are kept.
 
 ### Source-only learning inspection
 
@@ -3085,6 +3126,12 @@ host's answer through `parseStationMachineFacts`, which keeps only known values.
 answer: whether Station keeps its computer awake now, the running work as counts
 (`KeepAwakeWork`), the battery floor, the computer's own battery when it has one
 and its platform.
+
+`DataFolderDisclosure` (also `system-status`) is the status answer's
+`dataFolder`: who else gets into Station's data folder, and why Station couldn't
+close it (`reason`, with `path` and, when known, the other account's `name`).
+`others` counts files inside that belong to other accounts. It comes beside the
+bigger fact; alone, `reason` is `others`.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

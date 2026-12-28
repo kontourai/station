@@ -7,6 +7,7 @@ import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { tenantExecutionContextFromSession } from '@kontourai/station-contracts/tenancy';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { Agent, VoltAgent } from '@voltagent/core';
+import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
 import type {
   OrchestrationUsageRef,
@@ -95,8 +96,10 @@ import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
+import { mayGoByNumber } from '../../services/identity/chat-of-number.js';
 import {
   isOperatorOwner,
+  ownerIsAsked,
   registerOperatorOwnerSource,
 } from '../../services/identity/operator-owner.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
@@ -258,6 +261,7 @@ export interface InitializeRuntimeDeps {
     // #3586: the voice WebSocket refuses account-bound devices and tokens.
     | 'identifyDevice'
     | 'canSharePersonalConversation'
+    | 'accessState'
     | 'personalConversationOwnerIds'
     | 'deviceHoldsFullAccess'
     | 'onlyOwnersSoFar'
@@ -555,6 +559,7 @@ export async function initializeRuntime(
   const getAcpConnections = async () =>
     ((await configLoader.loadACPConfig()) as ACPConfig).connections;
   const acpAdapterOptions = {
+    onChatStart: (id, failure) => acpBridge.recordChatStart(id, failure),
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
@@ -849,6 +854,9 @@ export async function initializeRuntime(
             ),
         },
   );
+  const chatFiles = new FileMemoryAdapter({
+    projectHomeDir: configLoader.getProjectHomeDir(),
+  });
   const orchestrationService = new OrchestrationService({
     // For a run for someone who is not the owner: an Agent on Station's own
     // engine reaches the computer when it has any loaded tool besides the
@@ -862,9 +870,15 @@ export async function initializeRuntime(
           NATIVE_OUTPUT_DECLARATION_TOOL,
       );
     },
+    chatOfNumber: (conversationId, personId) =>
+      mayGoByNumber(chatFiles, conversationId, personId),
     deleteSessionPatchComments: (scope) =>
       turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
+    durableTurnGoesOn: (threadId, turnId) =>
+      durableOwner.goesOn(threadId, turnId),
+    accessState: (principalId) =>
+      deps.environmentSecurityService.accessState(principalId),
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
@@ -963,6 +977,8 @@ export async function initializeRuntime(
         deps.environmentSecurityService.personalConversationOwnerIds(
           requesterId,
         ),
+      ownedByOperator: isOperatorOwner,
+      ownerIsAsked,
     },
     flowRunService,
     resourcePosture,

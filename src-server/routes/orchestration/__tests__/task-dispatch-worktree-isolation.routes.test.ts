@@ -33,6 +33,7 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { gitPath } from '../../../__test-utils__/git-path.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type {
   ProviderAdapterMetadata,
@@ -1210,6 +1211,7 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
       agentId: 'task-lead',
       ownerUserId: OWNER,
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       timeoutMs: 200,
     });
 

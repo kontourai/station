@@ -10,7 +10,6 @@ import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixt
 import { buildOrchestrationItems } from '../../../views/home/home-view-model';
 import { buildWorkFacts } from '../../../views/home/work-facts';
 import { InboxRow } from '../../chat-dock/ChatDockInboxRows';
-import { renderHomeWorkRow } from '../../home/HomeWorkRow';
 import { InboxRowStatusLine } from '../../inbox-row/InboxRowStatus';
 import { ChatStatusPill } from '../ChatStatusPill';
 import { deriveChatStatus } from '../chatStatus';
@@ -92,22 +91,6 @@ test('request and background pills fit desktop and phone in both themes', async 
             onActivate={() => {}}
           />
         ))}
-        <h2>Home · Needs you</h2>
-        {items.map((item) =>
-          renderHomeWorkRow({
-            task: { ...item, stableId: item.id },
-            agents: [],
-            isWoken: false,
-            onOpen: () => {},
-            context: {
-              now,
-              workFacts,
-              detailsFor: null,
-              setDetailsFor: () => {},
-              chrome: 'touch',
-            },
-          }),
-        )}
         <InboxRowStatusLine
           id="running-row"
           now={now}
@@ -126,8 +109,8 @@ test('request and background pills fit desktop and phone in both themes', async 
           now={now}
           status={{
             rung: 'answer',
-            word: 'Needs you',
-            line: 'Needs you',
+            word: 'Question',
+            line: 'Question',
             lane: 'needsYou',
             tone: 'attention',
           }}
@@ -139,7 +122,6 @@ test('request and background pills fit desktop and phone in both themes', async 
     '../../../index.css',
     '../live-status.css',
     '../../inbox-row/InboxRow.css',
-    '../../home/HomeWorkRow.css',
     '../../icons/BrandIcon.css',
     '../../icons/ProjectIcon.css',
   ]
@@ -161,13 +143,14 @@ test('request and background pills fit desktop and phone in both themes', async 
           );
           await page.evaluate(() => document.fonts.ready);
           // The two composer pills holding a permission read as the
-          // app-wide approval pill does; forms and rows keep "Needs you".
+          // app-wide approval pill does, and so do the rows of those chats; the
+          // one with only a form says that it is a question, as its row does.
           expect(
-            await page.getByText('Needs you', { exact: true }).count(),
-          ).toBe(8);
+            await page.getByText('Question', { exact: true }).count(),
+          ).toBe(3);
           expect(
             await page.getByText('Needs approval', { exact: true }).count(),
-          ).toBe(2);
+          ).toBe(4);
           expect(
             await page
               .getByText('2 background tasks running', { exact: true })

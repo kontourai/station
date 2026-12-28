@@ -654,12 +654,12 @@ test.each([
   [
     413,
     'task-document-full',
-    'This brief is too long for a Task document, which holds about 5,400 characters of plain text. Ask the agent for a shorter proposal.',
+    "This plan is too long. A Task's plan holds about 5,400 characters of plain text. Ask the agent for a shorter proposal.",
   ],
   [
     507,
     'revision-history-full',
-    "Station's revision history is full, so it cannot save a Task brief, and the Task was not created. Retrying will not help until the history has room.",
+    "Station's revision history is full, so it cannot save a plan, and the Task was not created. Retrying will not help until the history has room.",
   ],
 ])(
   'a %s capacity refusal shows the server words and promises no retry (#4007)',
@@ -685,7 +685,7 @@ test.each([
 
 test('a Task created without its brief can be opened, with no retry promised (#4007)', async () => {
   const message =
-    "Task created, but its brief was not saved. Station's revision history is full, so it cannot save a Task brief. Retrying will not help until the history has room.";
+    "Task created, but its plan was not saved. Station's revision history is full, so it cannot save a plan. Retrying will not help until the history has room.";
   host.create.mockRejectedValue(
     new StationHttpError(507, message, {
       code: 'revision-history-full',

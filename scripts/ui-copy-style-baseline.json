@@ -145,9 +145,6 @@
     "src-ui/src/app-shell/ShellBootBoundary.tsx": {
       "title-case": 2
     },
-    "src-ui/src/app-shell/builtinCodingStack.tsx": {
-      "title-case": 2
-    },
     "src-ui/src/app-shell/destination-registry.ts": {
       "title-case": 3
     },
@@ -209,7 +206,7 @@
       "jargon:authority": 1
     },
     "src-ui/src/components/chat-dock/ChatDock.tsx": {
-      "title-case": 6,
+      "title-case": 5,
       "em-dash": 1
     },
     "src-ui/src/components/chat-dock/ChatDockBody.tsx": {
@@ -219,19 +216,13 @@
       "title-case": 2
     },
     "src-ui/src/components/chat-dock/ChatDockHeader.tsx": {
-      "em-dash": 2
+      "em-dash": 1
     },
     "src-ui/src/components/chat-dock/ChatDockMobileConnection.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx": {
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx": {
-      "title-case": 1
     },
     "src-ui/src/components/chat-dock/ComposerActionsMenu.tsx": {
       "title-case": 1
@@ -257,9 +248,6 @@
     "src-ui/src/components/chat-dock/SessionContextCard.tsx": {
       "title-case": 1,
       "em-dash": 1
-    },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.tsx": {
-      "title-case": 3
     },
     "src-ui/src/components/chat-dock/backgroundTaskRows.tsx": {
       "em-dash": 1
@@ -303,9 +291,6 @@
     },
     "src-ui/src/components/chat/ComposerStopButton.tsx": {
       "em-dash": 2
-    },
-    "src-ui/src/components/chat/ConversationHistory.tsx": {
-      "load-variant": 1
     },
     "src-ui/src/components/chat/DeferredTaskShapingHost.tsx": {
       "title-case": 2
@@ -382,9 +367,6 @@
       "jargon:receipt": 1,
       "jargon:canonical": 1
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "title-case": 10
-    },
     "src-ui/src/components/conversation-stats/utils.ts": {
       "title-case": 4
     },
@@ -429,9 +411,6 @@
     },
     "src-ui/src/components/home/EngineChoice.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/components/home/HomeRecentWorkSection.tsx": {
-      "em-dash": 2
     },
     "src-ui/src/components/home/HomeStartComposer.tsx": {
       "title-case": 1
@@ -522,9 +501,6 @@
     "src-ui/src/components/registry/PluginRegistryGate.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/components/registry/RegistryCatalog.tsx": {
       "title-case": 1
     },
@@ -578,9 +554,6 @@
     "src-ui/src/components/session/SessionBoardLayout.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/session/SessionConversationItem.tsx": {
-      "em-dash": 1
-    },
     "src-ui/src/components/setup/CodexPromptImportDialog.tsx": {
       "title-case": 3
     },
@@ -592,9 +565,6 @@
     },
     "src-ui/src/components/skill-experiences/SkillExperiencePicker.tsx": {
       "title-case": 1
-    },
-    "src-ui/src/components/state/describeReadFailure.ts": {
-      "retry-filler": 1
     },
     "src-ui/src/components/status/ChatAgentsSheet.tsx": {
       "title-case": 1
@@ -917,9 +887,6 @@
     "src-ui/src/views/account/GuestProjectAccessView.tsx": {
       "slug": 1
     },
-    "src-ui/src/views/agent-editor/AgentEditorCommandsTab.tsx": {
-      "title-case": 1
-    },
     "src-ui/src/views/agent-editor/AgentEditorIdentityFields.tsx": {
       "title-case": 1
     },
@@ -996,9 +963,6 @@
     },
     "src-ui/src/views/home/HomeRolePane.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/home/blocks/activity-bars.tsx": {
-      "em-dash": 1
     },
     "src-ui/src/views/home/work-item-open-policy.ts": {
       "em-dash": 1
@@ -1131,18 +1095,8 @@
       "title-case": 3,
       "em-dash": 1
     },
-    "src-ui/src/views/project-settings/BriefSection.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/project-settings/KnowledgeSection.tsx": {
-      "title-case": 2,
-      "load-variant": 1
-    },
     "src-ui/src/views/project-settings/MemorySection.tsx": {
       "title-case": 2
-    },
-    "src-ui/src/views/project-settings/OverviewNotificationsSection.tsx": {
-      "title-case": 1
     },
     "src-ui/src/views/project-settings/ProjectDocumentImport.tsx": {
       "title-case": 1

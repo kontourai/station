@@ -62,7 +62,7 @@ const EXPIRY_CHOICES = [
 ] as const;
 
 /** The access a token scope gives, in the form's own words. */
-function tokenAccessLabel(scope: string): string {
+export function tokenAccessLabel(scope: string): string {
   return parsePairingScope(scope)?.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE)
     ? 'Read & operate'
     : 'Read';
@@ -98,10 +98,7 @@ export function OwnerNeeded({ waitingToken }: { waitingToken?: boolean }) {
 }
 
 /** A refused token action, said as what to do next. */
-export function tokenActionMessage(
-  error: unknown,
-  waitingToken = false,
-): ReactNode {
+function tokenActionMessage(error: unknown, waitingToken = false): ReactNode {
   if (isOperatorCredentialRequired(error))
     return <OwnerNeeded waitingToken={waitingToken} />;
   if (error instanceof StationAccessError) {

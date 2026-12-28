@@ -360,7 +360,6 @@ export function ACPChatPanel({
                 ).toolPolicy
               : undefined
           }
-          setShowStatsPanel={() => {}}
         />
       </ConversationConnectionProvider>
     </div>

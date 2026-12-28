@@ -80,6 +80,7 @@ import type {
 import { AgentModelChip } from '../agent-model/AgentModelChip';
 import type { AgentModelChoice } from '../agent-model/AgentModelPicker';
 import { PickerApprovals } from '../agent-model/PickerApprovals';
+import { WhileAway } from '../attention/station-away';
 import { Button } from '../Button';
 import {
   ComposerAutopilotStatus,
@@ -104,6 +105,7 @@ import {
 } from '../icons/Glyph';
 import { Keycap } from '../Keycap';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
+import { AttachedNotice } from '../state/AttachedNotice';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import { ComposerVoice } from '../voice/voiceCallEntry';
 import type { ChildReplyRun } from './ChildWorkInstructionPanel';
@@ -126,16 +128,14 @@ import {
   draggedConversationReference,
   endConversationReferenceDrag,
 } from './conversationReferenceDrag';
+import { filesStayText } from './filesStayText';
 import type {
   PullRequestReferenceChoice,
   PullRequestReferenceTarget,
 } from './PullRequestReferenceMenu';
-import {
-  UnconfirmedDiscardConfirm,
-  useUnconfirmedDiscardDisclosure,
-} from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
+import { TEXT_HAS_NO_ROOM } from '../../utils/storage-is-full';
 import { SkeletonBlock, SkeletonList } from '../state';
 
 const AgentModelPicker = React.lazy(() =>
@@ -399,6 +399,8 @@ interface ChatInputAreaProps {
   onDismissRefusedAttachment?: (id: string) => void;
   /** Non-blocking attach-time note (e.g. image support not yet confirmed). */
   attachmentNotice?: string;
+  /** The browser has no room for the text: a reload would lose it. */
+  textHasNoRoom?: boolean;
   /**
    * The send is blocked only by its attachments: the validation line offers to
    * remove them, so the fix is reachable where the reason is shown (the
@@ -424,6 +426,12 @@ interface ChatInputAreaProps {
    * a dock too short for the transcript steps it aside (the notice lives there).
    */
   sendFailureNotice?: string;
+  continuationRecovery?: {
+    message: string;
+    /** Names of the files a new chat doesn't take along. */
+    filesStayHere?: readonly string[];
+    open: () => void;
+  };
   /** A quiet line above the draft about what the next send also does. */
   composerNotice?: string;
   stagedAgentNotice?: {
@@ -431,20 +439,6 @@ interface ChatInputAreaProps {
     onUndo?: () => void;
     onCheck?: () => void;
     checkLabel?: string;
-  };
-  /**
-   * A send queued to retry by itself, with its Discard. The controls row shows
-   * the button only when the dock is too short to show the transcript that
-   * holds the same notice (`data-composer-priority`). It takes no height of its
-   * own there (the row is already a touch row), so the draft keeps its floor;
-   * the notice's words are its description. A queued send is not a failure, so
-   * this is not the send-failure line.
-   */
-  queuedRetryNotice?: {
-    text: string;
-    onDiscard: () => void;
-    /** Ask first with the shared unconfirmed-message discard. */
-    confirm?: boolean;
   };
   onRetryAttachmentStage?: (id: string) => void | Promise<void>;
   onCancelAttachmentStage?: (id: string) => void | Promise<void>;
@@ -543,7 +537,14 @@ interface ChatInputAreaProps {
    */
   sendRefused?: boolean;
   /** A record may continue into a new owned chat instead of replying here. */
-  submitAction?: { label: string; placeholder: string };
+  submitAction?: {
+    label: string;
+    placeholder: string;
+    /** It can be written, not sent. The host says why. */
+    locked?: boolean;
+    /** The Station is away: words stand in the button's room. */
+    away?: boolean;
+  };
   /**
    * The conversation's open read is still in flight: Send is disabled and
    * the placeholder names the wait. With `allowDraftWhileDisabled` the draft
@@ -563,7 +564,6 @@ interface ChatInputAreaProps {
  * that room would cost a short dock's last message its header line.
  */
 const STATUS_FLOAT_MIN_TRANSCRIPT_PX = 240;
-const RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX = 44;
 
 /**
  * What keeps the status row in the composer however much room there is: text
@@ -1113,10 +1113,11 @@ function ChatInputAreaContent({
   refusedAttachments,
   onDismissRefusedAttachment,
   attachmentNotice,
+  textHasNoRoom = false,
   sendFailureNotice,
+  continuationRecovery,
   composerNotice,
   stagedAgentNotice,
-  queuedRetryNotice,
   attachUnavailableReason,
   onAttachUnavailable,
   removalUnblocksSend: removalUnblocksSendProp = false,
@@ -1362,7 +1363,7 @@ function ChatInputAreaContent({
       ? attachmentError
       : null;
   const submit = async (suggestedText?: string) => {
-    if (editingQueue || sendQueuedForUploads) return;
+    if (editingQueue || sendQueuedForUploads || submitAction?.locked) return;
     // The box is empty once its message was taken, so text in it is the next
     // message; without any, this is a second press of the same Enter.
     if (submitsPending.current && !textareaRef.current?.value.trim()) return;
@@ -1580,7 +1581,7 @@ function ChatInputAreaContent({
               : 'Waiting on this chat — check again above to send…'
             : turnInFlight
               ? followUpPresentation
-                ? 'Write a message…'
+                ? 'Type a message…'
                 : steeringSelected
                   ? busySteeringKind === 'native'
                     ? 'Steer this turn…'
@@ -1631,11 +1632,20 @@ function ChatInputAreaContent({
         ? composerMentionWireLength(input, composerTokens)
         : composerMentionWireLength(draftText)) - CHAT_INPUT_MAX_CHARS;
   const isOverLimit = overLimitBy > 0;
+  /** An answer's button leaves its room to words while the Station is away. */
+  const withRoom = (button: React.ReactElement) =>
+    submitAction ? (
+      <WhileAway away={submitAction.away === true}>{button}</WhileAway>
+    ) : (
+      button
+    );
   // A blocked Send is disabled; it must not keep the active accent that reads
   // as "ready". The send-mode segment takes the same accent when Send is ready
   // so the pair reads as one split button.
   const sendReady =
+    !continuationRecovery &&
     !isOverLimit &&
+    !submitAction?.locked &&
     !sendBlockedReason &&
     !waitingForUploads &&
     (workspaceRefused || hasSendableDraft);
@@ -1715,6 +1725,7 @@ function ChatInputAreaContent({
     !attachmentStages.length &&
     !attachmentError &&
     !sendFailureNotice &&
+    !continuationRecovery &&
     !submitAction &&
     !modelPickerOpen &&
     !menuListboxOpen &&
@@ -1814,12 +1825,6 @@ function ChatInputAreaContent({
     });
   };
 
-  const queuedRetryText = queuedRetryNotice?.text;
-  // The queued notice's Discard opens the shared confirmation first; it
-  // closes again whenever the notice goes.
-  const queuedDiscard = useUnconfirmedDiscardDisclosure();
-  if (!queuedRetryText && queuedDiscard.open) queuedDiscard.close();
-  const queuedRetryDescriptionId = React.useId();
   const composerRootRef = useRef<HTMLDivElement | null>(null);
   // The draft's two-line floor, written by the per-keystroke sizing below and
   // read by the reservation.
@@ -1849,7 +1854,6 @@ function ChatInputAreaContent({
     void attachmentError;
     void attachmentNotice;
     void sendFailureNotice;
-    void queuedRetryText;
     const textarea = textareaRef.current;
     const root = composerRootRef.current;
     if (!textarea || !root) return;
@@ -1881,7 +1885,6 @@ function ChatInputAreaContent({
     placeholder,
     sendBlockedReason,
     sendFailureNotice,
-    queuedRetryText,
     textareaRef,
     visualViewport.height,
   ]);
@@ -2068,18 +2071,6 @@ function ChatInputAreaContent({
       // A dock held at its minimum height above a tall keyboard extends past
       // the top of what the person can see; the transcript's own Discard can
       // sit in that hidden part even if there is room below it.
-      const hiddenAbove = Math.max(
-        0,
-        (window.visualViewport?.offsetTop ?? 0) -
-          body.getBoundingClientRect().top,
-      );
-      body.toggleAttribute(
-        'data-composer-retry-action',
-        !priority &&
-          (hiddenAbove > 0 ||
-            transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX) &&
-          root.querySelector('.chat-input__queued-retry-actions') !== null,
-      );
       if (priority) {
         // Measure with the send-failure line visible before reserving room
         // for the closed banner. The draft keeps its floor ahead of Details.
@@ -2145,7 +2136,6 @@ function ChatInputAreaContent({
       // `.chat-dock__body`, which outlives this composer (replay mounts
       // none): do not leave it behind.
       body?.removeAttribute('data-composer-priority');
-      body?.removeAttribute('data-composer-retry-action');
       body?.removeAttribute('data-status-floats');
       body?.removeAttribute('data-status-room');
       body?.removeAttribute('data-laptop-blocked');
@@ -2234,7 +2224,6 @@ function ChatInputAreaContent({
     void attachmentStages.length;
     void attachments.length;
     void dockHeight;
-    void queuedRetryText;
     void sendBlockedReason;
     void sendFailureNotice;
     void visualViewport.height;
@@ -2245,7 +2234,6 @@ function ChatInputAreaContent({
     attachmentStages.length,
     attachments.length,
     dockHeight,
-    queuedRetryText,
     sendBlockedReason,
     sendFailureNotice,
     visualViewport.height,
@@ -2520,6 +2508,27 @@ function ChatInputAreaContent({
       onMouseDown={keepDraftFocus}
       onPointerDown={keepDraftFocus}
     >
+      <AttachedNotice
+        place="over"
+        side="top"
+        className="chat-input__continuation-recovery"
+        notice={
+          continuationRecovery
+            ? {
+                tone: 'warning',
+                text: continuationRecovery.message,
+                detail: continuationRecovery.filesStayHere?.length
+                  ? filesStayText(continuationRecovery.filesStayHere)
+                  : undefined,
+                action: {
+                  variant: 'primary',
+                  label: 'Continue in a new chat',
+                  onClick: continuationRecovery.open,
+                },
+              }
+            : null
+        }
+      />
       {modelPicker}
       {phoneCompact && autopilot && !modelPickerOpen && (
         <ComposerAutopilotStatus.Provider value={setAutopilotSummary}>
@@ -2597,6 +2606,22 @@ function ChatInputAreaContent({
       </div>
 
       <div className="chat-input__capsule" data-surface="composer">
+        <AttachedNotice
+          notice={
+            textHasNoRoom
+              ? {
+                  ...TEXT_HAS_NO_ROOM,
+                  detail: undefined,
+                  action: {
+                    label: 'Saved drafts',
+                    onClick: () => setPortableDraftsOpen(true),
+                  },
+                }
+              : null
+          }
+          place="over"
+          side="top"
+        />
         {phoneCompact && (
           <div className="chat-input__phone-leading">
             {(!childReply || modelSupportsAttachments) && (
@@ -3460,30 +3485,6 @@ function ChatInputAreaContent({
               <TrashGlyph className="chat-input__send-glyph" />
             </ComposerIconAction>
           )}
-          {queuedRetryNotice && (
-            <span className="chat-input__queued-retry-actions">
-              {queuedRetryNotice.confirm ? (
-                <button
-                  type="button"
-                  aria-describedby={queuedRetryDescriptionId}
-                  {...queuedDiscard.triggerProps}
-                >
-                  Discard…
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  aria-describedby={queuedRetryDescriptionId}
-                  onClick={queuedRetryNotice.onDiscard}
-                >
-                  Discard
-                </button>
-              )}
-              <span id={queuedRetryDescriptionId} className="sr-only">
-                {queuedRetryNotice.text}
-              </span>
-            </span>
-          )}
           <span className="chat-controls-row__spacer" />
           {contextMeter}
           {!phoneCompact && autopilot}
@@ -3553,6 +3554,7 @@ function ChatInputAreaContent({
               <div className="chat-input__queue-slot" ref={queueToolbarRef} />
             )}
             <div
+              hidden={editingQueue}
               className="chat-input__submit-controls"
               data-follow-up-mode={
                 compactSendMode || phoneWhisperMode
@@ -3565,105 +3567,108 @@ function ChatInputAreaContent({
               data-concealed={hideMobileSubmit || undefined}
             >
               {!phoneWhisperMode && sendModeButton}
-              <button
-                type="button"
-                onPointerDown={(event) => {
-                  const textarea = textareaRef.current;
-                  sendPointerDraft.current =
-                    event.button === 0 && textarea === document.activeElement
-                      ? textarea
-                      : null;
-                }}
-                onClick={async (event) => {
-                  const draft = sendPointerDraft.current;
-                  sendPointerDraft.current = null;
-                  if (
-                    event.detail > 0 &&
-                    draft &&
-                    draft === textareaRef.current &&
-                    draft !== document.activeElement
-                  ) {
-                    draft.focus({ preventScroll: true });
-                  }
-                  if (suggestion) {
-                    acceptSuggestion('send');
-                  } else if (workspaceRefused && !isOverLimit) {
-                    await onStartNewChat?.(input, attachments);
-                  } else if (
-                    (input.trim() ||
-                      hasQuotedContext ||
-                      attachments.length > 0) &&
-                    !isOverLimit
-                  ) {
-                    await submit();
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (
-                    !disabled &&
-                    e.key === 'Enter' &&
-                    !isOverLimit &&
-                    (workspaceRefused ||
-                      input.trim() ||
-                      hasQuotedContext ||
-                      attachments.length > 0)
-                  ) {
-                    e.preventDefault();
-                    if (workspaceRefused) {
-                      void onStartNewChat?.(input, attachments);
-                    } else {
-                      void submit();
+              {withRoom(
+                <button
+                  type="button"
+                  onPointerDown={(event) => {
+                    const textarea = textareaRef.current;
+                    sendPointerDraft.current =
+                      event.button === 0 && textarea === document.activeElement
+                        ? textarea
+                        : null;
+                  }}
+                  onClick={async (event) => {
+                    const draft = sendPointerDraft.current;
+                    sendPointerDraft.current = null;
+                    if (
+                      event.detail > 0 &&
+                      draft &&
+                      draft === textareaRef.current &&
+                      draft !== document.activeElement
+                    ) {
+                      draft.focus({ preventScroll: true });
                     }
+                    if (suggestion) {
+                      acceptSuggestion('send');
+                    } else if (workspaceRefused && !isOverLimit) {
+                      await onStartNewChat?.(input, attachments);
+                    } else if (
+                      (input.trim() ||
+                        hasQuotedContext ||
+                        attachments.length > 0) &&
+                      !isOverLimit
+                    ) {
+                      await submit();
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      !disabled &&
+                      e.key === 'Enter' &&
+                      !isOverLimit &&
+                      (workspaceRefused ||
+                        input.trim() ||
+                        hasQuotedContext ||
+                        attachments.length > 0)
+                    ) {
+                      e.preventDefault();
+                      if (workspaceRefused) {
+                        void onStartNewChat?.(input, attachments);
+                      } else {
+                        void submit();
+                      }
+                    }
+                  }}
+                  disabled={
+                    editingQueue ||
+                    disabled ||
+                    (!!submission && !input.trim()) ||
+                    waitingForUploads ||
+                    isOverLimit ||
+                    !!submitAction?.locked ||
+                    !!sendBlockedReason ||
+                    (workspaceRefused
+                      ? !onStartNewChat
+                      : !suggestion &&
+                        !input.trim() &&
+                        !hasQuotedContext &&
+                        attachments.length === 0)
                   }
-                }}
-                disabled={
-                  editingQueue ||
-                  disabled ||
-                  (!!submission && !input.trim()) ||
-                  waitingForUploads ||
-                  isOverLimit ||
-                  !!sendBlockedReason ||
-                  (workspaceRefused
-                    ? !onStartNewChat
-                    : !suggestion &&
-                      !input.trim() &&
-                      !hasQuotedContext &&
-                      attachments.length === 0)
-                }
-                tabIndex={hideMobileSubmit ? -1 : 0}
-                data-suggestion={suggestion ? true : undefined}
-                aria-label={
-                  suggestion
-                    ? 'Send suggestion'
-                    : workspaceRefused
-                      ? 'Start new chat'
-                      : sendLabel
-                }
-                data-submit-action={submitAction ? 'continuation' : undefined}
-                aria-describedby={
-                  pendingDescription ??
-                  (sendBlockedReason
-                    ? `composer-attachment-send-gate-${sessionId}`
-                    : undefined)
-                }
-                title={
-                  workspaceRefused
-                    ? 'Start new chat'
-                    : suggestion
+                  tabIndex={hideMobileSubmit ? -1 : 0}
+                  data-suggestion={suggestion ? true : undefined}
+                  aria-label={
+                    suggestion
                       ? 'Send suggestion'
-                      : (sendBlockedReason ?? sendLabel)
-                }
-                className={`send-button chat-input__send-btn ${
-                  sendReady || suggestion
-                    ? 'chat-input__send-btn--active'
-                    : 'chat-input__send-btn--inactive'
-                }`}
-              >
-                <SendGlyph className="chat-input__send-glyph" />
-                {!compactSendMode && !suggestion && (
-                  <span className="chat-input__send-label">{sendLabel}</span>
-                )}
-              </button>
+                      : workspaceRefused
+                        ? 'Start new chat'
+                        : sendLabel
+                  }
+                  data-submit-action={submitAction ? 'continuation' : undefined}
+                  aria-describedby={
+                    pendingDescription ??
+                    (sendBlockedReason
+                      ? `composer-attachment-send-gate-${sessionId}`
+                      : undefined)
+                  }
+                  title={
+                    workspaceRefused
+                      ? 'Start new chat'
+                      : suggestion
+                        ? 'Send suggestion'
+                        : (sendBlockedReason ?? sendLabel)
+                  }
+                  className={`send-button chat-input__send-btn ${
+                    sendReady || suggestion
+                      ? 'chat-input__send-btn--active'
+                      : 'chat-input__send-btn--inactive'
+                  }`}
+                >
+                  <SendGlyph className="chat-input__send-glyph" />
+                  {!compactSendMode && !suggestion && (
+                    <span className="chat-input__send-label">{sendLabel}</span>
+                  )}
+                </button>,
+              )}
             </div>
             {composerCancel && isMobile && !phoneWhisperStop && (
               <ConversationStopControl
@@ -3710,30 +3715,6 @@ function ChatInputAreaContent({
                   'Steering unavailable for this draft')}
             </small>
           )}
-        {/* The composer clips what overflows it in a short dock, which is
-            the only dock that shows this Discard…. Its question opens as the
-            composer's own popover (a sheet on a phone): above everything,
-            after the button in reading order, Escape or a tap outside keeps
-            the message. */}
-        {queuedRetryNotice?.confirm && queuedDiscard.open && (
-          <ResponsiveDialogSurface
-            layer="popover"
-            role="alertdialog"
-            ariaLabel="Discard this message?"
-            onClose={queuedDiscard.confirmProps.onKeep}
-            anchorRef={queuedDiscard.triggerProps.ref}
-            overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-            panelClassName="composer-popover-panel chat-input__queued-retry-confirm"
-          >
-            <UnconfirmedDiscardConfirm
-              {...queuedDiscard.confirmProps}
-              onConfirm={() => {
-                queuedDiscard.close();
-                queuedRetryNotice.onDiscard();
-              }}
-            />
-          </ResponsiveDialogSurface>
-        )}
       </div>
     </div>
   );

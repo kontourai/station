@@ -6,6 +6,7 @@ import {
   ModelCatalogShapeError,
   providerHttpErrorStatus,
 } from '../registries/catalog-http.js';
+import { isNoConnection } from './connection-errors.js';
 import type {
   ILLMProvider,
   LLMModel,
@@ -41,6 +42,13 @@ export interface SafeModelCatalog {
   reason?: string;
   /** See `LLMModelCatalog.reasonKind`. */
   reasonKind?: 'refused' | 'no-catalog' | 'unreachable';
+  /** See `LLMModelCatalog.noConnection`. */
+  noConnection?: true;
+  /**
+   * Nothing came back in the time Station gave it. Says nothing against the
+   * provider, which may be slow or its computer waking up.
+   */
+  silent?: true;
 }
 
 export const MODEL_CATALOG_MAX_ENTRIES = DEFAULT_MODEL_CATALOG_MAX_ENTRIES;
@@ -73,12 +81,16 @@ function boundedModels(models: LLMModel[]): {
 type CatalogFailure = {
   reason?: string;
   reasonKind?: SafeModelCatalog['reasonKind'];
+  noConnection?: true;
+  silent?: true;
 };
 
 function failureFields(failure: CatalogFailure): CatalogFailure {
   return {
     ...(failure.reason ? { reason: failure.reason } : {}),
     ...(failure.reasonKind ? { reasonKind: failure.reasonKind } : {}),
+    ...(failure.noConnection ? { noConnection: true as const } : {}),
+    ...(failure.silent ? { silent: true as const } : {}),
   };
 }
 
@@ -137,15 +149,16 @@ async function withCatalogTimeout(
   timeoutMs: number,
   parentSignal?: AbortSignal,
   awaitAbortSettlement = false,
+  onTimeout?: () => void,
 ): Promise<LLMModelCatalog | null> {
   const controller = new AbortController();
   const abort = () => controller.abort(parentSignal?.reason);
   if (parentSignal?.aborted) abort();
   else parentSignal?.addEventListener('abort', abort, { once: true });
-  const timer = setTimeout(
-    () => controller.abort(new Error('Model catalog discovery timed out.')),
-    timeoutMs,
-  );
+  const timer = setTimeout(() => {
+    onTimeout?.();
+    controller.abort(new Error('Model catalog discovery timed out.'));
+  }, timeoutMs);
   try {
     if (controller.signal.aborted) return null;
     const pending = operation(controller.signal);
@@ -179,6 +192,7 @@ export async function safeListModelCatalog(
 ): Promise<SafeModelCatalog> {
   if (!provider) return unavailableCatalog(configuredModels);
 
+  let silent = false;
   try {
     const catalog = await withCatalogTimeout(
       (operationSignal) =>
@@ -198,6 +212,9 @@ export async function safeListModelCatalog(
       timeoutMs,
       signal,
       provider.abortSettlement === 'await',
+      () => {
+        silent = true;
+      },
     );
     if (!catalog || catalog.source === 'unavailable') {
       // `catalog === null` is the timeout/abort path — Station gave up, so
@@ -205,6 +222,8 @@ export async function safeListModelCatalog(
       return fallbackCatalog(provider, configuredModels, {
         ...(catalog?.reason ? { reason: catalog.reason } : {}),
         ...(catalog?.reasonKind ? { reasonKind: catalog.reasonKind } : {}),
+        ...(catalog?.noConnection ? { noConnection: true as const } : {}),
+        ...(!catalog && silent ? { silent: true as const } : {}),
       });
     }
     const bounded = boundedModels(catalog.models);
@@ -222,11 +241,16 @@ export async function safeListModelCatalog(
       (error as { name?: string })?.name === 'AbortError' ||
       !(error instanceof Error)
     ) {
-      return fallbackCatalog(provider, configuredModels);
+      return fallbackCatalog(
+        provider,
+        configuredModels,
+        silent ? { silent: true } : {},
+      );
     }
     return fallbackCatalog(provider, configuredModels, {
       reason: error.message,
       reasonKind: classifyCatalogFailure(error),
+      ...(isNoConnection(error) ? { noConnection: true as const } : {}),
     });
   }
 }

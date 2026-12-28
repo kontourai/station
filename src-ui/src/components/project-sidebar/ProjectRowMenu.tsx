@@ -37,7 +37,7 @@ export function ProjectRowMenu({
   onNavigate?: () => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
-  const { navigate } = useNavigationActions();
+  const { navigate, setLayout } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
   const lifecycle = useProjectLifecycleMutation(project.slug, scope);
@@ -77,11 +77,13 @@ export function ProjectRowMenu({
           restore
             ? undefined
             : [{ label: 'Undo', onClick: () => changeArchive(true) }],
+          'success',
         );
       },
       () =>
         toast?.showToast(
           restore ? "Couldn't restore project" : "Couldn't archive project",
+          { tone: 'error' },
         ),
     );
   }
@@ -101,7 +103,7 @@ export function ProjectRowMenu({
       label: 'New task',
       onSelect: () => {
         onNavigate?.();
-        navigate(path, { compose: 'task' });
+        setLayout(project.slug, 'tasks', { newTask: true });
       },
     },
     {
@@ -128,8 +130,12 @@ export function ProjectRowMenu({
               void navigator.clipboard
                 .writeText(project.workingDirectory!)
                 .then(
-                  () => toast?.showToast('Folder path copied'),
-                  () => toast?.showToast("Couldn't copy folder path"),
+                  () =>
+                    toast?.showToast('Folder path copied', { tone: 'success' }),
+                  () =>
+                    toast?.showToast("Couldn't copy folder path", {
+                      tone: 'error',
+                    }),
                 );
             },
           },
@@ -200,7 +206,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }
@@ -215,7 +223,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }

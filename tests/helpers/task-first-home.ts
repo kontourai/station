@@ -103,6 +103,8 @@ export async function mockTaskFirstHome(
      * default (`gpt-5.3-codex`) applies.
      */
     projectDefaultModel?: string;
+    /** Lists Station Assistant too, the only Agent Help asks. */
+    assistant?: boolean;
   } = {},
 ) {
   const taskSession = {
@@ -202,6 +204,8 @@ export async function mockTaskFirstHome(
    * Playwright prefers the last-registered route.
    */
   await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
+  // Home's automations read is not under `/api`; the audit owns its answer.
+  await page.route('**/scheduler/jobs', rejectUnexpectedFixtureRequest);
   await page.route('**/api/**', async (route) => {
     const requestUrl = new URL(route.request().url());
     const path = requestUrl.pathname;
@@ -541,7 +545,7 @@ export async function mockTaskFirstHome(
       const historyRefresh = options.historyRefresh;
       const sessions = historyRefresh
         ? historySessions.map((session, index) =>
-            index === 1
+            index === 0
               ? { ...session, displayTitle: historyRefresh.rowTitle }
               : session,
           )
@@ -910,8 +914,23 @@ export async function mockTaskFirstHome(
             model: 'gpt-5.3-codex',
             execution: { agentConnectionId: 'codex' },
           },
+          ...(options.assistant
+            ? [
+                {
+                  slug: 'station',
+                  name: 'Station Assistant',
+                  model: 'gpt-5.3-codex',
+                  execution: { agentConnectionId: 'codex' },
+                },
+              ]
+            : []),
         ]),
       );
+      return;
+    }
+    // The Privacy page's telemetry destinations read the saved keys.
+    if (path === '/api/secret-bindings' && route.request().method() === 'GET') {
+      await route.fulfill(json([]));
       return;
     }
     if (path === '/api/knowledge/roots' && route.request().method() === 'GET') {

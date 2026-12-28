@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
-import { existsSync, statSync, utimesSync } from 'node:fs';
+import {
+  existsSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -582,6 +588,160 @@ describe('conversation database retention', () => {
       store.close();
     }
   });
+
+  test('an archived chat keeps the row it had in the list, also after a restart', async () => {
+    const { path, store, db } = fixture();
+    const service = (eventStore: EventStore) =>
+      new OrchestrationService({
+        eventStore,
+        eventBus: new EventBus(),
+        adapterRegistry: continuityRegistry([
+          new TerminalHandoffAdapter('acp'),
+        ]),
+        logger: createLogger({ name: 'conversation-retention-test' }),
+      });
+    const authority = sessionReadAuthorityFromRequest(
+      owner,
+      undefined,
+      undefined,
+    );
+    // Everything a row says except when it was looked at.
+    const rows = async (orchestration: OrchestrationService) =>
+      JSON.parse(
+        JSON.stringify(
+          await orchestration.listSessionReadModel(authority, {
+            purpose: 'session-list',
+          }),
+          (key, value) => (key === 'observedAt' ? undefined : value),
+        ),
+      );
+    const first = service(store);
+    try {
+      const { title } = seed(store, 'finished');
+      seed(store, 'named');
+      store.setConversationName('named', 'Invoice migration');
+      store.upsertSession({
+        threadId: 'broken',
+        provider: 'acp',
+        status: 'ready',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      store.appendEvent({
+        ...eventBase('broken', 'started'),
+        method: 'session.started',
+        sessionId: 'broken',
+        metadata: {
+          userId: owner,
+          assignedAgentSlug: 'assistant',
+          environmentId: 'local',
+          projectSlug: 'billing-api',
+        },
+      });
+      store.appendEvent({
+        ...eventBase('broken', 'error'),
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'The engine stopped',
+      });
+      // A turn in the middle that the row still knows: from another device.
+      seed(store, 'travelled');
+      for (const [turn, deviceId] of [
+        ['at-home', 'laptop'],
+        ['on-the-way', 'phone'],
+        ['back-home', 'laptop'],
+      ] as const) {
+        store.appendEvent({
+          ...eventBase('travelled', turn),
+          method: 'turn.started',
+          turnId: turn,
+          invocationId: `travelled:${turn}`,
+          clientOrigin: {
+            version: 1,
+            actor: { kind: 'device', deviceId },
+            reported: { version: 1, surface: 'web', build: null },
+          },
+        });
+        store.appendEvent({
+          ...eventBase('travelled', `${turn}-completed`),
+          method: 'turn.completed',
+          turnId: turn,
+          invocationId: `travelled:${turn}`,
+        });
+      }
+
+      const before = await rows(first);
+      expect(
+        before.find((row: { threadId: string }) => row.threadId === 'travelled')
+          .turnOrigin.hasOtherOrigins,
+      ).toBe(true);
+      const names = before.map(
+        (row: { displayTitle?: string }) => row.displayTitle,
+      );
+      expect(names).toContain(title);
+      expect(names).toContain('Invoice migration');
+
+      expect(run(store).moved).toHaveLength(4);
+      expect(hotCount(db, 'finished')).toBe(0);
+      expect(await rows(first)).toEqual(before);
+      await first.shutdown();
+
+      const reopened = new EventStore(path);
+      const second = service(reopened);
+      try {
+        expect(await rows(second)).toEqual(before);
+      } finally {
+        await second.shutdown();
+        reopened.close();
+      }
+    } finally {
+      db.close();
+      store.close();
+    }
+  });
+
+  test.each([
+    ['is missing', (archive: string) => rmSync(archive)],
+    [
+      'is damaged',
+      (archive: string) => writeFileSync(archive, 'not a database'),
+    ],
+  ])(
+    'the list keeps every other chat when the archive %s',
+    async (_how, spoil) => {
+      const { path, store, db } = fixture();
+      seed(store, 'archived');
+      expect(run(store).moved).toHaveLength(1);
+      const { title } = seed(store, 'live');
+      store.close();
+      for (const end of ['-wal', '-shm'])
+        rmSync(`${path}.archive.sqlite${end}`, { force: true });
+      spoil(`${path}.archive.sqlite`);
+      const reopened = new EventStore(path);
+      const service = new OrchestrationService({
+        eventStore: reopened,
+        eventBus: new EventBus(),
+        adapterRegistry: continuityRegistry([
+          new TerminalHandoffAdapter('acp'),
+        ]),
+        logger: createLogger({ name: 'conversation-retention-test' }),
+      });
+      try {
+        const rows = await service.listSessionReadModel(
+          sessionReadAuthorityFromRequest(owner, undefined, undefined),
+          { purpose: 'session-list' },
+        );
+        // Whose the archived one is stands only in the lost file.
+        expect(
+          rows.map(({ threadId, displayTitle }) => [threadId, displayTitle]),
+        ).toEqual([['live', title]]);
+      } finally {
+        await service.shutdown();
+        reopened.close();
+        db.close();
+      }
+    },
+  );
 
   test('explicit deletion removes an archived conversation and its stored bodies', () => {
     const { path, store, db } = fixture();

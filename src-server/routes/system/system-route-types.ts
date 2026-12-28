@@ -6,6 +6,7 @@ import type { ManagedPolicyUpdatesLimit } from '@kontourai/station-contracts/man
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import type {
+  DataFolderDisclosure,
   HomeRecoveryDisclosure,
   HostResourceSnapshot,
   KeepAwakeStatus,
@@ -41,6 +42,8 @@ export interface SystemStatusDeps {
    */
   resolveStationRoutes?: () => Promise<StationRoutesResponse>;
   getHomeRecovery?: () => HomeRecoveryDisclosure;
+  /** Whether others on this computer get into the data folder. */
+  dataFolder?: { disclosure(): DataFolderDisclosure | undefined };
   getBootHistory?: () => Promise<{
     records: BootHistoryRecord[];
     currentUptimeSeconds: number;

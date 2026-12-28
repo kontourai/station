@@ -13,7 +13,7 @@
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   afterAll,
   afterEach,
@@ -135,6 +135,23 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
     isCurrent: () => false,
   }),
 }));
+// An open Project's channels, without their reads.
+vi.mock(
+  '../components/project-conversations/useProjectConversationIndex',
+  () => ({
+    useProjectConversationIndex: () => ({
+      channels: {
+        entries: [],
+        isPending: false,
+        isError: true,
+        projectMissing: false,
+        setupUnfinished: true,
+        retry: () => {},
+        retryUnread: () => {},
+      },
+    }),
+  }),
+);
 vi.mock('@kontourai/station-sdk', () => {
   const none = () => ({ data: [] });
   const unknown = () => ({ data: undefined });
@@ -143,7 +160,9 @@ vi.mock('@kontourai/station-sdk', () => {
     useFeaturePreviewsQuery: none,
     useOrchestrationSessionsQuery: none,
     useCoreUpdateStatusQuery: unknown,
-    useProjectLayoutsQuery: none,
+    useProjectLayoutsQuery: () => ({
+      data: [{ id: 'l1', slug: 'tasks', name: 'Tasks', type: 'tasks' }],
+    }),
     useBoardAvailabilityQuery: unknown,
     useTasksQuery: none,
     useReadMarkerSummaryQuery: unknown,
@@ -199,6 +218,7 @@ const css = [
   '../components/project-sidebar/ProjectSidebar.css',
   '../components/project-sidebar/ProjectSidebarBoards.css',
   '../components/project-sidebar/PinnedRows.css',
+  '../components/project-conversations/ProjectConversationList.css',
   '../components/project-sidebar/SidebarSections.css',
   '../components/project-sidebar/ProjectSidebarFooter.css',
   '../components/project-sidebar/QuietSidebar.css',
@@ -240,6 +260,13 @@ async function panelMarkup(collapsed: boolean): Promise<string> {
   await screen.findByRole('button', { name: /Daily brief$/ });
   await screen.findByRole('button', { name: 'Discover' });
   await screen.findByRole('button', { name: 'Engines, needs attention' });
+  if (!collapsed) {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show Acme Web views' }),
+    );
+    await screen.findByRole('button', { name: 'Overview' });
+    await screen.findByRole('button', { name: 'New channel in Acme Web' });
+  }
   const html = screen.getByRole('navigation', {
     name: 'Primary navigation',
   }).outerHTML;
@@ -308,7 +335,7 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
             // The wide panel's rows also have buttons at their end, with
             // their own marks: a disclosure, a menu, a handle.
             ...panel.querySelectorAll(
-              '.sidebar__project-btn, .sidebar__nav-btn, .sidebar__section-add, .updates-control',
+              '.sidebar__project-btn, .sidebar__nav-btn, .sidebar__project-view, .conversation-list__add, .sidebar__section-add, .updates-control',
             ),
           ]
             .filter((node) => node.getBoundingClientRect().width > 0)
@@ -391,6 +418,7 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
           'Customize',
           'Settings',
           'Updates',
+          ...(narrow ? [] : ['Overview', 'Tasks', 'New channel']),
         ])
           expect(
             names.filter((label) => label.startsWith(name)),
@@ -409,12 +437,19 @@ describe.skipIf(!chromiumAvailable)('the left panel, in a real engine', () => {
         const tiles = rows.filter((row) => row.tile);
         expect(tiles).toHaveLength(projects.length);
         if (!narrow) {
-          // Two stand elsewhere: beside a heading and beside the account.
+          // These stand elsewhere: beside a heading, beside the account, or
+          // one step in, under their Project.
           const column = icons.filter(
-            ({ name }) => !/^(New Project|Updates)/.test(name),
+            ({ name }) =>
+              !/^(New Project|New channel|Updates|Overview|Tasks)/.test(name),
           );
           for (const { name, icon } of column)
             expect(icon!.off[0], name).toBeCloseTo(column[0].icon!.off[0], 0);
+          // One plus stands under the other.
+          const [add, addChannel] = ['New Project', 'New channel'].map(
+            (start) => icons.find(({ name }) => name.startsWith(start))!,
+          );
+          expect(addChannel.icon!.off[0]).toBeCloseTo(add.icon!.off[0], 0);
           return;
         }
         for (const { name, icon, height, off } of icons) {

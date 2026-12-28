@@ -43,6 +43,8 @@
 
 .agent-page__rename {
   min-inline-size: var(--touch-target-min, 0px);
+  /* As high as a finger, without making the name's line higher. */
+  margin-block: calc(-1 * var(--k-space-2));
 }
 
 .agent-inline-editor .editor__lock-banner {

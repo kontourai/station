@@ -8,9 +8,17 @@
  * region model — not as spies on the strip.
  */
 
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 
 const layouts = vi.hoisted(() => ({
   bySlug: {} as Record<string, { slug: string; type: string }[]>,
@@ -46,7 +54,10 @@ import {
 import { KeyboardShortcutsProvider } from '../../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { PaneRelationsProvider } from '../../contexts/PaneRelationsContext';
+import {
+  PaneRelationsProvider,
+  usePaneRelations,
+} from '../../contexts/PaneRelationsContext';
 import {
   RegionModelProvider,
   useRegionModel,
@@ -61,7 +72,7 @@ import {
   serializePaneRelations,
 } from '../../regions/pane-relations';
 import { writeFilePreviewPaneState } from '../filePreviewPaneStateStorage';
-import { RelatedPaneStrip } from '../RelatedPaneStrip';
+import { RelatedPaneStrip, useChatFilePreview } from '../RelatedPaneStrip';
 
 const ID = 'file-preview:0123456789abcdef0123456789abcdef';
 
@@ -102,20 +113,27 @@ function seedRelation(
   );
 }
 
-function mount() {
-  render(
+function Providers({ children }: { children: ReactNode }) {
+  return (
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <AuthorityHarness initial={{ station: 'station-a' }}>
           <RegionModelProvider>
-            <PaneRelationsProvider>
-              <ModelProbe />
-              <RelatedPaneStrip instanceId={ID} />
-            </PaneRelationsProvider>
+            <RegionSurfaceHost />
+            <PaneRelationsProvider>{children}</PaneRelationsProvider>
           </RegionModelProvider>
         </AuthorityHarness>
       </NavigationProvider>
-    </KeyboardShortcutsProvider>,
+    </KeyboardShortcutsProvider>
+  );
+}
+
+function mount() {
+  render(
+    <Providers>
+      <ModelProbe />
+      <RelatedPaneStrip instanceId={ID} />
+    </Providers>,
   );
 }
 
@@ -143,6 +161,43 @@ afterEach(() => {
   vi.unstubAllGlobals();
   window.history.replaceState({}, '', '/');
 });
+
+test.each(['close', 'switch tabs'])(
+  'a late dismissal cannot bring a linked file back after %s',
+  (action) => {
+    const { result } = renderHook(
+      () => ({
+        region: useRegionModel(),
+        remember: usePaneRelations().rememberChatFile,
+        preview: useChatFilePreview(ID),
+      }),
+      { wrapper: Providers },
+    );
+    act(() => {
+      result.current.region.placeSurface(ID, 'right');
+      result.current.remember?.({
+        stationId: 'station-a',
+        surfaceId: ID,
+        projectFor: () => 'alpha-id',
+        returnFocus: () => {},
+      });
+    });
+    const close = result.current.preview?.close;
+    if (!close) throw new Error('The linked preview must have a close action');
+    const next = 'file-preview:fedcba9876543210fedcba9876543210';
+    act(() => {
+      if (action === 'close') close();
+      else result.current.region.placeSurface(next, 'right');
+      // Both commands reach the host before React has rendered the first change.
+      close();
+    });
+    expect(result.current.region.regions.right).toMatchObject(
+      action === 'close'
+        ? { visible: false }
+        : { visible: true, occupant: next },
+    );
+  },
+);
 
 describe('Up to a conversation opener', () => {
   test('a conversation-only opener is navigable after the source moved on', async () => {

@@ -10,6 +10,13 @@
   max-width: min(100%, calc(var(--k-space-6) * 8));
 }
 
+.task-plan-progress[data-short] {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
 .task-plan-progress .task-plan-progress__text {
   min-width: 0;
   overflow: hidden;
@@ -28,6 +35,10 @@
   overflow: hidden;
   border-radius: var(--k-radius-sm);
   background: var(--k-line);
+}
+
+.task-plan-progress[data-short] .task-plan-progress__track {
+  width: var(--k-space-6);
 }
 
 .task-plan-progress__fill {

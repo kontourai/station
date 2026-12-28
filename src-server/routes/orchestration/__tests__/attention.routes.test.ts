@@ -6,16 +6,37 @@ import {
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { FileConversationAcknowledgementStore } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 import { PluginLifecycleProposalService } from '../../../services/plugins/plugin-lifecycle-proposals.js';
 import { AttentionProjectionService } from '../../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../../services/projects/attention-snooze-store.js';
+import { PersonalSnoozes } from '../../../services/projects/personal-snoozes.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createAttentionRoutes } from '../attention.js';
+
+const personalSnoozes = (home: string) =>
+  new PersonalSnoozes(
+    new ConversationWorkStateStore(home),
+    new FileAttentionSnoozeStore(home),
+  );
+
+/** Nobody is told more than they may see unless the Station says who they are. */
+const viewerWithoutRights = {
+  mayDecidePairingRequests: false,
+  isOperator: false,
+  // The owner's answers default closed too when no predicate is wired.
+  mayAnswerOwner: false,
+  mayKeepWaitingTokens: false,
+  automationsStandStillSince: expect.any(Function),
+};
+const standStillSaidTo = (viewer: {
+  automationsStandStillSince: () => string | undefined;
+}) => viewer.automationsStandStillSince();
 
 describe('Attention Routes', () => {
   test('GET / returns the read-only attention projection', async () => {
@@ -44,6 +65,48 @@ describe('Attention Routes', () => {
       data: expect.objectContaining({ pendingCount: 1 }),
     });
     expect(list).toHaveBeenCalledOnce();
+  });
+
+  test('GET / counts the automations this person may see that need them', async () => {
+    const list = vi.fn().mockResolvedValue({
+      pendingCount: 0,
+      items: [],
+      needsYouCount: 0,
+    });
+    const job = (name: string, state: object) => ({
+      name,
+      provider: 'built-in',
+      enabled: true,
+      ...state,
+    });
+    const read = async (visibleAutomations: () => Promise<unknown[]>) =>
+      (
+        await json(
+          await createAttentionRoutes({ list } as never, {
+            visibleAutomations: visibleAutomations as never,
+          }).request('/'),
+        )
+      ).data;
+    const counted = await read(async () => [
+      job('failed three times', { consecutiveFailures: 3 }),
+      job('paused itself', {
+        enabled: false,
+        pausedItself: { at: '2026-12-23T10:00:00.000Z', failures: 5 },
+      }),
+      job('works', { consecutiveFailures: 0 }),
+      job('failed, then turned off', {
+        enabled: false,
+        consecutiveFailures: 2,
+      }),
+      // Its runs are hidden from this person, so nothing says it failed.
+      job('hidden runs', {}),
+    ]);
+    expect(counted.automationsNeedingYou).toBe(2);
+
+    const unread = await read(async () => {
+      throw new Error('schedule unavailable');
+    });
+    expect(unread).toEqual({ pendingCount: 0, items: [], needsYouCount: 0 });
   });
 
   test('#2323 S5 review M6: GET / tells the projection whether the viewer is the operator, and fails closed without a resolver', async () => {
@@ -80,8 +143,9 @@ describe('Attention Routes', () => {
       'session-failed:thread-1',
       undefined,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      viewerWithoutRights,
     );
+    expect(standStillSaidTo(acknowledge.mock.calls[0]?.[3])).toBeUndefined();
   });
 
   /**
@@ -128,16 +192,15 @@ describe('Attention Routes', () => {
     // from the request principal, and defaults closed when no predicate is
     // wired). Asserted explicitly rather than relaxed to `expect.anything()`:
     // the fail-closed `false` is the security-relevant half of this call.
-    expect(list).toHaveBeenCalledWith(authority, {
-      mayDecidePairingRequests: false,
-      isOperator: false,
-    });
+    expect(list).toHaveBeenCalledWith(authority, viewerWithoutRights);
+    expect(standStillSaidTo(list.mock.calls[0]?.[1])).toBeUndefined();
     expect(acknowledge).toHaveBeenCalledWith(
       'session-failed:alpha',
       authority,
       undefined,
-      { mayDecidePairingRequests: false, isOperator: false },
+      viewerWithoutRights,
     );
+    expect(standStillSaidTo(acknowledge.mock.calls[0]?.[3])).toBeUndefined();
   });
 });
 
@@ -145,6 +208,13 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   const tempDir = trackTempDirs();
   const now = Date.parse('2026-10-28T12:00:00.000Z');
   const until = new Date(now + 3_600_000).toISOString();
+  // The requirement is dated when the projection notices it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   async function fixture(enabled = true) {
     const home = tempDir('attention-snooze-http-');
     const registry = new FeaturePreviewRegistry(
@@ -174,7 +244,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       undefined,
       undefined,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      { store: personalSnoozes(home), preview, now: () => now },
     );
     const app = new Hono();
     app.route(
@@ -182,7 +252,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       createAttentionRoutes(projection, {
         readAuthorityForRequest: (request) =>
           sessionReadAuthorityFromRequest(
-            request.headers.get('x-test-user') ?? 'alpha',
+            request.headers.get('x-test-user') ?? 'human:alpha',
             undefined,
             undefined,
           ),
@@ -202,7 +272,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
   }
 
   test('POST returns the active deadline; request authority scopes reads and idempotent DELETE', async () => {
-    const { app, path, id, home, version } = await fixture();
+    const { app, path, id, home } = await fixture();
     const response = await app.request(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -214,9 +284,12 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       data: { snoozedUntil: until },
     });
     expect(
-      JSON.parse(readFileSync(join(home, 'attention-snoozes.json'), 'utf8'))
-        .snoozes.alpha[id].version,
-    ).toBe(version);
+      JSON.parse(
+        readFileSync(join(home, 'conversation-work-state.json'), 'utf8'),
+      ).snoozes['human:alpha'],
+    ).toEqual({
+      [`inbox:${id}`]: { until: Date.parse(until), at: now, revision: 1 },
+    });
     expect(
       (await json(await app.request('/api/attention'))).data,
     ).toMatchObject({ pendingCount: 0, items: [{ id, snoozedUntil: until }] });
@@ -224,7 +297,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       (
         await json(
           await app.request('/api/attention', {
-            headers: { 'x-test-user': 'beta' },
+            headers: { 'x-test-user': 'human:beta' },
           }),
         )
       ).data.pendingCount,
@@ -233,7 +306,7 @@ describe('attention snooze HTTP routes with real projection and persistence', ()
       (
         await app.request(path, {
           method: 'DELETE',
-          headers: { 'x-test-user': 'beta' },
+          headers: { 'x-test-user': 'human:beta' },
         })
       ).status,
     ).toBe(200);
@@ -461,7 +534,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
       undefined,
       plugins,
       undefined,
-      { store: new FileAttentionSnoozeStore(home), preview, now: () => now },
+      { store: personalSnoozes(home), preview, now: () => now },
     );
     const app = createAttentionRoutes(projection, {
       readAuthorityForRequest: (request) =>
@@ -488,7 +561,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     expect(acknowledged.status).toBe(200);
     const reader = (await json(await app.request('/'))).data;
     expect(reader).toMatchObject({
-      needsYouCount: 2,
+      // Two questions and the failed chat.
+      needsYouCount: 3,
       pendingCount: 3,
       items: expect.arrayContaining([
         expect.objectContaining({
@@ -509,7 +583,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         expect.objectContaining({ id: 'session-failed:failed-chat' }),
       ]),
     });
-    expect(reader.needsYouCountByProject).toEqual({ public: 1 });
+    expect(reader.needsYouCountByProject).toEqual({ public: 2 });
     const readerIds = reader.items.map((row: { id: string }) => row.id);
     expect(readerIds).toHaveLength(5);
     expect(readerIds).not.toContain('needs_input:private-question');
@@ -521,8 +595,8 @@ describe('revision-bound Inbox completion and viewer counts', () => {
         }),
       )
     ).data;
-    expect(operator.needsYouCount).toBe(6);
-    expect(operator.needsYouCountByProject).toEqual({ public: 3, private: 1 });
+    expect(operator.needsYouCount).toBe(7);
+    expect(operator.needsYouCountByProject).toEqual({ public: 4, private: 1 });
     expect(operator.items).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -575,7 +649,7 @@ describe('revision-bound Inbox completion and viewer counts', () => {
     const initial = (await json(await app.request('/'))).data;
     expect(initial).toMatchObject({
       pendingCount: 1,
-      needsYouCount: 0,
+      needsYouCount: 1,
       items: [
         expect.objectContaining({
           title: 'Shared report chat',

@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
+import { OpenToOthersError } from '@kontourai/station-shared/station-home-folder';
 import { type Context, Hono } from 'hono';
 import {
   createEmbeddingProvider,
@@ -68,6 +69,9 @@ export interface ProviderCheckAuthority {
   ): Promise<void>;
 }
 
+const OPEN_KEYS_FOLDER =
+  "Nothing was saved. Other accounts on this computer can open the folder with your keys, and Station couldn't close it. See the notice about the data folder.";
+
 export function createProviderRoutes(
   providerService: ProviderService,
   options: {
@@ -100,7 +104,8 @@ export function createProviderRoutes(
     error: unknown,
     writeBegan: boolean,
   ): Response =>
-    writeBegan
+    // Refused before the first byte, although the save had been called.
+    writeBegan && !(error instanceof OpenToOthersError)
       ? c.json(
           {
             success: false,
@@ -111,7 +116,15 @@ export function createProviderRoutes(
           500,
         )
       : c.json(
-          { success: false, error: errorMessage(error), persisted: false },
+          {
+            success: false,
+            // Paths are taken out of answers, so this one needs none.
+            error:
+              error instanceof OpenToOthersError
+                ? OPEN_KEYS_FOLDER
+                : errorMessage(error),
+            persisted: false,
+          },
           400,
         );
 

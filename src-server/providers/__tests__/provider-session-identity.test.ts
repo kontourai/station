@@ -3,6 +3,7 @@ import type { ProviderAdapterShape } from '../adapter-shape.js';
 import { ClaudeAdapter } from '../adapters/claude-adapter.js';
 import { CodexAdapter } from '../adapters/codex-adapter.js';
 import {
+  engineSessionId,
   nativeSessionIdentityMatchesSource,
   providerNativeSessionIdentity,
 } from '../provider-session-identity.js';
@@ -82,5 +83,16 @@ describe('provider native session identity', () => {
 
     expect(providerNativeSessionIdentity(throwing, {})).toBeUndefined();
     expect(providerNativeSessionIdentity(oversized, {})).toBeUndefined();
+  });
+
+  test('names the id an engine files a Session under, also one reached over ACP', () => {
+    const claude = {
+      nativeSessionIdentity: () => ({ sessionId: 'native' }),
+    } as unknown as ProviderAdapterShape;
+    expect(engineSessionId(claude, { acpSessionId: 'other' })).toBe('native');
+    expect(engineSessionId(undefined, 'plain')).toBe('plain');
+    expect(engineSessionId(undefined, { acpSessionId: 'acp-1' })).toBe('acp-1');
+    for (const nothing of [undefined, null, {}, { acpSessionId: ' ' }])
+      expect(engineSessionId(undefined, nothing)).toBeUndefined();
   });
 });

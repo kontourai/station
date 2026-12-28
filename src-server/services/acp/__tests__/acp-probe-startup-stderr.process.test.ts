@@ -1,7 +1,10 @@
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
-import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
+import {
+  ENGINE_SIGN_IN_REQUIRED_CODE,
+  PROVIDER_SESSION_START_FAILED_CODE,
+} from '@kontourai/station-contracts/provider';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
@@ -10,6 +13,7 @@ import {
   clearAll,
   registerACPConnectionRegistryProvider,
 } from '../../../providers/registries/registry.js';
+import { ACPManager } from '../acp-manager.js';
 import { ACPProbe } from '../acp-probe.js';
 import {
   engineSignInStatus,
@@ -176,11 +180,16 @@ describe('an engine that stops during startup', () => {
     }
   });
 
-  test('a chat start with any other engine that stops quotes its last words', async () => {
+  test('a stopped chat start keeps the last engine line in Engines and the short reason in chat', async () => {
     const config = connectionFor(
       stubEngine('some-engine', 'fatal: config file is invalid\n'),
     );
+    const manager = new ACPManager(
+      silentLogger,
+      makeTempDir('station-probe-stderr-home-'),
+    );
     const adapter = new AcpAdapter({
+      onChatStart: (id, failure) => manager.recordChatStart(id, failure),
       getConnections: async () => [config],
       logger: silentLogger,
     });
@@ -197,10 +206,15 @@ describe('an engine that stops during startup', () => {
           () => null,
           (error: unknown) => error,
         );
-      expect((failure as Error).message).toBe(
-        'Kiro CLI stopped before it finished starting. It said: fatal: config file is invalid',
-      );
-      expect((failure as { code?: unknown }).code).toBeUndefined();
+      expect(failure).toMatchObject({
+        code: PROVIDER_SESSION_START_FAILED_CODE,
+        message:
+          'The engine stopped before it could start the chat. Nothing was sent.',
+      });
+      expect(manager.lastChatStartFailure(config.id)).toEqual({
+        at: expect.any(String),
+        detail: 'fatal: config file is invalid',
+      });
     } finally {
       await adapter.stopAll();
     }

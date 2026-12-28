@@ -122,6 +122,8 @@
 
 [data-theme="light"] .chat-dock__workspace:has(> .workspace-landscape) {
   --station-transcript-dim: 0%;
+  /* A light list stays white rather than taking the page's tint. */
+  --station-list-cover: var(--k-panel);
 }
 
 .chat-dock__workspace > .workspace-landscape {

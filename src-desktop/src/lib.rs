@@ -16,6 +16,8 @@ mod checkout_open;
 #[cfg(not(mobile))]
 mod custom_frontend;
 #[cfg(not(mobile))]
+mod data_folder_notice;
+#[cfg(not(mobile))]
 mod desktop_companion;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 mod desktop_discovery;
@@ -10796,6 +10798,11 @@ enum RegistryBridgeFailure {
     HomeSchema,
     /// A failed update's earlier data was not put back; a person chooses.
     HomeUpdate,
+    /// The drive keeps no access rights, so nothing on it stays private.
+    DriveNotPrivate,
+    HomeNotYours,
+    /// Told here once, because the helper couldn't write it down.
+    OthersFilesChanged,
     SupervisorIdentity,
     Protocol,
     Invocation,
@@ -10878,6 +10885,9 @@ fn registry_bridge_error(response: &RegistryBridgeReadResponse) -> RegistryBridg
         Some("REGISTRY_UNTRUSTED") => RegistryBridgeFailure::Untrusted,
         Some("HOME_SCHEMA_INCOMPATIBLE") => RegistryBridgeFailure::HomeSchema,
         Some("HOME_UPDATE_UNFINISHED") => RegistryBridgeFailure::HomeUpdate,
+        Some("STATION_DRIVE_NOT_PRIVATE") => RegistryBridgeFailure::DriveNotPrivate,
+        Some("STATION_HOME_NOT_YOURS") => RegistryBridgeFailure::HomeNotYours,
+        Some("STATION_OTHERS_FILES_CHANGED") => RegistryBridgeFailure::OthersFilesChanged,
         Some("SUPERVISOR_IDENTITY_UNAVAILABLE") => RegistryBridgeFailure::SupervisorIdentity,
         Some("PROFILE_STORE_BUSY") => RegistryBridgeFailure::StoreBusy,
         _ => RegistryBridgeFailure::Protocol,
@@ -10982,6 +10992,9 @@ fn write_registry_bridge_input(
         .map_err(|_| RegistryBridgeFailure::Invocation)
 }
 
+#[cfg(not(mobile))]
+const DATA_FOLDER_LOOK_LIMIT: Duration = Duration::from_secs(10 * 60);
+
 /// Every registry bridge operation is bounded. `prepareRuntime` uses the same
 /// watchdog now that the shared v2 profile lock can immediately reclaim an
 /// owner proven dead or PID-reused after a parent kill.
@@ -11027,20 +11040,35 @@ fn execute_registry_bridge_command(
     // A home can be of any size, so copying one is limited by the time without
     // a sign of progress, which arrives on stderr (station-home-progress.ts).
     let reports_progress = update_recovery::reports_progress(operation);
-    if reports_progress {
+    let closes_data_folder = matches!(
+        operation,
+        "ensureHomeSchema"
+            | "ensureHomeSchemaAndIdentity"
+            | "prepareRuntime"
+            | "prepareDesktopRuntime"
+    );
+    // Started at sign-in, without a window: nobody is waiting for one.
+    let tells_the_person = closes_data_folder
+        && !desktop_companion::background_arguments(&std::env::args().collect::<Vec<_>>());
+    let speaks = reports_progress || closes_data_folder;
+    if speaks {
         command.stderr(Stdio::piped());
     }
     let mut child = command
         .spawn()
         .map_err(|_| RegistryBridgeFailure::Invocation)?;
     let heard = Arc::new(Mutex::new(std::time::Instant::now()));
-    if let Some(mut stderr) = child.stderr.take().filter(|_| reports_progress) {
+    if let Some(mut stderr) = child.stderr.take().filter(|_| speaks) {
         let heard = Arc::clone(&heard);
         // Ends with the child, whose end closes the pipe.
         thread::spawn(move || {
             let mut chunk = [0_u8; 1024];
-            while std::io::Read::read(&mut stderr, &mut chunk).is_ok_and(|read| read > 0) {
+            let mut notice = data_folder_notice::DataFolderNotice::default();
+            while let Ok(read @ 1..) = std::io::Read::read(&mut stderr, &mut chunk) {
                 *heard.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
+                if tells_the_person {
+                    notice.hear(&chunk[..read]);
+                }
             }
         });
     }
@@ -11063,11 +11091,13 @@ fn execute_registry_bridge_command(
     }
     // Parent identity probes may need the shared Windows cold-start schedule
     // (10s + 250ms + 20s). Other operations retain the ordinary watchdog.
-    let timeout = if cfg!(target_os = "windows")
-        && matches!(
-            operation,
-            "profileLockIdentity" | "supervisorIdentity" | "ensureHomeSchemaAndIdentity"
-        ) {
+    let timeout = if cfg!(target_os = "windows") && closes_data_folder {
+        // Once for each data folder, everything in it is looked at: about a
+        // second for 10,000 files, more on a slow disk.
+        DATA_FOLDER_LOOK_LIMIT
+    } else if cfg!(target_os = "windows")
+        && matches!(operation, "profileLockIdentity" | "supervisorIdentity")
+    {
         Duration::from_secs(35)
     } else if reports_progress {
         update_recovery::QUIET_LIMIT
@@ -11404,6 +11434,8 @@ fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Resul
         set_appimage_host_libraries(&mut command, resource_dir, &inherited)?;
     }
     command.env("PATH", shell_path);
+    #[cfg(windows)]
+    desktop_update::give_own_temp(&mut command);
     Ok(command)
 }
 
@@ -14426,6 +14458,16 @@ where
 }
 
 #[cfg(not(mobile))]
+const HOME_NOT_YOURS: &str = "This data folder belongs to another account on this computer, and you haven't used it with Station before. Nothing was changed. Choose a data folder of your own.";
+
+#[cfg(not(mobile))]
+const OTHERS_FILES_CHANGED: &str = "Station closed your data folder to other accounts. Windows also changed who can open another account's files in it, and Station couldn't save a note about that. Check who can open those files, then start Station again.";
+
+#[cfg(not(mobile))]
+const DRIVE_NOT_PRIVATE: &str =
+    "Station can't keep its data private on this drive. Choose a folder on another drive.";
+
+#[cfg(not(mobile))]
 fn runtime_bridge_failure_detail(error: &RegistryBridgeFailure) -> &'static str {
     match error {
         RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE,
@@ -14433,6 +14475,9 @@ fn runtime_bridge_failure_detail(error: &RegistryBridgeFailure) -> &'static str 
         RegistryBridgeFailure::Untrusted => "Station refused an unsafe legacy service record before starting a backend.",
         RegistryBridgeFailure::HomeSchema => "The selected Station home has an incompatible schema.",
         RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED,
+        RegistryBridgeFailure::DriveNotPrivate => DRIVE_NOT_PRIVATE,
+        RegistryBridgeFailure::HomeNotYours => HOME_NOT_YOURS,
+        RegistryBridgeFailure::OthersFilesChanged => OTHERS_FILES_CHANGED,
         RegistryBridgeFailure::SupervisorIdentity => "Station could not verify its desktop process identity. Review the desktop logs, then relaunch Station.",
         RegistryBridgeFailure::Protocol => HELPER_FAILURE,
         RegistryBridgeFailure::StoreBusy => PROFILE_STORE_BUSY,
@@ -14473,6 +14518,12 @@ fn desktop_home_preparation_failure_copy(detail: &str) -> (&'static str, &'stati
             "Station could not verify its desktop process",
             DESKTOP_PROCESS_IDENTITY_FAILURE,
         )
+    } else if detail.contains(DRIVE_NOT_PRIVATE) {
+        ("Station needs another drive", DRIVE_NOT_PRIVATE)
+    } else if detail.contains(HOME_NOT_YOURS) {
+        ("Station needs a folder of your own", HOME_NOT_YOURS)
+    } else if detail.contains(OTHERS_FILES_CHANGED) {
+        ("Check another account's files", OTHERS_FILES_CHANGED)
     } else {
         ("Station could not validate its home folder", "Station could not validate its data folder. Review the detail below, correct the folder problem without deleting data, then launch Station again.")
     }
@@ -16654,6 +16705,9 @@ fn log_dir_is_writable(dir: &std::path::Path) -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Before anything uses it.
+    #[cfg(windows)]
+    desktop_update::restore_temp();
     #[cfg(target_os = "linux")]
     linux_webkit::configure();
     let (log_level, invalid_log_level) =
@@ -17367,6 +17421,9 @@ If a stable instance is running, this launch will focus its window and exit.",
                                     },
                                     RegistryBridgeFailure::HomeSchema => "This folder contains data without a compatible Station schema. Keep it intact and select a new empty folder or restore a compatible Station home.".to_string(),
                                     RegistryBridgeFailure::HomeUpdate => update_recovery::UNSETTLED.to_string(),
+                                    RegistryBridgeFailure::DriveNotPrivate => DRIVE_NOT_PRIVATE.to_string(),
+                                    RegistryBridgeFailure::HomeNotYours => HOME_NOT_YOURS.to_string(),
+                                    RegistryBridgeFailure::OthersFilesChanged => OTHERS_FILES_CHANGED.to_string(),
                                     RegistryBridgeFailure::Invocation => NODE_RUNTIME_FAILURE.to_string(),
                                     RegistryBridgeFailure::Timeout => NODE_BRIDGE_TIMEOUT.to_string(),
                                     RegistryBridgeFailure::StoreBusy => PROFILE_STORE_BUSY.to_string(),
@@ -21802,6 +21859,20 @@ mod tests {
             decide_home_ownership(Err(failure)),
             HomeOwnershipDecision::FailClosedRegistry
         );
+    }
+
+    #[cfg(not(mobile))]
+    #[test]
+    fn what_the_helper_could_not_write_down_is_told_in_words() {
+        let response: RegistryBridgeReadResponse =
+            serde_json::from_str(r#"{"ok":false,"error":{"code":"STATION_OTHERS_FILES_CHANGED"}}"#)
+                .unwrap();
+        let failure = registry_bridge_error(&response);
+        assert_eq!(failure, RegistryBridgeFailure::OthersFilesChanged);
+        let (title, message) =
+            desktop_home_preparation_failure_copy(runtime_bridge_failure_detail(&failure));
+        assert_eq!(title, "Check another account's files");
+        assert!(message.contains("then start Station again"));
     }
 
     #[cfg(not(mobile))]

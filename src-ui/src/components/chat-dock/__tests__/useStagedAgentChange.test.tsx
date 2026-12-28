@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
   withdraw: vi.fn(),
   updateChat: vi.fn(),
   readChats: vi.fn(),
+  notice: vi.fn(),
   retained: new Map<string, unknown>(),
 }));
 
@@ -34,7 +35,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
 }));
 
 vi.mock('../../../contexts/ActiveChatsContext', () => ({
-  activeChatsStore: { getSnapshot: harness.readChats },
+  activeChatsStore: {
+    getSnapshot: harness.readChats,
+    addEphemeralMessage: harness.notice,
+  },
   useActiveChatActions: () => ({ updateChat: harness.updateChat }),
 }));
 
@@ -251,6 +255,27 @@ test('a staged Send keeps a newer draft and replacement file when the receipt ar
     expect.objectContaining({ attachments: [replacement] }),
   );
   expect(result.current.pending).toBeUndefined();
+});
+
+test('a refused switch offers the selected Agent in a fork after withdrawal and keeps the draft', async () => {
+  const { result, clear } = mount();
+  act(() => result.current.stage(agentB));
+  harness.post.mockRejectedValueOnce(
+    Object.assign(new Error('Not started'), {
+      status: 409,
+      code: 'conversation_continuation_unstarted',
+      stationEnvelope: true,
+    }),
+  );
+  await act(async () => result.current.send());
+  expect(harness.withdraw).toHaveBeenCalledOnce();
+  expect(clear).not.toHaveBeenCalled();
+  expect(harness.notice).toHaveBeenCalledWith(
+    'chat',
+    expect.objectContaining({ continueInNewChat: { targetAgent: 'agent-b' } }),
+  );
+  expect(result.current.pending).toBeUndefined();
+  expect(result.current.selected).toBeUndefined();
 });
 
 test('a verified refusal with no reservation keeps the draft and allows a corrected Send', async () => {

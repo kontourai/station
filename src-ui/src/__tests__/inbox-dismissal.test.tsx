@@ -2,7 +2,6 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -11,7 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { InboxDismissUndo } from '../components/chat-dock/inbox-dismissals';
 import { LIFECYCLE_HOLD_MS } from '../components/chat-dock/useHeldLifecycles';
-import { useInboxNeedsYouCount } from '../components/chat-dock/useInboxGroups';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { findShortcutConflicts } from '../components/shortcuts-cheatsheet-utils';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
@@ -29,6 +27,7 @@ import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFactsById } from '../views/home/work-facts';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 const station = vi.hoisted(() => ({ apiBase: 'http://localhost' }));
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -73,14 +72,12 @@ function Harness({
   items: HomeWorkItem[];
   facts?: WorkFactsById;
 }) {
-  const count = useInboxNeedsYouCount(items, NOW, facts);
   return (
     <ToastProvider>
       <KeyboardShortcutsProvider>
         <InboxDismissUndo>
           <UndoableActionShortcut>
             <RegistryProbe />
-            <output aria-label="Needs you count">{count}</output>
             <ChatDockInboxPanel
               items={items}
               workFacts={facts}
@@ -91,7 +88,6 @@ function Harness({
               onOpenConversation={vi.fn()}
               onOpenSession={vi.fn()}
               onCloseChat={vi.fn()}
-              onOpenHistory={vi.fn()}
             />
             <NotificationContainer />
           </UndoableActionShortcut>
@@ -100,6 +96,11 @@ function Harness({
     </ToastProvider>
   );
 }
+
+const needsYouHeading = () =>
+  screen
+    .queryAllByTestId('work-group-label')
+    .find((label) => label.textContent?.startsWith('Needs you'));
 
 /** Whether the dismissal's notice is live (a closing card lingers, inert, until its exit animation ends). */
 function dismissNoticeShown() {
@@ -182,7 +183,7 @@ describe('inbox dismissal through the rendered panel', () => {
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reopen' }));
     expect(
-      within(screen.getByRole('region', { name: 'Working' })).getByRole(
+      within(screen.getByRole('region', { name: /^Working/ })).getByRole(
         'button',
         { name: /^Review the inbox\b/ },
       ),
@@ -327,13 +328,13 @@ describe('inbox dismissal through the rendered panel', () => {
       lifecycleLabel: 'Needs attention',
     };
     const view = render(<Harness items={[attention]} />);
-    expect(screen.getByLabelText('Needs you count').textContent).toBe('1');
+    expect(needsYouHeading()?.textContent).toBe('Needs you · 1');
     dismiss();
-    expect(screen.getByLabelText('Needs you count').textContent).toBe('0');
+    expect(needsYouHeading()).toBeUndefined();
     view.rerender(
       <Harness items={[{ ...attention, updatedAt: NOW + 1000 }]} />,
     );
-    expect(screen.getByLabelText('Needs you count').textContent).toBe('1');
+    expect(needsYouHeading()?.textContent).toBe('Needs you · 1');
     expect(
       screen.getByRole('button', { name: /^Review the inbox\b/ }),
     ).toBeTruthy();
@@ -354,7 +355,7 @@ describe('inbox dismissal through the rendered panel', () => {
     expect(
       screen.queryByRole('button', { name: /^Review the inbox\b/ }),
     ).toBeNull();
-    expect(screen.getByLabelText('Needs you count').textContent).toBe('0');
+    expect(needsYouHeading()).toBeUndefined();
     view.rerender(
       <Harness
         items={[attention]}

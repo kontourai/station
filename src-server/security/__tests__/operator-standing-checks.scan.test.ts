@@ -92,8 +92,8 @@ const REVIEWED: Record<string, readonly [number, string]> = {
     "In-person check (operator credential, this computer's sessions or an owner device; never a narrowed device or an agent) for engine sign-in.",
   ],
   'src-server/routes/connections/acp.ts': [
-    2,
-    "Engine setup reads: the bound operator's agent (elevation-eligible only) or in-person check (operator credential, this computer's sessions or an owner device; never a narrowed device or an agent).",
+    1,
+    "Engine setup reads also admit the bound operator's elevation-eligible agent. The shared check covers the operator in person.",
   ],
   'src-server/routes/connections/connections.ts': [
     1,
@@ -233,7 +233,7 @@ const REVIEWED: Record<string, readonly [number, string]> = {
   ],
   'src-server/runtime/routes/runtime-routes.ts': [
     53,
-    'Composition root: in-person and owner-standing gates for operator-only routes, operator display names, and the operator predicates it hands the authority guard and browser authority. Reviewed with the narrowed-device check.',
+    'Composition root: in-person and owner-standing gates for operator-only routes and the predicates passed to the authority guard and browser authority. Task history distinguishes the host from paired devices, including the owner’s phone.',
   ],
   'src-server/runtime/routes/runtime-work-follow-up.ts': [
     1,

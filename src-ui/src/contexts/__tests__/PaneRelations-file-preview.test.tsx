@@ -12,6 +12,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
@@ -113,12 +114,16 @@ function ChatSelection() {
   return null;
 }
 
-async function mount(initial: Authority = { station: 'station-a' }) {
+async function mount(
+  initial: Authority = { station: 'station-a' },
+  host = true,
+) {
   render(
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <AuthorityHarness initial={initial}>
           <RegionModelProvider>
+            {host && <RegionSurfaceHost />}
             <PaneRelationsProvider>
               <Probe />
               <ChatSelection />
@@ -194,6 +199,14 @@ afterEach(() => {
 });
 
 describe('related file previews', () => {
+  test('a related preview refuses without a mounted host and leaves no pane behind', async () => {
+    await mount(undefined, false);
+    expect(await open('a.ts')).toMatchObject({
+      ok: false,
+      reason: 'region-unavailable',
+    });
+    expect(previewsInRight()).toEqual([]);
+  });
   test('a second file from the same conversation reuses the one preview tab in place', async () => {
     await mount();
     act(() => probe.model?.placeSurface('device', 'right'));
@@ -543,6 +556,7 @@ describe('two owners of the shared record', () => {
         <NavigationProvider>
           <AuthorityHarness initial={{ station: 'station-a' }}>
             <RegionModelProvider>
+              <RegionSurfaceHost />
               <PaneRelationsProvider>
                 <Probe />
               </PaneRelationsProvider>

@@ -324,6 +324,9 @@ export const ThumbDownGlyph = /* @__PURE__ */ glyph(
 export const ThumbUpGlyph = /* @__PURE__ */ glyph(
   'M6 13h6l1.5-5.5H10L9 3a1.5 1.5 0 0 0-2.8.8L6 7H3v6h3Zm0 0V7',
 );
+export const ToggleOffGlyph = /* @__PURE__ */ glyph(
+  'M5.5 3.75h5a4.25 4.25 0 0 1 0 8.5h-5a4.25 4.25 0 0 1 0-8.5Zm0 2.8a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 0 0 0-2.9Z',
+);
 export const TimeGlyph = /* @__PURE__ */ glyph(
   'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM8 5v3l2 1.5',
 );

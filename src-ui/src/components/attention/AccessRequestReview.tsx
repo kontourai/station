@@ -252,8 +252,8 @@ export function AccessRequestReview({
     <Dialog
       title={
         request.requestKind === 'delegation'
-          ? request.deviceName + ' asks to send work here'
-          : request.deviceName + ' is asking to connect'
+          ? `${request.deviceName} asks to send work here`
+          : `${request.deviceName} is asking to connect`
       }
       closeLabel={busy ? undefined : 'Close access request'}
       overlayClassName="responsive-sheet"

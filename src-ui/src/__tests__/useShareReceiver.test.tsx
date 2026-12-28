@@ -82,6 +82,7 @@ describe('useShareReceiver', () => {
     await waitFor(() =>
       expect(mocks.showToast).toHaveBeenCalledWith(
         'Station could not initialize native sharing.',
+        { tone: 'error' },
       ),
     );
   });

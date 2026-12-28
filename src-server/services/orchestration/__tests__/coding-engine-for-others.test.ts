@@ -14,6 +14,101 @@ const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const MEMBER = 'human:tailscale-serve:member@example.test';
 const STATION = 'station:peer-station';
 
+describe('whose access has ended', () => {
+  const accessState = (id: string) =>
+    id === 'station:unknown'
+      ? ('waits' as const)
+      : id === 'station:gone' || id === OWNERS_PHONE
+        ? ('ended' as const)
+        : ('stands' as const);
+  const OWNERS_PHONE = 'human:device:old-phone';
+  const isOwner = (id: string | undefined) =>
+    id === 'human:local:operator' || id === OWNERS_PHONE;
+  const refusal = (askerId: string | undefined, readerId: string) =>
+    engineRunRefusal({
+      provider: 'codex',
+      askerId,
+      readerId,
+      isOwner,
+      accessState,
+    })?.code;
+
+  test('Station starts nothing for a Station that is gone; one that stands goes on', () => {
+    expect(refusal(undefined, 'station:gone')).toBe('access_ended');
+    expect(refusal('station:gone', 'station:gone')).toBe('access_ended');
+    expect(refusal(undefined, 'station:here')).toBeUndefined();
+    // Not known is no reason to start either.
+    expect(refusal(undefined, 'station:unknown')).toBe('access_ended');
+  });
+
+  test('while the owner is still asked whose a device is, Station starts nothing for it by itself, on no engine', () => {
+    const run = (
+      askerId: string | undefined,
+      provider: string,
+      sentByStation = false,
+    ) =>
+      engineRunRefusal({
+        provider,
+        askerId,
+        sentByStation,
+        readerId: 'human:device:asked',
+        reachesComputer: false,
+        isOwner,
+        accessState: () => 'waits',
+      });
+    for (const provider of ['codex', 'station-agent'])
+      for (const refused of [
+        run(undefined, provider),
+        // In the device's name, as a queued continuation is sent.
+        run('human:device:asked', provider, true),
+      ])
+        expect(refused?.reason, provider).toContain('Not started');
+    // Whoever writes there in person meets the rule for people, as before.
+    expect(run('human:device:asked', 'station-agent')).toBeUndefined();
+    expect(run('human:device:asked', 'codex')?.code).toBe('engine_owner_only');
+  });
+
+  test.each(['ended', 'waits'] as const)(
+    'a login whose access is “%s” gets nothing from Station by itself; whoever writes under it now meets the rule for people',
+    (state) => {
+      const run = (askerId?: string, sentByStation = false) =>
+        engineRunRefusal({
+          provider: 'station-agent',
+          askerId,
+          sentByStation,
+          readerId: MEMBER,
+          reachesComputer: false,
+          isOwner,
+          accessState: () => state,
+        })?.code;
+      expect(run()).toBe('access_ended');
+      expect(run(MEMBER, true)).toBe('access_ended');
+      expect(run(MEMBER)).toBeUndefined();
+    },
+  );
+
+  test('for a phone the owner is asked about Station starts nothing by itself, also while it still counts as theirs; the phone goes on', () => {
+    const run = (askerId?: string, sentByStation = false) =>
+      engineRunRefusal({
+        provider: 'codex',
+        askerId,
+        sentByStation,
+        readerId: OWNERS_PHONE,
+        isOwner,
+        accessState: (id) => (id === OWNERS_PHONE ? 'waits' : undefined),
+      })?.reason;
+    expect(run()).toContain('Not started');
+    expect(run('human:local:operator', true)).toContain('Not started');
+    expect(run(OWNERS_PHONE, true)).toContain('Not started');
+    expect(run(OWNERS_PHONE)).toBeUndefined();
+    expect(run('human:local:operator')).toBeUndefined();
+  });
+
+  test('a removed device of the owner’s leaves their chats as they are', () => {
+    expect(refusal(undefined, OWNERS_PHONE)).toBeUndefined();
+  });
+});
+
 describe('a run for someone who is not the owner starts no coding engine here', () => {
   test.each([
     ['the owner asks in their own chat', 'claude', OWNER, OWNER, true],

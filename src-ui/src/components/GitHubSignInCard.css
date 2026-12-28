@@ -1,0 +1,40 @@
+.github-sign-in {
+  display: grid;
+  justify-items: start;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  padding: var(--k-space-4);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+.github-sign-in__title {
+  margin: 0;
+}
+
+/* Read out loud or typed by hand on another device, so large. */
+.github-sign-in__code {
+  display: block;
+  padding: var(--k-space-2) var(--k-space-4);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+  font-family: var(--k-font-mono, monospace);
+  font-size: var(--st-hero);
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.github-sign-in__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.github-sign-in__hint {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

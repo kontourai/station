@@ -38,6 +38,8 @@ interface CloneFailure {
   startFresh: boolean;
   /** Whether the address may be what went wrong. */
   address: boolean;
+  /** Git has no sign-in for GitHub, and this repository needs one. */
+  gitHubSignIn?: boolean;
 }
 
 const COULDNT_CLONE = "Station couldn't clone this repository.";
@@ -238,7 +240,8 @@ export function useNewProjectClone({
         ...(failedRecord.cause === 'git-missing'
           ? { reason: "Git isn't installed on the Station computer." }
           : {}),
-        address: failedRecord.cause !== 'git-missing',
+        address: failedRecord.cause === undefined,
+        gitHubSignIn: failedRecord.cause === 'github-sign-in',
         details: [
           `Operation ${failedRecord.request.requestId}`,
           failedRecord.error ?? '',

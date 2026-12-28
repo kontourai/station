@@ -246,6 +246,64 @@ describe('SessionEventReads conversation boundary hydration', () => {
     },
   );
 
+  test.each(['event', 'loaded', 'stored', 'middle gap'])(
+    'a plain reservation cannot substitute its predecessor for a child with %s evidence',
+    async (kind) => {
+      const store = createStore();
+      const rootId = 'conversation:history';
+      const childId = `${rootId}:session:${crypto.randomUUID()}`;
+      try {
+        seedRoot(store, rootId);
+        const createdAt = '2026-08-25T00:01:00.000Z';
+        store.reserveNextConversationSession({
+          conversationId: rootId,
+          predecessorSessionId: rootId,
+          proposedSessionId: childId,
+          createdAt,
+        });
+        const options = {
+          authority: INTERNAL_SESSION_READ_SCOPE,
+          turnLimit: 10,
+        };
+        expect(
+          await readsFor(store, rootId).readConversationEventWindow(
+            rootId,
+            options,
+          ),
+        ).toMatchObject({ currentSessionId: rootId });
+        if (kind === 'stored') seedRoot(store, childId);
+        if (kind === 'event')
+          store.appendEvent({
+            eventId: 'failure',
+            threadId: childId,
+            provider: 'acp',
+            method: 'runtime.error',
+            severity: 'error',
+            message: 'child message',
+            createdAt,
+          });
+        if (kind === 'middle gap')
+          store.reserveNextConversationSession({
+            conversationId: rootId,
+            predecessorSessionId: childId,
+            proposedSessionId: `${rootId}:session:${crypto.randomUUID()}`,
+            createdAt,
+          });
+        const reads = readsFor(store, rootId, undefined, {
+          loadedSessionForThread: (id) =>
+            kind === 'loaded' && id === childId
+              ? ({ threadId: id } as never)
+              : undefined,
+        });
+        expect(
+          await reads.readConversationEventWindow(rootId, options),
+        ).toBeNull();
+      } finally {
+        store.close();
+      }
+    },
+  );
+
   test('fails closed for a latest unmaterialized child without exact active lineage evidence', async () => {
     const store = createStore();
     const rootId = 'event-reads-unrelated';

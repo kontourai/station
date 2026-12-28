@@ -4405,12 +4405,19 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
         harness: ReturnType<typeof createHarness>,
         login: string,
         name: string,
+        scope?: string,
       ) =>
-        accessRequest(harness, nextLoopbackPeer(), name, {
-          [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
-          [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
-          [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
-        });
+        accessRequest(
+          harness,
+          nextLoopbackPeer(),
+          name,
+          {
+            [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
+            [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
+          },
+          scope ? { scope } : {},
+        );
       const exchangeReceipt = async (
         harness: ReturnType<typeof createHarness>,
         receipt: { offerId: string; proof: string; requestId: string },
@@ -4887,12 +4894,20 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
             LOOPBACK_PEER,
           );
-          const replies = pairingReplies(login, name, expected, 'operator', {
-            requestId: request.requestId,
-            offerId: request.offerId,
-            createdAt: expect.any(Number),
-            expiresAt: expect.any(Number),
-          });
+          const replies = pairingReplies(
+            login,
+            name,
+            expected,
+            'operator',
+            {
+              requestId: request.requestId,
+              offerId: request.offerId,
+              createdAt: expect.any(Number),
+              expiresAt: expect.any(Number),
+            },
+            // This Station gives the owner's devices their standing.
+            { ownDeviceActsAsOwner: true },
+          );
           expect({
             status: response.status,
             body: await response.json(),
@@ -4956,6 +4971,33 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
         await choice('owner@work.example.test', 'Tablet', 'operator');
         expect(harness.pairing.openLogins()).toEqual([]);
       });
+
+      test.each([
+        ['gives its owner’s devices no standing', false, undefined],
+        ['is asked for reading only', true, 'orchestration:read'],
+      ])(
+        'a request does not say it would act as the owner where the Station %s',
+        async (_case, ownerDeviceStanding, scope) => {
+          const harness = createHarness({ ownerDeviceStanding });
+          const request = await serveRequest(
+            harness,
+            'owner@example.test',
+            'Owner phone',
+            scope,
+          );
+          const response = await harness.request(
+            '/api/pairing/requests',
+            { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
+            LOOPBACK_PEER,
+          );
+          const { requests } = (await response.json()) as {
+            requests: Record<string, unknown>[];
+          };
+          expect(requests).toHaveLength(1);
+          expect(requests[0]).toMatchObject({ requestId: request.requestId });
+          expect(requests[0]).not.toHaveProperty('ownDeviceActsAsOwner');
+        },
+      );
 
       const answerRequest = (
         harness: ReturnType<typeof createHarness>,
@@ -5471,14 +5513,6 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
               () =>
                 call(
                   'POST',
-                  '/api/pairing/waiting-tokens/keep',
-                  credential,
-                  { tokenIds: [ids[name]] },
-                  headers,
-                ),
-              () =>
-                call(
-                  'POST',
                   `${one}/${ids[name]}/keep`,
                   credential,
                   undefined,
@@ -5520,33 +5554,24 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             );
           };
 
-          test('the Station app on this computer keeps several, or one, or revokes one', async () => {
+          test('the Station app on this computer keeps one at a time, or revokes one; no address keeps several', async () => {
             const world = await waitingTokens();
             const { pairing } = world.harness;
             const app = world.session('local-grant').credential;
-            for (const tokenIds of [
-              [],
-              'all',
-              [world.ids.Backup, world.ids.Backup],
-              [1],
-            ])
-              expect(
-                (
-                  await world.call(
-                    'POST',
-                    '/api/pairing/waiting-tokens/keep',
-                    app,
-                    { tokenIds },
-                  )
-                ).status,
-              ).toBe(400);
-            const [keepAll] = world.attempts('Backup', app);
-            const kept = await keepAll!();
-            expect(kept.status, await kept.clone().text()).toBe(200);
-            expect(await kept.json()).toEqual({ kept: [world.ids.Backup] });
-            const [, keepOne] = world.attempts('Deploy', app);
+            const several = await world.call(
+              'POST',
+              '/api/pairing/waiting-tokens/keep',
+              app,
+              { tokenIds: [world.ids.Backup, world.ids.Deploy] },
+            );
+            // Gone: whatever refuses it, nothing is kept.
+            expect([403, 404]).toContain(several.status);
+            expect(pairing.tokensWaitingForOwner()).toHaveLength(3);
+            const [keepOne] = world.attempts('Backup', app);
             expect((await keepOne!()).status).toBe(200);
-            const [, , revoke] = world.attempts('Old', app);
+            const [keepNext] = world.attempts('Deploy', app);
+            expect((await keepNext!()).status).toBe(200);
+            const [, revoke] = world.attempts('Old', app);
             expect((await revoke!()).status).toBe(200);
             expect(pairing.tokensWaitingForOwner()).toEqual([]);
             expect(pairing.verifyCredential(world.secrets.Backup!)).toBe(true);
@@ -5558,8 +5583,7 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             const world = await waitingTokens();
             const { pairing } = world.harness;
             const app = world.session('local-grant').credential;
-            const [keepAll, keepOne, revoke] = world.attempts('Works', app);
-            expect(await (await keepAll!()).json()).toEqual({ kept: [] });
+            const [keepOne, revoke] = world.attempts('Works', app);
             expect((await keepOne!()).status).toBe(404);
             expect((await revoke!()).status).toBe(403);
             expect(
@@ -5586,8 +5610,8 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
             );
             await refusedEverywhere(world, MASTER_CREDENTIAL, marked);
             // The same call without the mark is the owner's.
-            const [keepAll] = world.attempts('Backup', MASTER_CREDENTIAL);
-            expect((await keepAll!()).status).toBe(200);
+            const [keepOne] = world.attempts('Backup', MASTER_CREDENTIAL);
+            expect((await keepOne!()).status).toBe(200);
           });
 
           test('no other person answers: not from their device, nor with a token', async () => {

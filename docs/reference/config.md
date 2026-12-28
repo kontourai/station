@@ -5,6 +5,53 @@ most behavior: `config/app.json` for runtime-wide settings and
 `agents/<slug>/agent.json` per agent. Shared saved-Station metadata is separate
 at `$STATION_ROOT/config/profiles.json`.
 
+Station keeps this folder to your account, on every system. It makes a new one
+private, and closes one that other accounts on the computer can open each time
+it starts. On Windows, the folders with saved keys, sign-ins, settings and
+Library files stay closed even when another program opens the folder around
+them again. If Station can't close something, it still starts and tells you.
+Commands that would save a key or a sign-in there stop instead.
+
+On Windows, Station closes the folder only where it is clearly yours:
+
+| The folder | With Station data in it | New |
+| --- | --- | --- |
+| Belongs to you, or to the administrators because Station once ran as one | Closes it | The same |
+| Belongs to an account Windows no longer knows, as after a new installation | Makes it yours, with everything in it, and closes it | The same |
+| Belongs to another account, or Windows doesn't tell whose it is | Works as before, leaves the folder open, and tells you | Asks you to choose a folder of your own |
+| Is on a network drive, or on a drive that keeps no rights, such as many USB sticks | Works as before, leaves the folder open, and tells you | Asks you to choose a folder on another drive |
+
+In a folder that it leaves open, Station still protects what it always has, such
+as its log and the files of its service. Installing the service there closes the
+whole folder.
+
+Station's databases can be damaged on a network drive:
+[SQLite's write-ahead log](https://sqlite.org/wal.html) doesn't work over a
+network. Projects can be on one.
+
+Single files inside your folder that belong to another account stay as they are,
+with all their rights, and Station tells you how many there are. If that is a
+folder with your saved keys, whoever uses the account can read them and sign in
+to your Station as you.
+
+On Windows, `station fresh`, `--clean`, `station home reset`,
+`station home restore` and uninstalling with `-PurgeData` never delete or replace
+a folder that belongs to another account. On macOS and Linux, Station doesn't
+check that before a reset or a restore.
+
+If you give another account access to a single file or folder deep in the Library
+yourself, in Windows, it keeps that access.
+
+A folder can be open for a moment on Windows while files in it are in use by
+another program; the next start closes what it finds open. A backup program
+that runs under another account may no longer be able to read this folder, so
+check once that your backup still works.
+
+Station changes only this folder and what is in it, never the folders above. To
+let Windows pass down the rights of the folder above again, stop Station and run
+`icacls "<data folder>" /reset /T /C`. On macOS and Linux, use `chmod` on the
+folder. Station closes it again at its next start.
+
 For usage context, see [docs/guides/agent-configuration.md](../guides/agent-configuration.md).
 
 ---
@@ -605,7 +652,7 @@ for per-message limits and Task incarnation binding.
 
 The write side above has a matching self-read path — Station can answer "what did you just log" without an operator tailing a file by hand.
 
-- **`GET /api/diagnostics/logs`** — query params `level` (minimum severity floor, `trace`..`fatal`; invalid values 400 naming the accepted list), `since`/`until` (inclusive bounds; send ISO 8601 timestamps, although the current route accepts any string `Date.parse` can parse and returns 400 only when parsing fails), `q` (case-insensitive substring matched against the rendering **the caller will actually receive**, never the other one — a remote caller can only search what a remote caller could see; `q=[REDACTED]` matches any redacted-path entry that had a field redacted), `limit` (default 200, hard cap 1000, clamped rather than rejected). Scans the daily files newest-first, reading each one backward in bounded chunks (never a whole-file load), and returns the **last N matches found in its bounded backward scan, ordered by parsed timestamp** (it does not scan the entire history to prove the globally newest timestamps), stopping early once `limit` is satisfied or a 32 MiB per-query scan budget (`DEFAULT_SERVER_LOG_SCAN_BUDGET_BYTES`) is spent. Response: `{ entries, truncated, scannedFiles, unreadableFiles, oldestScannedDay, skippedMalformedLines, scanBudgetExhausted }` — the reader is explicit about what it actually covered: an unopenable day file counts in `unreadableFiles` (and forces `truncated: true`) rather than silently shrinking coverage (a successfully-opened but 0-byte day file yields no lines and is excluded from `scannedFiles`/`oldestScannedDay`; content coverage is unaffected), and `scanBudgetExhausted` names the I/O cap specifically when it's the reason for truncation. Gated at the same pairing-scope tier as `GET /api/diagnostics/bundle` (`src-server/security/pairing-route-scopes.ts`). The pairing-scope gate still applies; agent callers also need the grant below.
+- **`GET /api/diagnostics/logs`** — query params `level` (minimum severity floor, `trace`..`fatal`; invalid values 400 naming the accepted list), `since`/`until` (inclusive bounds; send ISO 8601 timestamps, although the current route accepts any string `Date.parse` can parse and returns 400 only when parsing fails), `q` (case-insensitive substring matched against the rendering **the caller will actually receive**, never the other one — a remote caller can only search what a remote caller could see; `q=[REDACTED]` matches any redacted-path entry that had a field redacted), `limit` (default 200, hard cap 1000, clamped rather than rejected). Scans the daily files newest-first, reading each one backward in bounded chunks (never a whole-file load), and returns the **last N matches found in its bounded backward scan, ordered by parsed timestamp** (it does not scan the entire history to prove the globally newest timestamps), stopping early once `limit` is satisfied or a 32 MiB per-query scan budget (`DEFAULT_SERVER_LOG_SCAN_BUDGET_BYTES`) is spent. Response: `{ entries, truncated, scannedFiles, unreadableFiles, oldestScannedDay, skippedMalformedLines, scanBudgetExhausted, notKept? }` (`notKept: 'unprotected'` while Station writes no log because it can't keep the files to your account) — the reader is explicit about what it actually covered: an unopenable day file counts in `unreadableFiles` (and forces `truncated: true`) rather than silently shrinking coverage (a successfully-opened but 0-byte day file yields no lines and is excluded from `scannedFiles`/`oldestScannedDay`; content coverage is unaffected), and `scanBudgetExhausted` names the I/O cap specifically when it's the reason for truncation. Gated at the same pairing-scope tier as `GET /api/diagnostics/bundle` (`src-server/security/pairing-route-scopes.ts`). The pairing-scope gate still applies; agent callers also need the grant below.
 - **`GET /api/diagnostics/confinement-preflight`** (#4774) — no parameters. This host's confinement facts before any start, for `station doctor`: `{ engines: [{ engine, mechanism, level, mechanismState, mechanismReason, confinedAuthentication, restrictedNetwork }], decidedAtStart }` (the `ConfinementPreflight` shape in `@kontourai/station-contracts/execution-confinement`). `mechanismState` is the start's own provider check (`available`/`unavailable`, with the provider's reason) or `engine-reported` for Codex's sandbox. `confinedAuthentication` is Claude's start-time credential check over the server's inherited environment, the Claude connection's environment and the app home of its active credential profile (`available` with `source: environment | config-dir`, `unavailable` with `fallback: confined-credential-unavailable`, or `unverified`), each with `appliesTo: starts-without-own-credential-profile`: an Agent with its own credential profile, or a credential-recovery restart, is decided at start. Engines without that check answer `not-applicable`. `restrictedNetwork` (#4769) says whether that mechanism can limit a confined start to Station's egress broker on this host (`available`, or `unavailable` with the reason: Codex's sandbox and bubblewrap never can, and an unavailable mechanism cannot either). `decidedAtStart` lists the fallbacks that depend on the workspace or conversation. Reading it creates no app-home profile and no spawn TMPDIR; the connection settings come from the ordinary app config load, which, like any config read, may write a default `config/app.json` when none exists and may rewrite an existing one when it normalizes it (for example filling missing defaults or removing legacy, internal or retired keys). The answer is states, kinds and fixed setup text, never an environment value or credential content; reason text from a provider or a failed lookup passes through Station's free-text sanitizer, which redacts known credential shapes and replaces URLs and the absolute paths it recognizes. On macOS the first call may run the Seatbelt probe a confined start would also run once per server process (on Linux, the bubblewrap probe): a synchronous spawn, in a throwaway OS temporary directory that it removes, that pauses the server for up to 10 seconds, and whose result, a failure included, is cached for the process and used by later starts. Same pairing-scope tier as `GET /api/diagnostics/bundle`; a host without it answers 404.
 - **`read_logs`** MCP tool (station-control) — calls the same HTTP handler. Its caller binding determines redaction; the internal hop alone is insufficient. Its tool schema accepts integer limits 1–1000, while the HTTP route clamps an out-of-range value.
 - **Redaction on egress:** without bound owner authority (home-possession or owner-device standing), the reader applies `redactDeep` to secret-named fields and secret-pattern redaction to string leaves, including message and error text. Both filtering and output use this rendering. With bound owner authority, the reader uses the unredacted stored entry. This differs from stdout, where write-time redaction remains in place.

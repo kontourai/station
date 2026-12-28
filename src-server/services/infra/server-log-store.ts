@@ -14,7 +14,9 @@
  * throws or the resulting modes are not 0700/0600, the fd is closed and
  * this store writes nothing — logger callers degrade to redacted stdout.
  * Same POSIX floor as the local-grant secret and operator credential
- * files. A process running as this OS user can still read the files;
+ * files. Windows has no modes; `windows-server-log-file.ts` holds folder and
+ * file to the same there, and what can't be is not written either.
+ * A process running as this OS user can still read the files;
  * that is the same trust boundary as `~/.station` itself, not a new one.
  *
  * Durability: lines are buffered for up to 10 ms (event-loop delays can
@@ -39,6 +41,10 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { installLoggerLineSink } from '../../utils/logger.js';
+import {
+  type PrivateLogFiles,
+  windowsLogFiles,
+} from './windows-server-log-file.js';
 
 // A static import of telemetry/metrics.js here forces the OTel instrument
 // module ahead of vi.mock factory hoisting in every mock-heavy test file that
@@ -76,6 +82,9 @@ function countInstrument(name: keyof LogStoreInstruments, value: number): void {
 }
 
 const MIB = 1024 * 1024;
+/** Whatever keeps the files from being private may be gone by then. */
+const PRIVATE_FILES_RETRY_MS = 60_000;
+const BATCH_BYTES = 64 * 1024;
 /** Exported so `server-log-reader.ts` (archive#1896 logging slice 2) reuses
  * the exact same filename shape rather than re-declaring a possibly-drifting
  * copy — the read side and write side must agree on what a day file looks
@@ -107,12 +116,16 @@ export interface ServerLogStore {
   /** Whether a day fd is currently open — exposed for tests that need to
    * observe fd lifecycle directly rather than inferring it from writes. */
   isOpen(): boolean;
+  /** Nothing is written, because others could read the files. */
+  readonly unprotected: boolean;
 }
 
 export interface CreateServerLogStoreOptions {
   directory: string;
   retention?: Partial<ServerLogRetentionPolicy>;
   now?: () => Date;
+  /** For a system without file modes; Windows by default. */
+  privateFiles?: PrivateLogFiles;
 }
 
 interface LogFileInfo {
@@ -124,6 +137,10 @@ interface LogFileInfo {
 
 class FsServerLogStore implements ServerLogStore {
   readonly directory: string;
+  unprotected = false;
+  private readonly privateFiles: PrivateLogFiles | undefined;
+  private retryAt = 0;
+  private closeFile: (() => void) | undefined;
   private readonly now: () => Date;
   private readonly retention: ServerLogRetentionPolicy;
   private fd: number | undefined;
@@ -135,6 +152,9 @@ class FsServerLogStore implements ServerLogStore {
 
   constructor(options: CreateServerLogStoreOptions) {
     this.directory = options.directory;
+    this.privateFiles =
+      options.privateFiles ??
+      (process.platform === 'win32' ? windowsLogFiles : undefined);
     this.now = options.now ?? (() => new Date());
     this.retention = {
       maxAgeDays:
@@ -156,14 +176,14 @@ class FsServerLogStore implements ServerLogStore {
     try {
       this.ensureOpenForToday();
       if (this.fd === undefined) return;
-      if (this.pendingBytes >= 64 * 1024) {
+      if (this.pendingBytes >= BATCH_BYTES) {
         this.flushSync();
-        if (this.pendingBytes >= 64 * 1024) return;
+        if (this.pendingBytes >= BATCH_BYTES) return;
       }
       const payload = Buffer.from(line.endsWith('\n') ? line : `${line}\n`);
       this.pending.push(payload);
       this.pendingBytes += payload.length;
-      if (this.pendingBytes >= 64 * 1024) this.flushSync();
+      if (this.pendingBytes >= BATCH_BYTES) this.flushSync();
       else if (!this.flushTimer) {
         this.flushTimer = setTimeout(() => this.flushSync(), 10);
       }
@@ -171,14 +191,7 @@ class FsServerLogStore implements ServerLogStore {
       countInstrument('serverLogStoreWriteErrors', 1);
       // Degrade to stdout-only: drop the fd so the next write retries a
       // fresh open rather than writing to a possibly-broken descriptor.
-      if (this.fd !== undefined) {
-        try {
-          closeSync(this.fd);
-        } catch {
-          // best-effort close; nothing more we can do here
-        }
-      }
-      this.fd = undefined;
+      this.dropFile();
     }
   }
 
@@ -203,31 +216,34 @@ class FsServerLogStore implements ServerLogStore {
       }
     } catch {
       countInstrument('serverLogStoreWriteErrors', 1);
-      if (this.fd !== undefined) {
-        try {
-          closeSync(this.fd);
-        } catch {
-          /* best-effort close */
-        }
-      }
-      this.fd = undefined;
+      this.dropFile();
     } finally {
-      // Retain only unwritten bytes, including a partial UTF-8 code point.
-      this.pending = offset < payload.length ? [payload.subarray(offset)] : [];
-      this.pendingBytes = payload.length - offset;
+      // Retain only unwritten bytes, including a partial UTF-8 code point;
+      // nothing for a file that others could read.
+      const rest = this.unprotected ? payload.length : offset;
+      this.pending = rest < payload.length ? [payload.subarray(rest)] : [];
+      this.pendingBytes = payload.length - rest;
     }
   }
 
   close(): void {
     this.flushSync();
     if (this.fd === undefined) return;
+    this.dropFile();
+    this.currentDay = undefined;
+  }
+
+  private dropFile(): void {
+    const { fd, closeFile } = this;
+    this.fd = undefined;
+    this.closeFile = undefined;
+    if (fd === undefined) return;
     try {
-      closeSync(this.fd);
+      if (closeFile) closeFile();
+      else closeSync(fd);
     } catch {
       // best-effort; nothing more we can do with an fd we can't close
     }
-    this.fd = undefined;
-    this.currentDay = undefined;
   }
 
   isOpen(): boolean {
@@ -239,45 +255,73 @@ class FsServerLogStore implements ServerLogStore {
     if (this.fd !== undefined && this.currentDay === today) return;
     if (this.fd !== undefined) {
       this.flushSync();
-      try {
-        closeSync(this.fd);
-      } catch {
-        // best-effort
-      }
-      this.fd = undefined;
+      this.dropFile();
+    }
+    const path = this.pathForDay(today);
+    if (this.privateFiles) {
+      this.openPrivate(this.privateFiles, path);
+      if (this.fd === undefined) return;
+      this.currentDay = today;
+      // Only in a folder that is proven to be Station's own.
+      this.applyRetentionForDay(today);
+      return;
     }
     this.applyRetentionForDay(today);
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-    const path = this.pathForDay(today);
+    try {
+      chmodSync(this.directory, 0o700);
+    } catch {
+      this.unprotected = true;
+      return;
+    }
     let fd: number;
     try {
-      if (process.platform !== 'win32') {
-        chmodSync(this.directory, 0o700);
-      }
       fd = openSync(path, 'a', 0o600);
     } catch {
       return;
     }
-    if (process.platform !== 'win32') {
+    try {
+      fchmodSync(fd, 0o600);
+      const dirMode = statSync(this.directory).mode & 0o777;
+      const fileMode = fstatSync(fd).mode & 0o777;
+      if (dirMode !== 0o700 || fileMode !== 0o600)
+        throw new Error('The modes did not hold');
+    } catch {
+      this.unprotected = true;
       try {
-        fchmodSync(fd, 0o600);
-        const dirMode = statSync(this.directory).mode & 0o777;
-        const fileMode = fstatSync(fd).mode & 0o777;
-        if (dirMode !== 0o700 || fileMode !== 0o600) {
-          closeSync(fd);
-          return;
-        }
+        closeSync(fd);
       } catch {
-        try {
-          closeSync(fd);
-        } catch {
-          // best-effort close of an fd we will not write unredacted bytes to
-        }
-        return;
+        // best-effort close of an fd we will not write unredacted bytes to
       }
+      return;
     }
+    this.unprotected = false;
     this.fd = fd;
     this.currentDay = today;
+  }
+
+  /** Every line comes by here while there is no file, so a refusal lasts. */
+  private openPrivate(files: PrivateLogFiles, path: string): void {
+    const now = this.now().getTime();
+    if (now < this.retryAt) return;
+    try {
+      files.prepare(this.directory);
+      const file = files.open(path);
+      this.fd = file.fd;
+      this.closeFile = file.close;
+      this.unprotected = false;
+      this.retryAt = 0;
+    } catch {
+      this.refuse();
+    }
+  }
+
+  private refuse(): void {
+    countInstrument('serverLogStoreWriteErrors', 1);
+    this.unprotected = true;
+    this.retryAt = this.now().getTime() + PRIVATE_FILES_RETRY_MS;
+    this.pending = [];
+    this.pendingBytes = 0;
   }
 
   private dayStamp(): string {

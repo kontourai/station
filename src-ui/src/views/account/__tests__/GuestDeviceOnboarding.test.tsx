@@ -367,7 +367,7 @@ test.each(['Project list', 'member link'])(
     expect(await screen.findByText('Published document text')).toBeTruthy();
     expect(details).toBe(direct ? 0 : 1);
     expect(
-      screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+      screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected'),
     ).toBe('true');
     fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     expect(

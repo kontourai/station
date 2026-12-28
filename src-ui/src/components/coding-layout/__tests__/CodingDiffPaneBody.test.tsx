@@ -12,13 +12,28 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const repos = vi.hoisted(() => ({
   asked: [] as unknown[],
-  data: undefined as { folderMissing?: true } | undefined,
+  data: undefined as
+    | {
+        folderMissing?: true;
+        gitMissing?: true;
+        workspaceIsRepo: boolean;
+        repos: unknown[];
+      }
+    | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useReposQuery: (location: unknown) => {
     repos.asked.push(location);
     return { data: repos.data };
   },
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: () => undefined }),
+}));
+vi.mock('../TrackChangesCard', () => ({
+  TrackChangesCard: ({ fallback }: { fallback: React.ReactNode }) => (
+    <section data-testid="track-changes">{fallback}</section>
+  ),
 }));
 vi.mock('../BranchToolbar', () => ({
   BranchToolbar: ({
@@ -37,6 +52,9 @@ vi.mock('../BranchToolbar', () => ({
       </button>
     </div>
   ),
+}));
+vi.mock('../../git-install/GitMissingCard', () => ({
+  GitMissingCard: () => <p data-testid="git-missing" />,
 }));
 vi.mock('../DiffPanel', () => ({
   DiffPanel: ({ workingDir }: { workingDir: string }) => (
@@ -107,7 +125,7 @@ describe('CodingDiffPaneBody', () => {
       ]),
     );
     expect(onFolderMissing).not.toHaveBeenCalled();
-    repos.data = { folderMissing: true };
+    repos.data = { folderMissing: true, workspaceIsRepo: false, repos: [] };
     try {
       rerender(
         <CodingDiffPaneBody
@@ -117,6 +135,38 @@ describe('CodingDiffPaneBody', () => {
         />,
       );
       expect(onFolderMissing).toHaveBeenCalledTimes(1);
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
+  test('a folder without a repository offers to track changes, one with repositories inside shows them', async () => {
+    repos.data = { workspaceIsRepo: false, repos: [] };
+    try {
+      const { unmount } = mount();
+      expect((await screen.findByTestId('track-changes')).textContent).toBe(
+        'This folder has no Git repository',
+      );
+      unmount();
+      repos.data = { workspaceIsRepo: false, repos: [{ root: '/repo/api' }] };
+      mount();
+      expect(screen.queryByTestId('track-changes')).toBeNull();
+      expect(screen.getByTestId('diff')).toBeTruthy();
+    } finally {
+      repos.data = undefined;
+    }
+  });
+
+  test('repositories on a computer without Git offer to get it, not an empty diff', async () => {
+    repos.data = {
+      gitMissing: true,
+      workspaceIsRepo: true,
+      repos: [{ root: '/repo' }],
+    };
+    try {
+      mount();
+      expect(await screen.findByTestId('git-missing')).toBeTruthy();
+      expect(screen.queryByTestId('diff')).toBeNull();
     } finally {
       repos.data = undefined;
     }

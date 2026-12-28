@@ -78,7 +78,8 @@ export interface HitTargetAudit {
    * `checkable` when both centres are on screen to hit-test, and `layered`
    * when a third element is topmost at either centre, when one control is in
    * a sheet that covers the other (content behind a modal or the expanded chat
-   * dock), or when one is in an open list that takes every press where the two
+   * dock), when one is a floating action over a list that keeps room for it,
+   * or when one is in an open list that takes every press where the two
    * overlap.
    */
   overlapPairs: Array<{
@@ -88,8 +89,8 @@ export interface HitTargetAudit {
     secondAnchor: string;
     checkable: boolean;
     layered: boolean;
-    /** Which rule layered the pair: a third element, a covering sheet or an open list. */
-    layeredBy: 'third' | 'sheet' | 'list' | null;
+    /** Which rule layered the pair: a third element, a covering sheet, a floating action or an open list. */
+    layeredBy: 'third' | 'sheet' | 'floating' | 'list' | null;
     diagnostics?: OverlapDiagnostics;
   }>;
 }
@@ -101,6 +102,16 @@ export interface HitTargetAudit {
  */
 export const COVERING_SHEET_SELECTOR =
   '[aria-modal="true"], dialog:modal, .chat-dock:not(.is-collapsed)';
+
+/**
+ * A floating action and what it floats over, by design: only the button
+ * covers anything. Credited only while a press on the button lands on it, and
+ * the scroll still left in the list lifts every control in it clear.
+ */
+const FLOATING_ACTIONS = [
+  { action: '.mobile-inbox__new-chat', list: '.mobile-inbox__list' },
+  { action: '.closed-dock', list: '.content-view' },
+];
 
 export const HIT_TARGET_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
@@ -256,6 +267,27 @@ export const HIT_TARGET_AUDIT = `(() => {
     const covered = (hit) => hit !== null && sheet.contains(hit);
     return covered(c.hit) || covered(meet) ? 'sheet' : null;
   };
+  const FLOATING = ${JSON.stringify(FLOATING_ACTIONS)};
+  const floatingOver = (p, c) => {
+    const floating = FLOATING.find(({ action }) => p.el.matches(action));
+    if (!floating) return null;
+    const list = c.el.closest(floating.list);
+    if (!list || list.contains(p.el)) return null;
+    if (p.hit === null || !p.el.contains(p.hit)) return null;
+    // The way out, measured: neither end padding nor a long list proves that
+    // this list scrolls, or far enough. This control must come clear, and so
+    // must every other one the list itself scrolls: the last row's trouble
+    // shows before anybody has scrolled to it.
+    const left = scrolls(getComputedStyle(list).overflowY)
+      ? list.scrollHeight - list.clientHeight - list.scrollTop : 0;
+    const clear = (el) => el.getBoundingClientRect().bottom - left <= p.painted.t + 1;
+    const scrolledByList = (el) => {
+      for (let a = el.parentElement; a && a !== list; a = a.parentElement)
+        if (scrolls(getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight) return false;
+      return list.contains(el);
+    };
+    return clear(c.el) && interactive.every((el) => !scrolledByList(el) || clear(el)) ? 'floating' : null;
+  };
   // A control under an open list competes with nothing there: the list lies
   // on top and takes every press. Exactly one of the two may be in a list,
   // and the list must be hit across the whole visible overlap (every 4px, or
@@ -291,7 +323,7 @@ export const HIT_TARGET_AUDIT = `(() => {
       const third = (z) => z.hit !== null && !a.el.contains(z.hit) && !b.el.contains(z.hit);
       const mx = (Math.max(a.painted.l, b.painted.l) + Math.min(a.painted.r, b.painted.r)) / 2, my = (Math.max(a.painted.t, b.painted.t) + Math.min(a.painted.b, b.painted.b)) / 2;
       const meet = mx >= 0 && my >= 0 && mx < innerWidth && my < innerHeight ? document.elementFromPoint(mx, my) : null;
-      const layeredBy = third(a) || third(b) ? 'third' : pinnedOver(a, b, meet) || pinnedOver(b, a, meet) || listOver(a, b);
+      const layeredBy = third(a) || third(b) ? 'third' : pinnedOver(a, b, meet) || pinnedOver(b, a, meet) || floatingOver(a, b) || floatingOver(b, a) || listOver(a, b);
       let diagnostics;
       if (a.hit !== null && b.hit !== null && layeredBy === null) {
         overlapDiagnostics.admittedOverlapOccurrences += 1;

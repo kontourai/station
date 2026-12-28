@@ -1,9 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { _setApiBase } from '../api-core.js';
 import { setClientCredentialResolver } from '../client/http.js';
 import {
   deletePersonalLayout,
   promotePersonalLayout,
 } from '../client/personal-layouts.js';
+import { acknowledgeConversation } from '../query-domains/chatRuntimeConversations.js';
 import { completeInboxUpdate } from '../query-domains/notifications.js';
 
 const STATION = 'https://station.example.test';
@@ -62,6 +64,15 @@ it.each([
         scope,
         { keepalive: true },
       ),
+  ],
+  [
+    'marking a chat as opened',
+    () => {
+      _setApiBase(STATION);
+      return acknowledgeConversation('c1', '2026-12-27T10:00:00.000Z', 7, {
+        keepalive: true,
+      });
+    },
   ],
 ])('%s is sent at once and outlives the page', async (_name, write) => {
   const sent = await sentWhileClosing(write);

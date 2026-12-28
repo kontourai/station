@@ -495,8 +495,10 @@ was doing: `describeReadFailure` says `<Station> refused this device access.`,
 and `describeWriteFailure` says `<Station> refused to <action>.` (for example
 `create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
-diagnostic data, never UI copy. Preserve domain-specific safe hints and their
-capability gates.
+diagnostic data, never UI copy. The exception is a few refusals with a known
+code, such as `owner_answers_first` and `chat-owner-unreadable`: their message
+is a sentence Station wrote for the person, and it is shown as it is. Preserve
+domain-specific safe hints and their capability gates.
 
 Locally authored validation guidance uses
 [`StationUiError`](../../src-ui/src/utils/StationUiError.ts). Construct it from
@@ -539,7 +541,7 @@ UI copies. Shared-task history records are not fabricated chat messages; reuse
 the history renderer where that contract fits and shared action controls elsewhere.
 
 Saved-message Edit, reorder, merge, undo and discard controls use the owning
-Station and conversation, including the durable copy behind Unsent Dismiss.
+Station and conversation, including the durable copy behind Unsent Discard.
 They never borrow the selected host's queue identity. The
 [mounted queue tests](../../src-ui/src/__tests__/OutboundQueuedMessages.station.test.tsx)
 retain colliding host, peer and other-conversation keys while exercising those

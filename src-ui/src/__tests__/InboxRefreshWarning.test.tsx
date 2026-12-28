@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
@@ -16,6 +16,7 @@ import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceCon
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { HiddenWarnings } from '../views/settings/HiddenWarnings';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
@@ -93,7 +94,6 @@ function desktop(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
       sync={{
         failed: failedReads.length > 0,
@@ -279,7 +279,6 @@ it('a first load that failed keeps Retry and offers no Hide', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
         sync={{
           failed: true,

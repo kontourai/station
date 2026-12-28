@@ -579,6 +579,7 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            severalStations: connections.length > 1,
             anchorRef: bellRef,
           }}
           pending={null}

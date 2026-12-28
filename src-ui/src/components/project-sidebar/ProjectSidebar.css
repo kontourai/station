@@ -622,6 +622,7 @@
   border-left: 1px solid var(--k-line);
 }
 
+/* An icon a little wider than this keeps its middle, so the names stay. */
 .sidebar__layout-icon {
   display: inline-flex;
   align-items: center;
@@ -756,7 +757,8 @@
    One rule for every row from New chat to Updates, in the wide panel and the
    narrow one, so that no icon is sized by itself: one box, one line width and
    one ink. `narrow-panel.geometry.test.tsx` measures both. */
-.sidebar {
+.sidebar,
+.sidebar__popover {
   --panel-icon: 18px;
   --panel-mark: var(--panel-icon);
 }
@@ -765,10 +767,12 @@
   --panel-icon: var(--st-icon-lg);
 }
 
-.sidebar
+:is(.sidebar, .sidebar__popover)
   :is(
     .sidebar__nav-icon,
     .sidebar__nav-btn,
+    .sidebar__layout-icon,
+    .conversation-list__add,
     .sidebar__board-glyph,
     .sidebar__section-add,
     .updates-control__icon

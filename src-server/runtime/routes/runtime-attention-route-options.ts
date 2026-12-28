@@ -20,8 +20,16 @@ import {
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
+import {
+  CHAT_COMMANDS_PATH,
+  mayCommandChat,
+} from '../../services/orchestration/chat-command-access.js';
+import type { WorkFollowUp } from '../../services/projects/work-follow-up.js';
 import type { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
-import { isHostedTenantExecutionRequired } from '../bootstrap/runtime-tenant-context.js';
+import {
+  isHostedTenantExecutionRequired,
+  tenantExecutionContextForRequest,
+} from '../bootstrap/runtime-tenant-context.js';
 import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 import type { StationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import {
@@ -68,6 +76,30 @@ export interface RuntimeAttentionRouteDependencies {
   operatorSessionCurrent?: (request: Request, credential: string) => boolean;
   /** Read under the automations' own rules. Absent on a hosted Station. */
   stoppedAutomations?: AttentionRouteOptions['viewerStoppedAutomations'];
+  /** Read under the Task room's own rules. Absent on a hosted Station. */
+  taskQuestions?: AttentionRouteOptions['viewerTaskQuestions'];
+  /** The chats, for whether a person may write in one. */
+  chats?: Parameters<typeof mayCommandChat>[0];
+  /** Absent on a hosted Station, which keeps no follow-ups. */
+  workFollowUp?: Pick<WorkFollowUp, 'due'>;
+  /** When automations last ran, while they don't. Absent on a hosted Station. */
+  automationsStandStillSince?: () => string | undefined;
+  /** Absent on a hosted Station, which hides the scheduler. */
+  visibleAutomations?: AttentionRouteOptions['visibleAutomations'];
+  /** Read for the person asking. Absent on a hosted Station. */
+  notSentMessages?: AttentionRouteOptions['viewerNotSentMessages'];
+  /**
+   * The owner-answer rules of the pairing routes themselves, so the inbox
+   * offers an answer exactly where its route takes it. Absent, none.
+   */
+  ownerAnswers?: () => OwnerAnswerRules | undefined;
+}
+
+export interface OwnerAnswerRules {
+  /** Devices with access's `viewerCanAnswerOwner`. */
+  mayAnswerOwner(c: Context): boolean;
+  /** Who the waiting-token keep routes let keep a token. */
+  mayKeepWaitingTokens(c: Context): boolean;
 }
 
 /**
@@ -90,10 +122,52 @@ export function runtimeAttentionRouteOptions(
       return false;
     }
   };
+  const mayPost = (c: Context, path: string) =>
+    runtimeRequestPrincipalMayAccessHttpRoute(c.req.raw, deps.security, {
+      method: 'POST',
+      path,
+    });
+  const { chats } = deps;
   return {
     readAuthorityForRequest: deps.readAuthorityForRequest,
+    viewerMayPost: mayPost,
+    ...(chats
+      ? {
+          viewerMayCommandChat: (c, threadId) => {
+            try {
+              return mayCommandChat(
+                chats,
+                {
+                  mayPostCommands: mayPost(c, CHAT_COMMANDS_PATH),
+                  userId: deps.resolvePrincipal(c).id,
+                  tenant: tenantExecutionContextForRequest(c.req.raw),
+                  narrowed: isNarrowedDeviceRequest(c.req.raw),
+                },
+                threadId,
+              );
+            } catch {
+              // Whoever can't be told who they are is offered nothing.
+              return false;
+            }
+          },
+        }
+      : {}),
     ...(deps.stoppedAutomations
       ? { viewerStoppedAutomations: deps.stoppedAutomations }
+      : {}),
+    // A question waits for a person: an agent or another Station gets none.
+    ...(deps.taskQuestions
+      ? {
+          viewerTaskQuestions: async (c) =>
+            isNonPersonCaller(c.req.raw) ? [] : deps.taskQuestions!(c),
+        }
+      : {}),
+    // A message is its writer's, never an agent's or another Station's.
+    ...(deps.notSentMessages
+      ? {
+          viewerNotSentMessages: (c) =>
+            isNonPersonCaller(c.req.raw) ? [] : deps.notSentMessages!(c),
+        }
       : {}),
     // The operator reads every Project; anybody else the ones their membership
     // names. A caller that is neither, such as another Station, reads none.
@@ -113,8 +187,17 @@ export function runtimeAttentionRouteOptions(
         path: `/api/projects/${encodeURIComponent(projectSlug)}/flow/runs/${encodeURIComponent(runId)}/exception`,
       }) &&
       !(await deps.isProjectMemberCaller(c.req.raw)),
+    // Only the operator can do something about it.
+    viewerAutomationsStandStillSince: (c) =>
+      isOperator(c) ? deps.automationsStandStillSince?.() : undefined,
+    visibleAutomations: deps.visibleAutomations,
+    dueFollowUps: (request) =>
+      deps.workFollowUp?.due(request, Date.now()) ?? [],
     viewerIsOperator: (c) =>
       !isNarrowedDeviceRequest(c.req.raw) && isOperator(c),
+    viewerMayAnswerOwner: (c) => ownerRule(deps, c, 'mayAnswerOwner'),
+    viewerMayKeepWaitingTokens: (c) =>
+      ownerRule(deps, c, 'mayKeepWaitingTokens'),
     // Models the two gates this Station applies before the handler of the
     // route that answers a paired-Station request: the HTTP boundary
     // (credential + pairing scope for that exact path), then the
@@ -330,4 +413,19 @@ export function mayAnswerDelegatedRequest(
       answer ? 'execute' : 'approve',
     )
   );
+}
+
+function ownerRule(
+  deps: RuntimeAttentionRouteDependencies,
+  c: Context,
+  rule: keyof OwnerAnswerRules,
+): boolean {
+  if (isNonPersonCaller(c.req.raw) || isNarrowedDeviceRequest(c.req.raw))
+    return false;
+  try {
+    return deps.ownerAnswers?.()?.[rule](c) === true;
+  } catch {
+    // An unanswerable check offers nothing.
+    return false;
+  }
 }

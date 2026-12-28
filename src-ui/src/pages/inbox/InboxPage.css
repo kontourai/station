@@ -1,0 +1,334 @@
+/* One gutter for headings and cards; every row inside a card adds the same
+   padding, so titles share an edge from section to section. */
+.inbox-page {
+  --inbox-gutter: var(--k-space-4);
+  --inbox-heading: calc(var(--k-space-6) + var(--k-space-4));
+  display: grid;
+  box-sizing: border-box;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 var(--inbox-gutter) var(--k-space-5);
+  overflow-y: auto;
+  font-size: var(--k-text-md);
+}
+
+.inbox-page__column {
+  min-width: 0;
+}
+
+/* Side by side, each column scrolls on its own down to the page's end. */
+.inbox-page:is([data-columns="2"], [data-columns="3"]) {
+  --inbox-gutter: var(--k-space-5);
+  align-content: stretch;
+  gap: var(--k-space-5);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
+  padding-block-end: 0;
+  overflow: hidden;
+}
+
+/* The selected entry between the lists, as tall as the page. */
+.inbox-page[data-columns="3"] {
+  grid-template-columns: minmax(0, 27fr) minmax(0, 36fr) minmax(0, 23fr);
+}
+
+.inbox-page__middle {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  /* Level with the cards beside it, which start under their headings. */
+  padding-block: var(--inbox-heading) var(--k-space-5);
+}
+
+.inbox-detail {
+  display: flex;
+  min-width: 0;
+  max-height: 100%;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+.inbox-detail__head {
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: 1px solid var(--k-line);
+}
+
+.inbox-detail__head h3 {
+  margin: 0;
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inbox-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.inbox-detail__meta .inbox-context {
+  margin: 0;
+}
+
+.inbox-detail__body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.inbox-detail__body > :is(.inbox-detail__fact, .inbox-detail__text) {
+  /* Text to read keeps a line length to read. */
+  max-inline-size: 75ch;
+  padding: var(--k-space-4) var(--k-space-4) 0;
+}
+
+.inbox-detail__fact h4 {
+  margin: 0 0 var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.inbox-detail__fact p,
+.inbox-detail__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-detail__note {
+  color: var(--k-text-muted);
+}
+
+.inbox-detail__files {
+  margin: var(--k-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(.inbox-detail__files, .inbox-detail__raw) {
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.inbox-detail__raw {
+  margin: 0;
+}
+
+.inbox-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3) var(--k-space-4);
+  border-top: 1px solid var(--k-line);
+}
+
+.inbox-page:is([data-columns="2"], [data-columns="3"]) > .inbox-page__column {
+  padding-block-end: var(--k-space-5);
+  overflow-y: auto;
+}
+
+.inbox-page__section + .inbox-page__section,
+.inbox-page[data-columns="1"] > .inbox-page__column + .inbox-page__column {
+  margin-block-start: var(--k-space-4);
+}
+
+.inbox-page__member-note {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.inbox-page__heading {
+  display: flex;
+  min-height: var(--inbox-heading);
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.inbox-page__heading h2 {
+  margin: 0;
+  color: var(--k-text);
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inbox-page__heading h2 span {
+  color: var(--k-text-muted);
+  font-weight: 500;
+}
+
+.inbox-page__actions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-inline-start: auto;
+}
+
+/* Lists fold their rows by their own width (`needs.css`). */
+.inbox-page__card {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  list-style: none;
+}
+
+.inbox-page__card--needs {
+  border-color: var(--st-warning-line);
+}
+
+:is(.inbox-page__card--needs, .inbox-page__card--updates) > * {
+  border: none;
+  border-radius: 0;
+}
+
+:is(.inbox-page__card--needs, .inbox-page__card--updates) > * + * {
+  border-top: 1px solid var(--k-line);
+}
+
+.inbox-page__calm {
+  display: flex;
+  min-height: 68px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-4);
+}
+
+.inbox-page__calm > .finished-row__mark {
+  color: var(--k-positive);
+}
+
+/* Something waits behind the filter: the colour of what needs the person. */
+.inbox-page__calm[data-waiting] {
+  border-color: var(--st-warning-line);
+}
+
+.inbox-page__calm[data-waiting] > .finished-row__mark {
+  color: var(--st-warning);
+}
+
+/* Something came in: a notice, in the space that was already there. */
+.button.inbox-page__show-new {
+  border-color: var(--st-accent);
+  background: color-mix(in oklab, var(--st-accent) 12%, var(--k-panel));
+  color: var(--k-text);
+}
+
+.inbox-page__show-new > svg {
+  color: var(--st-accent);
+}
+
+.inbox-page__missing {
+  margin: 0 0 var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.inbox-page__folded {
+  margin-block-start: var(--k-space-2);
+}
+
+/* A whole line to press, though it reads as one line of words. */
+.inbox-page__folded > .disclosure-toggle {
+  inline-size: 100%;
+  min-block-size: var(--touch-target-min, 32px);
+}
+
+.inbox-page__extra {
+  display: flex;
+  min-height: 50px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-4);
+}
+
+.inbox-page__extra + .inbox-page__extra {
+  border-top: 1px solid var(--k-line);
+}
+
+.inbox-page__standing {
+  margin-block-end: var(--k-space-3);
+}
+
+/* What a person sees in a heading ends where the card below it ends, and
+   starts where the heading starts. The room to press reaches past that. */
+.inbox-page__actions :is(.button:not(.icon-button), button.choice-menu) {
+  padding-inline: 0;
+  border-inline-width: 0;
+}
+
+.inbox-page__actions .icon-button {
+  /* What the round button leaves around its icon, and the icon around its
+     drawing (2 of its 16 units). */
+  margin-inline-end: calc(
+    (1em - var(--icon-button-size, 30px)) /
+    2 -
+    1em *
+    2 / 16
+  );
+}
+
+/* The arrow is drawn on 10 of its 16 units: 3 are empty on each side, and 5.5
+   once it points sideways. */
+.inbox-page__actions .choice-caret {
+  margin-inline-end: calc(14px * -3 / 16);
+}
+
+.inbox-page__folded > .disclosure-toggle > .disclosure-toggle__caret {
+  translate: calc(12px * -5.5 / 16) 0;
+}
+
+.inbox-page__folded
+  > .disclosure-toggle[aria-expanded="true"]
+  > .disclosure-toggle__caret {
+  translate: calc(12px * -3 / 16) 0;
+}
+
+/* The eye starts where something waits. */
+.inbox-page__card--needs :is(.need-row__title, .attention-item__message) {
+  font-weight: 600;
+}
+
+/* The Project filter is a word in the heading's line, not a second button. */
+.inbox-page__actions button.choice-trigger.choice-menu {
+  padding-inline: 0;
+  border-color: transparent;
+  border-radius: var(--k-radius-control);
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.inbox-page__actions
+  button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
+  color: var(--k-text);
+}
+
+/* Stop is a button like the ones above it, and ends on their edge. */
+.inbox-page__card > .need-row > .button {
+  min-inline-size: 5rem;
+  flex: none;
+  justify-content: center;
+  border: 1px solid var(--k-line-strong);
+  color: var(--k-text);
+}
+
+/* A phone's notices stand at the page's end, above the chat bar. The last row
+   scrolls clear of one, and nothing moves when it goes. */
+.inbox-page[data-columns="1"] {
+  padding-block-end: calc(var(--k-space-6) + 4.5rem);
+}

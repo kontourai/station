@@ -72,6 +72,19 @@ function groupsFor(
   return groups;
 }
 
+/**
+ * Whether nobody is left in a terminal's own process group or on its device.
+ * A device that is in use again belongs to somebody else by then, or not: that
+ * can't be told apart, so it counts as not gone. Throws when it can't be read.
+ */
+export async function isPtyTreeGone(
+  root: number,
+  tty: string,
+): Promise<boolean> {
+  const rows = [...(await snapshot(3_000)).values()];
+  return !rows.some((row) => row.group === root || row.tty === tty);
+}
+
 /** Freeze the owned PTY tree before killing groups; job-control children have separate groups. */
 export async function terminatePtyProcessGroups(
   root: number,

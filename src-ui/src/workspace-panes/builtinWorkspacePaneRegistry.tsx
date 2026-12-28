@@ -133,7 +133,7 @@ import { ProjectTaskRoomConversation } from './ProjectTaskRoomConversation';
 import {
   FencedRelatedPane,
   RelatedPaneStrip,
-  usePhoneChatPreview,
+  useChatFilePreview,
 } from './RelatedPaneStrip';
 import { TaskRoomEditorPane } from './TaskRoomEditorPane';
 import { usePanelFolder } from './usePanelFolder';
@@ -451,7 +451,9 @@ function CodingFileBrowserPane({
           // A refused open says why; Cancel on an unsaved-changes guard is
           // the user's own answer and needs no notice.
           if (!outcome.ok && outcome.reason !== 'guard-cancelled')
-            toastStore.show(describeRelatedOpenRefusal(outcome.reason));
+            toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+              tone: 'warning',
+            });
         });
         return;
       }
@@ -490,7 +492,9 @@ function CodingFileBrowserPane({
         ),
       );
       if (!outcome.ok)
-        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason));
+        toastStore.show(describeWorkspacePaneOpenRefusal(outcome.reason), {
+          tone: 'warning',
+        });
     },
     [
       layoutSlug,
@@ -908,7 +912,7 @@ function FilePreviewWorkspacePane(props: BuiltinWorkspacePaneProps) {
 }
 
 function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
-  const phonePreview = usePhoneChatPreview(String(instance.instanceId));
+  const chatPreview = useChatFilePreview(String(instance.instanceId));
   const identity = useResolvedPaneIdentity(instance, false);
   const stateKey = instance.stateKey;
   // SUBSCRIBED, not read at render time (#2085). The read was never stale —
@@ -938,7 +942,7 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
     );
   return (
     <div className="related-pane">
-      {!phonePreview && (
+      {!chatPreview?.phone && (
         <RelatedPaneStrip instanceId={String(instance.instanceId)} />
       )}
       <Suspense
@@ -947,7 +951,7 @@ function FilePreviewWorkspaceReader({ instance }: BuiltinWorkspacePaneProps) {
         }
       >
         <LazyFilePreviewPane
-          onKeepOpen={phonePreview?.keep}
+          chatPreview={chatPreview}
           projectSlug={identity.project.slug}
           stateKey={instance.stateKey}
           state={state}

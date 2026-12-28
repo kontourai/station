@@ -179,6 +179,9 @@ export function IntegrationsView({
               ? 'own'
               : 'list'
           }
+          initialEntry={
+            new URLSearchParams(window.location.search).get('add') ?? undefined
+          }
           onClose={deselect}
           onOpen={select}
         />

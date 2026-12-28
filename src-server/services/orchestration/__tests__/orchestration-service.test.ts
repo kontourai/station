@@ -200,6 +200,7 @@ import {
   standInGitPath,
 } from '../../../__test-utils__/stand-in-git.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 
 // Here it is about what the service does with a run, whoever it is for: most
 // runs below name nobody, or a made-up person. Who may run an engine at all is
@@ -2227,6 +2228,7 @@ describe('OrchestrationService', () => {
       const dispatched = await dispatcher.dispatch(task.id, {
         ownerUserId: 'human:device:phone',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ...(provider ? { runtimeConfig: { provider, cwd: tmp } } : {}),
       });
       expect(dispatched.kind).toBe('dispatched');
@@ -2300,6 +2302,7 @@ describe('OrchestrationService', () => {
         ownerUserId: 'human:local:operator',
         ownerAttribution: 'unattributed-agent',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ...(provider ? { runtimeConfig: { provider, cwd: tmp } } : {}),
       });
       expect(dispatched.kind).toBe('dispatched');
@@ -2372,6 +2375,7 @@ describe('OrchestrationService', () => {
       const dispatched = await dispatcher.dispatch(task.id, {
         ownerUserId: 'test-owner',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         runtimeConfig: { provider: 'claude', cwd: tmp },
       });
       expect(dispatched.kind).toBe(uncertain ? 'indeterminate' : 'dispatched');
@@ -2592,6 +2596,7 @@ describe('OrchestrationService', () => {
     const dispatched = dispatcher.dispatch(task.id, {
       ownerUserId: 'test-owner',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       runtimeConfig: { provider: 'claude', cwd: tmp },
     });
     const scope = {

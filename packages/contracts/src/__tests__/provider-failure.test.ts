@@ -49,6 +49,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['session_configuration_replaced', 'busy', true],
     ['turn_start_held', 'busy', true],
     ['turn_start_busy', 'busy', true],
+    ['conversation_continuation_unstarted', 'conflict', false],
+    ['conversation_start_unconfirmed', 'conflict', false],
     ['conversation_predecessor_engine_live', 'busy', true],
     ['turn_start_held_until_restart', 'conflict', false],
     ['peer_conversation_handoff_refused', 'conflict', false],
@@ -56,6 +58,8 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['peer_conversation_handoff_pairing_required', 'permission_denied', false],
     ['paired_station_required', 'permission_denied', false],
     ['conversation_import_deleted', 'session_gone', false],
+    ['chat_deleted', 'session_gone', false],
+    ['copying_is_on', 'conflict', false],
     ['conversation_checkpoint_missing', 'conflict', false],
     ['acp-approval-takeover-failed', 'warning', false],
     ['acp-transport-closed', 'unavailable', true],
@@ -182,6 +186,9 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['worktree_unavailable', 'permission_denied', false],
     ['parallel_writer_refused', 'permission_denied', false],
     ['tool_not_allowed', 'permission_denied', false],
+    ['access_ended', 'permission_denied', false],
+    ['owner_answers_first', 'permission_denied', false],
+    ['chat-owner-unreadable', 'permission_denied', false],
   ];
 
 describe('provider failure wire contract', () => {

@@ -303,8 +303,6 @@ export interface BackgroundTaskNotice {
  *   turn finishes"). It goes once no turn is in flight.
  * - `turn-started`: waits for the turn to start. It goes once the open turn
  *   is known, or once no turn is in flight.
- * - `retry-settled`: the queued-retry notice. The outbox projection removes it
- *   once nothing waits to be sent (`outboundQueueProjection.ts`).
  * - `dismissed`: a failure the person must be able to read and act on, or a
  *   fact that stays true. Only dismissal (or opening another conversation)
  *   ends it; a send failure still loses its Retry after a later send.
@@ -316,7 +314,6 @@ export type EphemeralEnd =
   | 'next-send'
   | 'turn-idle'
   | 'turn-started'
-  | 'retry-settled'
   | 'dismissed';
 
 export type EphemeralMessage = ChatMessage & {
@@ -325,8 +322,6 @@ export type EphemeralMessage = ChatMessage & {
   action?: {
     label: string;
     handler: () => void;
-    /** Ask first with the shared unconfirmed-message discard. */
-    confirm?: 'unconfirmed-discard';
   };
   /** A lesser way on, drawn after `action`. */
   secondAction?: { label: string; handler: () => void };
@@ -345,12 +340,6 @@ export type EphemeralMessage = ChatMessage & {
    */
   sendFailure?: boolean;
   deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-  /**
-   * This notice says a send was queued to be retried by itself and carries the
-   * one way to discard it. A short dock hides the transcript, so the composer
-   * repeats it (with that action) while the chat is still queued.
-   */
-  queuedRetry?: boolean;
   id?: string;
   timestamp?: number;
   /** archive#1292: the one flag every ephemeral-notice reader checks. Always
@@ -1572,7 +1561,10 @@ export function activeChatHasWork(chat: {
   conversationId?: string;
   unsentMessages?: unknown[];
   messages?: unknown[];
+  replay?: unknown;
 }): boolean {
+  // A replay plays back a chat that is listed itself; nobody put anything in.
+  if (chat.replay) return false;
   return isDurableActiveChat(chat) || Boolean(chat.messages?.length);
 }
 
@@ -1708,10 +1700,10 @@ export function serializeActiveChats(
  * user believes their text is safe. Bounded oldest-first, with the drop
  * reported (see `boundQueuedMessages`); a ceiling that discards without
  * saying so would be exactly the kind of silent loss this lane exists to
- * remove.
+ * remove. Five messages of the greatest length fit.
  */
 export const QUEUED_MESSAGES_MAX_COUNT = 50;
-export const QUEUED_MESSAGES_MAX_BYTES = 64 * 1024;
+export const QUEUED_MESSAGES_MAX_BYTES = 2_000_000;
 
 /**
  * Applies those ceilings, dropping from the FRONT (the oldest, next-to-drain
@@ -2195,13 +2187,10 @@ export function createEphemeralMessageState(
     action?: {
       label: string;
       handler: () => void;
-      /** Ask first with the shared unconfirmed-message discard. */
-      confirm?: 'unconfirmed-discard';
     };
     secondAction?: { label: string; handler: () => void };
     sendFailure?: boolean;
     deliveryNotice?: import('../utils/messageDeliveryState').ConversationDeliveryNotice;
-    queuedRetry?: boolean;
     childWorkKey?: string;
     extensionStatus?: 'compaction' | 'clear';
     backgroundTaskNotice?: BackgroundTaskNotice;

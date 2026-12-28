@@ -31,6 +31,13 @@
   cursor: not-allowed;
 }
 
+/* Busy says what it is doing, so its words stay readable; the spinner shows
+   that it waits. */
+.button.is-pending:is(:disabled, .is-unavailable) {
+  opacity: 1;
+  cursor: progress;
+}
+
 .button__announcer {
   position: absolute;
   inset: 0 auto auto 0;

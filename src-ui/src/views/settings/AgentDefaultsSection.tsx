@@ -235,7 +235,9 @@ export function AgentDefaultsSection({
               </span>
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
-                <InlineLink to="/agents">Open Agents</InlineLink>
+                <InlineLink className="agent-defaults__link" to="/agents">
+                  Open Agents
+                </InlineLink>
               </span>
             </>
           )}
@@ -270,7 +272,9 @@ export function AgentDefaultsSection({
             </span>
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
-              <InlineLink to="/agents">Open Agents</InlineLink>
+              <InlineLink className="agent-defaults__link" to="/agents">
+                Open Agents
+              </InlineLink>
             </span>
           </div>
         ) : null}

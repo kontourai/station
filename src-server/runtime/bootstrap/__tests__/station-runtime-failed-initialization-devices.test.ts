@@ -141,10 +141,15 @@ function failingRuntime() {
       stop() {},
       retireAfterFailedInitialization: async () => ({ state: 'closed' }),
     },
+    assignmentClaimUpdates: new Set(),
+    taskGraphService: { settleRecordedChanges: async () => {} },
     environmentSecurityService: new EnvironmentSecurityService({
       homeDir: home,
     }),
-    orchestrationEventStore: { recordedSessionOwnerIds: () => [] },
+    orchestrationEventStore: {
+      recordedSessionOwnerIds: () => [],
+      recordedDeviceChats: () => new Map(),
+    },
     relayEnrollment: { recoverBeforeAdmission: async () => {} },
     pluginInstallationHost: {
       reconcile: async () => ({ status: 'ready' }),

@@ -10,6 +10,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
+  /* The card's button inherits its corners through here: without this its
+     hover fill drew square corners over the card's rounded ones. */
+  border-radius: inherit;
 }
 
 .subagent-card__controls {
@@ -109,13 +112,6 @@
 
 .subagent-card__status--failed {
   color: var(--k-negative);
-}
-
-.subagent-card__status--stopped-unconfirmed,
-.subagent-card__status--unresolved,
-.subagent-card__status--interrupted,
-.subagent-card__status--cut-off {
-  color: var(--k-caution);
 }
 
 /* A missing result or unconfirmed stop has a dashed outline. */

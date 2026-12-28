@@ -18,6 +18,7 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   parsePublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import type { InterruptedWork } from '@kontourai/station-contracts/session-attention';
 import { envelopeError } from './api-error-message';
 import { hasCapability } from './capability';
 import { type ClientRequestOptions, getJson } from './http';
@@ -79,7 +80,12 @@ export interface SessionWaitAnswer {
    * The turn a Station restart cut off, when that is the newest way a turn
    * ended after the cursor. It acknowledges no work: it is not a settlement.
    */
-  interruptedTurn?: { turnId: string; sequence: number };
+  interruptedTurn?: {
+    turnId: string;
+    sequence: number;
+    /** What cut it off; its words are `INTERRUPTION_SENTENCES`. */
+    work?: InterruptedWork;
+  };
   /**
    * #6292: the running Session is blocked on a person: its unresolved
    * approval or input requests (the count, and the newest three, titles

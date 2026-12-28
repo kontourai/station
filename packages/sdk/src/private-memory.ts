@@ -5,6 +5,7 @@ import {
   type MemoryBrief,
   type MemoryDecisionRequest,
   type MemoryDecisionResult,
+  type MemoryDeletionPreview,
   type MemoryDraftRequest,
   type MemoryMeasurement,
   type MemoryQueue,
@@ -115,6 +116,8 @@ export function createPrivateMemoryClient(options: ClientOptions) {
   });
   const chat = (conversationId: string) =>
     `${base}/chats/${encodeURIComponent(conversationId)}`;
+  const proposal = (id: string) =>
+    `${base}/proposals/${encodeURIComponent(id)}`;
   return {
     /** Stage an operator statement for review. Keep requestKey stable until the draft changes. */
     propose: async (input: MemoryDraftRequest, signal?: AbortSignal) =>
@@ -184,6 +187,28 @@ export function createPrivateMemoryClient(options: ClientOptions) {
         await getJson(`${base}/recall?${params}`, request(signal)),
       );
     },
+    /** What deleting this memory does. Ask it right before the question. */
+    deletion: async (proposalId: string, signal?: AbortSignal) =>
+      read<MemoryDeletionPreview>(
+        await getJson(`${proposal(proposalId)}/deletion`, request(signal)),
+      ),
+    /**
+     * Deletes a memory for good. `409`: something changed since `deletion`, and
+     * nothing was deleted. `cleaned: false`: it is gone, and the last copy
+     * leaves Station's files a little later.
+     */
+    remove: async (
+      proposalId: string,
+      revision: string,
+      signal?: AbortSignal,
+    ) =>
+      read<{ cleaned: boolean }>(
+        await mutateJson(
+          `${proposal(proposalId)}?${new URLSearchParams({ revision })}`,
+          'DELETE',
+          request(signal),
+        ),
+      ),
     brief: async (signal?: AbortSignal) =>
       read<MemoryBrief>(await getJson(`${base}/brief`, request(signal))),
     /** The per-run record the evals lane scores. */

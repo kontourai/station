@@ -122,14 +122,19 @@ files or writes the member's index or objects. A new file that is a symlink, a
 hardlink, credential-like, unreadable or beyond a limit is never drawn. The
 pane asks for those files by name (`undrawn=named`) and lists them under the
 patch; a reader that does not ask gets a refusal, never an unmarked partial
-patch. Special files, undecodable names, a listing that changes during the read
-and an exceeded overall limit refuse the complete read for everyone. Limits are
-128 untracked files, 256 KiB per new file, 2 MiB of new contents, 4 MiB of
-patch output, 64 KiB of path-list output and a 30-second service deadline. The
-special-file scan skips ignored directories and indexed submodule markers,
-skips untracked repositories Git itself lists, refuses other nested `.git`
-markers without entering them, and caps traversal at 16,384 entries, 4,096
-entries per directory and 128 pending directories. A refusal reaches the pane
+patch. The same goes for changed files: what fits is drawn, whole files only, and
+the rest is named, each with its reason. Git's own list of changes is read
+before the patch and after it. If the two differ, or a drawn file changed,
+Station reads again, up to three times within the deadline; if files still change,
+the pane shows the last reading, says so, and reads again five seconds later while
+it is on screen. Every file of the list is in the patch or named. Names are
+compared as the bytes Git has them in, never as text, so two names that differ
+in any byte stay two; those that are no text are counted. Limits are 128 untracked files, 256 KiB per new file, 2 MiB of new
+contents, 4 MiB of patch output and a 30-second service deadline. How many files
+or folders a repository holds is no limit: Git's own lists name every ordinary
+file, also beside a broken `.git` marker, a pipe or a socket, so nothing walks
+through the folders. A folder Git may not open is named with the others.
+A refusal reaches the pane
 as an error; Retry shows only when reading again could help. Path/descriptor
 identity checks detect observed races; they are not an atomic filesystem
 snapshot. These are source and focused-test contracts, not installed-release
@@ -972,8 +977,10 @@ per second. Hiding the tab or leaving the room cancels the pending mark.
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
 mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
-Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables. The Linked chats section on Overview checks access to
+Overview shows the goal, completion criteria, decisions, blockers, subtasks and,
+in [TaskNext](../../../src-ui/src/views/task-workspace/TaskNext.tsx), what is
+next: an agent to ask, its run, its question or the kept deliverables. The
+Chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
 
@@ -994,14 +1001,21 @@ principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
 Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
-`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
+`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+It names its browser tab (`X-Station-Client-Session`), so the runtime takes a
+departure as a heartbeat while another of the person's tabs shows the Task.
+In a hidden tab it only stops its heartbeats, and the runtime records that lapse
+after 12 hours. Every live read drops people whose latest request is no longer
+current, and a membership change sends the new list to everyone watching.
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
 A new live room generation after restart triggers one fresh join and announcement
-for the same previously published viewer. A refusal leaves **Retry** available.
+for the same previously published viewer. After a refusal it
+tries again by itself, and **Try now** does so at once.
 Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
-filters human presence lifecycle facts separately from the internal history.
+filters human presence lifecycle facts separately from the internal history, and
+reads on until a page is at least half full.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
 that includes the brief. Failed runs retain retry and inspection controls.
@@ -1093,7 +1107,10 @@ Final coalescer disposal cancels retry timers and reports undelivered text;
 parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
-Live presence and history use room SSE. Publication reconciliation is coalesced
+Live presence and history use room SSE. A tab hidden for a while closes that
+stream and lapses from the room until it is shown
+([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup
 skip duplicate writes and history notifications, including after restart. Only
 room-origin turns publish answers; private dock follow-ups stay private. Reply

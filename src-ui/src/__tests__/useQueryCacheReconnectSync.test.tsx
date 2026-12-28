@@ -43,13 +43,18 @@ const connectionStatus: {
   status: 'connected' | 'connecting' | 'error';
   id: string;
   bootId: string | undefined;
+  reason?: 'unreachable';
+  failureStreak?: number;
 } = {
   status: 'connecting',
   id: 'host',
   bootId: 'boot-a',
 };
 
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (load) => ({
+  connectionIndicatorState: (
+    await load<typeof import('@kontourai/station-connect')>()
+  ).connectionIndicatorState,
   useConnections: () => ({
     activeConnection: {
       id: connectionStatus.id,
@@ -59,7 +64,8 @@ vi.mock('@kontourai/station-connect', () => ({
   useConnectionStatus: () => ({
     status: connectionStatus.status,
     checking: false,
-    reason: null,
+    reason: connectionStatus.reason ?? null,
+    failureStreak: connectionStatus.failureStreak ?? 0,
     blocked: false,
     recheck: vi.fn(),
   }),
@@ -75,6 +81,7 @@ vi.mock('../components/recoverLazyBoundaries', () => ({
   recoverLazyBoundaries,
 }));
 
+import { useStationOutage } from '../hooks/useOwnFailure';
 import { useQueryCacheReconnectSync } from '../hooks/useQueryCacheReconnectSync';
 
 function wrapper(queryClient: QueryClient) {
@@ -89,9 +96,40 @@ beforeEach(() => {
   connectionStatus.status = 'connecting';
   connectionStatus.id = 'host';
   connectionStatus.bootId = 'boot-a';
+  connectionStatus.reason = undefined;
+  connectionStatus.failureStreak = undefined;
 });
 
 describe('useQueryCacheReconnectSync', () => {
+  it('tells an outage as the top bar does: not a short gap, and until the Station answers', () => {
+    connectionStatus.status = 'connected';
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(new QueryClient()),
+    });
+    const { result } = renderHook(() => useStationOutage());
+    const failed = (failureStreak: number) => {
+      Object.assign(connectionStatus, {
+        status: 'error',
+        reason: 'unreachable',
+        failureStreak,
+      });
+      rerender();
+    };
+    failed(1);
+    failed(2);
+    expect(result.current.offline).toBe(false);
+    failed(3);
+    expect(result.current.offline).toBe(true);
+    // The next check runs; nobody has answered yet.
+    connectionStatus.status = 'connecting';
+    rerender();
+    expect(result.current.offline).toBe(true);
+    connectionStatus.status = 'connected';
+    rerender();
+    expect(result.current.offline).toBe(false);
+    expect(result.current.endedAt).toBeGreaterThan(0);
+  });
+
   it('recovers failed parts once per reconnect or new boot, and not on mount', async () => {
     recoverLazyBoundaries.mockClear();
     connectionStatus.status = 'connected';

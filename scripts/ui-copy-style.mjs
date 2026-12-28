@@ -158,6 +158,7 @@ const VISIBLE_NAME_KEY =
 
 const THIRD_PARTY_NAMES = [
   'Anthropic',
+  'Apple',
   'ChatGPT',
   'Claude',
   'Claude Code',
@@ -166,6 +167,7 @@ const THIRD_PARTY_NAMES = [
   'Docker',
   'Gemini',
   'Gemini Pro',
+  'Git',
   'GitHub',
   'GitHub Actions',
   'GitHub Copilot',

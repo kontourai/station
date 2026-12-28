@@ -317,6 +317,24 @@ describe('EnginesPage', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
+  test.each(['Missing library', undefined])(
+    'keeps the check status alongside the last chat start and shows only the supplied details (%s)',
+    (detail) => {
+      state.acp = [
+        {
+          id: 'opencode',
+          lastChatStartFailure: { at: '2026-12-27T09:15:00Z', detail },
+        },
+      ];
+      render(<EnginesPage />);
+      expect(screen.getByText(/Last chat start failed/)).toBeTruthy();
+      expect(screen.getByText('Not checked')).toBeTruthy();
+      if (detail) {
+        fireEvent.click(screen.getByText('Details'));
+        expect(screen.getByText(detail).closest('details')?.open).toBe(true);
+      } else expect(screen.queryByText('Details')).toBeNull();
+    },
+  );
   test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {
     render(<EnginesPage />);
     const running = group('What can run now');

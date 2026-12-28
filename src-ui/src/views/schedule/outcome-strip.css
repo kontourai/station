@@ -1,0 +1,79 @@
+/* ── Outcome strip and legend ── */
+
+.automations-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.automations-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.automations-strip {
+  display: inline-flex;
+  gap: var(--k-space-1);
+}
+
+/* Shape carries the outcome as well as colour: filled, filled with a dot,
+   an outline, and a dashed outline. */
+.automations-strip__cell {
+  position: relative;
+  display: inline-block;
+  width: 12px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: var(--k-border-thick);
+  box-sizing: border-box;
+}
+
+.automations-strip__cell--worked {
+  background: var(--k-positive);
+}
+
+.automations-strip__cell--failed {
+  background: var(--k-negative);
+}
+
+.automations-strip__cell--failed::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--k-panel);
+}
+
+.automations-strip__cell--skipped {
+  border: 1.5px solid var(--k-text-muted);
+}
+
+/* Cut in two: an outline with a bar across it. */
+.automations-strip__cell--interrupted {
+  border: 1.5px solid var(--k-caution);
+}
+
+.automations-strip__cell--interrupted::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--k-caution);
+}
+
+.automations-strip__cell--unknown {
+  border: 1.5px dashed var(--k-text-muted);
+}

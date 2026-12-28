@@ -103,14 +103,12 @@ import {
   chatErrorHintFor,
   SESSION_START_INDETERMINATE_CODE,
 } from '../utils/chatErrorTranslation';
+import { continuationRecovery } from '../utils/continuationRecovery';
 import { liveTurnTarget } from '../utils/conversation-activity';
 import { userFacingErrorMessage } from '../utils/errorText';
 import { sessionAdapterSupportsSteering } from '../utils/execution';
 import { withDeliveryCheck } from '../utils/messageDeliveryState';
-import {
-  describeStationFailure,
-  somebodyElsesPart,
-} from '../utils/stationFailure';
+import { describeStationFailure, saidByStation } from '../utils/stationFailure';
 import { isReplayThread } from './orchestration/replay/replay-registry';
 import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
@@ -479,6 +477,7 @@ export function useSendMessage(
         restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
         onAdmission?: (status: SendAdmission, error?: unknown) => void;
+        onQueued?: () => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
         onStationRefusal?: (error: unknown) => void;
@@ -1055,11 +1054,11 @@ export function useSendMessage(
             if (
               (code === 'inbox_stale_head' ||
                 isSteerConflictCode(code) ||
-                somebodyElsesPart(error)) &&
+                saidByStation(error)) &&
               stationAnswered(error)
             ) {
               failureMessage =
-                somebodyElsesPart(error) ??
+                saidByStation(error) ??
                 (code === 'inbox_stale_head'
                   ? 'The conversation changed before Station could accept the steer. Try again.'
                   : 'This steer conflicted with an earlier message. Review the conversation.');
@@ -1069,7 +1068,7 @@ export function useSendMessage(
               if (options?.takenText) options.takenText.giveBack();
               else if (typed === '')
                 updateChat(sessionId, { input: submittedDraft });
-              else if (submittedDraft && somebodyElsesPart(error))
+              else if (submittedDraft && saidByStation(error))
                 updateChat(sessionId, {
                   input: `${submittedDraft}\n\n${typed}`,
                 });
@@ -1726,6 +1725,7 @@ export function useSendMessage(
               ? { status: currentState?.status ?? 'idle' }
               : {}),
           });
+          options?.onQueued?.();
           options?.onAdmission?.('accepted');
           return options?.dispatch
             ? ({ kind: 'queued' } satisfies OutboundDispatchTransportResult)
@@ -1887,6 +1887,7 @@ export function useSendMessage(
                     },
                   ]
                 : undefined,
+              'success',
             );
           } catch {
             // The review remains available in Settings.
@@ -2339,67 +2340,7 @@ export function useSendMessage(
             status: 'queued',
             abortController: undefined,
           });
-          // archive#1292: appended via addEphemeralMessage (not spread onto
-          // `updates` above) so this notice gets a real id/timestamp — see
-          // the completion-notice comment above for why that matters.
-          addEphemeralMessage(sessionId, {
-            role: 'system',
-            endsWhen: 'retry-settled',
-            queuedRetry: true,
-            // archive#3686. Neither line asserts a network condition or a
-            // moment of recovery, because this device observes neither.
-            //
-            // "Couldn't reach Station" was the first attempt and was still
-            // wrong: a bare TypeError is not proof the request never arrived
-            // (see the SDK's `isProvablyNotSent`, which exists for exactly
-            // that reason), and "sends when it's back" misdescribes the retry
-            // trigger too — the queue flushes as soon as health reports
-            // connected, which may be immediately.
-            content:
-              undeliverableCause === 'browser-reports-offline'
-                ? 'Your browser reports no network — queued to retry automatically'
-                : "Send wasn't confirmed — queued to retry automatically",
-            action: {
-              // No answer came back, so the message may already have
-              // reached Station: Discard asks first, with the risk stated
-              // (`UnconfirmedDiscardConfirm`).
-              label: 'Discard…',
-              confirm: 'unconfirmed-discard',
-              handler: async () => {
-                try {
-                  const { discardMessage } = await import(
-                    '../lib/messageDeliveryActions'
-                  );
-                  const { outboundDispatch } = await import(
-                    '../lib/outboundQueue'
-                  );
-                  // An unanswered send awaits lookup and needs the explicit
-                  // withdrawal. Once Station has answered that it never
-                  // received it, the row is an ordinary unsent message (not
-                  // gone yet, or Not sent) and is discarded as one. A status
-                  // that cannot be read is treated as still unconfirmed.
-                  const rowStatus = await outboundDispatch
-                    .rowStatus(resolvedTurnId, station, sentConversationId)
-                    .catch(() => undefined);
-                  await discardMessage(
-                    sessionId,
-                    resolvedTurnId,
-                    rowStatus === 'pending' || rowStatus === 'failed'
-                      ? 'not-sent'
-                      : 'unconfirmed',
-                    station,
-                    sentConversationId,
-                  );
-                  updateChat(sessionId, { status: 'idle' });
-                } catch (discardError) {
-                  updateChat(sessionId, {
-                    status: 'error',
-                    error: `Discard failed: ${describeStationFailure(discardError).body}`,
-                  });
-                }
-              },
-            },
-          });
+          options?.onQueued?.();
           options?.onAdmission?.('accepted');
           return false;
         }
@@ -2487,9 +2428,16 @@ export function useSendMessage(
         // was sent and nothing failed (that turn may still be running). The
         // chat is not marked failed, and there is no blind Retry; the notice
         // says what clears it, and the text is back in the composer.
+        const recovery =
+          !foregroundIndeterminate &&
+          !options?.dispatch &&
+          currentState?.conversationId
+            ? continuationRecovery(err, undefined, true)
+            : undefined;
         const turnStartBlocked =
           !foregroundIndeterminate &&
-          (err.code === TURN_START_HELD_CODE ||
+          (recovery !== undefined ||
+            err.code === TURN_START_HELD_CODE ||
             err.code === TURN_START_HELD_UNTIL_RESTART_CODE ||
             err.code === TURN_START_BUSY_CODE ||
             err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
@@ -2527,7 +2475,7 @@ export function useSendMessage(
             terminalSession ||
             turnStartBlocked ||
             providerAmbiguityRefused ||
-            somebodyElsesPart(err)
+            saidByStation(err)
               ? 'idle'
               : 'error',
           error:
@@ -2632,17 +2580,19 @@ export function useSendMessage(
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
-                  ...(channelReply ? { canRetry: false } : {}),
+                  ...(channelReply || saidByStation(err)
+                    ? { canRetry: false }
+                    : {}),
                   ...(providerAmbiguityRefused
                     ? {
                         code: MODEL_PROVIDER_AMBIGUOUS_CODE,
                         environmentId: station.environmentId,
                       }
-                    : somebodyElsesPart(err)
+                    : saidByStation(err)
                       ? { code: err.code }
                       : {}),
                   // The sentence already says all of it.
-                  diagnostic: somebodyElsesPart(err)
+                  diagnostic: saidByStation(err)
                     ? ''
                     : [err.code, err.message].filter(Boolean).join(': '),
                   state: 'not-sent' as const,
@@ -2704,14 +2654,15 @@ export function useSendMessage(
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
                   err.code === MODEL_NOT_ADVERTISED_CODE ||
-                  somebodyElsesPart(err) ||
+                  saidByStation(err) ||
                   providerAmbiguityRefused
                 ? undefined
                 : (startInCheckout ?? retry),
           ...(startInCheckout ? { secondAction: retry } : {}),
         };
 
-        if (failureMessage.deliveryNotice) {
+        if (recovery) addEphemeralMessage(sessionId, recovery);
+        else if (failureMessage.deliveryNotice) {
           // A verified refusal belongs to the person's message, using the same
           // transcript bubble and delivery actions for every Station route.
           const latest = activeChatsStore.getSnapshot()[sessionId];

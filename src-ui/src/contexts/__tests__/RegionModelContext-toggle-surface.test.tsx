@@ -14,6 +14,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { registerDevicePanePromotion } from '../../float-over-chat/floatStore';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
@@ -37,6 +38,7 @@ function Harness() {
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Probe />
         </RegionModelProvider>
       </NavigationProvider>

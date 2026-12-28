@@ -11,7 +11,7 @@ import {
 } from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
-/** What a run on the page is, in the strip's four shapes plus one in flight. */
+/** What a run on the page is, in the strip's shapes plus one in flight. */
 type PageRunOutcome = SchedulerRunOutcome | 'running';
 
 export interface AutomationRun {
@@ -49,6 +49,7 @@ function idsOf(run: RunSummary): string[] {
 function outcomeOf(run: RunSummary): PageRunOutcome {
   if (run.metadata?.skipped) return 'skipped';
   if (run.status === 'completed') return 'worked';
+  if (run.metadata?.interrupted) return 'interrupted';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   if (run.status === 'failed' || run.status === 'cancelled') return 'failed';
   return 'running';
@@ -121,7 +122,9 @@ export function automationRuns(
       ...(lateRunDue(run) ? { dueAt: lateRunDue(run) } : {}),
       manual: run.metadata?.manual === true,
       ...(typeof durationSecs === 'number' ? { durationSecs } : {}),
-      ...(outcome === 'failed' || outcome === 'unknown'
+      ...(outcome === 'failed' ||
+      outcome === 'interrupted' ||
+      outcome === 'unknown'
         ? run.failureMessage
           ? { reason: run.failureMessage }
           : {}
@@ -180,6 +183,7 @@ export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
   if (finished.length === 1) {
+    if (finished[0]!.outcome === 'interrupted') return 'It was interrupted';
     if (finished[0]!.outcome === 'unknown')
       return "Station doesn't know whether it worked";
     return worked === 1 ? 'It worked' : "It didn't work";
@@ -273,6 +277,11 @@ export function runDestination(
       conversationId: row.conversationId,
       label: 'Open in chat',
     };
+  // Its Task is where an interrupted run can be continued.
+  if (row.outcome === 'interrupted')
+    return row.run.outputRef && job.projectId
+      ? { kind: 'task', label: 'Open task' }
+      : null;
   if (!row.run.outputRef || row.outcome === 'running' || row.reason)
     return null;
   if (!job.projectId) return { kind: 'output', label: 'Output' };

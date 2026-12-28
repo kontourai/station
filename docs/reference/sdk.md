@@ -109,7 +109,7 @@ native shell's host-owned transport), and `requestTicket`, `createSocket` and
   new session in `target` (`{projectId, bindingKey}`). `launch` names a
   server-resolved program (`{kind: 'shell'}`, `{kind: 'agent', connectionId,
   mode}`, or `{kind: 'repository-sign-in', provider}`). The repository sign-in
-  profile runs a fixed GitHub or GitLab browser login in an interactive terminal
+  profile runs a fixed GitLab browser login in an interactive terminal
   when the Station operator has command authority. The client supplies no executable
   or arguments. `legacyTerminalId`
   imports a pre-socket Coding terminal's owned history once.
@@ -843,6 +843,15 @@ contracts may differ. These are configured cadences, not delivery guarantees.
 including comments. Hidden pages defer the check until visible, focus or online
 signals; this is transport recovery, not physical-device qualification.
 
+A host can free the browser's connections while its page is not in use:
+`setSseRelease('all')` closes every open `fetchSSE` stream,
+`setSseRelease('secondary')` keeps the ones opened with `primary: true`, and
+`setSseRelease('none')` reconnects each at once from its last accepted event.
+A released stream reports a `StationStreamReleasedError` to `onError`, then
+calls `onRetry` when it resumes. All of these come from
+`@kontourai/station-sdk/client`. Station's web app uses them for
+[hidden tabs](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md).
+
 A credential resolver (`setClientCredentialResolver`) can return callbacks that
 say what a refusal means. The SDK calls at most one per response, and none for a
 public request (`authentication: 'omit'`).
@@ -1074,11 +1083,11 @@ unrelated domains remain unchanged; a failed mutation does not invalidate them.
 
 `@kontourai/station-sdk/task-relationships` exports
 `useTaskChildrenQuery`, `useTaskWorkChatsQuery`,
-`useCreateTaskChildMutation`, `useSetTaskParentMutation`, and
-`useSetTaskWorkChatMutation`. The React-free client subpath
+`useTaskHistoryQuery`, `useCreateTaskChildMutation`, `useSetTaskParentMutation`,
+`useSetTaskWorkChatMutation` and `useRemoveTaskHistoryTextsMutation`. The React-free client subpath
 `@kontourai/station-sdk/client/task-relationships` exports
-`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `createTaskChild`, `setTaskParent`,
-and `setTaskWorkChat`. Clients require explicit `requestScope`; hooks additionally
+`fetchTaskChildren`, `fetchTaskWorkChats`, `fetchTaskWorkChat`, `fetchTaskHistory`,
+`createTaskChild`, `setTaskParent`, `setTaskWorkChat` and `removeTaskHistoryTexts`. Clients require explicit `requestScope`; hooks additionally
 require a current-authority predicate. Query keys include host, authority, Task
 ID and creation timestamp. Late responses after authority retirement reject the
 waiting caller and do not update relationship caches.
@@ -2073,10 +2082,9 @@ evicted at once. `setStationPersonGroup` resolves `{ person, revocations }`,
 where `revocations` is keyed by each device whose full access was reset.
 
 For a token marked `waiting`, the owner can use
-`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }` or
-`useKeepWaitingAccessTokensMutation` with a list of token IDs. The latter
-skips tokens that stopped waiting. These decisions are also available to
-the Station app on the host with its original local grant.
+`useKeepStationPersonTokenMutation` with `{ principalId, tokenId }`, one token
+at a time; nothing keeps several with one answer. This decision is also
+available to the Station app on the host with its original local grant.
 
 The group, mint and revoke writes explicitly reject HTTP 202 `step_up_required` with
 `StationStepUpRequiredError` (a `StationAccessError` with `status: 202` and
@@ -2271,6 +2279,9 @@ request carries no reviewer: the host decides who is reviewing from the request.
 Use `propose({requestKey, draft: {topic, value}})` for an owner-written
 memory or `draft: {replaces, value}` to correct a current reviewed claim.
 Both return the proposal ID in `id` and require a separate review decision.
+To delete a memory, show `deletion(proposalId)` to the person, then pass its
+`revision` to `remove(proposalId, revision)`. An error with `status` 409 means
+that something changed and nothing was deleted. Ask `deletion` again.
 Call `chatModes()` when opening a new chat’s memory picker. An incomplete
 response refuses the choice. Pass `initialChatMemoryMode` on the first
 `sendExecutionMessage` only. The `InitialChatMemoryMode` contract accepts
@@ -2762,7 +2773,10 @@ passes its owning connection's `apiBase` and `requestScope`; without them
 the host's configured Station is used. `useRemoteSessionsQuery` lists these rows.
 A rejected inventory read carries its HTTP status as a `StationHttpError`.
 A successful inventory can have zero remote sessions and can identify individual
-unavailable environments.
+unavailable environments. Only a timeout or refused connection sets
+`offline: true` on an `unavailable` entry. An HTTP refusal, an invalid answer,
+or an older host omits the flag. A missing or rejected credential goes under
+`authenticationRequired`. Discard earlier rows when access is uncertain.
 This Station relays the remote's bounded `window-v1` read over the
 environment's tunnel and peer bearer, and labels the page with its own
 `environmentName`. `readRemoteSessionHistoryCapability(apiBase)` reports the
@@ -3217,6 +3231,13 @@ with that status rather than reporting an older host. The answers that mean
 `STATION_NOT_ANSWERING` (`station_not_answering`). The fetchers send the configured credential as a
 person and never send a station-control caller.
 
+For a compact preview, `@kontourai/station-sdk/session-digest` exports
+`getLatestTurnDigest(apiBase, conversationId, options?)`. It requests one
+turn directly. A 403, a 404 or an empty turn list returns `null`. Other
+request failures reject the call. Pass the current request scope and
+compare the returned `turnId` with the turn you intend to show. A newer
+turn may have finished since a notification arrived.
+
 ### `listMilestones` and `followMilestones`
 
 `@kontourai/station-sdk/client` reads the
@@ -3339,6 +3360,18 @@ conversation inventory on success. It resolves with the updated conversation,
 whose `title` is the one now shown: an empty name clears the name a person gave
 a chat an engine runs, and the answer carries its automatic title. Offer it only
 where the item's [`canRename`](contracts.md#conversation-titles) is true.
+
+### `useConversationDeletionPreviews(ids)` and `useDeleteChatMutation()`
+
+The preview hook reads the consequences of deleting each chat. Each result
+reports its own error and whether the chat is gone (404 or 410). Other
+errors trigger another read while the preview stays open. The preview
+does not delete anything.
+
+Pass the thread ID to the mutation to send `deleteConversation`. On success
+it refreshes conversation lists and inventory. Check the
+[deletion outcome](session-api.md) before reporting completion. A
+`finishing` result means cleanup is still running.
 
 ### `useDeleteConversationMutation()`
 
@@ -3625,8 +3658,12 @@ change nothing: jj and Git each keep their own record of a write.
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
 from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
 nested?, undrawn?, revision, patchError? }` compared with the last commit.
-`nested` lists repositories a commit leaves out. `undrawn` lists new files the
-patch does not contain: a possible secret, a link, or one that is too large.
+`nested` lists repositories a commit leaves out. `undrawn` lists the files the
+patch does not contain: a possible secret, a link, one that is too large, or
+whatever no longer fits. `undrawnReasons` says why, by path (`secret`, `link`,
+`large`, `full`, `closed`, `staged`, `unclear` or `changed`). `unnamed` counts
+changed files whose name is no text; nobody can choose them. `changing` means
+that files changed during every attempt to read: the patch may be a moment old.
 Say so beside the patch. `fetchCodingDiff` returns only a string, so it fails
 instead. When Station knows the files but cannot draw the patch, `patchError`
 says why, and the files can still be committed. Each file has its `path`,
@@ -6258,6 +6295,15 @@ are also exported from `@kontourai/station-sdk/client`.
   `{ sessionId, turnId, revision, active }` payload, tombstones matching
   scoped Basis data before refetching active observers, and never refreshes
   another authority's cache.
+
+Use `useSessionOutputInspection(sessionId, eventId, { enabled, requestScope })`
+from `@kontourai/station-sdk/session-outputs` to open one output. Pass the
+producing Session and event, and set `enabled` to true while the inspector
+is open. The hook keeps the body separate from inventory data and hides it
+during a refresh. If Station refuses access, the hook clears the cached body
+and reports the error. A 503 means the file could not be read. Closing the
+inspector unmounts the hook and removes its query.
+
 `@kontourai/station-sdk/session-inventory` also exports
 `useSessionInventoryInput(sessionId, eventId, turnId, requestScope)` and
 `getSessionInventoryInput(apiBase, sessionId, eventId, turnId, options)`.
@@ -6332,7 +6378,9 @@ content, while retaining the observed HTTP status (usually 200).
   permission grant. A readable, confirmed independent room request adds
   `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
   from a manual chat link. Only run evidence can establish live activity.
-  Older servers may omit both fields.
+  `allWorkChatsReadable: true` reaches only the Station's own operator, when
+  the IDs are every chat of the Task; without it, don't say that nobody works.
+  Older servers may omit these fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
@@ -7183,9 +7231,14 @@ The queue uses `updateConversationQueue(apiBase,
 conversationId, action)` to edit or move queued follow-ups from the same
 sender or steer an attachment-free queued follow-up. The inbox read reports
 this capability to `listConversationInbox` callers through `onQueueControls`.
+For a refused follow-up with `canResend: true`, the sender can pass
+`{kind: 'resend', key, previous, message}` to send it again with the saved files.
+Station appends one new entry, even when two windows repeat the request.
 An edit names the original
 message and replacement text and keeps the queue position. A move names the observed
-neighbor and direction. A steer names the source, a fresh UUID, the original
+neighbor and direction. A `choose-model` action answers a message held on a model
+the engine no longer offers: it names that model in `held` and the replacement in
+`model`, and `all` applies it to every message this person has waiting. A steer names the source, a fresh UUID, the original
 message and the running turn token from `onQueueControls`. Station cancels the source and accepts the
 steer in one transaction. If the queue or conversation has changed, refresh
 before acting again.
@@ -8326,8 +8379,10 @@ signs in itself, the view carries
 sign-in runs; it carries the device code), `useEngineHostAuthLoginMutation`
 (start with a `HostAuthLoginRequest`, or cancel),
 `useEngineHostAuthSignOutMutation` and `useManagedEngineInstallMutation`
-(`{ consent: true }`) drive `/host-auth/login`, `/host-auth/sign-out` and
-`/managed-install`; the view polls while an install runs. A
+(`{ consent: true, number }`, the `number` the view's `install` carries) drive `/host-auth/login`, `/host-auth/sign-out` and
+`/managed-install`; the view polls while an install runs, or while it names
+another one (`install.other`) that this one waits for. Both fields are only for
+a caller who may install. A
 `{ identity: 'social' }` start answers with `authorizationUrl`, Kiro's page to
 open on the Station's computer, and a failed attempt may carry `failure`. The
 view lists `social` only for a browser on that computer and otherwise carries
@@ -8340,11 +8395,34 @@ the picker catalog and the connection reads), as the engine status event does.
 
 ## Engine setup queries
 
+`@kontourai/station-sdk/track-changes` exposes `useTrackChanges(projectSlug,
+workingDir, scope)`. `offer` says what "Track changes" would do in the folder a
+view shows (a `TrackChangesOffer` from
+`@kontourai/station-contracts/track-changes`) and follows a start that runs,
+whoever began it. It is null for anyone but the Station operator and on an older
+host. `start` takes the offer's `fingerprint`, so what is saved is what the
+person saw. `undo` moves Station's own first history aside, and `folderChanged`
+has every read of the folder made again.
+
+`@kontourai/station-sdk/engine-setup` also exposes `useGitReadiness(scope)`,
+whether Git works on the computer Station runs on and, when it is missing, a
+`GitInstallPlan` with how to get it, and `readGitReady(scope)`, the short read to
+repeat while it is being installed. Git itself is installed like an engine, with
+the id `git`.
+
+`useInstallation(scope)` returns `{ query, change }` for the Station's one
+installation. The query holds the record as the host says it, and is read every
+second while something is being installed (`isInstalling(record)`), and again
+after a failed read. `change` sends one request with the `number` that was read:
+`{ number, id, command }` starts, `method: 'DELETE'` stops, `path: '/check'`
+looks again and `path: '/clear'` says that it has ended. Nothing is ever sent a
+second time by itself: after a refusal or a lost answer the record is read
+again, before the error is shown.
+
 `@kontourai/station-sdk/engine-setup` exposes `useEngineInstallTerminal` and
 `useEngineStationTools`. Both take an engine id and captured
 `ApiRequestScope`; cache keys partition host and credential authority. Both
-read at once; neither waits on a preview. The installer hook finds and stops a
-retained installation after a reload. An older host's 404 reads as unsupported,
+read at once; neither waits on a preview. An older host's 404 reads as unsupported,
 and the `operator_only` refusal reads as nothing to show, since the setup
 belongs to the Station operator. A failure kind this client does not know reads
 as the installer stopping, with its exit code and output. The installer read
@@ -8352,12 +8430,16 @@ names the kinds this client knows (`failureKinds`). `installed` says that an
 installer which ended badly installed its program all the same. The preview list drops
 a `transitional` entry, which a host keeps only for older clients.
 
-The installer hook reads the reviewed command and existing terminal, starts
-with `{ command, operationId }` only after the person confirms, and stops with
-that terminal's id and operation id. Writes are never automatically retried;
-settlement re-reads status to reconcile a lost response. Polling runs only
-while a terminal starts or runs. Terminal attachment uses the server's target
-and id with `attachOnly`; it never opens a second shell.
+`useGitHubTool(scope)` returns `{ query, change }` for GitHub's own tool on the
+Station's computer: whether it is there, how far a download is, and why the last
+one failed. `change` takes `{ method: 'POST' | 'DELETE', number }` with the
+`number` that was read. It reads null for anyone but the Station operator.
+
+The installer hook reads the reviewed command, its last terminal and what that
+one printed. Given the installation's record as its third argument it reads
+again while that is about this engine, and once more when it is over. Terminal
+attachment uses the server's target and id with `attachOnly`; it never opens a
+second shell.
 
 The tool-selection hook reads the canonical Agent's selection, explicitly adds
 Station Control/Knowledge/Docs, and offers a reviewed launch repair where one
@@ -8648,8 +8730,9 @@ options stale. A 409 means the operator must review a fresh entry.
 
 Task-room follow-up handles optionally include `taskRoomReplyDelivery: 'posted' |
 'unpublished'`. An unpublished reply can still have an acknowledged provider turn.
-Keep the human draft visible and inspect the full run before resending; the field
-does not grant retry or execution authority.
+Keep the human draft visible. Send exactly the same input again, with the same
+`operationId`, to have it posted: no second turn starts. A new `operationId` is a
+new reply; the field does not grant authority for one.
 
 ### Queued foreground retries
 

@@ -1,6 +1,7 @@
 /** Host/framework integration ABI. Not part of the stable runtime contract. */
 
 export {
+  forgetSqliteAgentConversations,
   listSqliteAgentTurns,
   readSqliteAgentApproval,
   readSqliteAgentApprovals,

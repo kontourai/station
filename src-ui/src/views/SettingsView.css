@@ -212,6 +212,14 @@
   margin-top: 0;
 }
 
+/* Grow the hit area into the space between fields without stretching the hint. */
+.agent-defaults__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+  margin-block: min(0px, calc((1lh - var(--touch-target-min, 0px)) / 2));
+}
+
 /* ── Core Update Status ── */
 .settings__update-msg--warning {
   color: var(--warning-text);

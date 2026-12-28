@@ -72,10 +72,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   fetchConversationInventory,
 }));
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
-
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));
@@ -1630,7 +1626,8 @@ describe('ChatInputArea', () => {
     const stop = screen.getByRole('button', {
       name: 'Stop requested — waiting for the engine',
     }) as HTMLButtonElement;
-    expect(stop.disabled).toBe(true);
+    // It keeps the keyboard, so it is told to be off and takes no press.
+    expect(stop.getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(stop);
     expect(props.onCancel).not.toHaveBeenCalled();
@@ -2846,6 +2843,15 @@ describe('ChatInputArea', () => {
       expect(onSend).toHaveBeenCalledTimes(1);
     });
 
+    test('says it on the box when the device has no room for the text', () => {
+      const { rerender } = render(
+        <ChatInputArea {...renderProps({ input: 'x', textHasNoRoom: true })} />,
+      );
+      expect(screen.getByText(/A reload would lose this text/)).toBeTruthy();
+      rerender(<ChatInputArea {...renderProps({ input: 'x' })} />);
+      expect(screen.queryByText(/A reload would lose/)).toBeNull();
+    });
+
     test('send re-enables once the draft is trimmed back under the limit', () => {
       const { rerender } = render(
         <ChatInputArea
@@ -3499,114 +3505,6 @@ describe('ChatInputArea send-failure notice', () => {
     renderChatInputArea({ sendFailureNotice: undefined });
     expect(document.querySelector('.chat-input__send-failure')).toBeNull();
   });
-});
-
-describe('ChatInputArea queued-retry Discard', () => {
-  test('a Discard that may withdraw a message Station has asks first, with the risk stated', () => {
-    const onDiscard = vi.fn();
-    renderChatInputArea({
-      queuedRetryNotice: {
-        text: "Send wasn't confirmed — queued to retry automatically",
-        onDiscard,
-        confirm: true,
-      },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Discard…' }));
-    const confirm = screen.getByRole('group', {
-      name: 'Discard this message?',
-    });
-    expect(confirm.textContent).toContain(
-      'It may already have reached the agent.',
-    );
-    expect(onDiscard).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'I checked, discard it' }),
-    );
-    expect(onDiscard).toHaveBeenCalledTimes(1);
-  });
-
-  test('the question follows its Discard… and takes focus; Keep it gives focus back', () => {
-    renderChatInputArea({
-      queuedRetryNotice: {
-        text: "Send wasn't confirmed — queued to retry automatically",
-        onDiscard: vi.fn(),
-        confirm: true,
-      },
-    });
-    const discard = screen.getByRole('button', { name: 'Discard…' });
-    discard.focus();
-    fireEvent.click(discard);
-    const confirm = screen.getByRole('group', {
-      name: 'Discard this message?',
-    });
-    // Its own popover (the composer clips what overflows it), after the
-    // button in reading and tab order, and named by it.
-    expect(
-      screen
-        .getByRole('alertdialog', { name: 'Discard this message?' })
-        .contains(confirm),
-    ).toBe(true);
-    expect(
-      discard.compareDocumentPosition(confirm) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(discard.getAttribute('aria-controls')).toBe(confirm.id);
-    expect(discard.getAttribute('aria-expanded')).toBe('true');
-    const keep = screen.getByRole('button', { name: 'Keep it' });
-    expect(document.activeElement).toBe(keep);
-    fireEvent.click(keep);
-    expect(
-      screen.queryByRole('group', { name: 'Discard this message?' }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(discard);
-  });
-
-  test.each([
-    [
-      'Escape',
-      (dialog: HTMLElement) =>
-        fireEvent.keyDown(
-          dialog.contains(document.activeElement)
-            ? (document.activeElement as HTMLElement)
-            : dialog,
-          { key: 'Escape' },
-        ),
-    ],
-    [
-      'a tap outside',
-      (dialog: HTMLElement) => fireEvent.pointerDown(dialog.parentElement!),
-    ],
-  ] as const)(
-    '%s keeps the message and gives focus back to Discard…',
-    async (_how, dismiss) => {
-      const onDiscard = vi.fn();
-      renderChatInputArea({
-        queuedRetryNotice: {
-          text: "Send wasn't confirmed — queued to retry automatically",
-          onDiscard,
-          confirm: true,
-        },
-      });
-      const discard = screen.getByRole('button', { name: 'Discard…' });
-      discard.focus();
-      fireEvent.click(discard);
-      const dialog = screen.getByRole('alertdialog', {
-        name: 'Discard this message?',
-      });
-      expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Keep it' }),
-      );
-      dismiss(dialog);
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('alertdialog', { name: 'Discard this message?' }),
-        ).toBeNull(),
-      );
-      await waitFor(() => expect(document.activeElement).toBe(discard));
-      expect(discard.getAttribute('aria-expanded')).toBe('false');
-      expect(onDiscard).not.toHaveBeenCalled();
-    },
-  );
 });
 
 test('an unnamed selection uses the Agent and model label', () => {

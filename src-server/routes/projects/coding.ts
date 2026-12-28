@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { execFileChildWorkload as execFile } from '@kontourai/station-shared/child-workload';
 import { type Context, Hono, type Next } from 'hono';
 import { z } from 'zod';
@@ -38,6 +38,11 @@ import {
   isAccessRefusal,
 } from '../../services/projects/file-tree-service.js';
 import {
+  type GitName,
+  NAMES,
+  textOf,
+} from '../../services/projects/git-names.js';
+import {
   type LiveRepository,
   openLiveRepository,
   type ProjectRepositoryReadOptions,
@@ -45,12 +50,21 @@ import {
   readProjectRepository,
   resolveProjectRepositoryForRead,
 } from '../../services/projects/git-read-repository.js';
+import type { TrackChanges } from '../../services/projects/track-changes/track-changes.js';
 import { listVerifiedWorktrees } from '../../services/projects/verified-worktrees.js';
 import {
   usesJj,
   versionControlFact,
 } from '../../services/projects/version-control.js';
-import { readWorkspaceDiff } from '../../services/projects/workspace-diff-service.js';
+import {
+  filesChanged,
+  readWorkspaceDiff,
+  type UndrawnReason,
+} from '../../services/projects/workspace-diff-service.js';
+import {
+  gitIsReady,
+  readGitReadiness,
+} from '../../services/setup/git-install.js';
 import { codingOps } from '../../telemetry/metrics.js';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
@@ -71,6 +85,7 @@ import {
   gitCheckoutSchema,
   gitCommitSchema,
   gitPushSchema,
+  trackChangesSchema,
   validate,
 } from '../schemas/schemas.js';
 
@@ -129,6 +144,10 @@ function codingExecNotGranted(request: Request) {
  * log, branches. Diff reads every changed file. Checkout writes the tree.
  */
 const GIT_QUICK_TIMEOUT_MS = 10_000;
+/** One answer about everything that has changed, all its readings together. */
+const CHANGES_DEADLINE_MS = 30_000;
+/** Of it, for the look at the list that says whether anything changed. */
+const LIST_AGAIN_MS = 5_000;
 const GIT_READ_TIMEOUT_MS = 20_000;
 const GIT_CHECKOUT_TIMEOUT_MS = 60_000;
 
@@ -143,6 +162,20 @@ function timedOut(error: unknown): boolean {
 
 /** The route answer for a git call that failed: 504 on a deadline. */
 function gitFailure(c: Context, error: unknown): Response {
+  // Before the time limit: Git is ended for this one, too.
+  if (
+    (error as { code?: unknown } | null)?.code ===
+    'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+  )
+    return c.json(
+      {
+        success: false,
+        error:
+          'There are more changed files here than Station can list. Name what doesn’t belong in .gitignore, or commit some of them in a terminal.',
+        code: 'too-many-changes',
+      },
+      400,
+    );
   if (timedOut(error)) {
     return c.json(
       {
@@ -249,6 +282,27 @@ async function discoverRepos(
   return roots;
 }
 
+/** Whether a folder above this one holds a repository's marker. */
+function isInsideMarkedFolder(folder: string): boolean {
+  for (let at = dirname(folder); ; at = dirname(at)) {
+    if (existsSync(join(at, '.git'))) return true;
+    if (at === dirname(at)) return false;
+  }
+}
+
+/** What a patch leaves out, by name. Names that are no text are a number. */
+function namedUndrawn(undrawn: ReadonlyMap<GitName, UndrawnReason>) {
+  const reasons = new Map<string, UndrawnReason>();
+  for (const [name, reason] of undrawn) {
+    const path = textOf(name);
+    if (path !== null) reasons.set(path, reason);
+  }
+  return {
+    undrawn: [...reasons.keys()].sort(),
+    undrawnReasons: Object.fromEntries(reasons),
+  };
+}
+
 /** The `/repos` answer body for one workspace. */
 async function scanWorkspaceRepos(
   projectRoot: string,
@@ -309,10 +363,19 @@ async function scanWorkspaceRepos(
     !projectScoped && workspaceHasMarker
       ? await readWorkspaceStatus(projectRoot, workspace, worktrees)
       : undefined;
+  // Asked only when no repository could be read at all.
+  // Without Git nothing names the repository the folder is inside of either:
+  // then its marker further up is enough to offer Git, and stays unnamed.
+  const gitMissing =
+    projectScoped &&
+    (repos.length > 0 || isInsideMarkedFolder(workspace)) &&
+    repos.every(({ branch }) => branch === '') &&
+    !(await gitIsReady());
   return {
     workspace,
     workspaceIsRepo: workspaceHasMarker || !!enclosing,
     repos,
+    ...(gitMissing ? { gitMissing } : {}),
     ...(workspaceStatus ? { workspaceStatus } : {}),
   };
 }
@@ -556,6 +619,8 @@ export function createCodingRoutes(
     /** The request's principal, for the operator check on commit and push.
      * Absent means both routes refuse (`operatorOnly`'s contract). */
     visibility?: PluginPrincipalResolution;
+    /** Absent means "Track changes" is not offered. */
+    trackChanges?: Pick<TrackChanges, 'offer' | 'start' | 'undo'>;
     /**
      * TEST ONLY: let the push use git's `file` transport, so a test's
      * global `insteadOf` can route a validated https remote to a bare
@@ -1220,7 +1285,13 @@ export function createCodingRoutes(
   });
 
   app.get('/git/diff', async (c) => {
-    let shown: Awaited<ReturnType<typeof readCommitFiles>> | undefined;
+    let shown:
+      | Omit<Awaited<ReturnType<typeof readCommitFiles>>, 'changes'>
+      | undefined;
+    // For the whole answer, however often the repository has to be read.
+    const deadline = Date.now() + CHANGES_DEADLINE_MS;
+    // Only a caller that can say what is missing gets a partial patch.
+    const nameUndrawn = c.req.query('undrawn') === 'named';
     try {
       const location = await readLocation(
         c,
@@ -1235,29 +1306,68 @@ export function createCodingRoutes(
         location,
         { diff: '', files: [], nested: [], revision: null },
         async (repository) => {
-          // What Commit takes back. Read before the patch: if the folder
-          // changes in between, the revision is the older one, and a commit
-          // from this answer is refused rather than recording the unseen.
-          shown = await readCommitFiles(
-            repository.top,
-            async (args) =>
-              (
-                await execGit([...repository.repoArgs, ...args], {
-                  cwd: repository.top,
-                  encoding: 'utf-8',
-                  timeout: GIT_QUICK_TIMEOUT_MS,
-                  maxBuffer: 16 * 1024 * 1024,
-                })
-              ).stdout,
-          );
-          // Only a caller that can say what is missing gets a partial patch.
-          const nameUndrawn = c.req.query('undrawn') === 'named';
-          const { diff, undrawn } = await readWorkspaceDiff(
-            repository,
-            undefined,
-            { nameUndrawn },
-          );
-          return { diff, ...(nameUndrawn && { undrawn }), ...shown };
+          const list = () =>
+            readCommitFiles(
+              repository.top,
+              async (args) =>
+                (
+                  await execGit([...repository.repoArgs, ...args], {
+                    cwd: repository.top,
+                    ...NAMES,
+                    timeout: Math.max(
+                      1,
+                      Math.min(GIT_QUICK_TIMEOUT_MS, deadline - Date.now()),
+                    ),
+                    maxBuffer: 16 * 1024 * 1024,
+                  })
+                ).stdout,
+            );
+          for (let attempt = 1; ; attempt += 1) {
+            const began = Date.now();
+            // What Commit takes back. Read before the patch and after it: only
+            // when both are the same did the patch show this list. If they
+            // aren't, the older one stands here, and a commit from this answer
+            // is refused rather than recording the unseen.
+            const { changes, ...files } = await list();
+            shown = files;
+            const read = await readWorkspaceDiff(repository, undefined, {
+              nameUndrawn,
+              deadline: deadline - LIST_AGAIN_MS,
+            });
+            const changing =
+              read.changing || (await list()).revision !== files.revision;
+            // An agent writes there: once more, while there is time for it.
+            const again = 2 * (Date.now() - began);
+            if (changing && attempt < 3 && Date.now() + again < deadline)
+              continue;
+            if (!nameUndrawn) {
+              if (changing) throw filesChanged();
+              return { diff: read.diff, ...files };
+            }
+            const undrawn = new Map(read.undrawn);
+            // Every file of the list is shown or named.
+            for (const [name, status] of changes)
+              if (
+                // Added and removed again: nothing is left of it.
+                status !== 'AD' &&
+                !read.drawn.has(name) &&
+                !undrawn.has(name)
+              )
+                undrawn.set(
+                  name,
+                  changing
+                    ? 'changed'
+                    : /^[MADRCT]/.test(status)
+                      ? 'staged'
+                      : 'unclear',
+                );
+            return {
+              diff: read.diff,
+              ...namedUndrawn(undrawn),
+              ...(changing && { changing }),
+              ...files,
+            };
+          }
         },
       );
     } catch (e: unknown) {
@@ -1543,6 +1653,99 @@ export function createCodingRoutes(
       return gitFailure(c, e);
     }
   });
+
+  /**
+   * Whether Git works here, and with `?install` how to get it. Without, it is
+   * asked again and again while a person or a window installs it.
+   */
+  app.get('/git/ready', requireOperator('look for Git'), async (c) =>
+    c.json({
+      success: true,
+      data:
+        c.req.query('install') === undefined
+          ? { ready: await gitIsReady() }
+          : await readGitReadiness(),
+    }),
+  );
+
+  /**
+   * Only the folder the Changes view shows, and only when that is the
+   * Project's own: a layout may show a folder inside it, and a history of the
+   * whole Project would save files the person doesn't see there.
+   */
+  const mayTrack = requireOperator('track changes');
+  /** The same person, and the same folder, asked again when it is about to be. */
+  const stillTheirs = (c: Context, slug: string) => async (folder: string) => {
+    const answer = await operatorOnly(
+      deps.visibility,
+      'track changes',
+    )(async () => {
+      const now = await writeLocation(c, slug, undefined);
+      if (now instanceof Response) return now;
+      return c.body(null, now.projectRoot === folder ? 204 : 409);
+    })(c);
+    return answer.status === 204;
+  };
+  app.get('/git/track-changes', mayTrack, async (c) => {
+    const location = await readLocation(
+      c,
+      c.req.query('projectSlug'),
+      c.req.query('path'),
+    );
+    if (location instanceof Response) return location;
+    return c.json({
+      success: true,
+      data:
+        deps.trackChanges && location.target === location.projectRoot
+          ? await deps.trackChanges.offer(location.projectRoot)
+          : { state: 'none' },
+    });
+  });
+
+  app.post(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes' });
+      const { projectSlug, path, fingerprint } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.start(
+                location.projectRoot,
+                fingerprint,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'look-again', offer: { state: 'none' } },
+      });
+    },
+  );
+
+  app.delete(
+    '/git/track-changes',
+    mayTrack,
+    validate(trackChangesSchema),
+    async (c) => {
+      codingOps.add(1, { operation: 'git-track-changes-undo' });
+      const { projectSlug, path } = getBody(c);
+      const location = await writeLocation(c, projectSlug, path);
+      if (location instanceof Response) return location;
+      return c.json({
+        success: true,
+        data:
+          deps.trackChanges && location.target === location.projectRoot
+            ? await deps.trackChanges.undo(
+                location.projectRoot,
+                stillTheirs(c, projectSlug),
+              )
+            : { state: 'not-possible' },
+      });
+    },
+  );
 
   app.post(
     '/git/commit',

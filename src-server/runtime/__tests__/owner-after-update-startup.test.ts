@@ -53,12 +53,15 @@ import {
   vi,
 } from 'vitest';
 import { WebSocket } from 'ws';
+import { runEnvironmentCommand } from '../../../packages/cli/src/commands/environment.js';
 import { pairingReplies } from '../../../packages/connect/src/__tests__/fixtures/pairing-replies.js';
 import { FULL_DEVICE_ACCESS_SCOPE } from '../../../packages/connect/src/core/deviceActivity.js';
 import {
   answerDeviceOwner,
   answerSignIn,
+  asksWhoseBeforeDeleting,
   checkStationLogin,
+  deleteDeviceRecord,
 } from '../../../packages/connect/src/core/deviceOwnerRequests.js';
 import {
   exchangeDevicePairing,
@@ -77,7 +80,6 @@ import { confirmDevicePairingRequest } from '../../../packages/sdk/src/query-dom
 import {
   answerLoginOwner,
   keepStationPersonToken,
-  keepWaitingAccessTokens,
 } from '../../../packages/sdk/src/query-domains/stationPeople.js';
 import {
   ownerOnly,
@@ -123,6 +125,7 @@ import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.j
 import { engineRunRefusal } from '../../services/orchestration/coding-engine-for-others.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
+import { SOMEBODY_ELSES_PART_COPY } from '../../services/orchestration/somebody-elses-part.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
 import { ProjectLibraryUploads } from '../../services/projects/project-library-uploads.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
@@ -1312,7 +1315,8 @@ describe('Station started on an earlier version’s home', {
         'bob@example.test',
         'no-creator',
         [
-          'from-an-old-phone, under-the-login. Take over what you want to keep.',
+          // The login's question is still open after Tailscale names Bob.
+          'from-an-old-phone, under-the-login. First answer whose this sign-in is; its automations may come back by themselves. Take over the others you want to keep.',
         ],
       ],
     ])(
@@ -1328,7 +1332,7 @@ describe('Station started on an earlier version’s home', {
           'under-the-login': 'no-creator',
         });
         expect(await first.needsYou()).toEqual([
-          'from-an-old-phone, under-the-login. Take over what you want to keep.',
+          'from-an-old-phone, under-the-login. First answer whose this sign-in is; its automations may come back by themselves. Take over the others you want to keep.',
         ]);
         await next();
         seen.login = later;
@@ -1355,7 +1359,7 @@ describe('Station started on an earlier version’s home', {
         'under-the-login': 'no-creator',
       });
       expect(await needsYou()).toEqual([
-        'from-an-old-phone, under-the-login. Take over what you want to keep.',
+        'from-an-old-phone, under-the-login. First answer whose this sign-in is; its automations may come back by themselves. Take over the others you want to keep.',
       ]);
       const jobs = (await call('/scheduler/jobs')).body.data as SchedulerJob[];
       for (const { name, unattendedPrincipal } of jobs)
@@ -1669,7 +1673,11 @@ describe('Station started on an earlier version’s home', {
           expect(all['from-bob']).toBe('no-creator');
         const [asks] = await needsYou();
         expect(asks).toContain('from-an-old-phone');
-        expect(asks).toContain('Take over what you want to keep.');
+        // Answer the open sign-ins first; the deleted phone's is taken over.
+        // One sign-in or two (Bob's too, where he left an automation).
+        expect(asks).toMatch(
+          /First answer whose (this sign-in is|these sign-ins are); (its|their) automations may come back by themselves\. Take over the others you want to keep\./,
+        );
         // One question for each login, the owner's own among them.
         expect((await questions()).sort()).toEqual(['bob@example.test', LOGIN]);
       },
@@ -1700,7 +1708,7 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
 
   async function waitingHome() {
     const home = await homeWith();
-    await paired(home, { login: OWN });
+    const own = await paired(home, { login: OWN });
     const phone = await paired(home, { limited: true });
     const id = `human:device:${phone.id}`;
     chatOf(home, id);
@@ -1719,13 +1727,13 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
       20,
     );
     if (!token) throw new Error('Could not create an older token');
-    return { home, phone, id, secret: token.secret };
+    return { home, own, phone, id, secret: token.secret };
   }
 
   type Station = Awaited<ReturnType<typeof start>>;
   type WaitingHome = Awaited<ReturnType<typeof waitingHome>>;
 
-  async function messageRefused(id: string, when: string) {
+  async function messageRefused(id: string, when: string, said?: string) {
     const service = runtimeServices().orchestrationService;
     const threadId = `chat-of-${id}`;
     const listed = pairing()
@@ -1758,10 +1766,10 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
       await expect.soft(sent, when).rejects.toMatchObject(
         listed
           ? {
-              code: 'engine_owner_only',
+              code: 'owner_answers_first',
               message: expect.stringContaining('Answer under Needs you'),
             }
-          : { message: `Session not found: ${threadId}` },
+          : { message: said ?? `Session not found: ${threadId}` },
       );
       expect.soft(admit, when).not.toHaveBeenCalled();
     } finally {
@@ -2403,8 +2411,18 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
     pairing().revokeDevice(device.id, 'operator-credential');
     pairing().removeRevokedDevice(device.id, 'operator-credential');
     await first.tailscaleOn(OWN);
-    const again = await restart(scene.home);
+    await runtime!.shutdown();
+    runtime = undefined;
+    // What the deleted phone set up: its sign-in's answer may bring it back.
+    madeBy(scene.home, 'from-bobs-phone', `human:device:${device.id}`);
+    const again = await start(scene.home);
     expect.soft(await again.questions()).toContain(login);
+    const held = (await again.needsYou()).join(' ');
+    expect.soft(held).toContain('from-bobs-phone');
+    expect
+      .soft(held)
+      // Its sign-in's question, beside the waiting phone's.
+      .toMatch(/First answer whose [^;]*sign-in[^;]*;/);
     expect
       .soft(await again.call('/api/projects', scene.phone.credential))
       .toEqual(waitingDeviceReply);
@@ -2734,6 +2752,182 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
     await back(await restart(scene.home));
   });
 
+  test('Needs you asks whose the waiting phone is, in place, only of who may answer, once across a restart', async () => {
+    const scene = await waitingHome();
+    // Two more phones connected with a code: one of the owner's with full
+    // access, and one removed again, which can't act and is never asked here.
+    const ownCode = await paired(scene.home, {});
+    const removedPhone = await paired(scene.home, { limited: true });
+    // And readers who may not answer: the owner's limited phone, a connected
+    // Station, and a member of a Project (Bob, once his sign-in is his).
+    const ownLimited = await paired(scene.home, { limited: true });
+    const peer = await paired(scene.home, { kind: 'delegation' });
+    const bobs = await paired(scene.home, {
+      login: 'bob@example.test',
+      untied: true,
+    });
+    await earlierGuest(scene.home, 'p1', BOB, 'active');
+    let station = await waiting(scene);
+    pairing().revokeDevice(removedPhone.id, 'operator-credential');
+    expect(await station.answer('bob@example.test', 'keep')).toBe(200);
+    if (pairing().deviceOwner(ownLimited.id)?.kind === 'unconfirmed') {
+      const limited = await station.call(
+        `/api/pairing/devices/${ownLimited.id}/owner`,
+        station.credential,
+        { decision: 'mine' },
+      );
+      expect(limited.status, JSON.stringify(limited.body)).toBe(200);
+    }
+    // With full access it went on as the owner's after the update; if this
+    // start asks about it after all, the owner answers first.
+    if (pairing().deviceOwner(ownCode.id)?.kind === 'unconfirmed') {
+      const confirmed = await station.call(
+        `/api/pairing/devices/${ownCode.id}/owner`,
+        station.credential,
+        { decision: 'mine' },
+      );
+      expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    }
+    expect(
+      pairing().isOperatorOwnedPrincipalId(`human:device:${ownCode.id}`),
+      'the owner’s other phone acts as the owner',
+    ).toBe(true);
+    // Whose answer may bring them back: the waiting phone's, at least.
+    const NOT_YET = 'First answer whose';
+    type Item = {
+      id: string;
+      kind: string;
+      title: string;
+      body?: string;
+      updatedAt: string;
+      source: Record<string, unknown>;
+      nextToKeep?: { id: string; name: string };
+    };
+    const read = async (token = station.credential, headers = {}) => {
+      const { status, body } = await station.call(
+        '/api/attention',
+        token,
+        undefined,
+        headers,
+      );
+      return {
+        status,
+        items: (status === 200 ? body.data.items : []) as Item[],
+        needsYou: status === 200 ? (body.data.needsYouCount as number) : 0,
+      };
+    };
+    const question = (items: Item[]) =>
+      items.filter(({ kind }) => kind === 'device-owner');
+
+    const owner = await read();
+    const name = pairing()
+      .listDevices()
+      .find(({ id }) => id === scene.phone.id)!.name;
+    expect(question(owner.items)).toMatchObject([
+      {
+        id: `device-owner:${scene.phone.id}`,
+        title: `Is “${name}” your device?`,
+        body: 'Until you confirm it, it can open none of your Projects or chats.',
+        source: { deviceId: scene.phone.id, deviceName: name },
+        openHref: '/station/devices',
+      },
+    ]);
+    // Its automations: answer first, never only "Take over".
+    const held = owner.items.find(({ kind }) => kind === 'automations-held');
+    expect(held?.body).toContain(NOT_YET);
+    expect(held?.body).toMatch(/First answer whose [^;]*phone/);
+    // The owner's answers come in the order they unlock each other.
+    const rank: Record<string, number> = {
+      'login-owner': 0,
+      'device-owner': 1,
+      'access-tokens-waiting': 2,
+      'automations-held': 2,
+    };
+    const ranks = owner.items
+      .filter(({ kind }) => kind in rank)
+      .map(({ kind }) => rank[kind]!);
+    expect(ranks).toEqual([...ranks].sort());
+    expect(ranks).toContain(1);
+    // One token is offered to keep, where its keep route takes the answer.
+    expect(
+      owner.items.find(({ kind }) => kind === 'access-tokens-waiting'),
+    ).toMatchObject({ nextToKeep: { name: 'Backup' } });
+
+    // The same rule as Devices with access, reader by reader: whoever that
+    // page lets answer is asked here, and nobody else (the owner's other
+    // phone, with the owner's standing, may answer there too).
+    for (const [who, token] of [
+      ['the owner', station.credential],
+      ['the owner’s other phone', ownCode.credential],
+    ] as const) {
+      const devices = await station.call('/api/pairing/devices', token);
+      const devicesPage =
+        devices.status === 200 &&
+        (
+          devices.body.devices as { id: string; viewerCanAnswerOwner?: true }[]
+        ).find(({ id }) => id === scene.phone.id)?.viewerCanAnswerOwner ===
+          true;
+      expect(question((await read(token)).items).length === 1, who).toBe(
+        devicesPage,
+      );
+    }
+    const otherPhone = await read(ownCode.credential);
+    expect(
+      otherPhone.items.some(({ kind }) =>
+        ['automations-held', 'access-tokens-waiting'].includes(kind),
+      ),
+      `the owner’s other phone reads the inbox as the owner: ${JSON.stringify(otherPhone).slice(0, 300)}`,
+    ).toBe(true);
+
+    // Nobody else gets the question, the name or the buttons: not the
+    // waiting phone itself, not Station's own agent tool with the owner's
+    // credential.
+    for (const [who, token, headers] of [
+      ['the waiting phone', scene.phone.credential, {}],
+      ['the owner’s limited phone', ownLimited.credential, {}],
+      ['a connected Station', peer.credential, {}],
+      ['a member', bobs.credential, {}],
+      [
+        'the agent tool',
+        station.credential,
+        { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
+      ],
+    ] as const) {
+      const other = await read(token, headers);
+      expect(question(other.items), who).toEqual([]);
+      expect(JSON.stringify(other.items), who).not.toContain(scene.phone.id);
+      expect(
+        other.items.some(({ body }) => body?.includes(NOT_YET)),
+        who,
+      ).toBe(false);
+      expect(
+        other.items.some(({ nextToKeep }) => nextToKeep),
+        who,
+      ).toBe(false);
+    }
+
+    // A restart neither moves it nor counts it again.
+    station = await restart(scene.home);
+    const again = await read();
+    expect(question(again.items)).toEqual(question(owner.items));
+    expect(again.needsYou).toBe(owner.needsYou);
+
+    // The answer the Inbox sends is the Devices page's own route; with it
+    // the question and the "answer first" line go.
+    const answered = await station.call(
+      `/api/pairing/devices/${scene.phone.id}/owner`,
+      station.credential,
+      { decision: 'mine' },
+    );
+    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+    const after = await read();
+    expect(question(after.items)).toEqual([]);
+    expect(after.items.some(({ body }) => body?.includes(NOT_YET))).toBe(false);
+    // Its question is gone from the count (its automations may go with it).
+    expect(after.needsYou).toBeLessThanOrEqual(owner.needsYou - 1);
+    expect((await automation(station, 'from-phone')).wontRun).toBeUndefined();
+  });
+
   test('a lone owner keeps jobs from forgotten and previously revoked phones and can delete their own phone', async () => {
     const home = await homeWith();
     const old = await removed(home, { limited: true });
@@ -2800,11 +2994,11 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
     pairing().revokeDevice(phone.id, 'operator-credential');
     expect(pairing().isOperatorOwnedPrincipalId(id)).toBe(false);
     expect((await automation(first, 'from-phone')).wontRun).toBe('no-creator');
-    const held = async (station: Station, when: string) => {
+    const held = async (station: Station, when: string, said?: string) => {
       expect
         .soft(pairing().isOperatorOwnedPrincipalId(id), `${when} ownership`)
         .toBe(false);
-      await messageRefused(id, when);
+      await messageRefused(id, when, said);
       const job = await automation(station, 'from-phone');
       expect.soft(job.wontRun, `${when} held`).toBeDefined();
       expect.soft(job.ownerSince, `${when} adoption`).toBeUndefined();
@@ -2813,8 +3007,9 @@ describe('older phones after an update', { timeout: 60_000 }, () => {
     pairing().removeRevokedDevice(phone.id, 'operator-credential');
     await held(first, 'deleted');
     expect(await first.answer(login, 'keep')).toBe(200);
-    await held(first, 'answered');
-    await held(await restart(home), 'restarted');
+    // What the phone made follows the answer, so now it is known to be Bob's.
+    await held(first, 'answered', SOMEBODY_ELSES_PART_COPY);
+    await held(await restart(home), 'restarted', SOMEBODY_ELSES_PART_COPY);
   });
 });
 
@@ -4250,7 +4445,6 @@ describe('owner answers through the running Station', {
   const loginPath = '/api/pairing/logins/owner';
   const devicePath = '/api/pairing/devices/:deviceId/owner';
   const onePath = '/api/pairing/people/:principalId/tokens/:tokenId/keep';
-  const allPath = '/api/pairing/waiting-tokens/keep';
   const takeOverPath = '/scheduler/jobs/:target/take-over';
   // The account provider dispatches this one behind POST /api/account-auth/*.
   const signOutPath = '/api/account-auth/sign-out';
@@ -4503,6 +4697,7 @@ describe('owner answers through the running Station', {
       headers[STATION_CONTROL_ORIGIN_HEADER] =
         STATION_CONTROL_ORIGIN_AGENT_TOOL;
     return {
+      home,
       station,
       pairing,
       device,
@@ -5363,8 +5558,72 @@ describe('owner answers through the running Station', {
     expect(await station.actsAsOwner(phone.credential)).toBe(true);
   });
 
+  test('without the app, the owner answers “Is <sign-in> you?” at the terminal by typing its name', async () => {
+    const home = await homeWith();
+    const phone = await paired(home, { login: mine });
+    seen.login = 'owner@example.test';
+    const station = await start(home);
+    const pairing = security().devicePairing;
+    expect(pairing.whoseLogin(mine)).toBe('open');
+    expect(await station.actsAsOwner(phone.credential)).toBe(false);
+    const printed: string[] = [];
+    // The real dispatcher, its loopback proof and this home's operator
+    // credential, answered by this Station's own routes.
+    const cli = (
+      args: string[],
+      person: { atTerminal?: boolean; types?: string } = {},
+    ) =>
+      runEnvironmentCommand(
+        ['people', ...args, '--api-base=http://127.0.0.1:31143'],
+        {
+          projectHome: home,
+          request: (async (_base: string, path: string, init?: RequestInit) => {
+            const response = await seen.app!.request(path, init ?? {}, {
+              incoming: { socket: { remoteAddress: '127.0.0.1' } },
+            } as never);
+            const body = (await response.json().catch(() => undefined)) as any;
+            if (!response.ok)
+              throw Object.assign(new Error(`HTTP ${response.status}`), {
+                status: response.status,
+                code: body?.error?.code ?? body?.error,
+              });
+            return body;
+          }) as never,
+          stdout: (line: string) => printed.push(line),
+          stderr: () => {},
+          isInteractive: person.atTerminal === true,
+          readNumber: async () => person.types ?? '',
+        },
+      );
+
+    await cli(['sign-ins']);
+    expect(printed.join('\n')).toContain(`${mine}  not answered`);
+    // A script, a wrong name, and Station's own agent tool change nothing.
+    await expect(cli(['mine', mine])).rejects.toThrow(/needs a terminal/);
+    await expect(
+      cli(['mine', mine], { atTerminal: true, types: 'mine' }),
+    ).rejects.toThrow(/That isn’t/);
+    const asAgentTool = await station.call(
+      '/api/pairing/logins/owner',
+      station.credential,
+      { login: mine, decision: 'mine' },
+      { [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL },
+    );
+    expect(asAgentTool.status).toBe(403);
+    expect(pairing.whoseLogin(mine)).toBe('open');
+    expect(await station.actsAsOwner(phone.credential)).toBe(false);
+
+    // The owner at the terminal types the name: the older phone opens.
+    await cli(['mine', mine], { atTerminal: true, types: mine });
+    expect(pairing.whoseLogin(mine)).toBe('owners');
+    expect(await station.actsAsOwner(phone.credential)).toBe(true);
+    expect(printed.at(-1)).toBe(
+      `“${mine}” is yours now: everything under it acts as you.`,
+    );
+  });
+
   test.each(['one', 'two'] as const)(
-    'People keeps exactly the selected waiting tokens (%s)',
+    'People keeps the selected waiting tokens, one at a time (%s)',
     async (count) => {
       const { pairing, credential, waiting } = await arrange('Station app');
       connectAs(credential);
@@ -5374,7 +5633,9 @@ describe('owner answers through the running Station', {
       expect(working()).toEqual([false, false, false]);
       if (count === 'one')
         await keepStationPersonToken(OPERATOR, ids[0]!, origin);
-      else await keepWaitingAccessTokens(ids.slice(1), origin);
+      else
+        for (const id of ids.slice(1))
+          await keepStationPersonToken(OPERATOR, id, origin);
       expect(working()).toEqual(
         count === 'one' ? [true, false, false] : [false, true, true],
       );
@@ -5386,6 +5647,90 @@ describe('owner answers through the running Station', {
       ).toEqual((count === 'one' ? ids.slice(1) : ids.slice(0, 1)).sort());
     },
   );
+
+  test('without the app, the command line lists, keeps and revokes waiting tokens with the operator credential', async () => {
+    const { home, pairing, headers, waiting } = await arrange('station open');
+    // The browser `station open` opened can't read People (by design)…
+    expect((await request('/api/pairing/people', headers)).status).toBe(403);
+    // …so the owner without the app uses the terminal on Station's computer:
+    // the real dispatcher, its loopback proof and the operator credential of
+    // this home, answered by this Station's own routes.
+    const printed: string[] = [];
+    const cli = (
+      args: string[],
+      person: { atTerminal?: boolean; answers?: boolean } = {},
+    ) =>
+      runEnvironmentCommand([...args, '--api-base=http://127.0.0.1:31143'], {
+        projectHome: home,
+        request: (async (_base: string, path: string, init?: RequestInit) => {
+          const response = await seen.app!.request(path, init ?? {}, {
+            incoming: { socket: { remoteAddress: '127.0.0.1' } },
+          } as never);
+          const body = (await response.json().catch(() => undefined)) as any;
+          if (!response.ok)
+            throw Object.assign(new Error(`HTTP ${response.status}`), {
+              status: response.status,
+              code: body?.error?.code ?? body?.error,
+            });
+          return body;
+        }) as never,
+        stdout: (line: string) => printed.push(line),
+        stderr: () => {},
+        isInteractive: person.atTerminal === true,
+        confirm: async () => person.answers === true,
+      });
+    const ids = waiting.map(({ token }) => token.id);
+    const works = () =>
+      waiting.map(({ secret }) => pairing.verifyCredential(secret));
+    const listed = () =>
+      pairing.listPersonalTokens(OPERATOR).map(({ id }) => id);
+    expect(works()).toEqual([false, false, false]);
+
+    await cli(['people']);
+    const list = printed.join('\n');
+    for (const name of ['Backup', 'Build', 'Deploy'])
+      expect(list).toContain(name);
+    expect(list).toContain(
+      '3 tokens wait for you. Keep one with: station environment people keep <token-id>',
+    );
+    // Never several with one answer.
+    expect(list).not.toContain('--waiting');
+
+    // Nobody at the terminal and no --force: nothing is kept.
+    await expect(cli(['people', 'keep', ids[0]!])).rejects.toThrow(
+      /needs a person at the terminal/,
+    );
+    expect(works()).toEqual([false, false, false]);
+    await cli(['people', 'keep', ids[0]!], { atTerminal: true, answers: true });
+    expect(works()).toEqual([true, false, false]);
+
+    // Revoking asks first; "no" leaves it, --force revokes.
+    await cli(['people', 'revoke', ids[1]!], {
+      atTerminal: true,
+      answers: false,
+    });
+    expect(listed()).toContain(ids[1]);
+    await cli(['people', 'revoke', ids[1]!, '--force']);
+    expect(listed()).not.toContain(ids[1]);
+    expect(pairing.verifyCredential(waiting[1]!.secret)).toBe(false);
+
+    // Keeping has no --force and no "all": one token, a person answering.
+    for (const args of [
+      ['people', 'keep', ids[2]!, '--force'],
+      ['people', 'keep', '--waiting'],
+    ])
+      await expect(cli(args), args.join(' ')).rejects.toThrow(/Usage/);
+    expect(works()).toEqual([true, false, false]);
+    await cli(['people', 'keep', ids[2]!], {
+      atTerminal: true,
+      answers: true,
+    });
+    expect(works()).toEqual([true, false, true]);
+    expect(printed.at(-1)).toBe(
+      'Kept “Deploy” of This Station’s owner. Anything using it works again.',
+    );
+    expect(pairing.tokensWaitingForOwner()).toEqual([]);
+  });
 
   test('the desktop can confirm its own device only through the pinned listener', async () => {
     const home = await homeWith();
@@ -6010,7 +6355,8 @@ describe('owner answers through the running Station', {
           /^\/scheduler\/.*\/take-over$/.test(path)),
     );
     expect(new Set(routes.map((route) => route.path))).toEqual(
-      new Set([loginPath, devicePath, onePath, allPath, takeOverPath]),
+      // No address keeps several tokens with one answer.
+      new Set([loginPath, devicePath, onePath, takeOverPath]),
     );
 
     expect(await station.questions()).toEqual(
@@ -6086,10 +6432,17 @@ describe('owner answers through the running Station', {
     );
     if (tokens === 200) expect(one).toEqual({ kept: true });
     checkTokens(tokens === 200 ? 1 : 0);
-    const tokenIds = tokens === 200 ? ids.slice(1) : ids;
-    const all = await post(allPath, { tokenIds }, tokens);
-    if (tokens === 200)
-      expect(all).toEqual({ kept: expect.arrayContaining(tokenIds) });
+    // The rest, one at a time as well.
+    for (const id of ids.slice(1)) {
+      const next = await post(
+        onePath
+          .replace(':principalId', encodeURIComponent(OPERATOR))
+          .replace(':tokenId', id),
+        {},
+        tokens,
+      );
+      if (tokens === 200) expect(next).toEqual({ kept: true });
+    }
     checkTokens(tokens === 200 ? 3 : 0);
 
     const job = await station.job();
@@ -6261,5 +6614,265 @@ describe('earlier group assignments', { timeout: 60_000 }, () => {
       alone: false,
     });
     expect(after).toEqual(before);
+  });
+});
+
+describe('older chats of a device that is deleted', { timeout: 60_000 }, () => {
+  const change = async (path: string, method: string, credential: string) => {
+    const response = await seen.app!.request(
+      path,
+      { method, headers: { Authorization: `Bearer ${credential}` } },
+      { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+    );
+    expect(response.status, await response.clone().text()).toBe(200);
+  };
+  const listed = async (station: Awaited<ReturnType<typeof start>>) => {
+    const { status, body } = await station.call(
+      '/api/orchestration/sessions/read-model',
+    );
+    expect(status, JSON.stringify(body)).toBe(200);
+    return JSON.stringify(body.data).includes('claude:workshop');
+  };
+
+  test('the owner removes and deletes their phone → its chat is in the list and opens, also after a restart', async () => {
+    let phone!: Awaited<ReturnType<typeof paired>>;
+    const home = await homeWith(async (path) => {
+      phone = await paired(path, {});
+      chatOf(path, `human:device:${phone.id}`, 'Check the workshop.');
+      chatOf(path, `human:device:${phone.id}`);
+    });
+    const recorded = `human:device:${phone.id}`;
+    let station = await start(home);
+    // The control: it is there before.
+    expect(await listed(station)).toBe(true);
+    const device = `/api/pairing/devices/${phone.id}`;
+    await change(device, 'DELETE', station.credential);
+    await change(`${device}/record`, 'DELETE', station.credential);
+    expect(
+      security()
+        .devicePairing.listDevices()
+        .map(({ id }) => id),
+    ).not.toContain(phone.id);
+    for (const restarted of [false, true]) {
+      if (restarted) {
+        await runtime!.shutdown();
+        station = await start(home);
+      }
+      expect(await listed(station)).toBe(true);
+      expect(station.ownersChat(recorded)).toBe(true);
+    }
+  });
+
+  test('“Not mine” and then “It was mine after all” → its automation runs again; the phone itself stays out, also after a restart', async () => {
+    let phone!: Awaited<ReturnType<typeof paired>>;
+    const home = await homeWith(async (path) => {
+      phone = await paired(path, { limited: true });
+      // Somebody else is here, so the phone waits.
+      await paired(path, { login: 'guest@example.test' });
+      madeBy(path, 'on-that-phone', `human:device:${phone.id}`);
+    });
+    seen.login = 'owner@example.test';
+    let station = await start(home);
+    const state = async () => ({
+      automation: (await station.outcomes())['on-that-phone'],
+      owned: security().devicePairing.isOperatorOwnedPrincipalId(
+        `human:device:${phone.id}`,
+      ),
+      gets: (await station.call('/api/pairing/devices', phone.credential))
+        .status,
+    });
+    await change(
+      `/api/pairing/devices/${phone.id}`,
+      'DELETE',
+      station.credential,
+    );
+    expect(await state()).toEqual({
+      automation: 'no-creator',
+      owned: false,
+      gets: 401,
+    });
+    const answered = await station.call(
+      `/api/pairing/devices/${phone.id}/owner`,
+      station.credential,
+      { decision: 'mine' },
+    );
+    expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+    const back = { automation: 'runs on', owned: true, gets: 401 };
+    expect(await state()).toEqual(back);
+    await runtime!.shutdown();
+    station = await start(home);
+    expect(await state()).toEqual(back);
+  });
+
+  test.each([
+    ['It was mine', true],
+    ['Somebody else’s', false],
+  ] as const)(
+    'a phone nobody answered for, “%s” when its record is deleted → its chat is in the list: %s, also after a restart',
+    async (_answer, mine) => {
+      let phone!: Awaited<ReturnType<typeof paired>>;
+      const home = await homeWith(async (path) => {
+        phone = await paired(path, { limited: true });
+        // Somebody else is here, so the phone waits.
+        await paired(path, { login: 'guest@example.test' });
+        chatOf(path, `human:device:${phone.id}`, 'Check the workshop.');
+      });
+      seen.login = 'owner@example.test';
+      let station = await start(home);
+      const send = async (path: string, init: RequestInit) =>
+        seen.app!.request(
+          path,
+          {
+            ...init,
+            headers: {
+              ...(init.headers as Record<string, string>),
+              Authorization: `Bearer ${station.credential}`,
+            },
+          },
+          { incoming: { socket: { remoteAddress: '127.0.0.1' } } } as never,
+        );
+      const shown = async () =>
+        (
+          (await station.call('/api/pairing/devices')).body
+            .devices as PairedDevice[]
+        ).find(({ id }) => id === phone.id);
+      expect(asksWhoseBeforeDeleting((await shown())!)).toBe(false);
+      await change(
+        `/api/pairing/devices/${phone.id}`,
+        'DELETE',
+        station.credential,
+      );
+      expect(asksWhoseBeforeDeleting((await shown())!)).toBe(true);
+
+      const deleted = await deleteDeviceRecord(send, phone.id, mine);
+      expect(deleted.status, await deleted.text()).toBe(200);
+      expect(await shown()).toBeUndefined();
+      expect(await listed(station)).toBe(mine);
+      await runtime!.shutdown();
+      station = await start(home);
+      expect(await listed(station)).toBe(mine);
+    },
+  );
+
+  test('a phone deleted before anybody answered for its sign-in → its chat follows that answer, also after a restart', async () => {
+    let phone!: Awaited<ReturnType<typeof paired>>;
+    const home = await homeWith(async (path) => {
+      phone = await paired(path, { login: 'bob@example.test', untied: true });
+      chatOf(path, `human:device:${phone.id}`, 'Check the workshop.');
+    });
+    seen.login = 'owner@example.test';
+    let station = await start(home);
+    const device = `/api/pairing/devices/${phone.id}`;
+    await change(device, 'DELETE', station.credential);
+    await change(`${device}/record`, 'DELETE', station.credential);
+    expect(await listed(station)).toBe(false);
+    expect(await station.questions()).toContain('bob@example.test');
+    for (const [answer, shown] of [
+      ['mine', true],
+      ['keep', false],
+      ['mine', true],
+    ] as const) {
+      expect(await station.answer('bob@example.test', answer)).toBe(200);
+      expect(await listed(station)).toBe(shown);
+      await runtime!.shutdown();
+      station = await start(home);
+      expect(await listed(station)).toBe(shown);
+    }
+  });
+
+  test('an answered sign-in says which chats stand under it; its name can only be removed by the owner, and not while they do', async () => {
+    let phone!: Awaited<ReturnType<typeof paired>>;
+    const home = await homeWith(async (path) => {
+      phone = await paired(path, { login: 'bob@example.test', untied: true });
+      chatOf(path, `human:device:${phone.id}`, 'Check the workshop.');
+    });
+    seen.login = 'owner@example.test';
+    const station = await start(home);
+    const device = `/api/pairing/devices/${phone.id}`;
+    await change(device, 'DELETE', station.credential);
+    await change(`${device}/record`, 'DELETE', station.credential);
+    expect(await station.answer('bob@example.test', 'keep')).toBe(200);
+    const row = async () =>
+      (
+        (await station.call('/api/pairing/devices')).body.loginAnswers as {
+          login: string;
+          usedBy?: object;
+        }[]
+      ).find(({ login }) => login === 'bob@example.test');
+    expect((await row())?.usedBy).toEqual({ chats: 1 });
+    const remove = (login: string) =>
+      station.call('/api/pairing/logins/remove', station.credential, { login });
+    expect(await remove('bob@example.test')).toMatchObject({
+      status: 409,
+      body: { error: 'login_in_use' },
+    });
+    expect((await remove('nobody@example.test')).status).toBe(404);
+    expect(await row()).toBeDefined();
+  });
+
+  test('a chat started just as its sign-in’s name is removed stays closed, and after the next start the owner is asked about it again', async () => {
+    let phone!: Awaited<ReturnType<typeof paired>>;
+    const home = await homeWith(async (path) => {
+      phone = await paired(path, { login: 'bob@example.test', untied: true });
+    });
+    seen.login = 'owner@example.test';
+    let station = await start(home);
+    const device = `/api/pairing/devices/${phone.id}`;
+    await change(device, 'DELETE', station.credential);
+    await change(`${device}/record`, 'DELETE', station.credential);
+    expect(await station.answer('bob@example.test', 'keep')).toBe(200);
+    expect(
+      await station.call('/api/pairing/logins/remove', station.credential, {
+        login: 'bob@example.test',
+      }),
+    ).toMatchObject({ status: 200, body: { removed: true } });
+    expect(await station.questions()).not.toContain('bob@example.test');
+    await runtime!.shutdown();
+    // What a chat that came between the count and the removal leaves behind.
+    chatOf(home, BOB, 'Check the workshop.');
+    station = await start(home);
+    expect(await station.questions()).toContain('bob@example.test');
+    expect(await listed(station)).toBe(false);
+    const opens = () =>
+      (
+        runtime as unknown as { orchestrationService: OrchestrationService }
+      ).orchestrationService.canUserReadSession(
+        'claude:workshop',
+        sessionReadAuthorityFromRequest(OPERATOR, undefined, undefined),
+      );
+    expect(opens()).toBe(false);
+    // The answer decides, as for every other.
+    expect(await station.answer('bob@example.test', 'mine')).toBe(200);
+    expect(await listed(station)).toBe(true);
+    expect(opens()).toBe(true);
+  });
+
+  test('deleted before the update → noted once with the number of chats; they stay closed, also for an owner who was always alone', async () => {
+    const home = await homeWith((path) => {
+      chatOf(path, OLD_PHONE, 'Check the workshop.');
+      chatOf(path, OLD_PHONE);
+    });
+    const noted = () =>
+      JSON.parse(
+        readFileSync(
+          join(home, 'security', 'device-owner-review.json'),
+          'utf8',
+        ),
+      ).forgottenDevices;
+    for (const _start of ['first', 'second']) {
+      const station = await start(home);
+      expect(noted()).toEqual({ [OLD_PHONE.slice('human:device:'.length)]: 2 });
+      expect(await listed(station)).toBe(false);
+      expect(
+        (
+          runtime as unknown as { orchestrationService: OrchestrationService }
+        ).orchestrationService.canUserReadSession(
+          `chat-of-${OLD_PHONE}`,
+          sessionReadAuthorityFromRequest(OPERATOR, undefined, undefined),
+        ),
+      ).toBe(false);
+      await runtime!.shutdown();
+      runtime = undefined;
+    }
   });
 });

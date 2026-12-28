@@ -825,6 +825,7 @@ export default function ProjectSidebarBoards({
                             onSuccess: () =>
                               toast?.showToast(
                                 `Added ${board.name} to ${project.name}`,
+                                { tone: 'success' },
                               ),
                             onError: (error) =>
                               toast?.showToast(

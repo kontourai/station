@@ -14,6 +14,7 @@ import {
 } from '@kontourai/agent-runtime';
 import {
   agentWire,
+  forgetSqliteAgentConversations,
   listSqliteAgentTurns,
   readAgentWire,
   readSqliteAgentApprovals,
@@ -33,6 +34,10 @@ import {
 import { z } from 'zod';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { DurableTurnHandoff } from '../../services/orchestration/interrupted-turn-recovery.js';
+import {
+  emptyWriteAhead,
+  overwriteDeletedText,
+} from '../../utils/erase-rows.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import {
   type AuthorizedTurnCorrelation,
@@ -362,6 +367,11 @@ function createStationOwner(home: string) {
           key: { scopeId: 'station', conversationId, invocationId: turnId },
         }),
       );
+    },
+    /** Whether taking this turn up again goes on with its work, not only ends it. */
+    goesOn(conversationId: string, turnId: string): boolean {
+      const turn = this.read(conversationId, turnId)?.turn;
+      return turn?.state === 'running' && !turn.cancelRequested;
     },
     readFrame(conversationId: string, turnId: string, id: string) {
       if (!existsSync(path)) return undefined;
@@ -749,6 +759,26 @@ function createStationOwner(home: string) {
         }
       })().then(resolve, reject);
       return pausing;
+    },
+    /**
+     * Drops what the turns of deleted chats said, by their Sessions' ids, also
+     * while the durable agent is switched off: its file can hold earlier ones.
+     * Throws while a turn runs; safe to repeat.
+     */
+    async forget(conversations: readonly string[]): Promise<void> {
+      if (!existsSync(path)) return;
+      withJournal(({ database }) => overwriteDeletedText(database));
+      for (;;) {
+        const answer = withJournal(({ database }) =>
+          forgetSqliteAgentConversations({ database, conversations }),
+        );
+        if (answer === 'busy')
+          throw new Error('Station’s own agent is working. It is tried again.');
+        if (answer === 'done') break;
+        await yieldToHost();
+      }
+      if (!withJournal(({ database }) => emptyWriteAhead(database)))
+        throw new Error('The agent’s steps are being read. It is tried again.');
     },
     list() {
       if (released) return structuredClone(retiredTurns);

@@ -1,5 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  toldByStation,
+  unsentHere,
+} from '../components/notifications/unsent-here';
+import { unsentMessages } from '../components/notifications/unsent-messages';
 import { useStationConnections } from '../connections/StationConnectionsContext';
 import type {
   ChatStationBindingV1,
@@ -9,16 +14,19 @@ import {
   readChatStationBinding,
   stationStateKey,
 } from '../connections/station-state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import {
   type OutboundDispatchTurn,
   type OutboundStationIdentity,
   outboundDispatch,
+  rowBelongsToStation,
 } from '../lib/outboundQueue';
 import { ensureOrchestrationEventStream } from './orchestration/ensureOrchestrationEventStream';
 import { projectOutboundQueueEntries } from './outboundQueueProjection';
 import { useOutboundQueueFlush } from './useOutboundQueueFlush';
+import { useScopedAttention } from './useScopedAttention';
 import { useSurfaceVisibilityFlags } from './useSurfaceVisibilityFlags';
 
 /**
@@ -87,6 +95,38 @@ export function OutboundQueueFlushMount({ apiBase }: { apiBase: string }) {
       stopRemote();
     };
   }, []);
+  const station = useMemo(
+    () =>
+      namespace && hostEnvironmentId
+        ? {
+            apiBase,
+            environmentId: hostEnvironmentId,
+            authorityNamespace: namespace,
+          }
+        : undefined,
+    [apiBase, hostEnvironmentId, namespace],
+  );
+  const unsent = station
+    ? unsentMessages(rows.filter((row) => rowBelongsToStation(row, station)))
+    : [];
+  const { attention } = useScopedAttention(useHostRequestAuthorityScope());
+  // Sent, edited or removed at Station, one of them must not come back here.
+  const known = toldByStation(attention?.items);
+  const handedOver = unsent
+    .filter(({ id }) => known.has(id))
+    .map(({ id }) => id)
+    .join('\n');
+  useEffect(() => {
+    if (!handedOver || !station) return;
+    void outboundDispatch
+      .handOver(handedOver.split('\n'), station)
+      .catch(() => {
+        // It stays kept, and hidden while Station lists it.
+      });
+  }, [handedOver, station]);
+  // The same messages again change nothing, so this can run each time.
+  useEffect(() => unsentHere.set(unsent));
+  useEffect(() => () => unsentHere.set([]), []);
   const bindings = useMemo(() => {
     const chatBindings: unknown[] = JSON.parse(chatBindingsSignature);
     const next = new Map<string, ChatStationBindingV1>();

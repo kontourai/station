@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
+import { _setApiBase } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
   focusManager,
@@ -88,6 +89,7 @@ afterEach(() => {
     requiresEnrolledCredential: false,
     isCurrent: () => true,
   };
+  _setApiBase('');
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
@@ -144,6 +146,84 @@ function mount(
   return { client, ...render(view()), view };
 }
 
+test.each([200, 403, 503])(
+  'only a confirmed guest sees the owner suggestion while engine help loads (%s)',
+  async (status) => {
+    _setApiBase(authority.current.apiBase);
+    let answer!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const fetcher = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/api/plugins/visibility')) return pending;
+      if (!String(url).endsWith('/inbox')) throw new Error(String(url));
+      return response([
+        {
+          ...entry('refused', 'Check the ferry'),
+          ownedByCaller: true,
+          reasonCode: 'engine_disabled',
+        },
+      ]);
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    setClientCredentialResolver(() => ({
+      origin: authority.current.apiBase,
+      requestAuthority: authority.current,
+    }));
+    render(
+      <QueryClientProvider client={client}>
+        <ConversationInboxMessages
+          sessionId="session"
+          conversationId="conversation"
+          messages={[]}
+          nextFirst
+          engine={{ name: 'OpenCode', open: vi.fn() }}
+        />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Not sent');
+    expand();
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.some(([url]) =>
+          String(url).endsWith('/api/plugins/visibility'),
+        ),
+      ).toBe(true),
+    );
+    expect(screen.queryByText(/Ask the owner/)).toBeNull();
+    expect(screen.getByText('OpenCode is off.')).toBeTruthy();
+    const more = () =>
+      screen.queryByRole('button', { name: 'More message actions' });
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+    expect(more()).toBeNull();
+    answer(
+      new Response(JSON.stringify({ success: status === 200, data: {} }), {
+        status,
+      }),
+    );
+    if (status === 200) {
+      await waitFor(() => expect(more()).not.toBeNull());
+      fireEvent.click(more()!);
+      expect(screen.getByRole('menuitem', { name: 'Engines' })).toBeTruthy();
+    } else if (status === 403) await screen.findByText(/Ask the owner/);
+    else
+      await waitFor(() =>
+        expect(client.getQueryState(['plugin-visibility'])?.status).toBe(
+          'error',
+        ),
+      );
+    if (status !== 403) expect(screen.queryByText(/Ask the owner/)).toBeNull();
+    if (status !== 200) {
+      expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+      expect(more()).toBeNull();
+    }
+  },
+);
+
 test('shows actual server states and keeps keyless entries read-only without persisting the query', async () => {
   vi.stubGlobal(
     'fetch',
@@ -167,7 +247,7 @@ test('shows actual server states and keeps keyless entries read-only without per
       selector: '[role="status"]',
     }),
   ).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Dismiss held/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Discard held/ })).toBeNull();
   expect(
     screen.queryByRole('button', { name: /Remove held message: sending/ }),
   ).toBeNull();
@@ -1094,4 +1174,159 @@ test('creating and discarding a pending inbox read does not redraw its parent do
   expect(screen.getByTestId('held-count').textContent).toBe('1');
   act(() => client.removeQueries({ queryKey, exact: true }));
   expect(screen.getByTestId('held-count').textContent).toBe('0');
+});
+
+function Composer() {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const [edit, setEdit] = useState<string>();
+  return (
+    <>
+      <div ref={setTarget} />
+      <textarea
+        value={edit ?? 'Another draft'}
+        onChange={(e) => setEdit(e.target.value)}
+      />
+      <div ref={setToolbar} />
+      <ConversationInboxMessages
+        conversationId="conversation"
+        sessionId="session"
+        messages={[]}
+        nextFirst
+        queueToolbar={toolbar}
+        composerEdit={{
+          target,
+          text: edit,
+          start: setEdit,
+          finish: () => setEdit(undefined),
+          setSaving: () => {},
+        }}
+      />
+    </>
+  );
+}
+
+test('a failed Send again leaves the message in the open queue', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  setClientCredentialResolver(() => ({
+    origin: authority.current.apiBase,
+    requestAuthority: authority.current,
+  }));
+  const original = {
+    ...entry('refused', 'old'),
+    message: 'Read the map',
+    ownedByCaller: true,
+    canResend: true,
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Response.json({ success: false, error: 'Conflict' }, { status: 409 })
+        : Response.json({
+            success: true,
+            data: { queueControls: true, entries: [original] },
+          }),
+    ),
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <Composer />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Not sent · 1' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Send now' }));
+  expect(
+    await screen.findByText('Couldn’t send. Your message is still here.'),
+  ).toBeTruthy();
+  expect(screen.getByText('Read the map')).toBeTruthy();
+  expect(screen.getByDisplayValue('Another draft')).toBeTruthy();
+});
+
+test('an edited resend keeps its files and separate draft through a failed send, then replaces the notice only on acceptance', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  setClientCredentialResolver(() => ({
+    origin: authority.current.apiBase,
+    requestAuthority: authority.current,
+  }));
+  const original = {
+    ...entry('refused', 'old'),
+    message: 'Read this',
+    ownedByCaller: true,
+    canResend: true,
+    attachments: [
+      { kind: 'file', name: 'notes.txt', size: 12, mimeType: 'text/plain' },
+    ],
+  };
+  const attempts: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        attempts.push(JSON.parse(String(init.body)));
+        if (attempts.length === 1)
+          return Response.json(
+            {
+              success: false,
+              code: 'attachment_unavailable',
+              error: '“notes.txt” is missing. Nothing was sent.',
+            },
+            { status: 409 },
+          );
+        return Response.json({
+          success: true,
+          data: { clientTurnId: 'replacement' },
+        });
+      }
+      return Response.json({
+        success: true,
+        data: {
+          queueControls: true,
+          entries:
+            attempts.length < 2
+              ? [original]
+              : [
+                  {
+                    ...entry('queued', 'replacement'),
+                    message: 'Read the map',
+                  },
+                ],
+        },
+      });
+    }),
+  );
+  render(
+    <QueryClientProvider client={client}>
+      <Composer />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Not sent · 1' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'More message actions' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+  expect(await screen.findByDisplayValue('Read this')).toBeTruthy();
+  expect(screen.getByText('notes.txt')).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'Read the map' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
+  expect(await screen.findByText(/notes.txt.*missing/)).toBeTruthy();
+  expect(screen.getByDisplayValue('Read the map')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Send now' }));
+  expect(await screen.findByDisplayValue('Another draft')).toBeTruthy();
+  expect(await screen.findByText('Read the map')).toBeTruthy();
+  const expected = {
+    kind: 'resend',
+    key: 'old',
+    previous: 'Read this',
+    message: 'Read the map',
+  };
+  expect(attempts).toEqual([expected, expected]);
 });

@@ -50,10 +50,11 @@ Loading, offline, missing, denied and wrong-Station outcomes remain distinct.
 Activity Quick review is retired. A child transcript opens in the chat pane
 using the shared message renderer. Each chat pane keeps its own ancestor stack;
 choosing a breadcrumb, Back, or Escape returns to the parent reader. The parent
-stays mounted, preserving its draft and scroll state. Engine child records are
-read only and use the owning Station's transcript query, refreshing while running.
-Local delegates read their own Session thread with the same conversation
-reader. Peer tasks open the sender’s record in Chat. With Paired Station
+stays mounted, preserving its draft and scroll state. The child transcript
+is read-only and refreshes from its owning Station while work runs. Eligible
+children can receive instructions. For a Codex child without direct input,
+a writable parent can receive an addressed request. The dock opens a current
+local delegated chat as its own conversation. Peer tasks open the sender’s record in Chat. With Paired Station
 chats off, the sender shows only the returned task output. With it on, the
 receiver authorizes reading and continuing the conversation separately.
 The dock names the destination. When a peer conversation is open, the

@@ -212,6 +212,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: 'a drafted follow-up',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -289,12 +290,10 @@ function renderDock({
           onRetryConversationOpen={retryHandler}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
         />
       </PreviewProvider>
     </QueryClientProvider>,
@@ -486,7 +485,11 @@ describe('ChatDockBody stale busy wait', () => {
         ? 'Stop requested — waiting for the engine'
         : 'Stop the current turn';
       const stop = screen.getByRole('button', { name });
-      expect(stop.hasAttribute('disabled')).toBe(stopPending);
+      // It keeps keyboard focus while it stops, so it isn't `disabled`.
+      expect(stop.hasAttribute('disabled')).toBe(false);
+      expect(stop.getAttribute('aria-disabled')).toBe(
+        stopPending ? 'true' : null,
+      );
       fireEvent.click(stop);
       expect(cancelTurnMock).toHaveBeenCalledTimes(stopPending ? 0 : 1);
       const composer = await screen.findByRole<HTMLTextAreaElement>('textbox');

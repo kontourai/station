@@ -91,7 +91,7 @@ beforeEach(() => {
  * nothing). The bar-only height is the other half of the mechanism: hiding
  * the body is what leaves the desktop `height: auto` sizing the dock to it.
  */
-test('a collapsed bottom dock’s non-chat body is hidden and the dock ends at its bar', async () => {
+test('a collapsed bottom dock’s non-chat body is hidden and the dock ends at its button', async () => {
   render(
     <KeyboardShortcutsProvider>
       <NavigationProvider>
@@ -164,11 +164,11 @@ test('a collapsed bottom dock’s non-chat body is hidden and the dock ends at i
       const list = document.createElement('div');
       list.style.height = '600px';
       occupant.append(list);
-      const bar = shell.querySelector<HTMLElement>('.chat-dock__header');
-      if (!bar) throw new Error('collapsed dock has no bar');
+      const bar = shell.querySelector<HTMLElement>('.region-chrome--closed');
+      if (!bar) throw new Error('collapsed dock has no button');
       return {
         bodyBoxes: body.getClientRects().length,
-        // How far the collapsed dock ends past its bar, less its own border.
+        // How far the collapsed dock ends past its button.
         belowBar:
           shell.getBoundingClientRect().bottom -
           bar.getBoundingClientRect().bottom -
@@ -179,11 +179,11 @@ test('a collapsed bottom dock’s non-chat body is hidden and the dock ends at i
       geometry.bodyBoxes,
       'the collapsed dock must not lay out its pane body',
     ).toBe(0);
-    // Two-sided: a dock taller than its bar shows a band below it, and one
-    // shorter clips the bar's bottom edge.
+    // Two-sided: a dock taller than its button takes presses meant for the
+    // page, and one shorter clips the button's bottom edge.
     expect(
       Math.abs(geometry.belowBar),
-      'the collapsed bottom dock must end at its bar',
+      'the collapsed bottom dock must end at its button',
     ).toBeLessThanOrEqual(0.5);
   } finally {
     await browser.close();

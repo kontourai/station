@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
+import { isInputRequestEvent } from '@kontourai/station-shared/input-request';
 import {
   act,
   cleanup,
@@ -24,7 +25,11 @@ vi.mock('../LiveStatusGlyph', async (importOriginal) => {
   };
 });
 
+import { sessionSummary } from '../../../__tests__/helpers/session-summary';
+import { attentionKindLabel } from '../../../utils/notificationLabels';
 import { loadToolNameWords } from '../../../utils/tool-name-words';
+import { shortWorkWord } from '../../../views/home/work-status';
+import { sessionWorkStatus } from '../../../views/sessions/sessions-lane-model';
 import { CHAT_STATUS_CELEBRATE_MS, ChatStatusPill } from '../ChatStatusPill';
 import { type ChatStatusInput, deriveChatStatus } from '../chatStatus';
 
@@ -190,14 +195,14 @@ describe('deriveChatStatus — one status, by priority', () => {
         },
       },
     });
-    expect(waiting?.label).toBe('No progress');
+    expect(waiting?.label).toBe('Quiet');
     expect(waiting?.details).toContainEqual({
-      text: 'No progress',
+      text: 'Quiet',
       since: Date.parse('2026-09-29T00:00:00Z'),
     });
   });
 
-  test('the expanded silence detail reads like the row: "No progress · 4m"', () => {
+  test('the expanded silence detail reads like the row: "Quiet · 4m"', () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.parse('2026-09-29T00:04:10Z'));
     const waiting = deriveChatStatus({
@@ -220,8 +225,8 @@ describe('deriveChatStatus — one status, by priority', () => {
     const lines = Array.from(
       document.querySelectorAll('.chat-status-pill__details p'),
     ).map((line) => line.textContent);
-    expect(lines).toContain('No progress · 4m 10s');
-    expect(lines.join('|')).not.toMatch(/No progress for/);
+    expect(lines).toContain('Quiet · 4m 10s');
+    expect(lines.join('|')).not.toMatch(/quiet for/);
   });
 
   test('connection recovery outranks approvals and turn activity', () => {
@@ -266,6 +271,104 @@ describe('deriveChatStatus — one status, by priority', () => {
     expect(
       deriveChatStatus({ ...base, turnLive: true, waitingOnUser: true }),
     ).toMatchObject({ kind: 'waiting', label: 'Needs you' });
+  });
+});
+
+describe('messages that wait for a model', () => {
+  const modelHold = { waiting: 3, model: 'Opus 4.1', canChoose: true };
+
+  test('come after what stops everything and after a running turn, before background work', () => {
+    const kind = (input: Partial<ChatStatusInput>) =>
+      deriveChatStatus({ ...base, modelHold, ...input })?.kind;
+    expect(kind({})).toBe('held');
+    expect(kind({ observationUnavailable: true })).toBe('blocked');
+    expect(kind({ approvalCount: 1 })).toBe('approval');
+    expect(kind({ inputCount: 1 })).toBe('answer');
+    expect(kind({ turnLive: true })).toBe('working');
+    expect(
+      kind({ backgroundWork: { agent: 1, command: 0, monitor: 0, tool: 0 } }),
+    ).toBe('held');
+    expect(
+      deriveChatStatus({ ...base, modelHold: { ...modelHold, waiting: 1 } })
+        ?.label,
+    ).toBe('1 message waiting');
+  });
+
+  test('say how many, why, and what one press does', () => {
+    const onShowWaiting = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, modelHold })}
+        onShowWaiting={onShowWaiting}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '3 messages waiting. Opus 4.1 is no longer offered. Choose a model',
+      }),
+    );
+    expect(onShowWaiting).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe(
+      '3 messages waiting. Opus 4.1 is no longer offered.',
+    );
+  });
+
+  test('a connection nobody answers at is named once, and a press opens the list', () => {
+    const status = deriveChatStatus({
+      ...base,
+      modelHold: { waiting: 1, connection: 'Ollama', canChoose: false },
+    });
+    expect(status).toMatchObject({
+      label: '1 message waiting for Ollama',
+      details: [],
+      action: 'show-waiting',
+    });
+    expect(status).not.toHaveProperty('reason');
+  });
+
+  test('somebody who cannot choose reads why, and is offered no choice', () => {
+    const onShowWaiting = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({
+          ...base,
+          modelHold: { ...modelHold, canChoose: false },
+        })}
+        onShowWaiting={onShowWaiting}
+      />,
+    );
+    expect(screen.queryByText('Choose a model')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '3 messages waiting. Opus 4.1 is no longer offered. Show the list',
+      }),
+    );
+    expect(onShowWaiting).toHaveBeenCalledOnce();
+  });
+
+  test('one that was not sent comes first, and is said once however the numbers move', () => {
+    const at = (notSent: number, waiting: number) =>
+      deriveChatStatus({
+        ...base,
+        modelHold: { notSent, waiting, connection: 'Ollama', canChoose: false },
+      });
+    const { rerender } = render(
+      <ChatStatusPill status={at(1, 3)} onShowWaiting={vi.fn()} />,
+    );
+    expect(screen.getByRole('button').textContent).toBe(
+      '1 message wasn’t sent',
+    );
+    const spoken = screen.getByRole('status');
+    expect(spoken.textContent).toBe('A message wasn’t sent');
+    rerender(<ChatStatusPill status={at(2, 2)} onShowWaiting={vi.fn()} />);
+    expect(screen.getByRole('button').textContent).toBe(
+      '2 messages weren’t sent',
+    );
+    expect(spoken.textContent).toBe('A message wasn’t sent');
+    rerender(<ChatStatusPill status={at(0, 4)} onShowWaiting={vi.fn()} />);
+    expect(spoken.textContent).toBe('Messages are waiting for Ollama');
+    rerender(<ChatStatusPill status={at(0, 3)} onShowWaiting={vi.fn()} />);
+    expect(spoken.textContent).toBe('Messages are waiting for Ollama');
   });
 });
 
@@ -444,7 +547,7 @@ describe('ChatStatusPill', () => {
     expect(reveal).toHaveBeenCalledTimes(1);
   });
 
-  test('an input request still reads "Needs you", without Review', () => {
+  test('an input request reads "Question", without Review', () => {
     render(
       <ChatStatusPill
         status={deriveChatStatus({ ...base, inputCount: 1 })}
@@ -452,9 +555,9 @@ describe('ChatStatusPill', () => {
       />,
     );
     const pill = screen.getByRole('button', {
-      name: 'Needs you — show the request',
+      name: 'Question — show the request',
     });
-    expect(pill.textContent).toBe('Needs you');
+    expect(pill.textContent).toBe('Question');
   });
 
   test.each([
@@ -529,8 +632,75 @@ describe('ChatStatusPill', () => {
   });
 });
 
+test('a question an engine sent as an approval is called a question in the lists, in the open chat and in the bell', () => {
+  const form = {
+    schema: 'station.input-request/v1',
+    source: 'harness:opencode',
+    requester: 'OpenCode',
+    message: 'The agent has questions for you',
+    body: {
+      kind: 'form',
+      fields: [
+        {
+          name: 'Gate',
+          title: 'Which gate?',
+          kind: 'choice',
+          required: true,
+          options: [
+            { value: 'a', label: 'North gate' },
+            { value: 'b', label: 'South gate' },
+          ],
+        },
+      ],
+    },
+  };
+  const read = (payload: Record<string, unknown>) => {
+    const kind = isInputRequestEvent({ requestType: 'approval', payload })
+      ? ('input' as const)
+      : ('approval' as const);
+    return {
+      row: sessionWorkStatus(
+        sessionSummary({
+          provider: 'acp',
+          threadId: 'meeting',
+          status: 'running',
+          lifecycleState: 'review_pending',
+          pendingReview: true,
+          openRequestIds: ['one'],
+          blockingOpenRequestIds: ['one'],
+          openRequestKinds: { one: kind },
+          eventCount: 2,
+          createdAt: '2026-12-27T20:00:00Z',
+          updatedAt: '2026-12-27T20:00:00Z',
+        }),
+        [],
+        Date.parse('2026-12-27T20:01:00Z'),
+      ),
+      header: deriveChatStatus({
+        ...base,
+        approvalCount: kind === 'approval' ? 1 : 0,
+        inputCount: kind === 'input' ? 1 : 0,
+      })?.label,
+    };
+  };
+  const question = read({ toolName: 'question', inputRequest: form });
+  for (const item of [{ kind: 'orchestration' }, { kind: 'task' }] as const)
+    expect(shortWorkWord(item, question.row)).toBe('Question');
+  expect(question.header).toBe('Question');
+  expect(attentionKindLabel({ kind: 'approval', asksQuestion: true })).toBe(
+    'Question',
+  );
+  // Something to allow or deny is not one, whatever it is called.
+  const tool = read({ toolName: 'Bash', toolInput: { command: 'ls' } });
+  expect(tool.row.rung).toBe('approval');
+  for (const item of [{ kind: 'orchestration' }, { kind: 'task' }] as const)
+    expect(shortWorkWord(item, tool.row)).toBe('Needs approval');
+  expect(tool.header).toBe('Needs approval');
+  expect(attentionKindLabel({ kind: 'approval' })).toBe('Needs approval');
+});
+
 test.each([
-  [{ inputCount: 1 }, 'Needs you'],
+  [{ inputCount: 1 }, 'Question'],
   [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
   [
     {

@@ -6,14 +6,24 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
  * a provider of its own.
  */
 let current: { reachable: boolean; recheck?: () => void } = { reachable: true };
+/** An outage as the top bar tells it, which a short gap is not. */
+let outage = { offline: false, endedAt: 0 };
 const listeners = new Set<() => void>();
 
 export function publishStationReachability(
   reachable: boolean,
   recheck?: () => void,
+  offline = false,
 ) {
-  if (current.reachable === reachable && current.recheck === recheck) return;
+  if (
+    current.reachable === reachable &&
+    current.recheck === recheck &&
+    outage.offline === offline
+  )
+    return;
   current = { reachable, recheck };
+  if (outage.offline !== offline)
+    outage = { offline, endedAt: offline ? outage.endedAt : Date.now() };
   for (const listener of listeners) listener();
 }
 
@@ -27,6 +37,12 @@ const read = () => current.reachable;
 export function useStationReachable(): boolean {
   return useSyncExternalStore(subscribe, read, read);
 }
+
+const readOutage = () => outage;
+
+/** Whether the top bar says "Offline", and when it last stopped saying so. */
+export const useStationOutage = () =>
+  useSyncExternalStore(subscribe, readOutage, readOutage);
 
 /** Asks whether the Station can be reached now. */
 export const recheckStation = () => current.recheck?.();

@@ -68,9 +68,9 @@ const DELEGATED_WITH_TASK_ID = session({
 });
 
 describe('A2/C1-C3: one session, one name', () => {
-  test('the untitled attached session (#3139) is named by its engine everywhere', () => {
+  test('the untitled attached session (#3139) is a "New chat" everywhere', () => {
     const canonical = sessionTitle(ATTACHED_UNTITLED);
-    expect(canonical).toBe('Claude Code session');
+    expect(canonical).toBe('New chat');
 
     // Home built `${agentLabel} task` here -> "Claude Code task".
     expect(homeRow(ATTACHED_UNTITLED).title).toBe(canonical);
@@ -355,8 +355,6 @@ describe('A4/C5: one provider table', () => {
       const subject = session({ provider });
       expect(engineDisplayLabel(provider)).toBe(expected);
       expect(homeRow(subject).agentLabel).toBe(expected);
-      // A4 compounds A2: the title's engine fallback reads the same table.
-      expect(homeRow(subject).title).toBe(`${expected} session`);
     });
   }
 

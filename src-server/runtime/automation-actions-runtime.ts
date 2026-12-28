@@ -81,8 +81,9 @@ import {
   type ProjectIdentityLookup,
 } from '../services/projects/project-local-id.js';
 import type { ProjectMembershipService } from '../services/projects/project-membership-service.js';
-import type { TaskDispatcher } from '../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../services/projects/task-graph-service.js';
+import { automationAuthor } from '../services/projects/task-change-author.js';
+import type { AuthoredTaskDispatcher } from '../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../services/projects/task-graph-service.js';
 import { MonitorTaskTurnSupervisor } from '../services/scheduling/monitor-task-supervisor.js';
 import { AUTOMATION_PERSON_WAIT_CEILING_MS } from '../services/scheduling/person-wait.js';
 import { errorMessage } from '../utils/error-message.js';
@@ -128,14 +129,8 @@ interface AutomationActionsOptions {
   steppedEngine: SteppedEngine;
   ledger: () => AutomationLedger;
   existingLedger: () => AutomationLedger | undefined;
-  taskGraph: Pick<
-    TaskGraphService,
-    | 'createTaskIdempotent'
-    | 'readTaskView'
-    | 'updateTaskStatus'
-    | 'recordAutomationTaskRun'
-  >;
-  taskDispatcher: TaskDispatcher;
+  taskGraph: Pick<AuthoredTaskGraph, 'by' | 'readTaskView'>;
+  taskDispatcher: AuthoredTaskDispatcher;
   orchestration: Pick<
     OrchestrationService,
     | 'registerTurnAdmission'
@@ -1087,10 +1082,7 @@ class AutomationActionsRuntime implements AutomationActions {
           task.status !== 'done' &&
           task.status !== 'canceled'
         )
-          await this.options.taskGraph.updateTaskStatus(
-            intent.taskId,
-            'blocked',
-          );
+          await this.changes(intent).updateTaskStatus(intent.taskId, 'blocked');
       } catch (error) {
         this.options.logger.warn('Automation Task could not be blocked', {
           intentId: intent.intentId,
@@ -1121,7 +1113,7 @@ class AutomationActionsRuntime implements AutomationActions {
         task.sessionId === intent.sessionId &&
         task.status === 'in_progress'
       )
-        await this.options.taskGraph.updateTaskStatus(intent.taskId, 'review');
+        await this.changes(intent).updateTaskStatus(intent.taskId, 'review');
     } catch (error) {
       this.options.logger.warn('Automation Task could not be moved to review', {
         intentId: intent.intentId,
@@ -1532,7 +1524,7 @@ class AutomationActionsRuntime implements AutomationActions {
         );
       };
       if (previous?.taskCreatedAt && authorize()) {
-        await this.options.taskGraph.recordAutomationTaskRun({
+        await this.changes(observation).recordAutomationTaskRun({
           ...observation,
           createdAt: previous.taskCreatedAt,
           priorTasks: ledger.listPriorEpisodeTasks(previous),
@@ -1655,23 +1647,34 @@ class AutomationActionsRuntime implements AutomationActions {
     return this.stalled;
   }
 
+  private changes(run: { readonly ruleId: string }) {
+    return this.options.taskGraph.by(automationAuthor(run));
+  }
+
   /**
    * A failed cancel is kept on the intent (`task_not_canceled`), so the
    * open episode says the Task is still there, as well as being logged.
    */
-  private async cancelUnstartedTask(taskId: string, intentId: string) {
+  private async cancelUnstartedTask(
+    taskId: string,
+    intent: Pick<AutomationActionIntent, 'intentId' | 'ruleId'>,
+  ) {
     try {
-      await this.options.taskGraph.updateTaskStatus(taskId, 'canceled');
+      await this.changes(intent).updateTaskStatus(taskId, 'canceled');
     } catch (error) {
       this.options.logger.warn('Automation Task could not be canceled', {
-        intentId,
+        intentId: intent.intentId,
         taskId,
         error: error instanceof Error ? error.message : 'unknown',
       });
       try {
         this.options
           .ledger()
-          .updateIntent(intentId, { reason: 'task_not_canceled' }, Date.now());
+          .updateIntent(
+            intent.intentId,
+            { reason: 'task_not_canceled' },
+            Date.now(),
+          );
       } catch {
         /* The warning above still names it. */
       }
@@ -2016,7 +2019,7 @@ class AutomationActionsRuntime implements AutomationActions {
       }
       const task =
         standingTask ??
-        (await this.options.taskGraph.createTaskIdempotent(
+        (await this.changes(intent).createTaskIdempotent(
           {
             projectId: project.slug,
             title: `Automation: ${rule.name}`,
@@ -2072,7 +2075,7 @@ class AutomationActionsRuntime implements AutomationActions {
             Date.now(),
           );
         } else {
-          await this.cancelUnstartedTask(task.id, intent.intentId);
+          await this.cancelUnstartedTask(task.id, intent);
         }
         return;
       }
@@ -2095,6 +2098,7 @@ class AutomationActionsRuntime implements AutomationActions {
         intent.intentId,
         () =>
           this.options.taskDispatcher.dispatch(task.id, {
+            author: automationAuthor(intent),
             agentId: intent.action.agentId,
             fullAccessGrant: null,
             ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -2256,7 +2260,7 @@ class AutomationActionsRuntime implements AutomationActions {
         // Nothing ran: cancel the Task so no leftover can be started outside
         // the rule's authority. A retry creates the episode's next Task.
         if (!standingTask && !invoked && !uncertain && !deferred)
-          await this.cancelUnstartedTask(task.id, intent.intentId);
+          await this.cancelUnstartedTask(task.id, intent);
         if (!uncertain) this.releaseKnown(intent.intentId);
         return;
       }

@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { shortModelLabel } from '../utils/modelCapabilities';
+import { namedModelLabel, shortModelLabel } from '../utils/modelCapabilities';
 import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
@@ -20,6 +20,7 @@ import {
   ComposerRunSetupTrigger,
   ComposerTextarea,
 } from './ComposerChoiceSummary';
+import { CheckingAgent } from './chat-start/CheckingAgent';
 import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
 import {
   BrandIcon,
@@ -31,7 +32,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from './ResponsiveDialogSurface';
-import { Skeleton } from './state';
+import { useAgentAlone } from './useAgentAlone';
 import './ComposerRunControl.css';
 
 // Measure against the space the row offers. Watching the button itself
@@ -54,6 +55,8 @@ function fitModelFamily(family: HTMLSpanElement | null) {
 export function ComposerRunControl({
   label,
   agentLabel,
+  agentFirst = false,
+  initials = false,
   modelLabel,
   offeredModels,
   effort,
@@ -70,6 +73,10 @@ export function ComposerRunControl({
 }: {
   label: string;
   agentLabel?: string;
+  /** A new chat names its Agent first, and the model gives way to it. */
+  agentFirst?: boolean;
+  /** An Agent someone made has its own initials and colour for a mark. */
+  initials?: boolean;
   modelLabel?: string;
   /**
    * Every model label the current list offers, so a `route/model` label keeps
@@ -111,22 +118,32 @@ export function ComposerRunControl({
   const engineBrand = engineId && resolveBrandKey(engineId);
   const mark =
     agent && isValidElement<React.ComponentProps<typeof AgentIcon>>(icon)
-      ? cloneElement(icon, { fallbackGlyph: true })
+      ? cloneElement(icon, { fallbackGlyph: !initials })
       : icon || <AgentGlyph />;
   const separator = label.lastIndexOf(' · ');
   const displayedModel =
     modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
   const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
+  const namesAgent = agentFirst && Boolean(displayedAgent);
   // The trigger reads a `route/model` label as its model; the accessible
   // name, the tooltip and the panel keep the route.
-  const shownModel =
+  const shortModel =
     displayedModel && shortModelLabel(displayedModel, offeredModels);
+  const shownModel =
+    shortModel && namesAgent ? namedModelLabel(shortModel) : shortModel;
   const parts =
-    engineId === 'claude' && shownModel
+    !namesAgent && engineId === 'claude' && shownModel
       ? modelLabelParts(shownModel)
       : undefined;
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = displayedModel ? effort : undefined;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  useAgentAlone(
+    labelRef,
+    namesAgent
+      ? [displayedAgent, shownModel, shownEffort].join(' · ')
+      : undefined,
+  );
   const contentId = useId();
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
@@ -196,9 +213,7 @@ export function ComposerRunControl({
   return (
     <>
       {loadingLabel ? (
-        <span role="status" aria-label={loadingLabel}>
-          <Skeleton variant="line" width="9rem" />
-        </span>
+        <CheckingAgent label={loadingLabel} />
       ) : (
         <ComposerChoice
           ref={trigger}
@@ -208,16 +223,21 @@ export function ComposerRunControl({
             !displayedModel ? (
               label
             ) : (
-              <span className="composer-run-control__label">
-                {/* The Agent's own mark names it; the scarce text goes to the
-                    Model. The accessible name keeps the full label. */}
-                {!icon && displayedAgent && (
+              <span
+                ref={labelRef}
+                className={`composer-run-control__label${namesAgent ? ' composer-run-control__label--agent-first' : ''}`}
+              >
+                {/* A new chat leads with who will answer. In a reply the mark
+                    says it, so the scarce text goes to the Model. The
+                    accessible name keeps the full label. */}
+                {(namesAgent || !icon) && displayedAgent && (
                   <span className="composer-run-control__agent">
                     {displayedAgent}
-                    {' · '}
+                    {!namesAgent && ' · '}
                   </span>
                 )}
                 <span className="composer-run-control__model">
+                  {namesAgent && ' · '}
                   {parts?.family ? (
                     <>
                       <span key={shownModel} ref={fitModelFamily}>
@@ -285,7 +305,10 @@ export function ComposerRunControl({
           // whole of a shorter one (ComposerRunControl.css).
           style={
             {
-              '--composer-run-name': Math.min(7, shownModel?.length ?? 7),
+              '--composer-run-name': Math.min(
+                7,
+                (namesAgent ? displayedAgent : shownModel)?.length ?? 7,
+              ),
             } as CSSProperties
           }
           title={description ? `${summary}. ${description}` : summary}

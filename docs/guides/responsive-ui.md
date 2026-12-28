@@ -72,15 +72,14 @@ rejects new uses.
 On a phone, `Dialog` defaults to a bottom sheet that leaves a gap above the
 panel. Pane-host text prompts use that sheet. File rename and independent review
 use the `modal-overlay` and `modal-dialog` classes to stay inset and centered.
-Chat settings also stays centered with `modal-overlay` and its own compact
-panel. Both placements use shared visual-viewport containment and a scrollable
+That placement uses shared visual-viewport containment and a scrollable
 body. If a file or pane-host prompt fails to load, its dialog
 offers Retry and Cancel. Escape also cancels, and dismissal returns focus to
 the invoking control when it is still present.
 
 The [modal-family ceiling](../../scripts/state-primitives-baseline.json) is
-two. New Chat and New Project still use modal class families. Chat settings,
-text prompts and independent review use `Dialog`.
+two. New Chat and New Project still use modal class families. Text prompts
+and independent review use `Dialog`.
 Add machine, Import skills and Editor add also use its shared body classes.
 
 Use `startFull` on a dismissible `Dialog` whose phone form should open at full
@@ -188,8 +187,7 @@ matching direct-child controls a 44px minimum, under the phone-width query
 only. A wide touch tablet does not match that query; a control that needs the
 floor there declares it itself under `(hover: none)`. Use the existing block in
 `index.css` for a control styled by the entry sheet (today the send-blocked
-line's Remove attachments and the queued-retry Discard the composer repeats in
-a short dock). The transcript notice actions such as Retry and Discard take
+line's Remove attachments). The transcript notice actions such as Retry and Discard take
 their 44px width from the same block: their look loads later with chat.css and
 sets no width. Use the feature's own sheet for a control styled by a lazily
 loaded chunk, which lands later in the cascade (today the Diff tools in the
@@ -291,8 +289,11 @@ maximized, however it was maximized: the level, or on a computer the exact
 height it was dragged to. Restore never closes the dock; hiding it is the
 chevron's job, so a dock maximized from its bar restores open. The chevron
 points the way the dock will move: toward its edge while open, back out while
-collapsed. A navigation restore is separate: it returns a maximized dock to its
-docked size and leaves it open.
+collapsed. On a desktop with **Chat workspace** on there is no chevron: the top
+bar's toggles show and hide a panel
+([panel header](../design/placement.md#the-panel-header-on-a-desktop)).
+A navigation restore is separate: it returns a maximized dock to its docked
+size and leaves it open.
 
 Every `ResponsiveDialogSurface` declares `layer="dialog"`, `"popover"` or
 `"system"`. [The token scale](../../src-ui/src/tokens.css) includes dock,
@@ -366,15 +367,9 @@ the phone shell but shows its list beside the detail; see
 [Foldable displays](#foldable-displays).
 
 Content whose room depends on the dock rather than the window measures the
-dock. The session context card beside the Chat transcript
-([sessionContextCardModel.ts](../../src-ui/src/components/chat-dock/sessionContextCardModel.ts))
-reads the transcript column's width (the conversation surface less any column
-beside the transcript in it, such as an open Chat inventory aside) with a
-`ResizeObserver` and shows only when the transcript keeps its 640px floor
-beside it, so opening the inventory folds the card behind its chip (#3882);
-while the inventory is open the aside gives way first, down to its 16rem
-minimum, so the transcript keeps 640px wherever the surface has room for
-both. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
+dock. Opening Details beside the Chat transcript keeps the transcript's 640px
+floor (#3882); the inline session context card that once measured that room is
+retired. ChatDock uses `SplitPaneCompanion`'s opt-in `inspection` slots for the
 transcript and its lazy inspection portal. `containerFit` lets the shared
 primitive cover the local surface below their combined 895px fit threshold;
 content in the support slot marks its root with `data-companion-content`.
@@ -445,30 +440,26 @@ A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
 swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. An approval card in the approval queue
-also dismisses with a sideways swipe, or its ×, while no decision on it is in
-flight; the request stays open in its chat. Its body opens that chat: when the
-phone Chats list covers the chat it names, the list closes and the request's
-card is brought into view. A tap on the queue's own trigger still opens the
-queue while the chat is covered.
+it for the rest of the Undo window.
 
 With Swipe actions enabled, swiping left on a phone Inbox update reveals
 its available controls. **Snooze** opens the time choices. **Mark done**
 offers Undo. The controls share the row’s height with its content so that
 wrapped labels stay inside the row.
 
-With **Chat workspace** on, editable chats on this Station in Chats offer **More →
-Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
-and the same full-height sheet as Usage on phones. A jump closes the sheet.
+With **Chat workspace** on, editable chats on this Station in Chats offer **Jump
+to a turn…** in **More**, and **Details** holds the chat's Work. Details uses the
+inline inspector on wide screens and, on phones, a sheet that opens at its
+content's height (it opens short, sections folded) and drags to full height.
+A jump closes the sheet.
 
-The classic chat header's **⋯** menu holds **Chat inventory** (the full reader) and
-**Browse turns** on desktop and phones; the **This chat** card's footer link
-opens the compact inventory beside the transcript. Keeping secondary actions there avoids wrapping the
-phone header onto a second line (#4192). This is separate from the compact Basis/answer inspection described
-above. Selecting a row reveals detail inline within the existing scrollable
-reader. Closing the full reader returns focus to the menu button. Closing the
-compact inventory restores focus to the **This chat** chip, then to the card's
-**Chat inventory** button when the card has room again.
+The classic chat header's **⋯** menu holds **Browse turns** on desktop and
+phones, and its Details control (⌘I) opens one **Details** sheet with Setup,
+Usage and Work; on a phone the Chat actions sheet offers the same Details row.
+Keeping secondary actions there avoids wrapping the phone header onto a second
+line (#4192). Selecting a Work row reveals detail inline within the sheet's
+scrollable body, and closing the sheet returns focus to the control that opened
+it.
 
 ### Coding tools on phones
 
@@ -581,50 +572,64 @@ Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
 (14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
 the shared `Dialog`'s title included, use `--k-text-xl` (22px). That includes
-the Chat settings and Agent & model sheet titles, which their own rules would
+the Agent & model sheet title, which its own rules would
 otherwise set at a body size. A sheet's menu
 rows are at least 44px tall and their labels start on the heading's left edge,
 in the composer's menus as in the chat menu. Those kit tokens follow the
 person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-With the Chat workspace preview off, Chats list cards allow two lines for the title. The
-metadata reads project first, then agent, as it does on Home. The status
-column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
-Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+On Home, the metadata reads project first, then agent, and the status column
+shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
+an active turn uses compact elapsed time such as `1m` or `1h 34m`.
 A running row with no recorded start leaves the time slot blank. Sub-agent
 work without an open turn shows its last activity instead, on phones and
-desktop alike. When the watchdog detects silence, the status reads
-**No progress** and the time slot shows
+desktop alike. When the watchdog detects silence, the status reads **Quiet**
+and the time slot shows
 elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
-is known, the slot shows `quiet 5m`. The hover card shows the same durations
-as the row. Screen readers get the durations in words.
+is known, the slot shows `quiet 5m`. Where the word stands right beside the
+time, as in the hover card, only the quiet time follows it: `Quiet · 5m`. Screen readers get the durations in words.
 
-With the Chat workspace preview on, Chats rows put the project and run time
-above a title that can wrap to two lines. The chat’s recorded Station, a
-branch that differs from its recorded comparison base, and a failure reason
-appear below the title when available. On desktop, open **Row details** from
-the Chats toolbar. On phones, find the same choices under **Actions for
-Chats**. These choices control the indicators at the lower right and are
-saved on this device. Issues and browser tabs are optional reads and start
-off. Approvals and swipe actions remain in the phone list. With the preview
-on or off, a Chats row's approval that can be answered there folds to one
+Every chat and Task has one row, in the Chats list on every screen and in the
+sidebar: the project, the state and the time above the name, and the agent's icon
+beside the name, which can wrap to two lines. A screen reader hears the name
+first and the agent by name. Holding a row on a phone shows the agent's name
+beside **1 selected**. A state has its word beside the time. Three states show
+less: a working chat shows its turning mark, an idle one its age, and a row under
+a heading that already says the word shows the mark. A run that has reported
+nothing for a while says so once, with how long: **Quiet · 4m**. The word stays under
+**Pinned** and **Earlier**, in the sidebar and in search results. The chat’s
+recorded Station, a branch that differs from its recorded comparison base, and a
+failure reason appear below the title when available. In dark, a phone's row is a
+card one step lighter than the list. On desktop, find **Row details** in the
+Chats list's filter menu. On phones, find the same choices under **Actions for
+Chats**. They control the agent's icon and the indicators at the lower right, and
+are saved on this device. Issues and browser tabs are optional reads and start
+off. A Chats row's approval that can be answered there folds to one
 line, the request's summary and a **Review** toggle at least 44px tall, below
 the row's primary action; **Review** unfolds the request and its decisions. A
 read-only row, or one without displayable request content, shows no decision
 controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list, which runs to the bottom: only the button covers a row, and the list keeps room at its end so the last row scrolls clear of it. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
 **Chats** whenever its collapsed bar names the list, with or without a chat open
-behind the list, and aligns it left as the dock opens. **Browse all conversations**
-opens the saved conversation list.
+behind the list, and aligns it left as the dock opens.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
-The desktop inbox and collapsed dock bar share
+With Chat workspace on, a computer's closed bottom panel keeps its tab bar by
+default. **Hide this bar** leaves a corner button, also used with Chat workspace
+off ([RegionChromeBar](../../src-ui/src/workspace-panes/RegionChromeBar.tsx)).
+Chats shows one mark for the highest priority among chats that need you, working
+chats and unread replies, in that order. The corner button takes no row.
+The page keeps `--closed-dock-size` free at its end,
+so whatever is under the button scrolls clear of it, and a page that fills its
+height ends above it. Above a page's Save bar it moves up. Drag it up, or press it,
+to open the dock.
+The desktop inbox and the phone's dock bar share
 [NewChatAction](../../src-ui/src/components/NewChatAction.tsx).
 An open desktop dock or visible full-screen Chat pane with no conversation
 shows the [start composer](../design/chat-composer.md) directly. The composer
@@ -646,10 +651,10 @@ beside a separate Talk control. The bar sits a small inset in from the screen ed
 Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
 The new-chat composer's controls are one row at every width from 320px:
 Attach, voice and More, then Agent & model, then Start with its whole label.
-Agent & model gives up its width first: it shows the model's short name
-(**GLM-5.4** for `zai-coding-plan/GLM-5.4`), and where even that does not fit
-it shows its marks alone and the location line under the box says **Uses** and
-the model. A removable chip, a second start action or **Sign in and start**
+Agent & model shows the Agent above the short model name in a narrow bar
+(**GLM-5.4** for `zai-coding-plan/GLM-5.4`). Where the names cannot fit,
+the marks and caret still open the picker. The accessible name keeps the
+full selection. A removable chip, a second start action or **Sign in and start**
 moves the start actions to a second row
 ([design](../design/chat-composer.md)). Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
@@ -1036,8 +1041,9 @@ its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
-behind the one on screen: a green dot while any of them is working, and the
-number with unread replies. The same facts are its description.
+behind the one on screen, without a number: a full dot when one needs the
+person, else the turning ring while one is working, else an empty ring for
+unread replies. All of it, with the numbers, is its description.
 The first time a chat opens, its title, the line under it and Back show while the
 rest of the bar loads
 ([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).
@@ -1045,8 +1051,8 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze and
-Mark done; Mark done settles or dismisses each row as a single row would, and
+choose **Select conversations** to select rows. The tray offers Snooze,
+Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row
 ([`inboxSelectionStill.ts`](../../src-ui/src/components/chat-dock/inboxSelectionStill.ts)):

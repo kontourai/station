@@ -66,3 +66,16 @@ export function modelConnectionFixture(
     ...overrides,
   };
 }
+
+/** Engines on a Station with Git installed and GitHub set up but signed out. */
+export const stationToolReads: Readonly<Record<string, unknown>> = {
+  '/api/coding/git/ready': { success: true, data: { ready: true } },
+  '/api/github-tool': {
+    success: true,
+    data: { found: 'station', version: '2.108.0', number: 'fixture.1' },
+  },
+  '/api/projects/repository-providers/github/account': {
+    success: true,
+    data: { login: null },
+  },
+};

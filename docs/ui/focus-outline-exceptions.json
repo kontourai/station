@@ -33,6 +33,11 @@
     },
     {
       "path": "src-ui/src/components/chat-start/StartComposer.css",
+      "selector": ".start-composer[data-rest]:has(.start-composer__input:focus) > .start-composer__box",
+      "reason": "Home's one-line message box draws its frame on the form, so the form draws the 2px focus ring around all of it while the field is focused, and the box inside it draws none of its own."
+    },
+    {
+      "path": "src-ui/src/components/chat-start/StartComposer.css",
       "selector": ".start-composer[tabindex=\"-1\"]:focus",
       "reason": "The start box takes programmatic focus only when the control that held it is gone, such as Sign in once the engine is signed in. It is no control and no Tab stop. Every control inside keeps its ring. Pinned by src-ui/src/__tests__/start-composer-layout.browser.test.tsx."
     },
@@ -235,6 +240,26 @@
       "path": "src-ui/src/components/project-sidebar/ProjectSidebar.css",
       "selector": ".sidebar:not(.sidebar--collapsed) :is(.sidebar__project-row-main, .sidebar__board-row-main) > .sidebar__project-btn",
       "reason": "The row draws the ring while its button has keyboard focus, as it draws the fill: the button ends before the row's small buttons, and a ring at its edge would cut the fill in two. The small buttons keep the global ring."
+    },
+    {
+      "path": "src-ui/src/views/home/dashboard/HomeBoard.css",
+      "selector": ".home-board h2:focus",
+      "reason": "A heading of Home's board takes focus only from code, after the control that had it is gone; it shows the 2px ring for the keyboard (.home-board h2:focus-visible)."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatListBar.css",
+      "selector": ".chat-list-bar__field > input",
+      "reason": "The search field of the chat list (.chat-list-bar__field) is what a person sees as the input, with the filter inside it. It draws the 2px ring and the focus colour while its input has keyboard focus; its buttons keep the global ring."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatListBar.css",
+      "selector": ".chat-list-bar__field > input:focus-visible",
+      "reason": "The search field of the chat list (.chat-list-bar__field) is what a person sees as the input, with the filter inside it. It draws the 2px ring and the focus colour while its input has keyboard focus; its buttons keep the global ring."
+    },
+    {
+      "path": "src-ui/src/components/chat/QueuedMessages.css",
+      "selector": ".queued-messages__list[data-unsent]:focus:not(:focus-visible)",
+      "reason": "The list of messages that weren't sent takes focus only from code, when a \"Not sent\" row elsewhere leads to it (tabIndex -1). With the keyboard it keeps the global ring (:focus-visible is left out here)."
     }
   ]
 }

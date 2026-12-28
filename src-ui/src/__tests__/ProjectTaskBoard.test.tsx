@@ -246,7 +246,7 @@ describe('ProjectTaskBoard', () => {
       1,
     );
     const card = within(lane('In progress')).getByRole('article');
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
     expect(within(card).queryByText(/^(Active|Updated) /)).toBeNull();
     const title = within(card).getByRole('link', { name: 'Work running' });
     const pullRequest = within(card).getByRole('button', {
@@ -297,16 +297,18 @@ describe('ProjectTaskBoard', () => {
     render(<Harness tasks={tasks} />);
     expect(cardTitles('In progress')).toEqual(['Work approval']);
     expect(
-      within(lane('In progress')).getByText('Waiting on you'),
+      within(lane('In progress')).getByText('Claude Code needs your approval'),
     ).toBeTruthy();
     expect(
       within(lane('In progress')).queryByText(/^(Active |Updated |Working)/),
     ).toBeNull();
     expect(screen.queryByRole('region', { name: 'Needs you' })).toBeNull();
     const shelf = screen.getByRole('button', {
-      name: /Blocked · 1 · 1 waiting on you/,
+      name: 'Blocked · 1 waiting on you',
     });
     expect(shelf.getAttribute('aria-expanded')).toBe('false');
+    // A shelf on which nothing waits still says how many it holds.
+    expect(screen.getByRole('button', { name: 'Backlog · 0' })).toBeTruthy();
     fireEvent.click(shelf);
     expect(screen.getByRole('link', { name: 'Work blocked' })).toBeTruthy();
   });
@@ -343,7 +345,7 @@ describe('ProjectTaskBoard', () => {
     expect(
       within(card).getByRole('button', { name: /Check delivery/ }),
     ).toBeTruthy();
-    expect(within(card).getByText('Working')).toBeTruthy();
+    expect(within(card).getByText('Claude Code is working')).toBeTruthy();
     expect(card.textContent).not.toContain('private fixture message');
     view.unmount();
     activeChatsStore.removeChat('delivery-chat');
@@ -362,7 +364,9 @@ describe('ProjectTaskBoard', () => {
       ],
     });
     render(<Harness tasks={tasks} />);
-    expect(within(lane('In progress')).getByText('Working')).toBeTruthy();
+    expect(
+      within(lane('In progress')).getByText('Claude Code is working'),
+    ).toBeTruthy();
     expect(screen.queryByText('Failed')).toBeNull();
   });
 
@@ -390,6 +394,49 @@ describe('ProjectTaskBoard', () => {
       1,
     );
     expect(cardTitles('In progress')).toEqual(['Work approve']);
+  });
+
+  test('on a phone the filter goes to a lane with a match, once', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const review = task('review', { status: 'review' });
+    const derivation = deriveTaskLane({
+      task: review,
+      session: undefined,
+      pullRequests: [],
+    });
+    const board = (filtered: boolean) => (
+      <ProjectTaskBoard
+        partition={partitionTaskBoard([derivation])}
+        derivations={new Map([[review.id, derivation]])}
+        presentations={new Map()}
+        tasks={new Map([[review.id, review]])}
+        settled
+        filtered={filtered}
+        onOpenTask={vi.fn()}
+        onAction={vi.fn()}
+      />
+    );
+    const pressed = (name: string) =>
+      screen.getByRole('button', { name }).getAttribute('aria-pressed');
+    try {
+      const { rerender } = render(board(false));
+      expect(pressed('To do · 0')).toBe('true');
+      rerender(board(true));
+      expect(pressed('In review · 1')).toBe('true');
+      // An empty lane can still be chosen while the filter is on.
+      fireEvent.click(screen.getByRole('button', { name: 'To do · 0' }));
+      rerender(board(true));
+      expect(pressed('To do · 0')).toBe('true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test('a kept PR shows its own status and its refresh never dates the Task', () => {
@@ -465,7 +512,7 @@ describe('ProjectTaskBoard', () => {
       card('engine').getByText('Waiting for another engine to start'),
     ).toBeTruthy();
     expect(
-      card('limit').getByText('Waiting on you · Usage limit reached'),
+      card('limit').getByText('Failed · Usage limit reached'),
     ).toBeTruthy();
     expect(card('scheduled').getByText('Waiting')).toBeTruthy();
     expect(

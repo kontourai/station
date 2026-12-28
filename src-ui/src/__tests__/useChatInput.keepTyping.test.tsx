@@ -8,16 +8,22 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 type SendOptions = {
+  onAccepted?: (receipt: { providerTurnId: string }) => void;
+  onQueued?: () => void;
+  preserveComposer?: boolean;
+  queueOnBusy?: boolean;
   onDurable?: () => void;
   takenText?: { left(): void; giveBack(): void };
 };
 /** A send as Station makes it: each step happens when the test says so. */
 interface Leaving {
+  files: unknown;
+  options: SendOptions;
   text: string;
   leave(): void;
   refuse(): void;
@@ -74,13 +80,15 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
       _agent: string,
       _conversation: string,
       text: string,
-      _files: unknown,
+      files: unknown,
       _context: unknown,
       _turn: unknown,
       options: SendOptions,
     ) =>
       new Promise((settle) => {
         sends.push({
+          files,
+          options,
           text,
           leave: () => options.takenText?.left(),
           refuse: () => options.takenText?.giveBack(),
@@ -148,9 +156,48 @@ beforeEach(() => {
 });
 afterEach(async () => {
   for (const send of sends) await settle(send, true);
+  // Unmount flushes any pending autosave. Clear the saved draft afterwards.
+  cleanup();
   chatDraftsStore.clear(CHAT);
   activeChatsStore.removeChat(CHAT);
 });
+
+test.each(['sent', 'queued'])(
+  'a request through the parent leaves its draft and files alone (%s)',
+  async (kind) => {
+    const { type, result } = chat();
+    type('Unfinished notes');
+    const attachment = {
+      id: 'file',
+      name: 'note.txt',
+      type: 'text/plain',
+      size: 1,
+      data: 'YQ==',
+    };
+    act(() => activeChatsStore.updateChat(CHAT, { attachments: [attachment] }));
+    const message = 'For “Review routes”: Check the ferry.';
+    const pending = result.current.askParent(message);
+    await reaches(1);
+    const send = sends[0]!;
+    expect(send.text).toBe(message);
+    expect(send.files).toEqual([]);
+    expect(send.options).toMatchObject({
+      preserveComposer: true,
+      queueOnBusy: true,
+    });
+    if (kind === 'sent')
+      send.options.onAccepted?.({ providerTurnId: 'confirmed' });
+    else send.options.onQueued?.();
+    await settle(send, true);
+    expect(await pending).toEqual(
+      kind === 'sent' ? { kind, messageId: 'turn-input:confirmed' } : { kind },
+    );
+    expect(box()).toBe('Unfinished notes');
+    expect(activeChatsStore.getSnapshot()[CHAT]?.attachments).toEqual([
+      attachment,
+    ]);
+  },
+);
 
 test('Enter empties the box at once, and what is typed next stays whole', async () => {
   const { type, enter } = chat();

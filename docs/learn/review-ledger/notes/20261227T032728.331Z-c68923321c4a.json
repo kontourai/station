@@ -1,0 +1,11 @@
+{
+  "revision": "1ff753bdcdd69dc4f213780401e910563ad542b8",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Read the changed passage and the pages that cite it: they link to it and repeat none of the changed sentences.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the changed passage and the pages that cite it: they link to it and repeat none of the changed sentences.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the changed passage and the pages that cite it: they link to it and repeat none of the changed sentences.","inputs":["docs/reference/api.md"]}
+  ]
+}

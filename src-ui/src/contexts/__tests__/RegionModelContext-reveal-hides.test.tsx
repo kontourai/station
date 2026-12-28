@@ -11,6 +11,7 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { MOBILE_MEDIA_QUERY } from '../../hooks/useIsMobile';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import {
@@ -63,6 +64,7 @@ async function mount() {
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Probe />
         </RegionModelProvider>
       </NavigationProvider>

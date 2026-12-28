@@ -1,36 +1,36 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HomeLifecycleLabel } from '../../utils/lifecycle-priority';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { memoryOf } from '../../views/home/remembered-state';
 
 /**
- * How long a row's new lifecycle must hold before the list shows it. The
- * inbox groups and sorts by lifecycle, so a state that flickers — a turn
- * that reads idle for a moment while a reconnect catches up, a snapshot and
- * a live event briefly disagreeing — would move the row between the Running
- * and Idle lanes and back. Held, a blip never reaches the screen.
+ * How long a chat must have stopped before the list shows it. The inbox
+ * groups and sorts by lifecycle, so a turn that reads idle for a moment while
+ * a reconnect catches up, or while a snapshot and a live event disagree, would
+ * move its row out of Running and back. Held, that never reaches the screen.
  */
 export const LIFECYCLE_HOLD_MS = 1_200;
 
-/**
- * Never held, in either direction: a state that asks the user to act (the
- * "Needs you" lane is exactly `Needs attention`) must never wait to appear,
- * and once answered it must not linger there as a stale ask.
- */
+/** A state that asks the person to act never waits to appear. */
 const IMMEDIATE = new Set<HomeLifecycleLabel>(['Needs attention', 'Failed']);
 
 interface Held {
   shown: HomeLifecycleLabel;
+  /** Whether Station has said how this row stands, or only this device. */
+  known: boolean;
+  /** Shown from this device's memory, which Station's word replaces. */
+  fromMemory: boolean;
   pending?: HomeLifecycleLabel;
   pendingSince?: number;
 }
 
 /**
- * The items with each row's lifecycle held through brief changes (see
- * `LIFECYCLE_HOLD_MS`). Only a move into or out of `Running` is held — that
- * is the state that flickers. A row's first appearance, a change into or out of an
- * act-now state, and every other change show at once. Rows that are
- * not being held keep their identity, and when nothing is held the input
- * array itself is returned, so memoized grouping downstream is undisturbed.
+ * The items with each row held in `Running` through a brief pause (see
+ * `LIFECYCLE_HOLD_MS`). Only the way out is held: a chat somebody has just
+ * written to says at once that it works, and every other change shows at once
+ * too. Rows that are not being held keep their identity, and when nothing is
+ * held the input array itself is returned, so memoized grouping downstream is
+ * undisturbed.
  */
 export function useHeldLifecycles(
   items: HomeWorkItem[],
@@ -45,27 +45,31 @@ export function useHeldLifecycles(
   const result = items.map((item) => {
     seen.add(item.id);
     const actual = item.lifecycleLabel;
+    // Station's answer brings its session; until then a chat is this device's
+    // saved one, which reads as resting whatever it is doing.
+    const fromMemory = memoryOf(item) !== undefined;
+    const known = item.orchestrationThreadId !== undefined;
     const entry = held.current.get(item.id);
     if (
       !entry ||
-      entry.shown === actual ||
+      entry.shown !== 'Running' ||
+      actual === 'Running' ||
       IMMEDIATE.has(actual) ||
-      IMMEDIATE.has(entry.shown) ||
-      // Only moves into or out of "in motion" flicker (a turn that reads
-      // idle for a beat mid-reconnect); leaving Draft, a failure clearing,
-      // and the like are real events and show at once.
-      (entry.shown !== 'Running' && actual !== 'Running')
+      // After a reload nothing is on screen yet that could flicker: Station's
+      // first word replaces what this device remembered.
+      (known && !entry.known && entry.fromMemory)
     ) {
-      held.current.set(item.id, { shown: actual });
+      held.current.set(item.id, { shown: actual, known, fromMemory });
       return item;
     }
+    entry.known = known;
     if (entry.pending !== actual) {
       entry.pending = actual;
       entry.pendingSince = now;
     }
     const due = (entry.pendingSince ?? now) + holdMs;
     if (now >= due) {
-      held.current.set(item.id, { shown: actual });
+      held.current.set(item.id, { shown: actual, known, fromMemory });
       return item;
     }
     nextDue = nextDue === undefined ? due : Math.min(nextDue, due);

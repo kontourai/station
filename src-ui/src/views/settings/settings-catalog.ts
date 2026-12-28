@@ -965,7 +965,6 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'chat-return-behavior',
     title: 'Return in chat',
     section: 'chat',
-    conditional: 'chat-workspace',
     keywords: ['enter key', 'send message', 'newline'],
     configKeys: ['chatReturnBehavior'],
   },
@@ -1017,16 +1016,31 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'chat-dock-position',
-    title: 'Dock position',
+    title: 'Chat panel position',
     section: 'chat',
-    keywords: ['chat layout', 'layout and panes', 'left', 'right', 'bottom'],
+    keywords: [
+      'chat layout',
+      'layout and panes',
+      'dock position',
+      'left',
+      'right',
+      'bottom',
+    ],
     configKeys: ['dockSlotPlacement'],
   },
   {
-    id: 'chat-dock-auto-hide',
-    title: 'Auto-hide chat dock',
+    id: 'closed-panel-bar',
+    title: 'Show a bar for the closed bottom panel',
     section: 'chat',
-    keywords: ['collapse idle dock'],
+    keywords: ['chat layout', 'layout and panes', 'hide bar', 'tabs', 'dock'],
+    configKeys: ['closedPanelBar'],
+    conditional: 'chat-workspace',
+  },
+  {
+    id: 'chat-dock-auto-hide',
+    title: 'Auto-hide the chat panel',
+    section: 'chat',
+    keywords: ['collapse idle dock', 'chat dock', 'close panel'],
     configKeys: ['chatDockAutoHide'],
   },
   // #90 D9: the float-over-chat's auto-show preference, also in the in-chat
@@ -1037,18 +1051,6 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['float over chat', 'mini player', 'browser', 'agent browser'],
     configKeys: ['featureSettings'],
-  },
-  {
-    id: 'confirm-conversation-delete',
-    title: 'Ask before deleting a conversation',
-    // #2182: moved from `appearance`. Whether deleting a conversation asks
-    // first is a fact about conversations, not about how the app looks; it
-    // sat under Appearance only because Appearance was where the device
-    // toggles happened to live before Chat existed. Its id is unchanged, so
-    // every `highlight=` link still resolves and heals to the new view.
-    section: 'chat',
-    keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
-    configKeys: ['confirmConversationDelete'],
   },
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.

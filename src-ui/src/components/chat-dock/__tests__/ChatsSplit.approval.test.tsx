@@ -126,7 +126,6 @@ test('a chat waiting on approval is answered from the column beside the open cha
           onOpenConversation={vi.fn()}
           onOpenSession={vi.fn()}
           onCloseChat={vi.fn()}
-          onOpenHistory={vi.fn()}
           workFacts={
             new Map<string, WorkFacts>([['waiting', { attention: 'approval' }]])
           }

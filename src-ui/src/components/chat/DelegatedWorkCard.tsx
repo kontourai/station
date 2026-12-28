@@ -18,6 +18,7 @@ import {
   childWorkUsageClauses,
   formatChildWorkElapsed,
 } from '../../utils/child-work-display';
+import { markdownPreviewLine } from '../../utils/markdownPreviewLine';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import { Button } from '../Button';
@@ -30,8 +31,8 @@ import {
   ArrowDownGlyph,
   ArrowRightGlyph,
   CheckGlyph,
+  InfoGlyph,
   TerminalGlyph,
-  WarningGlyph,
 } from '../icons/Glyph';
 import { StationRunLabel } from '../StationRunLabel';
 import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
@@ -40,42 +41,6 @@ import { ChildWorkIdentity } from './ChildWorkIdentity';
 import { LazyChildWorkInstructionPanel } from './LazyChildWorkInstructionPanel';
 import { LazyMarkdown } from './LazyMarkdown';
 import './SubagentTranscriptCard.css';
-
-const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+/;
-
-/** One Markdown line as the plain text it renders: no block markers, code
- * spans, emphasis or link syntax. */
-function plainMarkdownLine(line: string): string {
-  // A code fence line renders as no text.
-  if (/^(?:`{3,}|~{3,})/.test(line.trim())) return '';
-  return line
-    .trim()
-    .replace(/^(?:#{1,6}\s+|>\s*)+/, '')
-    .replace(LIST_ITEM, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/(`+)([^`]*?)\1/g, '$2')
-    .replace(/`/g, '')
-    .replace(/(\*\*|__)(.+?)\1/g, '$2')
-    .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
-    .trim();
-}
-
-/**
- * The collapsed card's one line of the result (#4266): Markdown stripped, so
- * a cut never leaves a stray backtick, and a first line that introduces a
- * list ("Found three issues:") followed by the list's first item.
- */
-export function subagentSummaryPreview(markdown: string): string {
-  const lines = markdown.split(/\r?\n/);
-  const firstIndex = lines.findIndex((line) => plainMarkdownLine(line));
-  if (firstIndex < 0) return '';
-  const first = plainMarkdownLine(lines[firstIndex]!);
-  if (!first.endsWith(':')) return first;
-  const item = lines
-    .slice(firstIndex + 1)
-    .find((line) => LIST_ITEM.test(line.trim()) && plainMarkdownLine(line));
-  return item ? `${first} ${plainMarkdownLine(item)}` : first;
-}
 
 export function DelegatedWorkCard({
   item,
@@ -146,7 +111,7 @@ export function DelegatedWorkCard({
       ? item.progress
       : undefined
     : summary
-      ? subagentSummaryPreview(summary) || undefined
+      ? markdownPreviewLine(summary) || undefined
       : undefined;
   const usage = childWorkUsageClauses(item.usage);
   const cutOff = childWorkCutOff(item);
@@ -201,7 +166,7 @@ export function DelegatedWorkCard({
                 ) : status === 'completed' ? (
                   <CheckGlyph />
                 ) : status === 'interrupted' ? (
-                  <WarningGlyph />
+                  <InfoGlyph />
                 ) : (
                   <span className="subagent-card__hollow" aria-hidden="true" />
                 )}

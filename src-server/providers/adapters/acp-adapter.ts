@@ -85,6 +85,7 @@ import {
   MODEL_NOT_ADVERTISED_CODE,
   MODEL_SELECTION_RECEIPT_METADATA_KEY,
   modelSelectionReceipt,
+  PROVIDER_SESSION_START_FAILED_CODE,
   readApprovalMode,
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SESSION_REWIND_AFFECTED_PATHS_MAX,
@@ -518,9 +519,11 @@ const ACP_FAILURE_DETAIL_MAX_CHARS = 1000;
 
 /**
  * A failed ACP request's text, with the engine's own detail when it put one
- * in the JSON-RPC error's `data.message`. Grok answers a failed prompt
- * `-32603 Internal error` and says why only there (`data.message` "API
- * error (status 400 Bad Request): ..."). The detail is one line, redacted and bounded.
+ * in the JSON-RPC error's `data`. Grok answers a failed prompt
+ * `-32603 Internal error` and says why only in `data.message` ("API
+ * error (status 400 Bad Request): ..."). An engine built on the ACP SDK
+ * answers the same with a thrown error's text in `data.details`. The detail
+ * is one line, redacted and bounded.
  */
 function acpFailureMessage(error: unknown): string {
   const base = errorMessage(error);
@@ -528,10 +531,11 @@ function acpFailureMessage(error: unknown): string {
     error !== null && typeof error === 'object'
       ? (error as { data?: unknown }).data
       : undefined;
-  const raw =
+  const { message, details } =
     data !== null && typeof data === 'object'
-      ? (data as { message?: unknown }).message
-      : undefined;
+      ? (data as { message?: unknown; details?: unknown })
+      : {};
+  const raw = typeof message === 'string' ? message : details;
   if (typeof raw !== 'string') return base;
   const detail = redactSecrets(raw.replace(/\s+/g, ' ').trim());
   if (!detail || base.includes(detail)) return base;
@@ -639,6 +643,11 @@ export function acpEngineExitEndsLaunch(input: {
 }
 
 export interface AcpAdapterOptions {
+  /** An empty result clears the last failed chat start for this engine. */
+  onChatStart?: (
+    connectionId: string,
+    failure?: { at: string; detail: string },
+  ) => void;
   /**
    * The engine id this adapter's sessions and events carry. `acp` (the
    * default) for the registered ACP adapter; an engine that runs one of its
@@ -2040,6 +2049,18 @@ export class AcpAdapter implements ProviderAdapterShape {
     const tmpDir = engineSessionTmpDir(input.threadId);
     // Shared by relaunches: the start's failure quotes whichever launch spoke last.
     const stderrTail = createStderrTail();
+    let initializing = true;
+    let slowInitialization = false;
+    function flushCompleteLines() {
+      for (const line of stderrTail.drainComplete())
+        globalThis.process.stderr.write(redactSecrets(line) + '\n');
+    }
+    function finishInitialization() {
+      if (!initializing) return;
+      initializing = false;
+      for (const line of stderrTail.lines())
+        globalThis.process.stderr.write(redactSecrets(line) + '\n');
+    }
     const launchProcess = (
       floor: OpenCodeApprovalFloor | undefined,
       openCode2: boolean,
@@ -2081,11 +2102,13 @@ export class AcpAdapter implements ProviderAdapterShape {
             logger,
           }),
         logger,
-        // Piped rather than inherited so a start that dies can quote the
-        // engine; still passed through to Station's own stderr as before.
+        // During initialization log the final diagnosis once, after both
+        // pipes settle. A line can arrive split across several chunks.
         onStderr: (chunk: string) => {
           stderrTail.push(chunk);
-          globalThis.process.stderr.write(chunk);
+          if (!initializing)
+            globalThis.process.stderr.write(redactSecrets(chunk));
+          else if (slowInitialization) flushCompleteLines();
         },
         onStderrEnd: stderrTail.end,
       });
@@ -2144,7 +2167,19 @@ export class AcpAdapter implements ProviderAdapterShape {
     record.hostImageLaunch = launchedRootOf(input.threadId);
 
     try {
-      await acpProcess.start();
+      // A silent initialize may never settle. Let complete diagnostics
+      // through after ten seconds, without failing or restarting the engine.
+      const report = setTimeout(() => {
+        slowInitialization = true;
+        flushCompleteLines();
+      }, 10_000);
+      report.unref?.();
+      try {
+        await acpProcess.start();
+      } finally {
+        clearTimeout(report);
+      }
+      finishInitialization();
       // Known from `initialize` on, so a subagent frame during session start
       // is read under the same identity.
       record.acpSubagentWires = acpSubagentWires(acpProcess.initResult);
@@ -3084,6 +3119,7 @@ export class AcpAdapter implements ProviderAdapterShape {
       if (!record.acpSubagentWires?.size)
         this.publish(acpChildWorkNotReportedEvent(input.threadId));
 
+      this.options.onChatStart?.(config.id);
       return session;
     } catch (caught) {
       // The engine's own "not signed in" answer is a refusal with a typed
@@ -3098,6 +3134,38 @@ export class AcpAdapter implements ProviderAdapterShape {
         closedBeforeStart && stderrSaysSignedOut(config, lastStderrLine);
       const signInRequired = isAcpAuthRequired(caught) || signedOutOnStderr;
       if (signInRequired) recordEngineSignInRefused(config);
+      // Until initialize answers, we have sent neither a session request
+      // nor a prompt. Once it answers, a lost reply can hide a live session.
+      const exitedBeforeInitialize =
+        !signInRequired &&
+        closedBeforeStart &&
+        !record.startedPublished &&
+        acpProcess.initResult === null &&
+        (await acpProcessEndsSoon(acpProcess, ACP_PROCESS_EXIT_GRACE_MS)) &&
+        this.isCurrentGeneration(input.threadId, record.generation);
+      if (exitedBeforeInitialize) {
+        // One structured record for this exit, including earlier startup lines.
+        const lines = stderrTail.lines().map((line) => redactSecrets(line));
+        initializing = false;
+        const detail = lastStderrLine
+          ? redactSecrets(lastStderrLine)
+          : 'The engine exited before it connected.';
+        logger.warn?.(
+          {
+            connectionId: config.id,
+            engine: redactSecrets(config.name),
+            threadId: input.threadId,
+            ...(lines.length > 1 ? { earlierLines: lines.slice(0, -1) } : {}),
+            ...(lines.length || !lastStderrLine ? { detail } : {}),
+          },
+          'ACP process exited before initialization',
+        );
+        this.options.onChatStart?.(config.id, {
+          detail,
+          at: new Date().toISOString(),
+        });
+      }
+      finishInitialization();
       const error = signInRequired
         ? new SessionStartRefusedError(
             `${config.name} needs you to sign in before it can start a chat. ${
@@ -3107,14 +3175,19 @@ export class AcpAdapter implements ProviderAdapterShape {
             }`,
             ENGINE_SIGN_IN_REQUIRED_CODE,
           )
-        : closedBeforeStart && lastStderrLine
-          ? new Error(
-              redactSecrets(
-                engineFacingProbeMessage(caught, config, lastStderrLine),
-              ),
-              { cause: caught },
+        : exitedBeforeInitialize
+          ? new SessionStartRefusedError(
+              'The engine stopped before it could start the chat. Nothing was sent.',
+              PROVIDER_SESSION_START_FAILED_CODE,
             )
-          : caught;
+          : closedBeforeStart && lastStderrLine
+            ? new Error(
+                redactSecrets(
+                  engineFacingProbeMessage(caught, config, lastStderrLine),
+                ),
+                { cause: caught },
+              )
+            : caught;
       record.startFailure = error;
       // A Stop that landed while `session/new` was in flight ends the start
       // as a stop whatever the engine then said: the user asked for it, so a

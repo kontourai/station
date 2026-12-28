@@ -44,6 +44,17 @@ export interface StationPeopleSources {
    * way without a device it still knows.
    */
   readonly recordedLogins: () => readonly string[];
+  /**
+   * How many chats and automations are on record for these ids. Counting reads
+   * every chat's start, so an answer is kept for minutes unless asked `now`.
+   */
+  readonly recordedUnder?: (
+    ids: ReadonlySet<string>,
+    now?: boolean,
+  ) => {
+    readonly chats: number;
+    readonly automations: number;
+  };
   /** Include revoked members and invitations before a Project can disappear. */
   readonly sharingHistory?: () => {
     readonly memberIds: readonly string[];

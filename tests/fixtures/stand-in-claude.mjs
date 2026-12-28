@@ -9,10 +9,14 @@
  * - `log`: one line for every message it was given and what it did.
  *
  * "Work until it stops" runs one tool after another until the mode changes.
+ * "Ask which gate" asks the person a question and waits for the answer.
+ * "Say <word>" runs a tool on the word and answers with it.
+ * While a `hold` file is there, every other answer waits until it is gone.
  */
 import { randomUUID } from 'node:crypto';
 import {
   appendFileSync,
+  existsSync,
   readFileSync,
   realpathSync,
   writeFileSync,
@@ -155,6 +159,10 @@ function converse() {
     );
     finish(text, refused);
   };
+  const released = async () => {
+    while (existsSync(join(state, 'hold')))
+      await new Promise((resolve) => setTimeout(resolve, 100));
+  };
   const work = async () => {
     for (let step = 1; signedIn(); step += 1) {
       const id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
@@ -184,9 +192,71 @@ function converse() {
     }
     end();
   };
+  const repeat = (word) => {
+    const id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+    say([
+      {
+        type: 'tool_use',
+        id,
+        name: 'Bash',
+        input: { command: `echo ${word}-ran` },
+      },
+    ]);
+    send({
+      type: 'user',
+      parent_tool_use_id: null,
+      message: {
+        role: 'user',
+        content: [
+          { type: 'tool_result', tool_use_id: id, content: `${word}-result` },
+        ],
+      },
+    });
+    const text = `The answer is ${word}-answer.`;
+    say([{ type: 'text', text }]);
+    finish(text, false);
+    log('answered');
+  };
+  const asked = randomUUID();
+  const ask = () => {
+    const tool_use_id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+    const name = 'AskUserQuestion';
+    const input = {
+      questions: [
+        {
+          question: 'Which gate should I name?',
+          header: 'Gate',
+          multiSelect: false,
+          options: [
+            { label: 'North gate', description: 'By the ferry' },
+            { label: 'South gate', description: 'By the museum' },
+          ],
+        },
+      ],
+    };
+    say([{ type: 'tool_use', id: tool_use_id, name, input }]);
+    send({
+      type: 'control_request',
+      request_id: asked,
+      request: {
+        subtype: 'can_use_tool',
+        tool_name: name,
+        input,
+        tool_use_id,
+      },
+    });
+    log('asked');
+  };
   createInterface({ input: process.stdin })
     .on('line', (line) => {
       const message = JSON.parse(line);
+      if (
+        message.type === 'control_response' &&
+        message.response?.request_id === asked
+      ) {
+        end();
+        return;
+      }
       if (message.type === 'control_request') {
         send({
           type: 'control_response',
@@ -237,7 +307,9 @@ function converse() {
       log(`said ${JSON.stringify(words.slice(-60))}`);
       greet();
       if (words === 'Work until it stops.') void work();
-      else end();
+      else if (words === 'Ask which gate.') ask();
+      else if (words.startsWith('Say ')) repeat(words.slice(4));
+      else void released().then(end);
     })
     .on('close', () => process.exit(signedIn() ? 0 : 1));
 }

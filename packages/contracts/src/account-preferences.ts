@@ -16,7 +16,6 @@ export const ACCOUNT_PREFERENCE_KEYS = [
   'chatFontSize',
   'chatAnswerWidth',
   'chatDockAutoHide',
-  'confirmConversationDelete',
   'developerToolsEnabled',
   'modelPickerPreferences',
 ] as const satisfies readonly (keyof DeviceSettings)[];

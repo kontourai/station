@@ -1,0 +1,23 @@
+{
+  "revision": "4fd628a5bc73fbff95bfebe5a4632d6c0a972ee9",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Source review of GuestSharedTaskView and its tests confirms that the guest tab is Plan on entry and return. Saved edits appear there without a reload. TaskAudienceDialog calls the shared text the brief. Guests can read the plan but cannot edit it. The membership listener and notification tests cover one silent Inbox notice per eligible owner or inviter, excluding the new member. No live invitation, device test or delivery run.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The authentication adapter link still describes session validation and revocation. Naming the guest Plan tab and clarifying the notification after acceptance do not change the adapter contract.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guest guide already describes reading the plan while Chat reports new messages. The invitation guidance keeps the same roles, browser approval and sharing steps.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"README.md","note":"The sharing setup anchor is unchanged. The introduction refers to the brief as the shared document. The guest Plan tab is the read-only view of that text, and no permission to edit it was added.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The walkthrough now dates the older Task heading. The capture still shows a plan reopened after autosave. Its image and revision are unchanged, so the distinction between persistence and presentation and the historical editor findings still hold.","inputs":["docs/architecture/abstraction-review.md","docs/learn/walkthroughs.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Home row through HomeSurface, the shared Needs you model and the Devices destination. The phone ownership question uses Answer and has no chat to regroup. The Home press and Devices confirmation tests passed separately. The merged narrow bar still shrinks the gaps, stacks Agent and model and retains the compact controls. The selection message explains a waiting Task without changing eligibility, settlement or Undo.","inputs":["docs/design/chat-composer.md","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Projects and Tasks link still leads to the original saved Task examples. The revised caption dates the older Brief heading and names the current Plan controls. Neither the captured state nor the Starter launch sequence changed.","inputs":["docs/guides/starter-work.md","docs/learn/media.json","docs/learn/media.json#/captures/1"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the December 25 image, its unchanged digest and revision with the current Plan and Edit plan labels. The caption identifies the older Brief and Edit brief controls. This is one saved plan reopened after autosave, with no evidence of guest publication or a new capture.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/1"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the guest plan entry and operator editing steps against the dated caption. The December image illustrates a single saved plan. It establishes neither the two-reader update deadline nor shared access. The November phone and desktop examples remain separate.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","docs/learn/media.json#/captures/1"]}
+  ]
+}

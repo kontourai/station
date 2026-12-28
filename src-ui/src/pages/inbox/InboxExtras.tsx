@@ -1,0 +1,225 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
+import type { Notification } from '@kontourai/station-contracts/notification';
+import type { AttentionItem } from '@kontourai/station-sdk';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { AttentionDecisionReceipt } from '../../components/attention/AttentionCard';
+import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { TimeGlyph } from '../../components/icons/Glyph';
+import { ForYouRow } from '../../components/notifications/ForYouRow';
+import { useForYouSeen } from '../../components/notifications/for-you-seen';
+import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
+import type {
+  InboxUpdate,
+  useInboxUpdateCompletion,
+} from '../../components/notifications/inbox-updates';
+import { usePersonMentions } from '../../components/notifications/person-mentions';
+import {
+  formatSnoozeUntil,
+  type useInboxSnooze,
+} from '../../components/notifications/snooze';
+import {
+  ErrorState,
+  readFailureRetryable,
+  SkeletonList,
+} from '../../components/state';
+import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
+import {
+  attentionKindLabel,
+  notificationCategoryLabel,
+} from '../../utils/notificationLabels';
+
+/** A list kept to one line until somebody asks for it. */
+export function Folded({
+  label,
+  startOpen = false,
+  children,
+}: {
+  label: string;
+  startOpen?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <div className="inbox-page__folded">
+      <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
+        {label}
+      </DisclosureToggle>
+      {open && children}
+    </div>
+  );
+}
+
+function ExtraRow({
+  title,
+  detail,
+  children,
+}: {
+  title: string;
+  detail: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <span className="finished-row__mark" aria-hidden="true">
+        <TimeGlyph />
+      </span>
+      <span className="need-row__text">
+        <span className="need-row__title">{title}</span>
+        <span className="need-row__detail">{detail}</span>
+      </span>
+      {children}
+    </>
+  );
+}
+
+export function SnoozedEntries({
+  items,
+  notifications,
+  linked,
+  receiptFor,
+  snooze,
+}: {
+  items: readonly AttentionItem[];
+  notifications: readonly Notification[];
+  /** The request an exact link names, when it is one of these. */
+  linked?: string;
+  receiptFor: (item: AttentionItem) => string | undefined;
+  snooze: ReturnType<typeof useInboxSnooze>;
+}) {
+  const linkedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!linked) return;
+    const focusRow = () => linkedRow.current?.focus();
+    if (initialStartupIsActive()) return afterInitialStartup(focusRow);
+    focusRow();
+  }, [linked]);
+  const count = items.length + notifications.length;
+  if (count === 0) return null;
+  return (
+    <Folded
+      // A link that arrives later still opens the list it points into.
+      key={linked ?? 'snoozed'}
+      label={`${count} snoozed`}
+      startOpen={linked !== undefined}
+    >
+      <ul className="inbox-page__card">
+        {items.map((item) => {
+          const key = requestInstanceKey(item);
+          const receipt = receiptFor(item);
+          return (
+            <li
+              key={key}
+              ref={key === linked ? linkedRow : undefined}
+              className="inbox-page__extra"
+              tabIndex={key === linked ? -1 : undefined}
+            >
+              <ExtraRow
+                title={item.title}
+                detail={`${attentionKindLabel(item)} · back ${formatSnoozeUntil(item.snoozedUntil ?? '')}`}
+              >
+                {receipt ? (
+                  <AttentionDecisionReceipt item={item} label={receipt} />
+                ) : (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    pending={key === snooze.unsnoozingInstanceKey}
+                    pendingLabel="Waking…"
+                    disabled={snooze.unsnoozePending}
+                    onClick={() => snooze.unsnooze(item)}
+                  >
+                    Wake now
+                  </Button>
+                )}
+              </ExtraRow>
+            </li>
+          );
+        })}
+        {notifications.map((item) => (
+          <li key={item.id} className="inbox-page__extra">
+            <ExtraRow
+              title={item.title}
+              detail={`${notificationCategoryLabel(item.category)} · back ${formatSnoozeUntil(item.scheduledAt ?? '')}`}
+            />
+          </li>
+        ))}
+      </ul>
+    </Folded>
+  );
+}
+
+/** What failed before failures counted: one line, and one press to clear it. */
+export function EarlierFailures({
+  rows,
+  inbox,
+  completion,
+}: {
+  rows: readonly InboxUpdate[];
+  inbox: AttentionInboxController;
+  completion: ReturnType<typeof useInboxUpdateCompletion>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <Folded label={`${rows.length} earlier, not counted`}>
+      <div className="inbox-page__card inbox-page__card--updates">
+        <InboxUpdateRows rows={rows} inbox={inbox} completion={completion} />
+      </div>
+      <Button
+        variant="ghost"
+        tone="link"
+        size="sm"
+        onClick={() => completion.offer(rows, true)}
+      >
+        Mark all done
+      </Button>
+    </Folded>
+  );
+}
+
+/**
+ * What others wrote to the reader. Without `empty`, nothing at all until there
+ * is something.
+ */
+export function ForYou({ empty = null }: { empty?: ReactNode }) {
+  const { available, feed, mentions, open } = usePersonMentions();
+  const list = useForYouSeen(mentions);
+  if (!available) return null;
+  if (!feed.isError && mentions.length === 0)
+    return empty && feed.isLoading ? (
+      <SkeletonList count={1} label="Loading mentions" />
+    ) : (
+      empty
+    );
+  return (
+    <section className="inbox-page__section" aria-labelledby="inbox-for-you">
+      <div className="inbox-page__heading">
+        <h2 id="inbox-for-you">
+          For you {mentions.length > 0 && <span>{mentions.length}</span>}
+        </h2>
+      </div>
+      {feed.isError ? (
+        <ErrorState
+          variant="compact"
+          title="Couldn't load what is for you"
+          retrying={feed.isFetching}
+          onRetry={
+            readFailureRetryable(feed.error)
+              ? () => void feed.refetch()
+              : undefined
+          }
+        />
+      ) : (
+        <ul className="inbox-page__card" ref={list}>
+          {mentions.map((item) => (
+            <ForYouRow key={item.id} item={item} onOpen={open} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

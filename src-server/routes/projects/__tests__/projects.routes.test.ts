@@ -1898,10 +1898,7 @@ describe('Project Routes', () => {
     ).toMatchObject({ state: 'available', reason: { code: 'ready' } });
     expect(
       paneAvailability(nonGitProject, WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID),
-    ).toMatchObject({
-      state: 'not-configured',
-      reason: { code: 'missing-git-repository', source: 'context' },
-    });
+    ).toMatchObject({ state: 'available', reason: { code: 'ready' } });
 
     const withoutWorkspace = await requestCatalog();
     expect(

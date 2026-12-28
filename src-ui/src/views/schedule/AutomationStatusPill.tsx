@@ -16,6 +16,7 @@ const tone = {
   Running: 'active',
   Done: 'neutral',
   Missed: 'neutral',
+  Interrupted: 'neutral',
 } as const;
 
 export function AutomationStatusPill({

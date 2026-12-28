@@ -311,8 +311,11 @@ import type { ProposedChangeService } from '../../services/projects/proposed-cha
 import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import {
+  type AuthoredTaskGraph,
+  TaskGraphService,
+} from '../../services/projects/task-graph-service.js';
 import { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
@@ -1542,7 +1545,7 @@ export class StationRuntime {
   private knowledgeService!: KnowledgeService;
   private knowledgeStoreProvider!: KnowledgeStoreProvider;
   private fileTreeService!: FileTreeService;
-  private readonly taskGraphService: TaskGraphService;
+  private readonly taskGraphService: AuthoredTaskGraph;
   private runtimeSearch?: RuntimeSearch;
   private searchAdmissionStopped = false;
   private searchRetirementRequired = false;
@@ -1551,7 +1554,7 @@ export class StationRuntime {
     'claim' | 'release' | 'status'
   >;
   private readonly resolveTaskDispatchWorkspace: WorkspacePathResolver;
-  private taskDispatcher!: TaskDispatcher;
+  private taskDispatcher!: AuthoredTaskDispatcher;
   /** #4003: the one exact-identity tracker reader (host `gh` login). */
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
@@ -2860,6 +2863,15 @@ export class StationRuntime {
         // #4507: a Task worktree is never removed while a Session in it has a
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
+        stationId: () => this.stationEnvironmentId,
+        recordedChanges: {
+          store: this.orchestrationEventStore.recordedChangesStore(),
+          stationId: () => {
+            if (!this.stationEnvironmentId)
+              throw new Error('Station has not read its identity yet.');
+            return this.stationEnvironmentId;
+          },
+        },
       });
       this.promptSuggestions = new PromptSuggestions(
         () => this.configLoader.readAppConfigSync().promptSuggestions === true,
@@ -3109,8 +3121,17 @@ export class StationRuntime {
     );
   }
 
-  /** Plain-data engine connections used to resolve the built-in binding. */
-  private async listEngineConnections(checkTimeoutMs?: number): Promise<
+  /**
+   * Plain-data engine connections used to resolve the built-in binding. With
+   * `check: false` no engine is asked anything, and none reads as ready.
+   */
+  private async listEngineConnections({
+    checkTimeoutMs,
+    check = true,
+  }: {
+    checkTimeoutMs?: number;
+    check?: boolean;
+  } = {}): Promise<
     Array<{
       id: EngineConnectionId;
       type: string;
@@ -3135,13 +3156,14 @@ export class StationRuntime {
         includeModelConnections: false,
         concurrency: ENGINE_BINDING_CHECK_CONCURRENCY,
         checkTimeoutMs,
+        ...(check ? {} : { includePrerequisites: false }),
       })
     ).map((connection) => ({
       id: engineConnectionId(connection.id),
       type: connection.type,
       name: connection.name,
       enabled: connection.enabled,
-      status: connection.status,
+      status: check ? connection.status : 'unchecked',
       engineId: parseEngineId(connection.config.engineId),
       capabilities: connection.capabilities,
       // archive#1549: per connection, from the projection the picker
@@ -3166,7 +3188,7 @@ export class StationRuntime {
     const explicitConnectionId = appConfig.builtinAgentEngineConnectionId;
     const binding = await this.bindBuiltinEngine(
       appConfig,
-      connections ?? (await this.listEngineConnections()),
+      connections ?? (await this.enginesForBinding(appConfig)),
     );
     // Record an adoption so the choice stops being a per-boot guess. Reading
     // readiness again must never take back an engine that is already the
@@ -3192,14 +3214,28 @@ export class StationRuntime {
   > {
     const appConfig = await this.configLoader.loadAppConfig();
     if (appConfig.builtinAgentEngineConnectionId !== undefined) return;
-    const connections = await this.listEngineConnections(
-      RELOAD_ENGINE_CHECK_TIMEOUT_MS,
-    );
+    const connections = await this.listEngineConnections({
+      checkTimeoutMs: RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+    });
     await this.resolveBuiltinEngineBinding(appConfig, connections);
     // An engine just waited for in vain is not waited for again in this reload.
     return connections.some(({ unverified }) => unverified)
       ? connections
       : undefined;
+  }
+
+  /**
+   * A recorded choice stays, whatever its engine answers now, so nothing waits
+   * for that answer: Station opens, and whoever starts the engine asks it.
+   */
+  private enginesForBinding(
+    appConfig: AppConfig,
+    checkTimeoutMs?: number,
+  ): Promise<EngineConnections> {
+    return this.listEngineConnections({
+      checkTimeoutMs,
+      check: appConfig.builtinAgentEngineConnectionId === undefined,
+    });
   }
 
   /** Resolves the binding for use, and asks again later if it must wait. */
@@ -3228,9 +3264,10 @@ export class StationRuntime {
     defaultConnectionId: EngineConnectionId | null;
     connectionIds: EngineConnectionId[];
   }> {
-    const connections = await this.listEngineConnections();
+    const appConfig = await this.configLoader.loadAppConfig();
+    const connections = await this.enginesForBinding(appConfig);
     const binding = await this.computeBuiltinEngineBinding(
-      await this.configLoader.loadAppConfig(),
+      appConfig,
       connections,
     );
     return {
@@ -5028,7 +5065,10 @@ export class StationRuntime {
     const builtinEngineBinding = await this.bindBuiltinEngine(
       appConfig,
       settledConnections ??
-        (await this.listEngineConnections(RELOAD_ENGINE_CHECK_TIMEOUT_MS)),
+        (await this.enginesForBinding(
+          appConfig,
+          RELOAD_ENGINE_CHECK_TIMEOUT_MS,
+        )),
     );
     try {
       await this.rebuildDefaultAgent(
@@ -5563,6 +5603,7 @@ export class StationRuntime {
     return (this.stationPeople ??= stationPeopleSources({
       home: this.configLoader.getProjectHomeDir(),
       chatMakers: () => this.orchestrationEventStore.recordedSessionOwnerIds(),
+      chatsByMaker: () => this.orchestrationEventStore.recordedChatsByStarter(),
       membership: () => this.projectMembership?.service,
       localAccounts: () => this.localAccounts?.administration,
       groupPrincipalIds: () =>
@@ -5584,6 +5625,17 @@ export class StationRuntime {
    * exists.
    */
   private async reconcileDeviceOwners(): Promise<void> {
+    // First: nothing on this start has settled or deleted a device yet.
+    try {
+      this.environmentSecurityService.devicePairing.noteForgottenDevices(() =>
+        this.orchestrationEventStore.recordedDeviceChats(),
+      );
+    } catch (error) {
+      // It only counts for `station doctor`; the next start tries again.
+      this.logger.warn('Could not note the older devices with chats', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     await settleDeviceOwnersAtStartup({
       devicePairing: this.environmentSecurityService.devicePairing,
       ...this.stationPeopleSources(),
@@ -5638,6 +5690,10 @@ export class StationRuntime {
     const identity = await this.environmentSecurityService.initialize();
     this.logManagedCredentialSuspension();
     this.stationEnvironmentId = identity.environmentId;
+    // Not in the constructor: a history's entries name this Station.
+    this.trackTaskLifecycleWrite(this.assignmentClaimUpdates, () =>
+      this.taskGraphService.settleRecordedChanges(),
+    );
     try {
       await this.loadProjectSharing(identity.environmentId);
     } catch (error) {
@@ -6735,6 +6791,10 @@ export class StationRuntime {
           provider: 'task-dispatch',
           sourceSurface: 'e2e-task-room-control',
           fullAccessGrant: null,
+          author: {
+            kind: 'person',
+            person: { id: LOCAL_OPERATOR_PRINCIPAL_ID },
+          },
           ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
         });
         if (dispatched.kind !== 'dispatched')
@@ -7135,10 +7195,12 @@ export class StationRuntime {
       eventLogPath: this.eventLogPath,
       queryEventsFromDisk: (start, end, userId, options) =>
         this.eventLog.queryEvents(start, end, userId, options ?? {}),
+      forgetMonitoredChats: (ids) => this.eventLog.forget(ids),
       checkOllamaAvailability,
       buildRuntimeContext: () => this.buildRuntimeContext(),
       getAgentConfigurationRevision: () =>
         this.getStableAgentConfigurationRevision(),
+      getAgentConfigurationQueue: () => this.agentConfigurationMutationQueue,
       getAgentActivationFailure: (slug: string) =>
         this.agentActivationFailure(slug),
       reloadAgents: async () => this.reloadAgents(),

@@ -51,7 +51,7 @@ const ROUTES: {
   {
     name: 'home',
     path: '/',
-    ready: (page) => page.getByRole('heading', { name: 'Recent work' }),
+    ready: (page) => page.getByRole('heading', { name: 'Your projects' }),
   },
   {
     name: 'settings',

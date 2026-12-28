@@ -205,6 +205,7 @@ describe('account preference HTTP persistence', () => {
     const response = await f.call({
       chatShowReasoning: false,
       chatShowToolDetails: null,
+      confirmConversationDelete: false,
       diffWrap: true,
     });
     expect(response.status).toBe(200);
@@ -214,6 +215,7 @@ describe('account preference HTTP persistence', () => {
     expect(data.values).toMatchObject({ diffWrap: true });
     expect(data.values).not.toHaveProperty('chatShowReasoning');
     expect(data.values).not.toHaveProperty('chatShowToolDetails');
+    expect(data.values).not.toHaveProperty('confirmConversationDelete');
     expect(JSON.parse(await readFile(join(mainFile, stored!), 'utf8'))).toEqual(
       {
         schemaVersion: 1,
