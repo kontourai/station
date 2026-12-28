@@ -10,12 +10,13 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
-import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
+import {
+  type ContextMenuPoint,
+  useContextMenuGesture,
+} from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import {
-  isTouchContextMenu,
   requestsContextMenu,
   rowMenuPoint,
 } from '../../lib/native-context-menu';
@@ -227,23 +228,17 @@ export function ProjectSidebarRow({
     onNavigate?.();
   };
 
-  // The page is this project's own when no view or Board inside it is the
-  // current one; then that chip carries `aria-current` instead, as it does for
-  // every other destination in the rail.
   const openActions = () => setMenuRequest({});
-  const holdActions = useLongPress({
-    onLongPress: openActions,
-    onClick: handleClick,
-  });
-  // Capture the request now. The menu and the app-wide Mac keyboard
-  // listener can both still be downloading on the first gesture.
   const hasActions = !member && !collapsed;
-  const touchDown = useRef(false);
-  const endTouch = () => {
-    touchDown.current = false;
-  };
-  // Delegate to the row's buttons, including the lazy actions trigger.
-  // Native events from a portalled menu never pass through this row.
+  // The button owns the hold. The rest of the row also takes a right-click.
+  const gesture = useContextMenuGesture({
+    enabled: hasActions,
+    onOpen: (_, point, held) => {
+      setMenuRequest(held || phone ? {} : { point });
+      return true;
+    },
+  });
+  // The app-wide Mac key listener may still be loading on the first press.
   const bindMenu = useCallback(
     (row: HTMLDivElement | null) => {
       if (!row || !hasActions) return;
@@ -253,7 +248,12 @@ export function ProjectSidebarRow({
           if (!requestsContextMenu(event)) return;
           point = null;
         } else {
-          if (phone || touchDown.current) return;
+          if (
+            phone ||
+            (event.target instanceof Node &&
+              triggerRef.current?.contains(event.target))
+          )
+            return;
           const at = rowMenuPoint(event, row);
           if (at === undefined) return;
           point = at;
@@ -347,15 +347,7 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      <div
-        className="sidebar__project-row-main"
-        ref={bindMenu}
-        onPointerDown={(event) => {
-          touchDown.current = event.pointerType === 'touch';
-        }}
-        onPointerUp={endTouch}
-        onPointerCancel={endTouch}
-      >
+      <div className="sidebar__project-row-main" ref={bindMenu}>
         <button
           type="button"
           className={btnClass}
@@ -367,26 +359,10 @@ export function ProjectSidebarRow({
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
           onClick={handleClick}
-          {...(hasActions ? holdActions : {})}
-          onContextMenu={(event) => {
-            // Android may raise its own menu before the timer and cancel the touch.
-            if (
-              hasActions &&
-              (phone ||
-                touchDown.current ||
-                isTouchContextMenu(event.nativeEvent))
-            )
-              holdActions.onContextMenu(event);
-          }}
+          {...gesture}
           onPointerDown={(event) => {
             if (collapsed && menuOpen) event.preventDefault();
-            if (
-              hasActions &&
-              (phone ||
-                event.pointerType === 'touch' ||
-                event.pointerType === 'pen')
-            )
-              holdActions.onPointerDown(event);
+            else gesture.onPointerDown(event);
           }}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
