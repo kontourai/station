@@ -1653,6 +1653,7 @@ describe('gallery-main-attribution decisions', () => {
       planAttribution(failures.slice(0, 100), names, DEFAULT_MAX_SCREENS),
     ).toEqual({ screens: names.slice(0, 100).sort(), uncompared: [] });
     const plan = planAttribution(failures, names, DEFAULT_MAX_SCREENS);
+    if (!plan.screens) throw new Error(plan.reason);
     expect(plan.screens).toHaveLength(100);
     expect(plan.uncompared).toHaveLength(1);
     expect([...plan.screens, ...plan.uncompared].sort()).toEqual(
