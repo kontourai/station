@@ -579,6 +579,8 @@ The Connections hub answers four plain questions: **which computers can I use**,
   required, Setup required, Limited, Unreachable and a saved engine that never connected are **Needs
   attention**; Turned off (Disabled) and **Not allowed** by policy are **Off**; Found, not connected is **Found on
   this computer**. Off is a fifth group because a turned-off engine is a resting state, not a failure.
+  An engine whose last check failed reads **Check failed** and is under **Needs attention**. One that
+  answered, but not as asked, reads **Unclear answer**: it stays in its group, because it can be used.
 - **Implementation kinds stay behind the interface.** The default overview does not ask the
   user to choose between model connections, runtimes, engines, or ACP transports. Compatibility
   routes still lead to the correct existing detail screen.

@@ -17,7 +17,8 @@ The latest smoke result is reported separately as `not-tested`, `passed`, or
 `failed`. A failed smoke keeps independently proven catalog evidence visible,
 while its failure reason and next action remain explicit. Smoke proof is fresh
 for 24 hours; stale proof no longer promotes a connection to `smoke-passed`.
-The receipt must also match the current connection configuration. A newer
+The receipt must also match the current connection configuration, and goes when
+somebody signs the engine in or out, or saves or removes its key. A newer
 connection check can outrank an older smoke receipt; a passing smoke does not
 hide a later authentication refusal.
 
