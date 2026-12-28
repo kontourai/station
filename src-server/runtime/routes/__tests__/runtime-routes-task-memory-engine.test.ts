@@ -57,7 +57,14 @@ const support = vi.hoisted(() => ({
   options: undefined as
     | {
         threadInbox?: () =>
-          | { submit(input: unknown): { outcome: string } }
+          | {
+              submit(input: unknown): { outcome: string };
+              list(conversationId: string): {
+                clientTurnId: string;
+                state: string;
+                reasonCode?: string;
+              }[];
+            }
           | undefined;
       }
     | undefined,
