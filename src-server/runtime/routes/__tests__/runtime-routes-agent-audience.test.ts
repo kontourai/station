@@ -364,7 +364,9 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       tasks: graph,
       transcripts: orchestration,
     });
-    closers.unshift(() => runtimeSearch.close());
+    closers.unshift(async () => {
+      await runtimeSearch.close();
+    });
     const context = deepStub({
       approvalRegistry,
       featurePreviews,
