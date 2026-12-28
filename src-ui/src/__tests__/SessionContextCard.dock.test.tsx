@@ -75,6 +75,7 @@ const fixture = vi.hoisted(() => ({
   // Station created for the chat (`cwdManagedWorkspace`).
   cwd: '/work/demo',
   cwdManaged: false,
+  sessionProjectName: 'Demo project' as string | undefined,
   realExit: false,
   // #6067: the Station tools in chats preview, and the chat's Session
   // summary as Station returns it.
@@ -303,7 +304,7 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
     activeOrchestrationSession: fixture.orchestrationSession,
     activeOrchestrationSessionRead: 'present',
     gitStatus: fixture.git,
-    sessionProjectName: 'Demo project',
+    sessionProjectName: fixture.sessionProjectName,
     sessionDisplayCwd: fixture.cwd,
     sessionCwdManaged: fixture.cwdManaged,
     sessionCodingLayout: undefined,
@@ -550,6 +551,7 @@ beforeEach(() => {
   fixture.cardRowRenders = 0;
   fixture.cwd = '/work/demo';
   fixture.cwdManaged = false;
+  fixture.sessionProjectName = 'Demo project';
   fixture.realExit = false;
   fixture.stationToolsPreview = false;
   fixture.orchestrationSession = null;
@@ -816,6 +818,32 @@ describe('session context card visibility follows the dock body width', () => {
 
 describe('the Activity row speaks the status ladder', () => {
   test.each([
+    ['Completed', false],
+    ['Failed', true],
+  ] as const)(
+    '%s stands in Details in a word: %s',
+    async (lifecycleLabel, said) => {
+      fixture.chatWorkspace = true;
+      const updatedAt = Date.parse('2026-09-01T08:00:00.000Z');
+      fixture.inbox = [inboxRow({ lifecycleLabel, updatedAt })];
+      renderDock();
+      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+      const details = await screen.findByRole('dialog', { name: 'This chat' });
+      const status = details.querySelector(
+        '.session-context-card__summary .session-context-card__status',
+      );
+      expect(status?.textContent).toBe(said ? 'Failed' : undefined);
+      // The row's own time, not when the chat was begun.
+      expect(
+        details
+          .querySelector('.session-context-card__summary time')
+          ?.getAttribute('datetime'),
+      ).toBe(new Date(updatedAt).toISOString());
+    },
+  );
+
+  test.each([
     ['Running', 'Working'],
     ['Needs attention', 'Needs you'],
     ['Failed', 'Failed'],
@@ -954,13 +982,16 @@ describe('the card and its chip trade places without a snap', () => {
 describe('a folder Station made for the chat is named, not printed', () => {
   const MANAGED = `/home/me/.station/runtime/acp-workspaces/session/${'ab12'.repeat(16)}`;
 
-  test('the Workspace row says "Chat workspace" and keeps the hash path out of the text', async () => {
+  test('the Workspace row says that there is no Project, and keeps the hash path out of the text', async () => {
     fixture.cwd = MANAGED;
     fixture.cwdManaged = true;
+    fixture.sessionProjectName = undefined;
+    fixture.session = { ...SESSION, projectSlug: undefined };
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     const row = card()!.querySelector('.session-context-card__row')!;
-    expect(row.textContent).toContain('Chat workspace');
+    expect(row.textContent).toContain('No project');
+    expect(row.textContent).toContain('Private folder');
     expect(row.textContent).not.toContain('acp-workspaces');
     // The path is still there for whoever needs it, as the label's tooltip.
     expect(row.querySelector(`[title="${MANAGED}"]`)).not.toBeNull();
@@ -973,7 +1004,7 @@ describe('a folder Station made for the chat is named, not printed', () => {
     renderDock();
     await waitFor(() => expect(card()).not.toBeNull());
     const row = card()!.querySelector('.session-context-card__row')!;
-    expect(row.textContent).not.toContain('Chat workspace');
+    expect(row.textContent).not.toContain('Private folder');
     expect(row.textContent).toContain(MANAGED);
   });
 });

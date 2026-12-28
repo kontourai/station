@@ -7,11 +7,11 @@ import {
 import { inboxRowActions } from '../inbox-row-actions';
 
 test.each([
-  [false, 'Snooze until', 'Snooze: In 1 hour'],
-  [true, 'Snooze on this device until', 'Snooze on this device: In 1 hour'],
+  [false, 'Snooze until'],
+  [true, 'Snooze on this device until'],
 ])(
   'every menu says what is snoozed, and where only this device knows (%s)',
-  (onlyHere, heading, choice) => {
+  (onlyHere, heading) => {
     const actions = inboxRowActions({
       title: 'Export',
       now: Date.parse('2026-12-23T10:00:00Z'),
@@ -22,11 +22,11 @@ test.each([
     expect(new Set(snoozes.map(({ group }) => group))).toEqual(
       new Set([heading]),
     );
-    // A right-click menu has no headings, so each choice says it itself.
+    // The right-click menu has the same heading over the same choices.
     expect(
-      inboxContextActions(actions, document.createElement('button')).map(
-        ({ label }) => label,
+      inboxContextActions(actions, document.createElement('button')).filter(
+        ({ group }) => group === heading,
       ),
-    ).toContain(choice);
+    ).toHaveLength(snoozes.length);
   },
 );

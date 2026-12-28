@@ -558,7 +558,7 @@ describe.each(DEVICES)('shared primitives on a $name', (device) => {
             expect(dismiss.width, where).toBeGreaterThanOrEqual(44);
             expect(dismiss.height, where).toBeGreaterThanOrEqual(44);
           } else if (kind === 'turn') {
-            const message = await box('.toast-card__message');
+            const message = await box('.toast-card__text');
             const action = await box('.toast-card__action');
             expect(action.left, where).toBeGreaterThanOrEqual(message.right);
             expect(dismiss.left, where).toBeGreaterThanOrEqual(action.right);

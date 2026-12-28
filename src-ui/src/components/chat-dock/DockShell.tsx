@@ -17,6 +17,7 @@ import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { RegionSurfaceGlyph } from '../icons/RegionSurfaceGlyph';
 import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
+import { isClosedDockButton } from './closed-dock';
 import './DockShell.css';
 
 /**
@@ -129,6 +130,7 @@ export function DockShell({
       id={holdsChat ? 'chat-dock' : undefined}
       data-keyboard-hidden={hiddenForKeyboard ? '' : undefined}
       data-region={renderedRegion}
+      data-closed-dock={isClosedDockButton(chrome) ? '' : undefined}
       data-region-rail={folded || undefined}
       tabIndex={preview.enabled && isSidePanel ? -1 : undefined}
       // Chat keeps the parity-pinned "Dock" landmark. A second shell needs a
@@ -225,7 +227,7 @@ export function DockShell({
               <span className="chat-dock__resize-grip chat-dock__resize-grip--vertical" />
             </button>
           ))
-        ) : (
+        ) : isClosedDockButton(chrome) ? null : (
           <ChatDockResizeHandle
             ariaLabel={resizeLabel}
             mode={chrome.isMobile ? 'mobile-snap' : 'desktop-free'}

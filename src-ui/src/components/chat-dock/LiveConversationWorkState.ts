@@ -110,11 +110,10 @@ function useLiveConversationWorkState(
     },
     onError: () => {
       if (scope.isCurrent())
-        toastStore.show(
-          'Could not update this conversation. Try again.',
-          undefined,
-          8000,
-        );
+        toastStore.show('Could not update this conversation. Try again.', {
+          tone: 'error',
+          duration: 8000,
+        });
     },
   });
   const supported = scope.isCurrent() && query.data != null;
@@ -154,11 +153,10 @@ function useLiveConversationWorkState(
     },
     onError: () => {
       if (scope.isCurrent())
-        toastStore.show(
-          'Could not update this session. Try again.',
-          undefined,
-          8000,
-        );
+        toastStore.show('Could not update this session. Try again.', {
+          tone: 'error',
+          duration: 8000,
+        });
     },
   });
   const synced = useSyncedSnoozes(
@@ -288,7 +286,10 @@ function useSyncedSnoozes(
             void cache.invalidateQueries({ queryKey: key });
             // Woken since (409) or deleted (410): nothing the person can do.
             if (error.status !== 409 && error.status !== 410)
-              toastStore.show('Could not update this snooze.', undefined, 8000);
+              toastStore.show('Could not update this snooze.', {
+                tone: 'error',
+                duration: 8000,
+              });
           }
         },
       );

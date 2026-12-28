@@ -820,6 +820,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/restart-while-asked.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Work a restart cut off while its agent waited for an answer: with the chat on screen, one entry in the Inbox, the bell, Home and the list of chats until the person continues it or marks it done. Live because recovery and the list of what needs the person are the real server’s, over a real same-home restart. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
     path: 'tests/native-conversation-restart.spec.ts',
     bucket: 'smoke-live',
     surface: 'Chat / Orchestration',

@@ -118,6 +118,12 @@ export interface WorkFacts {
   station?: { id: string; label: string };
   attention?: WorkAttentionKind;
   attentionStartedAt?: number;
+  /**
+   * How many requests of this row stand open in the bell. Absent while the
+   * bell has not answered, and for a chat on another Station: then the row's
+   * own state says whether it needs the person.
+   */
+  openRequests?: number;
   activity?: WorkActivity;
   /**
    * #5398: messages this device sent in this conversation whose delivery

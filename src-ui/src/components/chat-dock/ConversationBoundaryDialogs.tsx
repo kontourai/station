@@ -242,10 +242,9 @@ export function ConversationBoundaryDialogs({
                   }
                   setHandoffSource(null);
                   continueOnStation(result, handoffSession.title);
-                  showToast(
-                    `Continuing on ${result.connection.stationName}`,
-                    'success',
-                  );
+                  showToast(`Continuing on ${result.connection.stationName}`, {
+                    tone: 'success',
+                  });
                 },
               }
             : {})}
@@ -292,7 +291,7 @@ export function ConversationBoundaryDialogs({
             });
             showToast(
               `Continuing with ${target?.name ?? `deleted Agent “${targetId}”`}`,
-              'success',
+              { tone: 'success' },
             );
           }}
         />
@@ -332,7 +331,7 @@ export function ConversationBoundaryDialogs({
             onReserved={(boundary) => {
               invalidate(orchestrationQueries.sessions().queryKey);
               if (boundary.status === 'reserved')
-                showToast('Agent context reset is ready', 'success');
+                showToast('Agent context reset is ready', { tone: 'success' });
             }}
           />
         )}

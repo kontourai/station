@@ -237,7 +237,9 @@ describe('Run now from the automation list', () => {
       requestKey: expect.any(String),
       jobId: 'job-id-1',
     });
-    expect(toast.showToast).toHaveBeenCalledWith("Started a run of 'digest'.");
+    expect(toast.showToast).toHaveBeenCalledWith("Started a run of 'digest'.", {
+      tone: 'success',
+    });
   });
 
   test('when the outcome is unknown the row reads Couldn’t confirm · Check, and Run now stays off', async () => {

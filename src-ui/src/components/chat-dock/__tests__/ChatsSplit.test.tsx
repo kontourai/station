@@ -3,13 +3,13 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { useState } from 'react';
 import { expect, test, vi } from 'vitest';
+import { renderChatList as render } from '../../../__tests__/helpers/chat-list-providers';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
@@ -52,7 +52,6 @@ function Workspace() {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
       />
       <article aria-label="Open chat">
@@ -97,7 +96,7 @@ test('Option arrows follow the displayed chats and Command J advances through th
   expect(screen.getByRole('complementary', { name: 'Chats' })).toBeTruthy();
 });
 
-test('the footer follows configured shortcuts and hides unbound hints', async () => {
+test('the keys follow the person’s own, and the foot shows only that of its button', async () => {
   const previous = deviceSettingsStore.get('shortcutOverrides');
   try {
     render(<Workspace />);
@@ -109,10 +108,8 @@ test('the footer follows configured shortcuts and hides unbound hints', async ()
         'chats.toggleList': null,
       }),
     );
-    const next = screen.getByText('Next chat');
-    expect(next.querySelector('kbd')?.textContent).toMatch(/[Xx]/);
-    expect(screen.queryByText('Previous chat')).toBeNull();
-    expect(screen.queryByText('Not set')).toBeNull();
+    for (const hint of ['Next chat', 'Previous chat', 'Not set'])
+      expect(screen.queryByText(hint)).toBeNull();
     fireEvent.keyDown(document.body, { key: 'x', altKey: true });
     await waitFor(() =>
       expect(

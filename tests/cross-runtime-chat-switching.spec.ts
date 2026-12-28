@@ -1045,7 +1045,8 @@ async function selectProductPath(page: Page, path: ProductPath) {
   });
   const chatList = page.getByRole('complementary', { name: 'Chats' });
   const activeChat = chatList.locator('button[aria-current="true"]');
-  const projectContext = activeChat.locator('.inbox-row__project');
+  // A low dock's row is one line, and names its Project for a reader only.
+  const projectContext = activeChat;
   await expect(activeChat).toBeVisible();
   await expectActiveRowRuntime(chatList, path.runtimeName);
   // Authoritative open resolves the current Session before its event window
@@ -1077,18 +1078,24 @@ async function expectActiveRowRuntime(
     .toContain(runtimeName);
 }
 
-async function openConversationHistoryFromInbox(
+/** One chat's row, found by its name whichever section holds it. */
+async function openChatFromList(
   chatList: ReturnType<Page['getByRole']>,
+  title: string,
 ) {
-  // The end of the Inbox list, not a menu (#5029).
+  const search = chatList.getByRole('searchbox', { name: 'Search chats' });
+  await search.fill(title);
   await chatList
-    .getByRole('button', { name: 'Browse all conversations', exact: true })
+    .locator('.inbox-row__open')
+    .filter({ hasText: title })
+    .first()
     .click();
+  await search.fill('');
 }
 
-async function expandIdleShelf(chatList: ReturnType<Page['getByRole']>) {
+async function expandEarlierShelf(chatList: ReturnType<Page['getByRole']>) {
   const toggle = chatList.getByRole('button', {
-    name: /^Idle(?: · \d+)?$/,
+    name: /^Earlier(?: · \d+)?$/,
   });
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute('aria-expanded')) === 'false')
@@ -1106,15 +1113,11 @@ async function selectInventoryConversation(
 ) {
   const chatList = page.getByRole('complementary', { name: 'Chats' });
   // This journey reads conversations across Projects; the Inbox otherwise follows the page.
-  await chatList
-    .getByRole('combobox', { name: 'Scope for Chats' })
-    .selectOption({ label: 'All work' });
-  await openConversationHistoryFromInbox(chatList);
+  await chatList.getByRole('button', { name: /^Filter chats/ }).click();
   await page
-    .locator('.conversation-history .session-item__content', {
-      hasText: title,
-    })
+    .getByRole('menuitemradio', { name: 'All work', exact: true })
     .click();
+  await openChatFromList(chatList, title);
   await expectActiveRowRuntime(chatList, runtimeName);
   if (project) await expectChatProject(page, project);
 }
@@ -1389,17 +1392,11 @@ async function attachUiObservation(
     writeFileSync(outputPath, serialized, { encoding: 'utf8', flag: 'wx' });
 }
 
-async function assertConversationHistory(
+async function assertChatsReopenFromList(
   page: Page,
   chatList: ReturnType<Page['getByRole']>,
 ) {
-  await openConversationHistoryFromInbox(chatList);
-  const history = page.locator('.conversation-history');
-  await expect(history).toContainText('Claude Alpha Chat');
-  await expect(history).toContainText('Codex Beta Chat');
-  await history
-    .locator('.session-item__content', { hasText: 'Claude Alpha Chat' })
-    .click();
+  await openChatFromList(chatList, 'Claude Alpha Chat');
   await expectChatProject(page, 'Alpha Project');
   await expectActiveRowRuntime(chatList, 'Claude Code');
   await expect(
@@ -1457,7 +1454,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
       ).toBeVisible({ timeout: 15_000 });
     });
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandIdleShelf(chatList);
+    await expandEarlierShelf(chatList);
     await expect(
       chatList
         .getByRole('button', { name: /^Station Chat/ })
@@ -1613,7 +1610,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
       project: 'Alpha Project',
     });
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandIdleShelf(chatList);
+    await expandEarlierShelf(chatList);
     const textarea = page.locator('textarea[placeholder*="Type a message"]');
     const send = page.getByRole('button', { name: 'Send', exact: true });
     const observations: UiObservation[] = [];
@@ -1627,7 +1624,7 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
           executionRequests,
         }),
       );
-    await assertConversationHistory(page, chatList);
+    await assertChatsReopenFromList(page, chatList);
     await attachUiObservation(testInfo, observations);
   });
 
@@ -1645,7 +1642,9 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
       runtimeName: 'Claude Code',
       project: 'Alpha Project',
     });
-    await expandIdleShelf(page.getByRole('complementary', { name: 'Chats' }));
+    await expandEarlierShelf(
+      page.getByRole('complementary', { name: 'Chats' }),
+    );
     await selectProductPath(page, path);
     const assistantRowsBefore = await assistantRows(page).count();
     const commandBinding = await submitExactTurn({
@@ -1672,7 +1671,9 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await seedCrossRuntimeRoutes(page);
 
     await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
-    await expandIdleShelf(page.getByRole('complementary', { name: 'Chats' }));
+    await expandEarlierShelf(
+      page.getByRole('complementary', { name: 'Chats' }),
+    );
     await expect(
       page
         .getByRole('complementary', { name: 'Chats' })
@@ -1704,7 +1705,7 @@ test.describe('chat-dock project selection (kontourai/station#793)', () => {
     await seedCrossRuntimeRoutes(page, executionRequests);
     await page.goto('/projects/alpha?dock=open&chat=conv-managed-alpha');
     const chatList = page.getByRole('complementary', { name: 'Chats' });
-    await expandIdleShelf(chatList);
+    await expandEarlierShelf(chatList);
     await expect(
       chatList
         .getByRole('button', { name: /^Station Chat/ })
@@ -1731,12 +1732,12 @@ test.describe('chat-dock project selection (kontourai/station#793)', () => {
       );
     const sessionsBefore = await readOpenChats();
     expect(sessionsBefore).toEqual([
+      'Actions for ACP Alpha Chat',
       'Actions for Claude Alpha Chat',
       'Actions for Codex Beta Chat',
       'Actions for Remember the exact token CEDAR-82. Reply only: CODEX_CONTEXT_OK',
       'Actions for Station Chat',
       'Actions for Unbound Station Chat',
-      'Actions for kiro-cli Chat',
     ]);
     const activeBefore = new URL(page.url()).searchParams.get('chat');
     expect(activeBefore).toBeTruthy();

@@ -2,19 +2,21 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isInboxPinned } from '../../utils/inbox-pin-store';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
-import { ActionOverflowMenu } from '../ActionOverflowMenu';
+import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { CheckGlyph, InfoGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
+import { CheckGlyph, MoreGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
 import {
   useChangeInboxPin,
   useInboxPins,
   useInboxRowCopy,
 } from '../inbox-row/useInboxRowIdentityActions';
+import { ChatDeleteConfirm, type ChatToDelete } from './ChatDeleteConfirm';
 import { offerInboxUndo } from './inbox-dismissals';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
 import { useConversationWorkState } from './useConversationWorkState';
+import type { useCutOffDone } from './useCutOffDone';
 
 type Entry = { item: HomeWorkItem; group: MobileActivityGroup['id'] };
 /** How one selected row was marked done, so Undo reverses exactly that. */
@@ -28,9 +30,11 @@ export function MobileInboxSelection({
   onChange,
   snooze,
   dismiss,
+  cutOff,
   restore,
   isCurrent,
   details,
+  deletable: mayDelete,
 }: {
   selected: ReadonlySet<string>;
   groups: MobileActivityGroup[];
@@ -40,9 +44,13 @@ export function MobileInboxSelection({
   snooze(item: HomeWorkItem, wakeAt: number, trigger: HTMLButtonElement): void;
   /** Mark done on this device, or hide a third-party Session on the host. */
   dismiss(item: HomeWorkItem): Promise<void>;
+  /** Mark done for work a restart cut off, with its own notice and Undo. */
+  cutOff?: ReturnType<typeof useCutOffDone>;
   /** Reopen a row `dismiss` marked done. */
   restore(item: HomeWorkItem): void;
   details(item: HomeWorkItem): void;
+  /** The chat behind a row, where Station can delete it. */
+  deletable(item: HomeWorkItem): ChatToDelete | undefined;
 }) {
   const copy = useInboxRowCopy();
   const work = useConversationWorkState();
@@ -115,6 +123,20 @@ export function MobileInboxSelection({
     entries.every(
       (entry) => entry.group !== 'snoozed' && entry.group !== 'dismissed',
     );
+  const asked = entries.map(
+    ({ item }): ChatToDelete =>
+      mayDelete(item) ?? {
+        kind: 'other',
+        rowId: item.id,
+        title: item.title,
+        reason:
+          item.kind === 'task'
+            ? 'This is a Task, not a chat.'
+            : 'Station can’t delete this one here.',
+      },
+  );
+  const deletable = asked.filter(({ kind }) => kind !== 'other');
+  const [asking, setAsking] = useState(false);
   const current = useRef({ available, mayMarkDone, settleId, isCurrent });
   current.current = { available, mayMarkDone, settleId, isCurrent };
   const apply = async (
@@ -128,6 +150,7 @@ export function MobileInboxSelection({
     setNotice('');
     const failed = new Set<string>();
     const done: Done[] = [];
+    const interrupted: HomeWorkItem[] = [];
     for (const { item } of entries) {
       if (!mounted.current) return;
       const fresh = current.current.available.get(item.id);
@@ -141,7 +164,8 @@ export function MobileInboxSelection({
           if (conversationId && work.change.mutateAsync) {
             await work.change.mutateAsync({ conversationId, settled: true });
             done.push({ kind: 'settled', conversationId });
-          } else {
+          } else if (cutOff?.is(fresh.item)) interrupted.push(fresh.item);
+          else {
             await dismiss(fresh.item);
             done.push({ kind: 'dismissed', item: fresh.item });
           }
@@ -170,6 +194,7 @@ export function MobileInboxSelection({
           else restore(entry.item);
         }
       });
+    if (interrupted.length) cutOff?.done(interrupted);
     if (!mounted.current) return;
     busy.current = false;
     setPending(false);
@@ -179,6 +204,29 @@ export function MobileInboxSelection({
       setNotice(`Couldn’t update ${failed.size} selected. Try again.`);
     } else onChange(null);
   };
+  const more: OverflowAction[] = [
+    // One chat's sheet and its IDs, so they go when several are selected.
+    ...(entries.length === 1
+      ? [
+          {
+            key: 'details',
+            label: 'Details',
+            onSelect: () => details(entries[0].item),
+          },
+        ]
+      : []),
+    ...copyActions,
+    ...(deletable.length
+      ? [
+          {
+            key: 'delete',
+            label: 'Delete…',
+            tone: 'danger' as const,
+            onSelect: () => setAsking(true),
+          },
+        ]
+      : []),
+  ];
   const snoozeLabel = (
     <>
       <TimeGlyph />
@@ -190,7 +238,12 @@ export function MobileInboxSelection({
       className="mobile-inbox-selection"
       aria-label="Selected conversations"
     >
-      <div className="mobile-inbox-selection__commands">
+      {/* More goes when it has nothing to offer. Its place stays, so nothing
+          moves under the finger that chooses. */}
+      <div
+        className="mobile-inbox-selection__commands"
+        data-pin={rowActionsEnabled || undefined}
+      >
         <ActionOverflowMenu
           disabled={pending || !canSnooze}
           label="Snooze selected conversations"
@@ -217,7 +270,7 @@ export function MobileInboxSelection({
             <span>Mark done</span>
           </span>
         </Button>
-        {rowActionsEnabled ? (
+        {rowActionsEnabled && (
           <Button
             variant="ghost"
             className="mobile-inbox-selection__action"
@@ -229,22 +282,19 @@ export function MobileInboxSelection({
               <span>{allPinned ? 'Unpin' : 'Pin'}</span>
             </span>
           </Button>
-        ) : (
-          // One chat's sheet, so it goes when several are selected.
-          entries.length === 1 && (
-            <Button
-              variant="ghost"
-              className="mobile-inbox-selection__action"
-              disabled={pending}
-              onClick={() => details(entries[0].item)}
-            >
-              <span>
-                <InfoGlyph />
-                <span>Details</span>
-              </span>
-            </Button>
-          )
         )}
+        <ActionOverflowMenu
+          disabled={pending || !more.length}
+          label="More for selected conversations"
+          triggerClassName="mobile-inbox-selection__action"
+          triggerGlyph={
+            <>
+              <MoreGlyph />
+              <span>More</span>
+            </>
+          }
+          actions={more}
+        />
       </div>
       <div className="mobile-inbox-selection__meta">
         <small role="status">
@@ -255,36 +305,22 @@ export function MobileInboxSelection({
                 ? 'Some of these are already done.'
                 : '')}
         </small>
-        <div className="mobile-inbox-selection__identity">
-          {copyActions.length === 1 && (
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={copyActions[0].onSelect}
-            >
-              {copyActions[0].label}
-            </Button>
-          )}
-          {copyActions.length > 1 && (
-            <ActionOverflowMenu
-              label="Copy ID"
-              disabled={pending}
-              triggerGlyph={<span>Copy ID</span>}
-              actions={copyActions}
-            />
-          )}
-          {/* Pin has its place in the row above. */}
-          {rowActionsEnabled && entries.length === 1 && (
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => details(entries[0].item)}
-            >
-              Details
-            </Button>
-          )}
-        </div>
       </div>
+      {asking && (
+        <ChatDeleteConfirm
+          chats={asked}
+          onClose={() => setAsking(false)}
+          onDeleted={(failed) => {
+            if (!mounted.current) return;
+            setAsking(false);
+            onChange(failed.size ? new Set(failed) : null);
+            if (failed.size)
+              setNotice(
+                `Couldn’t delete ${failed.size} of ${deletable.length}.`,
+              );
+          }}
+        />
+      )}
     </section>
   );
 }

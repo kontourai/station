@@ -6,7 +6,14 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ExactRequestInline } from '../attention/ExactRequestInline';
 
 /** The inbox row can address only an exact approval for its own execution. */
-export default function InboxRowApproval({ threadId }: { threadId: string }) {
+export default function InboxRowApproval({
+  threadId,
+  resting,
+}: {
+  threadId: string;
+  /** Chats are being chosen: the request stays in sight and takes no press. */
+  resting?: boolean;
+}) {
   const scope = useHostRequestAuthorityScope();
   const attention = useQuery({
     queryKey: [
@@ -34,6 +41,10 @@ export default function InboxRowApproval({ threadId }: { threadId: string }) {
   if (approval?.kind !== 'approval' || !approval.requestReference) return null;
   return (
     // #5869: the row's decision carries the held chat's marker.
-    <ExactRequestInline reference={approval.requestReference} conversationRow />
+    <ExactRequestInline
+      reference={approval.requestReference}
+      conversationRow
+      resting={resting}
+    />
   );
 }

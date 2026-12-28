@@ -1932,10 +1932,7 @@ function overlayDockProjectMismatchHooks(
         if ((page.viewportSize()?.width ?? 0) > 600) {
           const { inbox, refreshError } = desktopChatsRecovery(page);
           await expect(
-            inbox.getByRole('button', {
-              name: 'Browse all conversations',
-              exact: true,
-            }),
+            inbox.getByRole('button', { name: /^Filter chats/ }),
           ).toBeVisible();
           await expect(refreshError).toBeVisible({ timeout: 15_000 });
           await expect(
@@ -5488,9 +5485,16 @@ function projectRepositorySourceScreens(): Screen[] {
             ).toBeGreaterThanOrEqual(
               pinnedHeader!.y + pinnedHeader!.height - 1,
             );
+            // The page runs on under the closed dock's button and keeps room
+            // at its end, so its last line still comes clear of it.
+            const room = await page
+              .locator('.content-view')
+              .evaluate((view) =>
+                Number.parseFloat(getComputedStyle(view).paddingBottom),
+              );
             expect(
-              scroller!.y + scroller!.height,
-              'Sources scroll above the collapsed dock',
+              scroller!.y + scroller!.height - room,
+              'Sources scroll clear of the closed dock',
             ).toBeLessThanOrEqual(dock!.y + 1);
             if (accessDetails) {
               await expect(
@@ -9210,7 +9214,7 @@ function externalHistoryScreens(): Screen[] {
                 },
               ]),
             ),
-            // A host that serves the setting: History offers only the
+            // A host that serves the setting: the import offers only the
             // engines turned on there.
             await withRoute(
               page,
@@ -9276,10 +9280,11 @@ function externalHistoryScreens(): Screen[] {
             viewport === MOBILE ? 'region' : 'complementary',
             { name: 'Chats', exact: true },
           );
-          const browse = inbox.getByRole('button', {
-            name: 'Browse all conversations',
-            exact: true,
-          });
+          // The desktop list's filter is in the list; the phone's is in the bar.
+          const filter = (viewport === MOBILE ? dock : inbox).getByRole(
+            'button',
+            { name: /^Filter chats/ },
+          );
           await expect(dock).toBeVisible();
           const toggle = dock.getByRole('button', {
             name: /^(Show )?Chats(?: [—·].*)?$/i,
@@ -9287,16 +9292,19 @@ function externalHistoryScreens(): Screen[] {
           await expect
             .poll(
               async () =>
-                (await browse.isVisible()) || (await toggle.isVisible()),
+                (await filter.isVisible()) || (await toggle.isVisible()),
             )
             .toBe(true);
-          if (!(await browse.isVisible())) await toggle.click();
-          await browse.click();
+          if (!(await filter.isVisible())) await toggle.click();
+          await filter.click();
           await page
-            .getByRole('button', { name: 'Third-party history', exact: true })
+            .getByRole(viewport === MOBILE ? 'button' : 'menuitem', {
+              name: 'Import from other tools…',
+              exact: true,
+            })
             .click();
           const dialog = page.getByRole('dialog', {
-            name: 'Third-party history',
+            name: 'Import from other tools',
           });
           await dialog.getByRole('button', { name: /^Claude Code/ }).click();
           await expect(

@@ -577,10 +577,9 @@ in the composer's menus as in the chat menu. Those kit tokens follow the
 person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
-With the Chat workspace preview off, Chats list cards allow two lines for the title. The
-metadata reads project first, then agent, as it does on Home. The status
-column shows elapsed time, a scheduled time, or recency. On Chats, Inbox and
-Home rows, an active turn uses compact elapsed time such as `1m` or `1h 34m`.
+On Home, the metadata reads project first, then agent, and the status column
+shows elapsed time, a scheduled time, or recency. On Chats, Inbox and Home rows,
+an active turn uses compact elapsed time such as `1m` or `1h 34m`.
 A running row with no recorded start leaves the time slot blank. On phones,
 this also applies to sub-agent work without an open turn. When the watchdog
 detects silence, the status reads **Quiet** and the time slot shows
@@ -588,31 +587,44 @@ elapsed and quiet time, as in `34m · quiet 5m`. If only the start of silence
 is known, the slot shows `quiet 5m`. Where the word stands right beside the
 time, as in the hover card, only the quiet time follows it: `Quiet · 5m`. Screen readers get the durations in words.
 
-With the Chat workspace preview on, Chats rows put the project and run time
-above a title that can wrap to two lines. The chat’s recorded Station, a
-branch that differs from its recorded comparison base, and a failure reason
-appear below the title when available. On desktop, open **Row details** from
-the Chats toolbar. On phones, find the same choices under **Actions for
-Chats**. These choices control the indicators at the lower right and are
-saved on this device. Issues and browser tabs are optional reads and start
-off. Approvals and swipe actions remain in the phone list. With the preview
-on or off, a Chats row's approval that can be answered there folds to one
+Every chat and Task has one row, in the Chats list on every screen and in the
+sidebar: the project, the state and the time above the name, and the agent's icon
+beside the name, which can wrap to two lines. A screen reader hears the name
+first and the agent by name. Holding a row on a phone shows the agent's name
+beside **1 selected**. A state has its word beside the time. Three states show
+less: a working chat shows its turning mark, an idle one its age, and a row under
+a heading that already says the word shows the mark. A run that has reported
+nothing for a while says so once, with how long: **Quiet · 4m**. The word stays under
+**Pinned** and **Earlier**, in the sidebar and in search results. The chat’s
+recorded Station, a branch that differs from its recorded comparison base, and a
+failure reason appear below the title when available. In dark, a phone's row is a
+card one step lighter than the list. On desktop, find **Row details** in the
+Chats list's filter menu. On phones, find the same choices under **Actions for
+Chats**. They control the agent's icon and the indicators at the lower right, and
+are saved on this device. Issues and browser tabs are optional reads and start
+off. A Chats row's approval that can be answered there folds to one
 line, the request's summary and a **Review** toggle at least 44px tall, below
 the row's primary action; **Review** unfolds the request and its decisions. A
 read-only row, or one without displayable request content, shows no decision
 controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list, which runs to the bottom: only the button covers a row, and the list keeps room at its end so the last row scrolls clear of it. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
 **Chats** whenever its collapsed bar names the list, with or without a chat open
-behind the list, and aligns it left as the dock opens. **Browse all conversations**
-opens the saved conversation list.
+behind the list, and aligns it left as the dock opens.
 Project choice belongs to the start composer on phone and desktop; the dock
 header has no project picker, including while empty or showing Chats.
-The desktop inbox and collapsed dock bar share
+On a computer the closed bottom dock is one button in the page's corner
+([RegionChromeBar](../../src-ui/src/workspace-panes/RegionChromeBar.tsx)). It says
+what needs you and what is working, "Chats" when neither is, or the name of the
+pane it holds. It takes no row: the page keeps `--closed-dock-size` free at its end,
+so whatever is under the button scrolls clear of it, and a page that fills its
+height ends above it. Above a page's Save bar it moves up. Drag it up, or press it,
+to open the dock.
+The desktop inbox and the phone's dock bar share
 [NewChatAction](../../src-ui/src/components/NewChatAction.tsx).
 An open desktop dock or visible full-screen Chat pane with no conversation
 shows the [start composer](../design/chat-composer.md) directly. The composer
@@ -965,8 +977,9 @@ its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
-behind the one on screen: a green dot while any of them is working, and the
-number with unread replies. The same facts are its description.
+behind the one on screen, without a number: a full dot when one needs the
+person, else the turning ring while one is working, else an empty ring for
+unread replies. All of it, with the numbers, is its description.
 The first time a chat opens, its title, the line under it and Back show while the
 rest of the bar loads
 ([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).
@@ -974,8 +987,8 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze and
-Mark done; Mark done settles or dismisses each row as a single row would, and
+choose **Select conversations** to select rows. The tray offers Snooze,
+Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row
 ([`inboxSelectionStill.ts`](../../src-ui/src/components/chat-dock/inboxSelectionStill.ts)):

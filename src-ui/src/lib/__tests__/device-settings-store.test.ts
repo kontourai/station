@@ -751,7 +751,7 @@ describe('device-settings-store', () => {
       expect(deviceSettingsStore.get('theme')).toBe('light');
       expect(deviceSettingsStore.get('inboxSections')).toEqual({
         snoozed: false,
-        earlier: false,
+        earlier: true,
       });
     });
 
@@ -770,7 +770,7 @@ describe('device-settings-store', () => {
       expect(deviceSettingsStore.get('theme')).toBe('light');
       expect(deviceSettingsStore.get('inboxSections')).toEqual({
         snoozed: false,
-        earlier: false,
+        earlier: true,
       });
     });
 
@@ -803,7 +803,7 @@ describe('device-settings-store', () => {
       expect(result.droppedKeys).toEqual([]);
       expect(deviceSettingsStore.get('inboxSections')).toEqual({
         snoozed: true,
-        earlier: false,
+        earlier: true,
         running: false,
         pinned: false,
         order: ['pinned', 'running', 'needsYou'],

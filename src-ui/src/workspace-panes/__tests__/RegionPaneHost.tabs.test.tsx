@@ -661,7 +661,7 @@ test('⌘M maximizes the region while Chat is not the selected tab (D3)', async 
       'collapsed',
     ),
   );
-  fireEvent.click(within(shell()).getByLabelText('Show Agents'));
+  fireEvent.click(within(shell()).getByRole('button', { name: 'Show Agents' }));
   await waitFor(() =>
     expect(shell().classList.contains('is-collapsed')).toBe(false),
   );
@@ -820,8 +820,8 @@ test('the region bar’s placement moves both panes to the chosen region', async
 });
 
 /**
- * D1: a collapsed region is the bar alone — no strip — and the bar still
- * offers the region's controls; expanding brings the strip back.
+ * D1: a collapsed region shows no strip; at the bottom it is one button.
+ * Expanding brings the strip back.
  */
 test('a collapsed region shows no tab strip', async () => {
   await renderJoined();
@@ -832,10 +832,14 @@ test('a collapsed region shows no tab strip', async () => {
     expect(shell().classList.contains('is-collapsed')).toBe(true),
   );
   expect(within(shell()).queryByRole('tablist')).toBeNull();
-  expect(within(shell()).getByLabelText('Show Agents')).toBeTruthy();
-  expect(within(shell()).getByLabelText('Move the dock')).toBeTruthy();
+  // Closed, the dock is one button that says what it opens.
+  expect(
+    within(shell())
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Show Agents']);
 
-  fireEvent.click(within(shell()).getByLabelText('Show Agents'));
+  fireEvent.click(within(shell()).getByRole('button', { name: 'Show Agents' }));
   await waitFor(() =>
     expect(shell().classList.contains('is-collapsed')).toBe(false),
   );

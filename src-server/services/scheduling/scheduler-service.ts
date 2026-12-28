@@ -14,7 +14,10 @@ import type {
   RunOutputRef,
   RunSummary,
 } from '@kontourai/station-contracts/runs';
-import type { SchedulerManualRunReceipt } from '@kontourai/station-contracts/scheduler';
+import {
+  automationTargetConversationId,
+  type SchedulerManualRunReceipt,
+} from '@kontourai/station-contracts/scheduler';
 import type {
   AddJobOpts,
   SchedulerJob,
@@ -44,8 +47,20 @@ export class SchedulerPausedCreateUnsupportedError extends Error {
   }
 }
 
+/** The job's chat was deleted; it needs another place to run first. */
+export class SchedulerChatDeletedError extends Error {
+  constructor() {
+    super(
+      'The chat this automation ran in was deleted. Choose where it runs, then turn it on.',
+    );
+    this.name = 'SchedulerChatDeletedError';
+  }
+}
+
 export interface SchedulerServiceOptions {
   logger: Logger;
+  /** Whether this chat was deleted. */
+  chatDeleted?: (conversationId: string) => boolean;
   builtin: Omit<BuiltinSchedulerOptions, 'logger'>;
 }
 
@@ -70,6 +85,7 @@ export class SchedulerService {
   private providers = new Map<string, ISchedulerProvider>();
   private sse = new SSEBroadcaster();
   private builtin: BuiltinScheduler;
+  private readonly chatDeleted: SchedulerServiceOptions['chatDeleted'];
 
   /**
    * `logger` was accepted but discarded here before archive#1897 (logging
@@ -80,7 +96,8 @@ export class SchedulerService {
    * slice). Threaded through to `BuiltinScheduler` so each job run can bind
    * a `logger.child()` with its own opaque job and run identifiers.
    */
-  constructor({ logger, builtin }: SchedulerServiceOptions) {
+  constructor({ logger, builtin, chatDeleted }: SchedulerServiceOptions) {
+    this.chatDeleted = chatDeleted;
     this.builtin = new BuiltinScheduler({ logger, ...builtin });
     this.builtin.start();
     this.providers.set(this.builtin.id, this.builtin);
@@ -146,8 +163,23 @@ export class SchedulerService {
 
   // ── Aggregated reads ──
 
-  listBuiltinJobs(): Promise<SchedulerJob[]> {
-    return this.builtin.listJobs();
+  async listBuiltinJobs(): Promise<SchedulerJob[]> {
+    return (await this.builtin.listJobs()).map((job) => this.withReason(job));
+  }
+
+  private ranInDeletedChat(job: SchedulerJob): boolean {
+    const conversationId = automationTargetConversationId(job.target);
+    return (
+      conversationId !== undefined &&
+      this.chatDeleted?.(conversationId) === true
+    );
+  }
+
+  /** Read from the delete's own note, so nothing about it can go stale. */
+  private withReason(job: SchedulerJob): SchedulerJob {
+    return !job.enabled && this.ranInDeletedChat(job)
+      ? { ...job, pausedBecause: 'chat-deleted' }
+      : job;
   }
 
   async listJobs(): Promise<SchedulerJob[]> {
@@ -157,7 +189,7 @@ export class SchedulerService {
     const all = await Promise.all(
       [...this.providers.values()].map((p) => p.listJobs()),
     );
-    return all.flat();
+    return all.flat().map((job) => this.withReason(job));
   }
 
   async getStats(): Promise<{
@@ -410,6 +442,9 @@ export class SchedulerService {
 
   async enableJob(target: string, job?: SchedulerMutationJob): Promise<void> {
     const p = await this.providerForMutation(target, job);
+    const stored = (await p.listJobs()).find(({ name }) => name === target);
+    if (stored && this.ranInDeletedChat(stored))
+      throw new SchedulerChatDeletedError();
     return p === this.builtin
       ? this.builtin.enableJob(target, job?.unattendedPrincipal?.jobId)
       : p.enableJob(target);
@@ -461,6 +496,13 @@ export class SchedulerService {
     count?: number,
   ): Promise<SchedulerLogEntry[]> {
     return this.getProvider(providerId).getJobLogs(target, count);
+  }
+
+  /** Runs of Station's own automations that are claimed and not finished. */
+  async listRunningRuns(): Promise<SchedulerLogEntry[]> {
+    return (await this.builtin.listRunLogs()).filter(
+      (run) => run.state === 'running',
+    );
   }
 
   async listRunSummaries(filters?: {

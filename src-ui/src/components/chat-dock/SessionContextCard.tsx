@@ -26,6 +26,7 @@ import {
   formatDateTime,
   relativeTimeAgoFromIso,
 } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import type { WorkStatusTone } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
@@ -56,8 +57,8 @@ export interface SessionContextCardProps {
     directory: string | null;
     /**
      * `directory` is a folder Station created for this chat
-     * (`OrchestrationSessionSummary.cwdManagedWorkspace`): the row names it
-     * "Chat workspace" and keeps the path for the tooltip only.
+     * (`OrchestrationSessionSummary.cwdManagedWorkspace`): the row says so and
+     * keeps the path for the tooltip only.
      */
     managed?: boolean;
     /** Open in Chats (or a plugin layout's entry), else the project page. */
@@ -115,7 +116,7 @@ export interface SessionContextCardProps {
   details?: {
     agentModel?: string;
     approvals?: string;
-    startedAt?: string;
+    activeAt?: string;
     usage?: ReactNode;
     runningWork?: ReactNode;
     goalSessionId?: string;
@@ -124,8 +125,8 @@ export interface SessionContextCardProps {
   };
 }
 
-/** A folder Station made for this chat, named instead of shown as its hash path. */
-const MANAGED_WORKSPACE_LABEL = 'Chat workspace';
+/** Said of a folder Station made for this chat, instead of its hash path. */
+const OWN_FOLDER = 'Private folder';
 
 const directoryName = (path: string) =>
   path
@@ -461,16 +462,16 @@ export function SessionContextRows({
 }) {
   const switchReasonId = useId();
   const changed = gitStatus?.isRepo ? gitStatus.changes.length : 0;
-  const startedAt = details?.startedAt;
+  const activeAt = details?.activeAt;
   const settlement = worktreeFacts?.settlement;
   const discarded =
     settlement?.state === 'settled' && settlement.outcome === 'discarded';
   const discardedAt = discarded ? settlement.settledAt : undefined;
   const now = useCoarseNow(undefined, {
-    enabled: Boolean(startedAt || settlement?.settledAt),
+    enabled: Boolean(activeAt || settlement?.settledAt),
   });
   const discardedAgo = relativeTimeAgoFromIso(discardedAt, now);
-  const relativeStart = relativeTimeAgoFromIso(startedAt, now);
+  const activeAgo = relativeTimeAgoFromIso(activeAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
   const setupRows = (
@@ -512,28 +513,19 @@ export function SessionContextRows({
           onSelect={run(workspace.action?.onSelect)}
           actionHint={workspace.action?.label}
         >
-          <span
-            className="session-context-card__primary"
-            title={
-              workspace.managed && !workspace.projectName
-                ? (workspace.directory ?? undefined)
-                : undefined
-            }
-          >
+          <span className="session-context-card__primary">
             {workspace.projectName ??
               (workspace.managed
-                ? MANAGED_WORKSPACE_LABEL
+                ? 'No project'
                 : directoryName(workspace.directory as string))}
           </span>
           {workspace.directory && workspace.managed ? (
-            workspace.projectName ? (
-              <span
-                className="session-context-card__secondary"
-                title={workspace.directory}
-              >
-                {MANAGED_WORKSPACE_LABEL}
-              </span>
-            ) : null
+            <span
+              className="session-context-card__secondary"
+              title={workspace.directory}
+            >
+              {OWN_FOLDER}
+            </span>
           ) : workspace.directory ? (
             <span
               className="session-context-card__secondary session-context-card__path"
@@ -749,22 +741,21 @@ export function SessionContextRows({
     );
   }
 
+  // A chat where nothing happens says when, not that it is idle.
+  const said = status?.text === WORK_STATUS_WORDS.idle ? null : status;
   return (
     <>
       <div className="session-context-card__summary">
-        {status && (
-          <span
-            className="session-context-card__status"
-            data-tone={status.tone}
-          >
-            {status.text}
+        {said && (
+          <span className="session-context-card__status" data-tone={said.tone}>
+            {said.text}
           </span>
         )}
-        {relativeStart && (
+        {activeAgo && (
           <>
-            {status && <span aria-hidden="true">·</span>}
-            <time dateTime={startedAt} title={formatDateTime(startedAt)}>
-              {relativeStart}
+            {said && <span aria-hidden="true">·</span>}
+            <time dateTime={activeAt} title={formatDateTime(activeAt)}>
+              {activeAgo}
             </time>
           </>
         )}

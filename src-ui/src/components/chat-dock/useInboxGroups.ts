@@ -1,8 +1,5 @@
 import { useMemo } from 'react';
-import {
-  finishedAtOf,
-  workAttentionCount,
-} from '../../views/home/home-lane-model';
+import { finishedAtOf } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { workStatus } from '../../views/home/work-status';
@@ -13,16 +10,15 @@ import {
   groupMobileActivity,
   type MobileActivityGroup,
 } from './mobile-activity-groups';
+import { savedFileChatOf } from './savedFileChats';
 import { useConversationWorkState } from './useConversationWorkState';
 import { useWorkSnoozes } from './useWorkSnoozes';
 
 /**
  * THE inbox's groups, from its live sources: the items with brief lifecycle
  * churn held (`useHeldLifecycles`) and the snooze map re-read on every
- * snooze write in this tab. The desktop inbox panel renders these, and the
- * inbox toggle's "Show chats, 3 need you" counts attention in the Needs attention and Pinned groups,
- * so snoozing a row and then hiding the inbox cannot leave the toggle
- * counting a row the panel no longer shows.
+ * snooze write in this tab. How many need the person is the bell's number
+ * (`useNeedsYou`), not a count of these rows.
  */
 export function useInboxGroups(
   items: HomeWorkItem[],
@@ -34,8 +30,15 @@ export function useInboxGroups(
   const { visible, dismissed } = useInboxDismissals(items, workFacts);
   const state = useConversationWorkState();
   const resolution = useMemo(
-    () => (state.supported ? new Set(Object.keys(state.settled)) : undefined),
-    [state.supported, state.settled],
+    () =>
+      state.supported
+        ? new Set([
+            ...Object.keys(state.settled),
+            // A chat kept as a file has nothing left to settle.
+            ...items.filter(savedFileChatOf).map((item) => item.id),
+          ])
+        : undefined,
+    [state.supported, state.settled, items],
   );
   const snoozed = useWorkSnoozes(items, now, workFacts);
   const windowed = Boolean(resolution) && !searching;
@@ -49,7 +52,13 @@ export function useInboxGroups(
         workFacts,
         resolution,
         pins,
-      ).map((group) => (windowed ? windowShelf(group, now, settledAt) : group)),
+      ).map((group) =>
+        windowed
+          ? windowShelf(withChatsOnly(group), now, settledAt)
+          : searching
+            ? group
+            : withChatsOnly(group),
+      ),
       ...(searching && dismissed.length
         ? [
             {
@@ -74,6 +83,30 @@ export function useInboxGroups(
       settledAt,
     ],
   );
+}
+
+const ASKED_FOR: ReadonlySet<MobileActivityGroup['id']> = new Set([
+  'pinned',
+  'needsYou',
+  'running',
+  'snoozed',
+]);
+
+/**
+ * A list of chats holds a Task only once it has one. Before that it stands on
+ * its Project's page; here dozens of them would push the chats out of sight.
+ * One that needs the person, or that they pinned or snoozed, stays, and
+ * searching finds every one.
+ */
+function withChatsOnly(group: MobileActivityGroup): MobileActivityGroup {
+  if (ASKED_FOR.has(group.id)) return group;
+  const items = group.items.filter(
+    (item) =>
+      item.kind !== 'task' ||
+      Boolean(item.taskSessionId) ||
+      Boolean(group.childrenById?.get(item.id)?.length),
+  );
+  return items.length === group.items.length ? group : { ...group, items };
 }
 
 /** How far back the Settled and Third-party shelves reach before "Show older". */
@@ -109,25 +142,6 @@ function windowShelf(
       : items
     ).push(item);
   return older.length ? { ...group, items, older } : group;
-}
-
-/** Counts visible Inbox work that needs attention, including pinned work. */
-export function useInboxNeedsYouCount(
-  items: HomeWorkItem[],
-  now: number,
-  workFacts?: WorkFactsById,
-): number {
-  // The same facts the inbox reads: without them this count's dismissal read
-  // would see an engine-opened turn as waking a row, and restore it.
-  const groups = useInboxGroups(items, now, workFacts);
-  return groups.reduce(
-    (count, group) =>
-      group.id === 'needsYou' || group.id === 'pinned'
-        ? count +
-          workAttentionCount(group.items, now, group.childrenById, workFacts)
-        : count,
-    0,
-  );
 }
 
 /** What a Running row is counted under: once for each conversation. */

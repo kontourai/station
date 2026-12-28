@@ -213,7 +213,7 @@ async function openHome(
     usageWaits?: Promise<void>;
     path?: string;
     /** Other answers than these, set before the page opens. */
-    answers?: (page: Page) => Promise<void>;
+    answers?: (page: Page) => Promise<unknown>;
   },
 ) {
   const { width, height = 900, theme = 'dark' } = options;

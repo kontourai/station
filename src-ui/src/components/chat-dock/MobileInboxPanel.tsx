@@ -19,8 +19,10 @@ import {
 import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
+import { StationAway } from '../attention/station-away';
+import { useStillBeforeAllow } from '../attention/still-before-allow';
 import { Button } from '../Button';
-import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
+import { CloseGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
@@ -31,6 +33,7 @@ import {
 } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, SkeletonList } from '../state';
+import { ChatRowDialogHost } from './ChatRowDialogHost';
 import { dockMayClaimPageFocus } from './dockFocus';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
@@ -42,6 +45,7 @@ import {
 import { useSelectionHoldsStill } from './inboxSelectionStill';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
+import { useChatListSources } from './useChatListSources';
 
 import {
   INBOX_STATUS_LABELS,
@@ -64,7 +68,6 @@ function MobileInboxPanelImpl({
   onFocusChat,
   onOpenConversation,
   onOpenSession,
-  onOpenHistory,
   agentsLoaded,
   authority,
   status,
@@ -76,6 +79,7 @@ function MobileInboxPanelImpl({
   now: suppliedNow,
   agents,
   workFacts,
+  needs,
   gitLocationByThreadId,
   projectAccentBySlug,
   projectIconBySlug,
@@ -88,6 +92,11 @@ function MobileInboxPanelImpl({
   refresh,
 }: {
   open: boolean;
+  /**
+   * The header's place for the list's tools: `null` until the header is there,
+   * absent where it has none and the list draws them itself. A list that drew
+   * them while it waited slid down and up again on every way back.
+   */
   toolsHost?: HTMLDivElement | null;
   backInHeader?: boolean;
   onNewChat?: () => void;
@@ -105,7 +114,6 @@ function MobileInboxPanelImpl({
   searchPaletteOpen?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
-  onOpenHistory?: () => void;
   /** See WorkItemOpenHandlers.agentsLoaded (station#3687). */
   agentsLoaded?: boolean;
   /** A click that opened nothing reports why; the host owns the toast. */
@@ -123,6 +131,7 @@ function MobileInboxPanelImpl({
   agents?: InboxGroupListProps['agents'];
   /** Status facts by item id; see `InboxGroupListProps.workFacts`. */
   workFacts?: InboxGroupListProps['workFacts'];
+  needs?: InboxGroupListProps['needs'];
   gitLocationByThreadId?: InboxGroupListProps['gitLocationByThreadId'];
   projectAccentBySlug?: InboxGroupListProps['projectAccentBySlug'];
   projectIconBySlug?: InboxGroupListProps['projectIconBySlug'];
@@ -139,6 +148,7 @@ function MobileInboxPanelImpl({
   refresh?: ListRefresh;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  useStillBeforeAllow(panelRef);
   const listRef = useRef<HTMLDivElement>(null);
   const showLoadError = loadError || refresh?.recovering;
   // Offline, an empty list is the last one this browser saw, not "No chats yet".
@@ -173,6 +183,11 @@ function MobileInboxPanelImpl({
   const controller = useInboxPanelController({
     items: tasks,
     open,
+    listRef,
+    unanswered: {
+      waiting: Boolean(pending),
+      failed: Boolean(loadError) || !online,
+    },
     authority,
     status,
     panelRef,
@@ -182,6 +197,7 @@ function MobileInboxPanelImpl({
     onFocusChat,
     onOpenConversation,
     onOpenSession,
+    agents,
     agentsLoaded,
     onOpenFailed,
     onCloseChat,
@@ -199,6 +215,8 @@ function MobileInboxPanelImpl({
     hiddenAttention,
     hasVisibleItems,
   } = controller;
+
+  const sources = useChatListSources({ open, onOpenSession });
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -233,6 +251,7 @@ function MobileInboxPanelImpl({
   ) : (
     <MobileInboxTools
       scope={scope}
+      sources={sources.actions}
       status={statusFilter}
       onStatus={setStatusFilter}
       searchOpen={searchPaletteOpen ?? searchOpen}
@@ -341,10 +360,10 @@ function MobileInboxPanelImpl({
       data-no-dock-drag=""
     >
       {open &&
-        (toolsHost ? (
-          createPortal(tools, toolsHost)
-        ) : (
+        (toolsHost === undefined ? (
           <div className="mobile-inbox__toolbar">{tools}</div>
+        ) : (
+          toolsHost && createPortal(tools, toolsHost)
         ))}
       {(scope.effectiveValue !== 'all' || statusFilter !== 'All statuses') && (
         <div className="mobile-inbox__filter-summary">
@@ -379,7 +398,8 @@ function MobileInboxPanelImpl({
             setStatusFilter('All statuses');
           }}
         >
-          {hiddenAttention} need you outside this filter · Show all
+          {hiddenAttention} {hiddenAttention === 1 ? 'needs' : 'need'} you
+          outside this filter · Show all
         </Button>
       )}
       {arranging && (
@@ -401,6 +421,7 @@ function MobileInboxPanelImpl({
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
+      {open && <StationAway />}
       <div className="mobile-inbox__list" ref={listRef}>
         <ListRefreshPull
           surfaceRef={listRef}
@@ -467,6 +488,7 @@ function MobileInboxPanelImpl({
             swipeActions={swipeActions}
             groups={groups}
             actionsOnHold
+            searching={Boolean(controller.query.trim())}
             onSelectRow={choose}
             onHoldRow={(item) => {
               holdStill(item.id);
@@ -480,12 +502,11 @@ function MobileInboxPanelImpl({
             now={now}
             agents={agents}
             workFacts={controller.rowFacts}
+            needs={needs}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}
             projectIconBySlug={projectIconBySlug}
-            showGroupCounts
-            searching={controller.searching}
             collapsible={{
               sections: inboxSections,
               order: inboxSections.order,
@@ -504,18 +525,9 @@ function MobileInboxPanelImpl({
             }}
             chrome="touch"
             actionsInDetails
+            more={controller.more}
             {...controller.rowActions}
           />
-          {onOpenHistory && (
-            <Button
-              variant="ghost"
-              className="mobile-inbox__browse"
-              onClick={onOpenHistory}
-            >
-              <MessageGlyph />
-              Browse all conversations
-            </Button>
-          )}
         </ListRefreshPull>
       </div>
       {open && selected && (
@@ -530,7 +542,9 @@ function MobileInboxPanelImpl({
           }
           snooze={controller.rowActions.onSnoozeWake}
           dismiss={controller.dismissSelected}
+          cutOff={controller.cutOff}
           restore={controller.restore}
+          deletable={controller.deletable}
           details={(item) => {
             setRequestedDetails(item.id);
             setSelected(null);
@@ -541,6 +555,8 @@ function MobileInboxPanelImpl({
         <NewChatAction className="mobile-inbox__new-chat" onClick={onNewChat} />
       )}
       {controller.notice}
+      <ChatRowDialogHost controller={controller} />
+      {sources.dialog}
     </section>
   );
 }

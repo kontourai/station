@@ -1261,7 +1261,6 @@ describe('a project wears the same colour everywhere', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         gitLocationByThreadId={useGitLocationByThreadId()}
         projectAccentBySlug={useProjectAccents()}
       />

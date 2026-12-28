@@ -614,7 +614,7 @@ function App({
   }, [firstProjectSlug, queryClient]);
 
   const handleSettingsSaved = () => {
-    showToast('Settings saved successfully');
+    showToast('Settings saved successfully', { tone: 'success' });
   };
 
   // Keyboard shortcuts

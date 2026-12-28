@@ -383,7 +383,7 @@ export function useChatInput({
             'Message not sent.',
             describeStationFailure(error),
           ),
-          'error',
+          { tone: 'error' },
         );
       }
     },
@@ -834,7 +834,7 @@ export function useChatInput({
                 }
               : {}),
           });
-        else showToast(prepared.refused, 'error');
+        else showToast(prepared.refused, { tone: 'error' });
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
@@ -892,7 +892,7 @@ export function useChatInput({
           else if (overrideText)
             showToast(
               'An attachment did not upload. Your draft was kept with the attachment; retry it in the composer, then send.',
-              'error',
+              { tone: 'error' },
             );
           return;
         }
@@ -1158,10 +1158,9 @@ export function useChatInput({
       !currentChat.currentSessionId &&
       !readPendingEngineStart(apiBase, currentChat.conversationId)
     ) {
-      showToast(
-        'Restoring this conversation before Stop is available.',
-        'info',
-      );
+      showToast('Restoring this conversation before Stop is available.', {
+        tone: 'info',
+      });
       return;
     }
     // the notice used to be written BEFORE anything was known —
@@ -1458,7 +1457,7 @@ export function useChatInput({
     if (!canModelSelect) {
       showToast(
         modelSelectionReason ?? 'You can’t change the model for this chat.',
-        'warning',
+        { tone: 'warning' },
       );
       return;
     }

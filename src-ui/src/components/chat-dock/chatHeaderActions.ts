@@ -73,7 +73,6 @@ export interface ChatActionsInput {
     };
     conversationStats?: { label: string; onSelect: () => void };
     onOpenChats?: () => void;
-    onBrowseConversations?: () => void;
     openProject?: { name: string | null; onSelect: () => void };
     clearScope?: { name: string; onSelect: () => void };
     /** Full screen / Exit full screen: a phone's stand-in for the Maximize button. */
@@ -323,15 +322,6 @@ export function buildChatActions(
       surface: 'phone',
       label: 'Chats',
       onSelect: phone.onOpenChats,
-    });
-  }
-  if (phone?.onBrowseConversations) {
-    rows.push({
-      key: 'browse-conversations',
-      group: 'chat',
-      surface: 'phone',
-      label: 'Browse all conversations',
-      onSelect: phone.onBrowseConversations,
     });
   }
   if (phone?.openProject) {

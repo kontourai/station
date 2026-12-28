@@ -29,6 +29,7 @@ import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
+import { ChatsMark } from './ChatsMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import {
   actionsForSurface,
@@ -42,7 +43,7 @@ import {
   dockChromeActions,
   dockSizeLabel,
 } from './dockChromeActions';
-import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
+import { chatsBehind, chatsMark, inboxToggleLabel } from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
@@ -50,6 +51,8 @@ import './ChatWorkspaceHeader.css';
 interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
+  /** Nothing is in it yet, so beside the list its name says nothing. */
+  untitled?: boolean;
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
@@ -73,6 +76,8 @@ interface ChatWorkspaceHeaderProps {
      * the chats behind it, so it leaves that one out.
      */
     workingHere?: boolean;
+    /** Chats behind the one on screen that need the person. */
+    othersNeedYou?: number;
     unread: number;
     trigger: RefObject<HTMLButtonElement | null>;
     onToggle: () => void;
@@ -239,9 +244,17 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const chatsStatusId = useId();
   const behind =
     isMobile && inbox
-      ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
+      ? chatsBehind({
+          needsYou: inbox.othersNeedYou ?? 0,
+          working: inbox.working,
+          frontWorking: Boolean(inbox.workingHere),
+          unread: inbox.unread,
+        })
       : undefined;
   const title = compactInboxOpen ? 'Chats' : props.title;
+  // “Chats” stands in the bar while the dock's list is open beside the chat.
+  const besideList = !isMobile && Boolean(inbox?.column && inbox.open);
+  const namesNothing = besideList && Boolean(props.untitled) && !childTrail;
   // Which of New chat, the size control and the menu, and in what order.
   const bar = dockChromeActions({
     dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
@@ -316,37 +329,35 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       data-dock-drag-surface=""
     >
       {isMobile && !compactInboxOpen && hostLeading}
+      {/* The Chats page always has its list, so there its name is no button. */}
+      {props.inboxBeside && !inbox && (
+        <span className="chat-list-heading">Chats</span>
+      )}
       {inbox && (
         <button
           ref={inbox.trigger}
           type="button"
-          className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
+          className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}${inbox.column && inbox.open ? ' chat-list-heading' : ''}`}
           aria-label={inboxLabel}
           aria-describedby={behind?.label ? chatsStatusId : undefined}
           title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
           aria-expanded={inbox.open}
-          data-unread={
-            !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
-          }
           data-reveal-chat=""
           data-working-chat-origin=""
           onClick={inbox.onToggle}
         >
           {behind ? (
             <ChatsBackMark
-              working={behind.working}
-              unread={inbox.unread}
+              mark={behind.mark}
               status={behind.label}
               statusId={chatsStatusId}
             />
           ) : (
             <>
               {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-              {!inbox.open && inbox.working > 0 && (
-                <span className="chat-dock__inbox-working" aria-hidden="true">
-                  {inbox.working}
-                </span>
-              )}
+              {inbox.column && inbox.open && 'Chats'}
+              {/* Open, the rows say it. */}
+              {!inbox.open && <ChatsMark mark={chatsMark(inbox)} />}
             </>
           )}
         </button>
@@ -358,11 +369,12 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       )}
       <div
         className="chat-workspace-header__title-zone"
+        data-beside-list={(besideList && !namesNothing) || undefined}
         ref={props.paletteAnchor}
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
-        ) : (
+        ) : namesNothing ? null : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
             {!compactInboxOpen && props.flowStatus}

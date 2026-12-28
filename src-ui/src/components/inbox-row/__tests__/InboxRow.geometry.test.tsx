@@ -47,10 +47,7 @@ import {
   MIN_TOUCH_TARGET_PX,
   minimumMeasuredSize,
 } from '../../../../../tests/helpers/touch-target';
-import {
-  ChatWorkspacePreviewContext,
-  DEFAULT_CHAT_WORKSPACE_PREVIEW,
-} from '../../../app-shell/chat-workspace-preview';
+import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
 import { loadHomeTaskStatus } from '../../../views/home/home-task-status-loader';
@@ -70,17 +67,13 @@ import { MobileInboxPanel } from '../../chat-dock/MobileInboxPanel';
 import { snoozeChoices } from '../snooze-presets';
 
 // Scope for Chats now reads Projects through the shared query boundary.
-function render(ui: ReactElement, preview = false) {
+function render(ui: ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return renderUI(
     <QueryClientProvider client={client}>
-      <ChatWorkspacePreviewContext.Provider
-        value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: preview }}
-      >
-        {ui}
-      </ChatWorkspacePreviewContext.Provider>
+      <KeyboardShortcutsProvider>{ui}</KeyboardShortcutsProvider>
     </QueryClientProvider>,
   );
 }
@@ -96,9 +89,11 @@ const css = [
   '../WorkGroupLabel.css',
   '../../chat-dock/ChatDockInboxPanel.css',
   '../../chat-dock/ChatDockHeader.css',
+  '../../chat-dock/ChatListBar.css',
   '../../NewChatAction.css',
   '../../chat-dock/MobileInboxPanel.css',
   '../../chat-dock/ChatInboxHoverCard.css',
+  '../../chat-dock/ChatWorkspaceLists.css',
   '../../icons/BrandIcon.css',
   '../../icons/ProjectIcon.css',
   '../../StationRunLabel.css',
@@ -187,10 +182,18 @@ function seed() {
 type RowFixture = {
   items: HomeWorkItem[];
   facts: WorkFactsById;
-  preview?: boolean;
 };
 
 /** Pass `accents` to paint the rows' project swatches, `icons` their icons. */
+/** The finished work comes twenty rows at a time. */
+function showEveryPage(): void {
+  const next = () =>
+    screen.queryAllByRole('button', {
+      name: 'Show more earlier chats and tasks',
+    })[0];
+  for (let button = next(); button; button = next()) fireEvent.click(button);
+}
+
 function panelMarkup(
   accents?: ReadonlyMap<string, string>,
   icons?: ReadonlyMap<string, string>,
@@ -208,19 +211,18 @@ function panelMarkup(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
       workFacts={work.facts}
     />,
-    work.preview,
   );
-  // Expand the two collapsed sections the way a user does, so the slim
-  // rows are in the measured markup.
+  // Expand the two collapsed sections the way a user does, so their rows are
+  // in the measured markup.
   for (const name of [/^Snoozed/, /^(Settled|Earlier)/]) {
     const toggle = screen.queryByRole('button', { name });
     if (toggle?.getAttribute('aria-expanded') === 'false')
       fireEvent.click(toggle);
   }
+  showEveryPage();
   const markup = `<div style="display:flex;height:900px">${container.innerHTML}</div>`;
   unmount();
   return markup;
@@ -249,13 +251,13 @@ function sheetMarkup(
       now={NOW}
       workFacts={work.facts}
     />,
-    work.preview,
   );
   for (const name of [/^Snoozed/, /^(Settled|Earlier)/]) {
     const toggle = screen.queryByRole('button', { name });
     if (toggle?.getAttribute('aria-expanded') === 'false')
       fireEvent.click(toggle);
   }
+  showEveryPage();
   if (searchVisible)
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
   const markup = document.body.innerHTML;
@@ -316,20 +318,17 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     };
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
-    const desktop = (
-      <ChatDockInboxPanel {...props} items={work} onOpenHistory={vi.fn()} />
-    );
-    const closed = render(desktop);
-    expect(screen.queryByRole('button', { name: 'Row details' })).toBeNull();
-    closed.unmount();
-    const open = render(desktop, true);
+    const desktop = <ChatDockInboxPanel {...props} items={work} />;
+    const open = render(desktop);
     const row = screen.getByTestId('inbox-row');
-    expect(within(row).getByRole('img', { name: 'Codex' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Row details' }));
+    expect(within(row).getByTestId('identity-marks').title).toContain(
+      'Ran on Codex',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Filter chats' }));
     fireEvent.click(
       screen.getByRole('menuitemcheckbox', { name: 'Engine', checked: true }),
     );
-    expect(within(row).queryByRole('img', { name: 'Codex' })).toBeNull();
+    expect(within(row).queryByTestId('identity-marks')).toBeNull();
     open.unmount();
     deviceSettingsStore.reloadFromStorage();
     const phone = render(
@@ -340,12 +339,9 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         triggerRef={createRef()}
         onClose={vi.fn()}
       />,
-      true,
     );
     expect(
-      within(screen.getByTestId('inbox-row')).queryByRole('img', {
-        name: 'Codex',
-      }),
+      within(screen.getByTestId('inbox-row')).queryByTestId('identity-marks'),
     ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Chats' }));
     expect(
@@ -383,7 +379,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           ),
         );
         await settle(pg);
-        const name = pg.locator('.inbox-row__station bdi');
+        const name = pg.locator('.chat-row__differences .chat-row__fact bdi');
         expect(await name.textContent()).toBe('Receiver');
         expect(
           await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
@@ -394,7 +390,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     },
   );
 
-  test('Chats uses all four corners and wraps titles to two lines', async () => {
+  /** Chats that differ in all a row can say beside its name. */
+  function factWork(): RowFixture & { finished: HomeWorkItem } {
     const branch = 'feature/refined-status';
     const finished = item({
       id: 'reference',
@@ -437,9 +434,9 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       baseRef: 'origin/main',
       observedAt: reference.observedAt,
     };
-    const work: RowFixture = {
+    return {
+      finished,
       items: [finished, matching, remote, running],
-      preview: true,
       facts: new Map([
         [
           finished.id,
@@ -466,102 +463,363 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         ],
       ]),
     };
+  }
+
+  test('a phone chat uses all four corners and wraps its title to two lines', async () => {
+    const work = factWork();
+    const { finished } = work;
+    const branch = 'feature/refined-status';
     deviceSettingsStore.reset('chatRowDetails');
-    for (const width of [1440, 390]) {
-      const phone = width === 390;
-      const pg = await browser.newPage({
-        viewport: { width, height: 844 },
-        hasTouch: phone,
-        isMobile: phone,
-      });
-      try {
-        const markup = phone
-          ? sheetMarkup(undefined, undefined, work)
-          : panelMarkup(undefined, undefined, work);
-        for (const theme of ['dark', 'light']) {
-          await pg.setContent(
-            page(markup).replace('data-theme="dark"', `data-theme="${theme}"`),
+    const pg = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      const markup = sheetMarkup(undefined, undefined, work);
+      for (const theme of ['dark', 'light']) {
+        await pg.setContent(
+          page(markup).replace('data-theme="dark"', `data-theme="${theme}"`),
+        );
+        await settle(pg);
+        const row = pg
+          .getByTestId('inbox-row')
+          .filter({ hasText: finished.title });
+        const box = async (selector: string) => {
+          const result = await row.locator(selector).boundingBox();
+          if (!result) throw new Error(`Missing visible ${selector}`);
+          return result;
+        };
+        const project = await box('.inbox-row__project-line');
+        const status = await box('.chat-row__timing');
+        const title = await box('.inbox-row__title');
+        const differences = await box('.chat-row__differences');
+        const right = await box('.chat-row__right');
+        // A card is as tall as its lines need, and no less than a finger does.
+        const open = await box('.inbox-row__open');
+        expect(open.height).toBeGreaterThanOrEqual(44);
+        expect(project.y - open.y).toBeLessThan(12);
+        expect(project.x + project.width).toBeLessThan(status.x);
+        expect(project.y + project.height).toBeLessThanOrEqual(title.y);
+        expect(status.y + status.height).toBeLessThanOrEqual(title.y);
+        expect(title.x).toBeCloseTo(project.x, 0);
+        // The agent stands after the time; the name has the whole line below.
+        const agent = await box('.chat-row__agent');
+        expect(agent.x).toBeGreaterThanOrEqual(status.x + status.width);
+        expect(agent.y + agent.height / 2).toBeCloseTo(
+          status.y + status.height / 2,
+          0,
+        );
+        expect(title.x + title.width).toBeCloseTo(agent.x + agent.width, 0);
+        expect(title.y + title.height).toBeLessThanOrEqual(differences.y);
+        expect(title.y + title.height).toBeLessThanOrEqual(right.y);
+        expect(differences.x + differences.width).toBeLessThanOrEqual(right.x);
+        expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
+        expect(
+          await row
+            .locator('.chat-row__differences')
+            .getByText('Mac Studio')
+            .isVisible(),
+        ).toBe(true);
+        expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
+        const remoteDifferences = pg
+          .getByTestId('inbox-row')
+          .filter({ hasText: 'remote with a title' })
+          .locator('.chat-row__differences');
+        expect(
+          await remoteDifferences
+            .getByText('Mac mini', { exact: true })
+            .count(),
+        ).toBe(1);
+        expect(
+          await remoteDifferences
+            .getByText('Codex signed out', { exact: true })
+            .count(),
+        ).toBe(1);
+        expect(
+          await pg.getByRole('img', { name: '2 subagents' }).isVisible(),
+        ).toBe(true);
+        expect(
+          await row
+            .locator('.linked-pr-mark__glyph:visible')
+            .evaluate((glyph) => getComputedStyle(glyph).color),
+        ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
+        const titleLines = await row
+          .locator('.inbox-row__title-text')
+          .evaluate(
+            (element) =>
+              element.clientHeight /
+              Number.parseFloat(getComputedStyle(element).lineHeight),
           );
-          await settle(pg);
-          const row = pg
-            .getByTestId('inbox-row')
-            .filter({ hasText: finished.title });
-          const box = async (selector: string) => {
-            const result = await row.locator(selector).boundingBox();
-            if (!result) throw new Error(`Missing visible ${selector}`);
-            return result;
-          };
-          const project = await box('.inbox-row__project-line');
-          const status = await box('.chat-row__timing');
-          const title = await box('.inbox-row__title');
-          const differences = await box('.chat-row__differences');
-          const right = await box('.chat-row__right');
-          expect(project.x + project.width).toBeLessThan(status.x);
-          expect(project.y + project.height).toBeLessThanOrEqual(title.y);
-          expect(status.y + status.height).toBeLessThanOrEqual(title.y);
-          expect(title.x).toBeCloseTo(project.x, 0);
-          expect(title.x + title.width).toBeCloseTo(status.x + status.width, 0);
-          expect(title.y + title.height).toBeLessThanOrEqual(differences.y);
-          expect(title.y + title.height).toBeLessThanOrEqual(right.y);
-          expect(differences.x + differences.width).toBeLessThanOrEqual(
-            right.x,
-          );
-          expect(await row.getByText(branch, { exact: true }).count()).toBe(1);
-          expect(
-            await row
-              .locator('.chat-row__differences')
-              .getByText('Mac Studio')
-              .isVisible(),
-          ).toBe(true);
-          expect(await pg.getByText('main', { exact: true }).count()).toBe(0);
-          const remoteDifferences = pg
-            .getByTestId('inbox-row')
-            .filter({ hasText: remote.title })
-            .locator('.chat-row__differences');
-          expect(
-            await remoteDifferences
-              .getByText('Mac mini', { exact: true })
-              .count(),
-          ).toBe(1);
-          expect(
-            await remoteDifferences
-              .getByText('Codex signed out', { exact: true })
-              .count(),
-          ).toBe(1);
-          expect(
-            await pg.getByRole('img', { name: '2 subagents' }).isVisible(),
-          ).toBe(true);
-          expect(
-            await row
-              .locator('.linked-pr-mark__glyph:visible')
-              .evaluate((glyph) => getComputedStyle(glyph).color),
-          ).toBe(theme === 'dark' ? 'rgb(164, 117, 249)' : 'rgb(130, 80, 223)');
-          const titleLines = await row
-            .locator('.inbox-row__title-text')
-            .evaluate(
-              (element) =>
-                element.clientHeight /
-                Number.parseFloat(getComputedStyle(element).lineHeight),
-            );
-          expect(titleLines).toBeCloseTo(2, 1);
-          const evidence = process.env.STATION_UI_EVIDENCE_DIR;
-          if (evidence)
-            await pg.screenshot({
-              path: `${evidence}/chat-rows-${width}-${theme}.png`,
-            });
-        }
-      } finally {
-        await pg.close();
+        expect(titleLines).toBeCloseTo(2, 1);
+        const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+        if (evidence)
+          await pg.screenshot({
+            path: `${evidence}/chat-rows-390-${theme}.png`,
+          });
       }
+    } finally {
+      await pg.close();
     }
   });
 
-  test('a phone inbox with the chat workspace preview sets chat and Task row titles at one size', async () => {
+  test('every chat and Task in the desktop list has the same lines: Project, state, time and who works in it, then the name', async () => {
+    const work = factWork();
+    const old = item({
+      id: 'old',
+      lifecycleLabel: 'Completed',
+      updatedAt: Date.parse('2025-03-12T10:00:00.000Z'),
+      projectLabel: 'A project name too long to fit beside anything else',
+      executionProviders: ['codex'],
+    });
+    const task = item({
+      id: 'task',
+      kind: 'task',
+      kindLabel: 'Task · To do',
+      agentLabel: 'Task',
+      taskSessionId: 'task-session',
+    });
+    work.items = [...work.items, old, task];
+    deviceSettingsStore.reset('chatRowDetails');
+    // The pull request's button loads on its own. Once loaded it is shared.
+    seed();
+    const { unmount } = render(
+      <ChatDockInboxPanel
+        items={work.items}
+        activeChatSessionId={null}
+        openChatSessionIds={[]}
+        onFocusChat={vi.fn()}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        onCloseChat={vi.fn()}
+        now={NOW}
+        workFacts={work.facts}
+      />,
+    );
+    await screen.findByRole(
+      'button',
+      { name: /^Open pull request/ },
+      { timeout: 8000 },
+    );
+    unmount();
+    const pg = await browser.newPage({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      await pg.setContent(page(panelMarkup(undefined, undefined, work)));
+      await settle(pg);
+      const rows = await pg
+        .locator('.chat-dock-inbox .inbox-row')
+        .evaluateAll((elements) =>
+          elements.map((row) => {
+            const box = (selector: string) => {
+              const found = row.querySelector(selector);
+              if (!found) return null;
+              const { left, right, top, bottom } =
+                found.getBoundingClientRect();
+              return { left, right, top, bottom };
+            };
+            return {
+              id: row.getAttribute('data-row-key'),
+              chatRow: row.classList.contains('chat-row'),
+              project: box('.inbox-row__project-line')!,
+              timing: box('.chat-row__timing')!,
+              name: box('.inbox-row__title')!,
+              agent: box('.chat-row__agent'),
+              facts: box('.chat-row__right:not(:empty)'),
+              // A chat is known by its name, so that is read first.
+              first: row
+                .querySelector('.inbox-row__open')!
+                .textContent!.replace(/^Open task /, ''),
+              title: row.querySelector('.inbox-row__title-text')!.textContent!,
+            };
+          }),
+        );
+      expect(rows.map(({ id }) => id).sort()).toEqual(
+        work.items.map(({ id }) => id).sort(),
+      );
+      const agents = rows.filter(({ agent }) => agent);
+      // Every chat has a mark; the Task nobody is assigned to has none.
+      expect(agents.length).toBe(work.items.length - 1);
+      expect(rows.find(({ id }) => id === 'task')!.agent).toBeNull();
+      for (const row of rows) {
+        expect(row.chatRow, `${row.id} row`).toBe(true);
+        expect(row.first.startsWith(row.title), `${row.id} is read`).toBe(true);
+        expect(row.name.left, `${row.id} edge`).toBeCloseTo(
+          rows[0].name.left,
+          0,
+        );
+        expect(row.project.right).toBeLessThanOrEqual(row.timing.left);
+        expect(row.timing.bottom, `${row.id} lines`).toBeLessThanOrEqual(
+          row.name.top + 1,
+        );
+        if (row.agent) {
+          expect(row.timing.right).toBeLessThanOrEqual(row.agent.left);
+          expect(row.agent.right, `${row.id} agent's edge`).toBeCloseTo(
+            agents[0].agent!.right,
+            0,
+          );
+        }
+        // The times stand in one column too, also beside a row with no agent.
+        expect(row.timing.right, `${row.id} time's edge`).toBeCloseTo(
+          rows[0].timing.right,
+          0,
+        );
+        if (row.facts)
+          expect(row.facts.top, `${row.id} facts`).toBeGreaterThanOrEqual(
+            row.name.bottom - 1,
+          );
+      }
+      expect(rows.some(({ facts }) => facts)).toBe(true);
+      // A pull request is one of the facts: on their line, without a box.
+      const chip = await pg
+        .locator('.chat-row__right .inbox-row__chip')
+        .first()
+        .evaluate((element) => {
+          const { top, bottom } = element.getBoundingClientRect();
+          const line = element
+            .closest('.chat-row__right')!
+            .getBoundingClientRect();
+          return {
+            background: getComputedStyle(element).backgroundColor,
+            off: Math.abs((top + bottom) / 2 - (line.top + line.bottom) / 2),
+          };
+        });
+      expect(chip.background).toBe('rgba(0, 0, 0, 0)');
+      expect(chip.off).toBeLessThan(1);
+    } finally {
+      await pg.close();
+    }
+  });
+
+  test.each([
+    { host: 'the dock on the desktop', width: 1440, touch: false },
+    { host: 'the phone', width: 390, touch: true },
+  ])(
+    '$host says every state in a word but Working and Idle, and what its heading says, and cuts nothing off',
+    async ({ host, width, touch }) => {
+      deviceSettingsStore.reset('chatRowDetails');
+      deviceSettingsStore.update('chatRowDetails', (current) => ({
+        ...current,
+        engine: false,
+      }));
+      const items = [
+        ...ITEMS.filter(({ id }) => id !== 'snoozed'),
+        item({ id: 'draft', lifecycleLabel: 'Draft' }),
+        item({ id: 'unread', unread: true, readVersion: 1 }),
+      ];
+      const work = { items, facts: FACTS };
+      const pg = await browser.newPage({
+        viewport: { width, height: 900 },
+        hasTouch: touch,
+        isMobile: touch,
+      });
+      try {
+        await pg.setContent(
+          page(
+            touch
+              ? sheetMarkup(undefined, undefined, work)
+              : panelMarkup(undefined, undefined, work),
+          ),
+        );
+        await settle(pg);
+        const rows = await pg
+          .locator('.inbox-row.chat-row')
+          .evaluateAll((elements) =>
+            elements.map((row) => {
+              const box = (element: Element) => {
+                const { left, right, top, bottom } =
+                  element.getBoundingClientRect();
+                return { left, right, top, bottom, width: right - left };
+              };
+              const status = row.querySelector(
+                '[data-testid="inbox-row-status"]',
+              )!;
+              const word = status.lastElementChild as HTMLElement;
+              const title = row.querySelector('.inbox-row__title')!;
+              const dot = getComputedStyle(title, '::before');
+              const clip = getComputedStyle(row).clipPath;
+              return {
+                key: row.getAttribute('data-row-key'),
+                rung: row.getAttribute('data-status-rung'),
+                word: word.textContent,
+                shown: box(word).width > 4,
+                cut: word.scrollWidth - word.clientWidth,
+                mark: box(status.firstElementChild!).width,
+                status: box(status).width,
+                row: box(row),
+                open: box(row.querySelector('.inbox-row__open')!),
+                title: box(title),
+                timing: box(row.querySelector('.chat-row__timing')!),
+                project: box(row.querySelector('.inbox-row__project')!).width,
+                more: !!row.querySelector(
+                  '.chat-row__differences, .chat-row__right:not(:empty)',
+                ),
+                // How far out the row's own edge lets the dot be drawn.
+                beside: clip.startsWith('inset(')
+                  ? -Number.parseFloat(clip.split(' ')[3]!)
+                  : Number.POSITIVE_INFINITY,
+                dot:
+                  row.hasAttribute('data-unread') && dot.content !== 'none'
+                    ? box(title).left + Number.parseFloat(dot.left)
+                    : null,
+              };
+            }),
+          );
+        expect(rows, host).toHaveLength(items.length);
+        const words = Object.fromEntries(
+          rows.map(({ key, word, shown }) => [key, shown ? word : null]),
+        );
+        expect(words).toEqual({
+          // The heading over it says it.
+          approval: null,
+          running: null,
+          idle: null,
+          failed: 'Failed',
+          earlier: null,
+          draft: 'Draft',
+          unread: null,
+        });
+        for (const row of rows) {
+          expect(row.word, `${row.key} is said`).toBeTruthy();
+          if (row.shown) expect(row.cut, `${row.key} word`).toBeLessThan(1);
+          expect(row.project, `${row.key} Project`).toBeGreaterThan(20);
+          if (row.word === 'Idle')
+            expect(row.status, `${row.key} dot`).toBeLessThanOrEqual(1);
+          else expect(row.mark, `${row.key} mark`).toBeGreaterThan(1);
+          expect(row.timing.right, `${row.key} time`).toBeLessThanOrEqual(
+            row.open.right,
+          );
+          expect(row.timing.bottom, `${row.key} lines`).toBeLessThanOrEqual(
+            row.title.top + 1,
+          );
+          // Nothing below the name, so no room is kept for it either.
+          if (!row.more && !touch)
+            expect(
+              row.open.bottom - row.title.bottom,
+              `${row.key}`,
+            ).toBeLessThan(14);
+        }
+        const unread = rows.find(({ key }) => key === 'unread')!;
+        expect(unread.dot).not.toBeNull();
+        expect(unread.dot!).toBeGreaterThanOrEqual(
+          unread.row.left - unread.beside,
+        );
+      } finally {
+        await pg.close();
+        deviceSettingsStore.reset('chatRowDetails');
+      }
+    },
+  );
+
+  test('a phone draws a chat and a Task as the same row', async () => {
     // A Task as Home builds it, beside a chat of its own.
     const tasks = [
       {
         id: 'task-status',
         projectId: 'station',
+        // A list of chats holds a Task once it has a chat.
+        sessionId: 'task-status-chat',
         title: 'Check the status page draft',
         description: '',
         createdBy: 'user',
@@ -581,7 +839,6 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     const work: RowFixture = {
       items,
       facts: buildWorkFacts({ items, tasks }),
-      preview: true,
     };
     const pg = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -608,9 +865,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           });
       const chat = await type('Review the rollout checklist');
       const task = await type('Check the status page draft');
-      // The fixture holds what it compares: a phone chat row beside a Task.
       expect(chat.phoneChatRow).toBe(true);
-      expect(task.phoneChatRow).toBe(false);
+      expect(task.phoneChatRow).toBe(true);
       expect(task.title).toBe('14px');
       expect(chat.title).toBe(task.title);
       expect(chat.project).toBe(task.project);
@@ -637,26 +893,32 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           const search = pg.getByRole('searchbox', {
             name: width === 390 ? 'Search chats and tasks' : 'Search chats',
           });
-          const searchBox = (await search.boundingBox())!;
+          // On a computer the field also holds the filter (`ChatListBar`).
+          const field =
+            width === 390 ? search : pg.locator('.chat-list-bar__field');
+          const searchBox = (await field.boundingBox())!;
           expect(searchBox.height).toBeGreaterThanOrEqual(
-            minimumMeasuredSize(width === 390 ? 44 : 40),
+            minimumMeasuredSize(width === 390 ? 44 : 36),
           );
           expect(searchBox.height).toBeLessThanOrEqual(48);
           if (width === 1440) {
-            const toolbar = (await pg
-              .locator('.filter-toolbar')
+            const filter = (await pg
+              .getByRole('button', { name: 'Filter chats' })
               .boundingBox())!;
-            expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(
-              toolbar.x + toolbar.width,
+            const typed = (await search.boundingBox())!;
+            expect(typed.x + typed.width).toBeLessThanOrEqual(filter.x);
+            expect(filter.x + filter.width).toBeLessThanOrEqual(
+              searchBox.x + searchBox.width,
             );
+            expect(filter.y).toBeGreaterThanOrEqual(searchBox.y);
             const row = pg.locator('.inbox-row--card').first();
             const clock = (await row
-              .locator('.inbox-row__status-column')
+              .locator('.chat-row__timing')
               .boundingBox())!;
             const title = (await row
               .locator('.inbox-row__title')
               .boundingBox())!;
-            expect(title.x + title.width).toBeLessThanOrEqual(clock.x);
+            expect(clock.y + clock.height).toBeLessThanOrEqual(title.y + 1);
             await row.hover();
             for (const action of await row
               .locator('.inbox-row__actions button')
@@ -930,7 +1192,6 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     async (width) => {
       const markup = panelMarkup();
       // The fixture must contain what it claims to measure.
-      expect(markup).toContain('inbox-row--slim');
       expect(markup).toContain('inbox-row__chips');
       const pg = await browser.newPage({
         viewport: { width, height: 900 },
@@ -942,7 +1203,6 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         expect(await rows.count()).toBe(ITEMS.length);
         const running = pg.locator('[data-row-key="running"]');
         expect(await running.locator('.inbox-row__elapsed').count()).toBe(1);
-        expect(await running.locator('.inbox-row__time').count()).toBe(0);
         const measure = (index: number) =>
           rows.nth(index).evaluate((row) => {
             const box = (selector: string) => {
@@ -974,6 +1234,31 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             ...rest,
             actionsOpacity: null,
           });
+          // The ⋯ lies on the time, never on the name or the state.
+          const over = await rows.nth(index).evaluate((row) => {
+            const rect = (selector: string) =>
+              row.querySelector(selector)!.getBoundingClientRect();
+            const menu = rect('.inbox-row__actions');
+            const word = rect('.inbox-row__word');
+            return {
+              name: rect('.inbox-row__title').top - menu.bottom,
+              top: menu.top - row.getBoundingClientRect().top,
+              // A word only read out takes no place.
+              word: word.width > 2 ? menu.left - word.right : 0,
+              state: getComputedStyle(row.querySelector('.inbox-row__status')!)
+                .opacity,
+              time: [
+                ...row.querySelectorAll(
+                  '.chat-row__timing > :not(.inbox-row__status)',
+                ),
+              ].map((element) => getComputedStyle(element).opacity),
+            };
+          });
+          expect(over.name).toBeGreaterThanOrEqual(-1);
+          expect(over.top).toBeGreaterThanOrEqual(0);
+          expect(over.word).toBeGreaterThanOrEqual(-1);
+          expect(over.state).toBe('1');
+          expect(new Set(over.time)).toEqual(new Set(['0']));
           // Rows below must not move either.
           if (index + 1 < ITEMS.length) {
             await pg.mouse.move(1000, 10);
@@ -1035,10 +1320,11 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         expect(shadow).toContain('inset');
         const mark = await initials.boundingBox();
         const name = await line.locator('.inbox-row__project').boundingBox();
-        const agent = await line.locator('.inbox-row__agent').boundingBox();
+        const time = await pg
+          .locator('[data-row-key="running"] .chat-row__timing')
+          .boundingBox();
         expect(name!.width).toBeGreaterThan(0);
-        expect(agent!.width).toBeGreaterThan(0);
-        expect(name!.x + name!.width).toBeLessThanOrEqual(agent!.x);
+        expect(name!.x + name!.width).toBeLessThanOrEqual(time!.x);
         expect(mark!.width).toBe(16);
         expect(mark!.x + mark!.width).toBeLessThanOrEqual(name!.x);
         expect(
@@ -1295,13 +1581,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           )
           .count();
         expect(actions).toBeGreaterThanOrEqual(4);
-        // Slim rows (Snoozed, Earlier) are 30px lines by design.
-        const small = audit.smallTargets.filter(
-          (target) =>
-            target.anchor.includes('chat-dock-inbox__row-action') &&
-            !/^(snoozed|earlier)/.test(
-              target.name.replace(/^Actions for /, ''),
-            ),
+        const small = audit.smallTargets.filter((target) =>
+          target.anchor.includes('chat-dock-inbox__row-action'),
         );
         expect(small).toEqual([]);
       } finally {
@@ -1311,7 +1592,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
   );
 
   test.each([320, 360, 390, 412])(
-    'on a %ipx window the widened ⋯ never covers the end of the row title',
+    'on a %ipx window the widened ⋯ never covers the row title',
     async (width) => {
       const pg = await browser.newPage({ viewport: { width, height: 900 } });
       try {
@@ -1324,88 +1605,24 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         expect(count).toBeGreaterThanOrEqual(4);
         for (let index = 0; index < count; index += 1) {
           const row = rows.nth(index);
-          // Home's Recent work shows only a short time here ("2m"), which is
-          // when this column is narrowest and the ⋯ reaches furthest left.
+          // Its shortest time is when the ⋯ reaches furthest past it.
           await row.evaluate((element) => {
-            for (const extra of element.querySelectorAll(
-              '.inbox-row__status-column :is(.inbox-row__status, .inbox-row__elapsed)',
-            ))
-              extra.remove();
             const time = element.querySelector('.inbox-row__time');
             if (time) time.textContent = '2m';
           });
           await row.hover();
           const measured = await row.evaluate((element) => ({
-            titleRight: element
+            titleTop: element
               .querySelector('.inbox-row__title')!
-              .getBoundingClientRect().right,
-            actionLeft: element
+              .getBoundingClientRect().top,
+            actionBottom: element
               .querySelector('.inbox-row__action')!
-              .getBoundingClientRect().left,
+              .getBoundingClientRect().bottom,
           }));
-          // The title's box ends before the ⋯ begins, so it ellipsizes clear
-          // of it rather than being cut mid-word underneath.
-          expect(measured.titleRight).toBeLessThanOrEqual(
-            measured.actionLeft + 0.01,
+          expect(measured.actionBottom).toBeLessThanOrEqual(
+            measured.titleTop + 1,
           );
         }
-      } finally {
-        await pg.close();
-      }
-    },
-  );
-
-  test('on a wide window, reserving the ⋯ width changes no row title', async () => {
-    const pg = await browser.newPage({
-      viewport: { width: 1280, height: 900 },
-    });
-    try {
-      await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
-      await settle(pg);
-      const widths = () =>
-        pg
-          .locator(
-            '[data-testid="inbox-row"].inbox-row--has-actions .inbox-row__title',
-          )
-          .evaluateAll((titles) =>
-            titles.map((title) => title.getBoundingClientRect().width),
-          );
-      const reserved = await widths();
-      expect(reserved.length).toBeGreaterThanOrEqual(4);
-      await pg.addStyleTag({
-        content:
-          '.inbox-row--has-actions .inbox-row__status-column { min-inline-size: 0 !important; }',
-      });
-      expect(await widths()).toEqual(reserved);
-    } finally {
-      await pg.close();
-    }
-  });
-
-  test.each([320, 360, 390, 412])(
-    'on a %ipx window a card row’s ⋯ action is a 44px target in both directions, by the Gallery’s own audit',
-    async (width) => {
-      const pg = await browser.newPage({ viewport: { width, height: 900 } });
-      try {
-        await pg.setContent(page(`<div id="root">${panelMarkup()}</div>`));
-        await settle(pg);
-        const audit = (await pg.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-        // The anti-inert guard: the audit saw the rows' ⋯ actions at all.
-        const actions = await pg
-          .locator(
-            '[data-testid="inbox-row"]:not(.inbox-row--slim) .inbox-row__action',
-          )
-          .count();
-        expect(actions).toBeGreaterThanOrEqual(4);
-        // Slim rows (Snoozed, Earlier) are 30px lines by design.
-        const small = audit.smallTargets.filter(
-          (target) =>
-            target.anchor.includes('chat-dock-inbox__row-action') &&
-            !/^(snoozed|earlier)/.test(
-              target.name.replace(/^Actions for /, ''),
-            ),
-        );
-        expect(small).toEqual([]);
       } finally {
         await pg.close();
       }
@@ -1575,15 +1792,13 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
           const open = row.locator('.inbox-row__open');
           const rect = (await open.boundingBox())!;
           const title = (await row.locator('.inbox-row__title').boundingBox())!;
-          const clock = (await row
-            .locator('.inbox-row__status-column')
-            .boundingBox())!;
+          const clock = (await row.locator('.chat-row__timing').boundingBox())!;
           expect(rect.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
           expect(rect.x + rect.width).toBeLessThanOrEqual(width);
           expect(title.width).toBeGreaterThanOrEqual(
             minimumMeasuredSize(minimumTitleWidth),
           );
-          expect(title.x + title.width).toBeLessThanOrEqual(clock.x);
+          expect(clock.y + clock.height).toBeLessThanOrEqual(title.y + 1);
           expect(
             await open.evaluate((el) => {
               const r = el.getBoundingClientRect();
@@ -1600,9 +1815,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     },
   );
 
-  // #4266: on a phone the second line read [mark] … "No project" from the
-  // middle of the row, and the engine's name was a 1px clipped label.
-  test('a phone row keeps its project context directly before the engine mark and name', async () => {
+  test('a phone row starts its first line with the Project and ends it with who works in it, by mark and by name, above the title', async () => {
     seed();
     const { unmount } = render(
       <MobileInboxPanel
@@ -1612,8 +1825,6 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
             id: 'codex-row',
             provider: 'codex',
             agentLabel: 'Codex',
-            projectLabel: 'No project',
-            projectSlug: undefined,
           }),
         ]}
         activeChatSessionId={null}
@@ -1643,24 +1854,24 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
         .evaluate((row) => {
           const box = (selector: string) => {
             const rect = row.querySelector(selector)!.getBoundingClientRect();
-            return { left: rect.left, right: rect.right, width: rect.width };
+            const { left, right, top, bottom, width } = rect;
+            return { left, right, top, bottom, width };
           };
           return {
             row: box('.inbox-row__open'),
             marks: box('.identity-marks'),
-            engine: box('.inbox-row__agent'),
-            engineText: row.querySelector('.inbox-row__agent')!.textContent,
+            title: box('.inbox-row__title'),
             project: box('.inbox-row__project'),
           };
         });
-      expect(line.engineText).toBe('Codex');
-      expect(line.engine.width).toBeGreaterThan(20);
-      expect(line.engine.left).toBeGreaterThanOrEqual(line.marks.right);
-      expect(line.marks.left).toBeGreaterThanOrEqual(line.project.right);
-      expect(line.marks.left - line.project.right).toBeLessThan(40);
       expect(line.project.left).toBeLessThan(
         line.row.left + line.row.width / 2,
       );
+      expect(line.marks.left).toBeGreaterThan(line.project.right);
+      expect(line.row.right - line.marks.right).toBeLessThanOrEqual(16);
+      expect(line.marks.bottom).toBeLessThanOrEqual(line.title.top + 1);
+      expect(line.marks.width).toBeGreaterThanOrEqual(16);
+      expect(await pg.getByRole('img', { name: 'Codex' }).count()).toBe(1);
     } finally {
       await pg.close();
     }
@@ -1717,7 +1928,7 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
-  test('a coarse pointer gets the touch chrome in the dock panel, slim rows included', async () => {
+  test('a coarse pointer gets the touch chrome in the dock panel', async () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       matches: query === '(pointer: coarse)',
@@ -1740,12 +1951,6 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
       await pg.setContent(page(markup));
       await settle(pg);
       const rows = await auditTouchRows(pg, 100);
-      // The slim rows are in the audit: they are the ones a hover chrome
-      // could only give a 30px target.
-      const slim = await pg
-        .locator('.inbox-row--slim.inbox-row--touch')
-        .count();
-      expect(slim).toBeGreaterThanOrEqual(2);
       expect(rows.length).toBe(ITEMS.length);
     } finally {
       await pg.close();
@@ -1842,6 +2047,8 @@ function readStateWork(unread: boolean) {
       item({
         id: `conversation-${index}`,
         title: sentence.slice(0, length).trim(),
+        // Just finished; an older one would be a single line on a phone.
+        updatedAt: NOW - 60_000,
         unread,
         readVersion: 1,
       }),
@@ -1861,7 +2068,7 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
   });
   afterEach(() => cleanup());
 
-  test('unread draws a bold title and a dot, and moves no row, title or line in the panel or the phone inbox', async () => {
+  test('unread draws a bold title and a dot in one place on every row, and no title has an empty line either way', async () => {
     const cases = [
       {
         label: 'panel',
@@ -1875,7 +2082,7 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
         markup: (work: ReturnType<typeof readStateWork>) =>
           sheetMarkup(undefined, undefined, work),
         viewport: { width: 390, height: 6000 },
-        dot: '8px',
+        dot: '6px',
       },
     ];
     for (const { label, markup, viewport, dot } of cases) {
@@ -1899,7 +2106,16 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
               };
               const title = row.querySelector('.inbox-row__title');
               const before = title ? getComputedStyle(title, '::before') : null;
+              const words = document.createRange();
+              const text = row.querySelector('.inbox-row__title-text');
+              if (text) words.selectNodeContents(text);
               return {
+                // Room under the last line of words.
+                empty:
+                  title && text
+                    ? title.getBoundingClientRect().bottom -
+                      words.getBoundingClientRect().bottom
+                    : null,
                 geometry: {
                   row: box(row),
                   title: box(title),
@@ -1915,6 +2131,10 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
                     ? {
                         width: before.width,
                         background: before.backgroundColor,
+                        left: Math.round(
+                          title!.getBoundingClientRect().left +
+                            Number.parseFloat(before.left),
+                        ),
                       }
                     : null,
               };
@@ -1924,10 +2144,12 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
         const before = await measure(read);
         const after = await measure(unread);
         expect(before.length, label).toBe(READ_STATE_TITLE_LENGTHS.length);
-        expect(
-          after.map((row) => row.geometry),
-          `${label}: geometry`,
-        ).toEqual(before.map((row) => row.geometry));
+        for (const row of [...before, ...after])
+          expect(row.empty, `${label}: an empty line`).toBeLessThan(8);
+        for (const [index, row] of after.entries())
+          expect(row.geometry.row![3]).toBeGreaterThanOrEqual(
+            before[index]!.geometry.row![3]!,
+          );
         // The two-line boundary is actually exercised on the phone.
         if (label === 'phone') {
           const heights = new Set(before.map((row) => row.geometry.row?.[3]));
@@ -1941,6 +2163,14 @@ describe.skipIf(!chromiumAvailable)('unread row geometry (#3075)', () => {
           expect(row.weight, `${label} unread weight`).toBe('700');
           expect(row.dot?.width, `${label} unread dot`).toBe(dot);
           expect(row.dot?.background).not.toBe('rgba(0, 0, 0, 0)');
+          // Whole inside the row's own box, and clear of the name.
+          expect(row.dot!.left).toBeGreaterThanOrEqual(row.geometry.row![0]!);
+          expect(
+            row.dot!.left + Number.parseFloat(row.dot!.width),
+          ).toBeLessThan(row.geometry.title![0]!);
+          expect(row.dot!.left, `${label} dot's place`).toBe(
+            after[0]!.dot!.left,
+          );
         }
       } finally {
         await pg.close();

@@ -10,6 +10,10 @@
  * `InboxRow.geometry.test.tsx`; jsdom computes no layout.
  */
 
+import {
+  ENGINE_ERROR_LEAD,
+  failureCause,
+} from '@kontourai/station-contracts/session-attention';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import * as sdk from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -228,7 +232,10 @@ describe('the row says exactly what the ladder says', () => {
     renderRow(row);
     const status = workStatus(row.item, NOW, row.facts);
     expect(statusText()).toBe(
-      status.rung === 'running' ? workStatusText(status) : status.line,
+      status.rung === 'running'
+        ? workStatusText(status)
+        : // That an engine reported it says nothing in a list.
+          status.line.replace(ENGINE_ERROR_LEAD, ''),
     );
     const element = screen.getByTestId('inbox-row');
     expect(element.dataset.statusRung).toBe(status.rung);
@@ -453,16 +460,19 @@ describe('what a screen reader and a ticking clock each get', () => {
 });
 
 describe('a reason is readable in full on every surface', () => {
-  it('a failure reason is on the row unshortened, may wrap, and is the row’s description', () => {
+  it('the cause of a failure is on the row, the whole sentence is its tooltip', () => {
     renderRow(rowFor(FAILED));
     const status = screen.getByTestId('inbox-row-status');
     expect(status.className).toContain('inbox-row__status--reason');
-    expect(screen.getByTestId('inbox-row-failure-reason').textContent).toBe(
-      FAILED.terminalAttribution.detail,
+    const reason = screen.getByTestId('inbox-row-failure-reason');
+    expect(reason.textContent).toBe(
+      failureCause(FAILED.terminalAttribution.detail),
     );
+    expect(reason.textContent).toMatch(/^Claude model/);
+    expect(reason.title).toBe(FAILED.terminalAttribution.detail);
     expect(
       screen.getByRole('button', {
-        name: /^Migrate sessions table.*Failed.*The engine reported an error/,
+        name: /^Migrate sessions table.*Failed.*Claude model/,
       }),
     ).toBeTruthy();
     expect(describedText()).toBe('');
@@ -517,7 +527,7 @@ describe('a reason is readable in full on every surface', () => {
     expect(container.textContent).not.toContain('Directory');
   });
 
-  it('a folder Station made for the chat reads Chat workspace, never its hash path', () => {
+  it('a chat in a folder Station made for it says nothing of a place', () => {
     const { container } = renderRow(
       rowFor({
         projectSlug: undefined,
@@ -525,9 +535,9 @@ describe('a reason is readable in full on every surface', () => {
         cwdManagedWorkspace: true,
       }),
     );
-    expect(container.querySelector('.inbox-row__project')?.textContent).toBe(
-      'Chat workspace',
-    );
+    expect(container.querySelector('.inbox-row__project')).toBeNull();
+    expect(container.querySelector('.inbox-row__folder-glyph')).toBeNull();
+    expect(container.textContent).not.toContain('No project');
     expect(container.textContent).not.toContain('7d4a21fd');
   });
 
@@ -558,6 +568,26 @@ describe('a reason is readable in full on every surface', () => {
     expect(sheet.textContent).toContain('Failed');
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(screen.queryByTestId('inbox-row-details')).toBeNull();
+  });
+
+  it('the sheet of a chat where nothing happens gives its time, not "Idle"', async () => {
+    renderRow(rowFor({ lifecycleState: 'completed' }), {
+      chrome: 'touch',
+      hoverCard: true,
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Details for Migrate sessions table',
+      }),
+    );
+    const sheet = await screen.findByTestId(
+      'inbox-row-details',
+      {},
+      { timeout: 8000 },
+    );
+    expect(sheet.textContent).toContain('Updated');
+    expect(sheet.textContent).not.toContain('Idle');
+    expect(sheet.textContent).not.toContain('Status');
   });
 
   it('a hold on a touch-chrome row opens its Details sheet, and does not also open the chat', async () => {
@@ -594,12 +624,44 @@ describe('a reason is readable in full on every surface', () => {
     ).toBeTruthy();
   });
 
-  it('a hover-chrome row leaves the right-click alone: its actions are beside the pointer', () => {
-    renderRow(rowFor(), { hoverCard: true, onSnoozeWake: vi.fn() });
+  it('a hover-chrome row opens its ⋯ menu on a right-click and on the menu key, without any preview', () => {
+    const onSnoozeWake = vi.fn();
+    renderRow(rowFor(), { hoverCard: true, onSnoozeWake });
+    const open = screen.getByRole('button', {
+      name: /^Migrate sessions table/,
+    });
+    for (const ask of [
+      () => fireEvent.contextMenu(open),
+      () => fireEvent.keyDown(open, { key: 'F10', shiftKey: true }),
+    ]) {
+      // The browser's own menu stays shut.
+      expect(ask()).toBe(false);
+      const entries = screen
+        .getAllByRole('menuitem')
+        .map((entry) => entry.textContent);
+      expect(entries.length).toBeGreaterThan(0);
+      // "In 1 hour" alone would not say what happens then.
+      const heading = screen.getByText('Snooze until');
+      expect(
+        screen
+          .getByRole('menuitem', { name: 'In 1 hour' })
+          .getAttribute('aria-describedby'),
+      ).toBe(heading.id);
+      // These come with the Inbox row actions preview.
+      expect(entries.join()).not.toMatch(/Pin|Copy|View details/);
+      fireEvent.keyDown(screen.getAllByRole('menuitem')[0]!, { key: 'Escape' });
+      expect(screen.queryAllByRole('menuitem')).toEqual([]);
+    }
+    expect(onSnoozeWake).not.toHaveBeenCalled();
+  });
+
+  it('a row with nothing to offer leaves the right-click to the browser', () => {
+    renderRow(rowFor(), { hoverCard: true });
     const open = screen.getByRole('button', {
       name: /^Migrate sessions table/,
     });
     expect(fireEvent.contextMenu(open)).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('hover chrome offers no Details action: its card opens on hover and focus', () => {

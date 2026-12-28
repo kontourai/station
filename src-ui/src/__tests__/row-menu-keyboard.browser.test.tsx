@@ -20,6 +20,7 @@ const fixture = `
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
   import {RowMenu} from './src-ui/src/components/notifications/RowMenu';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {KeyboardShortcutsProvider} from './src-ui/src/contexts/KeyboardShortcutsContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   const items = [
     {id:'one', kind:'orchestration', kindLabel:'Conversation', title:'Review the inbox', projectLabel:'Station', agentLabel:'Agent A', modelLabel:'Model A', updatedAt:Date.now(), lifecycleLabel:'Ready'},
@@ -29,10 +30,10 @@ const fixture = `
   window.dialogEscapes = 0;
   const props = { activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>true, onOpenSession:()=>{}, onCloseChat:()=>{} };
   createRoot(document.getElementById('root')).render(
-    <QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
+    <QueryClientProvider client={new QueryClient()}><NavigationProvider><KeyboardShortcutsProvider><ToastProvider>
       <div style={{display:'flex', gap:24}}>
         <div style={{width:340}} onKeyDown={(e) => { if (e.key === 'Escape') window.closedDock++; }}>
-          <ChatDockInboxPanel {...props} items={items} onOpenHistory={()=>{}} />
+          <ChatDockInboxPanel {...props} items={items} />
         </div>
         <article aria-label="Inbox page row" style={{width:360, padding:12}}>
           <span>Session failed</span>
@@ -45,7 +46,7 @@ const fixture = `
           <input aria-label="Other dialog field" />
         </div>
       </div>
-    </ToastProvider></NavigationProvider></QueryClientProvider>);
+    </ToastProvider></KeyboardShortcutsProvider></NavigationProvider></QueryClientProvider>);
 `;
 
 /** No connection scope: the rows read nothing from a Station. */

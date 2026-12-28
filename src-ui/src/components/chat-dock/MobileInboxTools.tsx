@@ -9,7 +9,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { InboxPullRequestFilter, type useInboxScope } from './InboxScopeFilter';
+import { pullRequestFilters, type useInboxScope } from './InboxScopeFilter';
 
 import {
   INBOX_STATUS_LABELS,
@@ -21,6 +21,7 @@ const FilterGlyph = /* @__PURE__ */ glyph('M2 4h12M4.5 8h7M7 12h2');
 
 export function MobileInboxTools({
   scope,
+  sources,
   status,
   onStatus,
   onSearch,
@@ -33,6 +34,8 @@ export function MobileInboxTools({
   activity,
 }: {
   scope: ReturnType<typeof useInboxScope>;
+  /** Chats that live elsewhere (see `useChatListSources`). */
+  sources: { key: string; label: string; onSelect: () => void }[];
   status: InboxStatusFilter;
   onStatus(value: InboxStatusFilter): void;
   onSearch(trigger: HTMLElement): void;
@@ -164,12 +167,6 @@ export function MobileInboxTools({
             onClose={() => setFilters(false)}
           />
           <div className="mobile-inbox-filters__body">
-            {scope.showPullRequestFilter && (
-              <InboxPullRequestFilter
-                value={draftPullRequest}
-                onChange={setDraftPullRequest}
-              />
-            )}
             <fieldset>
               <legend>Station</legend>
               <div className="mobile-inbox-filters__choices">
@@ -267,6 +264,42 @@ export function MobileInboxTools({
                 ))}
               </div>
             </fieldset>
+            {scope.showPullRequestFilter && (
+              <fieldset>
+                <legend>Pull requests</legend>
+                <div className="mobile-inbox-filters__choices">
+                  {pullRequestFilters.map(({ value, label }) => (
+                    <Button
+                      key={value}
+                      variant="ghost"
+                      aria-pressed={draftPullRequest === value}
+                      onClick={() => setDraftPullRequest(value)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+            {sources.length > 0 && (
+              <fieldset>
+                <legend>Other chats</legend>
+                <div className="mobile-inbox-filters__choices">
+                  {sources.map((source) => (
+                    <Button
+                      key={source.key}
+                      variant="ghost"
+                      onClick={() => {
+                        setFilters(false);
+                        source.onSelect();
+                      }}
+                    >
+                      {source.label}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div className="mobile-inbox-filters__footer">
               <Button
                 variant="ghost"

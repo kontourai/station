@@ -1,6 +1,6 @@
-import { Input } from '@kontourai/ui/react';
 import {
   memo,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -19,42 +19,39 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { StationAway } from '../attention/station-away';
 import { useStillBeforeAllow } from '../attention/still-before-allow';
 import { Button } from '../Button';
-import { MessageGlyph } from '../icons/Glyph';
-import { ChatRowDetailsMenu } from '../inbox-row/ChatRowDetails';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
-import { NewChatAction } from '../NewChatAction';
 import { useWarningVisibility } from '../notifications/hidden-warnings';
 import { ResizeEdge } from '../ResizeEdge';
-import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
+import type { ListRefresh } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import {
   chatDockInboxSizeStyle,
   chatDockInboxWidth,
 } from './ChatDockInboxSlot';
+import {
+  ChatListBar,
+  ChatListHiddenNote,
+  type ChatListStatus,
+  clearChatListFilters,
+} from './ChatListBar';
+import {
+  ChatListSearchMore,
+  useChatListSearchMore,
+} from './ChatListSearchMore';
+import { ChatRowDialogHost } from './ChatRowDialogHost';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import {
-  InboxFilterSelect,
-  InboxPullRequestFilter,
-  InboxScopeFilter,
-} from './InboxScopeFilter';
 import {
   INBOX_REFRESH_WARNING,
   type InboxFailedRead,
   inboxRefreshFingerprint,
 } from './inboxRetry';
+import { useChatListSources } from './useChatListSources';
 import {
-  INBOX_STATUS_LABELS,
-  INBOX_STATUSES,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
-
-const STATUS_OPTIONS = INBOX_STATUSES.map((value) => ({
-  value,
-  label: INBOX_STATUS_LABELS[value],
-}));
 
 export interface ChatDockInboxPanelProps {
   items: HomeWorkItem[];
@@ -78,8 +75,10 @@ export interface ChatDockInboxPanelProps {
   onCloseChat: (id: string) => void;
   /** Marks the rendered conversation version as seen before opening it. */
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
-  onOpenHistory: () => void;
   onNewChat?: (opener: HTMLButtonElement) => void;
+  /** ⌘O asked for the search field; `onSearchFocused` answers it. */
+  searchRequested?: boolean;
+  onSearchFocused?: () => void;
   sync?: {
     failed: boolean;
     pending: boolean;
@@ -122,6 +121,30 @@ export interface ChatDockInboxPanelProps {
   projectIconBySlug?: InboxGroupListProps['projectIconBySlug'];
   /** Status facts by item id; see `InboxGroupListProps.workFacts`. */
   workFacts?: InboxGroupListProps['workFacts'];
+  needs?: InboxGroupListProps['needs'];
+}
+
+/** Tells the bar above how wide the list is, so "Chats" stands over the list
+ *  and the chat's title over the chat. */
+function useListWidth(ref: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    if (!panel || typeof ResizeObserver === 'undefined') return;
+    const frame = panel.closest<HTMLElement>('.chat-dock');
+    const measure = () => {
+      const { height, width } = panel.getBoundingClientRect();
+      // Nothing laid out: hidden, or no layout engine.
+      if (height <= 0) return;
+      frame?.style.setProperty('--chat-list-width', `${Math.round(width)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      frame?.style.removeProperty('--chat-list-width');
+    };
+  }, [ref]);
 }
 
 /**
@@ -143,8 +166,9 @@ function ChatDockInboxPanelImpl({
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
-  onOpenHistory,
   onNewChat,
+  searchRequested,
+  onSearchFocused,
   sync,
   exiting = false,
   maxWidth,
@@ -154,6 +178,7 @@ function ChatDockInboxPanelImpl({
   projectAccentBySlug,
   projectIconBySlug,
   workFacts,
+  needs,
 }: ChatDockInboxPanelProps) {
   // One coarse tick for the whole list's relative times, rather than a new
   // `now` on every render of the dock around it.
@@ -196,28 +221,68 @@ function ChatDockInboxPanelImpl({
     );
     panel.dataset.leaving = '';
   }, [exiting]);
+  useListWidth(panelRef);
   const { chatInboxWidth, inboxSections: sections } = useDeviceSettings();
   const [dragWidth, setDragWidth] = useState<number>();
   const width = chatDockInboxWidth(maxWidth, dragWidth ?? chatInboxWidth);
   const { setDeviceSetting } = useDeviceSettingsActions();
+  // Offline, an empty list is not "Nothing here yet": it is the last one this
+  // browser saw, and the held-read note above already says so.
+  const online = useOnline();
+  const listRef = useRef<HTMLDivElement>(null);
   const controller = useInboxPanelController({
     items,
     open: !exiting,
+    unanswered: sync && {
+      waiting: sync.pending,
+      failed: sync.failed || !online,
+    },
     authority,
     status,
     panelRef,
+    listRef,
     openChatSessionIds,
     workFacts,
     now: suppliedNow,
     onFocusChat,
     onOpenConversation,
     onOpenSession,
+    agents,
     agentsLoaded,
     onOpenFailed,
     onCloseChat,
     onAcknowledgeConversation,
   });
   const { now, scope, groups, query, setQuery } = controller;
+  const sources = useChatListSources({ open: !exiting, onOpenSession });
+  const more = useChatListSearchMore(
+    query,
+    controller.items,
+    scope,
+    workFacts,
+    agents,
+  );
+  const { statusFilter, setStatusFilter } = controller;
+  const hasStatus = status !== undefined;
+  const listStatus = useMemo<ChatListStatus | undefined>(
+    () =>
+      hasStatus
+        ? { value: statusFilter, onChange: setStatusFilter }
+        : undefined,
+    [hasStatus, statusFilter, setStatusFilter],
+  );
+  const inProject = scope.projectChoices.has(scope.effectiveValue);
+  const { hiddenAttention } = controller;
+  const hiddenNote = useMemo(
+    () =>
+      hiddenAttention > 0 ? (
+        <ChatListHiddenNote
+          count={hiddenAttention}
+          onShow={() => clearChatListFilters(scope, listStatus)}
+        />
+      ) : undefined,
+    [hiddenAttention, scope, listStatus],
+  );
 
   // Stable while the sections do not change, so a search key leaves the
   // memoized list alone.
@@ -237,9 +302,6 @@ function ChatDockInboxPanelImpl({
   );
 
   const hasAnyItems = controller.hasVisibleItems;
-  // Offline, an empty list is not "Nothing here yet": it is the last one this
-  // browser saw, and the held-read note above already says so.
-  const online = useOnline();
 
   return (
     <aside
@@ -250,51 +312,27 @@ function ChatDockInboxPanelImpl({
       aria-label="Chats"
       tabIndex={-1}
     >
-      <div className="filter-toolbar chat-dock-inbox__toolbar">
-        <Input
-          type="search"
-          aria-label="Search chats"
-          placeholder="Search chats"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <div className="chat-dock-inbox__tools">
-          <InboxScopeFilter scope={scope} inline />
-          {onNewChat && (
-            <NewChatAction
-              iconOnly
-              onClick={(event) => onNewChat(event.currentTarget)}
-            />
-          )}
-          <ChatRowDetailsMenu />
-          {sync && (
-            <ListRefreshStatus
-              compact
-              activity="Refreshing chats…"
-              phase={sync.refresh?.phase}
-              updating={hasAnyItems || !sync.pending ? sync.updating : false}
-            />
-          )}
-        </div>
-        {status && (
-          <InboxFilterSelect
-            className="chat-dock-inbox__pr-filter"
-            label="Status"
-            options={STATUS_OPTIONS}
-            value={controller.statusFilter}
-            onChange={controller.setStatusFilter}
-          />
-        )}
-        {scope.showPullRequestFilter && (
-          <InboxPullRequestFilter
-            className="chat-dock-inbox__pr-filter"
-            value={scope.pullRequestFilter}
-            onChange={scope.setPullRequestFilter}
-          />
-        )}
-      </div>
+      <ChatListBar
+        scope={scope}
+        status={listStatus}
+        query={query}
+        onQuery={setQuery}
+        focusRequest={searchRequested}
+        onFocused={onSearchFocused}
+        onEnterList={() =>
+          panelRef.current
+            ?.querySelector<HTMLElement>('.chat-dock-inbox__item')
+            ?.focus()
+        }
+        onNewChat={onNewChat}
+        sources={sources.actions}
+        refresh={sync?.refresh}
+        updating={
+          sync && (hasAnyItems || !sync.pending) ? sync.updating : false
+        }
+      />
       <StationAway />
-      <div className="chat-dock-inbox__scroll">
+      <div className="chat-dock-inbox__scroll" ref={listRef}>
         {sync &&
           (online ? (
             <InboxReadFailure
@@ -313,18 +351,25 @@ function ChatDockInboxPanelImpl({
           <SkeletonList count={3} label="Loading chats and tasks" />
         ) : !hasAnyItems && (sync?.failed || !online) ? null : !hasAnyItems &&
           query.trim() ? (
-          <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
+          // Words inside a chat matched, or may still: never "nothing" then.
+          more.messages.length === 0 &&
+          !more.searching && (
+            <InboxSearchEmpty
+              query={query}
+              scope={scope}
+              setQuery={setQuery}
+              elsewhere={more.outside}
+            />
+          )
         ) : (
           !hasAnyItems && (
             <InboxEmpty
               filtered={
                 scope.effectiveValue !== 'all' ||
-                controller.statusFilter !== 'All statuses'
+                Boolean(scope.pullRequestFilter) ||
+                statusFilter !== 'All statuses'
               }
-              onShowAll={() => {
-                scope.onChange('all');
-                controller.setStatusFilter('All statuses');
-              }}
+              onShowAll={() => clearChatListFilters(scope, listStatus)}
             />
           )
         )}
@@ -342,26 +387,33 @@ function ChatDockInboxPanelImpl({
             projectNames={scope.projectNames}
             projectIconBySlug={projectIconBySlug}
             workFacts={controller.rowFacts}
+            needs={needs}
             chrome={coarsePointer ? 'touch' : 'hover'}
             actionsInDetails={coarsePointer}
             collapsible={collapsible}
             searching={controller.searching}
+            headNote={hiddenNote}
+            more={controller.more}
             {...controller.rowActions}
           />
         )}
-        {/* Every conversation, past the loaded and scoped list: a way out at
-            the end of the list rather than a menu of one at the top. A
-            failed read keeps its own Retry above. */}
-        <Button
-          variant="ghost"
-          className="chat-dock-inbox__browse"
-          onClick={onOpenHistory}
-        >
-          <MessageGlyph />
-          Browse all conversations
-        </Button>
+        <ChatListSearchMore
+          // An empty search in one Project already offers the others.
+          more={
+            inProject &&
+            !hasAnyItems &&
+            !more.searching &&
+            more.messages.length === 0
+              ? { ...more, outside: 0 }
+              : more
+          }
+          inProject={inProject}
+          onShowAll={() => clearChatListFilters(scope, listStatus)}
+        />
       </div>
       {controller.notice}
+      <ChatRowDialogHost controller={controller} />
+      {sources.dialog}
       {width !== undefined && maxWidth !== undefined && !exiting && (
         <ResizeEdge
           label="Resize chats column"
@@ -393,8 +445,8 @@ function ChatDockInboxPanelImpl({
  * and the `memo()` wrap is what keeps that work from re-running on a drag
  * frame it has no reason to care about. It only helps to the extent the
  * parent passes referentially stable props — which it does for the
- * function/array props here (`openChatSessionIds`, `onOpenSession`,
- * `onOpenHistory` are `useMemo`/`useCallback`-stabilized at the call site).
+ * function/array props here (`openChatSessionIds`, `onOpenSession`
+ * are `useMemo`/`useCallback`-stabilized at the call site).
  * A future prop added here without the same stabilization silently defeats
  * this. `agents` (station#2802) satisfies it once the catalog has answered:
  * `useAgents()` returns react-query's own cached array, whose identity

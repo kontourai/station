@@ -268,19 +268,19 @@
       "src-ui/src/views/station/StationDevices.tsx"
     ],
     "external-history-dark-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-desktop": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-dark-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "external-history-light-mobile": [
-      "src-ui/src/components/chat/ConversationHistory.tsx",
+      "src-ui/src/components/chat-dock/useChatListSources.tsx",
       "src-ui/src/components/chat/ExternalSessionHistory.tsx"
     ],
     "member-project-channels-light": [

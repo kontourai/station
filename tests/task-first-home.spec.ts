@@ -38,20 +38,25 @@ import { installVisualViewportFixture } from './helpers/visual-viewport';
 
 /**
  * Opens the dock's start composer through the dock's own New chat action
- * (the collapsed bar's icon, the open dock's New, or a phone header's): the
+ * (the open dock's New, or a phone header's), after opening a closed dock: the
  * same composer Home renders inline. It opens on the remembered Agent and
  * project; choosing an Agent, Model or project never starts an engine, only
  * Start does.
  */
 async function openNewChatDraft(page: Page) {
-  await page
-    .locator(
-      '.chat-dock__header, .chat-dock__tab-actions, .chat-dock__no-chat, .chat-dock__mobile-header',
-    )
-    .getByRole('button', { name: 'New chat', exact: true })
-    .first()
-    .click();
   const dialog = page.getByRole('region', { name: 'New chat', exact: true });
+  const closedDock = page.locator('.closed-dock');
+  const newChat = page
+    .locator('#chat-dock')
+    .getByRole('button', { name: 'New chat', exact: true })
+    .first();
+  await expect(closedDock.or(newChat).first()).toBeVisible();
+  if (await closedDock.isVisible()) {
+    await closedDock.click();
+    await expect(closedDock).toHaveCount(0);
+    await expect(dialog.or(newChat).first()).toBeVisible();
+  }
+  if (!(await dialog.isVisible())) await newChat.click();
   await expect(dialog).toBeVisible();
   return {
     dialog,
@@ -937,7 +942,8 @@ test.describe('Task-first Home (#332, mocked)', () => {
     const maximize = { click: () => chooseChatRegionRow(page, 'Maximize') };
     const restore = { click: () => chooseChatRegionRow(page, 'Restore size') };
     const dock = page.locator('#chat-dock');
-    await expect(dock).toHaveClass(/is-collapsed/);
+    // Leaving the draft closed the dock again: it is one button now.
+    await page.locator('.closed-dock').click();
     await dock.getByRole('button', { name: /^More dock actions/ }).click();
     const moreMenu = page.getByRole('menu', { name: 'More dock actions' });
     await expect(
@@ -1392,7 +1398,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
     });
     await expect(
       dockChat.getByRole('button', {
-        name: /^Worker task · task first home Station Codex Idle .+$/,
+        name: /^Worker task · task first home (?=.*Codex).*Station Idle .+$/,
       }),
     ).toHaveAttribute('aria-current', 'true');
 

@@ -198,7 +198,7 @@ describe('prepareOutgoingText', () => {
     });
     expect(showToast).toHaveBeenCalledWith(
       expect.stringContaining('another Station'),
-      'error',
+      { tone: 'error' },
     );
     expect(send).not.toHaveBeenCalled();
   });

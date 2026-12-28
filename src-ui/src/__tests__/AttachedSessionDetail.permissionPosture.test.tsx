@@ -617,12 +617,10 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     ).toBeTruthy();
   });
 
-  test('uses an engine session fallback and keeps the raw id in Details', async () => {
+  test('calls an unnamed chat "New chat" and keeps the raw id in Details', async () => {
     await renderAttached();
 
-    expect(
-      screen.getByRole('heading', { name: 'Claude Code session' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'New chat' })).toBeTruthy();
     expect(
       screen.queryByRole('heading', { name: /raw thread id/i }),
     ).toBeNull();
@@ -647,9 +645,7 @@ describe('AttachedSessionDetail permission-posture row badge (station#1424)', ()
     expect(
       screen.getByRole('heading', { name: 'Worker task · adopt review' }),
     ).toBeTruthy();
-    expect(
-      screen.queryByRole('heading', { name: 'Claude Code session' }),
-    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'New chat' })).toBeNull();
   });
 
   test("the server's own title still outranks both branches", async () => {

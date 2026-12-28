@@ -567,15 +567,16 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     return { focusSession };
   }
 
-  test('the inbox toggle shows the working count and names it', async () => {
+  test('the closed list’s toggle says all in words, and draws one mark for what matters most', async () => {
     renderWorking({ isInboxOpen: false, inboxNeedsYouCount: 1 }, 2);
     const toggle = await screen.findByRole('button', {
       name: 'Show chats, 2 working, 1 needs you, 2 unread',
     });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '2',
-    );
-    expect(toggle.hasAttribute('data-unread')).toBe(true);
+    expect(toggle.textContent).toBe('Chats');
+    const marks = [...toggle.querySelectorAll('.chats-mark')];
+    expect(marks.map((mark) => mark.getAttribute('data-mark'))).toEqual([
+      'needs-you',
+    ]);
     // The bar's old "N chats working" dropdown and unread pill are gone.
     expect(
       screen.queryByRole('button', { name: /chats? working$/ }),
@@ -598,29 +599,22 @@ describe('working chats ride the inbox toggle and the one More menu', () => {
     expect(focusSession).toHaveBeenCalledWith('b');
   });
 
-  test('the toggle’s number is the inbox’s Running rows when the dock has them, not the open tabs', async () => {
+  test('the open list’s name counts the inbox’s Running rows, not the open tabs, and its words are just “Chats”', async () => {
     renderWorking({ isInboxOpen: true, inboxWorkingCount: 3 });
     const toggle = await screen.findByRole('button', {
       name: 'Hide chats, 3 working',
     });
-    expect(toggle.querySelector('.chat-dock__inbox-working')?.textContent).toBe(
-      '3',
-    );
+    expect(toggle.textContent).toBe('Chats');
   });
 
-  test('beside a numbered toggle the background-task count is a dot, not a second number', async () => {
+  test('the background-task count is a number on the menu, beside the open list’s name', async () => {
     renderWorking({ backgroundTasksRunningCount: 1 });
     const trigger = await screen.findByRole('button', {
       name: 'More dock actions — 1 background task running',
     });
-    expect(trigger.querySelector('.chat-dock__more-badge')).toBeNull();
-    expect(
-      trigger.querySelector('.action-overflow__status-dot'),
-    ).not.toBeNull();
-    // The toggle keeps its number.
-    expect(
-      document.querySelector('.chat-dock__inbox-working')?.textContent,
-    ).toBe('2');
+    expect(trigger.querySelector('.chat-dock__more-badge')?.textContent).toBe(
+      '1',
+    );
   });
 
   test('without an inbox toggle the More trigger carries the counts', async () => {

@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
+import type { QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   clearInboxReceipts,
@@ -29,6 +30,20 @@ const emptySnapshot = () => emptyReceipts;
 
 /** As often as the requests are read, so both halves come back together. */
 const FAILED_READ_RETRY_MS = 10_000;
+
+/** Both halves of the Inbox, asked again. */
+export function readInboxAgain(
+  queryClient: QueryClient,
+  authority: ReturnType<typeof useHostRequestAuthorityScope>,
+) {
+  if (!authority?.isCurrent()) return;
+  const scope = [authority.apiBase, authority.authorityKey];
+  return Promise.all(
+    ['attention', 'notifications'].map((part) =>
+      queryClient.invalidateQueries({ queryKey: [part, ...scope] }),
+    ),
+  );
+}
 
 export function useAttentionInbox() {
   const authority = useHostRequestAuthorityScope();
@@ -112,16 +127,7 @@ export function useAttentionInbox() {
     needsYouCount: needsYouAttentionTotal(attention),
     unavailableSources: attention?.unavailableSources ?? [],
     notifications,
-    retry: () => {
-      if (!authority?.isCurrent()) return;
-      const scope = [authority.apiBase, authority.authorityKey];
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['attention', ...scope] }),
-        queryClient.invalidateQueries({
-          queryKey: ['notifications', ...scope],
-        }),
-      ]);
-    },
+    retry: () => readInboxAgain(queryClient, authority),
   };
 }
 

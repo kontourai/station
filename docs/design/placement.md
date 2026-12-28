@@ -808,7 +808,8 @@ one — a closed dock leaves it unplaced.
 
 The five decisions of the 2a plan, as taken (each reversible on its own):
 
-- **D1 — collapsed bar: header only.** A collapsed region is the bar alone,
+- **D1 — collapsed bar: header only.** (Since 2026-12-23 a computer's closed
+  bottom dock is one button in the corner; this describes the phone.) A collapsed region is the bar alone,
   at the unchanged `--chat-dock-header-height` (38/53px, or 45px on a short
   coarse-pointer viewport, which drops the bar's block padding); the strip hides
   with the body (it also shows during a drag from Collapsed, as Chat's
@@ -2451,7 +2452,8 @@ buttons, so their bars are unchanged.
 
 A collapsed side region takes no screen space. Its pane stays mounted for
 session continuity; the app toolbar's region toggle or the pane's reveal
-command opens it again. The bottom region keeps its compact collapsed bar.
+command opens it again. The bottom region closes to
+one button in the page's corner on a computer, and to its bar on a phone.
 
 Previous and next turn controls sit above and below the transcript's turn
 map. A narrow transcript keeps the two 44px controls without the map; on a
@@ -2534,7 +2536,7 @@ server read beyond the pull request links Chat details already reads.
   chat with no project, in its scratch folder) reports `cwdManagedWorkspace`
   on its session summary; the server decides with `isStationChatFolder`
   (`isManagedEngineWorkspace` or `isNoProjectChatScratch`). The Workspace row
-  then reads "Chat workspace", with the hash path as its tooltip. The UI never
+  then reads "No project", with "Private folder" and the path as its tooltip. The UI never
   matches the path itself.
 - **It fades; its column does not animate.** The card and its chip enter and
   leave with opacity and transform only and stay mounted for one motion beat

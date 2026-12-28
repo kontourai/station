@@ -67,7 +67,9 @@ export function InboxLinkedPullRequest({
       projectId ?? null,
     );
     if (!result?.ok) {
-      toastStore.show('This pull request can’t be opened here.');
+      toastStore.show('This pull request can’t be opened here.', {
+        tone: 'warning',
+      });
       return;
     }
     setOpened({

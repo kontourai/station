@@ -580,13 +580,12 @@ vi.mock('../views/home/useWorkspaceHomeRole', () => ({
  *
  * archive#3227 A2: this was `'Codex task'`. Home built its own title whose
  * no-taskId fallback was `${agentLabel} task`; it now reads the canonical
- * `sessionTitle`, whose fallback is the engine-named
- * `${displayProvider(session)} session` — the same string the sessions list
- * and the detail pane already showed for the same session. Pinned as one
+ * `sessionTitle`, whose fallback is what every unnamed chat is called, in the
+ * sessions list and the detail pane too. Pinned as one
  * constant so a future title change has to be made once, deliberately, rather
  * than pass by updating whichever assertion went red first.
  */
-const CODEX_SESSION_TITLE = 'Codex session';
+const UNNAMED_SESSION_TITLE = 'New chat';
 
 /** What "Your projects" offers to go on with, in its first row. */
 function queryLastWork() {
@@ -1755,7 +1754,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     expect(queryLastWork()).toBeNull();
     fireEvent.click(
       within(screen.getByRole('region', { name: 'Working now 1' })).getByText(
-        CODEX_SESSION_TITLE,
+        UNNAMED_SESSION_TITLE,
       ),
     );
     // Work opens through Activity or a chat focus, never onNavigate, so every
@@ -1784,7 +1783,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
     ];
     fixtures.remoteSessionsResult = undefined;
     await renderHomeView({ onNavigate: vi.fn() });
-    expect(within(lastWork()).getByText(CODEX_SESSION_TITLE)).toBeTruthy();
+    expect(within(lastWork()).getByText(UNNAMED_SESSION_TITLE)).toBeTruthy();
     expect(screen.getByText('Nothing needs you')).toBeTruthy();
   });
 
@@ -1887,7 +1886,7 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       unavailable: [{ environmentId: 'env-a', environmentName: 'Home media' }],
     };
     await renderHomeView({ onNavigate: vi.fn() });
-    expect(within(lastWork()).getByText(CODEX_SESSION_TITLE)).toBeTruthy();
+    expect(within(lastWork()).getByText(UNNAMED_SESSION_TITLE)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText(/^Home media can’t be reached/)).toBeTruthy();
   });

@@ -28,9 +28,10 @@ const css = [
   resolveCssImports(
     resolve(HERE, '../components/project-sidebar/ProjectSidebar.css'),
   ),
+  resolveCssImports(resolve(HERE, '../views/IntegrationsView.css')),
 ].join('\n');
 
-type Shell = '' | 'is-collapsed' | 'is-maximized';
+type Shell = '' | 'is-collapsed' | 'is-maximized' | 'closed-button';
 
 function frame(
   input: {
@@ -59,7 +60,9 @@ function frame(
   const shell = (region: string, state: Shell | null | undefined) =>
     state === null || state === undefined
       ? ''
-      : `<section class="chat-dock chat-dock--${region} ${state}" data-region="${region}" data-testid="${region}" ${preview && (region === 'left' ? geometry.foldLeft : region === 'right' && geometry.foldRight) ? 'data-region-rail' : ''}><div class="dock-slot__body">${region} pane</div></section>`;
+      : state === 'closed-button'
+        ? `<section class="chat-dock chat-dock--${region} is-collapsed" data-region="${region}" data-closed-dock><button style="height:24px">Chats</button></section>`
+        : `<section class="chat-dock chat-dock--${region} ${state}" data-region="${region}" data-testid="${region}" ${preview && (region === 'left' ? geometry.foldLeft : region === 'right' && geometry.foldRight) ? 'data-region-rail' : ''}><div class="dock-slot__body">${region} pane</div></section>`;
   return `<div class="app app--with-sidebar" ${preview ? 'data-chat-workspace' : ''} style="height:900px">
     <nav class="sidebar" aria-label="Project sidebar">Projects</nav>
     <div class="app__main" style="height:900px;--region-left-size:${preview ? Math.min(400, geometry.leftWidthLimit ?? 400) : 400}px;--region-right-size:${preview ? Math.min(400, geometry.rightWidthLimit ?? 400) : 400}px;--region-bottom-size:300px">
@@ -202,6 +205,59 @@ describe.skipIf(!chromiumAvailable)(
       expect(bottom.right).toBeLessThanOrEqual(right.left + 0.5);
       expect(overlaps(left, bottom)).toBe(false);
       expect(overlaps(right, bottom)).toBe(false);
+    });
+
+    test('the closed dock’s button stands in the centre column’s corner and takes none of the page', async () => {
+      const { left, right, bottom, content } = await measure({
+        left: '',
+        right: '',
+        bottom: 'closed-button',
+      });
+      expect(overlaps(left, bottom)).toBe(false);
+      expect(overlaps(right, bottom)).toBe(false);
+      expect(right.left - bottom.right).toBeGreaterThan(0);
+      expect(right.left - bottom.right).toBeLessThan(40);
+      // As wide as its words, over a page that keeps its whole height.
+      expect(bottom.right - bottom.left).toBeLessThan(200);
+      expect(content.bottom).toBeGreaterThanOrEqual(bottom.bottom);
+      expect(content.bottom).toBeGreaterThanOrEqual(right.bottom - 1);
+    });
+
+    // The page's own Save bar stays at its end, right where the button is.
+    test('the closed dock’s button leaves a page’s Save bar free, at both ends of the page', async () => {
+      for (const width of [1440, 900]) {
+        const page = await browser.newPage({
+          viewport: { width, height: 900 },
+        });
+        try {
+          await page.setContent(
+            `<style>${css}</style>${frame({ bottom: 'closed-button' }, width)}`,
+          );
+          for (const end of [false, true]) {
+            const { bar, button } = await page.evaluate((toEnd) => {
+              const view = document.querySelector('.content-view')!;
+              view.innerHTML =
+                '<div style="height:2000px">Page</div><div class="tool-server-save-bar"><button style="height:32px">Save</button></div>';
+              view.scrollTop = toEnd ? view.scrollHeight : 0;
+              const box = (selector: string) => {
+                const { top, bottom } = document
+                  .querySelector(selector)!
+                  .getBoundingClientRect();
+                return { top, bottom };
+              };
+              return {
+                bar: box('.tool-server-save-bar'),
+                button: box('[data-closed-dock] button'),
+              };
+            }, end);
+            expect(bar.bottom).toBeLessThanOrEqual(button.top);
+            // In view all the while: it is the bar that must not be covered.
+            expect(bar.bottom).toBeGreaterThan(800);
+          }
+        } finally {
+          await page.close();
+        }
+      }
     });
 
     test('a maximized bottom dock still takes the whole dock area', async () => {

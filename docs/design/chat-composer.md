@@ -1015,8 +1015,8 @@ second one, so a no-project Codex chat has one private folder. With the
 workspace (#4448); other engines, and Codex on the host, run in home. The chip
 puts “Runs in a private folder Station makes for this chat” in the folder info
 tip for the scratch
-case, and the session card names any Station-made folder "Chat workspace"
-(`cwdManagedWorkspace`). The Project control draws its chosen icon, or a
+case, and the session card says "No project" and "Private folder" for any
+Station-made folder (`cwdManagedWorkspace`). The Project control draws its chosen icon, or a
 12px accent dot when none is displayable. The project menu states the
 server-resolved run location from `GET /api/projects/run-locations`; the
 Project catalogue and boot do not wait on folder checks. Until the separate
@@ -2586,10 +2586,8 @@ and links the chat without assigning an Agent or execution Session. The person s
 the person's idea as the visible message. The answer/input **Add to Task**
 picker offers **Make this a Task** even with an empty Task catalog.
 
-In a chat, **Browse all conversations** opens the saved conversation list
-with rename and delete actions. Choose a saved chat to open its transcript
-and make it the current chat under its saved title. The list stays visible
-while Station resolves the chat. **History** opens the current conversation's
+The Chats list is the one place that lists saved chats; the separate list
+behind **Browse all conversations** was removed on 2026-12-23. **History** opens the current conversation's
 read-only timeline. Chat actions also keeps background tasks, connection
 management where needed, and chat settings. Its geometry action is **Full screen**
 or **Exit full screen**; the open phone bar also shows the same switch as a
@@ -2811,13 +2809,13 @@ screen, so the open chat is never hidden from the inbox. Shelf menus offer Move 
 Move down; that order is saved on this device within expanded and collapsed
 shelves. The inbox header groups search, the
 work scope picker (its "Show work" label kept for assistive technology), and
-New chat. Work the scope hides that needs the person is a count badge on the
-picker, which shows all work (2026-11-16); the phone keeps its "Show all"
+New chat. Work the scope hides that needs the person is said at the end of the
+first section's heading, with **Show** (2026-12-23); the phone keeps its "Show all"
 notice. Search also finds dismissed work; there is no Dismissed shelf in
 the normal list. Third-party sessions can be hidden without stopping the
 external harness, and stay hidden through its status updates. Adoption into
-Station restores their normal status handling. A task row opens its Overview. Its work-chat disclosure expands the linked conversations. Browse all conversations
-sits at the end of the list and retains paginated history, rename and delete.
+Station restores their normal status handling. A task row opens its Overview. Its work-chat disclosure expands the linked conversations. The list continues as
+you scroll; a row's ⋯ menu holds rename, and delete for a chat kept as a file.
 The inbox list has no list-level overflow menu (each row has its own ⋯): a
 failed read offers Retry, disabled while the re-read runs. Full-size cards in the desktop and mobile Inbox share the title and project
 column. Status and one time align on the right. Hover or keyboard focus exposes

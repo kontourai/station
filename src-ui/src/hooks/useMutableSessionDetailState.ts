@@ -432,7 +432,10 @@ export function useMutableSessionDetailState({
     // `navigator.clipboard`, the member access threw synchronously and neither
     // toast was ever reached (archive#3347, the class of archive#3341).
     void copyToClipboard(threadId).then((copied) => {
-      showToast(copied ? 'Session ID copied' : 'Could not copy the session ID');
+      showToast(
+        copied ? 'Session ID copied' : 'Could not copy the session ID',
+        { tone: copied ? 'success' : 'error' },
+      );
     });
   };
 

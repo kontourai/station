@@ -208,7 +208,7 @@ export function TaskInboxAttention({
   const { item, now, chrome, isSnoozed, onSnoozeWake } = row;
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const [expanded, setExpanded] = useState(false);
-  const swipe = useSwipeActions(chrome === 'touch', {
+  const swipe = useSwipeActions(chrome === 'touch' && !row.selectedIds, {
     open: swipeOpen,
     onOpenChange: onSwipeOpenChange,
     triggerSelector: '.inbox-row__open',

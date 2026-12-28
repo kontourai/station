@@ -52,9 +52,10 @@ activity, Profile insights, and Project Usage share that setting. Estimated
 amounts are marked **est.** Reported amounts keep their original currency or unit.
 **Restore device defaults** turns estimated costs back on if you switched them off.
 
-With the Chat workspace preview on, choose **Row details** to customize
-the four-corner chat rows. You can respond to eligible approvals in the
-Inbox with the preview on or off.
+Find **Row details** in the Chats list's filter menu, or under **Actions for
+Chats** on a phone, to choose what a chat's row shows: subagents, pull requests,
+issues, browser tabs and the agent's icon. You can respond to eligible approvals
+in the Inbox.
 
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
@@ -702,8 +703,9 @@ Station could not stop.
 
 ## Third-party history
 
-On a personal Station, the owner can let global **History** browse older
-conversations from other coding tools and import the ones they choose. Open
+On a personal Station, the owner can browse older conversations from other
+coding tools and import the ones they choose, with **Filter chats → Import from
+other tools…** in the Chats list. Open
 **Settings → Advanced → Host options → Third-party history**. Turn on
 **Browse other tools’ history**, then turn on each engine to read: Claude
 Code, Codex, OpenCode, Grok or Custom engines. Everything is off by default.
@@ -797,7 +799,7 @@ removed, or kept for a stated reason
 | `notification-inbox` | Notification inbox | Shows a burst of in-app alerts together and adds a choice of which alerts pop up. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the original alert stack. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
-| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
+| `private-memory` | Private memory | Private memory you can check, search and delete. New chats start with what you confirmed. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `remote-task-engines` | Remote task engines | Lets you send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines, and catches up on their messages and pull requests. | Prompts and repository code leave this computer, and Station's sandbox and approval settings do not apply there. Each task spends your vendor account's credits. Every connection needs its own acknowledgement and token. A managed policy turns a vendor off unless `limits.engines.remoteTasks` names it. Once a connection is ready, a Remote task engine Agent appears; its model picker lists your ready connections, and a chat sends only what you type there (never an agent's, a schedule's or an automation's message). Station polls a task while a chat message is waiting for its reply, or while you have it open through the API, and stops when it rests. Stop in a Devin chat stops following without ending the Devin session. Turning the preview off stops sending and polling; removing a connection or its token still works. |
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
 | `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Advanced on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
@@ -857,8 +859,8 @@ removed, or kept for a stated reason
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
 | `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms), name a maintainer, suspend an Agent and invite a saved team. | Turning it off keeps suspended Agents suspended. You can still resume them in **Project settings → Agents**. Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `owner-task-connections` | Local task connections | Lets the desktop app or a browser opened by the local launcher request a task connection on a personal Station. | Review the destination in a separate window. With **Dynamic HTTPS routes** on, browser review needs a separate [approval origin](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). The receiver must approve, and only the operator can replace or remove saved connections. |
-| `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
-| `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
+| `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** on the Station page, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
+| `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In the Chats list, choose **Filter chats → Chats on another Station…** to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks appears when the chat has linked changes, unless you’ve hidden it. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
@@ -1399,9 +1401,9 @@ own preview switch to be on. Turning Developer tools off makes them unavailable
 without clearing those saved choices. These device previews are separate from
 the Station-wide Feature previews above.
 
-**Inbox row actions preview** adds desktop right-click (`ContextMenu` /
-`Shift+F10`) row menus, durable chat/session/task ID copy, a desktop Details
-metadata sheet, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
+**Inbox row actions preview** adds a pin, durable chat/session/task ID copy and
+a desktop Details metadata sheet to a row's right-click (`ContextMenu` /
+`Shift+F10`) menu, mobile selection Pin/Unpin and single-row ID copy, and a Pinned
 shelf at the top of Chats (saved per authority on this browser).
 
 **Linked pull requests preview** shows a chat's linked pull request in Chats
@@ -1736,9 +1738,9 @@ privacy details.
 On a personal Station, enable **Conversation database retention** under
 **Settings → Advanced → Feature previews**. Station checks for conversations
 that have been inactive for 30 days. Their titles stay in history and remain
-searchable. Open a conversation to restore its transcript and continue with
-the usual message controls. Deleting the conversation uses the usual delete
-action.
+searchable. Each keeps its name, Project, agent and state in the
+chat list. Open a conversation to restore its transcript and continue with
+the usual message controls.
 
 The preview keeps conversations that exceed 64 MiB or 100,000 rows in the
 hot database. Windowed usage reports and message-search drilldowns read
@@ -1752,7 +1754,7 @@ archival. The two changes are compatible and can ship independently.
 Enable **Database storage report** to see the archive alongside the hot
 database. The hot file can shrink after compaction, while the archive grows as
 it takes ownership of event and content rows. Turning retention off stops
-new moves. You can still open, continue, or delete archived conversations.
+new moves. You can still open and continue archived conversations.
 The [configuration reference](https://github.com/kontourai/station/blob/main/docs/reference/config.md#conversation-database-retention)
 covers the inactivity window and disk budget.
 

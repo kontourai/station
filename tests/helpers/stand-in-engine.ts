@@ -21,6 +21,7 @@ import { readE2EOperatorCredential } from './e2e-operator-credential';
 import {
   allocateLiveStation,
   apiJson,
+  endLiveStations,
   type LiveStation,
   prepareLiveStationBuild,
   startStation,
@@ -40,6 +41,8 @@ export interface StandInStation {
   /** What the program was told and did, one line each. */
   log(): string[];
   clearLog(): void;
+  /** Stops this Station and starts it again, with the same home and address. */
+  restart(): Promise<void>;
   /** Pairs the page and turns the chat workspace on. */
   open(page: Page): Promise<void>;
   stop(testInfo: TestInfo): Promise<void>;
@@ -106,33 +109,46 @@ echo 'echo "Installing the stand-in"; ln -s "${join(program, 'claude')}" "${join
   clearLog();
 
   const live = await allocateLiveStation(`station-${name}-home-`, name);
-  await prepareLiveStationBuild(live);
-  await startStation(live, false, {
-    logFile: testInfo.outputPath(`${live.instance}.log`),
-    // A first start is about what Station really finds on the computer.
-    ...(installed ? {} : { deterministicReadiness: false }),
-    environment: {
-      HOME: join(root, 'user'),
-      USER: 'station-test',
-      LOGNAME: 'station-test',
-      CLAUDE_CONFIG_DIR: join(root, 'claude'),
-      CODEX_HOME: join(root, 'codex'),
-      TMPDIR: join(root, 'tmp'),
-      SHELL: '/bin/sh',
-      LANG: 'en_US.UTF-8',
-      PATH: `${bin}:${local}:/usr/bin:/bin`,
-      STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
-      STATION_TELEMETRY_TIER: 'off',
-    },
-  });
-  const credential = readE2EOperatorCredential(live.home);
-  await seedE2EFirstRunDecision(live.api, credential);
-  await seedE2EUsageTelemetryDisclosure(live.api, credential);
+  let starts = 0;
+  const start = () =>
+    startStation(live, false, {
+      logFile: testInfo.outputPath(`${live.instance}-${++starts}.log`),
+      // A first start is about what Station really finds on the computer.
+      ...(installed ? {} : { deterministicReadiness: false }),
+      environment: {
+        HOME: join(root, 'user'),
+        USER: 'station-test',
+        LOGNAME: 'station-test',
+        CLAUDE_CONFIG_DIR: join(root, 'claude'),
+        CODEX_HOME: join(root, 'codex'),
+        TMPDIR: join(root, 'tmp'),
+        SHELL: '/bin/sh',
+        LANG: 'en_US.UTF-8',
+        PATH: `${bin}:${local}:/usr/bin:/bin`,
+        STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
+        STATION_TELEMETRY_TIER: 'off',
+      },
+    });
+  try {
+    await prepareLiveStationBuild(live);
+    await start();
+    const credential = readE2EOperatorCredential(live.home);
+    await seedE2EFirstRunDecision(live.api, credential);
+    await seedE2EUsageTelemetryDisclosure(live.api, credential);
+  } catch (error) {
+    // Nobody has it yet to stop it.
+    await endLiveStations([{ live }]);
+    throw error;
+  }
 
   return {
     live,
     setMode,
     clearLog,
+    async restart() {
+      await stopStation(live);
+      await start();
+    },
     log: () =>
       readFileSync(join(state, 'log'), 'utf8').split('\n').filter(Boolean),
     async open(page) {
@@ -156,7 +172,8 @@ echo 'echo "Installing the stand-in"; ln -s "${join(program, 'claude')}" "${join
       await page.context().route(/claude\.(ai|com)/, (route) => route.abort());
     },
     async stop(info) {
-      await stopStation(live);
+      const [failure] = await endLiveStations([{ live }]);
+      if (failure) throw failure;
       if (info.status !== info.expectedStatus) return;
       rmSync(stationRootForLiveHome(live.home), {
         recursive: true,

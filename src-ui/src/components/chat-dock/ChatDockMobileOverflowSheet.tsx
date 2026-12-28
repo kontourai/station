@@ -64,7 +64,7 @@ export function ChatDockMobileOverflowSheet({
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
-  const { onOpenInbox, onBrowseConversations } = overflow;
+  const { onOpenInbox } = overflow;
   const run = (action: () => void) => {
     onClose();
     action();
@@ -198,16 +198,6 @@ export function ChatDockMobileOverflowSheet({
             onClick={() => run(onOpenInbox)}
           >
             Chats
-          </button>
-        )}
-        {onBrowseConversations && (
-          <button
-            type="button"
-            role="menuitem"
-            className="composer-actions-menu__item"
-            onClick={() => run(onBrowseConversations)}
-          >
-            Browse all conversations
           </button>
         )}
         {overflow.onTurnIntoTask && (

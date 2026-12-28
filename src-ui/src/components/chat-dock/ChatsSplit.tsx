@@ -24,7 +24,8 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
   };
 
   // Use the rendered order, including reordered sections and expanded families.
-  // Only chat rows carry a lane. Activate their existing primary action.
+  // Only chat rows carry a lane. Activate their existing primary action. The
+  // keys are listed with all others under Keyboard shortcuts.
   const move = (direction: -1 | 1, needsYou = false) => {
     if (!open) return false;
     const buttons = Array.from(
@@ -84,9 +85,6 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
     toggle,
   );
   const showKeys = !useCoarsePointer();
-  const previous = useShortcutDisplay('chats.previous');
-  const next = useShortcutDisplay('chats.next');
-  const needsYou = useShortcutDisplay('chats.nextNeedsYou');
   const shortcut = useShortcutDisplay('chats.toggleList');
 
   return (
@@ -95,25 +93,6 @@ export function ChatsSplit(props: ChatDockInboxPanelProps) {
         <ChatDockInboxPanel {...props} />
       </div>
       <div className="chats-split__footer">
-        {showKeys && open && (
-          <>
-            {previous && previous !== 'Not set' && (
-              <span>
-                <Keycap>{previous}</Keycap> Previous chat
-              </span>
-            )}
-            {next && next !== 'Not set' && (
-              <span>
-                <Keycap>{next}</Keycap> Next chat
-              </span>
-            )}
-            {needsYou && needsYou !== 'Not set' && (
-              <span>
-                <Keycap>{needsYou}</Keycap> Next that needs you
-              </span>
-            )}
-          </>
-        )}
         <Button
           ref={toggleRef}
           variant="ghost"

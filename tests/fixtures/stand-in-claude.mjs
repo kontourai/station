@@ -9,6 +9,7 @@
  * - `log`: one line for every message it was given and what it did.
  *
  * "Work until it stops" runs one tool after another until the mode changes.
+ * "Ask which gate" asks the person a question and waits for the answer.
  */
 import { randomUUID } from 'node:crypto';
 import {
@@ -184,9 +185,46 @@ function converse() {
     }
     end();
   };
+  const asked = randomUUID();
+  const ask = () => {
+    const tool_use_id = `toolu_${randomUUID().replaceAll('-', '').slice(0, 20)}`;
+    const name = 'AskUserQuestion';
+    const input = {
+      questions: [
+        {
+          question: 'Which gate should I name?',
+          header: 'Gate',
+          multiSelect: false,
+          options: [
+            { label: 'North gate', description: 'By the ferry' },
+            { label: 'South gate', description: 'By the museum' },
+          ],
+        },
+      ],
+    };
+    say([{ type: 'tool_use', id: tool_use_id, name, input }]);
+    send({
+      type: 'control_request',
+      request_id: asked,
+      request: {
+        subtype: 'can_use_tool',
+        tool_name: name,
+        input,
+        tool_use_id,
+      },
+    });
+    log('asked');
+  };
   createInterface({ input: process.stdin })
     .on('line', (line) => {
       const message = JSON.parse(line);
+      if (
+        message.type === 'control_response' &&
+        message.response?.request_id === asked
+      ) {
+        end();
+        return;
+      }
       if (message.type === 'control_request') {
         send({
           type: 'control_response',
@@ -237,6 +275,7 @@ function converse() {
       log(`said ${JSON.stringify(words.slice(-60))}`);
       greet();
       if (words === 'Work until it stops.') void work();
+      else if (words === 'Ask which gate.') ask();
       else end();
     })
     .on('close', () => process.exit(signedIn() ? 0 : 1));

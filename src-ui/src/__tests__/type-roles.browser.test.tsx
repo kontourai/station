@@ -786,8 +786,7 @@ const RULES: RoleRule[] = [
   { role: 'hero', within: /h[12] < div\.start-composer__destination/ },
   {
     role: 'chip/badge',
-    within:
-      /count-pill|status-chip|(^|\.)tag\b|transcript-change__pill|chat-dock__inbox-working/,
+    within: /count-pill|status-chip|(^|\.)tag\b|transcript-change__pill/,
   },
   {
     role: 'choice label',

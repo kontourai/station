@@ -35,6 +35,7 @@ import '@/components/chat-dock/ChatDockInboxPanel.css';
 import '@/components/chat-dock/DockShell.css';
 import '@/components/chat-dock/SessionContextCard.css';
 import '@/components/inbox-row/InboxRow.css';
+import '@/components/chat-dock/ChatListBar.css';
 import '@/views/HomeView.css';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
 import { LandscapeSlot } from '@/components/CustomAppearanceBridge';
@@ -168,6 +169,7 @@ function Shell() {
               {dock.columns && (
                 <aside className="chat-dock-inbox" data-testid="list" style={{ flex: 'none', width: 300 }}>
                   <div className="chat-dock-inbox__scroll">
+                    <p className="chat-list-note" data-ink="list note">Older chats are searched by name only.</p>
                     <section className="chat-dock-inbox__group">
                       <div className="chat-dock-inbox__section-header">
                         <span className="work-group-label" data-ink="list section">Idle</span>
@@ -708,6 +710,9 @@ test.each(
 
 // What the visual sheet leaves of the panel in a scene's chrome.
 const SHARE = 0.72;
+/** The desktop list's own cover, at full strength and at the stock one. */
+const LIST_FULL = 0.6;
+const LIST_STOCK = 0.45;
 const HIDE_ALL = '.app { visibility: hidden !important }';
 
 test.each(
@@ -907,15 +912,22 @@ test.each(THEMES)(
           const panel = (await token(page, '--k-panel')) as Rgb;
           const list = await column(page, 'list');
           const details = await column(page, 'details');
-          // The list is the chrome's share of the panel, and the picture is
-          // really behind it; the details column is the panel itself.
-          expect(list.alpha, `${label}: list`).toBeCloseTo(SHARE, 2);
-          expect(list.colour, `${label}: list`).toEqual(panel);
+          // The list lets more of the picture through than the chrome, on the
+          // page's colour (white in a light theme); the details column is the
+          // panel itself.
+          const cover =
+            theme === 'light' ? panel : ((await token(page, '--k-bg')) as Rgb);
+          expect(list.alpha, `${label}: list`).toBeCloseTo(LIST_FULL, 2);
+          expect(list.colour, `${label}: list`).toEqual(cover);
           expect(details.alpha, `${label}: details`).toBe(1);
           expect(details.colour, `${label}: details`).toEqual(panel);
           const picture = await pixels(page, PICTURE_ONLY);
           const behind = await pixels(page, NO_INK);
-          const shown = over(panel, SHARE, picture(list.point.x, list.point.y));
+          const shown = over(
+            cover,
+            LIST_FULL,
+            picture(list.point.x, list.point.y),
+          );
           for (const channel of [0, 1, 2])
             expect(
               Math.abs(
@@ -936,6 +948,7 @@ test.each(THEMES)(
             'list project',
             'list status',
             'list time',
+            'list note',
             'details heading',
             'details label',
             'details value',
@@ -969,12 +982,20 @@ test.each(THEMES)(
           if (size === 'open') {
             const colours = await pictureColours(page);
             for (const ink of marked) {
-              const share = ink.name.startsWith('details') ? 1 : SHARE;
+              const inList = ink.name.startsWith('list');
+              const share = ink.name.startsWith('details')
+                ? 1
+                : inList
+                  ? LIST_FULL
+                  : SHARE;
               let least = Number.POSITIVE_INFINITY;
               for (const colour of colours)
                 least = Math.min(
                   least,
-                  contrast(ink.colour as Rgb, over(panel, share, colour)),
+                  contrast(
+                    ink.colour as Rgb,
+                    over(inList ? cover : panel, share, colour),
+                  ),
                 );
               const key = `${scene} ${ink.name} anywhere`;
               lowest[key] = Math.min(
@@ -990,6 +1011,27 @@ test.each(THEMES)(
 
           // As a person sees it at the stock strength.
           await setDock(page, { strength: 0.65 });
+          if (size === 'open') {
+            // The list covers less of a scene at this strength.
+            expect(
+              (await column(page, 'list')).alpha,
+              `${label}: list at the stock strength`,
+            ).toBeCloseTo(LIST_STOCK, 2);
+            const colours = await pictureColours(page);
+            for (const ink of marked.filter(({ name }) =>
+              name.startsWith('list'),
+            )) {
+              const least = Math.min(
+                ...colours.map((colour) =>
+                  contrast(ink.colour as Rgb, over(cover, LIST_STOCK, colour)),
+                ),
+              );
+              expect(
+                least,
+                `${scene}: ${ink.name} at the stock strength`,
+              ).toBeGreaterThanOrEqual(ink.ratio);
+            }
+          }
           await shot(page, `columns-${scene}-${size}-1440-${theme}`);
         }
       }

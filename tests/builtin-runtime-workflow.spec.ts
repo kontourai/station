@@ -465,7 +465,7 @@ async function openRuntimeSession(
   await expect(dialog).toHaveCount(0);
   const selectedChat = page
     .getByRole('complementary', { name: 'Chats' })
-    .getByRole('region', { name: 'Working', exact: true })
+    .getByRole('region', { name: /^Working/ })
     .locator('button[aria-current="true"]');
   await expect(selectedChat).toBeVisible();
   // A hover row draws the runtime as its mark, named in the mark's tooltip;
@@ -496,35 +496,69 @@ async function waitForExecutionThread(
     .conversationId!;
 }
 
+/** The Session behind a chat that ran in Station, which its row comes from. */
+async function seedFinishedSession(
+  page: import('@playwright/test').Page,
+  session: { threadId: string; displayTitle: string; provider: string },
+) {
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: [
+          {
+            ...session,
+            assignedAgentSlug: session.provider,
+            projectSlug: 'default',
+            status: 'ready',
+            controlMode: 'station-owned',
+            createdAt: '2026-04-12T00:00:00Z',
+            updatedAt: '2026-04-12T00:01:00Z',
+            isLoaded: false,
+            isPersisted: true,
+            eventCount: 2,
+          },
+        ],
+      }),
+    ),
+  );
+}
+
+/** One chat's row, found by its name whichever section holds it. */
+async function openChatFromList(
+  page: import('@playwright/test').Page,
+  title: string,
+) {
+  const chats = page.getByRole('complementary', { name: 'Chats', exact: true });
+  const search = chats.getByRole('searchbox', { name: 'Search chats' });
+  await search.fill(title);
+  await chats
+    .getByRole('button', { name: new RegExp(`^${title}`) })
+    .click({ timeout: 15_000 });
+  await search.fill('');
+}
+
 test.describe('Built-in runtime chat workflows', () => {
-  test('reopens Claude runtime history from the history panel', async ({
+  test('reopens Claude runtime history from the Chats list', async ({
     page,
   }) => {
     await seedRuntimeRoutes(page);
+    await seedFinishedSession(page, {
+      threadId: 'conv-claude-1',
+      displayTitle: 'Claude history',
+      provider: 'claude',
+    });
     await page.addInitScript(() => {
       localStorage.setItem('lastProject', 'default');
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    const browse = page
-      .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('button', { name: 'Browse all conversations', exact: true });
-    await expect(browse).toBeVisible({ timeout: 15_000 });
-    await browse.click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Claude history',
-    );
-    await page
-      .getByRole('button', {
-        name: 'Open conversation Claude history',
-        exact: true,
-      })
-      .click();
+    await openChatFromList(page, 'Claude history');
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('region', { name: /^Earlier/ })
       .getByRole('button', {
-        name: /^Claude history default Claude Runtime Idle .+$/,
+        name: /^Claude history (?=.*Claude Runtime).*default Idle .+$/,
       });
     await expect(reopened).toBeVisible();
     await expect(reopened).toHaveAttribute('aria-current', 'true');
@@ -533,38 +567,30 @@ test.describe('Built-in runtime chat workflows', () => {
       page
         .getByRole('complementary', { name: 'Chats' })
         .locator('button[aria-current="true"]'),
-    ).toContainText('Claude Runtime');
+    ).toHaveAccessibleName(/Claude Runtime/);
     await expect(page.locator('body')).toContainText('Claude says hi');
   });
 
-  test('reopens Codex runtime history from the history panel', async ({
+  test('reopens Codex runtime history from the Chats list', async ({
     page,
   }) => {
     await seedRuntimeRoutes(page);
+    await seedFinishedSession(page, {
+      threadId: 'conv-codex-1',
+      displayTitle: 'Codex history',
+      provider: 'codex',
+    });
     await page.addInitScript(() => {
       localStorage.setItem('lastProject', 'default');
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    const browse = page
-      .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('button', { name: 'Browse all conversations', exact: true });
-    await expect(browse).toBeVisible({ timeout: 15_000 });
-    await browse.click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Codex history',
-    );
-    await page
-      .getByRole('button', {
-        name: 'Open conversation Codex history',
-        exact: true,
-      })
-      .click();
+    await openChatFromList(page, 'Codex history');
     const reopened = page
       .getByRole('complementary', { name: 'Chats', exact: true })
-      .getByRole('region', { name: 'Idle', exact: true })
+      .getByRole('region', { name: /^Earlier/ })
       .getByRole('button', {
-        name: /^Codex history default Codex Runtime Idle .+$/,
+        name: /^Codex history (?=.*Codex Runtime).*default Idle .+$/,
       });
     await expect(reopened).toBeVisible();
     await expect(reopened).toHaveAttribute('aria-current', 'true');
@@ -573,7 +599,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page
         .getByRole('complementary', { name: 'Chats' })
         .locator('button[aria-current="true"]'),
-    ).toContainText('Codex Runtime');
+    ).toHaveAccessibleName(/Codex Runtime/);
     await expect(page.locator('body')).toContainText('Codex says hi');
   });
 

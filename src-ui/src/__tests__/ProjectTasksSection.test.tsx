@@ -847,6 +847,7 @@ describe('ProjectTasksSection', () => {
       expect(external).not.toHaveBeenCalled();
       expect(showToast).toHaveBeenCalledWith(
         'This pull request can’t be opened here.',
+        { tone: 'warning' },
       );
     } finally {
       external.mockRestore();
@@ -1010,8 +1011,7 @@ describe('ProjectTasksSection', () => {
     expect(await screen.findByText('Task route')).toBeTruthy();
     expect(showToast).toHaveBeenCalledWith(
       'The Task was created, but this device could not clear its retry state. Reopening Starter Work may return to the same Task.',
-      undefined,
-      12_000,
+      { duration: 12_000, tone: 'warning' },
     );
     expect(navigate).toHaveBeenCalledWith('/tasks/task-2', {
       starter: 'start-task',
@@ -1624,6 +1624,7 @@ describe('ProjectTasksSection', () => {
       );
       expect(showToast).toHaveBeenCalledWith(
         'This item already has an open Task. Opening it.',
+        { tone: 'info' },
       );
     });
 

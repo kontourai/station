@@ -18,14 +18,7 @@ import {
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { createRef, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -33,6 +26,7 @@ import {
   FOLD_SESSION_CREATED_AT,
 } from '../../../tests/helpers/session-summary-fold-fixtures';
 import type { AgentSummary } from '../types';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 const NOW = Date.parse('2026-09-30T10:01:15.000Z');
 const CHAT_TAB = 'tab-1';
@@ -109,6 +103,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     };
   },
   useOrchestrationSessionsQuery: () => ({ data: SESSIONS }),
+  // The panel's own reads; each test fills the shared cache itself.
+  useConversationInventoryQuery: () => ({ data: undefined }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
@@ -166,7 +162,6 @@ function DockInbox({
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
     />
   );
@@ -255,13 +250,18 @@ describe('open chat approval status in the dock and mobile inbox', () => {
       name: ROW_NAME,
     });
 
-    expect(statusTextIn(dock.container)).toBe('Needs you');
+    // The heading above says it, so the row only says it to a screen reader.
+    expect(
+      within(dock.container).getByRole('region', { name: /^Needs you/ }),
+    ).toBeTruthy();
+    expect(statusTextIn(dock.container)).toBe('');
     expect(within(dock.container).getByTestId('inbox-row').dataset.lane).toBe(
       'needsYou',
     );
+    // The session's own time: opening its chat just now does not renew it.
     expect(dockRow).toBe(
       within(dock.container).getByRole('button', {
-        name: /^Mismatch demo chat Project B Demo agent Needs you just now$/,
+        name: /^Mismatch demo chat Demo agent, Claude Code Project B Needs you 1m ago$/,
       }),
     );
     expect(

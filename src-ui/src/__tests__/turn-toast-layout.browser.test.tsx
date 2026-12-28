@@ -52,7 +52,7 @@ test('a finished chat is one short notice at every width, over the top bar on a 
           (button) => button.textContent === 'Open',
         );
         const dismiss = element.querySelector('.toast-card__dismiss');
-        const message = element.querySelector('.toast-card__message');
+        const message = element.querySelector('.toast-card__text');
         if (!message) throw new Error('Missing turn outcome');
         return {
           top: box.top,

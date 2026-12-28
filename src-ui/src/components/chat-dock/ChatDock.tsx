@@ -68,6 +68,8 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
+import { ClosedDockChats } from './ClosedDockChats';
+import { isClosedDockButton } from './closed-dock';
 import {
   acceptConversationHandoffUiState,
   beginConversationHandoffUiState,
@@ -210,6 +212,7 @@ import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useDockFoldsToOneRegion } from '../../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
+import { useNeedsYou } from '../../hooks/useNeedsYou';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
@@ -272,6 +275,7 @@ import type {
   ConversationOpenResult,
   WorkItemOpenHandlers,
 } from '../../views/home/work-item-open-policy';
+import { workRequestIds } from '../../views/home/work-needs-you';
 import { workStatusText } from '../../views/home/work-status';
 import {
   threadInChat,
@@ -336,6 +340,7 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
+import { withOpenRequests } from './row-requests';
 import './ChatWorkspaceHeader.css';
 import { giveTypingTo } from '../../lib/typing-ahead';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
@@ -405,11 +410,7 @@ import { useConversationWorkState } from './useConversationWorkState';
 import { useCoordinatorDockActions } from './useCoordinatorDockActions';
 import { useDockCopyActions } from './useDockCopyActions';
 import { useFirstRunDockNudge } from './useFirstRunDockNudge';
-import {
-  inboxWorkingKey,
-  useInboxNeedsYouCount,
-  useInboxWorking,
-} from './useInboxGroups';
+import { inboxWorkingKey, useInboxWorking } from './useInboxGroups';
 import { useSessionWorktreeFacts } from './useSessionWorktree';
 import {
   useConversationPointRead,
@@ -1018,7 +1019,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const { showToast, upsertToast, dismissToast } = useToast();
   // station#3687 seams 3/5: an inbox click that opened nothing says so.
   const showInboxOpenFailure = useCallback(
-    (message: string) => void showToast(message),
+    (message: string) => void showToast(message, { tone: 'error' }),
     [showToast],
   );
   const invalidate = useInvalidateQuery();
@@ -1570,9 +1571,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     reportNewChatDraft,
     newChatDraftHasContent,
     setShowNewChatModal,
-    isHistoryOpen,
-    openInboxHistory,
-    closeHistory,
     isInboxOpen,
     inboxPresence,
     toggleInbox,
@@ -1659,10 +1657,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
     setMobileInboxOpen,
   ]);
-  const openMobileInboxHistory = useCallback(() => {
-    closeMobileInbox();
-    openInboxHistory();
-  }, [closeMobileInbox, openInboxHistory]);
   const toggleMobileInbox = useCallback(() => {
     cancelReaderOpen();
     if (!isPaneOpen) {
@@ -1720,10 +1714,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({ tasks: durableTasks.data ?? [], inventoryById }),
     [durableTasks.data, inventoryById],
   );
-  const workFacts = useWorkFacts(
+  const recordedFacts = useWorkFacts(
     taskItems,
     orchestrationSessions,
     workFactSources,
+  );
+  const needs = useNeedsYou();
+  const workFacts = useMemo(
+    () => withOpenRequests(taskItems, recordedFacts, needs),
+    [taskItems, recordedFacts, needs],
   );
   // The side chat actions are defined with the fork actions, far below the
   // composer and the menu that offer them.
@@ -1861,6 +1860,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             "Couldn't open the event replay.",
             describeStationFailure(error),
           ),
+          { tone: 'error' },
         );
       });
   }, [activeSession, apiBase, showToast]);
@@ -2569,7 +2569,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           !chatInput.attachmentError &&
           !chatInput.sendBlockedReason
         )
-          showToast(reason, start.sessionId);
+          showToast(reason, { tone: 'error', sessionId: start.sessionId });
       },
       run: (start) => {
         setPendingGoalSend(null);
@@ -2736,10 +2736,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   useEffect(() => {
     onPresentationTitleChange?.(presentationTitle);
   }, [onPresentationTitleChange, presentationTitle]);
-  // The inbox's "Needs you" count, from the same live groups the inbox
-  // panel renders (`useInboxGroups`: held lifecycles, live snoozes, one
-  // coarse clock): named on the inbox toggle while the inbox is hidden, and
-  // handed to a host that folds the inbox (the Coding edge's tooltip).
+  // How many chats need the person, by the bell (`useNeedsYou`): named on the
+  // inbox toggle while the inbox is hidden, and handed to a host that folds
+  // the inbox (the Coding edge's tooltip).
   const onInboxNeedsYouChange = props.onInboxNeedsYouChange;
   const showWorkspaceControls =
     workspaceShown ||
@@ -2748,7 +2747,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     enabled:
       showWorkspaceControls || Boolean(activeSession || onInboxNeedsYouChange),
   });
-  const inboxNeedsYou = useInboxNeedsYouCount(taskItems, inboxClock, workFacts);
+  const inboxNeedsYou = needs.chats;
   const inboxWorkingChats = useInboxWorking(taskItems, inboxClock, workFacts);
   const inboxWorking = inboxWorkingChats.size;
   useEffect(() => {
@@ -2760,6 +2759,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const activeTaskItem = activeSession
     ? taskItems.find((item) => chatTaskSessionId(item) === activeSession.id)
     : undefined;
+  const othersNeedYou = activeTaskItem
+    ? inboxNeedsYou -
+      needs.chatsOf(
+        workRequestIds(activeTaskItem, workFacts.get(activeTaskItem.id)),
+      )
+    : inboxNeedsYou;
   // #4266: the chat on screen is viewed. Watching a thread finish clears it
   // from "Just finished" on every device; the phone's task switcher and a
   // New chat draft cover the transcript, so neither counts as viewing it.
@@ -3010,7 +3015,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
       snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
     ) {
-      showToast('Chat history is unavailable right now.');
+      showToast('Chat history is unavailable right now.', { tone: 'error' });
       return;
     }
     return snapshot;
@@ -3022,7 +3027,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           const action = await import('../../lib/continue-in-project').catch(
             () => null,
           );
-          if (!action) return void showToast("Couldn't load Save to Project.");
+          if (!action)
+            return void showToast("Couldn't load Save to Project.", {
+              tone: 'error',
+            });
           const snapshot = currentTranscript();
           if (!snapshot) return;
           const conversation = action.continuedConversationFromChat(
@@ -3052,7 +3060,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 answerProjectSlug !== openedProjectSlug) ||
               (!sourceProjectSlug && activeSession.projectSlug)
             ) {
-              showToast('Couldn’t verify the Project that owns this answer.');
+              showToast('Couldn’t verify the Project that owns this answer.', {
+                tone: 'error',
+              });
               return;
             }
           }
@@ -3081,7 +3091,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           if (!snapshot) return;
           const orbitPath = getPathForView({ type: 'standing-agents' });
           if (!orbitPath) {
-            showToast('Orbit is unavailable on this Station.');
+            showToast('Orbit is unavailable on this Station.', {
+              tone: 'warning',
+            });
             return;
           }
           // Navigate in the tap handler. Once the phone sheet unmounts its
@@ -3094,7 +3106,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           const action = await import('../../lib/put-in-orbit').catch(
             () => null,
           );
-          if (!action) return void showToast("Couldn't load Orbit.");
+          if (!action)
+            return void showToast("Couldn't load Orbit.", { tone: 'error' });
           if (
             !requestAuthority.isCurrent() ||
             !snapshot.requestScope.isCurrent()
@@ -3277,7 +3290,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? {
           onSelect: () => {
             const reason = sideChatActionsRef.current.start();
-            if (reason) showToast(reason, 'error');
+            if (reason) showToast(reason, { tone: 'error' });
           },
           disabledReason: sideChatMenuOffer.disabledReason,
         }
@@ -3389,7 +3402,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       invalidate(orchestrationQueries.sessions().queryKey);
       invalidate(conversationQueries.inventory().queryKey);
     },
-    report: (message) => showToast(message, 'error'),
+    report: (message) => showToast(message, { tone: 'error' }),
   });
   const switchBlockedReason = !conversationCanMutate
     ? 'This chat can’t switch agents right now.'
@@ -4355,7 +4368,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       activeSession.conversationId,
       apiBase,
       updateChat,
-      () => showToast('Conversation resolution is unavailable. Try again.'),
+      () =>
+        showToast('Conversation resolution is unavailable. Try again.', {
+          tone: 'error',
+        }),
       (tabId) => activeChatsStore.getSnapshot()[tabId],
       workObservation,
       conversationConnection,
@@ -4724,8 +4740,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !workingParentPending &&
     !readerIntentPending &&
     !mobileInboxShown &&
-    !isChildReaderOpen &&
-    !isHistoryOpen;
+    !isChildReaderOpen;
   // Any other way the draft closes (it started, or a chat opened over it)
   // ends its resting role; a later empty pane opens a fresh one. Declared
   // before the effect below, which marks the next one as resting.
@@ -4735,28 +4750,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // A chat someone picked that could not be opened owns the pane: its
   // recovery (Retry, and Start new chat only where the server allows one)
   // replaces the dock's own draft rather than sitting under it.
-  // So does conversation history opened from the Chats list: it renders in
-  // the same pane.
   useEffect(() => {
-    if (
-      (conversationOpenRecovery || isHistoryOpen) &&
-      restingDraft.current &&
-      showNewChatModal
-    )
+    if (conversationOpenRecovery && restingDraft.current && showNewChatModal)
       closeNewChatDraft();
-  }, [
-    conversationOpenRecovery,
-    isHistoryOpen,
-    showNewChatModal,
-    closeNewChatDraft,
-  ]);
+  }, [conversationOpenRecovery, showNewChatModal, closeNewChatDraft]);
   useEffect(() => {
     if (restingSuppressed.current) {
       if (!isPaneOpen) restingSuppressed.current = false;
       return;
     }
     if (!paneHasNoChat) return;
-    // Escape from the phone list or closing History can uncover a reader
+    // Escape from the phone list can uncover a reader
     // with no destination. Keep Chats and its New chat action available.
     if (isMobile) {
       setMobileInboxOpen(true);
@@ -4936,9 +4940,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : null;
     return header ?? document.getElementById('station-main');
   }, [isPaneOpen]);
-  const requestOpenConversation = chatWorkspace
+  // Where the dock shows the chat list, finding a chat is its search field.
+  // A phone, and a dock on the side, have no list beside them to search.
+  const [chatSearchRequested, setChatSearchRequested] = useState(false);
+  const answerChatSearch = useCallback(() => setChatSearchRequested(false), []);
+  const searchChatList = () => {
+    if (!isPaneOpen) setDockState(true, isDockMaximized);
+    setDeviceSetting('inboxOpen', true);
+    setChatSearchRequested(true);
+  };
+  const searchChats = chatWorkspace
     ? openChatPalette
-    : () => setShowSessionPicker(true);
+    : desktopInboxAvailable
+      ? searchChatList
+      : undefined;
+  const requestOpenConversation =
+    searchChats ?? (() => setShowSessionPicker(true));
 
   // Keyboard shortcuts — chat's own (new chat, open conversation, close tab,
   // session switching, cancel). `dock.toggle` / `dock.maximize` are
@@ -4958,7 +4975,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     onNewChat: openNewChatDirect,
     setShowSessionPicker,
-    onOpenChatPalette: chatWorkspace ? openChatPalette : undefined,
+    onSearchChats: searchChats,
     focusSession: focusSessionInPane,
   });
 
@@ -5203,6 +5220,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               )
                 actions().showToast(
                   'Chat inventory is not ready for this chat yet.',
+                  { tone: 'warning' },
                 );
             },
           }
@@ -5426,10 +5444,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const headerCodingLayout = readerActionsVisible
     ? codingLayoutAction
     : undefined;
-  const browseConversations =
-    showChatContent && !readerCovered && !coveringStaleChat && hostConversation
-      ? openInboxHistory
-      : undefined;
   const openSessionContext = sessionContextAvailable
     ? (trigger: HTMLElement | null) => {
         setSessionContextReturnFocus(trigger);
@@ -5548,6 +5562,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     if (!openInventory(trigger))
                       showToast(
                         'Chat inventory is not ready for this chat yet.',
+                        { tone: 'warning' },
                       );
                   },
                 }
@@ -5578,7 +5593,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 }
               : undefined,
           onOpenChats: mobileInboxShown ? undefined : toggleMobileInbox,
-          onBrowseConversations: browseConversations,
           openProject: phoneProject,
           fullScreen: isFullscreenPlacement
             ? undefined
@@ -5713,7 +5727,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           if (!restored.data)
             generateSessionSummary.mutate(workspaceConversation);
         } catch {
-          showToast('Could not add the summary. Try again.', 'error');
+          showToast('Could not add the summary. Try again.', { tone: 'error' });
         }
       },
     });
@@ -5833,7 +5847,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           ]
             .filter(Boolean)
             .join(' · '),
-          startedAt: activeOrchestrationSession?.createdAt,
+          // The row's own time, so the two never tell a chat's age apart.
+          activeAt: activeTaskItem?.updatedAt
+            ? new Date(activeTaskItem.updatedAt).toISOString()
+            : activeOrchestrationSession?.createdAt,
           approvals: activeSession.lastAppliedApprovalMode
             ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
             : 'Not recorded',
@@ -6111,14 +6128,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   ) => {
     const agent = agents.find((entry) => entry.slug === result.agentSlug);
     if (!agent) {
-      showToast('This chat’s Agent is no longer available.', 'error');
+      showToast('This chat’s Agent is no longer available.', { tone: 'error' });
       return;
     }
     const sessionId = openChatForAgentInScopedPane(agent, result.projectSlug);
     if (!sessionId) {
       showToast(
         `The chat was saved on ${result.connection.stationName} but could not be opened.`,
-        'error',
+        { tone: 'error' },
       );
       return;
     }
@@ -6323,7 +6340,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           "Couldn't read this message's files.",
           describeStationFailure(error),
         ),
-        'error',
+        { tone: 'error' },
       );
       return;
     }
@@ -6339,7 +6356,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? agents.find((entry) => entry.slug === activeSession.agentSlug)
         : undefined;
       if (!activeSession || !agent) {
-        showToast('This chat’s Agent is no longer available.', 'error');
+        showToast('This chat’s Agent is no longer available.', {
+          tone: 'error',
+        });
         return;
       }
       const sessionId = openChatForAgentInScopedPane(
@@ -6384,6 +6403,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       // No dialog while it runs: say so, as a fork takes a moment to open.
       showToast(
         request.mode === 'regenerate' ? 'Regenerating…' : 'Opening the edit…',
+        { tone: 'info' },
       );
       await runFork(source, agent, source.projectSlug, source.projectName);
     }
@@ -6433,7 +6453,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         'side-chat',
       );
       if (!source || !agent) return;
-      showToast('Opening a side chat');
+      showToast('Opening a side chat', { tone: 'info' });
       await runFork(source, agent, source.projectSlug, source.projectName);
     })();
     return undefined;
@@ -6466,7 +6486,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       sideChatParent.conversation,
     );
     if (opened === 'unavailable')
-      showToast('That chat could not be opened.', 'error');
+      showToast('That chat could not be opened.', { tone: 'error' });
   };
 
   // Turning the preview off retires a fork that asked to be a side chat. The
@@ -6847,6 +6867,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     projectAccentBySlug,
     projectIconBySlug,
     workFacts,
+    needs,
     activeChatSessionId: showOpeningIdentity
       ? null
       : (importedSessionId ?? activeSessionId),
@@ -6856,7 +6877,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     onOpenSession: openImportedSessionInPane,
     onCloseChat: removeSession,
     onAcknowledgeConversation: acknowledgeTaskConversation,
-    onOpenHistory: openInboxHistory,
     sync: inboxSync,
     agentsLoaded,
     onOpenFailed: showInboxOpenFailure,
@@ -7093,14 +7113,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }}
                   />
                 ) : null}
-                {chatWorkspace &&
-                (!isMobile ||
-                  (isPaneOpen && !mobileInboxShown && !isChildReaderOpen)) ? (
+                {!isFullscreenPlacement && isClosedDockButton(chrome) ? (
+                  <ClosedDockChats
+                    needsYou={inboxNeedsYou}
+                    working={inboxWorking}
+                    unread={unreadCount}
+                  />
+                ) : chatWorkspace &&
+                  (!isMobile ||
+                    (isPaneOpen && !mobileInboxShown && !isChildReaderOpen)) ? (
                   <ChatWorkspaceHeader
                     chrome={chrome}
                     fullscreen={isFullscreenPlacement}
                     isMobile={isMobile}
                     title={headerTitle ?? 'Chat'}
+                    untitled={headerTitle === 'New chat'}
                     stationName={chatStationName}
                     showMeta={
                       !importedSessionId && activeComparison !== undefined
@@ -7131,6 +7158,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? isInboxOpen
                               : mobileInboxShown,
                             needsYou: inboxNeedsYou,
+                            othersNeedYou,
                             working: inboxWorking,
                             workingHere: Boolean(
                               frontChat &&
@@ -7246,6 +7274,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     activeCount={activeSessionCount}
                     activeChatWorking={isSessionWorkActive(frontChat)}
+                    othersNeedYou={othersNeedYou}
                     unreadCount={unreadCount}
                     inboxTriggerRef={inboxTriggerRef}
                     onToggleInbox={toggleMobileInbox}
@@ -7294,7 +7323,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       onOpenInbox: mobileInboxShown
                         ? undefined
                         : toggleMobileInbox,
-                      onBrowseConversations: browseConversations,
                       onOpenChatSettings: openChatSettings,
                       openInCoding: headerCodingLayout,
                       onOpenConversationHistory:
@@ -7547,7 +7575,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           surface={{ id: 'mobile-inbox', label: 'Chats' }}
                           componentProps={{
                             open: workspaceShown && mobileInboxShown,
-                            toolsHost: isMobile ? mobileInboxToolsHost : null,
+                            toolsHost: isMobile
+                              ? mobileInboxToolsHost
+                              : undefined,
                             backInHeader: !isMobile,
                             onNewChat: openNewChatDirect,
                             tasks: taskItems,
@@ -7570,6 +7600,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             refresh: inboxSync.refresh,
                             agents,
                             workFacts,
+                            needs,
                             gitLocationByThreadId,
                             projectAccentBySlug,
                             projectIconBySlug,
@@ -7579,7 +7610,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (importedSessionId ?? activeSessionId),
                             triggerRef: inboxTriggerRef,
                             onClose: closeMobileInbox,
-                            onOpenHistory: openMobileInboxHistory,
                             onFocusChat: focusSessionInPane,
                             onOpenConversation: openSavedInboxConversation,
                             onCloseChat: removeSession,
@@ -7605,6 +7635,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             componentProps={{
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
+                              searchRequested: chatSearchRequested,
+                              onSearchFocused: answerChatSearch,
                               exiting: inboxPresence.exiting,
                               maxWidth: desktopInboxMaxWidth,
                             }}
@@ -8042,10 +8074,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         void retryRemoteSessionRead();
                                       else void refetchOrchestrationSessions();
                                     }}
-                                    activeSessionId={activeSessionId}
-                                    sessions={sessions}
-                                    agents={conversationAgents}
-                                    projects={projects}
                                     projectScope={
                                       scopedProjectSlug
                                         ? {
@@ -8162,17 +8190,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     agentHandoffTriggerRef={
                                       composerAgentTriggerRef
                                     }
-                                    isHistoryOpen={isHistoryOpen}
-                                    sideChatsEnabled={sideChatsEnabled}
-                                    onCloseHistory={closeHistory}
                                     onToggleStatsPanel={openChatUsage}
-                                    onTitleUpdate={handleTitleUpdate}
-                                    onDeleteSession={removeSession}
-                                    onFocusSession={focusSessionInPane}
-                                    onOpenImportedSession={
-                                      openImportedSessionInPane
-                                    }
-                                    onOpenConversation={openConversationForDock}
                                     onForkFromTurn={
                                       hostConversation && !automationChatHeld
                                         ? handleForkFromTurn

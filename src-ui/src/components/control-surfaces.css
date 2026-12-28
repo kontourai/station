@@ -158,7 +158,7 @@
    not tell it from, and distinct from pressed: no background, because the
    region is not on screen, and the primary text colour instead of the
    secondary one, because it is not nothing either. The glyph carries the rest
-   (its edge is outlined rather than filled or absent), and both come from the
+   (its edge is faintly filled rather than solid or empty), and both come from the
    one fact — the toggle's `paneTitles`. There is no `aria-*` attribute for
    "hidden and holding": `aria-pressed` reports the visibility a press
    changes, and what the region holds is the tooltip's. */

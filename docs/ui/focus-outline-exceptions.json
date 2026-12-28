@@ -235,6 +235,16 @@
       "path": "src-ui/src/views/home/dashboard/HomeBoard.css",
       "selector": ".home-board h2:focus",
       "reason": "A heading of Home's board takes focus only from code, after the control that had it is gone; it shows the 2px ring for the keyboard (.home-board h2:focus-visible)."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatListBar.css",
+      "selector": ".chat-list-bar__field > input",
+      "reason": "The search field of the chat list (.chat-list-bar__field) is what a person sees as the input, with the filter inside it. It draws the 2px ring and the focus colour while its input has keyboard focus; its buttons keep the global ring."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatListBar.css",
+      "selector": ".chat-list-bar__field > input:focus-visible",
+      "reason": "The search field of the chat list (.chat-list-bar__field) is what a person sees as the input, with the filter inside it. It draws the 2px ring and the focus colour while its input has keyboard focus; its buttons keep the global ring."
     }
   ]
 }

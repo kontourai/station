@@ -1082,16 +1082,19 @@ for (const layout of ['desktop', 'mobile'] as const) {
         const openMobileDetails = async () => {
           await firstRow.press('Shift+F10');
           await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
-          const details = inbox
+          const more = inbox
             .getByRole('region', {
               name: 'Selected conversations',
               exact: true,
             })
-            .getByRole('button', { name: 'Details', exact: true });
-          const bounds = await details.boundingBox();
+            .getByRole('button', { name: 'More for selected conversations' });
+          const bounds = await more.boundingBox();
           expect(bounds?.width).toBeGreaterThanOrEqual(44);
           expect(bounds?.height).toBeGreaterThanOrEqual(44);
-          await details.click();
+          await more.click();
+          await page
+            .getByRole('menuitem', { name: 'Details', exact: true })
+            .click();
           await expect(detailsSheet).toBeVisible();
         };
         if (layout === 'mobile') {

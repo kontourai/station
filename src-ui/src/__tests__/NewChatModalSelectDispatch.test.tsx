@@ -1619,6 +1619,8 @@ describe('the start composer in the dock', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        scope: undefined,
+        otherStations: () => [],
         resolve: async () => ({
           connection: startConnection,
           release: () => {},

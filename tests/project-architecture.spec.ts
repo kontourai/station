@@ -843,18 +843,14 @@ test.describe('ChatDock', () => {
     // beside the point: the region is Chat's either way.
     await expect(page.locator('.chat-dock')).toHaveCount(1);
     await expect(chatDockShell(page)).toHaveClass(/chat-dock--bottom/);
-    // A collapsed dock with no chat invites one; it no longer prints a
-    // session count (design round 2026-10, B1/V13), and the invitation is
-    // the one icon-only New chat action, not a second "Start a chat" wording
-    // (owner, 2026-10).
-    const collapsedNew = page
-      .locator('.chat-dock')
-      .getByRole('button', { name: 'New chat', exact: true });
-    await expect(collapsedNew).toBeVisible();
-    await expect(collapsedNew).toHaveClass(/new-chat-action--icon/);
+    // Closed, the dock is one button that names what it opens (owner,
+    // 2026-12-23): no second way to start a chat, and no session count.
+    await expect(page.locator('.chat-dock').getByRole('button')).toHaveCount(1);
     await expect(
-      page.locator('.chat-dock').getByText('Start a chat', { exact: true }),
-    ).toHaveCount(0);
+      page
+        .locator('.chat-dock')
+        .getByRole('button', { name: 'Show Chats', exact: true }),
+    ).toBeVisible();
 
     // #2143: an occupied region's toolbar control is a toggle, so a JOIN is
     // made the way a user makes one — show Agents in the empty Right region

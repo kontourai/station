@@ -11,6 +11,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useInboxRowActionsPreview } from '../../hooks/useInboxRowActionsPreview';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts } from '../../views/home/work-facts';
@@ -601,28 +602,31 @@ function ChatInboxCardBody({
             <bdi>{identity.label}</bdi>
           </dd>
         </div>
-        <div>
-          <dt>Status</dt>
-          <dd className="chat-dock-inbox-hover-card__status">
-            {/* The row's own status line, from the same ladder call. */}
-            <span
-              className="chat-dock-inbox-hover-card__status-word"
-              data-tone={status.tone}
-            >
-              <InboxRowStatusGlyph
-                status={status}
-                animate={status.tone === 'active'}
-              />
-              {/* A failure's cause is the notice below, in full, not a
-                  second copy on this line. */}
-              {status.rung === 'failed' ? (
-                status.word
-              ) : (
-                <WorkStatusLineText status={status} />
-              )}
-            </span>
-          </dd>
-        </div>
+        {/* The sheet of an idle chat gives the time alone, as its row does. */}
+        {(showTitle || status.word !== WORK_STATUS_WORDS.idle) && (
+          <div>
+            <dt>Status</dt>
+            <dd className="chat-dock-inbox-hover-card__status">
+              {/* The row's own status line, from the same ladder call. */}
+              <span
+                className="chat-dock-inbox-hover-card__status-word"
+                data-tone={status.tone}
+              >
+                <InboxRowStatusGlyph
+                  status={status}
+                  animate={status.tone === 'active'}
+                />
+                {/* A failure's cause is the notice below, in full, not a
+                    second copy on this line. */}
+                {status.rung === 'failed' ? (
+                  status.word
+                ) : (
+                  <WorkStatusLineText status={status} />
+                )}
+              </span>
+            </dd>
+          </div>
+        )}
         {item.updatedAt > 0 && (
           <div>
             <dt>Updated</dt>

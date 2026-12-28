@@ -1,11 +1,8 @@
 import { groupMobileActivity } from '../components/chat-dock/mobile-activity-groups';
-import {
-  useInboxNeedsYouCount,
-  useInboxWorking,
-} from '../components/chat-dock/useInboxGroups';
+import { useInboxWorking } from '../components/chat-dock/useInboxGroups';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { writeSnooze } from '../utils/activity-snooze-store';
-import { pinInboxItem, readInboxPins } from '../utils/inbox-pin-store';
+import { readInboxPins } from '../utils/inbox-pin-store';
 
 // @vitest-environment jsdom
 
@@ -27,7 +24,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -36,6 +32,7 @@ import { createRef } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
 import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
@@ -65,6 +62,16 @@ function enableInboxRowActions() {
   });
 }
 
+/** The phone's selection bar keeps what is needed less often in More. */
+const openMore = () =>
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More for selected conversations' }),
+  );
+function chooseMore(action: string) {
+  openMore();
+  fireEvent.click(screen.getByRole('menuitem', { name: action }));
+}
+
 function workItem(overrides: Partial<HomeWorkItem> = {}): HomeWorkItem {
   return {
     id: 'chat:shared',
@@ -79,20 +86,6 @@ function workItem(overrides: Partial<HomeWorkItem> = {}): HomeWorkItem {
     chatSessionId: 'shared',
     ...overrides,
   };
-}
-
-function AttentionCount({
-  items,
-  facts,
-}: {
-  items: HomeWorkItem[];
-  facts: ReturnType<typeof buildWorkFacts>;
-}) {
-  return (
-    <output aria-label="Attention">
-      {useInboxNeedsYouCount(items, NOW, facts)}
-    </output>
-  );
 }
 
 function WorkingChatCount({
@@ -148,7 +141,6 @@ function renderPanelHost(
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={onCloseChat}
-        onOpenHistory={vi.fn()}
         now={NOW}
         agents={agents}
       />
@@ -187,14 +179,14 @@ function renderSheetHost(
 function expectSharedRowAnatomy(root: ParentNode) {
   // One shared row implementation: the class family is the contract.
   expect(root.querySelector('.chat-dock-inbox__row')).not.toBeNull();
-  expect(root.querySelector('.inbox-row__agent')?.textContent).toBe(
+  expect(root.querySelector('.inbox-row__open')?.textContent).toContain(
     'Claude Code',
   );
   expect(root.querySelector('.inbox-row__project')?.textContent).toBe(
     'Shared project',
   );
   expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
-  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
+  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m');
 }
 
 // Durable Tasks are worded by a derivation Home loads once Tasks arrive
@@ -291,6 +283,11 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   beforeEach(() => {
     localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
+    // The cases here unfold Earlier, as a person who folded it would.
+    deviceSettingsStore.set('inboxSections', {
+      snoozed: false,
+      earlier: false,
+    });
   });
 
   it('keeps an auto-opened family expanded after resolution and clears hidden child details', async () => {
@@ -332,7 +329,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     });
     expect(screen.getByText('Child chat')).toBeTruthy();
     fireEvent.contextMenu(screen.getByRole('button', { name: /^Child chat/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseMore('Details');
     await screen.findByRole('dialog', { name: 'Details for Child chat' });
     mounted.rerender(view([parent, { ...child, lifecycleLabel: 'Completed' }]));
     const details = await screen.findByRole('dialog', {
@@ -361,7 +358,6 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
       />,
     );
@@ -404,7 +400,6 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
                 onOpenConversation={vi.fn()}
                 onOpenSession={vi.fn()}
                 onCloseChat={vi.fn()}
-                onOpenHistory={vi.fn()}
                 now={NOW}
               />,
             )
@@ -427,13 +422,12 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Filter chats' }));
         fireEvent.click(screen.getByRole('button', { name: /^Alpha/ }));
         fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-      } else
-        fireEvent.change(
-          screen.getByRole('combobox', { name: 'Scope for Chats' }),
-          {
-            target: { value: 'project:["station:local","alpha"]' },
-          },
+      } else {
+        fireEvent.click(screen.getByRole('button', { name: 'Filter chats' }));
+        fireEvent.click(
+          screen.getByRole('menuitemradio', { name: 'Alpha · This Station' }),
         );
+      }
       expect(screen.queryByText('Remote approval')).toBeNull();
       expect(screen.getByText('Local project work')).toBeTruthy();
       first.unmount();
@@ -445,24 +439,74 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         ).toBeTruthy();
       else
         expect(
-          (
-            screen.getByRole('combobox', {
-              name: 'Scope for Chats',
-            }) as HTMLSelectElement
-          ).value,
-        ).toBe('project:["station:local","alpha"]');
+          screen.getByRole('button', { name: 'Filter chats: Alpha' }),
+        ).toBeTruthy();
       fireEvent.click(
-        // Desktop: a count badge on the scope picker; the phone keeps its notice.
+        // Desktop: a note in the first section's heading; the phone keeps its notice.
         screen.getByRole('button', {
           name:
             host === 'desktop'
-              ? '1 need you outside this filter. Show all work'
-              : '1 need you outside this filter · Show all',
+              ? '1 more needs you outside this filter. Show all chats'
+              : '1 needs you outside this filter · Show all',
         }),
       );
       expect(screen.getByText('Remote approval')).toBeTruthy();
     },
   );
+
+  it('filters by pull request on the phone with the same buttons as the rest of the sheet', () => {
+    const link = (ref: string, checks?: 'failing') => ({
+      provider: 'github',
+      host: 'github.com',
+      repository: { owner: 'acme', name: 'team' },
+      source: 'explicit' as const,
+      ref,
+      observedAt: '2026-11-25T15:00:00Z',
+      status: {
+        state: 'current' as const,
+        title: 'Fix a check',
+        pullRequestState: 'OPEN',
+        checks,
+      },
+    });
+    const work = (id: string, title: string) =>
+      workItem({ id, title, chatSessionId: id });
+    render(
+      <MobileInboxPanel
+        open
+        tasks={[work('red', 'Red work'), work('green', 'Green work')]}
+        workFacts={
+          new Map([
+            ['red', { pullRequests: [link('17', 'failing')] }],
+            ['green', { pullRequests: [link('18')] }],
+          ])
+        }
+        activeChatSessionId={null}
+        openChatSessionIds={[]}
+        onFocusChat={vi.fn()}
+        onOpenConversation={vi.fn()}
+        onOpenSession={vi.fn()}
+        onClose={vi.fn()}
+        triggerRef={createRef<HTMLButtonElement>()}
+        now={NOW}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Filter chats' }));
+    const choices = within(
+      screen.getByRole('group', { name: 'Pull requests' }),
+    );
+    fireEvent.click(choices.getByRole('button', { name: 'PR failing' }));
+    expect(
+      choices
+        .getByRole('button', { name: 'PR failing' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // Nothing changes behind the sheet before it is applied.
+    expect(screen.getByText('Green work')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(screen.getByText('Red work')).toBeTruthy();
+    expect(screen.queryByText('Green work')).toBeNull();
+  });
 
   it('describes the effective all-work empty state when Current project resolves outside a project', () => {
     act(() => navigationStore.navigate('/'));
@@ -510,71 +554,63 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         onOpenConversation={vi.fn()}
         onOpenSession={vi.fn()}
         onCloseChat={vi.fn()}
-        onOpenHistory={vi.fn()}
         now={NOW}
       />
     );
     try {
       act(() => navigationStore.navigate('/projects/alpha/layouts/workbench'));
       const mounted = render(panel());
-      const scope = () =>
-        screen.getByRole('combobox', {
-          name: 'Scope for Chats',
-        }) as HTMLSelectElement;
+      const filter = () =>
+        screen
+          .getByRole('button', { name: /^Filter chats/ })
+          .getAttribute('aria-label');
+      const openMenu = () =>
+        fireEvent.click(screen.getByRole('button', { name: /^Filter chats/ }));
+      const choices = () => {
+        openMenu();
+        const names = screen
+          .getAllByRole('menuitemradio')
+          .map((choice) => choice.textContent);
+        openMenu();
+        return names;
+      };
+      const choose = (name: string) => {
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitemradio', { name }));
+      };
       // With no stored setting a project route scopes the inbox.
-      expect(scope().value).toBe('current-project');
-      expect(scope().selectedOptions[0].textContent).toBe(
+      expect(filter()).toBe('Filter chats: Alpha');
+      expect(choices()).toEqual([
         'This project: Alpha',
-      );
+        'All work',
+        'This Station',
+        'Always Alpha',
+      ]);
       expect(screen.getByText('Alpha project work')).toBeTruthy();
       expect(screen.queryByText('No project chat')).toBeNull();
       act(() => navigationStore.navigate('/'));
       mounted.rerender(panel());
       expect(screen.getByText('No project chat')).toBeTruthy();
       expect(screen.getByText('Alpha project work')).toBeTruthy();
-      expect(scope().selectedOptions[0].textContent).toBe('All work');
-      expect(
-        [...scope().options].filter(
-          (option) => !option.hidden && option.text === 'All work',
-        ),
-      ).toHaveLength(1);
-      expect(screen.queryByRole('option', { name: 'Follow page' })).toBeNull();
-      expect(
-        [...scope().options]
-          .filter((option) => !option.hidden)
-          .slice(0, 2)
-          .map((option) => option.text),
-      ).toEqual(['All work', 'This Station']);
-      expect(scope().value).toBe('current-project');
-      fireEvent.change(scope(), { target: { value: 'all' } });
-      act(() => navigationStore.navigate('/projects/alpha'));
-      mounted.rerender(panel());
-      expect(scope().value).toBe('all');
-      expect(screen.getByText('No project chat')).toBeTruthy();
-      fireEvent.change(scope(), { target: { value: 'current-project' } });
+      // Off a Project page there is nothing to follow, so no such choice.
+      expect(filter()).toBe('Filter chats');
+      expect(choices()).toEqual(['All work', 'This Station', 'Alpha']);
 
-      // Back on a project page the chosen scope filters again; "All work"
-      // undoes it.
+      choose('All work');
       act(() => navigationStore.navigate('/projects/alpha'));
       mounted.rerender(panel());
+      expect(filter()).toBe('Filter chats');
+      expect(screen.getByText('No project chat')).toBeTruthy();
+      choose('This project: Alpha');
       expect(screen.queryByText('No project chat')).toBeNull();
-      expect(
-        screen.getByRole('option', { name: 'Always Alpha · This Station' }),
-      ).toBeTruthy();
-      fireEvent.change(scope(), {
-        target: { value: 'project:["station:local","alpha"]' },
-      });
+
+      // A pinned Project stays on every page.
+      choose('Always Alpha');
       act(() => navigationStore.navigate('/'));
       mounted.rerender(panel());
       expect(screen.queryByText('No project chat')).toBeNull();
-      fireEvent.change(scope(), { target: { value: 'all' } });
+      choose('All work');
       expect(screen.getByText('No project chat')).toBeTruthy();
-      expect(scope().selectedOptions[0].textContent).toBe('All work');
-      expect(
-        [...scope().options].filter(
-          (option) => !option.hidden && option.text === 'All work',
-        ),
-      ).toHaveLength(1);
     } finally {
       act(() => navigationStore.navigate('/'));
     }
@@ -625,7 +661,6 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           onOpenConversation={vi.fn()}
           onOpenSession={vi.fn()}
           onCloseChat={vi.fn()}
-          onOpenHistory={vi.fn()}
           now={NOW}
         />,
       );
@@ -736,13 +771,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         workFacts: buildWorkFacts({ items, sessions, tasks }),
       };
       if (host === 'desktop') {
-        render(
-          <ChatDockInboxPanel
-            {...common}
-            items={items}
-            onOpenHistory={vi.fn()}
-          />,
-        );
+        render(<ChatDockInboxPanel {...common} items={items} />);
       } else {
         render(
           <MobileInboxPanel
@@ -770,11 +799,12 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         expect(within(needsYou).queryByText('Parent outcome')).toBeNull();
         expect(within(needsYou).queryByText('Child outcome')).toBeNull();
       }
-      fireEvent.click(
-        within(needsYou).getByRole('button', {
-          name: /^Security review.*No project/,
-        }),
-      );
+      const child = within(needsYou).getByRole('button', {
+        name: /^Security review.*Needs you/,
+      });
+      // A chat without a Project says nothing about one.
+      expect(child.textContent).not.toContain('No project');
+      fireEvent.click(child);
       await vi.waitFor(() =>
         expect(onOpenSession).toHaveBeenCalledWith('child'),
       );
@@ -799,7 +829,6 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
             {...handlers}
             items={history}
             openChatSessionIds={[]}
-            onOpenHistory={vi.fn()}
           />,
         );
         expect(document.querySelectorAll('.chat-dock-inbox__row')).toHaveLength(
@@ -876,7 +905,6 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
             {...handlers}
             items={history}
             openChatSessionIds={['history-40']}
-            onOpenHistory={vi.fn()}
           />,
         );
         fireEvent.click(
@@ -981,14 +1009,20 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('keeps the existing row actions when the Inbox preview is off', () => {
     renderPanelHost(workItem({ conversationId: 'chat-id' }));
     const row = screen.getByRole('button', { name: /^Shared row title/ });
-    fireEvent.contextMenu(row);
-    fireEvent.keyDown(row, { key: 'ContextMenu' });
-    expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Actions for Shared row title' }),
-    );
-    expect(screen.getByRole('menuitem', { name: 'Mark done' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Pin to top' })).toBeNull();
+    for (const open of [
+      () => fireEvent.contextMenu(row),
+      () => fireEvent.keyDown(row, { key: 'ContextMenu' }),
+      () =>
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Actions for Shared row title' }),
+        ),
+    ]) {
+      open();
+      expect(screen.getByRole('menuitem', { name: 'Mark done' })).toBeTruthy();
+      expect(screen.queryByRole('menuitem', { name: 'Pin to top' })).toBeNull();
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+    }
   });
 
   it('opens a desktop row menu with right-click and keyboard, then shows details and suppresses the hover card', async () => {
@@ -1174,14 +1208,18 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           kindLabel: `Task · ${state}`,
           lifecycleLabel,
           chatSessionId: undefined,
+          // A Task joins the list of chats with its first one.
+          taskSessionId: 'task-session',
         }),
       );
       const row = screen.getByRole('button', {
         name: /^Open task Shared row title/,
       });
-      const word = row.querySelector('.inbox-row__word');
-      expect(word?.textContent).toBe(short);
-      expect(word?.getAttribute('title')).toBe(`Task · ${state}`);
+      expect(row.querySelector('.inbox-row__word')?.textContent).toBe(short);
+      // The whole sentence, with who it is, is one hover away.
+      expect(
+        row.querySelector('.inbox-row__status')?.getAttribute('title'),
+      ).toBe(state);
     },
   );
 
@@ -1199,7 +1237,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       name: /^Open task Shared row title/,
     });
     fireEvent.keyDown(row, { key: 'ContextMenu' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    chooseMore('Details');
     const sheet = within(
       await screen.findByRole('dialog', {
         name: 'Details for Shared row title',
@@ -1240,7 +1278,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       }
     };
     selectRow();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy ID' }));
+    openMore();
     expect(screen.getByRole('menuitem', { name: 'Copy chat ID' })).toBeTruthy();
     expect(
       screen.getByRole('menuitem', { name: 'Copy session ID' }),
@@ -1254,7 +1292,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     ).toBeTruthy();
     selectRow();
     expect(screen.getByRole('button', { name: 'Unpin' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseMore('Details');
     const sheet = await screen.findByRole('dialog', {
       name: 'Details for Shared row title',
     });
@@ -1300,7 +1338,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
         .getAllByRole('region')
         .find((region) => region.classList.contains('chat-dock-inbox__group')),
     ).toBe(screen.getByRole('region', { name: /^Pinned(?: · 1)?$/ }));
-    expect(screen.getByRole('region', { name: 'Working' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: /^Working/ })).toBeTruthy();
     expect(screen.queryByRole('region', { name: /^Snoozed/ })).toBeNull();
   });
 
@@ -1312,7 +1350,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     fireEvent.contextMenu(
       screen.getByRole('button', { name: /^Shared row title/ }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseMore('Details');
     expect(
       await screen.findByRole('button', { name: /^Tomorrow morning,/ }),
     ).toBeTruthy();
@@ -1400,7 +1438,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     fireEvent.contextMenu(
       screen.getByRole('button', { name: /^Shared row title/ }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    chooseMore('Details');
     fireEvent.click(await screen.findByRole('button', { name: /^In 1 hour,/ }));
     sheet.unmount();
 
@@ -1694,9 +1732,10 @@ describe('inbox row engine fallback for a resolved agent without engineId (#3355
         .querySelector('[data-testid="identity-marks"]')
         ?.getAttribute('title'),
     ).toBe('Station — Ran on Claude Code, Codex');
-    // The marks stand in for the agent's name on a hover row: it is in their
-    // tooltip (above) and the hover card, not repeated as text.
-    expect(container.querySelector('.inbox-row__agent')).toBeNull();
+    // The marks stand for the names, so a screen reader hears them.
+    expect(
+      screen.getByRole('img', { name: 'Station, Claude Code, Codex' }),
+    ).toBeTruthy();
 
     const many = renderPanelHost(
       rowFor({
@@ -1781,7 +1820,6 @@ it.each([0, 1, 2])(
           onOpenConversation={vi.fn()}
           onOpenSession={vi.fn()}
           onCloseChat={vi.fn()}
-          onOpenHistory={vi.fn()}
           now={NOW}
         />
       </QueryClientProvider>,
@@ -1789,8 +1827,18 @@ it.each([0, 1, 2])(
     expect(
       screen.getByRole('status', { name: 'Working chats' }).textContent,
     ).toBe(String(count));
+    if (!count) {
+      // Without a chat it is no part of a list of chats, until it is searched.
+      expect(screen.queryByText('One outcome')).toBeNull();
+      fireEvent.change(
+        screen.getByRole('searchbox', { name: 'Search chats' }),
+        {
+          target: { value: 'One outcome' },
+        },
+      );
+    }
     const lane = screen.getByRole('region', {
-      name: count ? /^Working/ : /^Idle/,
+      name: count ? /^Working/ : /^Not started/,
     });
     expect(
       within(lane).getAllByRole('button', { name: /^Open task One outcome\b/ }),
@@ -1845,25 +1893,4 @@ it('orders visible pins by timestamp and recency without duplicating folded memb
   expect(withRoot[0].items).toEqual([root, newest]);
   expect(withRoot[0].childrenById?.get('root')).toEqual([child]);
   expect(withRoot.flatMap((group) => group.items)).not.toContain(child);
-});
-
-it('continues counting a folded approval when its root is pinned', () => {
-  localStorage.clear();
-  enableInboxRowActions();
-  const root = workItem({ id: 'attention-root' });
-  const child = workItem({
-    id: 'attention-child',
-    lifecycleLabel: 'Needs attention',
-  });
-  const facts = new Map([[child.id, { runRootId: root.id }]]);
-  render(<AttentionCount items={[root, child]} facts={facts} />);
-  expect(screen.getByRole('status', { name: 'Attention' }).textContent).toBe(
-    '1',
-  );
-  act(() => pinInboxItem(root));
-  expect(screen.getByRole('status', { name: 'Attention' }).textContent).toBe(
-    '1',
-  );
-  localStorage.clear();
-  deviceSettingsStore.reloadFromStorage();
 });

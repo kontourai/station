@@ -40,7 +40,7 @@ interface UseChatDockKeyboardShortcutsOptions {
   activeSession: DerivedSession | null;
   onNewChat: () => void;
   setShowSessionPicker: (v: boolean) => void;
-  onOpenChatPalette?: () => void;
+  onSearchChats?: () => void;
   focusSession: (id: string) => void;
 }
 
@@ -66,7 +66,7 @@ export function useChatDockKeyboardShortcuts({
   activeSession,
   onNewChat,
   setShowSessionPicker,
-  onOpenChatPalette,
+  onSearchChats,
   focusSession,
 }: UseChatDockKeyboardShortcutsOptions) {
   const { addEphemeralMessage } = useActiveChatActions();
@@ -90,14 +90,14 @@ export function useChatDockKeyboardShortcuts({
     'dock.openConversation',
     'o',
     ['cmd'],
-    onOpenChatPalette ? 'Search chats' : 'Open conversation',
+    onSearchChats ? 'Search chats' : 'Open conversation',
     () => {
-      if (onOpenChatPalette) onOpenChatPalette();
+      if (onSearchChats) onSearchChats();
       else setShowSessionPicker(true);
     },
     true,
     0,
-    onOpenChatPalette ? undefined : DOCK_WHEN,
+    onSearchChats ? undefined : DOCK_WHEN,
   );
 
   useKeyboardShortcut(

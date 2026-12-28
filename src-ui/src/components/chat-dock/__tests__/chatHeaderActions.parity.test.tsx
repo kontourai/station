@@ -42,7 +42,6 @@ function fullInput(
     phone: {
       onNewChat: vi.fn(),
       onOpenChats: vi.fn(),
-      onBrowseConversations: vi.fn(),
       openProject: { name: 'Kontour', onSelect: vi.fn() },
       fullScreen: { maximized: false, onSelect: vi.fn() },
     },
@@ -172,12 +171,7 @@ describe('the one chat action list', () => {
     const desktop = desktopNames(actions);
     const phone = phoneNames(actions);
 
-    for (const label of [
-      'New chat',
-      'Chats',
-      'Browse all conversations',
-      'Full screen',
-    ]) {
+    for (const label of ['New chat', 'Chats', 'Full screen']) {
       expect(phone).toContain(label);
       expect(desktop).not.toContain(label);
     }

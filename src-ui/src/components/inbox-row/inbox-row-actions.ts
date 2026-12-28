@@ -10,8 +10,8 @@ interface ActionLabel {
 
 export interface InboxRowCommand extends ActionLabel {
   kind: 'command';
-  id: 'open' | 'done' | 'discard-unsent';
-  icon: 'open' | 'done' | 'reopen' | 'discard';
+  id: 'open' | 'done' | 'rename' | 'discard-unsent' | 'delete';
+  icon: 'open' | 'done' | 'reopen' | 'rename' | 'discard';
   pending?: boolean;
   danger?: boolean;
   select: SelectAction;
@@ -41,7 +41,7 @@ export type InboxRowAction =
 
 /**
  * The row menu, in its one order: Open chat, Mark done (Reopen once done),
- * Snooze (Wake now once snoozed), then Discard draft. Mark done is one verb
+ * Snooze (Wake now once snoozed), Rename, then Discard draft, and Delete last. Mark done is one verb
  * whatever the host does underneath (settle, hide on the host, or dismiss on
  * this device); the host decides which, so the words never do.
  */
@@ -52,8 +52,10 @@ export function inboxRowActions({
   task = false,
   done,
   snooze,
+  rename,
   discardUnsent,
   discard,
+  remove,
 }: {
   title: string;
   now: number;
@@ -67,10 +69,14 @@ export function inboxRowActions({
     onlyHere?: boolean;
     choose: InboxRowSnoozeAction['choose'];
   };
+  /** Offered where the server lets this person rename the chat. */
+  rename?: SelectAction;
   /** This device's unsent composer text for the row's chat. */
   discardUnsent?: SelectAction;
   /** A Draft conversation, discarded on the server. */
   discard?: { threadId: string; onDiscarded: SelectAction };
+  /** Deletes the chat, after a question. */
+  remove?: SelectAction;
 }): InboxRowAction[] {
   const actions: InboxRowAction[] = [];
   if (open) {
@@ -109,6 +115,16 @@ export function inboxRowActions({
       choose: snooze.choose,
     });
   }
+  if (rename) {
+    actions.push({
+      kind: 'command',
+      id: 'rename',
+      label: 'Rename…',
+      accessibleLabel: `Rename ${title}`,
+      icon: 'rename',
+      select: rename,
+    });
+  }
   if (discardUnsent) {
     actions.push({
       kind: 'command',
@@ -127,6 +143,17 @@ export function inboxRowActions({
       label: 'Discard draft',
       accessibleLabel: `Discard draft ${title}`,
       ...discard,
+    });
+  }
+  if (remove) {
+    actions.push({
+      kind: 'command',
+      id: 'delete',
+      label: 'Delete chat…',
+      accessibleLabel: `Delete ${title}`,
+      icon: 'discard',
+      danger: true,
+      select: remove,
     });
   }
   return actions;

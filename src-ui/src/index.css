@@ -170,6 +170,10 @@
 
 :root {
   --chat-dock-header-height: 38px;
+  /* What a page keeps free at its end for the closed dock: a phone's bar
+     (its own height below), or a computer's 32px button with 8px on either
+     side. Script reads it, so it is a plain number, not a calc(). */
+  --closed-dock-size: 48px;
   --app-toolbar-height: calc(var(--k-space-5) * 2);
   /* Safe area insets for mobile/APK */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -4570,310 +4574,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   height: 20px;
 }
 
-.conversation-history {
-  width: min(300px, 80vw);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-primary);
-  border-right: 1px solid var(--border-primary);
-}
-
-.conversation-history__backdrop {
-  display: none;
-  padding: 0;
-  border: 0;
-}
-
-.conversation-history__header {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-primary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.conversation-history__title {
-  font-weight: 600;
-  font-size: var(--st-prose);
-}
-
-.conversation-history__actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.conversation-history__scope {
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
-  color: var(--text-secondary);
-  font-size: var(--k-text-sm);
-}
-
-.conversation-history__clear-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 8px;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-  text-decoration: underline;
-}
-
-.conversation-history__clear-btn:hover {
-  color: var(--text-primary);
-}
-
-.conversation-history__close-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--text-muted);
-  font-size: var(--st-icon-lg);
-  line-height: 1;
-}
-
-.conversation-history__list {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.conversation-history__pagination-status {
-  margin: 0;
-  padding: var(--k-space-3) var(--k-space-4);
-  color: var(--text-muted);
-  font-size: var(--st-meta);
-}
-
-/* Mobile: overlay instead of push */
-/* Session Conversation Item */
-.session-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--border-primary);
-  position: relative;
-}
-
-.session-item.is-active {
-  background: var(--bg-secondary);
-}
-
-.session-item__content {
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-  padding-bottom: 18px;
-}
-
-.session-item__title-row {
-  font-size: var(--st-body);
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.session-item.is-active .session-item__title-row {
-  font-weight: 600;
-}
-
-.session-item__active-dot {
-  font-size: var(--st-meta);
-  color: var(--accent-primary, #0066cc);
-}
-
-.session-item__id {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  font-weight: 400;
-  font-family: var(--font-mono);
-}
-
-.session-item__meta {
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.session-item__badge {
-  font-size: var(--k-text-sm);
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* (archive#894): the ACP badge was replaced with a shared EngineChip, whose
-   own `.engine-chip` rule carries a 6px left margin meant for chips that
-   trail a name — undo it here since it's the first (only) element in this
-   row and `.session-item__meta`'s flex `gap` already spaces it. */
-.session-item__meta > .engine-chip {
-  margin-left: 0;
-}
-
-.session-item__badge--workspace {
-  background: color-mix(in srgb, var(--success-text, #10b981) 15%, transparent);
-  color: var(--success-text, #10b981);
-}
-
-.session-item__badge--global {
-  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
-  color: var(--text-muted);
-}
-
-.session-item__badge--draft {
-  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
-  color: var(--text-muted);
-}
-
-.session-item__badge--project {
-  max-width: 120px;
-  overflow: hidden;
-  border: 1px solid var(--border-primary);
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-}
-
-.session-item__context {
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.session-item__context-bar {
-  flex: 1;
-  max-width: 80px;
-  height: 3px;
-  background: var(--border-primary);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.session-item__context-fill {
-  height: 100%;
-}
-
-.session-item__provenance {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 4px;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.session-item__provenance-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-primary);
-  cursor: pointer;
-  font: inherit;
-}
-
-.session-item__provenance ul {
-  display: contents;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A side chat's entry: its link and its Delete stay on one row, the link
-   taking the width and wrapping inside it. Each entry takes a line of its own,
-   so no two entries' Delete targets can share or overlap a line. */
-.session-item__side-chat {
-  display: flex;
-  flex: 1 1 100%;
-  align-items: center;
-  gap: var(--k-space-1);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.session-item__side-chat .session-item__provenance-link {
-  min-width: 0;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-/* A finger needs the full target, and each target its own space: the entry
-   grows to hold it, with no negative margin to let a neighbour's overlap it.
-   The touch floor is the shared token, set to 44px by the mobile block. */
-.session-item__side-chat .session-item__action-btn {
-  min-width: var(--touch-target-min, 0px);
-  min-height: var(--touch-target-min, 0px);
-}
-
-.session-item__date {
-  position: absolute;
-  bottom: 12px;
-  right: 16px;
-  font-size: var(--st-meta);
-  color: var(--text-muted);
-}
-
-.session-item__action-error {
-  order: 1;
-  flex-basis: 100%;
-  color: var(--color-error);
-  font-size: var(--k-text-sm);
-}
-
-.session-item__actions {
-  display: flex;
-  flex: none;
-  gap: 4px;
-}
-
-.session-item__action-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px;
-  color: var(--text-muted);
-  font-size: var(--st-body);
-  opacity: 0.6;
-  flex-shrink: 0;
-}
-
-.session-item__action-btn:hover {
-  opacity: 1;
-}
-
-.session-item__action-btn--delete {
-  font-size: var(--st-heading);
-  line-height: 1;
-}
-
-/* archive#3341: paired with this button's own class — a bare
-   `.copy-affordance--failed` sits ~2000 lines earlier in this file and loses
-   the same-specificity tie to `.session-item__action-btn` above. */
-.session-item__action-btn.copy-affordance--failed {
-  color: var(--status-error);
-  opacity: 1;
-}
-
-.session-item__rename-input {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border-primary);
-  border-radius: 4px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font-size: var(--st-body);
-}
-
 /* File Attachment Input */
 .chat-controls-row .attachment-wrapper {
   position: relative;
@@ -5028,6 +4728,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      8 + 44 + 1 = 53, for Chat's bar and a region bar alike. */
   :root {
     --chat-dock-header-height: 53px;
+    --closed-dock-size: var(--chat-dock-header-height);
     --dock-grip-band: var(--k-space-2);
     /* An appearance's scene is drawn taller here, so a page's rows scroll
        over its subject: the page's content stands on a veil of the page
@@ -5521,21 +5222,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     min-height: 0;
     max-height: 100%;
     overflow: hidden;
-  }
-
-  .conversation-history {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    z-index: 20;
-  }
-
-  .conversation-history__backdrop {
-    display: block;
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.3);
-    z-index: 19;
   }
 }
 
@@ -6276,7 +5962,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   [data-chat-workspace]:not([data-chat-span-dock])
     .app__main
     > [data-region="bottom"]:not(.is-maximized) {
-    grid-column: 2;
+    /* With its end: out of flow (the closed dock's button), an open one means
+       the frame's edge, and the button would stand over the right panel. */
+    grid-column: 2 / 3;
   }
 
   [data-chat-workspace]
@@ -6325,6 +6013,55 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      only content for `auto` to size to on a non-chat occupant. */
   .app__main > [data-region="bottom"].is-collapsed {
     height: auto !important;
+  }
+
+  /* The closed dock's button floats over the page's corner and takes no row.
+     The page keeps room at its end instead, so whatever lies under the button
+     scrolls clear of it, and a page that fills its height, or a Save bar that
+     stays at its end, stops above it. */
+  .app__main:has(> [data-closed-dock]) {
+    --region-bottom-track: 0;
+  }
+
+  .app__main:has(> [data-closed-dock]) > .main-content > .content-view {
+    padding-bottom: var(--closed-dock-size);
+    scroll-padding-bottom: var(--closed-dock-size);
+  }
+
+  /* A page or column with a surface of its own that fills the height would
+     end above that room and leave a strip of the background under it. Its
+     surface takes the room in instead; nothing in it moves. */
+  .app__main:has(> [data-closed-dock])
+    > .main-content
+    > .content-view
+    :is(
+      .project-frame:has(.project-page),
+      .customize-shell__nav,
+      .split-pane:not(.project-page *),
+      .split-pane:not(.project-page *) > .split-pane__left
+    ) {
+    margin-bottom: calc(-1 * var(--closed-dock-size));
+    padding-bottom: var(--closed-dock-size);
+  }
+
+  .app__main:has(> [data-closed-dock])
+    > .main-content
+    > .content-view
+    .project-frame:has(.project-page) {
+    height: calc(100% + var(--closed-dock-size));
+    background: var(--bg-primary);
+  }
+
+  .app__main > [data-region="bottom"][data-closed-dock] {
+    position: absolute;
+    inset: auto var(--k-space-4) var(--k-space-2) auto;
+    grid-row: 2 / 3;
+    grid-column: 2 / 3;
+    width: auto;
+    max-width: calc(100% - 2 * var(--k-space-4));
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }
 

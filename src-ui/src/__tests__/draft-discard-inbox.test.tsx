@@ -12,13 +12,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -128,7 +128,6 @@ function renderPanel(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={onCloseChat}
-      onOpenHistory={vi.fn()}
       now={NOW}
     />,
     { wrapper: withQueryClient },
@@ -202,8 +201,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     const rows = items([FRESH, WORKED]);
     const { onCloseChat } = renderPanel(rows);
-
-    const drafts = screen.getByRole('region', { name: 'Idle' });
+    const drafts = screen.getByRole('region', { name: /^Not started/ });
     const discard = within(drafts).getByRole('button', {
       name: `Discard draft ${titleOf(rows, FRESH.threadId)}`,
     });
@@ -344,10 +342,10 @@ describe('#2312 discarding Drafts from the inbox', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(BUSY);
   });
 
-  it('keeps older drafts directly available in Open and discardable', () => {
+  it('keeps older drafts directly available under Not started and discardable', () => {
     const rows = items([FRESH, STALE]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Idle' });
+    const open = screen.getByRole('region', { name: /^Not started/ });
     expect(within(open).getByText(titleOf(rows, FRESH.threadId))).toBeTruthy();
     const staleTitle = titleOf(rows, STALE.threadId);
     expect(within(open).getByText(staleTitle)).toBeTruthy();
@@ -365,7 +363,7 @@ describe('#2312 discarding Drafts from the inbox', () => {
     };
     const rows = items([restarted]);
     renderPanel(rows);
-    const open = screen.getByRole('region', { name: 'Idle' });
+    const open = screen.getByRole('region', { name: /^Not started/ });
     expect(
       within(open).getByText(titleOf(rows, restarted.threadId)),
     ).toBeTruthy();

@@ -48,7 +48,6 @@ export interface ChatDockMobileOverflowActions {
   turnIntoTaskLabel?: string;
   onOpenConversation: () => void;
   onOpenInbox?: () => void;
-  onBrowseConversations?: () => void;
   onOpenChatSettings: () => void;
   /**
    * Opens this chat in the Project's Coding layout. The phone bar no longer
@@ -188,6 +187,8 @@ export interface ChatDockMobileHeaderProps {
    * chats behind it, so it leaves that one out.
    */
   activeChatWorking?: boolean;
+  /** Chats behind the one on screen that need the person. */
+  othersNeedYou?: number;
   unreadCount: number;
   inboxTriggerRef: RefObject<HTMLButtonElement | null>;
   onToggleInbox: () => void;
@@ -228,6 +229,7 @@ export function ChatDockMobileHeader({
   projectScope,
   activeCount,
   activeChatWorking = false,
+  othersNeedYou = 0,
   unreadCount,
   inboxTriggerRef,
   onToggleInbox,
@@ -327,7 +329,12 @@ export function ChatDockMobileHeader({
   };
   // What the chats behind this one are doing, said on the way back to them:
   // the Back to Chats button's description, and the mark it wears.
-  const behind = chatsBehind(activeCount, activeChatWorking, unreadCount);
+  const behind = chatsBehind({
+    needsYou: othersNeedYou,
+    working: activeCount,
+    frontWorking: activeChatWorking,
+    unread: unreadCount,
+  });
   const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
@@ -375,8 +382,7 @@ export function ChatDockMobileHeader({
             onClick={onToggleInbox}
           >
             <ChatsBackMark
-              working={behind.working}
-              unread={unreadCount}
+              mark={behind.mark}
               status={behind.label}
               statusId={chatsStatusId}
             />

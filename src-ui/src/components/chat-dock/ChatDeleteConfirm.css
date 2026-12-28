@@ -1,0 +1,65 @@
+.chat-deletion {
+  display: grid;
+  gap: var(--k-space-5);
+  margin-top: var(--k-space-4);
+}
+
+.chat-deletion__side {
+  display: grid;
+  align-content: start;
+  gap: var(--k-space-5);
+}
+
+.chat-deletion__side:empty {
+  display: none;
+}
+
+.chat-deletion__title {
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.chat-deletion__lines {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-deletion__line {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  column-gap: var(--k-space-2);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.chat-deletion__icon {
+  display: grid;
+  place-items: center;
+  height: 1lh;
+  color: var(--k-text-muted);
+}
+
+.chat-deletion__note {
+  display: block;
+  color: var(--k-text-muted);
+}
+
+.chat-deletion__line--caution .chat-deletion__icon {
+  color: var(--k-caution);
+}
+
+.chat-deletion__status {
+  margin: var(--k-space-4) 0 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+/* What goes on the left, what is left of it on the right, where both fit. */
+.chat-deletion--wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}

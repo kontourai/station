@@ -363,6 +363,10 @@ export async function mockChatShell(
     ),
   );
   await page.route('**/events', (route) => route.abort());
+  // Searching the chat list also searches the words inside chats.
+  await page.route('**/api/conversations/search**', (route) =>
+    route.fulfill(json({ success: true, data: [], instances: [] })),
+  );
   for (const [id, reply] of [
     ['conv-running', 'Working through the current task.'],
     ['conv-review', 'Review needed before continuing.'],

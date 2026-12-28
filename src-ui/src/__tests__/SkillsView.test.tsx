@@ -496,7 +496,9 @@ describe('SkillsView', () => {
       saveElsewhere({ tags: ['notes', 'release'] });
       finish();
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith('Skill saved'),
+        expect(showToastMock).toHaveBeenCalledWith('Skill saved', {
+          tone: 'success',
+        }),
       );
       expect(screen.queryByText(/changed elsewhere/)).toBeNull();
       expect(screen.queryByText('unsaved')).toBeNull();
@@ -925,6 +927,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'A command word is lowercase letters, digits and dashes.',
+          { tone: 'error' },
         ),
       );
       expect(fetchMock).toHaveBeenCalledWith(
@@ -1312,6 +1315,7 @@ describe('SkillsView', () => {
       ).not.toContain(sourcePath);
       expect(showToastMock).toHaveBeenCalledWith(
         'The changes could not be saved.',
+        { tone: 'error' },
       );
       expect(screen.getByDisplayValue('My unsaved edit')).toBeTruthy();
     });
@@ -1337,6 +1341,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'The changes could not be saved.',
+          { tone: 'error' },
         ),
       );
       expect(JSON.stringify(showToastMock.mock.calls)).not.toContain(

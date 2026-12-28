@@ -19,6 +19,7 @@
  * indeterminate run, and a restart that re-hands the same key gets the
  * inbox's existing entry back, so a run never yields a second turn.
  */
+
 import type { ConversationAutomation } from '@kontourai/station-contracts/agent-schedule';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
@@ -35,6 +36,7 @@ import {
   type SchedulerAutomationTarget,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
+import { ENGINE_ERROR_LEAD } from '@kontourai/station-contracts/session-attention';
 import { errorMessage } from '../../utils/error-message.js';
 import { UnavailableAgentProviderAmbiguousError } from '../execution-target/execution-target-resolver.js';
 import {
@@ -585,7 +587,7 @@ function endedWithItsEngine(
 }
 
 function engineErrorReason(message: string | undefined): string {
-  return `The engine reported an error: ${message ?? 'unknown error'}`;
+  return `${ENGINE_ERROR_LEAD}${message ?? 'unknown error'}`;
 }
 
 type TurnTerminalEvent = {

@@ -184,7 +184,9 @@ test('a busy folder requires a fresh preview before another restore', async () =
   await act(async () => finish());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(toast).toHaveBeenCalledWith('Workspace restored.');
+  expect(toast).toHaveBeenCalledWith('Workspace restored.', {
+    tone: 'success',
+  });
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(confirm.mock.calls[1]?.[3]).toEqual(fresh);
 });

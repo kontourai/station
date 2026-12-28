@@ -714,16 +714,12 @@ test.describe('Default agent workflow', () => {
       'say hi in 3 words',
     ]);
 
-    await page
-      .getByRole('complementary', { name: 'Chats' })
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'History · 1',
-    );
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Station Chat',
-    );
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Chats' })
+        .locator('.inbox-row')
+        .filter({ hasText: 'Station Chat' }),
+    ).toHaveCount(1);
   });
 
   test('#749 resolves one runtime inventory row before opening and revalidates it after reload', async ({
@@ -1178,41 +1174,32 @@ test.describe('Default agent workflow', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', {
-        name: 'Browse all conversations',
-        exact: true,
-      }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+    const list = page.getByRole('complementary', { name: 'Chats' });
+    const row = (title: string) =>
+      list.locator('.inbox-row').filter({ hasText: title });
+    await expect(row('Alpha Chat')).toBeVisible({ timeout: 15_000 });
+    await expect(row('Beta Chat')).toBeVisible();
 
-    await page
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
-    const history = page.locator('.conversation-history');
-    await expect(history).toContainText('Alpha Chat');
-    await expect(history).toContainText('Beta Chat');
-
-    const alphaItem = page
-      .locator('.session-item')
-      .filter({ hasText: 'Alpha Chat' });
-    await alphaItem.getByTitle('Rename').click();
+    const act = async (title: string, action: string) => {
+      await row(title).hover();
+      await row(title)
+        .getByRole('button', { name: `Actions for ${title}` })
+        .click();
+      await page.getByRole('menuitem', { name: action, exact: true }).click();
+    };
     await closeRunSetup(page);
-    await page.locator('.session-item__rename-input').fill('Renamed Chat');
-    await closeRunSetup(page);
-    await page.locator('.session-item__rename-input').press('Enter');
-    await expect(history).toContainText('Renamed Chat');
+    await act('Alpha Chat', 'Rename…');
+    const rename = page.getByRole('dialog', { name: 'Rename chat' });
+    await rename.getByLabel('Chat name').fill('Renamed Chat');
+    await rename.getByRole('button', { name: 'Save' }).click();
+    await expect(row('Renamed Chat')).toBeVisible();
+    await expect(row('Alpha Chat')).toHaveCount(0);
 
-    const betaItem = page
-      .locator('.session-item')
-      .filter({ hasText: 'Beta Chat' });
-    await betaItem.getByTitle('Delete').click();
-    await page.getByRole('button', { name: 'Delete' }).last().click();
-    await expect(history).not.toContainText('Beta Chat');
-
-    await page.getByRole('button', { name: 'Clear all' }).click();
-    await page.getByRole('button', { name: 'Clear all' }).last().click();
-    await expect(history).toContainText('No chats yet');
+    await act('Beta Chat', 'Delete chat…');
+    const ask = page.getByRole('alertdialog', { name: 'Delete chat' });
+    await expect(ask).toContainText('Beta Chat');
+    await ask.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(row('Beta Chat')).toHaveCount(0);
+    await expect(row('Renamed Chat')).toBeVisible();
   });
 });

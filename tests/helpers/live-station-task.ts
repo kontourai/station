@@ -11,6 +11,7 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -649,6 +650,37 @@ export async function stopStation(
       STATION_HOME: live.home,
     },
   });
+}
+
+/** What `prepareLiveStationBuild` built, about 240 MB for a Station. */
+async function removeLiveStationBuild(live: LiveStation): Promise<void> {
+  // Only a name `allocateLiveStation` made: `dist-ui` is somebody's build.
+  if (!/-\d{13}-[a-z0-9]+$/.test(live.instance))
+    throw new Error(`Not a test's own Station: ${live.instance}`);
+  for (const kind of ['server', 'ui'])
+    await rm(join(process.cwd(), `dist-${kind}-${live.instance}`), {
+      recursive: true,
+      force: true,
+    });
+}
+
+/**
+ * Ends the Stations of one test, the last started first, and takes their
+ * builds away: nothing else does. One that did not stop keeps its build, which
+ * it may still be reading. Answers what went wrong; the others end anyway.
+ */
+export async function endLiveStations(
+  stations: readonly { live: LiveStation; environment?: NodeJS.ProcessEnv }[],
+): Promise<unknown[]> {
+  const ended = await Promise.allSettled(
+    [...stations].reverse().map(async ({ live, environment }) => {
+      await stopStation(live, { environment });
+      await removeLiveStationBuild(live);
+    }),
+  );
+  return ended.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : [],
+  );
 }
 
 function stationCommand(args: string[]): [string, string[]] {

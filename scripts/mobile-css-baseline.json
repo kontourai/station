@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 108,
+  "pageLocalMediaQueryCeiling": 112,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -296,6 +296,14 @@
     "src-ui/src/components/attention/ExactRequestInline.css": {
       "count": 1,
       "reason": "Under 34rem of the card's own width the ways to look at a request stand above the ways to answer it, with the reason a button is locked between them. It answers to the card, as AttentionCard.css does."
+    },
+    "src-ui/src/components/chat-dock/ChatListBar.css": {
+      "count": 3,
+      "reason": "Three container queries on the chat list's own width, which the person sets by dragging (240px to half the window), so no screen breakpoint or layout primitive knows it. Two decide how much of New chat, the filter's name and the shortcut fits beside the search field; one shortens the note on what a filter hides."
+    },
+    "src-ui/src/components/inbox-row/InboxRow.css": {
+      "count": 1,
+      "reason": "`(hover: hover)`, a capability query, not responsive layout (as recorded for ChatInputArea). The finger's row also shows in a narrow window with a mouse, which needs its hover; without the query a finger leaves the hover on the row it touched last."
     }
   }
 }

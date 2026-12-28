@@ -794,8 +794,6 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
     hapticsEnabled: true,
     accentColor: null,
     developerToolsEnabled,
-    // #2144 slice 6 item E: the Confirmations group (in Chat since #2182).
-    confirmConversationDelete: true,
     sidebarSections: {
       openChatsCollapsed: false,
       openChatsHidden: false,
@@ -4632,44 +4630,6 @@ describe('settings catalog completeness', () => {
           'This Station has not reported whether a destination is configured.',
         ),
       ).toBeNull();
-    });
-  });
-
-  /**
-   * #2144 slice 6 item E. The consumer half — that ConversationHistory
-   * actually skips the modal — is in ConversationHistory.test.tsx; this is
-   * the control that writes it.
-   */
-  describe('Ask before deleting a conversation', () => {
-    test('renders on by default under a Confirmations group in Chat and round-trips', async () => {
-      const { container } = await renderSettings();
-      // #2182 moved the group out of Appearance and into Chat. The SECTION
-      // is asserted, not merely the heading's existence: a heading that
-      // stayed behind in Appearance would satisfy a page-wide search while
-      // the row's own `?view=` said `chat`.
-      const chat = container.querySelector('#section-chat');
-      expect(chat).toBeTruthy();
-      expect(
-        [...(chat?.querySelectorAll('.settings__group-title') ?? [])].map(
-          (node) => node.textContent,
-        ),
-      ).toContain('Confirmations');
-      expect(
-        [
-          ...(container
-            .querySelector('#section-appearance')
-            ?.querySelectorAll('.settings__group-title') ?? []),
-        ].map((node) => node.textContent),
-      ).not.toContain('Confirmations');
-      const toggle = screen.getByRole('switch', {
-        name: 'Ask before deleting a conversation',
-      });
-      expect(toggle.getAttribute('aria-checked')).toBe('true');
-      fireEvent.click(toggle);
-      expect(setDeviceSetting).toHaveBeenCalledWith(
-        'confirmConversationDelete',
-        false,
-      );
     });
   });
 

@@ -11,6 +11,8 @@ import {
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import type { OverflowAction } from '../components/ActionOverflowMenu';
 import { AnchoredMenu } from '../components/AnchoredMenu';
+import { isClosedDockButton } from '../components/chat-dock/closed-dock';
+import './ClosedDockButton.css';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { CloseGlyph } from '../components/icons/Glyph';
 import { withShortcutHint } from '../contexts/KeyboardShortcutsContext';
@@ -810,6 +812,39 @@ export function RegionChromeBar({
   }, [applyDockSnap, isDockOpen, mobileChat, previewChat, selectedSurfaceId]);
 
   if (mobileChat) return null;
+
+  // Closed, a computer's bottom dock is one button in the corner, the same on
+  // every page. It keeps this element, so a drag that starts on it carries on
+  // while the bar takes its place.
+  if (isClosedDockButton(chrome))
+    return (
+      <div
+        ref={barRef}
+        className="region-chrome region-chrome--closed"
+        onPointerDown={chrome.onHeaderDragPointerDown}
+        onClickCapture={chrome.onHeaderDragClickCapture}
+        data-dock-drag-surface=""
+      >
+        <button
+          type="button"
+          className="closed-dock"
+          onClick={() => chrome.setRegionOpen(true)}
+          title={withShortcutHint(
+            visibilityLabel,
+            chrome.surfaceShortcutId,
+            () => toggleShortcut,
+          )}
+        >
+          <span className="sr-only">Show</span>{' '}
+          {selectedSurfaceId === 'chat' ? (
+            // Chat fills this in once its code is here.
+            <span className="closed-dock__chats" ref={leadingSlotRef} />
+          ) : (
+            (selectedTab?.title ?? chrome.surfaceTitle)
+          )}
+        </button>
+      </div>
+    );
 
   // While a pane is open over Chat (the phone layer), "‹ Chat" is the way
   // back to Chat; a Chat tab beside it would be a second control for the same

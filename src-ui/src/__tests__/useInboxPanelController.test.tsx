@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
@@ -19,6 +20,7 @@ import type { WorkspaceSideChatInventory } from '../components/chat-dock/Workspa
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
@@ -38,6 +40,12 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
       id === 'dock.openConversation' ? 'Ctrl+O' : '',
   }),
 }));
+
+const InApp = ({ children }: { children: ReactNode }) => (
+  <NavigationProvider>
+    <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
+  </NavigationProvider>
+);
 
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
@@ -225,7 +233,6 @@ function Harness({
           status={layout === 'shared' ? workspaceStatus : undefined}
           exiting={!open}
           onCloseChat={() => {}}
-          onOpenHistory={() => {}}
           sync={{ failed, pending: false, updating: false, refresh }}
         />
       ) : (
@@ -276,7 +283,7 @@ function mount(
         />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
-    { wrapper: NavigationProvider },
+    { wrapper: InApp },
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
@@ -396,10 +403,11 @@ test('the Chats page status filter persists into the phone Chats panel', async (
   expect(
     await list.findByRole('button', { name: /^Second selection\b/ }),
   ).toBeTruthy();
-  await user.selectOptions(
-    list.getByRole('combobox', { name: 'Status' }),
-    'Working',
-  );
+  await user.click(list.getByRole('button', { name: 'Filter chats' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Working' }));
+  expect(
+    list.getByRole('button', { name: 'Filter chats: Working' }),
+  ).toBeTruthy();
   expect(
     list.queryByRole('button', { name: /^Second selection\b/ }),
   ).toBeNull();
@@ -480,7 +488,7 @@ test('a resolved side chat follows its parent in the palette', async () => {
     </QueryClientProvider>
   );
   const rendered = renderWithIsolatedConnections(view(new Map()), {
-    wrapper: NavigationProvider,
+    wrapper: InApp,
   });
   const palette = within(
     await screen.findByRole('dialog', { name: 'Open chat' }),
@@ -665,12 +673,21 @@ for (const layout of ['desktop', 'mobile'] as const) {
       if (layout === 'mobile')
         await user.click(screen.getByRole('button', { name: 'Search chats' }));
       const search = screen.getByRole<HTMLInputElement>('searchbox');
+      // The search inside messages has answered: nothing there.
+      clients
+        .at(-1)!
+        .setQueryData(['message-search', 'First selection'], { matches: [] });
       await user.type(search, 'First selection');
       expect(
-        screen.getByText('No chats match “First selection” in Workshop'),
+        await screen.findByText('No chats match “First selection” in Workshop'),
       ).toBeTruthy();
       await user.click(
-        screen.getByRole('button', { name: 'Search all projects' }),
+        screen.getByRole('button', {
+          name:
+            layout === 'mobile'
+              ? 'Search all projects'
+              : 'Show 1 in other Projects',
+        }),
       );
       expect(search.value).toBe('First selection');
       expect(
@@ -980,7 +997,6 @@ for (const remote of [false, true]) {
         onOpenConversation: async () => true,
         onOpenSession: () => {},
         onCloseChat: () => {},
-        onOpenHistory: () => {},
         now: NOW,
       };
       const client = new QueryClient();

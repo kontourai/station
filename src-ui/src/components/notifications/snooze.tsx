@@ -130,6 +130,7 @@ export function useInboxSnooze() {
             onSuccess: () =>
               toastStore.show(
                 `Snoozed until ${formatSnoozeUntil(until.toISOString())}`,
+                { tone: 'success' },
               ),
           },
         ),

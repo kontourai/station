@@ -1,5 +1,7 @@
 import { linkedPullRequestMatches } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { InboxStatusFilter } from '@kontourai/station-contracts/device-settings';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { useConversationInventoryQuery } from '@kontourai/station-sdk';
 import {
   type RefObject,
   useCallback,
@@ -16,6 +18,7 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPins } from '../../utils/inbox-pin-store';
+import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
   describeFailedAction,
   describeStationFailure,
@@ -34,10 +37,17 @@ import {
 } from '../../views/home/work-item-open-policy';
 import { workStatus } from '../../views/home/work-status';
 import type { InboxReviewTarget } from '../../views/task-workspace/review/review-types';
+import type { ChatToDelete } from './ChatDeleteConfirm';
 import { moveFocusBeforeRemovingInboxRow } from './ChatDockInboxRows';
+import type { ChatRowDialog } from './ChatRowDialogs';
+import { useHeldPlaces, useListInUse } from './held-places';
 import { useInboxScope } from './InboxScopeFilter';
 import { useInboxDismissActions } from './inbox-dismissals';
+import { savedFileChatOf } from './savedFileChats';
+import { useCutOffDone } from './useCutOffDone';
 import { useFilteredInboxGroups } from './useFilteredInboxGroups';
+import { useLastKnownStates } from './useLastKnownStates';
+import { useSavedFileChats } from './useSavedFileChats';
 import { useChangeWorkSnooze } from './useWorkSnoozes';
 
 export {
@@ -57,7 +67,11 @@ export const INBOX_STATUS_LABELS = {
 export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   items: HomeWorkItem[];
   open: boolean;
+  /** Station has not said yet how the chats stand, or could not. */
+  unanswered?: { waiting: boolean; failed: boolean };
   panelRef?: RefObject<HTMLElement | null>;
+  /** The scrolling list: while somebody is in it, no row moves under them. */
+  listRef?: RefObject<HTMLElement | null>;
   status?: {
     statusFilter: InboxStatusFilter;
     setStatusFilter: (next: InboxStatusFilter) => void;
@@ -66,6 +80,8 @@ export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
   openChatSessionIds?: string[];
   workFacts?: WorkFactsById;
   now?: number;
+  /** Names the agent of a chat kept as a file. */
+  agents?: readonly SessionIconAgent[];
   onOpenFailed?: (message: string) => void;
   onCloseChat?: (id: string) => void;
   onAcknowledgeConversation?: (item: HomeWorkItem) => void;
@@ -74,8 +90,55 @@ export interface InboxPanelControllerOptions extends WorkItemOpenHandlers {
 
 /** Both shells use the same selection lease, including the dock's before-focus seam. */
 export function useInboxPanelController(options: InboxPanelControllerOptions) {
-  const { items, open, authority, panelRef, workFacts, onCloseChat } = options;
+  const { open, authority, panelRef, workFacts, onCloseChat } = options;
   const { namespace } = useAuthorityPersistence();
+  const stated = useLastKnownStates(options.items, {
+    waiting: options.unanswered?.waiting ?? false,
+    failed: options.unanswered?.failed ?? false,
+    namespace,
+  });
+  const [dialog, setDialog] = useState<ChatRowDialog>();
+  // What the list was built from says who may be renamed; reading it again is
+  // its owner's.
+  const inventory = useConversationInventoryQuery({ enabled: false });
+  const files = useSavedFileChats(stated, open, options.agents, inventory.data);
+  const { items } = files;
+  const renamable = useMemo(
+    () =>
+      new Map(
+        inventory.data
+          ?.filter((chat) => chat.canRename)
+          .map((chat) => [chat.id, chat]),
+      ),
+    [inventory.data],
+  );
+  /**
+   * The chat a row stands for, where this person can ask to delete it. One
+   * copied from another tool can't be renamed, but Station's copy can go.
+   */
+  const deletable = useCallback(
+    (item: HomeWorkItem): ChatToDelete | undefined => {
+      const row = { rowId: item.id, title: item.title };
+      const file = savedFileChatOf(item);
+      if (file) return { kind: 'file', ...row, ...file };
+      const threadId =
+        renamable.get(item.conversationId ?? '')?.id ??
+        (item.kind !== 'task' && item.controlMode === 'read-only-attached'
+          ? (item.conversationId ?? item.orchestrationThreadId)
+          : undefined);
+      return threadId
+        ? {
+            kind: 'kept',
+            ...row,
+            threadId,
+            engine:
+              (item.provider && engineDisplayLabel(item.provider)) || undefined,
+            engineId: item.provider,
+          }
+        : undefined;
+    },
+    [renamable],
+  );
   const changeSnooze = useChangeWorkSnooze();
   const now = useCoarseNow(options.now, { enabled: open });
   useLayoutEffect(() => {
@@ -127,7 +190,7 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     useState<InboxStatusFilter>('All statuses');
   const statusFilter = options.status?.statusFilter ?? localStatus;
   const setStatusFilter = options.status?.setStatusFilter ?? setLocalStatus;
-  const groups = useMemo(() => {
+  const filteredGroups = useMemo(() => {
     if (statusFilter === 'All statuses') return unfilteredGroups;
     const matchesStatus = (item: HomeWorkItem) => {
       const status = workStatus(item, now, workFacts?.get(item.id));
@@ -167,6 +230,15 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       })
       .filter((group) => group.items.length || group.older?.length);
   }, [unfilteredGroups, statusFilter, now, workFacts]);
+  const groups = useHeldPlaces(
+    filteredGroups,
+    useListInUse(options.listRef, open) && !query,
+    // Answered, a chat marked done or asked in a channel leaves the list.
+    (id) =>
+      workFacts?.get(id)?.openRequests === undefined
+        ? undefined
+        : items.find((item) => item.id === id),
+  );
   const hiddenAttention =
     scope.hiddenAttention +
     (statusFilter === 'All statuses' || statusFilter === 'Needs attention'
@@ -183,7 +255,8 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       ),
     [items, options.openChatSessionIds],
   );
-  const dismissals = useInboxDismissActions(items, workFacts);
+  const cutOff = useCutOffDone(authority, workFacts);
+  const dismissals = useInboxDismissActions(items, workFacts, cutOff);
   const authorityKey = JSON.stringify([
     namespace,
     authority?.apiBase,
@@ -348,6 +421,44 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         );
     }
   };
+  /** A fork nobody has written in yet: no Session, but it opens as a chat. */
+  const openFork = async (
+    item: HomeWorkItem,
+    fork: { agentSlug: string; conversationId: string },
+  ) => {
+    if (!open || authority === null || authority?.isCurrent() === false) return;
+    invalidate();
+    const { generation } = selection.current;
+    const current = () =>
+      generation === selection.current.generation &&
+      latest.current.authorityKey === authorityKey;
+    const opened = await options.onOpenConversation(
+      fork.conversationId,
+      fork.agentSlug,
+      item.projectSlug,
+      item.projectLabel,
+      undefined,
+      undefined,
+      undefined,
+      {
+        conversationTitle: item.title,
+        isCurrent: current,
+        beforeFocus: current,
+      },
+    );
+    if (!current() || opened === 'cancelled') return;
+    if (opened === true) options.onActivated?.();
+    else options.onOpenFailed?.('Could not open this conversation. Try again.');
+  };
+  const askAboutFile = (
+    kind: 'read' | 'rename',
+    { title }: HomeWorkItem,
+    {
+      agentSlug,
+      conversationId,
+    }: { agentSlug: string; conversationId: string },
+    trigger: HTMLElement,
+  ) => setDialog({ kind, agentSlug, conversationId, title, trigger });
   const beforeRemoval = (action: HTMLButtonElement) => {
     invalidate();
     moveFocusBeforeRemovingInboxRow(panelRef?.current ?? null, action);
@@ -361,7 +472,35 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   function rowEventHandlers() {
     return {
       onActivate: (item: HomeWorkItem) => {
-        void activate(item);
+        const file = savedFileChatOf(item);
+        const trigger = document.activeElement;
+        if (file?.isFork) void openFork(item, file);
+        else if (file)
+          askAboutFile(
+            'read',
+            item,
+            file,
+            trigger instanceof HTMLElement ? trigger : document.body,
+          );
+        else void activate(item);
+      },
+      onRename: (item: HomeWorkItem, trigger: HTMLButtonElement) => {
+        const file = savedFileChatOf(item);
+        const chat = renamable.get(item.conversationId ?? '');
+        if (file) askAboutFile('rename', item, file, trigger);
+        else if (chat)
+          setDialog({
+            kind: 'rename',
+            agentSlug: chat.agentSlug,
+            conversationId: chat.id,
+            title: item.title,
+            named: chat.titleSource === 'user',
+            trigger,
+          });
+      },
+      onDelete: (item: HomeWorkItem, trigger: HTMLButtonElement) => {
+        const chat = deletable(item);
+        if (chat) setDialog({ kind: 'delete', chat, trigger });
       },
       onOpenTaskQuestions: (item: HomeWorkItem, question?: string) => {
         void activate(
@@ -430,6 +569,10 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     return {
       onActivate: (...args: Parameters<Handlers['onActivate']>) =>
         latestHandlers().onActivate(...args),
+      onRename: (...args: Parameters<Handlers['onRename']>) =>
+        latestHandlers().onRename(...args),
+      onDelete: (...args: Parameters<Handlers['onDelete']>) =>
+        latestHandlers().onDelete(...args),
       onOpenTaskQuestions: (
         ...args: Parameters<Handlers['onOpenTaskQuestions']>
       ) => latestHandlers().onOpenTaskQuestions(...args),
@@ -461,18 +604,35 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       ),
     [onCloseChat, openChatIds],
   );
+  const canRename = useCallback(
+    (item: HomeWorkItem) =>
+      Boolean(savedFileChatOf(item)) ||
+      renamable.has(item.conversationId ?? ''),
+    [renamable],
+  );
+  const canDelete = useCallback(
+    (item: HomeWorkItem) => deletable(item) !== undefined,
+    [deletable],
+  );
   const hasCloseChat = Boolean(onCloseChat);
   const rowActions = useMemo(
     () => ({
       ...stableHandlers,
       canCloseChat,
+      canRename,
+      canDelete,
       onCloseChat: hasCloseChat ? stableHandlers.onCloseChat : undefined,
     }),
-    [stableHandlers, canCloseChat, hasCloseChat],
+    [stableHandlers, canCloseChat, canRename, canDelete, hasCloseChat],
   );
   return {
     stateKey: JSON.stringify([namespace, authorityKey]),
     now,
+    items,
+    /** The next page of older file chats, while there is one. */
+    more: files.more,
+    dialog,
+    closeDialog: () => setDialog(undefined),
     scope,
     query,
     setQuery,
@@ -489,7 +649,9 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     rowFacts,
     notice: dismissals.notice,
     dismissSelected: dismissals.dismissSelected,
+    cutOff,
     restore: dismissals.restore,
+    deletable,
     rowActions,
   };
 }

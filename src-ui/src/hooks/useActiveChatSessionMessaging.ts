@@ -1877,6 +1877,7 @@ export function useSendMessage(
                     },
                   ]
                 : undefined,
+              'success',
             );
           } catch {
             // The review remains available in Settings.

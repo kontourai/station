@@ -630,8 +630,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     );
     await taskDialog
       .getByRole('button', {
-        name: 'Station Assistant Chat Mobile Dogfood Station Assistant Idle',
-        exact: true,
+        name: /^Station Assistant Chat .*Mobile Dogfood Idle/,
       })
       .click();
     await expect(taskDialog).toBeHidden();

@@ -35,10 +35,6 @@
     "portals": 0,
     "escape": 2
   },
-  "components/chat-dock/ChatDockHeader.tsx": {
-    "portals": 3,
-    "escape": 0
-  },
   "components/chat-dock/ChatDockInboxRows.tsx": {
     "portals": 0,
     "escape": 1
@@ -51,12 +47,12 @@
     "portals": 1,
     "escape": 1
   },
+  "components/chat-dock/ChatListBar.tsx": {
+    "portals": 0,
+    "escape": 1
+  },
   "components/chat-dock/ChatWorkspaceHeader.tsx": {
     "portals": 1,
-    "escape": 0
-  },
-  "components/chat-dock/ChatWorkspaceLists.tsx": {
-    "portals": 4,
     "escape": 0
   },
   "components/chat-dock/ChildChatNavigation.tsx": {
@@ -131,10 +127,6 @@
     "portals": 1,
     "escape": 0
   },
-  "components/notifications/NotificationContainer.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "components/notifications/NotificationHistory.tsx": {
     "portals": 1,
     "escape": 0
@@ -172,14 +164,6 @@
     "escape": 1
   },
   "components/room/RoomMentionPicker.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
-  "components/session/ModelPickerDialogFrame.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
-  "components/session/SessionConversationItem.tsx": {
     "portals": 0,
     "escape": 1
   },
@@ -271,10 +255,6 @@
     "portals": 1,
     "escape": 0
   },
-  "workspace-panes/browser-pane/BrowserPageDialog.tsx": {
-    "portals": 0,
-    "escape": 1
-  },
   "workspace-panes/browser-pane/BrowserPane.tsx": {
     "portals": 0,
     "escape": 2
@@ -290,6 +270,10 @@
   "workspace-panes/FilePreviewPane.tsx": {
     "portals": 2,
     "escape": 1
+  },
+  "workspace-panes/InRegionChrome.tsx": {
+    "portals": 1,
+    "escape": 0
   },
   "workspace-panes/paneHostShellChrome.tsx": {
     "portals": 1,

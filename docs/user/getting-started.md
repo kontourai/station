@@ -1066,7 +1066,7 @@ started. If you close the dock's draft instead, the message comes back to Home
 as you left it in the dock, the same way as a draft from setup (below). If no
 chat dock is open to take it, Home keeps the message and says so.
 
-In the chat dock, the **New chat** button (the conversation-plus icon on the collapsed dock),
+In the chat dock, the **New chat** button (on a phone also the conversation-plus icon of the closed dock),
 **⌘T**, and the floating button in the phone's Chats list open the same composer.
 Text you leave there without starting comes back the next time you open New chat
 for the same Project.
@@ -1222,19 +1222,11 @@ also available when you reopen an older side chat from a link.
 Home, the Inbox and the legacy **Open chat** picker show a side chat in the
 status group for its own work. With **Chat workspace** on, the chat palette
 lists it beneath its parent when both chats are visible.
-History lists it under **Side chats** on its parent's row. A side chat in another
-Project than the one History is
-scoped to has no entry, as its row would not be listed. Closing a side chat
-closes its tab, exactly as closing any fork's tab does, and it stays listed with
-its chat. A side chat with nothing sent in it stays listed until you delete it,
+Closing a side chat
+closes its tab, exactly as closing any fork's tab does, and it stays in the list. A side chat with nothing sent in it stays listed until you delete it,
 like any unsent fork, and Home does not list it until something is sent in it.
-To delete a side chat with nothing sent in it, choose the **×** beside its
-entry under **Side chats** in History. It asks the same question and deletes the
-same way as the **×** on any History row; the chat it was asked from is not
-changed, and its entry leaves the list. **Clear all** in History deletes such a
-side chat with the rest, as it would with the preview off. Once something has
-been sent in a side chat it has run, and no chat that has run can be deleted, so
-its entry has no **×**, as the row of a fork that has run has none. What someone
+To delete a side chat, choose **Delete chat…** in its row's **⋯** menu. The chat
+it was asked from is not changed. What someone
 who reads a side chat can see of its chat is what a reader of any fork can see of
 its source. Turning the preview off keeps a side chat's **Fork of …** title but
 lists it as an ordinary chat: Station's lists show no line saying which chat it
@@ -1481,19 +1473,21 @@ Expand the subtask count to read the children; children that need you stay
 visible. Authorized work chats appear under their Task, including independent
 Agent requests and linked conversations. A chat associated with several Tasks
 stays separate. Select a Task to reveal Overview or a work chat to read its
-conversation. Running counts include actual chats, not the Task's status. **Show work**
-filters by project or Station and stays selected on this device. Until you choose
-a scope, it follows the project whose page you are on and shows all work anywhere
-else. The control shows **This project: <name>** on its page and **All work**
-elsewhere. **Always <name> · <Station>** pins a project across navigation. An
-explicit choice such as **All work** stays selected as you navigate. If work needs
-you outside the filter, choose **Show all** from the notice; on a computer, a
-count badge on the scope picker does the same. On a computer the scope picker
-sits beside search, **Browse all conversations** is at the end of the list,
-and each card shows the title above its project. Read the status and time on the
-right. Click a task row to open it, or expand its work-chat count to see the linked
-conversations. Hover an agent icon to read its name. To browse
-chats from a side dock, open **More dock actions** and choose **Open chat…**.
+conversation. Running counts include actual chats, not the Task's status. **Filter
+chats** shows one project or Station and stays selected on this device. Until you
+choose, it follows the project whose page you are on and shows all work anywhere
+else. **Always <name>** keeps a project across pages, and **All work** stays
+selected as you navigate. On a computer the filter is inside the search field. While
+it hides anything, its name stands there with an **×** that shows everything again.
+If work needs you outside the filter, the list says how many: choose **Show**, or
+**Show all** on a phone. The list goes on as you scroll. On a computer, search also
+finds words inside messages and says when more chats match in other projects.
+Each card shows the title above its project, and a low dock shows one line for each
+chat. Read the status and time on the right. Click a task row to open it, or expand its work-chat count to see the linked
+conversations. Hover an agent icon to read its name. A row's **⋯** menu renames the
+chat where you may. Chats kept as files, such as those an agent had over the API, are
+in the list by their own date. You can read or delete them, but not continue them. To
+browse chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
 With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
@@ -1518,11 +1512,13 @@ Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
 This evening, Tomorrow morning, Next week, each with the time it ends; **Wake
 now** once snoozed), and **Discard draft** when the row has a draft. On a phone
-the same actions are in the row's Details sheet. Enable **Inbox row actions
-preview** under Settings → Advanced → Developer tools to try pinning and
-copying IDs. Right-click a row or press Shift+F10 on a focused row to open
-its menu. You can pin it, see its details,
-copy its chat, session, or task ID, or close its open chat. The Pinned section
+the same actions are in the row's Details sheet. On a computer, right-click a
+row in the Chats list or the sidebar, or press Shift+F10 on a focused row, to open
+the same actions and to close an open chat. In the sidebar, **Discard draft** is
+not among them. Enable **Inbox row actions preview** under Settings → Advanced →
+Developer tools to try pinning and copying IDs. The right-click menu then also
+offers to pin the row, see its details, and copy its chat, session, or task
+ID. The Pinned section
 stays at the top of Chats. With the Open and Settled inbox preview on, a pin is
 yours on all your devices; pins from this browser move over by themselves. Pins
 of third-party sessions and of work on another Station stay on this device.
@@ -1530,9 +1526,9 @@ Pinning a snoozed row wakes it.
 
 On mobile, hold a row or choose **Select conversations** from **Actions for
 Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
-**Unpin** for the selection when the Inbox row actions preview is on. With
-one row selected, choose **Details** to see its metadata and actions. With
-the preview on, you can copy its ID from the tray. Use **Filter chats**
+**Unpin** for the selection when the Inbox row actions preview is on. **More**
+holds the rest: **Delete…** for the selected chats and, with one row selected,
+**Details** and, with the preview on, copying its ID. Use **Filter chats**
 for Station, Project and status. On narrow phones, Search and Filter are in
 **Actions for Chats**. With **Chat workspace** enabled in Settings → Advanced →
 Feature previews, swipe left to reveal Snooze and Mark done. The row follows your
@@ -2363,6 +2359,9 @@ you ran in a terminal or another app on this machine. Station reads them; it
 never controls them. These conversations do not raise Station sounds, popups,
 desktop notifications or mobile alerts, and do not appear on mobile activity
 cards. A new conversation you continue in Station has its ordinary alerts.
+Deleting one removes only Station's copy; the original stays in its own tool.
+Copied chats whose folder belongs to several Projects are not deleted with the
+others of a Project. Delete them one by one.
 Station looks in four places:
 
 - Claude Code transcripts under `projects` in `CLAUDE_CONFIG_DIR`, or
@@ -2440,9 +2439,9 @@ Each conversation is filed under a Project by the folder it ran in:
    repository takes that same subfolder in every worktree.
 3. Otherwise, **No project**. These conversations have no Project assignment.
 
-Rows can show a folder mark and the folder's own name, or **Chat workspace** for
-a folder Station made for the chat, when a working folder is recorded without a
-Project label. The label provides folder context and leaves Project membership
+Rows can show a folder mark and the folder's own name when you chose a working
+folder without a Project. In a folder Station made for the chat they say nothing
+about it; the chat's Details say **No project**. The label provides folder context and leaves Project membership
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
@@ -2574,7 +2573,7 @@ ones inside a Project, but no account can open them there.
 Turn on **Browse other tools’ history** in **Settings → Advanced → Host
 options → Third-party history**, then turn on each engine Station may read
 ([details](settings.md#third-party-history)).
-Open global **History** and choose **Third-party history**. Choose an engine to
+In the Chats list, open **Filter chats** and choose **Import from other tools…**. Choose an engine to
 browse older pages, or search the recent results by engine or folder. Every
 engine is listed; one you have not turned on says where to turn it on, and
 **All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local

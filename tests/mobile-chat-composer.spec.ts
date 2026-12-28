@@ -4017,18 +4017,17 @@ test('desktop chat settings opens the collapsed conversation dock', async ({
   const dock = page.locator('#chat-dock');
   await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await dock.getByRole('button', { name: /^More dock actions/ }).press('Enter');
+  // Closed, the dock is one button with nothing beside it.
+  await page.locator('.closed-dock').press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
+  await dock.getByRole('button', { name: /^More dock actions/ }).press('Enter');
   await expect(
     page.getByRole('menu', { name: 'More dock actions' }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await dock.getByRole('button', { name: 'Hide Chat', exact: true }).click();
-  await expect(dock).toHaveClass(/is-collapsed/);
   await dock
     .getByRole('button', { name: 'Chat settings', exact: true })
     .click();
-  await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(
     page.getByRole('dialog', { name: /chat settings/i }),
   ).toBeVisible();
@@ -4049,8 +4048,9 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
 
   await dock.getByRole('button', { name: 'Hide chat', exact: true }).click();
   await expect(dock).toHaveClass(/is-collapsed/);
-  await more.press('Enter');
+  await page.locator('.closed-dock').press('Enter');
   await expect(dock).not.toHaveClass(/is-collapsed/);
+  await more.press('Enter');
   await expect(
     page.getByRole('menuitem', { name: 'Chat settings' }),
   ).toHaveCount(0);
@@ -4121,7 +4121,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
 });
 
 for (const preview of [false, true]) {
-  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'session picker'}`, async ({
+  test(`the Open chat shortcut selects the ${preview ? 'workspace palette' : 'chat list’s search field'}`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -4150,10 +4150,11 @@ for (const preview of [false, true]) {
     await page.keyboard.press('ControlOrMeta+o');
     const popup = page.getByRole('dialog', { name: 'Open chat' });
     if (!preview) {
-      await expect(popup.getByPlaceholder('Search chats…')).toBeFocused();
+      const list = page.getByRole('complementary', { name: 'Chats' });
       await expect(
-        popup.getByRole('button', { name: /Stored pricing review/ }),
-      ).toBeVisible();
+        list.getByRole('searchbox', { name: 'Search chats' }),
+      ).toBeFocused();
+      await expect(popup).toHaveCount(0);
       return;
     }
     const search = popup.getByRole('combobox', { name: 'Search chats' });
@@ -7628,16 +7629,15 @@ test('the mobile Inbox lists chats beyond the first rows', async ({ page }) => {
     .click();
   await expect(sheet).not.toBeVisible();
 
+  // One list of chats, and no second window of them behind the menu.
   await chatActions.click();
-  await menu
-    .getByRole('menuitem', { name: 'Browse all conversations' })
-    .click();
-  const closeHistory = page
-    .locator('.conversation-history')
-    .getByRole('button', { name: 'Close history' });
-  await expect(closeHistory).toBeVisible();
-  await closeHistory.click();
-  await expect(closeHistory).toBeHidden();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Chats', exact: true }),
+  ).toBeVisible();
+  await expect(
+    menu.getByRole('menuitem', { name: /^Browse .*conversations/ }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 for (const width of [320, 431]) {

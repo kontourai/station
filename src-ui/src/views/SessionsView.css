@@ -441,6 +441,11 @@
     font-size: var(--st-heading);
   }
 
+  /* On a phone a chat where nothing happens does not say so. */
+  .sessions-detail__status--idle {
+    display: none;
+  }
+
   /* The detail's action row (SessionDetail.css) starts under the title once
      the header stacks, instead of hugging the far edge. */
   .sessions-detail__header .sessions-detail__actions {

@@ -9,14 +9,15 @@ export interface DockSlotGeometry {
 }
 
 /**
- * The collapsed bar's height is a CSS-owned responsive fact. Both an ambient
- * Chat occupant and the host fallback for a non-Chat occupant must read this
- * one value rather than carrying a second `38px` mobile approximation.
+ * The closed dock's height is a CSS-owned responsive fact: a phone's bar, or
+ * the room a computer's page keeps for the closed dock's button. Both an
+ * ambient Chat occupant and the host fallback for a non-Chat occupant must
+ * read this one value rather than carrying a second `38px` approximation.
  */
 function readCollapsedDockSlotSize(root = document.documentElement) {
   return (
     Number.parseFloat(
-      getComputedStyle(root).getPropertyValue('--chat-dock-header-height'),
+      getComputedStyle(root).getPropertyValue('--closed-dock-size'),
     ) || 38
   );
 }

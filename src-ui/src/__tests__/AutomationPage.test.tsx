@@ -2155,6 +2155,7 @@ describe('Delete', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/automations'));
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
+      { tone: 'success' },
     );
   });
 
@@ -2171,6 +2172,7 @@ describe('Delete', () => {
     expect(remove.mutate).toHaveBeenCalledTimes(1);
     expect(toast.showToast).toHaveBeenCalledWith(
       "Deleted 'Daily repo digest'.",
+      { tone: 'success' },
     );
   });
 

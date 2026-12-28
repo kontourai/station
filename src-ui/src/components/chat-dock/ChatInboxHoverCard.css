@@ -303,6 +303,8 @@
 
 .chat-dock-inbox-details__menu .menu-row {
   min-block-size: var(--touch-target-min, 0px);
+  /* Over the button's own centring: every label starts at one edge. */
+  justify-content: flex-start;
 }
 
 .chat-dock-inbox-hover-card__id {

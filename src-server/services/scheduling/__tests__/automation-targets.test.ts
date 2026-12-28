@@ -11,6 +11,7 @@
 import { AUTOMATION_RUN_POLICY } from '@kontourai/station-contracts/scheduler';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createLogger } from '../../../utils/logger.js';
 import { BuiltinScheduler } from '../builtin-scheduler.js';
 import {
   readScheduledTurnTerminal,
@@ -23,6 +24,7 @@ import {
   countConsecutiveFailures,
   createSchedulerLedger,
 } from '../scheduler-ledger.js';
+import { SchedulerService } from '../scheduler-service.js';
 
 const makeTempDir = trackTempDirs();
 const schedulers: BuiltinScheduler[] = [];
@@ -1153,4 +1155,52 @@ describe('deleting an automation', () => {
       runTarget: { kind: 'dedicated', conversationId: 'chat-started' },
     });
   });
+});
+
+test('an automation whose chat was deleted says so and stays off until it has another place', async () => {
+  const deleted = new Set<string>();
+  const service = new SchedulerService({
+    logger: createLogger({ name: 'deleted-chat-automation', level: 'error' }),
+    chatDeleted: (id) => deleted.has(id),
+    builtin: {
+      ledger: createSchedulerLedger({
+        directory: makeTempDir('station-automation-deleted-'),
+      }),
+      turnAdapter: { invoke: vi.fn() },
+      conversationRuns: {
+        run: vi.fn(),
+      } as unknown as ScheduledConversationRuns,
+    },
+  });
+  try {
+    await service.createJob({
+      name: 'digest',
+      schedule: { kind: 'every', everyMs: 60 * 60_000 },
+      prompt: 'Summarize',
+      target: TARGET,
+      createdBy: CREATOR,
+    });
+    const digest = async () => (await service.listJobs())[0]!;
+    await service.disableJob('digest', await digest());
+    expect((await digest()).pausedBecause).toBeUndefined();
+    deleted.add('chat-1');
+    expect((await digest()).pausedBecause).toBe('chat-deleted');
+    expect((await service.listBuiltinJobs())[0]?.pausedBecause).toBe(
+      'chat-deleted',
+    );
+    await expect(service.enableJob('digest', await digest())).rejects.toThrow(
+      'Choose where it runs',
+    );
+    expect((await digest()).enabled).toBe(false);
+    await service.editJob(
+      'digest',
+      { target: { ...TARGET, conversationId: 'chat-2' } },
+      await digest(),
+    );
+    expect((await digest()).pausedBecause).toBeUndefined();
+    await service.enableJob('digest', await digest());
+    expect((await digest()).enabled).toBe(true);
+  } finally {
+    await service.stop();
+  }
 });

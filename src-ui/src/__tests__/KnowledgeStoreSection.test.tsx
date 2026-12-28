@@ -73,9 +73,6 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: navigateMock }),
 }));
 
-vi.mock('../views/settings/MemoryErasurePreview', () => ({
-  MemoryErasurePreview: () => null,
-}));
 vi.mock('../views/settings/MemoryReview', () => ({
   MemoryReview: () => null,
 }));

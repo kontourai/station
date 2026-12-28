@@ -69,7 +69,7 @@ it('places each family at its first highest-priority member and keeps snoozed ch
 });
 
 describe('ready local delegation completion', () => {
-  it('shares an unread result across both shelves and returns a read result to open work', () => {
+  it('shares an unread result across both shelves and files a read result with the finished work', () => {
     const now = 24 * 60 * 60 * 1000;
     const result = item({
       id: 'task:unseen-delegation',
@@ -108,7 +108,7 @@ describe('ready local delegation completion', () => {
 
     const read = { ...result, unread: false };
     expect(partition([read]).idle).toEqual([read]);
-    expect(grouped([read], 'Idle')).toEqual([read]);
+    expect(grouped([read], 'Earlier')).toEqual([read]);
   });
 });
 
@@ -551,22 +551,36 @@ describe('desktop/mobile lane agreement (station#3227 A6)', () => {
     const desktop = desktopPartition();
     expect(mobileIds('needsYou')).toEqual(ids(desktop.needsYou));
     expect(mobileIds('running')).toEqual(ids(desktop.running));
-    expect(mobileIds('idle')).toEqual(ids(desktop.idle));
     expect(mobileIds('settled')).toEqual(ids(desktop.recentlyFinished));
     expect(mobileIds('snoozed')).toEqual(ids(desktop.snoozed));
-    expect(mobileIds('earlier')).toEqual(ids(desktop.settled));
+    // The inbox keeps "Not started" for what nobody has begun; desktop's
+    // resting rows stand among the finished ones there, in order of age.
+    expect(mobileIds('idle')).toEqual([]);
+    const resting = ids(desktop.idle);
+    expect(mobileIds('earlier').filter((id) => !resting.includes(id))).toEqual(
+      ids(desktop.settled),
+    );
+    expect(mobileIds('earlier').filter((id) => resting.includes(id))).toEqual(
+      resting,
+    );
   });
 
-  it('the live lanes split by what is happening — idle/unanswerable work is Idle, not Running, and terminal work is never live', () => {
+  it('the live lanes split by what is happening — resting and unanswerable work is never live, and terminal work is never live', () => {
     expect(mobileIds('needsYou')).toEqual(['attention']);
     expect(mobileIds('running')).toEqual(['running']);
-    expect(mobileIds('idle')).toEqual(['ready', 'idle-recent', 'unanswerable']);
+    expect(mobileIds('idle')).toEqual([]);
     expect(mobileIds('settled')).toEqual([
       'fresh-done',
       'conv-unseen',
       'fresh-failed',
     ]);
-    expect(mobileIds('earlier')).toEqual(['old-done', 'conv-acked']);
+    expect(mobileIds('earlier')).toEqual([
+      'ready',
+      'idle-recent',
+      'unanswerable',
+      'old-done',
+      'conv-acked',
+    ]);
   });
 
   it('both surfaces settle non-conversation terminal work at the SAME shared linger boundary', () => {

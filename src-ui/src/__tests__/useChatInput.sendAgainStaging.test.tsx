@@ -481,7 +481,7 @@ describe('Send again with a recovered attachment', () => {
     );
     expect(sdk.showToast).toHaveBeenCalledWith(
       'An attachment did not upload. Your draft was kept with the attachment; retry it in the composer, then send.',
-      'error',
+      { tone: 'error' },
     );
   });
 });

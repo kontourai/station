@@ -17,7 +17,10 @@
   display: none;
 }
 
-.chat-input[data-phone-compact] .agent-model-trigger .brand-icon,
+/* An agent's white initials keep the tile they are read on. */
+.chat-input[data-phone-compact]
+  .agent-model-trigger
+  .brand-icon:not(.brand-icon--identicon),
 .chat-input[data-phone-compact]
   .agent-model-trigger:not(:hover):not([aria-expanded="true"]) {
   border-color: transparent;
@@ -105,8 +108,8 @@
   padding: var(--k-space-2);
 }
 
-.agent-model-picker__rail .brand-icon,
-.agent-model-picker__models .brand-icon {
+.agent-model-picker__rail .brand-icon:not(.brand-icon--identicon),
+.agent-model-picker__models .brand-icon:not(.brand-icon--identicon) {
   border: 0;
   background: transparent;
 }

@@ -12,6 +12,16 @@ import {
 const SCENE_CHROME_PANEL = 72;
 
 /**
+ * How much of the list's own colour covers a scene behind the desktop chat
+ * list: less than the chrome, so the picture is there to see, and more as the
+ * scene gets stronger. With the list's small text one step stronger and its
+ * open and pointed-at rows solid, its words keep their contrast over every
+ * part of every scene (the same test measures it).
+ */
+const listCover = (scene: number) =>
+  Math.round(45 + 15 * Math.max(0, (scene - 0.65) / 0.35));
+
+/**
  * How much of a scene stays behind a page's content on a phone. There the
  * scene is drawn taller, so a page's rows scroll over its subject. At this
  * share a row's title, meta line and time keep their contrast over every
@@ -25,7 +35,9 @@ const SCENE_PAGE_PICTURE = 0.2;
 /**
  * Every decision surface that can sit over the landscape. The landscape stays
  * on during a decision, so these draw the theme's opaque panel and keep the
- * contrast the theme is rated for. `[data-decision-surface]` is the hook for
+ * contrast the theme is rated for. A row whose card is the theme's raised
+ * panel says so with `--decision-surface`, which must be as opaque.
+ * `[data-decision-surface]` is the hook for
  * an owner that is not listed by class.
  */
 const DECISION_SURFACE_SELECTOR = [
@@ -90,9 +102,9 @@ export function customAppearanceVisualCss(
     // Only inline columns share the image. Sheets and dialogs stay opaque.
     // Keep an opaque base under the dock even with reduced panel opacity.
     // A scene is the window's picture at the page's strength, and a column's
-    // text scrolls over any part of it. The chat list joins the chrome's
-    // share, which its row titles, meta lines and icons keep their contrast
-    // at. The details column also holds muted labels and links, which only
+    // text scrolls over any part of it. The phone's chat list joins the
+    // chrome's share, which its row titles, meta lines and icons keep their
+    // contrast at; the desktop's has its own (`listCover`). The details column also holds muted labels and links, which only
     // the panel itself keeps readable, so it stands on the whole panel. A
     // photo's text blocks get their own backing below.
     // A picture alone pauses with the picture; a landscape keeps its columns.
@@ -123,6 +135,13 @@ export function customAppearanceVisualCss(
   }
   if (landscape) {
     kept.push(
+      '.chat-dock__workspace > .chat-dock-inbox {',
+      // Every small grey: names, dates, headings, notes and excerpts.
+      '--text-tertiary: var(--text-secondary); --k-text-muted: var(--text-secondary);',
+      '--k-text-faint: var(--text-secondary);',
+      'background-color: var(--st-decoration-surface, color-mix(in srgb,',
+      `var(--station-list-cover, var(--k-bg)) ${listCover(landscape)}%, transparent)) !important; }`,
+      '.chat-dock-inbox .inbox-row:is(:hover, .is-current) { background-color: var(--k-panel); }',
       `.workspace-landscape { display: var(--st-decoration-display, block); opacity: ${landscape}; }`,
       '.main-content, .app-toolbar {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
@@ -133,6 +152,10 @@ export function customAppearanceVisualCss(
       ':where(.chat-dock) :is(.chat-dock__header, [data-surface="chat-header"], [data-surface="composer"]) {',
       'background-color: var(--st-decoration-surface,',
       `color-mix(in srgb, var(--k-panel) ${SCENE_CHROME_PANEL}%, transparent)) !important; }`,
+      // A bar inside the dock's bar stands on that one's ground. A share of its
+      // own on top made the middle of the bar lighter than both its ends.
+      '.chat-dock__header [data-surface="chat-header"] {',
+      'background-color: transparent !important; }',
       // Replies are read bare over a scene, so the transcript's own strip of
       // it is dimmed (StationLandscape.css holds the share per theme). The
       // bar and the composer's frame keep the page's strength.
@@ -141,10 +164,10 @@ export function customAppearanceVisualCss(
       'var(--k-bg) var(--station-transcript-dim, 0%), transparent)) !important; }',
       // A collapsed bar has only the page behind it, which already shows
       // the scene.
-      '.app__main > .chat-dock.is-collapsed {',
+      '.app__main > .chat-dock.is-collapsed:not([data-closed-dock]) {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
       // A decision keeps the scene but never shows it through its own surface.
-      `:is(${DECISION_SURFACE_SELECTOR}) { background-color: var(--k-panel) !important; }`,
+      `:is(${DECISION_SURFACE_SELECTOR}) { background-color: var(--decision-surface, var(--k-panel)) !important; }`,
       // The approval card keeps its caution wash, laid over the opaque panel.
       '.tool-call:has(.approval-review-card) {',
       'background-image: linear-gradient(var(--st-warning-soft), var(--st-warning-soft)) !important; }',

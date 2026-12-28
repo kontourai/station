@@ -1957,33 +1957,37 @@ for (const requiredHelper of ['useProviderCommandsQuery']) {
   }
 }
 
-const sessionManagementViewModel = readRequiredSource(
-  '../src-ui/src/hooks/useSessionManagementViewModel.ts',
+const savedFileChatsHook = readRequiredSource(
+  '../src-ui/src/components/chat-dock/useSavedFileChats.ts',
 );
-if (hasRawFetchCall(sessionManagementViewModel)) {
-  errors.push(
-    'useSessionManagementViewModel must not issue raw fetch() calls.',
-  );
+if (hasRawFetchCall(savedFileChatsHook)) {
+  errors.push('useSavedFileChats must not issue raw fetch() calls.');
 }
-if (!sessionManagementViewModel.includes('useConversationInventoryQuery')) {
+if (!savedFileChatsHook.includes('useConversationInventoryQuery')) {
   errors.push(
-    'useSessionManagementViewModel must use shared conversation query factories.',
+    'useSavedFileChats must use shared conversation query factories.',
   );
 }
 
-const sessionManagementMenu = readRequiredSource(
-  '../src-ui/src/hooks/useSessionManagementMenu.ts',
-);
-if (hasRawFetchCall(sessionManagementMenu)) {
-  errors.push('useSessionManagementMenu must not issue raw fetch() calls.');
+const chatRowDialogs = [
+  'ChatRowDialogs',
+  'ChatRenameDialog',
+  'ChatDeleteConfirm',
+]
+  .map((name) =>
+    readRequiredSource(`../src-ui/src/components/chat-dock/${name}.tsx`),
+  )
+  .join('\n');
+if (hasRawFetchCall(chatRowDialogs)) {
+  errors.push('ChatRowDialogs must not issue raw fetch() calls.');
 }
 for (const requiredHelper of [
   'useRenameConversationMutation',
   'useDeleteConversationMutation',
 ]) {
-  if (!sessionManagementMenu.includes(requiredHelper)) {
+  if (!chatRowDialogs.includes(requiredHelper)) {
     errors.push(
-      `useSessionManagementMenu must use shared conversation helper ${requiredHelper}.`,
+      `ChatRowDialogs must use shared conversation helper ${requiredHelper}.`,
     );
   }
 }

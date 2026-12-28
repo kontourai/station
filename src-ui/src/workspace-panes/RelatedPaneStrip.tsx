@@ -434,7 +434,9 @@ export function RelatedPaneStrip({ instanceId }: { instanceId: string }) {
   const keep = () => {
     void relations.keep(instanceId).then((outcome) => {
       if (!outcome.ok)
-        toastStore.show(describeRelatedOpenRefusal(outcome.reason));
+        toastStore.show(describeRelatedOpenRefusal(outcome.reason), {
+          tone: 'warning',
+        });
     });
   };
   return (

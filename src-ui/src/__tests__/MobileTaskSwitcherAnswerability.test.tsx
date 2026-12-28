@@ -11,7 +11,6 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -23,6 +22,7 @@ import { LIFECYCLE_HOLD_MS } from '../components/chat-dock/useHeldLifecycles';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildOrchestrationItems } from '../views/home/home-view-model';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 // The app supplies connection authority; these isolated row tests supply the
 // project catalogue used by the scope labels without starting remote reads.

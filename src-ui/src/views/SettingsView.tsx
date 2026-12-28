@@ -403,7 +403,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     chatReturnBehavior,
     featureSettings,
     developerToolsEnabled,
-    confirmConversationDelete,
     // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
     showEstimatedCosts,
@@ -2049,22 +2048,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       setDeviceSetting('diffWrap', checked)
                     }
                     label={settingsRow('diff-wrap').title}
-                  />
-                }
-              />
-              {!matches && (
-                <h3 className="settings__group-title">Confirmations</h3>
-              )}
-              <PageRow
-                {...settingsRow('confirm-conversation-delete')}
-                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
-                control={
-                  <Toggle
-                    checked={confirmConversationDelete}
-                    onChange={(checked) =>
-                      setDeviceSetting('confirmConversationDelete', checked)
-                    }
-                    label={settingsRow('confirm-conversation-delete').title}
                   />
                 }
               />

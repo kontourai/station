@@ -84,7 +84,6 @@ test('an Inbox Task row is named by its visible words after Open task, pinned or
           onActivate={vi.fn()}
         />
         <InboxTaskRow
-          preview
           item={task('task:preview', 'Ship the release notes')}
           now={NOW}
           isSnoozed={false}
@@ -126,7 +125,7 @@ test('an Inbox Task row is named by its visible words after Open task, pinned or
         .waitFor();
       await page
         .getByRole('button', {
-          name: /^Open task Ship the release notes\b.*\bTask$/,
+          name: /^Open task Ship the release notes\b/,
         })
         .waitFor();
       const violations = await getBlockingAccessibilityViolations(

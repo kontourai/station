@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useId } from 'react';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import { AnchoredMenu } from './AnchoredMenu';
 import './header/HeaderMenu.css';
@@ -10,6 +10,8 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
+  /** Neighbours that share one stand under it, as in the ⋯ menu. */
+  group?: string;
   onSelect: () => void;
 }
 
@@ -53,6 +55,7 @@ export function ContextMenu({
     ...safe,
     ...actions.filter((action) => action.tone === 'danger'),
   ];
+  const headingId = useId();
 
   return (
     <AnchoredMenu
@@ -66,12 +69,27 @@ export function ContextMenu({
     >
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
-          {action.tone === 'danger' &&
-            index === safe.length &&
-            safe.length > 0 && <hr className="action-overflow__separator" />}
+          {index > 0 &&
+            (index === safe.length ||
+              action.group !== ordered[index - 1]?.group) && (
+              <hr className="action-overflow__separator" />
+            )}
+          {action.group && action.group !== ordered[index - 1]?.group && (
+            <div
+              className="action-overflow__heading"
+              id={`${headingId}-${index}`}
+            >
+              {action.group}
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
+            aria-describedby={
+              action.group
+                ? `${headingId}-${ordered.findIndex(({ group }) => group === action.group)}`
+                : undefined
+            }
             className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}
             onClick={(event) => {
               event.stopPropagation();

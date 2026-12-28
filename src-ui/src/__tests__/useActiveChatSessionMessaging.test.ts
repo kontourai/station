@@ -505,6 +505,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
             onClick: expect.any(Function),
           }),
         ],
+        'success',
       );
       const open = memoryNotice.showToast.mock.calls[0]![3][0].onClick;
       open();

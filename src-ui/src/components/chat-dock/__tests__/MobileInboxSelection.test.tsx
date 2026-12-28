@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { toastStore } from '../../../contexts/ToastContext';
@@ -15,8 +16,22 @@ import {
   resetPendingUndoForTest,
   undoLatestAction,
 } from '../../undo/UndoableActionShortcut';
+import type { ChatToDelete } from '../ChatDeleteConfirm';
 import { MobileInboxSelection } from '../MobileInboxSelection';
+import { savedFileChatId, savedFileChatOf } from '../savedFileChats';
 
+const removeChat = vi.hoisted(() => vi.fn());
+const removeKept = vi.hoisted(() => vi.fn());
+const previews = vi.hoisted(() => ({
+  of: {} as Record<string, unknown>,
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useDeleteConversationMutation: () => ({ mutateAsync: removeChat }),
+  useDeleteChatMutation: () => ({ mutateAsync: removeKept }),
+  useConversationDeletionPreviews: (ids: string[]) =>
+    ids.map((id) => ({ data: previews.of[id], isError: false, gone: false })),
+}));
 const mutate = vi.hoisted(() => vi.fn());
 const reopen = vi.hoisted(() => vi.fn());
 const work = vi.hoisted(() => ({
@@ -34,6 +49,9 @@ beforeEach(() => {
   localStorage.clear();
   deviceSettingsStore.reloadFromStorage();
   mutate.mockReset();
+  removeChat.mockReset();
+  removeKept.mockReset();
+  previews.of = {};
   reopen.mockReset();
   work.supported = true;
   work.settled = {};
@@ -46,6 +64,12 @@ const notice = () =>
     .filter((toast) => toast.actions?.some((action) => action.label === 'Undo'))
     .map((toast) => toast.message)
     .at(-1);
+const openMore = () =>
+  fireEvent.click(screen.getByRole('button', { name: /^More/ }));
+function choose(action: string) {
+  openMore();
+  fireEvent.click(screen.getByRole('menuitem', { name: action }));
+}
 function row(id: string): HomeWorkItem {
   return {
     id,
@@ -59,6 +83,15 @@ function row(id: string): HomeWorkItem {
     lifecycleLabel: 'Recent',
     updatedAt: 1000,
   };
+}
+/** Only rows of chats kept as a file, and those named `kept…`. */
+function deletable(item: HomeWorkItem): ChatToDelete | undefined {
+  const row = { rowId: item.id, title: item.title };
+  const file = savedFileChatOf(item);
+  if (file) return { kind: 'file', ...row, ...file };
+  return item.id.startsWith('kept')
+    ? { kind: 'kept', ...row, threadId: item.id, engine: 'Claude Code' }
+    : undefined;
 }
 function tray(
   items: HomeWorkItem[],
@@ -75,6 +108,7 @@ function tray(
       snooze={vi.fn()}
       dismiss={dismiss}
       restore={restore}
+      deletable={deletable}
       details={vi.fn()}
     />
   );
@@ -181,6 +215,7 @@ it('keeps a selection holding a row already done from Mark done', () => {
       snooze={vi.fn()}
       dismiss={vi.fn()}
       restore={vi.fn()}
+      deletable={deletable}
       details={vi.fn()}
     />,
   );
@@ -206,6 +241,7 @@ it('marks a Just finished row done on this device when settlement is off', async
       snooze={vi.fn()}
       dismiss={dismiss}
       restore={vi.fn()}
+      deletable={deletable}
       details={vi.fn()}
     />,
   );
@@ -246,14 +282,117 @@ it('copies the one selected row’s chat ID without leaving selection', async ()
   const onChange = vi.fn();
   try {
     render(tray([row('selected-chat')], onChange));
-    fireEvent.click(screen.getByRole('button', { name: 'Copy chat ID' }));
+    choose('Copy chat ID');
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('selected-chat'),
     );
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy();
+    openMore();
+    expect(screen.getByRole('menuitem', { name: 'Details' })).toBeTruthy();
   } finally {
     if (original) Object.defineProperty(navigator, 'clipboard', original);
     else Reflect.deleteProperty(navigator, 'clipboard');
   }
+});
+
+it('deletes the selected file chats after one question, and keeps what failed', async () => {
+  const onChange = vi.fn();
+  const file = (id: string) => ({
+    ...row(savedFileChatId({ agentSlug: 'writer', id } as never)),
+    conversationId: undefined,
+  });
+  removeChat
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error('refused'));
+  render(tray([file('one'), file('two'), row('running')], onChange));
+  choose('Delete…');
+  const ask = screen.getByRole('alertdialog', { name: 'Delete 2 chats?' });
+  const title = (id: string) => file(id).title;
+  expect(ask.textContent).toContain(
+    `“${title('one')}” and “${title('two')}”. This can’t be undone.`,
+  );
+  expect(ask.textContent).toContain(
+    'Can’t be deleted nowrunningStation can’t delete this one here.',
+  );
+  expect(removeChat).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete chats' }));
+  await waitFor(() =>
+    expect(onChange).toHaveBeenCalledWith(new Set([file('two').id])),
+  );
+  expect(removeChat.mock.calls).toMatchObject([
+    [{ agentSlug: 'writer', conversationId: 'one' }],
+    [{ agentSlug: 'writer', conversationId: 'two' }],
+  ]);
+  expect(screen.getByRole('status').textContent).toBe(
+    'Couldn’t delete 1 of 2.',
+  );
+});
+
+it('names three of the chats it would delete, and says how many more', () => {
+  const files = ['one', 'two', 'three', 'four', 'five'].map((id) => ({
+    ...row(savedFileChatId({ agentSlug: 'writer', id } as never)),
+    conversationId: undefined,
+    title: `Chat ${id}`,
+  }));
+  render(tray(files));
+  choose('Delete…');
+  expect(
+    screen.getByRole('alertdialog', { name: 'Delete 5 chats?' }).textContent,
+  ).toContain(
+    '“Chat one”, “Chat two”, “Chat three”, and 2 more. This can’t be undone.',
+  );
+});
+
+it('offers no Delete for a chat that cannot be deleted', () => {
+  render(tray([row('one')]));
+  openMore();
+  expect(screen.getByRole('menuitem', { name: 'Details' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Delete…' })).toBeNull();
+});
+
+it('sums what goes with several chats, and says which one stays and why', async () => {
+  const kept = (id: string) => ({ ...row(id), title: `Chat ${id}` });
+  const preview = {
+    conversationId: 'x',
+    engineCopy: 'deleted',
+    subagentChats: 1,
+    waitingMessages: 0,
+    automations: ['Daily digest'],
+    closedTasks: [],
+    sharedAnswers: 1,
+    otherStations: [],
+  };
+  previews.of = {
+    'kept-1': preview,
+    'kept-2': preview,
+    'kept-3': {
+      ...preview,
+      refusal: { code: 'chat_working', message: 'This chat is working.' },
+    },
+  };
+  removeKept.mockResolvedValue({ outcome: 'deleted' });
+  const onChange = vi.fn();
+  render(tray(['kept-1', 'kept-2', 'kept-3'].map(kept), onChange));
+  choose('Delete…');
+  const ask = screen.getByRole('alertdialog', { name: 'Delete 2 chats?' });
+  const group = (name: string) =>
+    within(within(ask).getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((line) => line.textContent);
+  expect(group('Gone for good')).toEqual([
+    '2 chats with their messages and files',
+    '2 chats of their subagents',
+    'Claude Code’s own copies of 2 chats',
+  ]);
+  expect(group('Stops')).toEqual([
+    '2 links to shared answersNobody can open them any more',
+    '1 automation will be paused“Daily digest”',
+  ]);
+  expect(group('Can’t be deleted now')).toEqual([
+    'Chat kept-3This chat is working.',
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete chats' }));
+  await waitFor(() => expect(onChange).toHaveBeenCalledWith(null));
+  // The one that stays was never asked for.
+  expect(removeKept.mock.calls).toEqual([['kept-1'], ['kept-2']]);
 });

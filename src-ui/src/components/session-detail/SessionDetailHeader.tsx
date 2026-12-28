@@ -3,6 +3,7 @@ import { Fragment } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { orchestrationLifecycleLabel } from '../../utils/session-state';
 import { sessionKindLabel } from '../../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { sessionWorkStatus } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
 import { sessionStateTone } from '../kontour/station-tones';
@@ -36,6 +37,7 @@ export function SessionDetailHeader({
   taskSummary,
   canReply,
   onOpenInChat,
+  chatBlocked,
   menuActions,
 }: {
   session: OrchestrationSessionSummary;
@@ -57,6 +59,8 @@ export function SessionDetailHeader({
   canReply?: boolean;
   /** Present only when this session reopens as a real chat. */
   onOpenInChat?: () => void;
+  /** Why it does not, when its agent is what is missing. */
+  chatBlocked?: { reason: string; onSetUp?: () => void };
   menuActions: readonly SessionDetailMenuAction[];
 }) {
   const state = orchestrationLifecycleLabel(session);
@@ -95,7 +99,7 @@ export function SessionDetailHeader({
         <div className="sessions-detail__status-line">
           <StatusChip
             tone={sessionStateTone(state)}
-            className="sessions-detail__status"
+            className={`sessions-detail__status${statusWord === WORK_STATUS_WORDS.idle ? ' sessions-detail__status--idle' : ''}`}
           >
             {statusWord}
           </StatusChip>
@@ -120,6 +124,21 @@ export function SessionDetailHeader({
           <Button variant="primary" onClick={onOpenInChat}>
             Open in chat
           </Button>
+        )}
+        {chatBlocked && (
+          <p className="sessions-detail__blocked">
+            {chatBlocked.reason}{' '}
+            {chatBlocked.onSetUp && (
+              <Button
+                variant="ghost"
+                tone="link"
+                size="sm"
+                onClick={chatBlocked.onSetUp}
+              >
+                Set it up
+              </Button>
+            )}
+          </p>
         )}
         <SessionDetailMoreMenu actions={menuActions} />
       </div>

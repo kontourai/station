@@ -275,6 +275,23 @@ function latestChatTimestamp(chat: ChatUIState): number {
 }
 
 /**
+ * When something last happened in a chat. Opening it is not that: the tab's
+ * own stamp counts only until its Session says when. Otherwise reading an old
+ * chat would date it "now" and move its row to the top. A Draft's Session
+ * clocks move by themselves, so a Draft keeps the tab's.
+ */
+function chatRecency(
+  chat: ChatUIState,
+  session: ChatSessionCorrelation | undefined,
+): number {
+  if (!session || session.draft) return latestChatTimestamp(chat);
+  return Math.max(
+    latestChatTimestamp({ ...chat, createdAt: undefined }),
+    timestamp(session.updatedAt),
+  );
+}
+
+/**
  * The agent a row is attributed to.
  *
  * When nothing resolves — no cached name, no assigned slug, i.e. exactly the
@@ -505,8 +522,8 @@ function buildSessionWorkItem(
     // Home carried a private copy with a different taskId regex that
     // Title-Cased the result ("Delegated Review" against the canonical
     // "Worker task · delegated review") and fell back to `${agentLabel} task`
-    // so one attached Claude session read "Claude Code task" on Home and
-    // "Claude Code session" one click away in the list.
+    // so one attached Claude session had another name on Home than one click
+    // away in the list.
     title: sessionTitle(session),
     // archive#3227 A3: `session.projectSlug || 'No project'` DROPPED
     // `delegation.projectSlug` entirely and, worse, rendered the literal
@@ -751,7 +768,7 @@ function mergeHomeWorkItems(
       id: key,
       // A chat's title is the durable conversation projection. The current
       // execution can supply Agent/model/status without replacing it with a
-      // child-session fallback such as "Claude Code session" after handoff.
+      // child-session fallback such as "New chat" after handoff.
       // #4266: unless it is low-content ("Continue"); then the server's
       // title for the execution, which skips such prompts, names it.
       title:
@@ -1301,7 +1318,7 @@ export function buildActiveChatTaskItems({
         // chat takes its correlated session's name — the server's
         // `displayTitle`, through `sessionTitle`, the one name Activity and
         // Home list that session under. Only when the session HAS one:
-        // `sessionTitle`'s own fallbacks ("Station session") say less than
+        // `sessionTitle`'s own fallback ("New chat") says less than
         // "<Agent> Chat".
         title:
           (chat.title !== 'New chat' ? chat.title?.trim() : undefined) ||
@@ -1316,7 +1333,7 @@ export function buildActiveChatTaskItems({
         // derivation of this, and a consumer that needs the model (reopen)
         // must not have to parse a display string back into one.
         model,
-        updatedAt: latestChatTimestamp(chat),
+        updatedAt: chatRecency(chat, correlated),
         lifecycleLabel,
         ...(lifecycleLabel === 'Running'
           ? {

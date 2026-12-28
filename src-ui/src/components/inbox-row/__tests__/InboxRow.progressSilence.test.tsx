@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { failureCause } from '@kontourai/station-contracts/session-attention';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -215,7 +216,7 @@ describe('InboxRow status line from the server projections (station#4054)', () =
     (_state, overrides) => {
       renderSession(overrides);
       expect(screen.getByTestId('inbox-row-failure-reason').textContent).toBe(
-        overrides.terminalAttribution.detail,
+        failureCause(overrides.terminalAttribution.detail),
       );
     },
   );

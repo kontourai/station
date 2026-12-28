@@ -75,7 +75,7 @@ function RegionBar({ full, children }) {
 
 function Shell() {
   const [scene, setScene] = React.useState({
-    bar: 'workspace', dock: 'full', showing: 'chat', unread: 0, working: 0,
+    bar: 'workspace', dock: 'full', showing: 'chat', needsYou: 0, unread: 0, working: 0,
     workingHere: false, bare: false, region: 'bottom', height: 420,
   });
   const [inboxTools, setInboxTools] = React.useState(null);
@@ -137,7 +137,7 @@ function Shell() {
             <RegionBar full={full}><ChatWorkspaceHeader chrome={chrome} title={title}
               meta={chat ? ${JSON.stringify(IDENTITY)} : undefined} isMobile={phone} fullscreen={false}
               paletteAnchor={paletteAnchor}
-              inbox={{ column: false, open: false, needsYou: 0, working: scene.working,
+              inbox={{ column: false, open: false, needsYou: scene.needsYou, othersNeedYou: scene.needsYou, working: scene.working,
                 workingHere: scene.workingHere,
                 unread: scene.unread, trigger: inboxTrigger, onToggle: noop }}
               details={chat ? { open: false, trigger: detailsTrigger, onOpen: noop } : undefined}
@@ -163,7 +163,7 @@ function Shell() {
               sessionTitle={title}
               agentIdentity={chat ? { name: 'Codex', slug: 'codex' } : null}
               identityLine={chat ? ${JSON.stringify(IDENTITY)} : undefined}
-              activeCount={scene.working} activeChatWorking={scene.workingHere}
+              othersNeedYou={scene.needsYou} activeCount={scene.working} activeChatWorking={scene.workingHere}
               unreadCount={scene.unread} inboxToolsHostRef={setInboxTools}
               inboxTriggerRef={inboxTrigger} onToggleInbox={noop} onToggleSidebar={noop}
               onDragPointerDown={noop} onDragClickCapture={noop}
@@ -262,7 +262,14 @@ async function scene(page: Page, next: Record<string, unknown>) {
   );
   await page.evaluate(() =>
     Promise.allSettled(
-      document.getAnimations().map((animation) => animation.finished),
+      document
+        .getAnimations()
+        // A working chat's ring turns for as long as it works.
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map((animation) => animation.finished),
     ),
   );
 }
@@ -354,7 +361,7 @@ function measure(page: Page) {
     );
     const backBox = box(back);
     const at = (x: number, y: number) => document.elementFromPoint(x, y);
-    const dot = back?.querySelector('.chat-dock__working-glyph');
+    const mark = back?.querySelector('.chats-mark');
     // Colours as the browser paints them, whichever notation it computes.
     const painted = (color: string) => {
       const canvas = document.createElement('canvas');
@@ -377,12 +384,20 @@ function measure(page: Page) {
             sum + channel * [0.2126, 0.7152, 0.0722][index],
           0,
         );
-    // The dot against the first opaque fill behind it.
-    const dotContrast = () => {
-      if (!dot) return null;
-      const fill = painted(getComputedStyle(dot).backgroundColor);
+    // The mark against the first opaque fill behind it.
+    const markContrast = () => {
+      if (!mark) return null;
+      const drawn = getComputedStyle(mark, '::before');
+      const kind = mark.getAttribute('data-mark');
+      const fill = painted(
+        kind === 'working'
+          ? getComputedStyle(mark).color
+          : kind === 'unread'
+            ? drawn.borderTopColor
+            : drawn.backgroundColor,
+      );
       if (fill[3] !== 255) return 1;
-      for (let under = dot.parentElement; under; under = under.parentElement) {
+      for (let under = mark.parentElement; under; under = under.parentElement) {
         const ground = painted(getComputedStyle(under).backgroundColor);
         if (ground[3] !== 255) continue;
         const [light, dark] = [luminance(fill), luminance(ground)].sort(
@@ -398,12 +413,12 @@ function measure(page: Page) {
       back: backBox,
       arrow: box(back?.querySelector('svg')),
       arrowBox: box(back?.querySelector('.chats-back__glyph')),
-      count: box(back?.querySelector('.count-pill')),
-      countText: back?.querySelector('.count-pill')?.textContent ?? null,
-      // The working dot, its colour, and what the button says it means.
-      dot: box(dot),
-      dotContrast: dotContrast(),
-      marks: back?.querySelectorAll('.chats-back__behind').length ?? 0,
+      // The mark, which one it is, its colour, and what the button says.
+      mark: box(mark),
+      markKind: mark?.getAttribute('data-mark') ?? null,
+      markText: mark?.textContent ?? null,
+      markContrast: markContrast(),
+      marks: back?.querySelectorAll('.chats-mark').length ?? 0,
       backSays:
         document.getElementById(back?.getAttribute('aria-describedby') ?? '')
           ?.textContent ?? null,
@@ -425,6 +440,7 @@ function measure(page: Page) {
       title: titleBox,
       // Where the title's own text starts, whichever box pads it.
       titleStart: box(titleLine)?.left,
+      titleText: titleLine?.textContent?.trim(),
       lines,
       titleType: type(
         '.chat-workspace-header__title > span, .chat-dock__mobile-title',
@@ -587,6 +603,7 @@ test('at 390px every state of the dock shows the same controls in the same place
             dock,
             showing,
             bare,
+            needsYou: 0,
             unread: 0,
             working: 0,
           });
@@ -603,6 +620,12 @@ test('at 390px every state of the dock shows the same controls in the same place
             .map((control) => (control === 'MENU' ? menu : control));
           expect(names(m), label).toEqual(drawn);
           expectPhoneControls(m, label, showing === 'inbox' ? 4 : 3);
+          // The open list says "Chats" at the left, its controls at the right.
+          if (showing === 'inbox' && dock !== 'collapsed') {
+            expect(m.titleText, label).toBe('Chats');
+            expect(m.titleStart, label).toBeLessThan(64);
+            expect(m.actions[0]!.left, label).toBeGreaterThan(195);
+          }
 
           // A menu on the bar lists something: opened as a person opens it,
           // it is never empty. From a draft it reaches what needs no chat.
@@ -787,6 +810,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
           bar,
           dock: 'full',
           showing: 'chat',
+          needsYou: 0,
           unread: 0,
           working: 1,
           workingHere: true,
@@ -796,31 +820,38 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         expect(quiet.backSays, label).toBeNull();
         await capture(page, `bar-${bar}-390-${theme}`);
 
-        // Another chat working behind this one: the green dot alone, on the
-        // arrow's centre line in the arrow box's spare room, and in words.
+        // Another chat working behind this one: a working row's ring alone, on
+        // the arrow's centre line, and in words.
         await scene(page, { working: 2 });
         const working = await measure(page);
         await capture(page, `bar-working-${bar}-390-${theme}`);
         expect(working.marks, label).toBe(1);
-        expect(working.count, label).toBeNull();
+        expect(working.markKind, label).toBe('working');
         expect(working.backSays, label).toBe('1 other chat working');
-        expect(working.dot!.width, label).toBe(7);
-        expect(working.dot!.height, label).toBe(7);
         expect(
-          Math.abs(working.dot!.middle - working.arrow!.middle),
+          Math.abs(working.mark!.middle - working.arrow!.middle),
           label,
         ).toBeLessThan(0.75);
-        expect(working.dot!.left, label).toBeGreaterThan(working.arrow!.right);
-        expect(working.dot!.right, label).toBeLessThanOrEqual(
+        expect(working.mark!.left, label).toBeGreaterThan(working.arrow!.right);
+        expect(working.mark!.right, label).toBeLessThanOrEqual(
           working.back!.right,
         );
         // Seen against the bar: 3:1, the floor for a mark that is not text.
-        expect(working.dotContrast, label).toBeGreaterThanOrEqual(3);
-        // The arrow does not move for it, and the title gives it its 7px.
+        expect(working.markContrast, label).toBeGreaterThanOrEqual(3);
+        // The arrow does not move for it.
         expect(working.arrow!.left, label).toBe(quiet.arrow!.left);
-        expect(working.titleStart! - quiet.titleStart!, label).toBe(7);
 
-        await scene(page, { unread: 3 });
+        // Replies not read yet, and nothing else: the empty ring.
+        await scene(page, { working: 0, unread: 12 });
+        const unread = await measure(page);
+        await capture(page, `bar-unread-${bar}-390-${theme}`);
+        expect(unread.markKind, label).toBe('unread');
+        expect(unread.backSays, label).toBe('12 other chats have new replies');
+        expect(unread.markContrast, label).toBeGreaterThanOrEqual(3);
+        expect(unread.mark, label).toEqual(working.mark);
+
+        // One that needs the person comes before both. No number is drawn.
+        await scene(page, { needsYou: 2, working: 2 });
         await page.evaluate(() => window.raise());
         await page.getByTestId('toast-card').waitFor();
         const m = await measure(page);
@@ -836,25 +867,27 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         expect(m.card!.left, label).toBe(8);
         expect(m.card!.right, label).toBe(382);
         expect(m.cardOpacity, label).toBe('1');
-        expect(m.cardFill, label).toMatch(/^rgb\(/);
+        // Any colour, and no share of what is behind it (`/ alpha`, `rgba`).
+        expect(m.cardFill, label).toMatch(/^(rgb|oklab|color)\([^/]+\)$/);
         expect(m.titleOwner, label).toBe(true);
         expect(m.backOwner, label).toBe(true);
 
         // Back: a 44px arrow box that does not move when the mark arrives,
-        // and one mark on the arrow's centre line inside the button: the
-        // dot, then the unread count.
+        // and one mark on the arrow's centre line inside the button.
         expect(m.back!.height, label).toBe(44);
         expect(m.arrowBox!.width, label).toBe(44);
         expect(m.arrow!.left, label).toBe(quiet.arrow!.left);
         expect(m.marks, label).toBe(1);
-        expect(m.backSays, label).toBe('1 other chat working, 3 unread');
-        expect(m.countText, label).toBe('3');
-        expect(Math.abs(m.count!.middle - m.arrow!.middle), label).toBeLessThan(
-          0.75,
+        expect(m.markKind, label).toBe('needs-you');
+        expect(m.markText, label).toBe('');
+        expect(m.markContrast, label).toBeGreaterThanOrEqual(3);
+        expect(m.backSays, label).toBe(
+          '2 other chats need you, 1 working, 12 have new replies',
         );
-        expect(m.dot!.left, label).toBe(working.dot!.left);
-        expect(m.count!.left, label).toBe(m.dot!.right + 4);
-        expect(m.count!.right, label).toBeLessThanOrEqual(m.back!.right);
+        // The three marks stand in one place, so the title never moves
+        // between them.
+        expect(m.mark, label).toEqual(working.mark);
+        expect(m.titleStart, label).toBe(working.titleStart);
 
         // Title and its line share the arrow's centre line and say the same
         // two things in both bars.
@@ -880,8 +913,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
         bar: [m.bar!.top, m.bar!.bottom],
         back: [m.back!.left, m.back!.right, m.back!.top],
         arrow: [m.arrow!.left, m.arrow!.right],
-        dot: [m.dot!.left, m.dot!.right, m.dot!.top],
-        count: [m.count!.left, m.count!.right],
+        mark: [m.mark!.left, m.mark!.right, m.mark!.top],
         title: m.titleStart,
         actions: m.actions.map((action) => [
           action.left,
@@ -894,15 +926,11 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
       expect(places(workspace), theme).toEqual(places(dock));
 
       // The minimised bar: the same mark on Back and the same line.
-      await scene(page, { bar: 'dock', dock: 'collapsed', unread: 3 });
+      await scene(page, { bar: 'dock', dock: 'collapsed' });
       const mini = await measure(page);
       await capture(page, `minimised-unread-390-${theme}`);
-      expect(mini.dot!.left, theme).toBe(dock.dot!.left);
-      expect(mini.countText, theme).toBe('3');
-      expect(
-        Math.abs(mini.count!.middle - mini.arrow!.middle),
-        theme,
-      ).toBeLessThan(0.75);
+      expect(mini.mark!.left, theme).toBe(dock.mark!.left);
+      expect(mini.markKind, theme).toBe('needs-you');
       expect(mini.lines, theme).toEqual([TITLE, IDENTITY]);
       expect(mini.back!.left, theme).toBe(dock.back!.left);
       expect(mini.titleStart, theme).toBe(dock.titleStart);
@@ -914,7 +942,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
   } finally {
     await browser.close();
   }
-});
+}, 90_000);
 
 test('at 1440px the dock bars follow the same rule and the notice keeps its place under the toolbar', async () => {
   const { browser, page, errors } = await mount(1440);

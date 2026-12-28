@@ -138,7 +138,7 @@ changed. No inventory item below is silently marked launch-hardened.
 | Automatically show agent browser sessions (`chat-auto-float-browser`) | Gate candidate | Automatic focus/layout changes need real narrow-screen and reader-intent evidence. | [source](../../src-ui/src/hooks/useFeatureSettings.ts) |
 | Diff view style (`diff-style`) | Keep | Unified/split is concrete user value; responsive fallback must stay readable. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
 | Diff line wrap (`diff-wrap`) | Keep | Concrete long-line readability choice. | [source](../../src-ui/src/components/coding-layout/DiffPanel.tsx) |
-| Ask before deleting a conversation (`confirm-conversation-delete`) | Keep | User-controlled safeguard for one conversation; does not disable all destructive confirmations. | [source](../../src-ui/src/components/chat/ConversationHistory.tsx) |
+| Ask before deleting a conversation (`confirm-conversation-delete`) | Retired | The question always appears: deleting can't be undone, and the question names what goes with the chat. The server accepts and ignores the key from older clients. | [source](../../src-server/services/identity/account-preferences.ts) |
 | Theme (`theme`) | Keep | Basic appearance preference; both themes need actual visual checks. | [source](../../src-ui/src/main.tsx) |
 | Text size (`text-size`) | Keep | Added 2026-12-15. People can adjust reading size on this device directly from Settings search. | [source](../../src-ui/src/components/TextSizeControl.tsx) |
 | Haptic feedback (`haptic-feedback`) | Keep | Native mobile capability; omit on unsupported browser/desktop surfaces. | [source](../../src-ui/src/platform/native/haptics.ts) |

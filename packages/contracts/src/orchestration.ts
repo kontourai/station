@@ -370,7 +370,153 @@ export type OrchestrationCommand =
    * one in flight), content or an attempted send — or if the conversation
    * gains a Session while the discard runs.
    */
-  | { type: 'discardDraft'; threadId: string };
+  | { type: 'discardDraft'; threadId: string }
+  /**
+   * Delete a chat for good: every Session of it, its files, its search
+   * entries, its notifications and its runs of subagents. Only a person asks
+   * for it, for a chat of their own, on the chat's own Station. A chat that is
+   * working, or that something still depends on, is refused with one of
+   * {@link CONVERSATION_DELETION_REFUSALS}; the message names what to do.
+   */
+  | { type: 'deleteConversation'; threadId: string };
+
+/** Why a chat was not deleted. Nothing was removed. */
+export const CONVERSATION_DELETION_REFUSALS = [
+  /** A turn, a subagent or a check-back is running in it. */
+  'chat_working',
+  /** Another device or tab is starting it, or it changed meanwhile. */
+  'chat_busy',
+  /** It leads an open Task. */
+  'chat_leads_task',
+  /** It holds an agent that lives in Orbit. */
+  'chat_in_orbit',
+  /** An automation is running in it, or waiting to. */
+  'chat_automation_running',
+  /** Another Station is still working for it. */
+  'chat_remote_work',
+  /** A chat split from it needs it. */
+  'chat_needed_by_split',
+  /** An older chat kept as a file; it has a delete of its own. */
+  'chat_kept_as_file',
+  /** It is not the caller's to delete. */
+  'chat_not_yours',
+  /** Something Station has to know first cannot be read. */
+  'chat_unreadable',
+] as const;
+export type ConversationDeletionRefusal =
+  (typeof CONVERSATION_DELETION_REFUSALS)[number];
+
+/** What a `deleteConversation` command answers. */
+export interface DeleteConversationResult {
+  threadId: string;
+  /**
+   * `deleted`: gone everywhere Station can reach, or gone before. `finishing`:
+   * its messages are gone; what is left beside them goes on by itself, also
+   * after a restart.
+   */
+  outcome: 'deleted' | 'finishing';
+  /**
+   * What is not completely gone, and what a person can do about it. Only where
+   * waiting alone does not help.
+   */
+  left?: string;
+}
+
+/**
+ * Why an engine's own copy of a chat is not Station's to delete.
+ * `other-messages`: it has messages Station didn't send. `began-outside`: it
+ * is older than Station's chat, or Station continued it. `no-way`: Station
+ * can't delete at this engine. `not-found`: not where the engine keeps its
+ * chats; it may be gone already. `unreadable`: Station couldn't look.
+ */
+export type EngineCopyStays =
+  | 'other-messages'
+  | 'began-outside'
+  | 'no-way'
+  | 'not-found'
+  | 'unreadable';
+
+/**
+ * What a person is told before a chat is deleted, as it stands now. The delete
+ * asks everything again; this promises nothing about a moment later.
+ */
+export interface ConversationDeletionPreview {
+  conversationId: string;
+  /** Why it would stay. Nothing else here matters then. */
+  refusal?: { code: ConversationDeletionRefusal; message: string };
+  /**
+   * The engine's own copy. `deleted`: Station deletes all of it. `stays`: some
+   * or all stays where the engine keeps it. `none`: the engine has none.
+   */
+  engineCopy: 'deleted' | 'stays' | 'none';
+  /** Why it stays, where one reason holds for all that stays. */
+  engineCopyStays?: EngineCopyStays;
+  /**
+   * The engine this chat was copied from. Only Station's copy goes; the
+   * original in that tool is never touched.
+   */
+  copiedFrom?: EngineId;
+  /**
+   * Station still keeps copies of its older data from a failed update, and the
+   * chat can be in them. `in-updates`: this person can see in Updates where
+   * they are. `somewhere`: they cannot. Absent when there are none.
+   */
+  olderDataCopies?: 'in-updates' | 'somewhere';
+  /** Chats that went on in Station from this copied one, by name. They stay. */
+  continuedChats?: string[];
+  /** Its own subagents' chats, which go with it. */
+  subagentChats: number;
+  /** Messages that wait in it and will not be sent. */
+  waitingMessages: number;
+  /** Automations that run in it, by name. They are paused, not deleted. */
+  automations: string[];
+  /** Closed Tasks it led, by name. They stay; answers they link to do not. */
+  closedTasks: string[];
+  /**
+   * The person's own memories that came from it, reviewed or waiting. They
+   * stay. Absent when that is not known, which is not "none".
+   */
+  memories?: number;
+  /** The same for the notes its agent saved in the Project's memory. */
+  projectNotes?: number;
+  /**
+   * Links to its answers that still work. They end with it. Absent when that
+   * is not known, which is not "none".
+   */
+  sharedAnswers?: number;
+  /**
+   * Its own copies of the repository. They stay, with everything in them.
+   * `uncommittedChanges` is absent when Station can't tell. Absent as a whole
+   * when it is not known whether there is one.
+   */
+  separateCopies?: { path: string; uncommittedChanges?: boolean }[];
+  /** Other Stations it handed work to. What was sent there stays there. */
+  otherStations: { station: string; state: 'working' | 'ended' | 'unknown' }[];
+}
+
+/**
+ * The chats Station copied from other tools for one Project, or from folders in
+ * no Project. Every number means whole chats.
+ */
+export interface CopiedChats {
+  /** How many would be deleted now. */
+  deletable: number;
+  /** Stay, because somebody continued them in Station. */
+  continued: number;
+  /** Stay, because other work in Station still needs them. */
+  needed: number;
+  /** Stay, because their folder belongs to several Projects, this one included. */
+  shared: number;
+  /** The deletion that runs, or the last one. */
+  deletion?: {
+    /** `stopped`: copying was turned on again before it was through. */
+    state: 'running' | 'done' | 'stopped';
+    total: number;
+    deleted: number;
+    /** Could not be deleted at the last try. Station tries again by itself. */
+    waiting: number;
+  };
+}
 
 /** What a `setApprovalMode` command recorded, and where it sits in order. */
 export interface SetApprovalModeResult {
@@ -1471,9 +1617,9 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * runs under `<stationHome>/runtime/<engine>-workspaces/session/<digest>`,
    * and (#4389) a chat with no Project runs in `<stationHome>/scratch/<id>`.
    * New Windows folders substitute a per-Station root outside private data.
-   * The server decides (`isStationChatFolder`), so clients name the folder
-   * ("Chat workspace") instead of printing a hash path, and never match the
-   * path themselves.
+   * The server decides (`isStationChatFolder`), so clients say
+   * "No project" instead of printing a hash path, and never match the path
+   * themselves.
    */
   cwdManagedWorkspace?: true;
   /**

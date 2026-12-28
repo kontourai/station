@@ -34,6 +34,7 @@ const fixture = `
   import {useListRefresh} from './src-ui/src/components/refresh/ListRefresh';
   import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {KeyboardShortcutsProvider} from './src-ui/src/contexts/KeyboardShortcutsContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   const items = [
     {id:'saved', kind:'orchestration', kindLabel:'Conversation', title:'Review the inbox', projectSlug:'station', projectLabel:'Station', agentSlug:'codex', agentLabel:'Codex', provider:'codex', modelLabel:'GPT', updatedAt:Date.now(), lifecycleLabel:'Running'},
@@ -49,7 +50,7 @@ const fixture = `
     window.startRefresh = () => refresh.run();
     return (
       <div style={{width: props.maxWidth ?? 340}}>
-        <ChatDockInboxPanel {...props} items={items} onOpenHistory={() => {}}
+        <ChatDockInboxPanel {...props} items={items}
           sync={{failed: false, pending: false, updating: false, refresh}} />
       </div>
     );
@@ -88,13 +89,13 @@ const fixture = `
       onFocusChat: () => {}, onOpenConversation: () => true, onOpenSession: () => {},
     };
     createRoot(document.getElementById('root')).render(
-      <QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
+      <QueryClientProvider client={new QueryClient()}><NavigationProvider><KeyboardShortcutsProvider><ToastProvider>
         {mobile ? <Phone {...props} /> : (
           <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: maxWidth !== undefined}}>
             <Desktop {...props} maxWidth={maxWidth} onNewChat={() => {}} />
           </ChatWorkspacePreviewContext.Provider>
         )}
-      </ToastProvider></NavigationProvider></QueryClientProvider>,
+      </ToastProvider></KeyboardShortcutsProvider></NavigationProvider></QueryClientProvider>,
     );
   };
 `;
@@ -219,52 +220,73 @@ test('1440: the dock search field is the same width while the list refreshes, an
   }
 }, 90_000);
 
-test('keyboard resizing gives search a separate line only in a narrow dock', async () => {
+/** The bar's boxes, and what its New chat button says, at one width. */
+async function bar(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => {
+      const found = document.querySelector(selector);
+      if (!found?.getClientRects().length) return null;
+      const { x, y, width, height } = found.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    };
+    return {
+      bar: box('.chat-list-bar')!,
+      field: box('.chat-list-bar__field')!,
+      create: box('.chat-list-bar__new')!,
+      heading: box('.chat-dock-inbox__section-header')!,
+      row: box('.inbox-row')!,
+      typing: box('.chat-list-bar__field > input')!,
+      word: (
+        document.querySelector('.chat-list-bar__new') as HTMLElement
+      ).innerText.trim(),
+    };
+  });
+}
+
+test('the bar stays one line at every width, and a filter moves nothing', async () => {
   const { page, browser, errors } = await open(1440, 900, false, 560);
   try {
     const edge = page.getByRole('separator', { name: 'Resize chats column' });
-    const search = page.getByRole('searchbox', { name: 'Search chats' });
-    const scope = page.getByRole('combobox', { name: 'Scope for Chats' });
     await page.evaluate(() => {
       document.documentElement.dataset.density = 'compact';
       document.documentElement.style.setProperty('--st-font-scale', '1.25');
     });
-    await edge.press('Home');
-    await expectBrowser(edge).toHaveAttribute('aria-valuenow', '240');
-    await expectBrowser(
-      page.getByRole('button', { name: 'Row details' }),
-    ).toBeVisible();
-    const label = await scope.evaluate((select: HTMLSelectElement) => {
-      const style = getComputedStyle(select);
-      const context = document.createElement('canvas').getContext('2d')!;
-      context.font = style.font;
-      const text = select.selectedOptions[0]!.text;
-      return {
-        text,
-        available:
-          select.clientWidth -
-          parseFloat(style.paddingLeft) -
-          parseFloat(style.paddingRight),
-        required: context.measureText(text).width,
-      };
-    });
-    expect(label.text).toBe('All work');
-    expect(label.available).toBeGreaterThanOrEqual(label.required);
-    const narrow = await search.boundingBox();
-    expect(narrow!.width).toBeGreaterThan(180);
-    expect(narrow!.y + narrow!.height).toBeLessThanOrEqual(
-      (await scope.boundingBox())!.y,
-    );
-    await edge.press('End');
-    await expectBrowser(edge).toHaveAttribute('aria-valuenow', '560');
-    const wide = await search.boundingBox();
-    const beside = await scope.boundingBox();
-    expect(wide!.x + wide!.width).toBeLessThanOrEqual(beside!.x);
-    expect(wide!.y + wide!.height / 2).toBeCloseTo(
-      beside!.y + beside!.height / 2,
-      0,
-    );
-    await expectBrowser(edge).toBeFocused();
+    const words: string[] = [];
+    for (const [key, width] of [
+      ['Home', 240],
+      ['End', 560],
+    ] as const) {
+      await edge.press(key);
+      await expectBrowser(edge).toHaveAttribute('aria-valuenow', `${width}`);
+      const plain = await bar(page);
+      words.push(plain.word);
+      expect(plain.bar[3], `${width}: one line`).toBeLessThan(60);
+      expect(plain.field[1]).toBe(plain.create[1]);
+      expect(plain.field[3]).toBe(plain.create[3]);
+      // One left and one right edge for the bar and the rows' cards.
+      expect(plain.row[0], `${width}: left edge`).toBe(plain.field[0]);
+      expect(plain.row[0]! + plain.row[2]!, `${width}: right edge`).toBe(
+        plain.create[0]! + plain.create[2]!,
+      );
+      expect(plain.typing[2], `${width}: room to type`).toBeGreaterThan(70);
+
+      await page.getByRole('button', { name: 'Filter chats' }).click();
+      await page.getByRole('menuitemradio', { name: 'This Station' }).click();
+      await page.getByRole('button', { name: 'Show all chats' }).waitFor();
+      const filtered = await bar(page);
+      for (const part of ['bar', 'field', 'create', 'heading'] as const)
+        expect(filtered[part], `${width}: ${part}`).toEqual(plain[part]);
+      expect(
+        filtered.typing[2],
+        `${width}: room to type beside the chip`,
+      ).toBeGreaterThan(40);
+      await page.getByRole('button', { name: 'Show all chats' }).click();
+      await page
+        .getByRole('button', { name: 'Filter chats', exact: true })
+        .waitFor();
+    }
+    // The plus alone when narrow, the words when there is room.
+    expect(words).toEqual(['', 'New chat']);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
