@@ -44,9 +44,10 @@ vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({ deviceClass: 'host' }),
 }));
 
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 import { EngineChoice } from '../EngineChoice';
 
-const mount = () =>
+const mount = () => {
   render(
     <EngineChoice
       hostName="Studio Mac"
@@ -55,6 +56,12 @@ const mount = () =>
       onConnectProvider={vi.fn()}
     />,
   );
+  // The part that knows the installer is asked for after Home's first view.
+  act(() => {
+    markHomeStartPainted();
+    vi.advanceTimersByTime(0);
+  });
+};
 const buttons = () =>
   screen
     .getAllByRole<HTMLButtonElement>('button')

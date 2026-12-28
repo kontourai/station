@@ -96,6 +96,9 @@ vi.mock('../../../lib/clipboard', () => ({
 }));
 
 const { EngineChoice } = await import('../EngineChoice');
+const { markHomeStartPainted } = await import(
+  '../../../app-shell/after-home-paint'
+);
 
 const CLAUDE = {
   command: 'irm https://claude.ai/install.ps1 | iex',
@@ -170,9 +173,10 @@ function installerWith(
   };
 }
 
-// What knows the installer loads once; from then on a card has it at once.
+// What knows the installer loads once, after Home's first view; from then on a card has it at once.
 // The moment before is `EngineChoice.loading.test.tsx`.
 beforeAll(async () => {
+  markHomeStartPainted();
   mount();
   await waitFor(() => expect(host.asked).toContain('codex'));
   cleanup();

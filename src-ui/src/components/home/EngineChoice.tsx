@@ -1,5 +1,6 @@
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';
 import { useEffect, useState } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
@@ -16,8 +17,8 @@ import './HomeSlotNarrow.css';
 import type { InstallCheckState } from './install-check';
 
 /**
- * What knows the installer. Home is there without it: until it has loaded the
- * card is the same one, before the host has answered.
+ * What knows the installer. Home is there without it: until it has loaded,
+ * after the first view, the card is the same one, before the host has answered.
  */
 const loadInstallerCard = () =>
   import('./InstallerCard').then((module) => ({
@@ -310,20 +311,24 @@ export function EngineChoice({
             late,
           };
           return scope ? (
-            <LazyBoundary
+            <AfterFirstView
               key={engine.id}
-              load={loadInstallerCard}
-              shareAcrossMounts
-              pending={<NativeCard state={UNKNOWN} {...props} />}
-              unavailable={(retry) => (
-                <NativeCard
-                  state={{ ...UNKNOWN, readError: true }}
-                  onRetryRead={retry}
-                  {...props}
-                />
-              )}
-              componentProps={{ scope, ...props }}
-            />
+              before={<NativeCard state={UNKNOWN} {...props} />}
+            >
+              <LazyBoundary
+                load={loadInstallerCard}
+                shareAcrossMounts
+                pending={<NativeCard state={UNKNOWN} {...props} />}
+                unavailable={(retry) => (
+                  <NativeCard
+                    state={{ ...UNKNOWN, readError: true }}
+                    onRetryRead={retry}
+                    {...props}
+                  />
+                )}
+                componentProps={{ scope, ...props }}
+              />
+            </AfterFirstView>
           ) : (
             <NativeCard key={engine.id} state={UNKNOWN} {...props} />
           );
