@@ -7,10 +7,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api-core';
 import { setClientCredentialResolver } from '../client/http';
 import {
+  useEngineCredentialMutation,
   useEngineHostAuthLoginQuery,
+  useEngineHostAuthSignOutMutation,
   useEngineSignInAttemptQuery,
   useEngineSignInCheckMutation,
+  useEngineSignInMutation,
 } from '../engine-sign-in';
+import { useAgentsQuery } from '../query-domains/agentAdmin';
 import { useEngineConnectionsQuery } from '../query-domains/workspaceConnections';
 
 afterEach(() => {
@@ -132,7 +136,7 @@ function station(routes: Record<string, () => unknown>) {
       });
     for (const [suffix, answer] of Object.entries(routes))
       if (url.endsWith(suffix))
-        return Response.json({ success: true, data: answer() });
+        return Response.json({ success: true, data: await answer() });
     return Response.json(
       { success: false, error: `unexpected ${url}` },
       { status: 404 },
@@ -230,3 +234,101 @@ test('a Station-run sign-in that completes re-reads the engine connections', asy
     client.clear();
   }
 });
+
+const claudeAgent = (state: object) => ({
+  slug: 'claude',
+  name: 'Claude Code',
+  execution: { agentConnectionId: 'claude' },
+  ...state,
+});
+const signOut = (state: 'running' | 'succeeded') => ({
+  ...attempt(state),
+  operation: 'sign-out',
+});
+
+test.each([
+  [
+    'signing out of Station’s own sign-in',
+    { '/acp/connections/claude/host-auth/sign-out': () => signedOutView() },
+    () => {
+      const change = useEngineHostAuthSignOutMutation('claude', scope);
+      return () => change.mutate();
+    },
+  ],
+  [
+    'removing its key',
+    { '/acp/connections/claude/credentials/KEY': () => signedOutView() },
+    () => {
+      const change = useEngineCredentialMutation('claude', scope);
+      return () => change.mutate({ name: 'KEY', value: null });
+    },
+  ],
+  [
+    'a sign-out this client sees finish',
+    {
+      '/acp/connections/claude/sign-in/start': () => signOut('running'),
+      '/acp/connections/claude/sign-in/attempt': () => signOut('succeeded'),
+    },
+    () => {
+      const change = useEngineSignInMutation('claude', scope);
+      useEngineSignInAttemptQuery('claude', scope, change.isSuccess);
+      return () => change.mutate({ kind: 'sign-out', methodId: 'claude-out' });
+    },
+  ],
+])(
+  'after %s the engine’s Agents are never shown as ready again',
+  async (_what, routes: Record<string, () => unknown>, useChange) => {
+    const state = station({
+      ...routes,
+      '/api/agents': async () => {
+        // Slow enough for the page to be drawn before the new answer.
+        if (!state.signedIn) await new Promise((r) => setTimeout(r, 100));
+        return [
+          claudeAgent(
+            state.signedIn
+              ? { available: true }
+              : { available: false, unavailableReason: 'Signed out.' },
+          ),
+          { slug: 'codex', name: 'Codex', available: true },
+        ];
+      },
+    });
+    state.signedIn = true;
+    const seen: string[] = [];
+    const hook = renderHook(
+      () => {
+        const agents = useAgentsQuery().data;
+        const claude = agents?.find(({ slug }) => slug === 'claude');
+        if (claude)
+          seen.push(
+            claude.readiness ?? (claude.available ? 'ready' : 'refused'),
+          );
+        return { agents, change: useChange() };
+      },
+      { wrapper: Wrapper },
+    );
+    try {
+      await waitFor(() => expect(seen.at(-1)).toBe('ready'));
+      state.signedIn = false;
+      act(() => hook.result.current.change());
+      await waitFor(() => expect(seen).toContain('checking'), {
+        timeout: 5_000,
+      });
+      await waitFor(() => expect(seen.at(-1)).toBe('refused'));
+      const after = seen.slice(seen.indexOf('checking'));
+      expect(after).not.toContain('ready');
+      // Another engine's Agent keeps what it was.
+      expect(hook.result.current.agents?.[1]).toMatchObject({
+        slug: 'codex',
+        available: true,
+      });
+    } finally {
+      hook.unmount();
+      client.clear();
+    }
+  },
+);
+
+function signedOutView() {
+  return view('unauthenticated');
+}
