@@ -119,6 +119,7 @@ test('notification choices fit and Settings editors stay readable with full phon
       'components/editor-controls.css',
       'components/Checkbox.css',
       'components/DisclosureToggle.css',
+      'components/Toggle.css',
       'views/SettingsView.css',
     ]) {
       await page.addStyleTag({
@@ -135,6 +136,9 @@ test('notification choices fit and Settings editors stay readable with full phon
       ).toBeGreaterThan(0);
     }
     const sound = page.getByRole('switch', { name: 'Needs you sound' });
+    expect(await sound.locator('.station-toggle__thumb').isVisible()).toBe(
+      true,
+    );
     const agent = page.getByRole('combobox', { name: 'Agent notifications' });
     await agent.selectOption('attention-only');
     await agent.focus();
