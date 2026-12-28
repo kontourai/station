@@ -23,6 +23,8 @@ import {
 import { APP_DESTINATION_REGISTRY } from '../../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../../app-shell/routing';
 import { openUpdates } from '../../../components/updates/updatesEvents';
+import { setStreamConnectionState } from '../../../hooks/orchestration/streamConnectionState';
+import { setEvidenceSource } from '../../../lib/confirmed-writes/station-evidence';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationNav } from '../StationNav';
 import { StationPage } from '../StationPage';
@@ -465,6 +467,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setEvidenceSource(undefined);
+  setStreamConnectionState(state.scope.apiBase, 'unknown');
   setClientCredentialResolver(undefined);
   _setApiBase('');
   vi.unstubAllGlobals();
@@ -578,14 +582,71 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
   });
 });
 
+test.each([true, false])(
+  'a lost capacity answer across restart changes the limit once (saved before restart: %s)',
+  async (landed) => {
+    activateHostDevice();
+    state.enabled = true;
+    const { apiBase } = state.scope;
+    setStreamConnectionState(apiBase, 'caught-up');
+    const readBootId = vi.fn(async () => 'after');
+    setEvidenceSource({
+      apiBase,
+      lastBoot: () => ({ id: 'before', at: Date.now() }),
+      readBootId,
+    });
+    let current = capacity();
+    const requests: unknown[] = [];
+    let effects = 0;
+    let restarted = false;
+    state.capacity.mockImplementation(async (init: RequestInit) => {
+      if (init.method === 'PUT') {
+        const change = JSON.parse(String(init.body));
+        requests.push(change);
+        if (change.expectedRevision !== current.revision)
+          return Response.json({ success: false }, { status: 409 });
+        if (landed || restarted) {
+          effects++;
+          current = {
+            ...current,
+            revision: current.revision + 1,
+            maxConcurrent: change.maxConcurrent,
+            available: change.maxConcurrent - current.active,
+          };
+        }
+        if (!restarted) {
+          restarted = true;
+          throw new TypeError('Connection lost');
+        }
+      }
+      return Response.json({ success: true, data: current });
+    });
+    renderRoute('/station/fleet');
+    fireEvent.click(await screen.findByText('Manage capacity'));
+    fireEvent.change(screen.getByLabelText('Simultaneous tasks'), {
+      target: { value: '8' },
+    });
+    fireEvent.click(screen.getByText('Save capacity'));
+    await screen.findByText('Capacity saved.');
+    await screen.findByText('1 of 8 active');
+    const edit = { maxConcurrent: 8, draining: false, expectedRevision: 4 };
+    expect(requests).toEqual(landed ? [edit] : [edit, edit]);
+    expect(effects).toBe(1);
+    if (!landed) expect(readBootId).toHaveBeenCalled();
+  },
+);
+
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
   activateHostDevice();
   state.enabled = true;
-  state.capacity.mockImplementation(async (init: RequestInit) =>
-    init.method === 'PUT'
-      ? Response.json({ success: false }, { status: 409 })
-      : Response.json({ success: true, data: capacity() }),
-  );
+  let current = capacity();
+  state.capacity.mockImplementation(async (init: RequestInit) => {
+    if (init.method === 'PUT') {
+      current = { ...current, revision: 5, draining: true, available: 0 };
+      return Response.json({ success: false }, { status: 409 });
+    }
+    return Response.json({ success: true, data: current });
+  });
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
   fireEvent.change(screen.getByLabelText('Simultaneous tasks'), {
@@ -593,6 +654,10 @@ test('a concurrent capacity edit keeps the draft and requires reloading before a
   });
   fireEvent.click(screen.getByText('Save capacity'));
   await screen.findByText('Load current settings');
+  expect(
+    screen.getByText('Settings changed elsewhere.').closest('[role="status"]'),
+  ).toBeTruthy();
+  expect(savedCapacity().expectedRevision).toBe(4);
   expect(screen.getByDisplayValue('8')).toBeTruthy();
   expect(
     (screen.getByRole('button', { name: 'Save capacity' }) as HTMLButtonElement)

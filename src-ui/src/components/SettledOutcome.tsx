@@ -2,7 +2,7 @@ import type { WriteState } from '../hooks/useSettledWrite';
 import { OutcomeChip } from './WriteOutcome';
 
 /** What Station does meanwhile, in a sentence. */
-const WRITE_NEWS = {
+export const WRITE_NEWS = {
   away: 'Station isn’t answering right now. This goes on when it does.',
   looking: 'Station keeps looking and shows it here when it’s done.',
 };
@@ -23,7 +23,7 @@ export interface WriteWords {
   maybe: string;
 }
 
-const SAVE_WORDS: WriteWords = {
+export const SAVE_WORDS: WriteWords = {
   done: 'Saved',
   pending: 'Saving…',
   still: 'Still saving…',
@@ -118,4 +118,17 @@ export function SettledOutcome({
     }
   })();
   return chip;
+}
+
+/** The chips of any other action: `writeWords('Linked', 'Linking', 'Link')`. */
+export function writeWords(done: string, doing: string, verb: string) {
+  const lower = (word: string) => word.charAt(0).toLowerCase() + word.slice(1);
+  return {
+    done,
+    pending: `${doing}…`,
+    still: `Still ${lower(doing)}…`,
+    notDone: `Not ${lower(done)}`,
+    again: `${verb} again`,
+    maybe: `It may have been ${lower(done)}.`,
+  } satisfies WriteWords;
 }
