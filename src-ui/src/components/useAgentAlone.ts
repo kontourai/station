@@ -22,7 +22,15 @@ export function useAgentAlone(
       !(model instanceof HTMLElement)
     )
       return;
+    const start = slot.matches('.start-composer__run > .start-composer__chips');
     const measure = () => {
+      // Measure the slot, not the label whose own width changes as it stacks.
+      if (start) {
+        const rem = Number.parseFloat(
+          getComputedStyle(document.documentElement).fontSize,
+        );
+        line.toggleAttribute('data-stacked', slot.clientWidth < 14 * rem);
+      }
       line.style.maxWidth = '';
       // A second line inside the button still needs the model’s full width.
       if (
@@ -39,6 +47,7 @@ export function useAgentAlone(
     observer.observe(agent);
     return () => {
       observer.disconnect();
+      line.removeAttribute('data-stacked');
       line.style.maxWidth = '';
     };
   }, [label, names]);
