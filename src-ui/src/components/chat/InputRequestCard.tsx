@@ -590,7 +590,7 @@ export function InputRequestCard({
       className="input-request-card__actions"
       overflowLabel="More answer options"
       status={
-        freeText ? (
+        freeText || form.source.startsWith('mcp:') ? (
           <span className="input-request-card__provenance">
             Share only what you would give {requester} directly.
           </span>

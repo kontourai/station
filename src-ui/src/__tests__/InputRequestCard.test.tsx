@@ -704,6 +704,25 @@ test('one agent question leads with its prompt and shows sharing guidance only w
   expect(container.textContent).not.toContain('Share only');
 });
 
+test('a tool server gets a sharing reminder even when it offers only choices', () => {
+  const form = inputRequestFromMcpElicitation('Trail Maps', {
+    message: 'Choose a map for the report.',
+    requestedSchema: {
+      type: 'object',
+      properties: {
+        map: { type: 'string', title: 'Map', enum: ['Terrain', 'Streets'] },
+      },
+      required: ['map'],
+    },
+  })!;
+  render(<InputRequestCard form={form} onRespond={respond} />);
+  expect(screen.getByRole('radio', { name: 'Terrain' })).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(
+    screen.getByText(/Share only what you would give Trail Maps directly/),
+  ).toBeTruthy();
+});
+
 test('a free text round marks optional fields and gives one reminder by Send', () => {
   render(
     <InputRequestCard

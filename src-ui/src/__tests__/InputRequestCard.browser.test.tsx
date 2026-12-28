@@ -14,6 +14,11 @@ test.each([320, 390])(
       import {applyTextSize} from './src-ui/src/lib/font-preferences';
       import {InputRequestCard} from './src-ui/src/components/chat/InputRequestCard';
       import {claudeInputRequest} from './src-server/providers/adapters/harness-questions';
+      import {inputRequestFromMcpElicitation} from '@kontourai/station-shared/mcp-elicitation';
+      const server = inputRequestFromMcpElicitation('Trail Maps', {
+        message:'Choose a map for the report.',
+        requestedSchema:{type:'object',properties:{map:{type:'string',title:'Map',enum:['Terrain','Streets']}},required:['map']},
+      });
       const climbs = {
         header:'Climbs', question:'Should climbs under 5 m count?',
         options:[{label:'Count them all'}, {label:'Only count climbs of 5 m or more'}],
@@ -24,14 +29,14 @@ test.each([320, 390])(
       };
       const root=createRoot(document.getElementById('root'));
       window.answers=[];
-      window.showRound = (multiple) => root.render(
+      window.showRound = (scene) => root.render(
         <main style={{padding:'var(--k-space-3)'}}>
-          <InputRequestCard key={String(multiple)} form={claudeInputRequest({questions:multiple?[climbs,distance]:[climbs]})}
+          <InputRequestCard key={scene} form={scene==='server' ? server : claudeInputRequest({questions:scene==='multiple'?[climbs,distance]:[climbs]})}
             onRespond={async action=>window.answers.push(action)}/>
         </main>
       );
       applyTextSize(document.documentElement,125);
-      window.showRound(false);
+      window.showRound('single');
       `,
       [],
       { viewport: { width, height }, isMobile: true, hasTouch: true },
@@ -87,7 +92,7 @@ test.each([320, 390])(
       await capture('single');
       await button('Decline').tap();
       await page.getByText('Declined', { exact: true }).waitFor();
-      await page.evaluate(() => Reflect.get(window, 'showRound')(true));
+      await page.evaluate(() => Reflect.get(window, 'showRound')('multiple'));
       await button('Answer').tap();
       await sheet.getByText('Distance', { exact: true }).waitFor();
       await capture('multiple');
@@ -102,6 +107,13 @@ test.each([320, 390])(
       await sheet.getByRole('radio', { name: 'The full route' }).tap();
       await send.tap();
       await page.getByText('Answered', { exact: true }).waitFor();
+      await page.evaluate(() => Reflect.get(window, 'showRound')('server'));
+      await button('Answer').tap();
+      await sheet.getByRole('radio', { name: 'Terrain' }).waitFor();
+      await sheet
+        .getByText(/Share only what you would give Trail Maps directly/)
+        .waitFor();
+      await capture('server');
       expect(await page.evaluate(() => Reflect.get(window, 'answers'))).toEqual(
         ['decline', 'accept'],
       );
