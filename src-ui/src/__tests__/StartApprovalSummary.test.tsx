@@ -54,10 +54,10 @@ describe('StartApprovalSummary on the engine default', () => {
   });
 
   test('an Antigravity connection alias can pick Full access before the first turn', async () => {
-    const agent = agentOn('google-on-bmedia');
+    const agent = agentOn('google-on-studio');
     agents.splice(0, agents.length, agent);
     connections.push({
-      id: 'google-on-bmedia',
+      id: 'google-on-studio',
       command: '/usr/bin/agy',
       stationApprovalRequests: true,
     });

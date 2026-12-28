@@ -332,7 +332,7 @@ function Panel({
           model: 'GPT-5',
           modelId: 'gpt-5',
           effort: 'High',
-          where: 'Anderson',
+          where: 'Studio',
           since: '2026-12-09T11:31:00Z',
           toolServers: [
             { name: 'Linear', state: 'needs-auth', scope: 'engine-config' },
@@ -447,7 +447,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
     'Codex',
     'GPT-5',
     'High',
-    'Anderson',
+    'Studio',
     'Ask first',
     'Since',
   ]) {

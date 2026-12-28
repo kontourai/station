@@ -703,20 +703,6 @@
       ]
     },
     {
-      "path": "docs/learn/media/updates-before-390-dark.png",
-      "kind": "image",
-      "digest": "7deb95cdb471067f79967d29631ffec60869dd85bdaf6fcdbd9f668314ca9311",
-      "alt": "Historical Updates panel before shared summaries.",
-      "caption": "Historical Updates panel before shared summaries.",
-      "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 390px, dark theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
-      "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
-    },
-    {
       "path": "docs/learn/media/updates-after-390-dark.png",
       "kind": "image",
       "digest": "5d103fb6ecb55c56a382e8d8c1a96d0c517881f8533666cf4d2684b42abdcebd",
@@ -725,20 +711,6 @@
       "scenario": "Updates: status hierarchy and changelogs",
       "evidence": "Current production components and styles in the controlled server-older-banner Chromium harness, recaptured at 61f5a2371d: on a phone the Updates dialog is a bottom sheet with a drag handle and the sheet title; on desktop the title shares the close button's centre line. Run from a scratch copy of tests/server-older-banner.spec.ts that passes UpdatesPanel the web-profile desktopRead it now requires; the committed spec omits that prop, so its updates and history learning-media tests fail at this revision. The four copied learning-media tests passed in Playwright Chromium on macOS and these PNGs were inspected. GitHub responses, update state and connection identity are controlled; the harness renders a web profile, so no desktop app row appears, and it leaves the bundled fonts out, so text is in the fallback face. No horizontal overflow or page errors; history selection and keyboard focus retained. Presentation evidence only, with no native shell, real update/restart, provider or release publication qualification. Retain until these Updates states are superseded.",
       "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
-      "documents": [
-        "docs/guides/nightly.md",
-        "docs/patterns/frontend.md"
-      ]
-    },
-    {
-      "path": "docs/learn/media/updates-before-1440-light.png",
-      "kind": "image",
-      "digest": "379f4b6bebd3a96170b226619591ba72a8df7637d46dca2084a6c76d5e9f8248",
-      "alt": "Historical Updates panel before shared summaries.",
-      "caption": "Historical Updates panel before shared summaries.",
-      "scenario": "Updates: status hierarchy and changelogs",
-      "evidence": "Actual production React components and shipped styles in a controlled Chromium fixture at 1440px, light theme. Native updater, connection identity and query responses are controlled data. Historical comparison from base c8e900950601c2cd7913a7fe4ad9a3fcc7375608. It intentionally retains the older-server notice and missing-archive state reported by the user; it does not represent current provider state. No real download, restart, installation or native-shell qualification is claimed. The separately approved archive-only publication is evidenced by its provider readback, not this image. Retained as reviewed UI evidence until this Updates layout is superseded.",
-      "capturedRevision": "c8e900950601c2cd7913a7fe4ad9a3fcc7375608",
       "documents": [
         "docs/guides/nightly.md",
         "docs/patterns/frontend.md"
